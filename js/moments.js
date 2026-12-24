@@ -13,7 +13,7 @@
     eOut = t => 1 - Math.pow(1 - t, 3),
     eIn = t => t * t * t,
     spring = t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
-  const M = { now: null, next: [], flies: [], drops: [], wipe: null };
+  const M = { now: null, next: [], flies: [], sums: [], drops: [], wipe: null };
   const quiet = () => V.only || V.egg || (TE.finale && TE.finale.on);
 
   /* ---------- a longer tongue ---------- */
@@ -232,31 +232,59 @@
   }
 
   /* ---------- flies on their way to being counted ---------- */
-  // Something rare turns out to have been a lot of small flies. They go and join the rest.
-  function stream(x, y, n) {
-    if (quiet()) return;
-    const N = $('#count').getBoundingClientRect(),
+  // Something rare turns out to have been a lot of small flies. They go and join the rest, and the number goes in front.
+  // n: how many flies. o: what the number says (text, size, col, or bare for none), how long it hangs there first (wait), what it
+  // is all worth (sum) and who to tell as it lands (land). To have something counted, use TE.ui.travel(), which calls this.
+  function stream(x, y, n, o = {}) {
+    if (quiet()) return false;
+    const N = ($('#flies').offsetWidth ? $('#flies') : $('#count')).getBoundingClientRect(),
       b = V.cv.getBoundingClientRect(),
-      to = [N.left - b.left + 26, N.top - b.top + N.height * 0.5];
-    if (V.calm) n = Math.ceil(n / 3);
-    for (let i = 0; i < n && M.flies.length < 60; i++) {
-      const a = rnd(0, TAU),
-        d = V.U * rnd(0.05, 0.13);
-      M.flies.push({ t: -i * 0.03, x, y, mx: x + Math.cos(a) * d, my: y + Math.sin(a) * d, to, life: rnd(0.6, 0.72), i, z: V.U * rnd(0.022, 0.03) });
+      to = [N.left - b.left, N.top - b.top + N.height * 0.5, Math.min(N.width * 0.5, V.U * 0.24)],
+      land = o.land || (() => TE.ui.bump()),
+      size = o.size || V.U * 0.074,
+      half = o.text ? Math.min(V.W / 2 - 4, Math.max(26, String(o.text).length * size * 0.27 + 6)) : 0,
+      wait = o.text && !o.bare ? o.wait || 0.42 : 0.12;
+    x = clamp(x, half, V.W - half);
+    y = Math.max(y, x - half < V.hudW ? V.hudH + size : size);
+    if (V.calm) {
+      if (wait > 0.2) V.pop(x, y, o.text, { ...o, life: 1.6 });
+      return false;
     }
+    const first = wait > 0.2 && M.sums.length < 6,
+      one = ((o.sum || 0) * (first ? 0.6 : 1)) / n;
+    if (first) M.sums.push({ t: 0, x, y, to, wait, land, size, text: o.text, col: o.col || '#ffe27a', sum: (o.sum || 0) * 0.4 });
+    for (let i = 0; i < n; i++) {
+      if (M.flies.length >= 60) {
+        land(one * (n - i)); // more than enough flies already: the rest are taken as read
+        break;
+      }
+      const a = rnd(0, TAU),
+        d = V.U * rnd(0.05, 0.13),
+        go = wait * 0.55 + i * 0.012;
+      M.flies.push({ t: -go, x, y: y - size * 0.3, mx: x + Math.cos(a) * d, my: y + Math.sin(a) * d, to, life: wait + HOP + 0.05 + i * 0.027 - go, i, z: V.U * rnd(0.022, 0.03), land, sum: one });
+    }
+    return true;
   }
+  const HOP = 0.27; // how long the number takes to get there
   function stepFlies(dt) {
+    for (const s of M.sums)
+      if ((s.t += dt) >= s.wait + HOP) {
+        s.done = true;
+        s.land(s.sum, true);
+        TE.audio.sfx('sum');
+      }
+    M.sums = M.sums.filter(s => !s.done);
     let home = -1;
     for (const f of M.flies) {
       f.t += dt;
       if (f.t >= f.life) {
         f.done = true;
         home = f.i;
+        f.land(f.sum);
       }
     }
     if (home < 0) return;
     M.flies = M.flies.filter(f => !f.done);
-    TE.ui.bump();
     TE.audio.sfx('count', { n: home });
   }
   const flyAt = f => {
@@ -265,8 +293,20 @@
       b = p < 0.3 ? 0 : Math.pow((p - 0.3) / 0.7, 2.2),
       x = lerp(f.x, f.mx, a),
       y = lerp(f.y, f.my, a);
-    return [lerp(x, f.to[0], b), lerp(y, f.to[1], b) - Math.sin(Math.min(1, b) * Math.PI) * V.U * 0.03];
+    return [lerp(x, f.to[0] + Math.min(26, f.to[2]), b), lerp(y, f.to[1], b) - Math.sin(Math.min(1, b) * Math.PI) * V.U * 0.03];
   };
+  // It hangs there for as long as it takes to read, leans back, and goes.
+  function drawSum(c, U, s) {
+    const x1 = s.to[0] + s.to[2],
+      y1 = s.to[1] + s.size * 0.16,
+      p = clamp((s.t - s.wait) / HOP, 0, 1),
+      e = Math.pow(p, 2.1),
+      up = U * 0.05 * eOut(Math.min(1, s.t / (s.wait + HOP))),
+      back = Math.sin(clamp((s.t - s.wait + 0.1) / 0.16, 0, 1) * Math.PI) * U * 0.022,
+      far = Math.hypot(x1 - s.x, y1 - s.y) || 1,
+      z = s.t < 0.1 ? 0.6 + (s.t / 0.1) * 0.55 : s.t < 0.2 ? 1.15 - (s.t - 0.1) * 1.5 : 1;
+    V.text(c, lerp(s.x, x1, e) - ((x1 - s.x) / far) * back, lerp(s.y - up, y1, e) - ((y1 - s.y) / far) * back - Math.sin(p * Math.PI) * U * 0.035, s.text, s.size * z * lerp(1, 0.42, e), s.col);
+  }
 
   /* ---------- somebody new ---------- */
   // There is no more room on the pads, so they land on somebody, apologise, and get into the water.
@@ -505,8 +545,9 @@
     for (const f of M.flies)
       if (f.t > 0) {
         const [x, y] = flyAt(f);
-        TE.flies.drawFly(c, 'fly', x, y, f.z * 1.6, V.t + f.i, 0);
+        TE.flies.drawFly(c, 'gold', x, y, f.z * 1.6, V.t + f.i, 0);
       }
+    for (const q of M.sums) drawSum(c, U, q);
     drawBye(c, W, H, U);
     drawWipe(c, W, H, U);
   }

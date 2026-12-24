@@ -39,12 +39,18 @@
     const [v, i] = split(n);
     return i < SHORT.length ? cut(v) + SHORT[i] : n.toExponential(2).replace('e+', 'e');
   }
-  // [ '3.21', 'million' ] for the big counter
-  function words(n) {
-    if (n < 1e6) return [Math.floor(n).toLocaleString('en-US'), ''];
-    const [v, i] = split(n);
-    return i < LONG.length ? [v >= 100 ? v.toFixed(1) : v.toFixed(2), LONG[i]] : [n.toExponential(2).replace('e+', 'e'), ''];
+  // [ '3.21', 'million' ]. every: for the big counter, which shows every figure up to a billion and three decimals after that,
+  // so that one ordinary fly can be seen to change it. It never says more than there is.
+  function words(n, every) {
+    if (n < (every ? 1e9 : 1e6)) return [Math.floor(n).toLocaleString('en-US'), ''];
+    const [v, i] = split(n),
+      down = q => (Math.floor(q * 1000 + 1e-7) / 1000).toFixed(3);
+    if (i < LONG.length) return [every ? down(v) : v >= 100 ? v.toFixed(1) : v.toFixed(2), LONG[i]];
+    const e = Math.floor(Math.log10(n) + 1e-12);
+    return [every ? down(n / Math.pow(10, e)) + 'e' + e : n.toExponential(2).replace('e+', 'e'), ''];
   }
+  // How far up the words a number has got: 2 for a million, 3 for a billion, and so on.
+  const rank = n => (n < 1e6 ? 0 : split(n)[1]);
   function dist(m) {
     if (m < 1) return Math.round(m * 100) + ' cm';
     if (m < 10) return Math.round(m * 10) / 10 + ' m';
@@ -70,5 +76,5 @@
     if (s < 86400 * 400) return Math.round(s / 86400) + ' days';
     return Math.round(s / 31557600).toLocaleString('en-US') + ' years';
   }
-  Object.assign(TE, { fmt, words, dist, span });
+  Object.assign(TE, { fmt, words, rank, dist, span });
 })(typeof window !== 'undefined' ? window : globalThis);

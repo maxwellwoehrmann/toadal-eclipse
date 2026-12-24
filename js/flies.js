@@ -816,7 +816,7 @@
   };
 
   // The ordinary ones come in crowds, so each is painted once per wing position and stamped after that.
-  const CROWD = new Set(['fly', 'fly1', 'fly2', 'fly3', 'fly4', 'fly5', 'fly6', 'fly7', 'fly8', 'space']),
+  const CROWD = new Set(['fly', 'fly1', 'fly2', 'fly3', 'fly4', 'fly5', 'fly6', 'fly7', 'fly8', 'space', 'gold']),
     stamps = new Map(),
     BEATS = 6;
   function stamp(id, px, k) {

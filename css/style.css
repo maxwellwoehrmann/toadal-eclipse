@@ -169,9 +169,20 @@ button {
   stroke-linejoin: round;
 }
 #count {
-  font: 400 clamp(30px, 8.4vmin, 58px)/1 var(--fat);
+  font: 400 calc(clamp(30px, 8.4vmin, 58px) * var(--fit, 1))/1 var(--fat);
+  white-space: nowrap;
   opacity: 0;
+  transform-origin: 0 100%;
+  transition:
+    opacity 0.4s,
+    color 0.6s;
+}
+#count.rich {
+  color: #ffe27a;
   transition: opacity 0.4s;
+}
+#unit {
+  display: inline-block;
 }
 #count span {
   font-size: 0.5em;
@@ -182,10 +193,19 @@ button {
   text-align: center;
   font-style: normal;
 }
+#flies s {
+  display: inline-block;
+  text-decoration: none;
+}
 #rate {
   font: 700 clamp(15px, 2.6vmin, 19px)/1.3 var(--text);
   -webkit-text-stroke-width: 4px;
   min-height: 1.3em;
+  transition: color 0.7s;
+}
+#rate.up {
+  color: #d6f7c0;
+  transition: none;
 }
 #game:not([data-stage='0']) #count {
   opacity: 1;
@@ -1406,22 +1426,6 @@ textarea {
   transition:
     opacity 0.4s,
     scale 0.4s;
-}
-.wallpop {
-  position: fixed;
-  z-index: 30;
-  font: 400 26px/1 var(--fat);
-  color: #fff6d6;
-  -webkit-text-stroke: 6px #0d3a35;
-  paint-order: stroke fill;
-  pointer-events: none;
-  animation: up 1.3s forwards;
-}
-@keyframes up {
-  to {
-    translate: 0 -60px;
-    opacity: 0;
-  }
 }
 .over {
   position: fixed;

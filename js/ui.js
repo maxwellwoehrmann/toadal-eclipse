@@ -4,7 +4,7 @@
   'use strict';
   const TE = (root.TE = root.TE || {}),
     X = TE.data,
-    { fmt, words, dist, span } = TE,
+    { fmt, words, rank, dist, span } = TE,
     { drawToad, LOOKS } = TE.toads,
     { drawFly } = TE.flies;
   const $ = q => document.querySelector(q),
@@ -1083,29 +1083,143 @@
   /* ---------- over the water ---------- */
   let buffKey = '',
     measured = 0; // when to look again at how much sky the counter takes up
-  // The number runs to where it is going instead of jumping there. Small numbers are exact, because you are counting along.
-  let shown = 0;
+
+  // The count. It runs to where it is going instead of jumping there, and drains when you pay. Small numbers are exact, because
+  // you are counting along. What is still in your mouth, or still on its way here, has been counted but is not shown yet.
+  const RUN = 13,
+    DRAIN = 9;
+  let shown = 0,
+    rate = 0, // the line under it
+    pace = RUN,
+    mouth = 0, // caught by hand, not swallowed
+    mouthT = 0,
+    jolt = 0, // how far out of shape it is
+    joltV = 0,
+    gold = 0,
+    half = false,
+    loose = true; // it has changed its length, see fit()
+  const road = new Set(); // big sums on their way, see travel()
   function roll(dt) {
-    const gap = S.flies - shown;
-    if (S.flies < 100 || Math.abs(gap) < S.flies * 3e-4 + 0.5) shown = S.flies;
-    else shown += gap * (1 - Math.exp(-dt * (gap < 0 ? 22 : 11)));
-    if (Math.abs(S.flies - shown) > 0 || shown !== lastShown) number();
-  }
-  let lastShown = -1;
-  function number() {
-    lastShown = shown;
-    const w = words(Math.floor(shown)),
-      N = $('#flies');
-    if (N._t !== w[0]) {
-      if (!N._t || N._t.length !== w[0].length) measured = 0;
-      N._t = w[0];
-      N.innerHTML = w[0].replace(/\d/g, '<i>$&</i>');
+    if ((TE.finale && TE.finale.on) || !g) return;
+    if (mouth && (mouthT += dt) > 0.7) mouth = 0; // whatever has become of that tongue
+    let wait = mouth;
+    for (const q of road) {
+      if ((q.t -= dt) < 0) arrive(q, q.n);
+      else wait += q.n;
     }
-    set($('#unit'), (w[1] ? w[1] + ' ' : '') + (S.flies === 1 ? 'fly' : 'flies'));
+    const to = Math.max(0, S.flies - wait),
+      gap = to - shown;
+    if (Math.abs(gap) < 0.6 || S.flies < 100 || Math.abs(gap) < to * 1e-9) shown = to;
+    else shown += gap * (1 - Math.exp(-dt * (gap < 0 ? DRAIN : pace)));
+    pace += (RUN - pace) * Math.min(1, dt * 0.9);
+    const more = D.income - rate;
+    if (Math.abs(more) < D.income * 0.004) rate = D.income;
+    else rate += more * (1 - Math.exp(-dt * 6));
+    flag($('#rate'), 'up', more > D.income * 0.02);
+    if (jolt || joltV) {
+      for (let i = 0, h = Math.min(dt, 0.05) / 3; i < 3; i++) {
+        joltV -= (jolt * 1900 + joltV * 46) * h;
+        jolt += joltV * h;
+      }
+      if (Math.abs(jolt) < 0.004 && Math.abs(joltV) < 0.4) jolt = joltV = 0;
+      $('#count').style.transform = jolt ? `scale(${(1 + jolt * 0.09).toFixed(3)},${(1 + jolt * 0.13).toFixed(3)})` : '';
+    }
+    if (gold > 0 && (gold -= dt) <= 0) flag($('#count'), 'rich', false);
+    if (TE.scene.slow && (half = !half)) return;
+    number();
+  }
+  // Something has just been counted. k: how hard, 1 for a fly you have swallowed yourself. It tops the jolt up and never adds to it.
+  function bump(k = 0.45) {
+    if (!still()) joltV = Math.max(joltV, 81 * k * (1 - 0.6 * clamp(jolt / k, 0, 1)));
+  }
+  const form = t => t.replace(/\d/g, '0');
+  function number() {
+    const n = Math.floor(shown + 1e-6),
+      w = words(n, true),
+      N = $('#flies'),
+      was = N._t || '';
+    if (was !== w[0]) {
+      if (form(was) !== form(w[0])) {
+        N.innerHTML = [...w[0]].map(c => (c >= '0' && c <= '9' ? `<i>${c}</i>` : `<s>${c}</s>`)).join('');
+        loose = true;
+      } else
+        for (let i = 0; i < was.length; i++)
+          if (was[i] !== w[0][i]) N.childNodes[i].firstChild.data = w[0][i];
+      N._t = w[0];
+    }
+    const u = (w[1] ? w[1] + ' ' : '') + (n === 1 ? 'fly' : 'flies');
+    if ($('#unit')._t !== u) {
+      loose = true;
+      set($('#unit'), u);
+    }
+    if (loose) fit();
+    const r = rank(n);
+    if (r > (S.life.word || 0)) newWord(r);
+    set($('#rate'), D.income >= 0.05 && S.life.caught > 5 && !S.flags.egg ? `${fmt(rate)} a second` : '');
+  }
+  // On a narrow phone the long ones have to breathe in, so as not to end up behind the buttons.
+  function fit() {
+    loose = false;
+    measured = 0;
+    const C = $('#count'),
+      a = $('#flies'),
+      z = $('#unit');
+    prop(C, '--fit', 1);
+    const room = $('#corner').getBoundingClientRect().left - $('#hud').getBoundingClientRect().left - 10,
+      long = z.offsetLeft + z.offsetWidth - a.offsetLeft;
+    if (room > 60 && long > room) prop(C, '--fit', Math.max(0.6, room / long).toFixed(3));
+  }
+  // The first time ever that there is a new word for it, it rolls into place, and you look up.
+  function newWord(r) {
+    S.life.word = r;
+    const V = TE.scene,
+      a = $('#flies').getBoundingClientRect(),
+      z = V.cv.getBoundingClientRect(),
+      up = { x: a.left - z.left + a.width / 2, y: a.top - z.top + a.height / 2, t: V.t + 1.9 };
+    V.hero.aimAt = up;
+    V.hero.awe = up.t;
+    V.hero.thinkIn = 0;
+    if (!still()) V.hero.sqv = -6;
+    shine(1.9);
+    TE.audio.sfx('arrive');
+    if (still()) return;
+    const cells = [...$('#flies').children],
+      go = (n, i) =>
+        n.animate([{ transform: 'translateY(.85em)', opacity: 0 }, { transform: 'none', opacity: 1 }], {
+          duration: 280,
+          delay: i * 42,
+          easing: 'cubic-bezier(.3,1.6,.5,1)',
+          fill: 'backwards'
+        });
+    cells.reverse().forEach((n, i) => go(n, i + (r > 2 ? 3 : 0)));
+    if (r > 2) go($('#unit'), 0);
+  }
+  function shine(secs) {
+    gold = Math.max(gold, secs);
+    flag($('#count'), 'rich', true);
+  }
+
+  // Something large has been won. It was paid at once, as everything is, but it says so where it happened, and the count does not
+  // know about it until it has travelled there. n: how many (already paid). x, y: where, in the pond's own pixels.
+  // o: size and col of the number, wait: how long it hangs there first, text: if it should say something other than +n,
+  // bare: if you have shown the number yourself and only want the flies.
+  function travel(n, x, y, o = {}) {
+    if (!(n > 0)) return;
+    const V = TE.scene,
+      many = clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16),
+      q = { n, t: 6 }; // it always gets there in the end
+    road.add(q);
+    if (!TE.moments.stream(x, y, many, { text: '+' + fmt(n), ...o, sum: n, land: (k, first) => arrive(q, k, first) })) road.delete(q);
+  }
+  // k: how much of it has got here. The number itself comes first, and weighs more than all the flies behind it.
+  function arrive(q, k, first) {
+    pace = Math.min(pace, q.pace || 6);
+    bump(first ? 1.7 : 0.4);
+    shine(0.7);
+    q.n -= k;
+    if (q.n < 0.5 || q.t < 0) road.delete(q);
   }
   function drawHud() {
-    number();
-    set($('#rate'), D.income >= 0.05 && S.life.caught > 5 && !S.flags.egg ? `${fmt(D.income)} a second` : '');
     if (tick > measured) {
       measured = tick + 40;
       const r = document.createRange();
@@ -1113,7 +1227,7 @@
       const a = r.getBoundingClientRect(),
         z = $('#pond').getBoundingClientRect(),
         low = $('#rate').textContent ? $('#rate').getBoundingClientRect().bottom : a.bottom;
-      TE.scene.hudW = Math.min(a.right - z.left, z.width * 0.62);
+      TE.scene.hudW = Math.min(a.right - z.left, z.width * 0.8);
       TE.scene.hudH = low - z.top;
     }
     const list = Object.keys(S.buffs)
@@ -1476,6 +1590,7 @@
       `<b>You were gone ${esc(span(r.secs))}.</b> ${who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
     );
     $('#pond').append(n);
+    road.add({ n: r.flies, t: 0.8, pace: 2.4 }); // and then it is all counted in, while you look
     const off = () => {
       n.classList.add('off');
       setTimeout(() => n.remove(), 500);
@@ -1490,6 +1605,16 @@
     S = g.state;
     D = g.derived;
     $('#panels').append(buildPond(), buildGenes(), buildYou(), buildGuide(), buildEgg());
+    shown = S.flies;
+    rate = D.income;
+    S.life.word = Math.max(S.life.word || 0, rank(S.flies)); // the words you know already
+    g.on('catch', r => {
+      mouth += r.n;
+      mouthT = 0;
+    }).on('swallow', () => {
+      if (mouth) bump(1);
+      mouth = 0;
+    });
     buying($('#panels'));
     buying($('#pond'));
     $('#tabs').onclick = e => {
@@ -1518,6 +1643,7 @@
     show('pond');
     new ResizeObserver(() => {
       sig.genes = sig.climb = '';
+      loose = true;
     }).observe($('#bank'));
   }
   // On a phone, something you can afford is often scrolled out of sight. Say so at the edge.
@@ -1557,15 +1683,11 @@
     drawClimb();
     refresh();
   }
-  // Something has just been counted.
-  function bump() {
-    const n = $('#count');
-    if (n.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) n.animate([{ scale: 1 }, { scale: 1.09 }, { scale: 1 }], { duration: 130, easing: 'ease-out' });
-  }
   TE.ui = {
     roll,
     climb: drawClimb,
     bump,
+    travel,
     tadpole,
     init,
     update,
