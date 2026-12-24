@@ -58,11 +58,11 @@
             if (L.on >= 0 || M.up !== L) return;
             L.on = L.t;
             V.smack(L.g.tx, L.g.ty, V.U * 0.022);
-            TE.audio.sfx('pull', { n: 0, pan: 0.6 });
+            TE.audio.sfx('onemore', { n: 0, pan: 0.6 });
           }
         }
       );
-    } else if (L.on >= 0) TE.audio.sfx('pull', { n: L.n, pan: 0.6 });
+    } else if (L.on >= 0) TE.audio.sfx('onemore', { n: L.n, pan: 0.6 });
     L.n++;
     L.idle = 0;
     L.kick = 0;
@@ -440,8 +440,8 @@
       if (!V.calm) V.stop = 0.07;
       TE.audio.sfx('slap');
       TE.audio.sfx('land');
-      TE.audio.sfx('drag', { secs: (T.top - T.hit) / L.fast });
-      if (L.mark.id === 'sun') TE.audio.sfx('sizzle');
+      TE.audio.sfx('longlap', { secs: (T.top - T.hit) / L.fast });
+      if (L.mark.id === 'sun') TE.audio.sfx('hotlap');
       L.say(!M.next.length);
       L.said = true;
     }
@@ -818,7 +818,7 @@
   const { tone, hiss, hz, degree } = TE.audio.kit;
   Object.assign(TE.audio.SFX, {
     // One more bit of tongue. Rubber, going up the scale for as long as you hold the button.
-    pull(d, t, o) {
+    onemore(d, t, o) {
       const f = hz(degree(1 + Math.min(16, o.n || 0), TE.audio.state.night > 0.5) + 12);
       tone(
         d,
@@ -847,7 +847,7 @@
       );
     },
     // The slow part.
-    drag(d, t, o) {
+    longlap(d, t, o) {
       const k = o.secs || 0.45;
       hiss(d, t, k * 1.15, 0.3, 360, 2700, 2.6);
       tone(
@@ -884,7 +884,7 @@
         ]
       );
     },
-    sizzle(d, t) {
+    hotlap(d, t) {
       hiss(d, t, 0.9, 0.34, 6400, 3000, 0.6);
     }
   });

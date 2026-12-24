@@ -49,7 +49,7 @@
         V.ripple(q.x, q.y + q.size * 0.06, q.size * 0.8);
         if (!V.calm) for (const o of V.toads) if (Math.hypot(o.x - q.x, o.y - q.y) < V.U * 0.5) o.sqv += 3 * k;
       };
-    say('heart');
+    say('heartbeat');
     thump(1);
     if (!V.calm) V.after(0.17, () => thump(0.7));
   }
@@ -113,7 +113,7 @@
           tug = { g: tongue, f, x: w.x, y: w.y, r: w.r, dx: (tongue.m.x - w.x) / d, dy: (tongue.m.y - w.y) / d, t: 0, snap: -1 };
           V.smack(w.x, w.y, w.r * 0.7);
           V.tugged = V.t;
-          say('tug', { pan: -0.7 });
+          say('silktug', { pan: -0.7 });
           later(() => opened(r));
         }
       }
@@ -153,7 +153,7 @@
       if (L.t >= PULL || L.g.over) {
         L.snap = L.t;
         V.tugged = V.t;
-        say('snap', { pan: -0.7 });
+        say('silksnap', { pan: -0.7 });
         V.burst(L.x, L.y, 7, ['#ffffff', '#e8fbf2'], 0.8, 0.8);
       }
     } else if (L.t > L.snap + 0.16) tug = null;
@@ -362,7 +362,7 @@
     const all = TE.game.derived.x('all.ice') > 1,
       list = V.toads.filter(q => (q.id === 'wood' || all) && !q.away && !q.up).sort((a, b) => b.v - a.v),
       first = list.find(q => q.id === 'wood') || list[0] || V.hero;
-    say('crack', { pan: (first.x / V.W) * 1.4 - 0.7 });
+    say('icecrack', { pan: (first.x / V.W) * 1.4 - 0.7 });
     list.forEach((q, i) => (q.cracked = V.t + Math.min(0.3, i * 0.035)));
     // then nothing, for a moment
     V.after(V.FROST.hold, () => {
@@ -438,7 +438,7 @@
   const { tone, hiss } = TE.audio.kit;
   Object.assign(TE.audio.SFX, {
     // lub, dub
-    heart(d, t) {
+    heartbeat(d, t) {
       [
         [0, 1],
         [0.17, 0.7]
@@ -461,7 +461,7 @@
       });
     },
     // Silk is stronger than it looks, and then it is not.
-    tug(d, t) {
+    silktug(d, t) {
       tone(
         d,
         t,
@@ -478,7 +478,7 @@
         { type: 'bandpass', q: 3, f: 900 }
       );
     },
-    snap(d, t) {
+    silksnap(d, t) {
       [0, 0.022, 0.05].forEach((at, i) =>
         tone(
           d,
@@ -519,7 +519,7 @@
         ]
       );
     },
-    crack(d, t) {
+    icecrack(d, t) {
       [0, 0.018, 0.045].forEach(at => hiss(d, t + at, 0.03, 0.4, 5200, 1500, 0.8));
       tone(
         d,
