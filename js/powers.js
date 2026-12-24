@@ -503,8 +503,7 @@
         }
       }
     // the flies would like to know what that was going to be
-    if (!c.self && c.t < OUT)
-      for (const f of V.flies) if (V.plain(f) && !f.still) f.rot += (clamp((q.x - f.x) / V.U, -1, 1) * 0.6 - f.rot) * towards(26, dt);
+    if (!c.self && c.t < OUT) for (const f of V.flies) if (V.plain(f) && !f.still) f.rot += (clamp((q.x - f.x) / V.U, -1, 1) * 0.6 - f.rot) * towards(26, dt);
     if (c.self ? was === 0 : over(OUT)) {
       q.sqv = c.self ? 6 : 15;
       q.busy = 0.3;
