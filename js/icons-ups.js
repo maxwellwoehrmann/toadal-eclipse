@@ -273,7 +273,15 @@
         w * 0.8
       )
     );
-    const leg = (q, col) =>
+    // o.walk: how far through a step she is, in radians. Without it she stands, which is most of what she does.
+    const leg = (q, col, step = 0) => {
+      const a = o.walk === undefined ? 0 : Math.sin(o.walk + step) * 0.3;
+      c.save();
+      if (a) {
+        c.translate(q, -44);
+        c.rotate(a);
+        c.translate(-q, 44 - Math.max(0, Math.cos(o.walk + step)) * 4);
+      }
       poly(
         c,
         [
@@ -291,8 +299,10 @@
         },
         w
       );
-    leg(-27, far);
-    leg(16, far);
+      c.restore();
+    };
+    leg(-27, far, 3.1);
+    leg(16, far, 1.2);
     curve(
       c,
       [
@@ -307,7 +317,7 @@
       w
     );
     leg(-44, coat);
-    leg(33, coat);
+    leg(33, coat, 4.4);
     curve(
       c,
       [
@@ -507,7 +517,7 @@
       },
       w
     );
-    crown(c, 14, -56, 0.88, -0.1);
+    if (!o.bare) crown(c, 14, -56, 0.88, -0.1);
     c.restore();
     if (!o.dry)
       for (const q of [

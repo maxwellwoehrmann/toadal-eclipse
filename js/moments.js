@@ -1,5 +1,5 @@
 /* Toadal Eclipse: the moments.
-   What it looks like when your tongue gets longer, when it reaches something, and when somebody new drops in.
+   What it looks like when your tongue gets longer, when it reaches something, and when a large sum goes up to be counted.
    All of this is only for show. The rules have already happened by the time it starts, so any of it can be cut short. */
 (function (root) {
   'use strict';
@@ -13,7 +13,7 @@
     eOut = t => 1 - Math.pow(1 - t, 3),
     eIn = t => t * t * t,
     spring = t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
-  const M = { now: null, next: [], flies: [], sums: [], drops: [] };
+  const M = { now: null, next: [], flies: [], sums: [] };
   const quiet = () => V.only || V.egg || (TE.finale && TE.finale.on);
 
   /* ---------- a longer tongue ---------- */
@@ -891,75 +891,10 @@
     V.text(c, lerp(s.x, x1, e) - ((x1 - s.x) / far) * back, lerp(s.y - up, y1, e) - ((y1 - s.y) / far) * back - Math.sin(p * Math.PI) * U * 0.035, s.text, s.size * z * lerp(1, 0.42, e), s.col);
   }
 
-  /* ---------- somebody new ---------- */
-  // There is no more room on the pads, so they land on somebody, apologise, and get into the water.
-  const STAY = { surinam: 1, spadefoot: 1, goliath: 1, axolotl: 1, purple: 1, clawed: 1, flying: 1 }; // these do not arrive from above
-  // onto: it has been thrown there, and has come down already
-  function drop(id, n = 1, onto) {
-    if (quiet() || (STAY[id] && !onto)) return false;
-    const on = onto ? [onto] : V.toads.filter(q => q.id === id && !q.dropY && !q.up && !q.on && !q.home && !q.away);
-    if (!on.length) return false;
-    const many = Math.min(n, V.calm ? 1 : 5);
-    for (let i = 0; i < many && M.drops.length < 9; i++) {
-      const q = on[Math.floor(Math.random() * on.length)];
-      M.drops.push({ id, q, t: onto ? FALL - 0.001 : -i * 0.075, d: Math.random() < 0.5 ? -1 : 1, spin: rnd(-0.5, 0.5), size: q.size * 0.86, fresh: true });
-    }
-    return true;
-  }
-  const FALL = 0.26,
-    SIT = 0.1,
-    LEAP = 0.34;
-  function stepDrops(dt) {
-    for (const p of M.drops) {
-      const was = p.t;
-      p.t += dt;
-      if (was < FALL && p.t >= FALL) {
-        p.q.sqv += 13;
-        TE.audio.sfx('plop', { size: TE.toads.LOOKS[p.id].scale * 0.8, pan: p.q.u * 1.4 - 0.7 });
-        V.smack(p.q.x, p.q.y - p.q.size * 0.86, p.q.size * 0.2);
-      }
-      const end = FALL + SIT + LEAP;
-      if (was < end && p.t >= end) {
-        p.done = true;
-        V.splash(p.q.x + p.d * p.q.size * 1.05, p.q.y + p.q.size * 0.1, p.q.size * 0.5);
-      }
-    }
-    M.drops = M.drops.filter(p => !p.done);
-  }
-  function drawDrops(c) {
-    for (const p of M.drops) {
-      if (p.t < 0) continue;
-      const q = p.q,
-        top = q.y - q.size * (0.8 - Math.max(0, q.sq) * 0.16);
-      let x = q.x,
-        y = top,
-        sq = 0,
-        s = 1;
-      if (p.t < FALL) {
-        const k = p.t / FALL;
-        y = lerp(-q.size * 0.4, top, k * k);
-        sq = -0.5;
-      } else if (p.t < FALL + SIT) sq = 0.9 * Math.sin(((p.t - FALL) / SIT) * Math.PI);
-      else {
-        const k = (p.t - FALL - SIT) / LEAP;
-        x = q.x + p.d * q.size * 1.05 * k;
-        y = lerp(top, q.y + q.size * 0.12, k * k) - Math.sin(k * Math.PI) * q.size * 0.45;
-        s = 1 - 0.25 * k;
-        sq = -0.3;
-      }
-      TE.toads.drawToad(c, p.id, x, y, p.size * s, { squash: sq, open: p.t < FALL ? 0.7 : 0, look: { x: p.d * 0.6, y: 0.3 }, dangle: p.t < FALL ? 1 : 0, t: V.t }, V.dpr, TE.light.zone(q), V.sideOf(q));
-    }
-  }
-
   /* ---------- hooks ---------- */
   function step(dt) {
     stepMark(dt);
     stepFlies(dt);
-    stepDrops(dt);
-  }
-  // In front of the toads, behind the flies and the tongues.
-  function middle(c, W, H, U) {
-    drawDrops(c);
   }
   function front(c, W, H, U) {
     for (const f of M.flies)
@@ -970,8 +905,7 @@
     for (const q of M.sums) drawSum(c, U, q);
   }
   V.join('step', step);
-  V.join('middle', middle);
   V.join('top', front);
-  Object.assign(M, { stretch, reach, stream, drop, tip });
+  Object.assign(M, { stretch, reach, stream, tip });
   TE.moments = M;
 })(typeof window !== 'undefined' ? window : globalThis);

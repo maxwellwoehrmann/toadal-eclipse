@@ -277,7 +277,7 @@
       return;
     }
     for (const b of BEATS)
-      if (!S.flags['b_' + b.id] && b.when(S, D, g)) {
+      if (!S.flags['b_' + b.id] && b.when(S, D, g) && !TE.arrivals.coming(b.id)) {
         S.flags['b_' + b.id] = 1;
         if (b.until && b.until(S, D)) continue;
         voice(b.say, { p: b.p || 2, keep: 1 });
@@ -417,20 +417,7 @@
       .on('toad', p => {
         if (p.gift && TE.prizes.gift(p)) return;
         V.syncToads();
-        const list = V.toads.filter(q => q.id === p.id),
-          q = list[Math.floor(Math.random() * list.length)];
-        if (p.auto && !p.first) {
-          if (q && Math.random() < 0.3) V.hop(q, 0.6);
-          return;
-        }
-        if (q && !q.dropY) {
-          V.pop(q.x, q.y - q.size, '+' + fmt(p.n), { size: V.U * 0.04, col: '#d6f7c0' });
-          if (!TE.moments.drop(p.id, p.n)) {
-            V.hop(q, 0.9);
-            A.sfx('plop', { size: TE.toads.LOOKS[p.id].scale, pan: q.u * 1.4 - 0.7 });
-          }
-        } else if (!q) A.sfx('plop');
-        if (p.first) voice(X.TOAD[p.id].hello, { p: 3 });
+        TE.arrivals.bought(p);
       })
       .on('passed', () => {
         voice(once('passed') ? 'This is as far as your mother got.' : 'Past your mother. She is waving.', { p: 4 });
@@ -441,10 +428,9 @@
           heard = S.told[k];
         S.told[k] = 1;
         if (heard && p.auto) return;
-        V.volley(p.id);
-        A.sfx('double');
+        const by = TE.arrivals.double(p.id);
         const n = low(X.TOAD[p.id].many);
-        if (p.n >= 25 && !heard)
+        if (p.n >= 25 && !heard && by < 4)
           voice(p.id === 'surinam' ? `${fmt(p.n)} ${n}. It is best not to look at them all at once.` : `${fmt(p.n)} ${n}. ${proud()}`);
       })
       .on('stretch', p => {
@@ -453,6 +439,7 @@
       })
       .on('upgrade', u => {
         if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1; // what it looks like is up to the shop: see serve() in ui.js
+        TE.arrivals.built(u); // and if it is something that stands in the pond, it comes there by itself
       })
       .on('gene', () => {
         V.hero.hats = S.worn;

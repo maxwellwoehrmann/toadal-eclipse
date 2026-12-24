@@ -256,7 +256,7 @@
     const q = p.q;
     if (!q || quiet()) return;
     V.pop(q.x, q.y - q.size * 1.1, '+1', { size: V.U * 0.05, col: '#d6f7c0', life: 1.2 });
-    if (!p.fresh) return TE.moments.drop(p.id, 1, q); // there is somebody sitting there
+    if (!p.fresh) return TE.arrivals.drop(p.id, 1, q); // there is somebody sitting there
     q.sqv = 12;
     q.happy = 0.3;
     V.splash(q.x, q.y, q.size * 1.1);

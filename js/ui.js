@@ -1696,8 +1696,7 @@
       z = V.cv.getBoundingClientRect(),
       size = src.offsetWidth,
       list = V.toads.filter(q => (u.who === 'pond' || q.id === u.who) && !q.dropY),
-      k = u.who === 'cow' && ((V.cowAt && V.cowAt[0]) || [V.W * 0.245, V.hz * V.H, V.U * 0.15]),
-      q = k ? { x: k[0], y: k[1], size: k[2] } : list.length ? list[Math.floor(Math.random() * list.length)] : V.hero,
+      q = TE.arrivals.gate(u) || (list.length ? list[Math.floor(Math.random() * list.length)] : V.hero), // gate: where a cow, a log or a lamp belongs
       x = z.left + q.x - at.x,
       y = z.top + q.y - q.size * 0.55 - at.y;
     if (z.bottom < 20 || document.querySelectorAll('.sent').length > 7) return answer([u]);
