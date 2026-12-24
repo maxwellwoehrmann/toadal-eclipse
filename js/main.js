@@ -463,7 +463,9 @@
         cardAt = performance.now() + rnd(35, 70) * 1000;
       })
       .on('odd', p => {
-        if (p.isNew && p.byHand) voice(`${X.SPECIAL[p.type].name}. ${X.SPECIAL[p.type].joke}`, { p: 3 });
+        // if it has made something with the last one, that joke goes first
+        const tell = () => voice(`${X.SPECIAL[p.type].name}. ${X.SPECIAL[p.type].joke}`, { p: 3 });
+        if (p.isNew && p.byHand) V.after(0.05, () => V.after(TE.pairs ? TE.pairs.busy() : 0, tell));
       })
       .on('wrapped', p => {
         if (p.first) voice('This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.', { p: 4 });

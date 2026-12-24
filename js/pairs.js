@@ -787,6 +787,8 @@
     const b = document.querySelector('#tabs [data-tab=guide]');
     if (b && TE.ui.tab !== 'guide' && TE.main.once('twos')) b.classList.add('new');
   }
+  // How long the narrator had better wait before he starts on something else.
+  P.busy = () => (P.next.some(q => q.r.first) || (P.now && P.now.r.first && !P.now.go) ? 3 : 0);
   // What it was good for, in as few words as possible.
   const paid = r => (r.lift ? 'one more stretch' : r.longer ? `${r.longer} seconds longer` : '+' + TE.fmt(r.n));
   function lay(L) {
@@ -819,10 +821,17 @@
       makeWay(true);
       sfx('meet');
     }
+    lay(L);
+    if (L.hold > 0) {
+      L.hold -= dt;
+      return;
+    }
     const was = L.t;
     L.t += dt;
-    lay(L);
     if (was < IN && L.t >= IN) {
+      // The two of them stick for a moment, squashed. The pond does not: somebody may be in the middle of a lick.
+      L.t = IN;
+      L.hold = V.calm ? 0 : 0.055;
       V.smack(L.x, L.y, L.z * 0.34, true);
       V.burst(L.x, L.y, 8, ['#ffe27a', '#fff6d6', '#ffffff'], 1.1, 1.2);
       for (const q of V.toads) {
@@ -832,13 +841,19 @@
       V.hero.aimAt = { x: L.x, y: L.y, t: V.t + L.stay };
       const f = WORLD[L.p.id];
       if (f && f.start) f.start(L);
-      for (const [at, name, o] of FOLEY[L.p.id] || []) V.after(at, () => P.now === L && sfx(name, o));
+      for (const [at, name, o] of FOLEY[L.p.id] || []) V.after(at + L.hold, () => P.now === L && sfx(name, o));
       if (L.r.first) V.after(0.5, () => TE.main.voice(L.p.joke, { p: 4 })); // the name is up there already
     }
     const f = WORLD[L.p.id];
     if (f && f.step && L.t > IN && L.t < IN + L.stay) f.step(L.t - IN, dt, L);
+    // The first time, the picture stays up until the joke has been told, even if the narrator was in the middle of something.
+    if (L.r.first && !L.told && document.querySelector('#voice').textContent === L.p.joke) {
+      L.told = true;
+      L.stay = Math.max(L.stay, L.t - IN + 1.1);
+    }
+    const over = L.t > IN + L.stay + (L.r.first && !L.told ? 1.8 : 0);
     // somebody else is waiting, or something larger has turned up
-    if (!L.go && (L.t > IN + L.stay || (L.t > IN + 0.75 && (P.next.length || TE.moments.now)) || V.big > 0)) {
+    if (!L.go && (over || (L.t > IN + 0.75 && (TE.moments.now || (P.next.length && !L.r.first))) || V.big > 0)) {
       L.go = L.t;
       if (L.r.n) TE.moments.stream(L.x, L.y, 12);
     }
@@ -854,7 +869,7 @@
       t = L.t - IN,
       out = L.go ? clamp((L.t - L.go) / OUT, 0, 1) : 0,
       hush = 1 - out * out;
-    if (t > 0) web(c, L.x, L.y, z, t, hush);
+    if (t >= 0) web(c, L.x, L.y, z, t, hush);
     c.save();
     c.translate(L.x, L.y);
     if (out) {
@@ -949,14 +964,15 @@
         L.froze = V.flies.filter(f => !f.dead && !f.held && !f.leaving && !f.special).map(f => ({ f, x: f.x, y: f.y, t: f.t }));
       },
       step(t, dt, L) {
-        if (t < 1)
-          for (const q of L.froze)
-            if (!q.f.held && !q.f.still) {
-              q.f.x = q.x;
-              q.f.y = q.y;
-              q.f.t = q.t;
-              q.f.vx = q.f.vy = 0;
-            }
+        if (t > 1) return;
+        V.lickBank = 0; // no tongues either
+        for (const q of L.froze)
+          if (!q.f.held && !q.f.still) {
+            q.f.x = q.x;
+            q.f.y = q.y;
+            q.f.t = q.t;
+            q.f.vx = q.f.vy = 0;
+          }
       },
       pose(q, pose, t) {
         if (t < 1) {
@@ -1267,7 +1283,7 @@
     drawSilk(c, U);
     drawArms(c, U);
   });
-  V.join('front', drawCard);
+  V.join('top', drawCard); // over everybody else's numbers
   // Whichever is nearer to your finger is the one you meant. If that is Susan, you still get the fly as well.
   V.join('touch', (x, y, r, how) => {
     if (how !== 'tap' || !V.susanAt) return false;

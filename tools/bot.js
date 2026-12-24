@@ -190,7 +190,7 @@ function play(o) {
     if (here && S.web.length) {
       const late = g.lately(),
         i = S.web.findIndex(w => late.some(q => g.pairOf(q.type, w.type)));
-      if (i >= 0 ? Math.random() < dt / 2 : S.web.length >= g.derived.webSlots && Math.random() < dt / 20) g.unwrap(Math.max(0, i));
+      if (i >= 0 ? Math.random() < dt / 2 : S.web.length >= g.derived.webSlots && Math.random() < dt / 6) g.unwrap(Math.max(0, i));
     }
     if (g.derived.canCroak && !S.croak && here && Math.random() < st.croak) g.croak();
     if (t >= next && here) {

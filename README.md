@@ -15,6 +15,7 @@ well as on the web. Your pond is saved in the browser. On claude.ai it is also s
 | `js/scene.js` | The pond: flies, tongues, the long lick, and what is drawn in which order. The top of the file says how to join in from another file. |
 | `js/light.js` | One light for the whole pond, so that everybody sits in the same evening. |
 | `js/moments.js` | What it looks like when your tongue gets longer, when it reaches something, and when somebody new drops in. |
+| `js/pairs.js` | Two odd flies that belong together: Susan's silk, and what the two of them make. |
 | `js/ui.js` | The shop, the Gene Pool, hats, the field guide. |
 | `js/lives.js` | Between two lives: the farewell, the egg and the hatch. |
 | `js/finale.js` | The ending. Do not read this one before you have seen it. |
