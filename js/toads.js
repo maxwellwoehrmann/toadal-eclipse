@@ -1870,10 +1870,17 @@
     return cv;
   }
 
+  // pose.wide: no eyelids to speak of. pose.looks: [left, right], when the two eyes are not looking at the same thing.
+  const agog = new WeakMap();
+  function wide(L) {
+    if (!agog.has(L)) agog.set(L, { ...L, eye: { ...L.eye, lid: 0 } });
+    return agog.get(L);
+  }
   // pose: { look:{x,y}, blink:0..1, open:0..1, puff:0..1, squash:-1..1, flip, hats:[ids], still }
   // z and side: how far away it sits and which side the Moon is on (light.js). Leave them out for a picture in plain colours.
   function drawToad(c, id, x, y, size, pose = {}, dpr = 1, z = '', side = 1) {
-    const L = z ? TE.light.look(id, z) : LOOKS[id],
+    const L0 = z ? TE.light.look(id, z) : LOOKS[id],
+      L = pose.wide ? wide(L0) : L0,
       k = size / 100,
       q = pose.squash || 0;
     c.save();
@@ -1906,13 +1913,13 @@
       open = Math.max(pose.open || 0, L.sac === false && !gulp ? (pose.puff || 0) * 0.55 : 0);
     throat(c, L, Math.max(pose.puff || 0, gulp * 0.3));
     // Toads swallow with their eyes: they sink into the head and push. side: one of them (-1, 1) or both (0).
-    const look = pose.look || { x: 0, y: 0 },
+    let look = pose.look || { x: 0, y: 0 },
       sink = Math.min(12, L.eye.r * 0.85);
     for (const d of [-1, 1]) {
       const g = !gulp || (pose.side && pose.side !== d) ? 0 : gulp;
+      if (pose.looks) look = pose.looks[d > 0 ? 1 : 0]; // each eye for itself
       if (g) c.translate(0, g * sink);
-      // looks: each eye minds its own business. wide: no lids at all.
-      eye(c, L, d, (pose.looks && pose.looks[d > 0 ? 1 : 0]) || look, Math.max(pose.wide ? 0 : L.eye.lid * (pose.awake ? 0.25 : 1), pose.blink || 0, g * 0.95));
+      eye(c, L, d, look, Math.max(L.eye.lid * (pose.awake ? 0.25 : 1), pose.blink || 0, g * 0.95));
       if (g) c.translate(0, -g * sink);
     }
     mouth(c, L, open);

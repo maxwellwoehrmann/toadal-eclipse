@@ -79,7 +79,14 @@
     if (d > 16) {
       // scene.js picks it up now. This is what it was standing on, in case the others would rather stay.
       const p = V.place(q);
-      hand.base = { q, x: p.x, y: p.y, v: p.v === undefined ? q.v : p.v, firm: !q.on && !q.home && (!q.away || q.away.kind === 'sit'), wet: !!q.away && !!WET[q.away.kind] };
+      hand.base = {
+        q,
+        x: p.x,
+        y: p.y,
+        v: p.v === undefined ? q.v : p.v,
+        firm: !q.on && !q.home && (!q.away || q.away.kind === 'sit'),
+        wet: !!q.away && !!WET[q.away.kind]
+      };
     }
     return false;
   });
@@ -110,7 +117,19 @@
     if (!g.canLick()) return g.emit('noTongue');
     V.says = V.says.filter(s => s.q !== q);
     if (V.whip) V.haul(V.whip);
-    T = Object.assign(V.uncoil(), { by: pull, tip: pad, back: V.calm ? 0.16 : 0.11, next: 0, len: 0, creak: 0, still: 0, come: 0, out: 0, sit: [], seen: { wow: true } });
+    T = Object.assign(V.uncoil(), {
+      by: pull,
+      tip: pad,
+      back: V.calm ? 0.16 : 0.11,
+      next: 0,
+      len: 0,
+      creak: 0,
+      still: 0,
+      come: 0,
+      out: 0,
+      sit: [],
+      seen: { wow: true }
+    });
     for (const b of T.on) b.u = 0.9;
     slap = null;
     A.sfx('schlup');
@@ -284,8 +303,8 @@
     }
     if (w.far < V.U * 0.12) return;
     slap = { t: 0, side: dx > 0 ? -1 : 1, k };
-    q.happy = 0.3;
-    q.busy = 0.3;
+    q.happy = q.busy = 0.3;
+    q.blink = q.open = 1; // this instant, and not when it is ready
     q.sqv = V.calm ? 4 : 8 + 5 * k;
     const e = LOOKS[q.id].eye;
     V.smack(q.x + (slap.side * e.x * q.size) / 100, q.y + (e.y * q.size) / 100, q.size * 0.15);
@@ -378,7 +397,7 @@
     out = () => V.toads.filter(q => q.away && q.away.kind !== 'sit'),
     pile = q => {
       const L = [q];
-      for (let r = q; L.length < 9 && (r = V.toads.find(t => t.on === r)); ) L.push(r);
+      for (let r = q; L.length < 9 && (r = V.toads.find(t => t.on === r));) L.push(r);
       return L;
     };
   const spin = (c, x, y, a) => {
@@ -390,7 +409,17 @@
   function drip(x, y, n, k = 1) {
     const U = V.U;
     for (let i = 0; i < n && V.bits.length < 240; i++)
-      V.bits.push({ x, y, vx: rnd(-0.16, 0.16) * U * k, vy: -rnd(0, 0.24) * U * k, t: 0, life: rnd(0.3, 0.5), s: U * rnd(0.003, 0.005), col: pick(['#e8fbf2', '#bfe9dc']), spin: 0 });
+      V.bits.push({
+        x,
+        y,
+        vx: rnd(-0.16, 0.16) * U * k,
+        vy: -rnd(0, 0.24) * U * k,
+        t: 0,
+        life: rnd(0.3, 0.5),
+        s: U * rnd(0.003, 0.005),
+        col: pick(['#e8fbf2', '#bfe9dc']),
+        spin: 0
+      });
   }
 
   /* ---------- by the scruff ---------- */
@@ -492,7 +521,8 @@
         a.down++;
         o.sqv = 8;
         A.sfx('down', { i, pan: panOf(a.x) });
-        if (i === a.L.length - 1 && first('whisk')) V.after(0.5, () => tell('You have taken out the one at the bottom. The others have agreed not to look down.'));
+        if (i === a.L.length - 1 && first('whisk'))
+          V.after(0.5, () => tell('You have taken out the one at the bottom. The others have agreed not to look down.'));
       }
     });
     const p = a.of,
@@ -548,7 +578,25 @@
     q.sq = -0.4;
     q.sqv = 0;
     V.says = V.says.filter(s => s.q !== q || s.t < 0.5);
-    q.away = { kind: 'air', cx, cy, x: cx, y: cy + size * MID, vx: vx * k, vy: vy * k, turn, spin: V.calm ? 0 : clamp(vx * k * 5 + rnd(-1, 1), -9, 9), size, from: size, t: 0, v: 9, ate: 0, hit: [], thrown, seen: { wow: thrown } };
+    q.away = {
+      kind: 'air',
+      cx,
+      cy,
+      x: cx,
+      y: cy + size * MID,
+      vx: vx * k,
+      vy: vy * k,
+      turn,
+      spin: V.calm ? 0 : clamp(vx * k * 5 + rnd(-1, 1), -9, 9),
+      size,
+      from: size,
+      t: 0,
+      v: 9,
+      ate: 0,
+      hit: [],
+      thrown,
+      seen: { wow: thrown }
+    };
     q.paint = (c, draw) => {
       const a = q.away;
       c.save();
