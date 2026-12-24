@@ -1871,6 +1871,7 @@
   }
 
   // pose: { look:{x,y}, blink:0..1, open:0..1, puff:0..1, squash:-1..1, flip, hats:[ids], still }
+  // wink: [left, right], when the two eyes do not agree. helm: how far a clawed frog has lifted her helmet off, in her own units.
   // z and side: how far away it sits and which side the Moon is on (light.js). Leave them out for a picture in plain colours.
   function drawToad(c, id, x, y, size, pose = {}, dpr = 1, z = '', side = 1) {
     const L = z ? TE.light.look(id, z) : LOOKS[id],
@@ -1909,6 +1910,7 @@
     const look = pose.look || { x: 0, y: 0 },
       sink = Math.min(12, L.eye.r * 0.85);
     for (const d of [-1, 1]) {
+      if (pose.wink) pose.blink = pose.wink[d < 0 ? 0 : 1];
       const g = !gulp || (pose.side && pose.side !== d) ? 0 : gulp;
       if (g) c.translate(0, g * sink);
       eye(c, L, d, look, Math.max(L.eye.lid * (pose.awake ? 0.25 : 1), pose.blink || 0, g * 0.95));
@@ -1968,6 +1970,7 @@
       c.drawImage(s.cv, -85, hy - tall, 170, tall + 80);
     }
     if (L.custom === 'clawed') {
+      if (pose.helm) c.translate(0, -pose.helm);
       oval(c, 0, -60, 42, 38);
       c.fillStyle = 'rgba(200,235,245,.2)';
       c.fill();

@@ -1307,8 +1307,7 @@
       z = V.cv.getBoundingClientRect();
     if (still() || !a || !a.width || document.querySelectorAll('.sent').length > 7) return;
     const list = V.toads.filter(q => (u.who === 'pond' || q.id === u.who) && !q.dropY),
-      k = u.who === 'cow' && V.cowAt && V.cowAt[0],
-      q = k ? { x: k[0], y: k[1], size: k[2], cow: 1 } : list.length ? list[Math.floor(Math.random() * list.length)] : V.hero,
+      q = TE.arrivals.gate(u) || (list.length ? list[Math.floor(Math.random() * list.length)] : V.hero),
       x = z.left + q.x - a.left - a.width / 2,
       y = z.top + q.y - q.size * 0.55 - a.top - a.height / 2;
     if (y > -20) return; // on a very short screen the pond may be scrolled away
