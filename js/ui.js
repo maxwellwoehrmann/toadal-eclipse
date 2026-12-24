@@ -1892,7 +1892,8 @@
       `<b>You were gone ${esc(span(r.secs))}.</b> ${who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
     );
     $('#pond').append(n);
-    road.add({ n: r.flies, t: 0.8, pace: 2 }); // and then it is all counted in, while you look
+    const more = r.more === undefined ? r.flies : r.more;
+    if (more) road.add({ n: more, t: 0.8, pace: 2 }); // and then it is all counted in, while you look
     const off = () => {
       n.classList.add('off');
       setTimeout(() => n.remove(), 500);

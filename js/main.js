@@ -863,7 +863,9 @@
   // Coming back after some time: the pond did not stop.
   function back(secs) {
     S.last = Date.now();
-    const r = g.away(secs);
+    const had = S.flies,
+      r = g.away(secs);
+    r.more = Math.max(0, S.flies - had); // some of it has been spent: they go shopping without you
     V.syncToads(true);
     V.purpleUp = r.secs > 60 && D.toad.purple.n ? 3 : 0;
     if (secs > 60 && r.flies > 0 && !S.flags.ending) {
