@@ -16,14 +16,14 @@
   const SEATS = {
     common: [[0.392, -0.02], [0.84, -0.02], [0.504, -0.02], [0.728, -0.02], [0.616, -0.02]],
     peeper: [[0.185, 0.291], [0.23, 0.345], [0.14, 0.345], [0.208, 0.427], [0.253, 0.263]],
-    redeye: [[0.774, 0.286], [0.846, 0.324], [0.912, 0.286], [0.828, 0.24]],
+    redeye: [[0.774, 0.272], [0.846, 0.306], [0.912, 0.272], [0.828, 0.226]],
     bullfrog: [[0.881, 0.604], [0.958, 0.696], [0.895, 0.795]],
     dart: [[0.122, 0.153], [0.176, 0.19], [0.068, 0.19], [0.221, 0.135]],
     surinam: [[0.752, 0.706], [0.283, 0.738], [0.807, 0.601]],
     wood: [[0.807, 0.071], [0.876, 0.121], [0.754, 0.081]],
     cane: [[0.174, 0.504], [0.07, 0.512], [0.139, 0.584], [0.035, 0.641], [0.095, 0.721]],
     spadefoot: [[0.194, 1.03], [0.101, 1.014], [0.03, 1.03]],
-    glass: [[0.786, 0.326], [0.848, 0.376], [0.741, 0.393]],
+    glass: [[0.778, 0.375], [0.842, 0.432], [0.722, 0.43]],
     goliath: [[0.1, 0.15], [0.94, 0.12]],
     clawed: [[0.965, 0.36], [0.03, 0.3]],
     axolotl: [[0.777, 0.991], [0.878, 1.03], [0.711, 1.03]],
@@ -119,6 +119,7 @@
   //                                      w is the long tongue, if it was that one, and w.on is what was stuck to it
   // join('lure', (x, y, far) => ...)     something nearer than far that is not a fly but wants licking: { x, y }, for whoever is not pointing
   // A third argument of true puts you first in the line.
+  // stir(k, y): the water shakes (mirror.js), from 0 to 1, near y or everywhere.
   // Smaller things: q.dx is how far a toad has slid on its pad, q.dip how far it has sunk with it. S.stare: until when everybody looks at you.
   // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
   // S.few: how much of the usual crowd of flies is about, if something else has the sky for a while.
@@ -812,7 +813,7 @@
   const wetAt = (x, y) => TE.backdrop.wetAt(G().state.pond, x / S.W, (y / S.H - S.hz) / (1 - S.hz));
   function splash(x, y, size) {
     if (wetAt(x, y)) S.rings.push({ x, y, t: 0, r: size * 0.5 }, { x, y, t: -0.12, r: size * 0.42 });
-    S.stir(0.5, y);
+    S.stir(clamp(size / (S.U * 0.25), 0.3, 1), y);
     if (!hooks.land.some(fn => fn(x, y, size))) burst(x, y, 9, ['#e8fbf2', '#bfe9dc', '#8fd0c0'], 0.8, 1.1);
   }
   function ripple(x, y, r) {
@@ -1934,7 +1935,7 @@
     S.says = S.says.filter(s => s.t < s.dur);
     for (const b of S.babies) b.t += dt;
     S.babies = S.babies.filter(b => b.t < 1.6);
-    S.lampK = clamp(S.lampK + (S.lamp ? dt : -dt) / 0.7, 0, 1);
+    S.lampK = clamp(S.lampK + (S.lit ? dt : -dt) / 0.7, 0, 1);
     if (S.big > 0) S.big -= dt;
     if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 1.6);
     if (S.flash > 0) S.flash -= dt * 3;
@@ -2132,7 +2133,7 @@
       fn(k, Z);
       things.set(key, s);
     }
-    const art = TE.light.lit(key, s, o.z || 'near', o.side || 1, (S.dpr * Z) / 100, { tall: true });
+    const art = TE.light.lit(key, s, o.z || 'near', o.side || 1, (S.dpr * Z) / 100, { tall: true, own: o.own, plain: o.plain });
     if (!o.rot) return c.drawImage(art, x + l * size, y + t * size, w * size, h * size);
     c.save();
     c.translate(x, y);
@@ -2152,8 +2153,10 @@
   // The far bank, with its cows and souvenirs, is refreshed a few times a second and not sixty.
   const bank = { cv: null, at: -9, key: '', top: 0, tall: 1 };
   function farBank(c, W, H, U) {
-    const top = (bank.top = Math.max(0, S.hz * H - U * 0.42)),
-      tall = (bank.tall = Math.min(H - top, U * 0.42 + (H - S.hz * H) * 0.5)),
+    // in whole pixels, because it is large and then it can be copied instead of stretched
+    const whole = v => Math.round(v * S.dpr) / S.dpr,
+      top = (bank.top = whole(Math.max(0, S.hz * H - U * 0.42))),
+      tall = (bank.tall = whole(Math.min(H - top, U * 0.42 + (H - S.hz * H) * 0.5))),
       key = [W, H, S.dpr, G().state.pond].join();
     if (!bank.cv) bank.cv = document.createElement('canvas');
     // every frame while somebody is walking on it (S.busyBank says until when), and nearly so while somebody is playing with it (S.lively)
@@ -2161,7 +2164,7 @@
       bank.key = key;
       bank.at = S.t;
       const w = Math.ceil(W * S.dpr),
-        h = Math.ceil(tall * S.dpr);
+        h = Math.round(tall * S.dpr);
       if (bank.cv.width !== w || bank.cv.height !== h) {
         bank.cv.width = w;
         bank.cv.height = h;
@@ -2186,6 +2189,9 @@
         k.fillRect(0, 0, w, h);
       }
       k.globalCompositeOperation = 'source-over';
+      k.setTransform(S.dpr, 0, 0, S.dpr, 0, -top * S.dpr);
+      golden(k, W, H, U);
+      k.setTransform(1, 0, 0, 1, 0, 0);
       const g = k.createLinearGradient(0, y - z * 0.15, 0, y + z * 0.05);
       g.addColorStop(0, alpha(m, 0));
       g.addColorStop(0.72, alpha(m, 0.3 - 0.1 * L.night));
@@ -2193,7 +2199,7 @@
       k.fillStyle = g;
       k.fillRect(0, y - z * 0.15, w, z * 0.2);
     }
-    c.drawImage(bank.cv, 0, top, W, tall);
+    c.drawImage(bank.cv, 0, top, bank.cv.width / S.dpr, tall);
   }
   function put(c, q, sink = 0, own) {
     if (q.gone) return;
@@ -2435,16 +2441,22 @@
       c.fillStyle = 'rgba(214,220,210,.3)';
       c.restore();
     } else S.mumAt = null;
-    for (let i = Math.min(s.golden, 34) - 1; i >= 0; i--) {
+  }
+  // The golden ones are not greyed by the distance like the cows. Nobody is going to lose sight of them again.
+  function golden(c, W, H, U) {
+    const s = G().state,
+      n = TE.light.night,
+      F = TE.finale;
+    // the first one has not arrived until the ending says so
+    for (let i = Math.min(s.golden, 34) - 1; i >= (F && F.on && F.long ? 1 : 0); i--) {
       const x = W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885),
         y = waterY(i ? -0.05 + (i % 4) * 0.035 : -0.02) - H * 0.012,
         z = U * (i ? 0.058 : 0.08),
         lamp = S.play['golden' + i] ? 1 + S.play['golden' + i].glow : 1;
-      c.beginPath();
-      c.arc(x, y - z * 0.4, z * 1.3 * lamp, 0, TAU);
-      c.fillStyle = `rgba(255,190,90,${0.14 * lamp})`;
-      c.fill();
-      drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0 }, S.dpr);
+      c.globalAlpha = Math.min(1, (0.2 + 0.16 * n) * lamp);
+      c.drawImage(TE.light.glow('water'), x - z * 1.5 * lamp, y - z * (0.4 + 1.5 * lamp), z * 3 * lamp, z * 3 * lamp);
+      c.globalAlpha = 1;
+      drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0 }, S.dpr, 'near', sideOf({ x }));
     }
   }
   function draw() {
@@ -2462,7 +2474,8 @@
     const time = S.held ? S.held : g.derived.night && !g.isNight() ? 0.76 : st.time,
       h = S.hero,
       // When the Moon is inside you, you are the lamp. In the ending that starts when you have swallowed it.
-      lamp = (S.lamp = S.moon.gone && !S.egg && !S.noHero && (S.held || !(TE.finale && TE.finale.on)) ? { x: h.x, y: h.y + h.size * 0.2, k: S.lampK } : null),
+      lit = (S.lit = !!S.moon.gone && !S.egg && !S.noHero && (!!S.held || !(TE.finale && TE.finale.on))),
+      lamp = lit || (S.lampK > 0 && !S.egg && !S.noHero) ? { x: h.x, y: h.y + h.size * 0.2, k: S.lampK } : null,
       env = (S.env = {
         pond: st.pond,
         time,
@@ -2481,7 +2494,7 @@
     if (S.shake > 0) c.translate(Math.sin(S.t * 71) * S.shake * U * 0.008, Math.cos(S.t * 63) * S.shake * U * 0.008);
     const hidden = S.covered && S.covered(); // the ending paints over all of this, so do not paint it
     if (!hidden) {
-      TE.light.set(B.light(), !!lamp, S.air.rain, S.air.after);
+      TE.light.set(B.light(), lit, S.air.rain, S.air.after);
       B.back(c, W, H, env);
       R.behind(c, W, H, U);
       if (S.moon.act !== 'off') B.moon(c, W, H, env);
@@ -2548,7 +2561,7 @@
         if (q.hero && st.pond === 'garden') {
           const open = Math.round(10 * (1 - 0.62 * B.light().night) * (S.lotus === undefined ? 1 : S.lotus)) / 10; // it shuts at night, and when it is touched
           c.globalAlpha = S.seen;
-          thing(c, 'lotus' + open, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), { z: 'hero' });
+          thing(c, 'lotus' + open, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), { z: 'hero', own: 0.7, plain: 0.7 });
           c.globalAlpha = 1;
         }
         put(c, q);

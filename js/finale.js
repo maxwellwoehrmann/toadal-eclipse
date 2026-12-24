@@ -334,7 +334,7 @@
           hop = Math.abs(Math.sin(F.v.gold * Math.PI * 5)) * Un * 0.03 * (F.v.gold < 1 ? 1 : 0),
           y = V.waterY(0) - hop;
         halo(c, x, y - z * 0.4, z * 2.2, '#ffb050', 0.4);
-        TE.toads.drawToad(c, 'golden', x, y, z, { look: { x: -0.8, y: 0 }, blink: Math.sin(V.t * 0.8) > 0.98 ? 1 : 0 }, V.dpr);
+        TE.toads.drawToad(c, 'golden', x, y, z, { look: { x: -0.8, y: 0 }, blink: Math.sin(V.t * 0.8) > 0.98 ? 1 : 0 }, V.dpr, 'near', -1);
       }
       if (F.v.ride > 0) ride(c, W, H, Un);
       eclipse(c, W, H, Un);

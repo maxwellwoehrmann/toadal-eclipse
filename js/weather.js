@@ -50,7 +50,8 @@
     S.glow = soft((AFTER - S.after) / 1.5) * soft(S.after / 4);
     V.air.rain = S.r;
     V.air.after = S.after > 0 ? S.glow : 0;
-    if (S.after > 0 && AFTER - S.after > 1.6 && !S.snow && TE.main.once('rainbow')) TE.main.voice('A rainbow. Everybody has decided that it is not food.', { p: 3 });
+    if (S.after > 0 && AFTER - S.after > 1.6 && !S.snow && TE.main.once('rainbow'))
+      TE.main.voice('A rainbow. Everybody has decided that it is not food.', { p: 3 });
     // lightning: V.flash is how bright, and whoever wants some sets it
     if (V.flash > S.was && V.flash > 0.3 && !V.calm) strike(V.flash);
     S.was = Math.max(0, V.flash);
@@ -60,12 +61,13 @@
     if (S.r > 0.12 && !S.snow) {
       let n = 80 * S.r * dt * (V.calm ? 0.4 : S.pipe ? 0.3 : 1);
       while (Math.random() < n-- && S.drops.length < MOST) land();
-    }
+    } else if (S.after > AFTER - 6 && !S.snow && Math.random() < dt * 8) land(); // the trees have not finished
   }
   // Seven in ten land on the water. The others land on somebody.
   function land() {
     const list = V.toads.filter(q => !q.dropY && !q.gone && q.id !== 'spadefoot'),
-      q = Math.random() < 0.3 ? (Math.random() < 0.2 || !list.length ? V.hero : list[Math.floor(Math.random() * list.length)]) : null;
+      me = V.noHero ? null : V.hero,
+      q = Math.random() < 0.3 ? (Math.random() < 0.2 || !list.length ? me : list[Math.floor(Math.random() * list.length)]) : null;
     if (!q) {
       const v = Math.random();
       return S.drops.push({ x: rnd(0, V.W), y: V.waterY(v), t: 0, life: 0.27, s: 0.5 + 0.7 * v });
@@ -102,60 +104,57 @@
 
   /* ---------- things that are painted once ---------- */
   const kept = {};
-  const once = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].cv : (kept[id] = { key, cv: fn() }).cv);
-  // One square of rain. It is the same on both sides, so it can be laid like tiles.
-  function sheet(id, n, len, wide, col, snow) {
-    const k = V.dpr * clamp(V.U / 520, 0.8, 1.5);
-    return once(id, k + snow, () => {
-      const T = Math.round(256 * k),
-        cv = make(T, T),
-        c = cv.getContext('2d'),
+  const keep = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].cv : (kept[id] = { key, cv: fn() }).cv);
+  // One sheet of rain is one long path, a square of it repeated until it is larger than the pond, so it only has to be moved.
+  function sheet(id, n, len, wide, col) {
+    const k = clamp(V.U / 520, 0.8, 1.5),
+      T = 256 * k;
+    return keep(id, [V.W, V.H, len].join(), () => {
+      const path = new Path2D(),
         r = seeded(n * 7 + 3);
-      c.lineCap = 'round';
-      c.lineWidth = wide * k;
-      c.strokeStyle = c.fillStyle = col;
-      c.beginPath();
       for (let i = 0; i < n; i++) {
         // spread out, and not only at random, so that there are no gaps
         const x = ((i + r() * 0.8) / n) * T,
           y = ((i * 0.618 + r() * 0.12) % 1) * T,
           l = len * (0.7 + r() * 0.6) * k,
           z = wide * (0.7 + r() * 0.7) * k * 0.9;
-        for (const a of [-T, 0, T])
-          for (const b of [-T, 0, T]) {
-            if (snow) {
-              c.moveTo(x + a + z, y + b);
-              c.arc(x + a, y + b, z, 0, TAU);
-            } else {
-              c.moveTo(x + a, y + b);
-              c.lineTo(x + a - l * SLANT, y + b + l);
-            }
+        for (let a = x; a < V.W + T * 1.2; a += T)
+          for (let b = y; b < V.H + T; b += T) {
+            path.moveTo(a + (len ? 0 : z), b);
+            if (len) path.lineTo(a - l * SLANT, b + l);
+            else path.arc(a, b, z, 0, TAU);
           }
       }
-      snow ? c.fill() : c.stroke();
-      return cv;
+      return { path, T, col, w: wide * k, flakes: !len };
     });
   }
   // speed: screens a second. low: where it stops, if that is not the bottom.
-  function fall(c, W, H, cv, speed, a, low = H) {
-    const T = cv.width,
-      d = V.t * speed * H * V.dpr,
-      x = S.snow ? (Math.sin(V.t * 0.7) * 14 - V.t * 9) * V.dpr : -d * SLANT,
-      ox = ((x % T) + T) % T,
-      oy = ((d % T) + T) % T,
-      w = V.cv.width,
-      h = Math.round(low * V.dpr);
+  function fall(c, W, H, Q, speed, a, low) {
+    const d = V.t * speed * H,
+      x = Q.flakes ? Math.sin(V.t * 0.7) * 14 - V.t * 9 : -d * SLANT;
     c.save();
-    c.setTransform(1, 0, 0, 1, ox - T, oy - T);
+    if (low) {
+      c.beginPath();
+      c.rect(0, 0, W, low);
+      c.clip();
+    }
+    c.translate((((x % Q.T) + Q.T) % Q.T) - Q.T, (d % Q.T) - Q.T);
     c.globalAlpha = a;
-    c.fillStyle = c.createPattern(cv, 'repeat');
-    c.fillRect(T - ox, T - oy, w, h);
+    if (Q.flakes) {
+      c.fillStyle = Q.col;
+      c.fill(Q.path);
+    } else {
+      c.lineCap = 'round';
+      c.lineWidth = Q.w;
+      c.strokeStyle = Q.col;
+      c.stroke(Q.path);
+    }
     c.restore();
   }
   // Landing: a ring on the water in three goes, or on something solid five drops in two.
   function stamps() {
     const z = V.U * 0.035 * V.dpr;
-    return once('land', z, () => {
+    return keep('land', z, () => {
       const cv = make(z * 6, z * 2.4),
         c = cv.getContext('2d');
       c.lineWidth = Math.max(1.2, z * 0.045);
@@ -169,9 +168,10 @@
       for (let i = 0; i < 2; i++)
         for (let j = -2; j <= 2; j++) {
           const a = j * 0.52,
-            d = z * (i ? 0.42 : 0.24);
+            d = z * (i ? 0.42 : 0.24),
+            s = z * (i ? 0.045 : 0.06);
           c.beginPath();
-          c.ellipse(z * (0.6 + i * 1.2) + Math.sin(a) * d * 1.15, z * 1.75 - Math.cos(a) * d, z * (i ? 0.045 : 0.06), z * (i ? 0.075 : 0.1), a, 0, TAU);
+          c.ellipse(z * (0.6 + i * 1.2) + Math.sin(a) * d * 1.15, z * 1.75 - Math.cos(a) * d, s, s * 1.7, a, 0, TAU);
           c.fill();
         }
       return cv;
@@ -262,7 +262,7 @@
     const k = soft((AFTER - S.after) / 1.5) * soft(S.after / 2),
       R = Math.min(U * 0.62, hz * 0.94 + U * 0.1),
       w = U * 0.016,
-      cv = once('bow', [U, R].join(), () => {
+      cv = keep('bow', [U, R].join(), () => {
         const s = Math.min(1.5, V.dpr),
           cv = make(R * 2 * s, R * s),
           q = cv.getContext('2d');
@@ -295,9 +295,10 @@
   function over(c, W, H, U) {
     if (S.r < 0.02 || S.age > 98) return;
     const L = V.bg.light(),
-      P = W * 1.3,
-      h = Math.min(H * 0.2, U * 0.24),
-      cv = once('roof', [W, H, V.dpr, L.sky[0]].join(), () => {
+      whole = v => Math.round(v * V.dpr) / V.dpr, // exact pixels cost a tenth as much, and it is a cloud
+      P = whole(W * 1.3),
+      h = whole(Math.min(H * 0.2, U * 0.24)),
+      cv = keep('roof', [W, H, V.dpr, L.sky[0]].join(), () => {
         const cv = make(P * V.dpr, h * V.dpr * 2),
           q = cv.getContext('2d'),
           r = seeded(23),
@@ -329,40 +330,34 @@
         return cv;
       });
     for (const i of [0, 1]) {
-      const x = ((V.t * (i ? 9 : 5)) % P) - P,
-        y = -h * (1 - soft(S.r)) * (1.05 + i * 0.4) - (i ? h * 0.16 : 0);
+      const x = whole(((V.t * (i ? 9 : 5)) % P) - P),
+        y = whole(-h * (1 - soft(S.r)) * (1.05 + i * 0.4) - (i ? h * 0.16 : 0));
       // two pixels short, or the bottom of one cloud has the top of the other in it
-      for (const d of [0, P]) if (x + d < W && x + d + P > 0) c.drawImage(cv, 0, (i * cv.height) / 2, cv.width, cv.height / 2 - 2, x + d, y, P, h - 2 / V.dpr);
+      for (const d of [0, P])
+        if (x + d < W && x + d + P > 0) c.drawImage(cv, 0, (i * cv.height) / 2, cv.width, cv.height / 2 - 2, x + d, y, P, h - 2 / V.dpr);
     }
-    if (S.pipe) fall(c, W, H, sheet('far', 26, 14, 1.1, 'rgba(222,244,248,.34)', false), V.calm ? 0.7 : 1, S.r, V.hz * H);
+    if (S.pipe) fall(c, W, H, sheet('far', 26, 14, 1.1, 'rgba(222,244,248,.4)'), V.calm ? 0.7 : 1, S.r, V.hz * H);
   }
-  // Less light, most of all from above.
+  // Less light, and a different colour of it on the water. Two plain sheets, because it covers everything.
   function veil(c, W, H) {
     if (S.r < 0.02) return;
-    const n = 1 - 0.55 * V.bg.light().night,
-      hz = V.hz * H,
-      g = c.createLinearGradient(0, 0, 0, H),
-      a = S.r * n;
-    if (S.snow) {
-      c.fillStyle = `rgba(214,230,240,${0.2 * a})`;
-      return c.fillRect(0, 0, W, H);
-    }
-    g.addColorStop(0, `rgba(58,84,94,${0.6 * a})`);
-    g.addColorStop(hz / H, `rgba(66,98,104,${0.34 * a})`);
-    g.addColorStop(1, `rgba(20,56,64,${0.3 * a})`);
-    c.fillStyle = g;
-    c.fillRect(0, 0, W, H);
+    const a = S.r * (1 - 0.55 * V.bg.light().night),
+      hz = V.hz * H + 3;
+    c.fillStyle = S.snow ? `rgba(214,230,240,${0.2 * a})` : `rgba(62,92,100,${0.42 * a})`;
+    c.fillRect(0, 0, W, hz);
+    if (!S.snow) c.fillStyle = `rgba(28,66,74,${0.32 * a})`;
+    c.fillRect(0, hz, W, H - hz);
   }
   // In the storm drain you can see it raining, and it is not raining on you. It drips.
   function far(c, W, H) {
     if (S.r < 0.02 || S.pipe) return;
-    if (S.snow) fall(c, W, H, sheet('far', 34, 0, 1.5, 'rgba(244,250,255,.75)', true), 0.12, S.r);
-    else fall(c, W, H, sheet('far', 26, 14, 1.1, 'rgba(222,244,248,.34)', false), V.calm ? 0.7 : 1, S.r);
+    if (S.snow) fall(c, W, H, sheet('snow', 34, 0, 1.5, 'rgba(244,250,255,.75)'), 0.12, S.r);
+    else fall(c, W, H, sheet('far', 26, 14, 1.1, 'rgba(222,244,248,.4)'), V.calm ? 0.7 : 1, S.r);
   }
   function near(c, W, H) {
-    if (S.r < 0.02 || V.calm || S.pipe) return;
-    if (S.snow) fall(c, W, H, sheet('near', 9, 0, 3.2, 'rgba(250,253,255,.85)', true), 0.2, S.r);
-    else fall(c, W, H, sheet('near', 12, 52, 2.2, 'rgba(232,250,252,.42)', false), 1.9, S.r);
+    if (S.r < 0.02 || V.calm || V.slow || S.pipe) return;
+    if (S.snow) fall(c, W, H, sheet('flakes', 9, 0, 3.2, 'rgba(250,253,255,.85)'), 0.2, S.r);
+    else fall(c, W, H, sheet('near', 12, 52, 2.2, 'rgba(232,250,252,.42)'), 1.9, S.r);
   }
 
   V.join('step', step);

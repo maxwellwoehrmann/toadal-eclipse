@@ -53,6 +53,14 @@
     zones = null;
   const M = { night: 0, gone: false, rain: 0, after: 0, bank: null };
 
+  // The sky changes once a second while the day is turning. Everybody else can do it in about twenty steps, and be exactly right at the end.
+  const HOURS = ['dawn', 'noon', 'dusk', 'night'];
+  const barely = (A, B) => {
+    if (!A || A.pond !== B.pond) return false;
+    let d = 0;
+    for (const h of HOURS) d += Math.abs(A[h] - B[h]);
+    return d < 0.1 && (d === 0 || HOURS.every(h => B[h] < 1));
+  };
   // Once a frame, with the light from the backdrop. gone: the Moon is inside you, and you are the lamp.
   // rain: 0 to 1, and after: 1 when it has just stopped, when everything is wet and the Sun comes in underneath.
   function set(L, gone, rain = 0, after = 0) {
@@ -61,7 +69,7 @@
     frame++;
     rain = Math.round(rain * 4) / 4;
     after = Math.round(after * 4) / 4;
-    if (lamp === L && M.gone === gone && M.rain === rain && M.after === after) return;
+    if (M.gone === gone && M.rain === rain && M.after === after && (lamp === L || barely(lamp, L))) return;
     if (!lamp) left = 999;
     lamp = L;
     M.gone = gone;
@@ -100,7 +108,12 @@
     const m = under(h, Z.air);
     return mix(mix(m, asBright(h, m), Math.min(1, M.own + more * M.low)), M.haze, Z.haze);
   };
-  const col = (h, z = 'near') => (zones ? seen(h, zones[z]) : h);
+  function col(h, z = 'near') {
+    if (!zones) return h;
+    let v = looks.get(h + z);
+    if (!v) looks.set(h + z, (v = seen(h, zones[z])));
+    return v;
+  }
   // Eyes are the one thing the dark leaves alone. At night they are a little brighter, in their own colour: red stays red.
   const shine = h => hex(hexToRgb(h).map(v => v * (1 + 0.15 * M.night)));
   function look(id, z) {
@@ -118,13 +131,14 @@
   // The same picture, standing in the light of the hour. u: pixels in one drawing unit. side: which side the lamp is on, 1 right, -1 left.
   // o.eye: the look's eye, for the light around it at night. o.own: keeps more of its own colour in the evening.
   // o.fresh: anything that changes when the picture itself has been repainted.
-  // o.tall: the bright edge goes all the way down (hats), and not only to the shoulders.
+  // o.tall: the bright edge goes all the way down (hats), and not only to the shoulders. o.plain: how much of it is left as it was.
   function lit(key, base, z, side, u, o = {}) {
     if (!zones || !z) return base;
+    if (!o || o.iris) o = { eye: o }; // or only the eye, for short
     key += '|' + z + side + base.width;
     let s = kept.get(key);
     if (s) s.used = frame;
-    if (s && s.fresh === o.fresh && (s.now === now || left <= 0)) return s.cv;
+    if (s && s.base === base && s.fresh === o.fresh && (s.now === now || left <= 0)) return s.cv;
     if (!s && left <= -14) return base; // a great many at once: the rest get theirs in the next frame
     left--;
     const w = base.width,
@@ -136,6 +150,7 @@
       kept.set(key, (s = { cv: make(w, h), used: frame }));
     }
     s.now = now;
+    s.base = base;
     s.fresh = o.fresh;
     const c = s.cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -152,6 +167,12 @@
     c.drawImage(base, 0, 0);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
+    // a flower that is the brightest thing in the picture is allowed to go on being it, until it gets dark
+    if (o.plain) {
+      c.globalAlpha = o.plain * (1 - M.night);
+      c.drawImage(base, 0, 0);
+      c.globalAlpha = 1;
+    }
     // the side away from the lamp
     let g = c.createLinearGradient(w * (0.5 + side * 0.22), h * 0.1, w * (0.5 - side * 0.3), h);
     g.addColorStop(0.3, alpha(M.water[2], 0));
@@ -207,6 +228,15 @@
       }
     }
     return s.cv;
+  }
+  // For something painted afresh each time, on a canvas of its own: the air, and nothing cleverer.
+  function wash(c, w, h, z) {
+    if (!zones || !z) return;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = alpha(M.water[2], (1 - Math.min(...hexToRgb(zones[z].air)) / 255) * 0.5);
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-over';
   }
 
   /* ---------- when you are the lamp ---------- */
@@ -287,16 +317,19 @@
       [up, r] = BELLY[q.id] || BELLY.you,
       f = q.size / 100,
       hit = clamp((V.t - (V.pressed || -9)) / 0.26, 0, 1),
-      z = (r + Math.sin(V.t * 1.1) * 0.5) * f * (1 + 0.06 * Math.sin(hit * Math.PI)),
+      swell = Math.sin(hit * Math.PI),
+      z = (r + Math.sin(V.t * 1.1) * 0.5) * f * (1 + 0.09 * swell),
+      o = z * (1 + 0.2 * swell),
+      x = at.x + (q.lean || 0) * up * f,
       y = at.y - up * f * (1 - (q.sq || 0) * 0.2),
       art = inside(q.id, custom ? 0 : q.full || 0, TE.toads.bodySprite(q.id, q.size * V.dpr, custom ? 0 : q.full || 0), bare);
     c.globalAlpha = k;
-    c.drawImage(glow(), at.x - z * 3.4, y - z * 3, z * 6.8, z * 6);
+    c.drawImage(glow(), x - o * 3.4, y - o * 3, o * 6.8, o * 6);
     c.globalAlpha = 0.92 * k;
-    c.drawImage(art, at.x - z * 1.1, y - z * 1.1, z * 2.2, z * 2.2);
+    c.drawImage(art, x - z * 1.1, y - z * 1.1, z * 2.2, z * 2.2);
     c.globalCompositeOperation = 'screen';
     c.globalAlpha = 0.75 * k;
-    c.drawImage(glow(), at.x - z * 1.7, y - z * 1.7, z * 3.4, z * 3.4);
+    c.drawImage(glow(), x - z * 1.7, y - z * 1.7, z * 3.4, z * 3.4);
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
   }
@@ -308,6 +341,6 @@
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
   }
-  Object.assign(M, { set, zone, look, lit, col, glow, belly, pool, BELLY, stamp: () => now, all: () => (hurry = true) });
+  Object.assign(M, { set, zone, look, lit, wash, col, glow, belly, pool, BELLY, stamp: () => now, all: () => (hurry = true) });
   TE.light = M;
 })(typeof window !== 'undefined' ? window : globalThis);
