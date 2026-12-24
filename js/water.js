@@ -391,7 +391,7 @@
       u = clamp((x - q.x) / r, -1, 1),
       of = madeOf(q),
       firm = of === 'stone' || of === 'ice';
-    noise('pat', 0.06, { n: clamp(Math.round(4 + 6 * Math.log2((V.U * 0.19) / r)), 3, 15), of, pan: pan(x) });
+    noise('padtap', 0.06, { n: clamp(Math.round(4 + 6 * Math.log2((V.U * 0.19) / r)), 3, 15), of, pan: pan(x) });
     q.aimAt = { x, y, t: V.t + 0.5 };
     if (V.egg) V.egg.wob = Math.max(V.egg.wob, 0.5);
     if (firm) return;
@@ -414,7 +414,7 @@
     const q = V.hero;
     if (pond() !== 'garden' || V.egg || V.noHero || hypot(x - q.x - q.size * 1.04, y - q.y + q.size * 0.12) > q.size * 0.24) return false;
     lotus.shut = V.t;
-    noise('pat', 0.06, { n: 11, of: 'leaf', pan: pan(x) });
+    noise('padtap', 0.06, { n: 11, of: 'leaf', pan: pan(x) });
     if (!V.calm) rock(q).v += 0.25;
     return true;
   }
@@ -511,7 +511,7 @@
         noise('skate', 0.09, { v: v / 1.6, pan: pan(x) });
         if (v > 0.8 && !V.calm && Math.random() < 0.5) drop(x, y, F.vx * V.U * 0.35, F.vy * V.U * 0.1 + rnd(-0.03, 0.03) * V.U, V.U * rnd(0.1, 0.2), V.U * rnd(0.002, 0.0032), { of: 'ice' });
       } else {
-        noise('drag', 0.09, { v: v / 1.6, pan: pan(x) });
+        noise('scrape', 0.09, { v: v / 1.6, pan: pan(x) });
         if (Math.random() < 0.3 + v * 0.3) dust(x, y, 1, 0.7);
       }
     }
@@ -642,7 +642,7 @@
     if (holes.length > 3) holes.shift();
     crown(x, y, 0.8, 0, g);
     V.after(0.06, () => crown(x, y, 1.5));
-    A.sfx(g === 'ice' ? 'crack' : 'tok', { n: 0, pan: pan(x) });
+    A.sfx(g === 'ice' ? 'icecrack' : 'tok', { n: 0, pan: pan(x) });
     noise('drip', 0, { n: 0, k: 1.6, pan: pan(x) });
     if (g === 'ice') {
       if (TE.main.once('hole')) TE.main.voice('You have made a hole. There is a pond in it.', { p: 3 });
@@ -931,15 +931,15 @@
     if (!q.v) return;
     const was = q.spun;
     if (V.t - q.held > 0.05) q.spun += q.v * dt;
-    if (Math.floor(was * 2.86) !== Math.floor(q.spun * 2.86)) noise('tock', 0.04, { pan: pan(q.x) });
+    if (Math.floor(was * 2.86) !== Math.floor(q.spun * 2.86)) noise('ratchet', 0.04, { pan: pan(q.x) });
     q.v *= Math.exp(-dt * 0.6);
     if (Math.abs(q.v) < 0.12) q.v = 0;
   }
   function rustle(q) {
-    if (q.is === 'steel') return noise('pat', 0.12, { of: 'lid', n: 9, pan: pan(q.x) });
-    if (q.is === 'rubber') return noise('pat', 0.12, { n: 6, pan: pan(q.x) });
+    if (q.is === 'steel') return noise('padtap', 0.12, { of: 'lid', n: 9, pan: pan(q.x) });
+    if (q.is === 'rubber') return noise('padtap', 0.12, { n: 6, pan: pan(q.x) });
     if (q.is === 'stones') return noise('tok', 0.12, { n: 4, pan: pan(q.x) });
-    noise('rustle', 0.045, { v: clamp(0.35 + F.v * 0.5, 0.35, 1), long: q.h / V.U, pan: pan(q.x) });
+    noise('reeds', 0.045, { v: clamp(0.35 + F.v * 0.5, 0.35, 1), long: q.h / V.U, pan: pan(q.x) });
     // dry grass, and it has been ripe for some time
     if (pond() === 'desert' && F.v > 0.5 && !V.calm) drop(q.x + q.tip, q.y + 4, rnd(-0.03, 0.06) * V.U, 0, 0, V.U * 0.0026, { of: 'mud', z: q.h * rnd(0.7, 1) });
   }
@@ -1005,7 +1005,7 @@
         v = U * rnd(0.1, 0.36);
       seeds.push({ x: X + (rose ? Math.cos(a) * q.h * 0.8 : rnd(-1, 1) * U * 0.008), y: Y + (rose ? Math.sin(a) * q.h * 0.8 : rnd(-0.07, 0.07) * q.h), vx: Math.cos(a) * v, vy: Math.sin(a) * v - U * 0.05, wx: side * U * rnd(0.03, 0.1), wy: U * (rose ? rnd(0.05, 0.09) : -rnd(0.02, 0.07)), t: V.t, a: rnd(0, TAU), rose, life: rnd(3.2, 4.4) });
     }
-    if (rose) return noise('rustle', 0.05, { v: 0.6, long: 0.2, pan: pan(X) });
+    if (rose) return noise('reeds', 0.05, { v: 0.6, long: 0.2, pan: pan(X) });
     q.bare = 1;
     q.v += (x < X ? 1 : -1) * q.h * 0.8;
     for (let i = 0; i < (V.calm ? 1 : 4); i++)
@@ -1211,7 +1211,7 @@
       const v = o.v || 0.5;
       hiss(d, t, 0.22, 0.02 + 0.07 * v, 420 + 300 * v, 900 + 900 * v, 0.7);
     },
-    pat(d, t, o) {
+    padtap(d, t, o) {
       const f = hz(degree(o.n || 5, night()) + (o.of === 'lid' ? 24 : 0));
       if (o.of === 'lid')
         for (const [m, l, s] of [
@@ -1259,7 +1259,7 @@
         );
       hiss(d, t, 0.025, 0.1 + 0.03 * Math.min(6, o.k || 1), 5200, 2400, 0.9);
     },
-    crack(d, t) {
+    icecrack(d, t) {
       hiss(d, t, 0.05, 0.4, 4200, 900, 0.7);
       hiss(d, t + 0.05, 0.16, 0.2, 1500, 400, 0.8);
       tone(
@@ -1298,11 +1298,11 @@
       );
       hiss(d, t, 0.05, 0.1, 1100, 350, 0.7);
     },
-    drag(d, t, o) {
+    scrape(d, t, o) {
       hiss(d, t, 0.2, 0.02 + 0.05 * (o.v || 0.5), 1300, 700, 0.6);
     },
     // A freewheel.
-    tock(d, t) {
+    ratchet(d, t) {
       tone(
         d,
         t,
@@ -1318,7 +1318,7 @@
       );
     },
     // Reeds are dry at the top. Each of them says it a little differently.
-    rustle(d, t, o) {
+    reeds(d, t, o) {
       const f = (3100 + Math.random() * 2600) * (1.15 - Math.min(0.5, o.long || 0.3));
       hiss(d, t, 0.14, 0.075 * (o.v || 0.6), f, f * 0.55, 1.1);
     },

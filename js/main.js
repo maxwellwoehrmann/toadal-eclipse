@@ -619,7 +619,7 @@
           d.close();
           g.putBack(b.dataset.m);
           V.moon.gone = false;
-          A.sfx('meta');
+          A.sfx('back');
           voice('You have put it back. It is standing further away.', { p: 4 });
           save();
         })
@@ -806,9 +806,6 @@
     if ((storyT += dt) > 0.25) {
       storyT = 0;
       story();
-      const c = {};
-      for (const q of X.TOADS) c[q.id] = D.toad[q.id].n;
-      Object.assign(A.state, { counts: S.flags.egg ? {} : c, night: D.night ? 1 : 0, rain: V.rainK, pond: S.pond });
       if (!(TE.finale && TE.finale.on)) V.moon.gone = !!S.flags.moonless;
     }
     if ((saveT += dt) > 12) {
@@ -973,7 +970,7 @@
       V.letGo();
       save();
     });
-    for (const k of ['pointerup', 'touchend', 'click']) addEventListener(k, () => A.start(), { passive: true }); // iPhones only unlock sound on the way up
+    for (const k of ['pointerdown', 'keydown', 'pointerup', 'touchend', 'click']) addEventListener(k, () => A.start(), { passive: true, capture: true }); // iPhones only unlock sound on the way up
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         save();
@@ -985,10 +982,6 @@
       }
     });
     addEventListener('pagehide', save);
-    A.onCroak = (id, at) => {
-      const wait = Math.max(0, (at - A.ctx.currentTime) * 1000);
-      setTimeout(() => V.puffUp(id), wait);
-    };
     if (document.fonts && document.fonts.load) {
       document.fonts.load('20px "Bagel Fat One"');
       document.fonts.load('700 16px "Baloo 2"');

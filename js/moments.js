@@ -414,7 +414,7 @@
       TE.audio.sfx('slap');
       TE.audio.sfx('land');
       TE.audio.sfx('drag', { secs: (T.top - T.hit) / L.fast });
-      if (L.mark.id === 'sun') TE.audio.sfx('sizzle');
+      if (L.mark.id === 'sun') TE.audio.sfx('scorch');
       L.say(!M.next.length);
       L.said = true;
     }
@@ -809,7 +809,7 @@
         ]
       );
     },
-    sizzle(d, t) {
+    scorch(d, t) {
       hiss(d, t, 0.9, 0.34, 6400, 3000, 0.6);
     }
   });

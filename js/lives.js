@@ -167,7 +167,7 @@
       B.dark();
       if (V.egg) V.egg.rate = B.fast ? 9 : B.rate;
       cls('dark', false);
-      if (!quiet) sfx('lamp');
+      if (!quiet) sfx('glimmer');
     }
     if (t >= B.end) {
       bye = null;
@@ -378,6 +378,7 @@
     V.pops = [];
     V.whip = V.belch = null;
     V.bg.travel(NIGHT);
+    TE.audio.lid(700, 4, 0.45); // the pond stays where it is, and you hear it through the water
   }
   function leaveEgg() {
     V.egg = null;
@@ -397,8 +398,8 @@
     V.ripple(q.x, q.y, q.size * 0.9);
     if (e.t < 0.7) return true; // it has only just been laid
     e.n++;
-    sfx('plop', { size: 0.8 + e.n * 0.2 });
-    sfx('warm', { i: e.n - 1 });
+    sfx('shell', { n: e.n, outside: 1 }); // and each lets in a bit more of the outside
+    sfx('warm', { i: e.n - 1, outside: 1 });
     V.burst(q.x, q.y - V.U * 0.12, 7, ['#dff5ea', '#ffffff', '#bfe9dc'], 0.9, 1.2);
     if (e.n > 2) TE.game.emit('crack'); // which presses the button for you
     else if (!noSun()) V.bg.travel(WARMER[e.n], 420);
@@ -625,6 +626,7 @@
       land();
       V.syncToads();
       V.bg.travel(null);
+      TE.audio.lid();
       return;
     }
     const S = TE.game.state,
@@ -647,7 +649,7 @@
     O.t = Math.min(O.end, O.t + dt * O.rate);
     const t = O.t,
       past = at => was < at && t >= at;
-    if (past(0)) sfx('crack');
+    if (past(0)) sfx('eggcrack');
     if (V.calm) {
       if (t >= 0.6) landed();
       return;
@@ -683,13 +685,12 @@
     V.after(0.16, () => cls('hatching', false));
     V.after(0.7, () => cls('waking', false));
     V.bg.travel(null, 2000);
-    sfx('land');
+    sfx('hatch', { body: q.id, outside: 1 });
     if (V.calm) q.happy = 0.4;
     else {
       q.sqv = 14;
       q.happy = 0.42;
       if (big) V.shake = 0.7;
-      sfx('plop', { size: 1.4 });
       V.burst(q.x, q.y - q.size * 0.1, 16, ['#e8fbf2', '#bfe9dc', '#ffffff'], 1.3, 1.5);
     }
     V.splash(q.x, q.y, q.size * 1.2);
@@ -888,7 +889,7 @@
         K.tone(d, t, 'sine', [[0, 147], [0.5, 98]], [[0.08, 0.12], [0.3, 0.07], [0.62, 0]]);
       },
       // a small light, on by itself
-      lamp(d, t) {
+      glimmer(d, t) {
         [0, 7, 12, 16].forEach((s, i) => K.tone(d, t + i * 0.07, 'sine', [[0, K.hz(s + 24)]], [[0.35, 0.075 - i * 0.01], [1.1, 0.04], [2.4, 0]]));
       },
       // each tap brings the morning on by one note
@@ -896,7 +897,7 @@
         const s = [0, 4, 7][o.i || 0] + 24;
         for (const k of [0, 12]) K.tone(d, t + 0.02, 'triangle', [[0, K.hz(s + k)]], [[0.02, k ? 0.05 : 0.1], [0.7, 0]]);
       },
-      crack(d, t) {
+      eggcrack(d, t) {
         K.hiss(d, t, 0.05, 0.22, 3200, 900, 1);
         K.tone(d, t + 0.09, 'sine', [[0, 170], [0.08, 520], [0.12, 560]], [[0.01, 0.3], [0.07, 0.2], [0.15, 0]]);
         K.hiss(d, t + 0.09, 0.22, 0.16, 1900, 500, 0.7);

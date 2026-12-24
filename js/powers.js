@@ -7,7 +7,7 @@
   const V = TE.scene,
     A = TE.audio,
     { oval, mix, smooth, seeded, hexToRgb, TAU } = TE.draw,
-    { tone, hiss, rattle, hz, degree, out, VOICES } = A.kit;
+    { tone, hiss, rattle, hz, degree, VOICES } = A.kit;
   const $ = q => document.querySelector(q),
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
@@ -27,17 +27,9 @@
     face = q => ({ x: q.x, y: q.y - q.size * 0.6 });
 
   /* ---------- sounds ---------- */
-  // BRE ke ke KEX, ko AX, ko AX: when each part starts, how long it is, how hard, and on which note.
-  const SAID = [
-    [0, 0.07, 1, 0],
-    [0.078, 0.055, 0.6, 0],
-    [0.156, 0.055, 0.6, 0],
-    [0.234, 0.11, 1, 7],
-    [0.37, 0.055, 0.6, 7],
-    [0.44, 0.13, 1, 4],
-    [0.6, 0.055, 0.6, 7],
-    [0.67, 0.17, 1, 0]
-  ];
+  // BRE ke ke KEX, ko AX, ko AX: when each part starts once the breath is over, how long it is, and how hard. The words are in sounds.js.
+  const WORDS = A.WORDS,
+    SAID = WORDS.map(w => [(w.at - WORDS[0].at) / 1000, w.ms / 1000, w.ring ? 1 : 0.6]);
   const ping = (d, t, f, v, long, type = 'sine') =>
     tone(
       d,
@@ -50,53 +42,6 @@
       ]
     );
   Object.assign(A.SFX, {
-    breath(d, t) {
-      hiss(d, t, 0.2, 0.2, 400, 1700, 1.1);
-    },
-    // You say the first word. Everybody else says the others.
-    brekekekex(d, t, o) {
-      const v = o.v || 1,
-        night = A.state.night > 0.5,
-        choir = Object.keys(VOICES).filter(id => A.state.counts[id] > 0);
-      tone(
-        d,
-        t,
-        'sine',
-        [
-          [0, 46],
-          [0.09, 86],
-          [0.3, 60],
-          [0.44, 90],
-          [0.67, 92],
-          [1, 46]
-        ],
-        [
-          [0.012, 0.52 * v],
-          [0.24, 0.3 * v],
-          [0.45, 0.42 * v],
-          [0.68, 0.44 * v],
-          [1, 0]
-        ]
-      );
-      hiss(d, t, 0.95, 0.11 * v, 300, 1700, 0.6);
-      SAID.forEach(([at, len, hard, note], i) => {
-        const n = night && note === 4 ? 3 : note;
-        rattle(d, t + at, hz(n + 12), {
-          dur: len,
-          rate: 44,
-          from: 0.8,
-          to: 0.9,
-          level: 0.95 * v * hard,
-          mouth: [
-            [500, 3, 1],
-            [1150, 5, 0.45]
-          ]
-        });
-        hiss(d, t + at, 0.022, 0.16 * v * hard, 2600, 1200, 1);
-        if (i > 3)
-          choir.forEach((id, k) => (hard === 1 || k < 3) && VOICES[id](out(d, Math.sin(k * 2.4) * 0.8, t), t + at + k * 0.007, n, 0.72 * v * hard));
-      });
-    },
     // One more fly, one more step up.
     tally(d, t, o) {
       const f = hz(degree(4 + Math.min(15, o.n || 0), 0) + 24);
@@ -110,8 +55,8 @@
     // Somebody small, who was not ready.
     late(d, t, o) {
       const v = VOICES[o.id] || VOICES.common;
-      v(d, t, 7, 0.5);
-      v(d, t + 0.13, 4, 0.7);
+      v(d, t, degree(3), 0.5);
+      v(d, t + 0.13, degree(2), 0.7);
     },
     // A tongue that is hotter than the fly was expecting.
     sizzle(d, t) {
@@ -263,21 +208,6 @@
       );
     }
   });
-  // Everybody stops singing for a moment, and then goes on from where they were.
-  function duck(level, secs, back = 0.6) {
-    const b = A.ctx && A._bus();
-    if (!b || !b.chorus) return;
-    const t = A.ctx.currentTime;
-    for (const [g, v] of [
-      [b.chorus.gain, A.vol.chorus],
-      [b.air.gain, A.vol.air]
-    ]) {
-      g.cancelScheduledValues(t);
-      g.setTargetAtTime(v * level, t, 0.02);
-      g.setTargetAtTime(v, t + secs, back / 3);
-    }
-  }
-
   /* ---------- light, and rings on the water ---------- */
   const painted = new Map();
   // Something painted once and stamped from then on.
@@ -341,12 +271,14 @@
 
   /* ---------- the Big Croak ---------- */
   // Everybody breathes in. There is a moment of nothing. Then it goes out over the water, and whatever it gets to, answers.
-  const BREATH = 0.2,
-    OUT = 0.25, // the breath, and the nothing
+  const OUT = WORDS[0].at / 1000, // the breath
+    BREATH = OUT - 0.02,
+    FINAL = SAID[7][0], // the last thing that is said, and it is said the loudest
     FRONT = 0.62, // how long it takes to get to the far end
     HOLD = 0.5, // how long you may look at what it won
     CARRY = 0.27; // and how long that takes to reach the counter
   let C = null;
+  const C0 = { hushed: 0 }; // when it was last quiet for a while
   // When the noise gets there. A toad hears it across the water, a fly hears it through the air.
   const when = d => FRONT * (1 - Math.sqrt(1 - clamp(d / C.span, 0, 1))),
     toToad = q => Math.hypot(q.x - V.hero.x, (q.y - V.hero.y) / FLAT) / V.U,
@@ -359,7 +291,7 @@
       flies = V.flies.filter(V.plain);
     C = {
       t: 0,
-      out: self ? 0 : OUT,
+      out: OUT,
       self,
       n: p.n || 0,
       cold: p.cold || 0,
@@ -379,15 +311,17 @@
     share(flies);
     V.big = 1.3;
     V.lickBank = -8; // nobody helps themselves just now
-    V.spawnIn = C.out + FRONT + (self ? 0.1 : 0.55);
+    V.spawnIn = C.out + FRONT + (self ? 0.1 : 0.7);
+    // Afterwards nobody says anything, and they all look at you. The long silence is at most once a minute.
+    const full = !self && V.t - (C0.hushed || -99) > 60;
+    if (full) C0.hushed = V.t;
+    A.sfx('croak', { auto: self, full });
     if (self) return;
     $('#pond').classList.add('croaking');
     V.due = C.n;
     V.hushed = V.t + OUT + FRONT;
     V.stare = V.t + OUT;
     for (const q of all()) q.thinkIn = 0;
-    A.sfx('breath');
-    duck(0.06, 1.85);
     wave({ from: 0.62, to: (V.hero.size * 1.06) / V.U, life: BREATH, w: 0.02, a: 0.4, in: true });
     const b = $('#btnCroak');
     if (b && b.animate && !V.calm) b.animate([{ scale: 0.84 }, { scale: 1.14 }, { scale: 1 }], { duration: 300, easing: 'ease-out' });
@@ -443,6 +377,7 @@
     }
     for (const f of list) f.held = true;
     V.shoot(s.q, list[0], {
+      quiet: 1,
       w: s.q.hero ? 1.15 : 0.95,
       chain: list.slice(1),
       onHit(g) {
@@ -509,11 +444,10 @@
       }
     // the flies would like to know what that was going to be
     if (!c.self && c.t < OUT) for (const f of V.flies) if (V.plain(f) && !f.still) f.rot += (clamp((q.x - f.x) / V.U, -1, 1) * 0.6 - f.rot) * towards(26, dt);
-    if (c.self ? was === 0 : over(OUT)) {
+    if (over(OUT)) {
       q.sqv = c.self ? 6 : 15;
       q.busy = 0.3;
       V.stir(c.self ? 0.35 : 1);
-      A.sfx('brekekekex', { v: c.self ? 0.4 : 1 });
       wave({ to: c.span * 1.08, life: FRONT, a: c.self ? 0.42 : 0.6 });
       if (c.self) wave({ to: c.span * 0.8, life: FRONT, a: 0.3, t: -0.16 });
       else {
@@ -523,26 +457,24 @@
     }
     while (c.shots.length && c.t >= c.shots[0].at) fire(c.shots.shift());
     if (c.self) {
-      if (over(0.42)) V.pop(q.x, crown(), '+' + TE.fmt(c.n), { size: V.U * 0.045, col: GOLD, life: 1.4 });
-      if (c.t > 1.4) settle();
+      if (over(OUT + 0.42)) V.pop(q.x, crown(), '+' + TE.fmt(c.n), { size: V.U * 0.045, col: GOLD, life: 1.4 });
+      if (c.t > OUT + 1.4) settle();
       return;
     }
     // KOAX, and KOAX
-    for (const i of [4, 6])
-      if (over(OUT + SAID[i][0])) {
-        wave({ to: c.span * (i === 4 ? 0.95 : 0.8), life: FRONT, a: 0.5 });
-        if (!V.calm) V.shake = Math.max(V.shake, 0.4);
-        V.stir(1);
-      }
     for (const i of [5, 7])
-      if (over(OUT + SAID[i][0]))
+      if (over(OUT + SAID[i][0])) {
+        wave({ to: c.span * (i === 5 ? 0.95 : 0.8), life: FRONT, a: 0.5 });
+        if (!V.calm) V.shake = Math.max(V.shake, i === 5 ? 0.4 : 0.6);
+        V.stir(1);
         for (const o of V.toads)
           if (!(o.busy > 0)) {
             o.puffTo = 1;
-            o.puffT = 0.12;
+            o.puffT = SAID[i][1];
             if (!V.calm) o.sqv += 3;
           }
-    if (c.full < 0 && (c.got >= c.all ? c.t > OUT + 0.75 : c.t > OUT + 1.4)) {
+      }
+    if (c.full < 0 && c.t > OUT + FINAL + (c.got >= c.all ? 0.1 : 0.35)) {
       c.full = c.kick = c.t;
       A.sfx('tallied');
       V.stare = V.t + 1.2;
@@ -594,7 +526,7 @@
   function lips(t) {
     let o = 0.2;
     for (const [at, len, hard] of SAID) if (t >= at && t < at + len) o = 0.45 + 0.55 * hard * Math.sin(((t - at) / len) * Math.PI);
-    return t < 0 || t > 0.86 ? 0 : o;
+    return t < 0 || t > FINAL + SAID[7][1] ? 0 : o;
   }
 
   /* ---------- very large letters ---------- */
@@ -1261,7 +1193,7 @@
       V.hero.puffT = WIND;
     }
     if (!great) return;
-    duck(0.12, 1.5);
+    A.duck(0.12, 1.5);
     V.hushed = V.t + WIND; // they have heard about this
     V.stare = V.t + WIND + 1.3;
     for (const q of V.toads) q.thinkIn = 0;

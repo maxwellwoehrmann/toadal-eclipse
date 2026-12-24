@@ -341,7 +341,7 @@
     const all = TE.game.derived.x('all.ice') > 1,
       list = V.toads.filter(q => (q.id === 'wood' || all) && !q.away && !q.up).sort((a, b) => b.v - a.v),
       first = list.find(q => q.id === 'wood') || list[0] || V.hero;
-    say('crack', { pan: (first.x / V.W) * 1.4 - 0.7 });
+    say('shards', { pan: (first.x / V.W) * 1.4 - 0.7 });
     list.forEach((q, i) => (q.cracked = V.t + Math.min(0.3, i * 0.035)));
     // then nothing, for a moment
     V.after(V.FROST.hold, () => {
@@ -496,7 +496,7 @@
         ]
       );
     },
-    crack(d, t) {
+    shards(d, t) {
       [0, 0.018, 0.045].forEach(at => hiss(d, t + at, 0.03, 0.4, 5200, 1500, 0.8));
       tone(
         d,

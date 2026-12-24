@@ -160,7 +160,7 @@
         ]
       );
     },
-    tock(d, t, o) {
+    clack(d, t, o) {
       const f = o.f || 420;
       tone(
         d,
@@ -243,7 +243,7 @@
       hiss(d, t, 0.13, 0.13, 700, 260, 0.9);
     },
     // Somebody has found the switch.
-    lamp(d, t) {
+    switched(d, t) {
       for (const at of [0, 0.12, 0.3])
         tone(d, t + at, 'square', [[0, 1400]], [
           [0.001, 0.035],
@@ -703,7 +703,7 @@
         [
           1.9,
           (e, q) => {
-            A.sfx('tock', { f: 300, pan: panOf(q) });
+            A.sfx('clack', { f: 300, pan: panOf(q) });
             q.sqv = 6;
             if (e.first) {
               push(V.hero, 0.1, -0.4);
@@ -716,12 +716,12 @@
             push(q, 0.14, 0.5);
           }
         ],
-        [2.35, e => e.first && A.sfx('tock', { f: 620 })],
+        [2.35, e => e.first && A.sfx('clack', { f: 620 })],
         [
           3.35,
           (e, q) => {
             if (!e.first) return;
-            A.sfx('tock', { f: 430 });
+            A.sfx('clack', { f: 430 });
             q.sqv = 5;
             q.blinkT = 0.16;
           }
@@ -779,15 +779,15 @@
             V.ripple(q.x, q.y, q.size * 0.8);
           }
         ],
-        [1.05, (e, q) => A.sfx('tock', { f: 700, pan: panOf(q) })],
+        [1.05, (e, q) => A.sfx('clack', { f: 700, pan: panOf(q) })],
         [
           1.45,
           (e, q) => {
-            A.sfx('tock', { f: 820, pan: panOf(q) });
+            A.sfx('clack', { f: 820, pan: panOf(q) });
             watch(q, ...face(V.hero), 0.9);
           }
         ],
-        [2.25, (e, q) => A.sfx('tock', { f: 260, pan: panOf(q) })]
+        [2.25, (e, q) => A.sfx('clack', { f: 260, pan: panOf(q) })]
       ],
       step(e, q, t) {
         const top = G().derived.thunder ? 1 : 0;
@@ -1591,7 +1591,7 @@
     }
     if (Math.random() < dt * 9 && t < LOG.crown) stare(x, y - V.U * 0.06, 0.7, 0.25);
     if (was < LOG.near && t >= LOG.near) {
-      A.sfx('tock', { f: 180 });
+      A.sfx('clack', { f: 180 });
       for (const q of V.toads) if (q.v < 0.05) push(q, 0.1, 0.4);
     }
     if (was < LOG.crown && t >= LOG.crown) stare(x + V.U * 0.02, y - V.U * 0.3, 0.32);
@@ -1883,7 +1883,7 @@
       const was = L.t;
       L.t += dt;
       if (id === 'light') {
-        if (was < 0 && L.t >= 0) A.sfx('lamp', { pan: -0.5 });
+        if (was < 0 && L.t >= 0) A.sfx('switched', { pan: -0.5 });
         if (was < 0.3 && L.t >= 0.3) {
           const [x, y] = lampAt();
           // more flies about. This is where from
@@ -1895,7 +1895,7 @@
           y = V.waterY(EGG[1]);
         V.splash(x, y + V.U * 0.03, V.U * 0.09);
         A.sfx('plop', { size: 1.3, pan: -0.3 });
-        A.sfx('tock', { f: 150 });
+        A.sfx('clack', { f: 150 });
         stare(x, y, 1.8);
         V.busyBank = V.t + 0.1;
       }

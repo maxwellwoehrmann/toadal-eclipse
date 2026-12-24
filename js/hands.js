@@ -447,7 +447,7 @@
       if (h === 0 && a.down === i) {
         a.down++;
         o.sqv = 8;
-        A.sfx('tock', { i, pan: panOf(a.x) });
+        A.sfx('rung', { i, pan: panOf(a.x) });
         if (i === a.L.length - 1 && first('whisk')) V.after(0.5, () => tell('You have taken out the one at the bottom. The others have agreed not to look down.'));
       }
     });
@@ -590,7 +590,7 @@
         a.cx = clamp(a.cx, r, V.W - r);
         a.vx *= -0.55;
         a.spin *= -0.6;
-        if (Math.abs(a.vx) > 0.12) A.sfx('bonk', { pan: panOf(a.cx) });
+        if (Math.abs(a.vx) > 0.12) A.sfx('thump', { pan: panOf(a.cx) });
         aim(q);
       }
       if (a.vy > 0 && (onHead(q, a, was) || (a.cy + a.size * 0.3 > floor && down(q, a, floor)))) return;
@@ -659,7 +659,7 @@
         a.spin = V.calm ? 0 : clamp(a.spin + (d < 0 ? -4 : 4), -9, 9);
         o.sqv = 8;
         o.happy = 0.35;
-        A.sfx('bonk', { pan: panOf(t.x) });
+        A.sfx('thump', { pan: panOf(t.x) });
         aim(q);
       }
     }
@@ -678,7 +678,7 @@
       y = a.cy - V.hz * V.H * 0.7;
     if (Math.hypot(x, y) > V.U * 0.15) return false;
     a.web = { t: 0, x: a.cx, y: a.cy, v: Math.max(0.7, Math.hypot(a.vx, a.vy)) };
-    A.sfx('boing', { pan: -0.7 });
+    A.sfx('sprung', { pan: -0.7 });
     TE.game.emit('inWeb');
     return true;
   }
@@ -735,7 +735,7 @@
     a.trail = [];
     q.sqv = 14;
     q.paint = null;
-    A.sfx('bonk', { pan: panOf(a.x), low: 1 });
+    A.sfx('thump', { pan: panOf(a.x), low: 1 });
     V.burst(a.x, a.y, 5, ['#eafaff', '#ffffff'], 0.7);
     return true;
   }
@@ -1235,7 +1235,7 @@
     fling(d, t, o) {
       hiss(d, t, 0.22, 0.2 * (0.4 + 0.6 * o.k), 420, 1900, 1.1);
     },
-    bonk(d, t, o) {
+    thump(d, t, o) {
       const f = o.low ? 150 : 300;
       tone(
         d,
@@ -1252,7 +1252,7 @@
       );
     },
     // one place down
-    tock(d, t, o) {
+    rung(d, t, o) {
       const f = hz(degree(5 + (o.i || 0), A.state.night > 0.5) + 24);
       tone(
         d,
@@ -1268,7 +1268,7 @@
         ]
       );
     },
-    boing(d, t) {
+    sprung(d, t) {
       const path = [[0, 190]];
       for (let i = 1; i < 10; i++) path.push([i * 0.045, (320 - i * 12) * (i % 2 ? 1.5 - i * 0.05 : 0.8 + i * 0.02)]);
       tone(d, t, 'triangle', path, [
