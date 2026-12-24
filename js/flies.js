@@ -815,7 +815,7 @@
     }
   };
 
-  // The ordinary ones come in crowds, so each is painted once per wing position and stamped after that.
+  // The ordinary ones come in crowds, so each is painted once per wing position and stamped after that. Other files can add to them.
   const CROWD = new Set(['fly', 'fly1', 'fly2', 'fly3', 'fly4', 'fly5', 'fly6', 'fly7', 'fly8', 'space']),
     stamps = new Map(),
     BEATS = 6;
@@ -860,5 +860,5 @@
     c.restore();
   }
   const clampF = v => (v < 0 ? 0 : v > 1 ? 1 : v);
-  TE.flies = { FLIES, drawFly, dpr: 0 };
+  TE.flies = { FLIES, CROWD, drawFly, dpr: 0 };
 })(typeof window !== 'undefined' ? window : globalThis);
