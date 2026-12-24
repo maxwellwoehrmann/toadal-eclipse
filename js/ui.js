@@ -80,12 +80,17 @@
       drawToad(c, id, w / 2, y, k, { look: { x: 0.2, y: -0.2 }, ...pose }, 2);
     });
   }
-  const shadow = (cv, w, h) => {
+  // Somebody or something you have not met yet: only the shape of it, dark on a light bank and pale on a dark one.
+  const darkBank = () => {
+    const t = document.documentElement.dataset.theme;
+    return CSS.supports('color', 'light-dark(red, red)') && (t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+  };
+  const shadow = cv => {
     const c = cv.getContext('2d');
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-in';
-    c.fillStyle = 'rgba(20,60,52,.55)';
+    c.fillStyle = darkBank() ? 'rgba(206,228,200,.6)' : 'rgba(20,60,52,.55)';
     c.fillRect(0, 0, cv.width, cv.height);
     c.restore();
   };
