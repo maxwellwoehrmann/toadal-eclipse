@@ -29,6 +29,18 @@
     axolotl: [[0.777, 0.991], [0.878, 1.03], [0.711, 1.03]],
     purple: [[0.242, 0.761]]
   };
+  // Where the things you have licked stand on the far bank, in the order of data.js: [across, row]. The toads on the log sit in front
+  // of them, so they are arranged like people in a photograph: in the gaps, and behind, a little higher up.
+  const SPOTS = [
+    [0.03, 0], [0.318, 1], [0.425, 1], [0.222, 0], [0.638, 1], [0.272, 0], [0.745, 1], [0.532, 1], [0.126, 0], [0.856, 1],
+    [0.585, 2], [0.372, 2], [0.692, 2], [0.078, 0], [0.8, 2], [0.905, 0], [0.478, 2], [0.95, 0], [0.175, 1], [0.255, 2]
+  ];
+  // The middle of one of them, and its size.
+  const spot = i => {
+    const [x, row] = SPOTS[i],
+      z = S.U * [0.052, 0.05, 0.046][row];
+    return [x * (S.W - (S.lane ? 40 : 0)), S.hz * S.H + S.U * [0.006, -0.024, -0.049][row] - z * 0.475, z];
+  };
   const PLUMP = { goliath: 0.6, bullfrog: 0.72, cane: 0.74, axolotl: 0.86, surinam: 0.86, spadefoot: 0.86 };
   const NO_PAD = { surinam: 1, spadefoot: 1, goliath: 1, axolotl: 1, purple: 1 },
     NO_TONGUE = { surinam: 1, clawed: 1, axolotl: 1, purple: 1 };
@@ -72,7 +84,9 @@
     bent: null,
     hover: false,
     bigFlies: 1,
-    busyUI: false
+    busyUI: false,
+    tied: false,
+    coming: {} // landmarks that have been licked, but have not got here yet
   };
   // Other files join in here. Each layer is a list of functions (c, W, H, U), painted in this order:
   //   sky: behind the far bank. water: on the water, under the lily pads. middle: over the toads, under the flies and tongues.
@@ -540,7 +554,7 @@
       }
     }
     const d = from ? Math.hypot(target.x - from.x, target.y - from.y) : Math.hypot(target.x - m.x, target.y - m.y);
-    S.tongues.push({
+    const g = {
       from,
       riders,
       solo: o.solo,
@@ -563,7 +577,8 @@
       onHit: o.onHit,
       onHome: o.onHome,
       chain: o.chain || null
-    });
+    };
+    S.tongues.push(g);
     q.busy = 0.3;
     if (q.hero && !S.calm) {
       q.leanTo = clamp((target.x - m.x) / S.U, -1, 1) * 0.17;
@@ -571,6 +586,7 @@
     }
     q.aimAt = { x: target.x, y: target.y, t: S.t + 0.25 };
     aimEyes(q);
+    return g;
   }
   const eOut = t => 1 - Math.pow(1 - t, 3),
     eIn = t => t * t;
@@ -665,7 +681,7 @@
     const m = g.m,
       dx = g.x - m.x,
       dy = g.y - m.y,
-      wob = g.hit ? Math.sin(g.t * 60) * 0.05 * g.k : 0,
+      wob = g.hit ? Math.sin(g.t * 60) * 0.05 * g.k * Math.exp((g.out - g.t) * 5) : 0,
       b = g.bend * (1 - g.k * 0.55) + wob,
       cx = (m.x + g.x) / 2 - dy * b,
       cy = (m.y + g.y) / 2 + dx * b,
@@ -761,7 +777,8 @@
       life: o.life || 0.85,
       size: o.size || S.U * 0.042,
       col: o.col || '#fff6d6',
-      vy: -S.U * 0.12
+      weight: o.weight || 0, // 0: the fat letters. For whole sentences: 700
+      vy: -S.U * (o.rise || 0.12)
     });
   }
   function burst(x, y, n, cols, sp = 1, sz = 1) {
@@ -1663,7 +1680,7 @@
     if (S.leaving) return;
     const O = S.owed;
     O[id] = (O[id] || 0) + n;
-    if (id === 'you' && S.whip) return;
+    if (id === 'you' && (S.whip || S.tied)) return; // tied: it is out already, on business of its own (moments.js)
     const list = id === 'you' ? [S.hero] : S.toads.filter(q => q.id === id && q.busy <= 0 && !q.dropY);
     if (id === 'flying') {
       O[id] = 0;
@@ -1725,7 +1742,7 @@
     const m = mouthOf(S.hero);
     for (let i = 0; i < 4; i++) S.waves.push({ x: m.x, y: m.y, t: -i * 0.13 });
     TE.audio.sfx('croak');
-    const shooters = [S.hero, ...S.toads].filter(q => !NO_TONGUE[q.id] && !q.dropY);
+    const shooters = [S.hero, ...S.toads].filter(q => !NO_TONGUE[q.id] && !q.dropY && !(q.hero && S.tied));
     S.flies
       .filter(f => !f.dead && !f.held && !f.special && !f.bent)
       .forEach((f, i) => {
@@ -2345,13 +2362,10 @@
         size: S.cowAt[0][2] * 0.94
       });
     if (TE.props)
-      TE.data.MARKS.forEach((m, i) => {
-        if (s.marks[m.id] && m.id !== 'moon' && m.id !== S.hideMark) {
-          const u = 0.035 + ((i * 7) % 18) * 0.0535,
-            z = U * 0.052;
-          TE.props.drawMark(c, m.id, u * W, hz + z * (0.1 + (i % 3) * 0.16), z, 0);
-        }
-      });
+      for (let row = 2; row >= 0; row--)
+        TE.data.MARKS.forEach((m, i) => {
+          if (s.marks[m.id] && m.id !== 'moon' && !S.coming[m.id] && SPOTS[i][1] === row) TE.props.drawMark(c, m.id, ...spot(i), 0);
+        });
     if (s.up.log && I.drawLog) I.drawLog(c, W * 0.47, waterY(0), U * 0.2, S.t);
     if (s.up.stork && I.drawStork) I.drawStork(c, W * 0.47, waterY(0.2), U * 0.3, S.t);
     if (s.mum && !S.only) {
@@ -2623,7 +2637,7 @@
       const k = p.t / p.life,
         z = p.size * (k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : 1.1 - Math.min(0.1, (k - 0.12) * 0.5));
       c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
-      pop1(c, p.x, p.y, p.text, z, p.col);
+      pop1(c, p.x, p.y, p.text, z, p.col, 0.24, p.weight);
     }
     c.globalAlpha = 1;
     for (const s of S.says) bubble(c, s);
@@ -2871,6 +2885,7 @@
     openWeb,
     letGo,
     where,
+    spot,
     SEATS
   });
 })(typeof window !== 'undefined' ? window : globalThis);

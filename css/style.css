@@ -795,6 +795,13 @@ em {
   border-radius: 9px 9px 0 0;
   transition: height 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
+/* while your own tongue is taking it up */
+.led .lickup {
+  transition: none;
+}
+.led .stop b {
+  visibility: hidden;
+}
 .stop {
   position: absolute;
   left: 50%;
