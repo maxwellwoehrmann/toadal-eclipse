@@ -600,7 +600,7 @@
     }
 
     /* ---------- the croak, the thaw, the rain ---------- */
-    function croak() {
+    function croak(auto) {
       if (!D.canCroak || S.croak > 0) return false;
       const n = Math.max(1, Math.floor(seconds(D.croakSecs) + D.click * D.swarm));
       gain(n);
@@ -609,7 +609,7 @@
       S.life.croaks++;
       if (add('croak.thaw')) thaw();
       if (add('croak.wake')) buff('awake', add('croak.wake'), true);
-      emit('croak', { n });
+      emit('croak', { n, auto: auto === true });
       return true;
     }
     function thaw(quietly) {
@@ -940,7 +940,7 @@
           for (let k = 0; k < 12 && toadCost(id) <= S.flies * 0.2; k++) buyToad(id);
         }
       auto = false;
-      if (on('croak') && !S.croak) croak();
+      if (on('croak') && !S.croak) croak(true);
     }
     function checkAch(loud) {
       for (const a of X.ACH || [])

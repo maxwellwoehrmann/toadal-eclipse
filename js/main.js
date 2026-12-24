@@ -423,17 +423,19 @@
       t0 = performance.now();
     let done = false;
     V.hero.busy = 0.6;
-    A.sfx('lick', { streak: 12 });
+    A.sfx('flick', { out: 0.13 });
     (function step(now) {
       const t = (now - t0) / 1000,
         k = t < 0.13 ? 1 - Math.pow(1 - t / 0.13, 3) : 1 - Math.pow(Math.min(1, (t - 0.16) / 0.26), 2);
       if (t >= 0.13 && !done) {
         done = true;
+        A.sfx('lick', { deg: 5, pan: 0.3 });
         hit();
       }
       c.clearRect(0, 0, W, H);
       if (t > 0.43) {
         cv.remove();
+        A.sfx('glp');
         V.hero.sqv = 6;
         return;
       }
@@ -528,7 +530,7 @@
       .on('wrapped', p => {
         if (p.first) voice('This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.', { p: 4 });
       })
-      .on('croak', () => V.bigCroak())
+      .on('croak', p => V.bigCroak(p))
       .on('thaw', p => V.crackIce(p.n))
       .on('born', () => V.birth())
       .on('rain', p => {
@@ -687,7 +689,7 @@
           d.close();
           g.putBack(b.dataset.m);
           V.moon.gone = false;
-          A.sfx('meta');
+          A.sfx('back');
           voice('You have put it back. It is standing further away.', { p: 4 });
           save();
         })
@@ -745,7 +747,7 @@
     V.toads = [];
     V.syncToads();
     U.closeEgg();
-    A.sfx('land');
+    A.sfx('hatch', { body: S.body, outside: 1 });
     V.splash(V.hero.x, V.hero.y, V.hero.size);
     V.burst(V.hero.x, V.hero.y - V.hero.size * 0.5, 26, ['#dff5ea', '#bfe9dc', '#ffffff'], 1.4, 1.6);
     U.hush();
@@ -875,9 +877,6 @@
     if ((storyT += dt) > 0.25) {
       storyT = 0;
       story();
-      const c = {};
-      for (const q of X.TOADS) c[q.id] = D.toad[q.id].n;
-      Object.assign(A.state, { counts: S.flags.egg ? {} : c, night: D.night ? 1 : 0, rain: V.rainK, pond: S.pond });
       if (!(TE.finale && TE.finale.on)) V.moon.gone = !!S.flags.moonless;
     }
     if ((saveT += dt) > 12) {
@@ -1040,7 +1039,7 @@
       V.letGo();
       save();
     });
-    for (const k of ['pointerup', 'touchend', 'click']) addEventListener(k, () => A.start(), { passive: true }); // iPhones only unlock sound on the way up
+    for (const k of ['pointerdown', 'keydown', 'pointerup', 'touchend', 'click']) addEventListener(k, () => A.start(), { passive: true, capture: true }); // iPhones only unlock sound on the way up
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         save();
@@ -1052,10 +1051,6 @@
       }
     });
     addEventListener('pagehide', save);
-    A.onCroak = (id, at) => {
-      const wait = Math.max(0, (at - A.ctx.currentTime) * 1000);
-      setTimeout(() => V.puffUp(id), wait);
-    };
     if (document.fonts && document.fonts.load) {
       document.fonts.load('20px "Bagel Fat One"');
       document.fonts.load('700 16px "Baloo 2"');
