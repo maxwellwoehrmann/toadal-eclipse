@@ -25,6 +25,7 @@
   ];
 
   // scale: how big it sits in the pond. eye: x, y, r (radius), lid (0 wide awake .. 1 shut), pupil: h, v or round.
+  // own: how much harder it is for the night to change its colour (light.js).
   const LOOKS = {
     you: {
       scale: 1.25,
@@ -298,6 +299,7 @@
     },
     golden: {
       scale: 0.82,
+      own: 0.3,
       skin: '#ff9a1f',
       dark: '#d96f0c',
       light: '#ffc65e',
@@ -326,6 +328,7 @@
       belly: '#fff0f1',
       ink: '#7c3048',
       custom: 'axolotl',
+      own: 0.3,
       sac: false,
       eye: { x: 29, y: -61, r: 5, iris: '#2a1420', pupil: 'none', lid: 0 },
       mouth: { x: 25, y: -50, dip: 10, curl: 7 }
@@ -1870,12 +1873,13 @@
     return cv;
   }
 
-  // pose: { look:{x,y}, blink:0..1, open:0..1, puff:0..1, squash:-1..1, flip, hats:[ids], still }
+  // pose: { look:{x,y}, blink:0..1, wide:0..1 (lids up), open:0..1, puff:0..1, squash:-1..1, flip, hats:[ids], still }
   // z and side: how far away it sits and which side the Moon is on (light.js). Leave them out for a picture in plain colours.
   function drawToad(c, id, x, y, size, pose = {}, dpr = 1, z = '', side = 1) {
     const L = z ? TE.light.look(id, z) : LOOKS[id],
       k = size / 100,
-      q = pose.squash || 0;
+      q = pose.squash || 0,
+      lamp = pose.flip ? -side : side;
     c.save();
     c.translate(x, y);
     if (pose.lean) c.transform(1, 0, -pose.lean, 1, 0, 0); // it leans from the feet
@@ -1897,10 +1901,10 @@
       }
     const full = L.custom ? 0 : pose.full || 0,
       body = bodySprite(id, size * dpr, full);
-    c.drawImage(z ? TE.light.lit(id + full, body, z, side, body.width / BOX.w, L.custom ? null : L.eye) : body, BOX.x, BOX.y, BOX.w, BOX.h);
+    c.drawImage(z ? TE.light.lit(id + full, body, z, lamp, body.width / BOX.w, { eye: LOOKS[id].custom ? null : LOOKS[id].eye, own: L.own }) : body, BOX.x, BOX.y, BOX.w, BOX.h);
     if (pose.warts) {
       const w = wartSprite(id, pose.warts, size * dpr);
-      if (w) c.drawImage(z ? TE.light.lit(id + 'w' + pose.warts, w, z, side, 0.01) : w, BOX.x, BOX.y, BOX.w, BOX.h);
+      if (w) c.drawImage(z ? TE.light.lit(id + 'w' + pose.warts, w, z, lamp, 0) : w, BOX.x, BOX.y, BOX.w, BOX.h);
     }
     const gulp = pose.gulp || 0,
       open = Math.max(pose.open || 0, L.sac === false && !gulp ? (pose.puff || 0) * 0.55 : 0);
@@ -1911,7 +1915,7 @@
     for (const d of [-1, 1]) {
       const g = !gulp || (pose.side && pose.side !== d) ? 0 : gulp;
       if (g) c.translate(0, g * sink);
-      eye(c, L, d, look, Math.max(L.eye.lid * (pose.awake ? 0.25 : 1), pose.blink || 0, g * 0.95));
+      eye(c, L, d, look, Math.max(L.eye.lid * (1 - 0.75 * Math.max(pose.awake ? 1 : 0, pose.wide || 0)), pose.blink || 0, g * 0.95));
       if (g) c.translate(0, -g * sink);
     }
     mouth(c, L, open);
@@ -1936,8 +1940,8 @@
       let tall = 60;
       for (const h of stack) tall += HAT_TALL[h] || 24;
       const step = Math.max(24, Math.ceil((size * dpr) / 24) * 24),
-        key = stack.join() + '@' + step + z,
-        now = stack.some(h => MOVES.has(h)) ? Math.floor((pose.t || 0) * 10) : z ? TE.light.stamp() : 0;
+        key = stack.join() + '@' + step,
+        now = stack.some(h => MOVES.has(h)) ? Math.floor((pose.t || 0) * 10) : 0;
       let s = towers.get(key);
       if (!s || s.now !== now) {
         const k = step / 100,
@@ -1963,16 +1967,16 @@
             q.restore();
             y -= HAT_TALL[h] || 24;
           }
-        TE.light.wash(q, cv.width, cv.height, z);
       }
-      c.drawImage(s.cv, -85, hy - tall, 170, tall + 80);
+      c.drawImage(z ? TE.light.lit('hat' + key, s.cv, z, lamp, step / 100, { fresh: now, tall: true }) : s.cv, -85, hy - tall, 170, tall + 80);
     }
     if (L.custom === 'clawed') {
+      const col = z ? h => TE.light.col(h, z) : h => h;
       oval(c, 0, -60, 42, 38);
       c.fillStyle = 'rgba(200,235,245,.2)';
       c.fill();
       c.lineWidth = 4;
-      c.strokeStyle = 'rgba(240,250,255,.85)';
+      c.strokeStyle = alpha(col('#f0faff'), 0.85);
       c.stroke();
       c.beginPath();
       c.ellipse(0, -60, 33, 29, 0, -1.25, -0.45);
@@ -1981,7 +1985,7 @@
       c.stroke();
       c.beginPath();
       c.ellipse(0, -26, 31, 6, 0, 0, TAU);
-      c.fillStyle = '#d9dee0';
+      c.fillStyle = col('#d9dee0');
       c.fill();
       c.lineWidth = 3;
       c.strokeStyle = '#4b5358';
