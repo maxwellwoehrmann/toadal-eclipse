@@ -578,6 +578,7 @@
       [0, 0, 1, 1, 0, 1, 1, 0]
     ]; // two kinds answer each other
   let groove = 0,
+    since = 0, // when they started stamping
     empty = false,
     rest = { from: -9, to: -9, r: 0, over: true };
   // Whether this kind sings on this sixteenth, and if it is the one that starts everybody off again.
@@ -597,7 +598,10 @@
       base = P.bars[night ? 1 : 0][bar % 8],
       swing = k % 2 ? BEAT * 0.16 : 0,
       quiet = t < rest.to;
-    if (!k) groove = s.heat;
+    if (!k) {
+      if (!groove) since = t;
+      groove = s.heat;
+    }
     empty = !FORM[bar % 16];
     const hot = quiet || s.hush > 0.3 ? 0 : Math.min(groove, s.heat);
     if (hot) feet(k, bar, t, swing, hot);
@@ -642,7 +646,7 @@
   // They get behind you. At first everybody stamps on two and four. Then the reeds join in. In the empty bar the singing stops, and the
   // stamping does not.
   function feet(k, bar, t, swing, hot) {
-    const v = 1 - A.state.hush;
+    const v = (1 - A.state.hush) * (1 - 0.45 * clamp((t - since - 40) / 40, 0, 1)); // after a minute of it their feet get tired
     if (k === 4 || k === 12) stamp(t, v);
     else if (hot > 2 && (k === 7 || k === 14)) stamp(t + swing, v * 0.5);
     if (hot > 1 && FORM[bar % 16].length !== 1) {
@@ -733,7 +737,7 @@
     return { at, k: ((k % 16) + 16) % 16, wait: Math.max(0, at + lag() - now) };
   }
   // How far it has got, in sixteenths, for anybody who would like to put a foot down at the right moment.
-  const beat = () => (running() && nextAt ? step - (nextAt - A.ctx.currentTime) / BEAT : clock() / BEAT);
+  const pulse = () => (running() && nextAt ? step - (nextAt - A.ctx.currentTime) / BEAT : clock() / BEAT);
   // How long until something planned for then will be heard.
   const until = at => Math.max(0, at + lag() - clock());
   function schedule() {
@@ -1160,7 +1164,7 @@
   // Anything that is heard often and always sounds the same should go through replay().
   A.kit = { tone, hiss, hit, grit, rattle, replay, hz: tuned, degree, triad, out, duck, next, VOICES };
   Object.assign(A, { start, pause, sfx, applyVolume, place, lid, duck, dip, hold, resume, solo }); // things to do to it
-  Object.assign(A, { next, until, beat, clock, lag, busy, running, tuned, even }); // things to ask it
+  Object.assign(A, { next, until, beat: pulse, clock, lag, busy, running, tuned, even }); // things to ask it
   Object.assign(A, { VOICES, PARTS, FORM, SOLO, PLACES, CALLERS, CEILING, SFX, BEAT });
   // for sounds.js, and for the test bench
   Object.assign(A, { _build: c => (build(c), room()), _step: playStep, _tick: tick, _air: startAir, _bus: () => bus });
