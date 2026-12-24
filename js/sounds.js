@@ -16,6 +16,8 @@
   const note = (id, d) => degree(d) - (id === 'bullfrog' && d > 4 ? 12 : 0); // he does not go up there
   // The nearest note there is to so many hertz, for small things that are not worth writing a tune for.
   const near = f => A.tuned(Math.round(12 * Math.log2(f / hz(0))));
+  // One filter that closes, opening and shutting as it goes: how sharp, and [seconds, hertz], ...
+  const dull = (q, ...path) => ({ type: 'lowpass', q, path });
   const home = () => {
     const c = triad().map(d => d + 5);
     return [...c, c[0] + 5];
@@ -29,6 +31,7 @@
     lands = -9, // and when it gets there
     landed = -9,
     swallowed = -9,
+    hauled = [-9, 0], // when the long tongue last came home, and with how many
     deep = 0,
     said = 5;
 
@@ -59,7 +62,8 @@
     if (!i) way = (way + 1 + Math.floor(Math.random() * (WAYS.length - 1))) % WAYS.length;
     return { d: p > 3 ? to - WAYS[way][i] : to + WAYS[way][i], home: i === 7, many: Math.min(3, 1 + Math.floor(turn++ / 48)) };
   }
-  // Where it lands: a click, a note that stays where it is put, a bit of an edge, and two wet drops. There are three of each, so that no two sound alike.
+  // Where it lands: a click, a note that stays where it is put, a bit of an edge, and two wet drops. There are three of each, so that no
+  // two sound alike.
   function smack(d, t, g, v) {
     const n = degree(g),
       f = hz(n + 24);
@@ -135,7 +139,7 @@
       if (o.still) hit(d, t, { f: [[0, f], [26, f / 4]], a: 1.5, h: 20, d: 240, l: 0.4 });
       if (o.crit) for (const [k, l, ms] of [[2, 0.12, 520], [3.01, 0.085, 420], [5.43, 0.04, 260]]) hit(d, t + 0.03, { f: f * k, a: 1.5, d: ms, l });
     },
-    // Down it goes: the same note, folded into a throat. n: how many there were, if there were a lot.
+    // Down it goes: the same note, folded into a throat.
     glp(d, t, o) {
       deep = o.big && t - swallowed < 0.6 ? deep + 1 : 0; // something large takes three goes, and each is further down
       let x = hz(degree(said) + 12);
@@ -149,11 +153,9 @@
         'glp' + Math.round(x) + s,
         0.14 * s,
         (d, t, v) => {
-          tone(d, t, 'sawtooth', [[0, x * 1.2], [0.034 * s, x * 0.7], [0.1 * s, x * 1.5]], [[0.005, 0.17 * v], [0.03 * s, 0.05 * v], [0.058 * s, 0.15 * v], [0.115 * s, 0]], {
-            type: 'lowpass',
-            q: 4,
-            path: [[0, 900], [0.034 * s, 560], [0.1 * s, 1700]]
-          });
+          const loud = [[0.005, 0.17 * v], [0.03 * s, 0.05 * v], [0.058 * s, 0.15 * v], [0.115 * s, 0]],
+            throat = dull(4, [0, 900], [0.034 * s, 560], [0.1 * s, 1700]);
+          tone(d, t, 'sawtooth', [[0, x * 1.2], [0.034 * s, x * 0.7], [0.1 * s, x * 1.5]], loud, throat);
           hit(d, t + 0.092 * s, { f: [[0, x * 2], [24, x * 3.4]], a: 1, d: 30, l: 0.09 * v });
         },
         d,
@@ -162,12 +164,16 @@
         rnd(-0.2, 0.2)
       );
       // the more there were, the more of a chord it is
-      const n = o.n || 0;
-      if (n > 2) home().slice(0, n > 11 ? 4 : n > 7 ? 3 : n > 4 ? 2 : 1).forEach((g, i) => hit(d, t + 0.1 + i * 0.016, { type: 'triangle', f: at(g) / 2, a: 3, d: 260 + n * 22, l: 0.12 }));
+      const n = t - hauled[0] < 0.4 ? hauled[1] : 0,
+        rich = n > 11 ? 4 : n > 7 ? 3 : n > 4 ? 2 : n > 2 ? 1 : 0;
+      home()
+        .slice(0, rich)
+        .forEach((g, i) => hit(d, t + 0.1 + i * 0.016, { type: 'triangle', f: at(g) / 2, a: 3, d: 260 + n * 22, l: 0.12 }));
     },
-    // There was nothing there.
+    // There was nothing there. (If no tongue has just left, this is the tongue leaving.)
     miss(d, t) {
-      const z = lands > t && lands - t < 0.2 ? lands : t;
+      if (t - left > 0.03) return SFX.flick(d, t, { out: 0.11 });
+      const z = lands;
       hit(d, z, { type: 'triangle', f: [[0, 360], [55, 250]], a: 2, d: 90, l: 0.34 });
       grit(d, z, { f: 1500, f1: 700, q: 1.1, a: 1, d: 45, l: 0.5 });
     },
@@ -206,6 +212,7 @@
       const n = o.n || 1,
         v = Math.min(1, 0.5 + n * 0.06),
         x = at(5);
+      hauled = [t, n];
       grit(d, t, { f: 600, f1: 3400, q: 2, a: 130, d: 60, l: 0.36 * v });
       tone(d, t, 'sine', [[0, x * 0.42], [0.16, x]], [[0.05, 0.05 * v], [0.14, 0.12 * v], [0.17, 0]]);
       for (let i = 0; i < Math.min(5, n - 1); i++) {
@@ -216,7 +223,8 @@
   });
 
   /* ---------- everybody else's catch ---------- */
-  // They land on the beat, and each has a mouth of its own size: hertz, how long, how loud. at: when. k: which sixteenth. A third on the same one is only seen.
+  // They land on the beat, and each has a mouth of its own size: hertz, how long, how loud. at: when. k: which sixteenth. A third on the
+  // same one is only seen.
   const MOUTH = {
     you: [700, 80, 0.24],
     common: [620, 74, 0.22],
@@ -285,15 +293,18 @@
       hit(d, t, { type: 'triangle', f: at(5) / 2, a: 2, h: 15, d: 600, l: 0.2 });
     },
     plop(d, t, o) {
-      const f = 340 / Math.pow(o.size || 1, 0.7);
-      tone(d, t, 'sine', [[0, f * 0.7], [0.07, f * 2.3], [0.1, f * 2.5]], [[0.01, 0.34], [0.06, 0.24], [0.13, 0]]);
-      hiss(d, t, 0.16, 0.1, 1400, 500, 0.7);
-      tone(d, t + 0.1, 'sine', [[0, f * 1.8], [0.05, f * 3]], [[0.006, 0.1], [0.07, 0]]);
+      const f = 340 / Math.pow(o.size || 1, 0.7),
+        v = o.v || 1;
+      tone(d, t, 'sine', [[0, f * 0.7], [0.07, f * 2.3], [0.1, f * 2.5]], [[0.01, 0.34 * v], [0.06, 0.24 * v], [0.13, 0]]);
+      hiss(d, t, 0.16, 0.1 * v, 1400, 500, 0.7);
+      tone(d, t + 0.1, 'sine', [[0, f * 1.8], [0.05, f * 3]], [[0.006, 0.1 * v], [0.07, 0]]);
     },
     // Whoever it is says so, once they have landed. n: how many came.
     hello(d, t, o) {
       if (!VOICES[o.id]) return;
-      home().slice(0, o.n > 4 ? 3 : 1).forEach((g, i) => VOICES[o.id](out(d, [0, -0.6, 0.6][i], t), t + 0.4 + i * 0.12, note(o.id, g), 0.85 * A.even(o.id) * (i ? 0.7 : 1)));
+      home()
+        .slice(0, o.n > 4 ? 3 : 1)
+        .forEach((g, i) => VOICES[o.id](out(d, [0, -0.6, 0.6][i], t), t + 0.4 + i * 0.12, note(o.id, g), 0.85 * A.even(o.id) * (i ? 0.7 : 1)));
     },
     // Twice as much, sung by whoever it was, twice. i: which of them. up: the second time round.
     voice(d, t, o) {
@@ -316,18 +327,22 @@
         quick = t - stretched < 0.18;
       stretched = t;
       if (quick) {
-        tone(d, t, 'sawtooth', [[0, x], [0.1, y * 1.1], [0.14, y]], [[0.02, 0.15], [0.11, 0.1], [0.17, 0]], { type: 'lowpass', q: 5, path: [[0, 500], [0.12, 2100]] });
+        tone(d, t, 'sawtooth', [[0, x], [0.1, y * 1.1], [0.14, y]], [[0.02, 0.15], [0.11, 0.1], [0.17, 0]], dull(5, [0, 500], [0.12, 2100]));
         return void hit(d, t + 0.11, { type: 'triangle', f: y * 2, a: 2, d: 120, l: 0.08 });
       }
-      tone(d, t, 'sawtooth', [[0, x], [0.16, y * 1.16], [0.2, y * 0.95], [0.25, y * 1.07], [0.3, y]], [[0.02, 0.2], [0.2, 0.16], [0.27, 0.12], [0.42, 0]], {
-        type: 'lowpass',
-        q: 5,
-        path: [[0, 500], [0.2, 2100], [0.42, 900]]
-      });
+      const loud = [[0.02, 0.2], [0.2, 0.16], [0.27, 0.12], [0.42, 0]],
+        rubber = dull(5, [0, 500], [0.2, 2100], [0.42, 900]);
+      tone(d, t, 'sawtooth', [[0, x], [0.16, y * 1.16], [0.2, y * 0.95], [0.25, y * 1.07], [0.3, y]], loud, rubber);
       hit(d, t + 0.3, { type: 'triangle', f: y * 2, a: 2, d: 240, l: 0.12 });
     },
     // Something new. If the tongue has only just set off, this waits until it gets there.
+    // If you have just hatched, it is only you.
     land(d, t) {
+      if (A.state.egg) {
+        A.lid();
+        SFX.plop(d, t, { size: 1.8 });
+        return grit(d, t, { f: 2400, f1: 700, q: 0.6, a: 4, d: 420, l: 0.4 });
+      }
       if (t - stretched < 0.05) t += 0.3;
       if (t - slapped > 0.05) {
         hit(d, t, { type: 'triangle', f: [[0, 420], [18, 185], [200, 165]], a: 1, h: 10, d: 260, l: 0.6 });
@@ -401,7 +416,8 @@
       if (k > 0.9) A.duck(0.08, dur + 0.7, 0.05, 0.5);
     },
     ribbit(d, t, o) {
-      (VOICES[o.id] || VOICES.you)(d, t, degree(o.deg === undefined ? Math.floor(Math.random() * 5) : o.deg), (o.v || 1) * 1.1 * Math.sqrt(A.even(o.id)));
+      const g = o.deg === undefined ? Math.floor(Math.random() * 5) : o.deg;
+      (VOICES[o.id] || VOICES.you)(d, t, degree(g), (o.v || 1) * 1.1 * Math.sqrt(A.even(o.id)));
     },
     lap(d, t) {
       hiss(d, t, 0.06, 0.07, 700, 1700, 2.2);
@@ -427,29 +443,29 @@
   });
 
   /* ---------- the big croak ---------- */
-  // It is from The Frogs, by Aristophanes, and it says what it says: when each syllable starts and how long it lasts, in ms after the press.
-  // The first fifth of a second is everybody breathing in.
+  // It is from The Frogs, by Aristophanes, and it says what it says: when each syllable starts and how long it is, in seconds. a, b: the shape of
+  // the mouth, before and after. tip: the consonant. up: a note higher.
   const E = [600, 1850],
     O = [520, 980],
-    EX = [600, 1900],
+    EX = [600, 1950],
     AX = [820, 1350];
-  // a, b: the shape of the mouth, before and after. tip: the consonant. up: a note higher. ring, shake: what it does to the pond. line, gap: where it is written.
   const WORDS = [
-    { at: 210, ms: 95, say: 'BRE', a: E, b: E, tip: 1700, up: 0, line: 0, ring: 1 },
-    { at: 328, ms: 82, say: 'KE', a: E, b: E, tip: 1900, up: 0, line: 0 },
-    { at: 432, ms: 82, say: 'KE', a: E, b: E, tip: 1900, up: 0, line: 0 },
-    { at: 536, ms: 165, say: 'KEX', a: E, b: EX, tip: 2100, up: 0, line: 0, ring: 1, shake: 0.5 },
-    { at: 810, ms: 120, say: 'KO', a: O, b: O, tip: 1300, up: 1, line: 1 },
-    { at: 938, ms: 215, say: 'AX', a: O, b: AX, tip: 0, up: 1, line: 1, ring: 1 },
-    { at: 1250, ms: 125, say: 'KO', a: O, b: O, tip: 1300, up: 1, line: 1, gap: 1 },
-    { at: 1382, ms: 330, say: 'AX', a: O, b: AX, tip: 0, up: 0, line: 1, ring: 1, shake: 1 }
+    { say: 'BRE', at: 0, secs: 0.075, a: E, b: E, tip: 1700, hard: 1 },
+    { say: 'KE', at: 0.078, secs: 0.065, a: E, b: E, tip: 1900, hard: 0.75 },
+    { say: 'KE', at: 0.156, secs: 0.065, a: E, b: E, tip: 1900, hard: 0.75 },
+    { say: 'KEX', at: 0.234, secs: 0.12, a: E, b: EX, tip: 2100, hard: 1 },
+    { say: 'KO', at: 0.37, secs: 0.065, a: O, b: O, tip: 1300, hard: 0.8, up: 1 },
+    { say: 'AX', at: 0.44, secs: 0.145, a: O, b: AX, hard: 1, up: 1 },
+    { say: 'KO', at: 0.6, secs: 0.065, a: O, b: O, tip: 1300, hard: 0.8, up: 1 },
+    { say: 'AX', at: 0.67, secs: 0.25, a: O, b: AX, hard: 1 }
   ];
   // One syllable out of one mouth: two strings a hair apart, chopped fifty times a second, and a mouth that changes shape while it is open.
   function speak(d, t, f, w, l, lead) {
     const c = A.ctx,
-      T = w.ms / 1000,
+      T = w.secs,
       chop = c.createGain(),
-      g = c.createGain();
+      g = c.createGain(),
+      n = Math.max(2, Math.round(T * 52));
     for (const k of [1, 1.007]) {
       const s = c.createOscillator();
       s.type = 'sawtooth';
@@ -461,7 +477,7 @@
       s.stop(t + T + 0.04);
     }
     chop.gain.setValueAtTime(0, t);
-    for (let i = 0; i < Math.round(T * 52); i++) {
+    for (let i = 0; i < n; i++) {
       chop.gain.linearRampToValueAtTime(1, t + i / 52 + 0.003);
       chop.gain.linearRampToValueAtTime(0.3, t + i / 52 + 0.016);
     }
@@ -484,24 +500,37 @@
     g.connect(d);
     if (lead && w.tip) grit(d, t, { f: w.tip, q: 1.2, a: 0.4, d: 16, l: 0.16 * l });
   }
+  let stopped = -99;
   Object.assign(SFX, {
-    // Everybody you own joins in, up to five deep. Then nobody says anything for a while. full: for quite a long while.
-    // auto: it did it by itself, so there is less of it.
-    croak(d, t, o) {
+    // In through the nose, and everybody else is quiet. They stay quiet for a while afterwards, and so does the water, but not more than
+    // once a minute.
+    breath(d, t) {
+      const full = t - stopped > 60;
+      grit(d, t, { f: 420, f1: 1500, q: 0.7, a: 190, d: 60, l: 0.16 });
+      A.hold(full ? 2.7 : 1.6);
+      if (!full) return;
+      stopped = t;
+      A.dip(0.1, 1.2, 1.3);
+    },
+    // Out. Everybody you own joins in, up to five deep. v: how much they mean it.
+    brekekekex(d, t, o) {
       const kinds = Object.keys(A.state.counts).filter(k => A.state.counts[k] > 0).length,
-        many = Math.min(o.auto || A.light ? 3 : 5, 1 + Math.floor((kinds + 1) / 2.5)),
-        v = o.auto ? 0.45 : 1;
-      if (!o.auto) {
-        grit(d, t, { f: 420, f1: 1500, q: 0.7, a: 190, d: 60, l: 0.1 });
-        A.hold(o.full ? 3.1 : 1.9);
-        if (o.full) A.dip(0.1, 1.9, 1.15);
-      } else A.duck(0.3, 1.7);
+        v = o.v || 1,
+        many = Math.min(A.light || v < 0.6 ? 3 : 5, 1 + Math.floor((kinds + 1) / 2.5)),
+        [, third, fifth] = triad();
       for (const w of WORDS)
         for (let j = 0; j < many; j++) {
-          const z = t + w.at / 1000 + j * 0.007;
-          speak(out(d, [0, -0.55, 0.55, -0.8, 0.8][j], z), z, hz(degree(w.up) + 12 + [0, 12, 7, -12, degree(triad()[1]) + 12][j]) * (1 + j * 0.003), w, [0.75, 0.36, 0.33, 0.5, 0.22][j] * v, !j);
+          const z = t + w.at + j * 0.006,
+            f = hz(degree((w.up || 0) + [0, 5, fifth, -5, 5 + third][j]) + 12) * (1 + j * 0.003);
+          speak(out(d, [0, -0.55, 0.55, -0.8, 0.8][j], z), z, f, w, [0.85, 0.42, 0.38, 0.5, 0.26][j] * v * w.hard, !j);
         }
-      hit(d, t + 1.382, { f: [[0, 140], [240, 62]], a: 4, h: 60, d: 520, l: 0.26 * v });
+      hit(d, t, { f: [[0, 128], [90, 64]], a: 3, h: 30, d: 260, l: 0.24 * v });
+      hit(d, t + 0.67, { f: [[0, 140], [240, 62]], a: 4, h: 60, d: 480, l: 0.3 * v });
+      if (v < 0.6) A.duck(0.35, 0.9);
+    },
+    croak(d, t) {
+      SFX.breath(d, t);
+      SFX.brekekekex(d, t + 0.2, {});
     }
   });
   A.WORDS = WORDS;
@@ -524,16 +553,18 @@
     roll = (d, t, n, gap, l, up = 0) => {
       for (let i = 0; i < n; i++) grit(d, t + i * gap, { type: 'highpass', f: 1900, q: 0.7, a: 0.5, d: 32, l: l + i * up });
     },
-    horn = (d, t, g, l, long, f1) =>
-      tone(d, t, 'sawtooth', [[0, at(g) * 0.98], [0.03, at(g)]], [[0.018, l], [long * 0.8, l * 0.78], [long, 0]], { type: 'lowpass', q: 1, path: [[0, 900], [0.08, f1 || 1500]] });
+    horn = (d, t, g, l, long, f1 = 1500) => {
+      const loud = [[0.018, l], [long * 0.8, l * 0.78], [long, 0]];
+      tone(d, t, 'sawtooth', [[0, at(g) * 0.98], [0.03, at(g)]], loud, dull(1, [0, 900], [0.08, f1]));
+    };
   const ODD = {
     gold: {
       ask(d, t) {
-        bell(d, t, 5, 0.09);
-        bell(d, t + 0.15, 7, 0.09);
+        bell(d, t, 5, 0.068);
+        bell(d, t + 0.15, 7, 0.068);
       },
       got(d, t) {
-        [5, 7, 9, 10, 12, 14].forEach((g, i) => bell(d, t + i * 0.055, g, 0.15, 800));
+        [5, 7, 9, 10, 12, 14].forEach((g, i) => bell(d, t + i * 0.055, g, 0.14, 800));
         tail(d, t + 0.33);
       }
     },
@@ -554,7 +585,8 @@
       },
       got(d, t) {
         [0, 0.1, 0.2, 0.4, 0.5, 0.6].forEach((a, i) => clop(d, t + a, i % 3 === 2 ? 620 : 880, 0.58));
-        tone(d, t + 0.68, 'sawtooth', [[0, 700], [0.09, 1350], [0.16, 1180], [0.24, 1300], [0.34, 980], [0.5, 520]], [[0.02, 0.34], [0.3, 0.27], [0.52, 0]], { type: 'bandpass', q: 1.4, f: 1500 });
+        const whinny = [[0, 700], [0.09, 1350], [0.16, 1180], [0.24, 1300], [0.34, 980], [0.5, 520]];
+        tone(d, t + 0.68, 'sawtooth', whinny, [[0.02, 0.34], [0.3, 0.27], [0.52, 0]], { type: 'bandpass', q: 1.4, f: 1500 });
       }
     },
     house: {
@@ -564,12 +596,13 @@
       got(d, t) {
         // there is somebody in
         [0, 0.13].forEach(a => rap(d, t + a, 0.36));
-        tone(d, t + 0.32, 'sawtooth', [[0, 120], [0.1, 210], [0.2, 170], [0.36, 330]], [[0.02, 0.1], [0.3, 0.12], [0.38, 0]], { type: 'bandpass', q: 4, path: [[0, 700], [0.36, 1500]] });
+        const hinge = { type: 'bandpass', q: 4, path: [[0, 700], [0.36, 1500]] };
+        tone(d, t + 0.32, 'sawtooth', [[0, 120], [0.1, 210], [0.2, 170], [0.36, 330]], [[0.02, 0.1], [0.3, 0.12], [0.38, 0]], hinge);
         VOICES.common(d, t + 0.8, 12, 1.3);
       }
     },
     butter: {
-      ask: (d, t) => tone(d, t, 'sine', [[0, 760], [0.14, 1080], [0.3, 900]], [[0.04, 0.09], [0.22, 0.08], [0.34, 0]]),
+      ask: (d, t) => tone(d, t, 'sine', [[0, 760], [0.14, 1080], [0.3, 900]], [[0.04, 0.056], [0.22, 0.05], [0.34, 0]]),
       got(d, t) {
         tone(d, t, 'sine', [[0, 900], [0.1, 1500], [0.55, 430]], [[0.03, 0.16], [0.45, 0.125], [0.58, 0]]);
         hit(d, t + 0.6, { f: [[0, 300], [70, 760]], a: 4, d: 120, l: 0.21 });
@@ -609,20 +642,28 @@
         [[0, 5, 0.38], [0.17, 9, 0.21], [0.34, 9, 0.21]].forEach(([a, g, l]) => pluck(d, t + a, g, l));
       },
       got(d, t) {
-        for (const [a, g, l] of [[0, 5, 0.4], [1, 9, 0.22], [1, 7, 0.18], [2, 9, 0.22], [2, 7, 0.18], [3, 3, 0.4], [4, 9, 0.22], [4, 6, 0.18], [5, 9, 0.22], [5, 6, 0.18], [6, 5, 0.4]])
-          pluck(d, t + a * 0.16, g, l);
+        // oom pah pah, oom pah pah, oom
+        [[5], [9, 7], [9, 7], [3], [9, 6], [9, 6], [5]].forEach((pah, i) => {
+          pluck(d, t + i * 0.16, pah[0], pah[1] ? 0.22 : 0.4);
+          if (pah[1]) pluck(d, t + i * 0.16, pah[1], 0.18);
+        });
         tail(d, t + 0.96, 0.12);
       }
     },
     may: {
       // one note, for as long as it has got
       ask(d, t, o) {
-        const ms = Math.max(1, (o.life || 5) * 1000);
-        hold('may', [hit(d, t, { f: at(12), a: 60, d: ms * 0.95, l: 0.09 }), hit(d, t, { f: at(12) * 2, a: 60, d: ms * 0.62, l: 0.02 })]);
+        const ms = (o.life || 5) * 1000,
+          g = keep('may', d);
+        hit(g, t, { f: at(12), a: 60, d: ms * 0.95, l: 0.055 });
+        hit(g, t, { f: at(12) * 2, a: 60, d: ms * 0.62, l: 0.012 });
       },
       got(d, t, o) {
         drop('may', t);
-        if (o.luck === false) return grit(d, t + 0.5, { f: 2600, q: 1, a: 0.4, d: 10, l: 0.16 });
+        if (o.luck === false) {
+          A.duck(0, 0.75, 0.03, 0.3);
+          return SFX.tick(d, t + 0.5);
+        }
         [5, 7, 9, 12, 14].forEach((g, i) => hit(d, t + i * 0.02, { f: at(g), a: 30, h: 200, d: 1700, l: 0.08 }));
       }
     },
@@ -641,7 +682,10 @@
         [15, 18, 15, 20].forEach((g, i) => tone(d, t + i * 0.055, 'square', [[0, at(g) / 2]], [[0.002, 0.04], [0.04, 0.04], [0.046, 0]]));
       },
       got(d, t) {
-        [5, 7, 9, 10, 12].forEach((g, i) => tone(d, t + i * 0.07, 'square', [[0, at(g)]], [[0.002, 0.13], [i === 4 ? 0.26 : 0.05, 0.1], [i === 4 ? 0.3 : 0.058, 0]], { type: 'lowpass', q: 1, f: 3200 }));
+        [5, 7, 9, 10, 12].forEach((g, i) => {
+          const long = i === 4 ? 0.3 : 0.058;
+          tone(d, t + i * 0.07, 'square', [[0, at(g)]], [[0.002, 0.13], [long * 0.87, 0.1], [long, 0]], dull(1, [0, 3200]));
+        });
       }
     },
     time: {
@@ -656,14 +700,16 @@
           t += gap;
           gap *= 0.86;
         }
-        for (const [k, l, ms] of [[1, 0.3, 1900], [2.4, 0.13, 1200], [3, 0.1, 900], [4.5, 0.05, 500]]) hit(d, t + 0.05, { f: hz(24) * k, a: 2, d: ms, l });
+        for (const [k, l, ms] of [[1, 0.21, 1900], [2.4, 0.09, 1200], [3, 0.07, 900], [4.5, 0.035, 500]])
+          hit(d, t + 0.05, { f: hz(24) * k, a: 2, d: ms, l });
       }
     },
     crane: {
       ask: (d, t) => tone(d, t, 'sawtooth', [[0, 150], [0.45, 260]], [[0.05, 0.31], [0.4, 0.31], [0.48, 0]], { type: 'bandpass', q: 5, f: 900 }),
       got(d, t) {
         for (let i = 0; i < 10; i++) clop(d, t + i * 0.055, 500 * Math.pow(1.09, i), 0.2);
-        tone(d, t + 0.05, 'sawtooth', [[0, 150], [0.55, 520], [0.62, 470]], [[0.03, 0.16], [0.5, 0.15], [0.68, 0]], { type: 'lowpass', q: 5, path: [[0, 600], [0.55, 2100]] });
+        const up = [[0, 150], [0.55, 520], [0.62, 470]];
+        tone(d, t + 0.05, 'sawtooth', up, [[0.03, 0.16], [0.5, 0.15], [0.68, 0]], dull(5, [0, 600], [0.55, 2100]));
         tail(d, t + 0.6, 0.14);
       }
     },
@@ -673,53 +719,54 @@
         grit(d, t, { f: 700, q: 1, a: 0.4, d: 30, l: 0.4 });
       },
       got(d, t) {
-        grit(d, t, { f: 4200, f1: 700, q: 0.7, a: 0.4, d: 200, l: 0.9 });
-        hit(d, t, { type: 'triangle', f: [[0, 300], [60, 110]], a: 1, d: 260, l: 0.5 });
+        grit(d, t, { f: 4200, f1: 700, q: 0.7, a: 0.4, d: 200, l: 0.7 });
+        hit(d, t, { type: 'triangle', f: [[0, 300], [60, 110]], a: 1, d: 260, l: 0.38 });
         for (let i = 0; i < 8; i++) clop(d, t + 0.1 + i * 0.05 + rnd(0, 0.03), rnd(300, 900), 0.22 * (1 - i * 0.09));
         tail(d, t + 0.2, 0.17);
       }
     },
     lord: {
       ask(d, t) {
-        [[0, 3], [0.2, 3], [0.4, 5]].forEach(([a, g], i) => [0, 2].forEach(k => horn(d, t + a, g + k, 0.07, i === 2 ? 0.7 : 0.17)));
+        [[0, 3], [0.2, 3], [0.4, 5]].forEach(([a, g], i) => [0, 2].forEach(k => horn(d, t + a, g + k, 0.055, i === 2 ? 0.7 : 0.17)));
       },
       got(d, t) {
-        [[0, 3], [0.13, 3], [0.26, 5], [0.42, 7], [0.62, 10]].forEach(([a, g], i) => [0, 2, 4].forEach(k => horn(d, t + a, g + k, 0.11, i === 4 ? 1.25 : 0.13, 2600)));
-        hit(d, t + 0.62, { f: [[0, 150], [60, 73]], a: 2, h: 40, d: 600, l: 0.34 });
+        [[0, 3], [0.13, 3], [0.26, 5], [0.42, 7], [0.62, 10]].forEach(([a, g], i) => {
+          for (const k of [0, 2, 4]) horn(d, t + a, g + k, 0.088, i === 4 ? 1.25 : 0.13, 2600);
+        });
+        hit(d, t + 0.62, { f: [[0, 150], [60, 73]], a: 2, h: 40, d: 600, l: 0.26 });
       }
     }
   };
-  // Sounds that go on until somebody stops them.
+  // Sounds that go on until somebody stops them. keep() is where to play one, and drop() is the end of it.
   const held = {};
-  function hold(id, list) {
+  function keep(id, d) {
     drop(id, A.ctx.currentTime);
-    held[id] = list.filter(Boolean);
+    const g = (held[id] = A.ctx.createGain());
+    g.connect(d);
+    return g;
   }
   function drop(id, t) {
-    for (const s of held[id] || []) {
-      try {
-        s.out.gain.cancelScheduledValues(t);
-        s.out.gain.setTargetAtTime(0, t, 0.02);
-        s.stop(t + 0.15);
-      } catch (e) {}
-    }
+    if (held[id]) held[id].gain.setTargetAtTime(0, t, 0.015);
     delete held[id];
   }
   let answered = -9;
   Object.assign(SFX, {
-    ask(d, t, o) {
+    appear(d, t, o) {
       (ODD[o.type] || ODD.gold).ask(d, t, o);
     },
     // The answer waits for the smack to be over. Two at once are only one and a bit.
     got(d, t, o) {
-      const z = t + (o.now ? 0 : 0.07);
-      if (t - answered < 0.3) return tail(d, z, 0.1);
+      if (t - answered < 0.3) return tail(d, t + 0.07, 0.1);
       answered = t;
-      (ODD[o.type] || ODD.gold).got(d, z, o);
+      (ODD[o.type] || ODD.gold).got(d, t + 0.07, o);
       A.duck(0.25, 0.65);
     },
-    gold: (d, t) => SFX.got(d, t, { type: 'gold', now: 1 }),
-    appear: (d, t) => ODD.gold.ask(d, t)
+    // Something good, that was not a fly, or not one with a name.
+    gold(d, t) {
+      if (t - answered < 0.05) return;
+      ODD.gold.got(d, t);
+      A.duck(0.25, 0.65);
+    }
   });
   A.ODD = ODD;
   A.drop = id => A.ctx && drop(id, A.ctx.currentTime);
@@ -727,7 +774,9 @@
   /* ---------- between lives ---------- */
   Object.assign(SFX, {
     // You are laying it, so it goes down. And then so do you: the pond stays where it is, and you hear it through the water.
+    // If you are not, something is being put back where it was.
     meta(d, t) {
+      if (!A.state.leaving) return SFX.back(d, t);
       SFX.plop(d, t, { size: 2 });
       for (let i = 0; i < 16; i++) {
         const f = at(15 - i);
@@ -735,19 +784,10 @@
       }
       A.lid(700, 4, 0.45, 0.3);
     },
-    // Three taps, and each lets in a bit more of the outside. n: which.
-    shell(d, t, o) {
-      SFX.plop(d, t, { size: 0.8 + (o.n || 1) * 0.2 });
-      A.lid([1200, 2200, 3600][clamp((o.n || 1) - 1, 0, 2)], 2, 0.03);
-    },
-    // Out. It all arrives in a quarter of a second. You say one thing, as whatever you are now, and Gerald, who said that he would wait, says one back.
-    hatch(d, t, o) {
-      A.lid();
-      SFX.plop(d, t, { size: 1.6 });
-      grit(d, t, { f: 2400, f1: 700, q: 0.6, a: 4, d: 420, l: 0.34 });
-      A.hold(3.4);
-      (VOICES[o.body] || VOICES.you)(d, t + 0.26, note(o.body, 5), 1.1 * A.even(o.body));
-      VOICES.common(out(d, -0.25, t), t + 0.95, degree(5), 0.9);
+    // The first thing you say, as whatever you are now. And Gerald, who said that he would wait, says one back.
+    born(d, t, o) {
+      (VOICES[o.body] || VOICES.you)(d, t + 0.5, note(o.body, 5), 1.1 * A.even(o.body));
+      VOICES.common(out(d, -0.25, t), t + 1.5, degree(5), 0.9);
     },
     // Something is put back where it was.
     back(d, t) {
@@ -759,10 +799,14 @@
   });
 
   /* ---------- the ending ---------- */
-  const EYES = [['common', 5], ['peeper', 4], ['redeye', 0], ['bullfrog', 0], ['glass', 9], ['goliath', 5], ['dart', 3], ['wood', 4], ['surinam', 0], ['cane', 0], ['spadefoot', 2], ['flying', 7], ['clawed', 2], ['purple', 1]];
+  // who, and what they say when they open them
+  const EYES = {
+    common: 5, peeper: 4, redeye: 0, bullfrog: 0, glass: 9, goliath: 5, dart: 3,
+    wood: 4, surinam: 0, cane: 0, spadefoot: 2, flying: 7, clawed: 2, purple: 1
+  };
   Object.assign(SFX, {
-    // Everybody.
-    breath(d, t) {
+    // Everybody, all the way in.
+    inhale(d, t) {
       for (const p of [-0.6, 0, 0.6]) grit(out(d, p, t), t + (p + 0.6) * 0.12, { f: 320, f1: 950, q: 0.8, a: 1650, d: 180, l: 0.2 });
     },
     rise(d, t) {
@@ -770,8 +814,9 @@
       hiss(d, t, 3, 0.07, 400, 4200, 0.7);
     },
     // The wind, for as long as there is any. It takes about eight seconds to run out of sky.
-    ride(d, t) {
+    ride(to, t) {
       const c = A.ctx,
+        d = keep('ride', to),
         s = c.createBufferSource(),
         f = c.createBiquadFilter(),
         g = c.createGain();
@@ -788,10 +833,8 @@
       s.connect(f);
       f.connect(g);
       g.connect(d);
-      s.out = g;
       s.start(t);
       s.stop(t + 8.3);
-      hold('ride', [s]);
     },
     // One for each thing you pass, and they only ever go up. n: which.
     note(d, t, o) {
@@ -802,7 +845,8 @@
     // It sounds like the first fly. Then it goes on for longer than a fly does.
     touch(d, t) {
       SFX.lick(d, t, { deg: 5 });
-      for (const [k, l, ms] of [[1, 0.16, 3600], [1.5, 0.07, 3000], [2, 0.06, 2600], [3, 0.03, 2000], [4.01, 0.02, 1400]]) hit(d, t + 0.012, { f: 293.66 * k, a: 6, h: 60, d: ms, l });
+      for (const [k, l, ms] of [[1, 0.16, 3600], [1.5, 0.07, 3000], [2, 0.06, 2600], [3, 0.03, 2000], [4.01, 0.02, 1400]])
+        hit(d, t + 0.012, { f: 293.66 * k, a: 6, h: 60, d: ms, l });
     },
     // Something enormous is on its way. Then it is not. secs: how long it takes.
     fall(d, t, o) {
@@ -817,11 +861,9 @@
     },
     // It is a big thing to swallow, and it should be heard on a small speaker.
     gulp(d, t) {
-      tone(d, t, 'sawtooth', [[0, 360], [0.2, 150], [0.34, 120], [0.5, 190], [0.62, 320]], [[0.012, 0.5], [0.2, 0.42], [0.33, 0.08], [0.42, 0.36], [0.66, 0]], {
-        type: 'lowpass',
-        q: 6,
-        path: [[0, 1500], [0.24, 560], [0.36, 620], [0.62, 1900]]
-      });
+      const loud = [[0.012, 0.5], [0.2, 0.42], [0.33, 0.08], [0.42, 0.36], [0.66, 0]],
+        throat = dull(6, [0, 1500], [0.24, 560], [0.36, 620], [0.62, 1900]);
+      tone(d, t, 'sawtooth', [[0, 360], [0.2, 150], [0.34, 120], [0.5, 190], [0.62, 320]], loud, throat);
       hit(d, t, { f: [[0, 170], [260, 48]], a: 6, h: 80, d: 420, l: 0.42 });
       for (let i = 0; i < 5; i++) {
         const b = rnd(420, 920);
@@ -834,18 +876,20 @@
     },
     // Eyes, in the dark, and each pair is somebody. i: which pair.
     eyes(d, t, o) {
-      const L = EYES.filter(q => A.state.counts[q[0]] > 0),
+      const L = Object.keys(EYES).filter(id => A.state.counts[id] > 0),
         i = o.i || 0,
-        [id, g] = L.length ? L[i % L.length] : EYES[0];
-      VOICES[id](out(d, [-0.5, 0.5, 0.2, -0.1, 0.6, 0][i % 6], t), t, degree(g), 0.9 * A.even(id));
+        id = L[i % L.length] || 'common';
+      VOICES[id](out(d, [-0.5, 0.5, 0.2, -0.1, 0.6, 0][i % 6], t), t, degree(EYES[id]), 0.9 * A.even(id));
     },
     buzz(d, t) {
-      tone(d, t, 'sawtooth', [[0, 190], [1, 215], [2, 180], [3.2, 205], [4.4, 165]], [[0.3, 0.07], [2, 0.17], [4.2, 0.2], [4.6, 0]], { type: 'bandpass', q: 2, f: 900 });
+      const loud = [[0.3, 0.07], [2, 0.17], [4.2, 0.2], [4.6, 0]];
+      tone(d, t, 'sawtooth', [[0, 190], [1, 215], [2, 180], [3.2, 205], [4.4, 165]], loud, { type: 'bandpass', q: 2, f: 900 });
     },
     // It stays.
     stays(d, t) {
       hit(d, t, { type: 'triangle', f: hz(12), a: 30, h: 60, d: 1800, l: 0.16 });
-      hit(d, t, { f: hz(24), a: 30, h: 60, d: 1500, l: 0.06 });
+      hit(d, t, { f: hz(24), a: 30, h: 60, d: 1500, l: 0.1 });
+      hit(d, t, { f: hz(36), a: 30, h: 60, d: 1100, l: 0.03 });
     },
     // Somebody small, who has come a long way: five hops, a pause, and then he says it, and nobody answers. secs: how long the hops take.
     small(d, t, o) {

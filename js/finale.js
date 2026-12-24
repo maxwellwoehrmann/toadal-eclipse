@@ -383,7 +383,7 @@
     U.hush();
     say('', 0.1);
     go('still', 1, 1.2);
-    A.sfx('breath');
+    A.sfx('inhale');
     for (const q of [V.hero, ...V.toads]) {
       q.puffTo = 1;
       q.puffT = 2;
@@ -456,9 +456,9 @@
       A.sfx('eyes', { i });
       yield 0.42;
     }
-    go('still', 0, 6);
     go('dark', 0.62, 2.4);
     grand(`You are ${TE.main.you()}. There was a moon.`, 6.5);
+    go('still', 0, 6);
     yield 6;
     yield* last();
   }
@@ -477,7 +477,7 @@
     say('Nobody has seen one since.', 4.6);
     yield 4.8;
     say('Everybody shuffles up. There is room.', 6);
-    // and after a while, one of them starts
+    // and after a while one of them says something
     A.hold(0.5);
     go('hush', 0, 6);
     go('still', 0, 6);
@@ -511,8 +511,9 @@
       return k >= 1;
     };
     F.fly.still = true;
-    go('still', 1, 0.5); // there has only ever been one fly that made a sound, and now it has stopped
+    // there has only ever been one fly that made a sound, and now it has stopped
     go('hush', 1, 0.5);
+    go('still', 1, 0.5);
     yield 1;
     grand(`You are ${TE.main.you()}. There is a fly.`, 60);
     tapped = null;
@@ -590,7 +591,7 @@
     });
     d.querySelector('button').onclick = () => d.close();
     d.showModal();
-    A.sfx('back');
+    A.sfx('meta');
     return false;
   }
   // Every one after the first is quicker. You know how it goes.
@@ -676,10 +677,11 @@
       V.moon.gone = true;
       V.syncToads(true);
       S.flags.ending = 2;
-      F.v = { dark: 0.4, glow: 1, gold: 1, hush: 0 };
-      A.drop('ride');
+      F.v = { dark: 0.4, glow: 1, gold: 1 };
       F.tw = [];
       F.fly = null;
+      A.drop('ride');
+      go('hush', 0, 1);
       F.it = (function* () {
         yield () => credits();
       })();
@@ -706,7 +708,7 @@
     S = g.state;
     F.on = F.long = true;
     const read = S.flags.ending === 2;
-    F.v = { dark: 0.4, glow: 1, gold: read ? 1 : 0, hush: read ? 0 : 1 };
+    F.v = { dark: 0.4, glow: 1, gold: read ? 1 : 0 };
     F.tw = [];
     F.wait = 0;
     F.fly = null;
@@ -717,6 +719,7 @@
     V.moon.gone = true;
     hooks();
     away(true);
+    if (!read) go('hush', 1, 0.01);
     $('#game').classList.add('hushed');
     U.hush();
     F.it = read
@@ -735,9 +738,9 @@
     away(false);
     V.noFlies = false;
     V.moon.gone = !!S.flags.moonless;
-    A.state.hush = A.state.still = 0;
-    A.drop('ride');
+    A.state.hush = 0;
     if (F.btn) F.btn.remove();
+    A.state.still = 0;
     $('#game').classList.remove('hushed');
     if (F.long) {
       U.hush();

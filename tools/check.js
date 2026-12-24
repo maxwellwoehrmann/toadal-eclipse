@@ -262,6 +262,46 @@ const fresh = () => {
 }
 for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity])
   ok(typeof TE.fmt(v) === 'string' && TE.words(v).length === 2 && !/NaN|undefined/.test(TE.fmt(v) + TE.words(v)), 'can say ' + v);
+// The sound. It runs without any sound as well, which is how it is checked.
+{
+  for (const f of ['audio', 'sounds']) require(J(f + '.js'));
+  const A = TE.audio,
+    K = A.kit;
+  for (const f of [() => A.start(), () => A.sfx('lick'), () => A.duck(0.2, 1), () => A.hold(1), () => A.lid(700), () => A.solo('common'), () => A.pause(true)]) f();
+  ok(!A.on && A.ctx === null, 'without anything to play on, nothing is played, and nothing breaks');
+  const b = A.next(0.08);
+  ok(b.wait >= 0.08 && b.wait < 0.3 && b.k >= 0 && b.k < 16, 'and there is still a beat: ' + JSON.stringify(b));
+  for (const p of X.PONDS) {
+    const P = A.PLACES[p.id];
+    ok(P && A.CALLERS[p.id], p.id + ' has a sound of its own');
+    if (!P) continue;
+    ok(P.day.length === 5 && P.night.length === 5 && P.bars.every(q => q.length === 8), p.id + ' has five notes by day, five by night, and eight bars');
+    for (const night of [0, 1]) {
+      A.place(p.id);
+      A.state.night = night;
+      const s = night ? P.night : P.day,
+        fits = semi => s.includes(((Math.round(semi) % 12) + 12) % 12);
+      for (let d = -5; d < 20; d++) ok(fits(K.degree(d)) && (!d || K.degree(d) > K.degree(d - 1)), `${p.id}: note ${d} is one of its notes`);
+      for (let i = 0; i < 24; i++) ok(fits(12 * Math.log2(K.hz(i) / K.hz(0))), `${p.id}: hz(${i}) is in tune`);
+      const [one, , five] = K.triad();
+      ok(K.degree(five) - K.degree(one) === 7, p.id + ' has a chord to come home to');
+    }
+  }
+  A.place('garden');
+  A.state.night = 0;
+  for (const t of X.TOADS) {
+    ok(A.PARTS[t.id] && A.VOICES[t.id], t.id + ' has a voice and a part');
+    ok(A.SOLO[t.id] && A.SOLO[t.id][0].length === 16, t.id + ' gets a bar to itself');
+  }
+  for (const id in A.PARTS) for (const q of A.PARTS[id].pat) ok(/^[xo.]{16}$/.test(q), id + ' sings sixteen sixteenths: ' + q);
+  ok(A.FORM.length === 16 && A.FORM.filter(q => !q).length === 1, 'once in sixteen bars nobody says anything');
+  for (const q of X.SPECIALS) ok(A.ODD[q.id] && A.ODD[q.id].ask && A.ODD[q.id].got, q.id + ' has a question and an answer');
+  ok(A.WORDS.map(w => w.say).join('') === 'BREKEKEKEXKOAXKOAX', 'the croak says what it says');
+  for (const id in A.CEILING) ok(id === 'other' || A.SFX[id], 'a ceiling for something that makes a sound: ' + id);
+  // every sound that anybody asks for by name is there
+  const all = fs.readdirSync(path.join(__dirname, '..', 'js')).map(f => fs.readFileSync(J(f), 'utf8')).join('\n');
+  for (const m of all.matchAll(/(?:audio|A)\.sfx\('([a-z]+)'/g)) ok(A.SFX[m[1]] || all.includes(m[1] + '(d, t') || all.includes(m[1] + ': (d, t'), 'there is a sound called ' + m[1]);
+}
 // 6. Things that were once wrong, and are not to be wrong again.
 {
   const g = fresh(),

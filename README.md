@@ -19,7 +19,9 @@ well as on the web. Your pond is saved in the browser. On claude.ai it is also s
 | `js/guests.js`, `callers.js` | Who comes down to the water when you sit still: the rules and words, and the drawings. |
 | `js/letters.js` | Writing back to the fly. |
 | `js/sky.js` | Tonight's real Moon, its phases and eclipses. |
-| `js/audio.js` | Every sound. Nothing is recorded. |
+| `js/audio.js` | The instrument: the mixer, the clock, the voices, the chorus, and what each of the eight ponds sounds like. Nothing is recorded. |
+| `js/sounds.js` | Every single sound, your own catch first among them. |
+| `js/band.js` | What the pond tells the sound, and what the toads do in time with it. |
 | `js/toads.js`, `flies.js`, `hats.js`, `props.js`, `icons-*.js`, `ponds-*.js`, `backdrop.js`, `art.js` | The drawings. |
 
 ## Changing the numbers

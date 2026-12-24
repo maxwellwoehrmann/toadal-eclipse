@@ -11,34 +11,70 @@
     S,
     D,
     wait = 0,
+    under = false, // in the egg
+    taps = 0,
+    hatched = false,
     fresh = null, // somebody new, who has not said anything yet
+    met = -9,
     looked = null;
   const ending = () => TE.finale && TE.finale.on;
 
   /* ---------- what it is like out there ---------- */
   function listen() {
+    if (!g) return;
     const c = {},
-      n = S.streak.n;
-    if (S.flags.egg)
+      n = S.streak.n,
+      egg = !!S.flags.egg;
+    if (egg)
       c.common = 1; // that is Gerald. He said that he would wait
     else
       for (const q of X.TOADS) {
         c[q.id] = D.toad[q.id].n;
-        if (V.leaving && !V.toads.some(t => t.id === q.id && !t.left)) c[q.id] = 0; // as each kind leaves, so does its part
+        if (V.leaving && !V.toads.some(t => t.id === q.id && !t.left && !t.gone)) c[q.id] = 0; // as each kind leaves, so does its part
       }
     if (c.purple && !(D.toad.purple.total > 0)) c.purple = 0; // it only says anything when it is up
-    if (S.golden && !S.flags.egg && !ending()) c.golden = S.golden;
+    if (S.golden && !egg && !ending()) c.golden = S.golden;
     Object.assign(A.state, {
       counts: c,
       night: D.night ? 1 : 0,
       rain: V.rainK,
       pond: S.pond,
-      egg: S.flags.egg ? 1 : 0,
+      egg: egg ? 1 : 0,
+      leaving: V.leaving ? 1 : 0,
       // a long streak, and only while you are at it: stop for three seconds and so do they
-      heat: S.quiet < 3 && S.streak.left > 0 && !V.leaving && !ending() ? (n >= 250 ? 3 : n >= 100 ? 2 : n >= 25 ? 1 : 0) : 0
+      heat: S.quiet < 3 && S.streak.left > 0 && !egg && !V.leaving && !ending() ? (n >= 250 ? 3 : n >= 100 ? 2 : n >= 25 ? 1 : 0) : 0
     });
     A.light = V.W < 500 || !!V.slow;
     if (!A.running()) A.place(S.pond);
+    if (egg !== under) sink(egg);
+    // each tap on the egg lets in a bit more of the outside
+    const now = egg && V.egg ? V.egg.n || 0 : 0;
+    if (now > taps) A.lid([1200, 2200, 3600][Math.min(now, 3) - 1], 2, 0.03);
+    taps = now;
+  }
+  // Whatever it looks like, and however you got there, being an egg is being under water. Coming out, it all arrives in a quarter of a second.
+  // Then there is you, and Gerald, and after that only the water, until you catch something.
+  function sink(down) {
+    under = down;
+    if (down) {
+      A.lid(700, 4, 0.45);
+      A.hold(1.6);
+      return;
+    }
+    A.lid();
+    A.hold(16);
+    A.sfx('born', { body: S.body });
+    hatched = true;
+    V.after(0.5, () => {
+      V.hero.puffTo = 1;
+      V.hero.puffT = 0.2;
+    });
+    V.after(1.5, () => {
+      const q = V.toads.find(q => q.id === 'common');
+      if (!q) return;
+      V.puffUp('common', 0.2);
+      V.hop(q, 0.5);
+    });
   }
   // How many more stretches until there is something new to lick.
   A.toGo = () => {
@@ -50,37 +86,40 @@
 
   /* ---------- in time ---------- */
   // The sound is planned a quarter of a second ahead, so whatever goes with it waits until it can be heard.
-  const when = (at, fn) => V.after(Math.max(0, A.until(at)), fn);
-  A.onCroak = (id, at) => when(at, () => V.puffUp(id));
+  const when = (at, fn) => V.after(A.until(at), fn);
   // Everybody's feet at once. Four of them make a ring.
-  A.onStamp = (at, v) =>
+  function stamp(at, v) {
     when(at, () => {
       if (V.calm || V.only) return;
       for (const q of V.toads) if (!q.dropY && !q.hop) q.sqv += 2.6 * v;
-      if (!V.hero.busy) V.hero.sqv += 1.6 * v;
+      if (!(V.hero.busy > 0)) V.hero.sqv += 1.6 * v;
       const list = V.toads.filter(q => !q.on && !q.up && !q.away);
       for (let i = 0; i < 4 && list.length; i++) {
         const q = list[Math.floor(Math.random() * list.length)];
         V.ripple(q.x, q.y, q.size * 0.3);
       }
     });
-  A.onHop = at =>
+  }
+  function hops(at) {
     when(at, () => {
       if (!V.calm && !V.only) for (const q of V.toads) V.hop(q, 0.35);
     });
-  A.onDrop = (what, pan, at) =>
+  }
+  // Something has fallen in, on the side that it was heard on.
+  function drop(what, pan, at) {
     when(at, () => {
       if (V.only) return;
-      const x = V.W * (0.5 + pan * 0.55),
-        y = V.waterY(what === 'ball' ? 0.45 : Math.random() * 0.8);
-      if (what === 'ball') V.splash(x, y, V.U * 0.07);
-      else V.ripple(x, y, V.U * 0.035);
+      const x = V.W * (0.5 + pan * 0.55);
+      if (what === 'ball') V.splash(x, V.waterY(0.45), V.U * 0.07);
+      else V.ripple(x, V.waterY(Math.random() * 0.8), V.U * 0.035);
     });
+  }
 
   /* ---------- somebody new ---------- */
-  // Everybody stops and looks. They get one bar.
+  // Once they have landed, everybody stops and looks, and they get one bar to themselves. Not two people in eight seconds.
   function meet(p) {
-    if (p.gift || p.before || (p.auto && !p.first) || !A.SOLO[p.id] || V.only || ending()) return false;
+    if (p.before || (p.auto && !p.first) || !A.SOLO[p.id] || V.only || ending() || V.t - met < 8) return false;
+    met = V.t;
     fresh = { id: p.id, t: 0 };
     return true;
   }
@@ -91,9 +130,9 @@
     }
     if (!fresh) return;
     fresh.t += dt;
+    if (V.only || V.leaving || ending() || fresh.t > 7) return void (fresh = null);
     const q = V.toads.find(q => q.id === fresh.id);
-    if (V.only || ending() || fresh.t > 5) return void (fresh = null);
-    if (fresh.t < 0.3 || (q && (q.dropY || q.away || q.up))) return; // once they have landed
+    if (fresh.t < 0.3 || (q && (q.dropY || q.away || q.up || q.show || q.hidden))) return;
     const s = A.solo(fresh.id);
     fresh = null;
     if (!s || !q || V.lookAt) return;
@@ -101,24 +140,40 @@
     V.lookAt = looked.at;
   }
 
-  function step(dt) {
-    if (g !== TE.game) {
-      g = TE.game;
-      S = g.state;
-      D = g.derived;
-      g.on('toad', p => {
-        if (!meet(p) && !p.auto) A.sfx('hello', { id: p.id, n: p.n });
+  /* ---------- who gets told about what ---------- */
+  function wire() {
+    g = TE.game;
+    S = g.state;
+    D = g.derived;
+    under = !!S.flags.egg;
+    A.listen = listen;
+    A.onCroak = (id, at) => when(at, () => V.puffUp(id));
+    A.onStamp = stamp;
+    A.onHop = hops;
+    A.onDrop = drop;
+    g.on('catch', () => {
+      if (hatched) A.resume(0.9);
+      hatched = false;
+    })
+      .on('odd', p => {
+        // the one that is on your tongue, or on its way out of the web
+        const f = V.flies.find(f => f.special && f.type === p.type && f.held) || V.whip;
+        if (p.byHand) A.sfx('got', { type: p.type, luck: p.luck, pan: f ? (f.x / V.W) * 1.2 - 0.6 : -0.5 });
       })
-        .on('hat', () => A.sfx('hat'))
-        .on('ach', (a, loud) => loud !== false && A.sfx('wart'));
-      listen();
-    }
+      .on('toad', p => {
+        if (!p.gift && !meet(p) && !p.auto) A.sfx('hello', { id: p.id, n: p.n });
+      })
+      .on('hat', () => ending() || A.sfx('hat'))
+      .on('ach', (a, loud) => loud === false || ending() || A.sfx('wart'));
+    listen();
+  }
+  V.join('step', dt => {
+    if (g !== TE.game) wire();
     if ((wait -= dt) < 0) {
       wait = 0.2;
       listen();
     }
     stepNew(dt);
-  }
-  V.join('step', step);
+  });
   TE.band = { listen, meet };
 })(typeof window !== 'undefined' ? window : globalThis);
