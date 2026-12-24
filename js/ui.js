@@ -858,6 +858,7 @@
         S.cards.length,
         S.golden,
         TE.guests ? TE.guests.key() : '',
+        TE.pairs ? TE.pairs.key() : '',
         TE.letters ? TE.letters.key() : ''
       ].join();
     $('#chips [data-g=callers]').hidden = !(TE.guests && TE.guests.any());
@@ -903,6 +904,7 @@
         if (!k) shadow(n.firstChild);
         L.append(n);
       }
+      if (TE.pairs) TE.pairs.page(L);
     } else if (page === 'up') {
       const list = X.MARKS.concat(S.life.eclipses ? X.BEYOND : []),
         past = list.filter(m => S.marks[m.id]);

@@ -70,6 +70,8 @@
     flash: 0,
     purpleUp: 0,
     bent: null,
+    due: new Set(), // parcels that belong to Susan already and are not in the web yet
+    jig: { x: 0, y: 0, lx: 0, ly: 0 }, // Susan, when something is pulling at her, and where she is looking
     hover: false,
     bigFlies: 1,
     busyUI: false
@@ -1373,9 +1375,10 @@
       [0.055, -0.095],
       [0.15, -0.115]
     ];
+    S.slotAt = i => (at[i] ? [cx + at[i][0] * U, cy + at[i][1] * U, U * 0.03] : null);
     for (let i = 0; i < n && i < at.length; i++) {
       const w = s.web[i];
-      if (!w) continue;
+      if (!w || S.due.has(w)) continue;
       const x = cx + at[i][0] * U,
         y = cy + at[i][1] * U + Math.sin(S.t * 1.5 + i) * U * 0.003,
         r = U * 0.03;
@@ -1400,8 +1403,9 @@
           'rgba(255,255,255,.85)'
         );
     }
-    const x = cx + U * 0.062 + Math.sin(S.t * 0.6) * U * 0.008,
-      y = cy - U * 0.012 + Math.sin(S.t * 1.1) * U * 0.006,
+    const j = S.jig,
+      x = cx + U * (0.062 + j.x) + Math.sin(S.t * 0.6) * U * 0.008,
+      y = cy + U * (j.y - 0.012) + Math.sin(S.t * 1.1) * U * 0.006,
       r = U * 0.02;
     for (const d of [-1, 1])
       for (let i = 0; i < 4; i++) {
@@ -1430,7 +1434,7 @@
       oval(c, x + d * r * 0.3, y - r * 0.55, r * 0.25, r * 0.27);
       c.fillStyle = '#fff';
       c.fill();
-      oval(c, x + d * r * 0.26 + r * 0.05, y - r * 0.53, r * 0.12, r * 0.14);
+      oval(c, x + d * r * 0.26 + r * (0.05 + j.lx * 0.11), y - r * (0.53 - j.ly * 0.11), r * 0.12, r * 0.14);
       c.fillStyle = '#1a141f';
       c.fill();
     }

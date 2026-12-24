@@ -758,8 +758,15 @@ em {
   display: inline-block;
 }
 /* the thing itself is here, so its label can wait */
-.reaching .stop b {
+.reaching .stop b,
+.paired .stop b {
   visibility: hidden;
+}
+#buffs {
+  transition: opacity 0.15s;
+}
+.paired #buffs {
+  opacity: 0;
 }
 /* between two lives nothing can be bought */
 #game.between {
@@ -1167,6 +1174,24 @@ em {
 }
 .leaf.blank canvas {
   opacity: 0.55;
+}
+.twos {
+  margin-top: 6px;
+  padding-top: 18px;
+  border-top: 2px solid var(--bank);
+}
+.twos > h3 {
+  font: 400 22px/1.1 var(--fat);
+}
+.twos > .soft {
+  margin: 5px 0 14px;
+  max-width: 62ch;
+}
+.leaf.two {
+  grid-template-columns: 96px 1fr;
+}
+.leaf.two .again {
+  cursor: pointer;
 }
 .plaque {
   padding: 9px 13px;
