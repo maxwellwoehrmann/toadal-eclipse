@@ -7,7 +7,8 @@
   'use strict';
   const TE = (root.TE = root.TE || {});
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
-    rnd = (a, b) => a + Math.random() * (b - a);
+    rnd = (a, b) => a + Math.random() * (b - a),
+    pick = (...a) => a[Math.floor(Math.random() * a.length)];
 
   const A = {
     ctx: null,
@@ -17,7 +18,8 @@
     light: false, // a small screen or a struggling machine: no room around it, and nobody sings in threes
     // What the pond is like just now. band.js keeps it up to date. hush: how far the chorus holds its breath. still: the same for the air.
     // heat: how much they are getting behind you. egg: you are in one.
-    state: { counts: {}, night: 0, rain: 0, hush: 0, still: 0, heat: 0, egg: 0, pond: 'garden' },
+    state: { counts: {}, night: 0, rain: 0, hush: 0, still: 0, heat: 0, egg: 0, leaving: 0, pond: 'garden' },
+    listen: null, // asked before every few notes, so that the state is always fresh
     onCroak: null, // (who, when): one loud note, so that a throat can go with it
     onStamp: null, // (when, how hard)
     onHop: null, // (when)
@@ -32,25 +34,60 @@
     ends = [];
 
   /* ---------- the eight ponds ---------- */
-  // beat: how fast. day, night: the five notes that everything there is tuned to, in semitones above D. bars: where the bass goes, by day and by night.
-  // echo: seconds, how much of it comes round again, how loud, how dull. mine: how much of what you do comes back as well; the mountain answers.
-  // room: how long, how dull, how loud. water and wind: hertz, level.
-  // laps: how often the water says something small, and how high. insects: how many, compared with home.
+  // beat: how fast. day, night: the five notes that everything there is tuned to, in semitones above D. bars: where the bass goes, by day
+  // and by night. echo: seconds, how much of it comes round again, how loud, how dull. mine: how much of what you do comes back as well.
+  // room: how long, how dull and how loud. water, wind: hertz, level. laps: how often the water says something small, how high, how loud.
+  // insects: how many, compared with home.
   const DAY = [0, 2, 4, 7, 9],
     NIGHT = [0, 3, 5, 7, 10], // major and minor five-note scales
-    HOME = [
-      [0, 0, 5, 7, 0, 9, 5, 7],
-      [0, 0, 3, 5, 0, 10, 5, 7]
-    ];
+    GLAD = [0, 0, 5, 7, 0, 9, 5, 7],
+    SAD = [0, 0, 3, 5, 0, 10, 5, 7];
   const PLACES = {
-    garden: { beat: 94, mine: 0, day: DAY, night: NIGHT, bars: HOME, echo: [0.31, 0.32, 0.3, 1800], room: [0.8, 2600, 0.14], water: [420, 0.075], wind: [500, 0], laps: [1.1, 520, 0.02], insects: 1 },
-    drain: { beat: 84, mine: 0.3, day: NIGHT, night: NIGHT, bars: [HOME[1], HOME[1]], echo: [0.47, 0.52, 0.4, 1100], room: [1.8, 1500, 0.34], water: [1300, 0.012], wind: [110, 0.1], laps: [3, 300, 0.012], insects: 0 },
-    golf: { beat: 100, mine: 0, day: DAY, night: [0, 2, 5, 7, 9], bars: [HOME[0], HOME[0]], echo: [0.2, 0.1, 0.1, 2400], room: [0.35, 3200, 0.08], water: [420, 0.03], wind: [700, 0.02], laps: [2.4, 620, 0.014], insects: 0.8 },
-    forest: { beat: 104, mine: 0.06, day: [0, 2, 5, 7, 9], night: [0, 3, 5, 7, 9], bars: [HOME[0], [0, 0, 5, 7, 0, 3, 5, 7]], echo: [0.23, 0.36, 0.26, 1500], room: [1.1, 1900, 0.2], water: [420, 0.03], wind: [500, 0], laps: [1.4, 460, 0.016], insects: 0.6 },
-    desert: { beat: 76, mine: 0, day: [0, 4, 5, 7, 10], night: NIGHT, bars: [[0, 0, 5, 7, 0, 10, 5, 7], HOME[1]], echo: [0.31, 0, 0, 1800], room: [0, 1000, 0], water: [420, 0.008], wind: [460, 0.12], laps: [0, 0, 0], insects: 0.35 },
-    moat: { beat: 84, mine: 0.16, day: [0, 2, 3, 7, 9], night: [0, 2, 3, 7, 8], bars: [[0, 0, 7, 3, 0, 9, 3, 7], [0, 0, 8, 7, 0, 3, 8, 7]], echo: [0.36, 0.3, 0.24, 1500], room: [1.7, 2100, 0.26], water: [420, 0.05], wind: [500, 0], laps: [1.8, 380, 0.018], insects: 0.6 },
-    frozen: { beat: 72, mine: 0.24, day: [0, 2, 4, 7, 11], night: [0, 2, 3, 7, 10], bars: [[0, 0, 4, 7, 0, 4, 2, 7], [0, 0, 3, 7, 0, 10, 3, 7]], echo: [0.52, 0.45, 0.36, 3200], room: [1.8, 5200, 0.3], water: [420, 0], wind: [5200, 0.006], laps: [0, 0, 0], insects: 0 },
-    tarn: { beat: 90, mine: 0.45, day: DAY, night: NIGHT, bars: HOME, echo: [0.62, 0.42, 0.34, 2200], room: [0.4, 3000, 0.05], water: [420, 0.02], wind: [900, 0.045], laps: [2.2, 700, 0.013], insects: 0 }
+    garden: {
+      beat: 94, day: DAY, night: NIGHT, bars: [GLAD, SAD],
+      echo: [0.31, 0.32, 0.3, 1800], mine: 0, room: [0.8, 2600, 0.14],
+      water: [420, 0.075], wind: [500, 0], laps: [1.1, 520, 0.02], insects: 1
+    },
+    // always night, and everything you say down there you hear again
+    drain: {
+      beat: 84, day: NIGHT, night: NIGHT, bars: [SAD, SAD],
+      echo: [0.47, 0.5, 0.34, 1100], mine: 0.3, room: [1.8, 1500, 0.25],
+      water: [1300, 0.012], wind: [110, 0.1], laps: [3, 300, 0.012], insects: 0
+    },
+    // very neat, and a little too quick
+    golf: {
+      beat: 100, day: DAY, night: [0, 2, 5, 7, 9], bars: [GLAD, GLAD],
+      echo: [0.2, 0.1, 0.1, 2400], mine: 0, room: [0.35, 3200, 0.08],
+      water: [420, 0.03], wind: [700, 0.02], laps: [2.4, 620, 0.014], insects: 0.8
+    },
+    forest: {
+      beat: 104, day: [0, 2, 5, 7, 9], night: [0, 3, 5, 7, 9], bars: [GLAD, [0, 0, 5, 7, 0, 3, 5, 7]],
+      echo: [0.23, 0.36, 0.26, 1500], mine: 0.06, room: [1.1, 1900, 0.2],
+      water: [420, 0.03], wind: [500, 0], laps: [1.4, 460, 0.016], insects: 0.6
+    },
+    // nothing comes back at all
+    desert: {
+      beat: 76, day: [0, 4, 5, 7, 10], night: NIGHT, bars: [[0, 0, 5, 7, 0, 10, 5, 7], SAD],
+      echo: [0.31, 0, 0, 1800], mine: 0, room: [0, 1000, 0],
+      water: [420, 0.008], wind: [460, 0.12], laps: [0, 0, 0], insects: 0.35
+    },
+    moat: {
+      beat: 84, day: [0, 2, 3, 7, 9], night: [0, 2, 3, 7, 8], bars: [[0, 0, 7, 3, 0, 9, 3, 7], [0, 0, 8, 7, 0, 3, 8, 7]],
+      echo: [0.36, 0.3, 0.24, 1500], mine: 0.16, room: [1.7, 2100, 0.26],
+      water: [420, 0.05], wind: [500, 0], laps: [1.8, 380, 0.018], insects: 0.6
+    },
+    // there is no water, because it is all ice, and it is a very large room with nobody in it
+    frozen: {
+      beat: 72, day: [0, 2, 4, 7, 11], night: [0, 2, 3, 7, 10], bars: [[0, 0, 4, 7, 0, 4, 2, 7], [0, 0, 3, 7, 0, 10, 3, 7]],
+      echo: [0.52, 0.45, 0.36, 3200], mine: 0.24, room: [1.8, 5200, 0.3],
+      water: [420, 0], wind: [5200, 0.006], laps: [0, 0, 0], insects: 0
+    },
+    // the other side of the valley agrees with you, a little later
+    tarn: {
+      beat: 90, day: DAY, night: NIGHT, bars: [GLAD, SAD],
+      echo: [0.62, 0.42, 0.34, 2200], mine: 0.45, room: [0.4, 3000, 0.05],
+      water: [420, 0.02], wind: [900, 0.045], laps: [2.2, 700, 0.013], insects: 0
+    }
   };
   let P = PLACES.garden,
     BEAT = 60 / P.beat / 4; // one sixteenth
@@ -240,7 +277,10 @@
     return row[k];
   }
   const path = (param, t, list, unit = 1) =>
-    list.forEach((p, i) => (i ? param.exponentialRampToValueAtTime(Math.max(1, p[1]), t + p[0] * unit) : param.setValueAtTime(p[1], t + p[0] * unit)));
+    list.forEach(([at, hz], i) => {
+      if (i) param.exponentialRampToValueAtTime(Math.max(1, hz), t + at * unit);
+      else param.setValueAtTime(hz, t + at * unit);
+    });
   // One tone with a pitch path [[time, hz], ...] and a loudness path [[time, level], ...]
   function tone(dest, t, type, pitch, loud, filter) {
     const c = A.ctx,
@@ -262,7 +302,6 @@
     n.connect(g);
     g.connect(dest);
     run(o, t, t + loud[loud.length - 1][0] + 0.02);
-    o.out = g;
     return o;
   }
   function hiss(dest, t, dur, level, f0, f1, q, type) {
@@ -284,8 +323,8 @@
     g.connect(dest);
     run(s, t, t + dur + 0.02, Math.random() * 3);
   }
-  // Something struck: all there at once, and then it dies away. f: hertz, or a path [[ms, hz], ...]. a, h, d: ms to come, to stay and to go. l: level.
-  // type: the wave. lp, q: a lowpass, if it should be duller.
+  // Something struck: all there at once, and then it dies away. f: hertz, or a path [[ms, hz], ...]. a, h, d: ms to come, to stay and to go.
+  // l: level. type: the wave. lp, q: a lowpass, if it should be duller.
   function hit(dest, t, o) {
     if (!(o.l > 0.0004)) return null;
     const c = A.ctx,
@@ -309,7 +348,6 @@
     n.connect(g);
     g.connect(dest);
     run(s, t, e + 0.005);
-    s.out = g;
     return s;
   }
   // The same for noise, through one filter that may slide from f to f1.
@@ -379,8 +417,10 @@
   /* ---------- the voices ---------- */
   // Each says one thing: (dest, time, semitones above low D, loudness 0..1)
   const THROATS = {
-    you: (d, t, n, v) => rattle(d, t, hz(n + 12), { dur: 0.2, rate: 34, from: 0.8, to: 0.9, level: 0.8 * v, mouth: [[480, 3, 1], [1100, 5, 0.4]] }),
-    common: (d, t, n, v) => rattle(d, t, hz(n + 24), { dur: 0.15, rate: 48, from: 0.78, to: 0.92, level: 0.62 * v, mouth: [[640, 4, 1], [1350, 6, 0.4]] }),
+    you: (d, t, n, v) =>
+      rattle(d, t, hz(n + 12), { dur: 0.2, rate: 34, from: 0.8, to: 0.9, level: 0.8 * v, mouth: [[480, 3, 1], [1100, 5, 0.4]] }),
+    common: (d, t, n, v) =>
+      rattle(d, t, hz(n + 24), { dur: 0.15, rate: 48, from: 0.78, to: 0.92, level: 0.62 * v, mouth: [[640, 4, 1], [1350, 6, 0.4]] }),
     peeper: (d, t, n, v) => {
       const f = hz(n + 60);
       tone(d, t, 'sine', [[0, f * 0.93], [0.07, f], [0.13, f * 1.015]], [[0.012, 0.1 * v], [0.08, 0.085 * v], [0.15, 0]]);
@@ -390,8 +430,9 @@
       tone(d, t, 'triangle', [[0, hz(n + 40)], [0.05, hz(n + 34)]], [[0.002, 0.2 * v], [0.06, 0]]);
     },
     bullfrog: (d, t, n, v) => {
-      for (const [a, l, k] of [[0, 0.2, 0.8], [0.23, 0.26, 1]])
-        rattle(d, t + a, hz(n), { dur: l, rate: 70, from: 0.92, to: 0.86, level: 1.15 * v * k, floor: 0.5, mouth: [[190, 1.6, 1.1], [420, 3, 0.7], [900, 5, 0.24]] });
+      const mouth = [[190, 1.6, 1.1], [420, 3, 0.7], [900, 5, 0.24]];
+      rattle(d, t, hz(n), { dur: 0.2, rate: 70, from: 0.92, to: 0.86, level: 0.92 * v, floor: 0.5, mouth });
+      rattle(d, t + 0.23, hz(n), { dur: 0.26, rate: 70, from: 0.92, to: 0.86, level: 1.15 * v, floor: 0.5, mouth });
     },
     dart: (d, t, n, v) => {
       const f = hz(n + 62);
@@ -401,10 +442,12 @@
       for (const a of [0, 0.085]) tone(d, t + a, 'triangle', [[0, hz(n + 53)], [0.03, hz(n + 48)]], [[0.001, 0.13 * v], [0.05, 0]]);
     },
     wood: (d, t, n, v) => {
+      const mouth = [[900, 5, 1], [1700, 7, 0.5]];
       for (let i = 0; i < 3; i++)
-        rattle(d, t + i * 0.085, hz(n + 31 - i), { dur: 0.065, rate: 60, from: 1.1, to: 0.8, level: 0.5 * v * (1 - i * 0.2), mouth: [[900, 5, 1], [1700, 7, 0.5]] });
+        rattle(d, t + i * 0.085, hz(n + 31 - i), { dur: 0.065, rate: 60, from: 1.1, to: 0.8, level: (0.5 - i * 0.1) * v, mouth });
     },
-    spadefoot: (d, t, n, v) => rattle(d, t, hz(n + 14), { dur: 0.42, rate: 90, from: 0.7, to: 0.74, level: 0.5 * v, floor: 0.55, mouth: [[560, 5, 1], [1500, 6, 0.5]] }),
+    spadefoot: (d, t, n, v) =>
+      rattle(d, t, hz(n + 14), { dur: 0.42, rate: 90, from: 0.7, to: 0.74, level: 0.5 * v, floor: 0.55, mouth: [[560, 5, 1], [1500, 6, 0.5]] }),
     flying: (d, t, n, v) => {
       for (let i = 0; i < 4; i++)
         tone(d, t + i * 0.055, 'triangle', [[0, hz(n + 43 - i * 2)], [0.04, hz(n + 39 - i * 2)]], [[0.004, 0.11 * v * (1 - i * 0.16)], [0.05, 0]]);
@@ -423,10 +466,14 @@
       for (let i = 0; i < 5; i++) tone(d, t + i * 0.05, 'sine', [[0, hz(n + 28)], [0.03, hz(n + 23)]], [[0.003, 0.13 * v], [0.035, 0]]);
     },
     // A small motor, a long way from anybody who could switch it off.
-    cane: (d, t, n, v) => rattle(d, t, hz(n + 19), { dur: 1.5, rate: 17, from: 0.94, to: 0.9, pulse: 0.034, floor: 0.05, level: 0.62 * v, mouth: [[600, 6, 1], [1250, 8, 0.35]] }),
+    cane(d, t, n, v) {
+      const mouth = [[600, 6, 1], [1250, 8, 0.35]];
+      rattle(d, t, hz(n + 19), { dur: 1.5, rate: 17, from: 0.94, to: 0.9, pulse: 0.034, floor: 0.05, level: 0.62 * v, mouth });
+    },
     // From under the ground.
     purple: (d, t, n, v) => {
-      for (let i = 0; i < 3; i++) rattle(d, t + i * 0.17, hz(n + 16), { dur: 0.09, rate: 44, from: 0.8, to: 1.1, level: 0.75 * v, mouth: [[430, 4, 1], [800, 5, 0.4]] });
+      const mouth = [[430, 4, 1], [800, 5, 0.4]];
+      for (let i = 0; i < 3; i++) rattle(d, t + i * 0.17, hz(n + 16), { dur: 0.09, rate: 44, from: 0.8, to: 1.1, level: 0.75 * v, mouth });
     },
     // Four taps. Nobody mentions it.
     golden: (d, t, n, v) => {
@@ -490,18 +537,20 @@
   }
   const LONG = { moon: 3.1, cane: 1.65, goliath: 0.85, golden: 0.7, bullfrog: 0.6, glass: 0.58, purple: 0.5, spadefoot: 0.52 };
   function sing(id, d, t, n, v) {
-    const r = Math.round(n);
-    replay(id + r, LONG[id] || 0.34, (d, t, v) => THROATS[id](d, t, r, v), d, t, v, n - r + rnd(-0.05, 0.05)); // nobody says it exactly the same way twice
+    const r = Math.round(n),
+      bend = n - r + rnd(-0.05, 0.05); // nobody says it exactly the same way twice
+    replay(id + r, LONG[id] || 0.34, (d, t, v) => THROATS[id](d, t, r, v), d, t, v, bend);
   }
   const VOICES = {};
   for (const id in THROATS) VOICES[id] = (d, t, n, v) => sing(id, d, t, n, v);
   // How much each has to raise its voice, or not, for all of them to sound as loud as Gerald when they are on their own.
-  const EVEN = { redeye: 1.6, bullfrog: 0.5, dart: 2.2, surinam: 1.6, wood: 1.35, spadefoot: 1.2, flying: 2.1, glass: 1.3, goliath: 0.9, clawed: 1.7, cane: 1.6, golden: 2 },
+  const LOW = { bullfrog: 0.5, goliath: 0.9, spadefoot: 1.2, cane: 1.6 },
+    EVEN = { ...LOW, redeye: 1.6, dart: 2.2, surinam: 1.6, wood: 1.35, flying: 2.1, glass: 1.3, clawed: 1.7, golden: 2 },
     even = id => EVEN[id] || 1;
 
   /* ---------- the chorus ---------- */
   // The parts. x is loud, o is soft, . is a rest; one letter is a sixteenth note. More frogs reach further down the list.
-  // s: whether they are the low ones, the middle or the high ones. slow: only every so many bars. apart: comes when it likes.
+  // s: whether they are the low ones, the middle or the high ones. slow: only every so many bars. wet: in the rain. apart: comes when it likes.
   const PARTS = {
     common: { s: 'm', at: [1, 10, 40], pat: ['....x.......x...', '..o.x..o..o.x..o', 'o.o.x.oo..o.x.oo'], deg: [5, 7, 5, 8, 6], pan: -0.25 },
     peeper: { s: 'h', at: [1, 10, 40], pat: ['..x...x...x...x.', '..x.o.x.o.x.o.xo', 'o.x.oox.o.x.ooxo'], deg: [2, 4, 5, 4, 7, 5, 4, 1], pan: 0.35 },
@@ -510,7 +559,7 @@
     dart: { s: 'h', at: [1, 20], pat: ['......x.......x.', '..x...x...x...x.'], deg: [3, 5, 4], pan: -0.45 },
     surinam: { s: 'm', at: [1, 20], pat: ['...x.......x..o.', '...x..o....x.oo.'], deg: [0, 2], pan: 0.5 },
     wood: { s: 'm', at: [1, 20], pat: ['........x.......', '..o.....x....o..'], deg: [4, 5, 7], pan: -0.55 },
-    spadefoot: { s: 'l', at: [1], pat: ['............x...'], deg: [2, 1], pan: 0.25, slow: 2, wet: 'x...o...x...x...' }, // it is snoring, until it rains
+    spadefoot: { s: 'l', at: [1], pat: ['............x...'], deg: [2, 1], pan: 0.25, slow: 2, wet: 'x...o...x...x...' }, // snoring
     flying: { s: 'h', at: [1], pat: ['..............x.'], deg: [9, 7, 8], pan: 0.6 },
     glass: { s: 'h', at: [1, 20], pat: ['x..x..x...o.....', 'x..x..x..xo.o..x'], deg: [7, 9, 11, 8, 10, 9], pan: -0.15 },
     goliath: { s: 'l', at: [1], pat: ['x...............'], deg: [4, 5, 7, 5], pan: 0, slow: 2 },
@@ -529,8 +578,9 @@
       [0, 0, 1, 1, 0, 1, 1, 0]
     ]; // two kinds answer each other
   let groove = 0,
+    since = 0, // when they started stamping
     empty = false,
-    rest = { from: -9, to: -9, r: 0 };
+    rest = { from: -9, to: -9, r: 0, over: true };
   // Whether this kind sings on this sixteenth, and if it is the one that starts everybody off again.
   function turnOf(id, r, own, bar, k, hot) {
     if (own.length === 1) return hot || ALONE[bar % 4] ? 1 : 0;
@@ -548,10 +598,13 @@
       base = P.bars[night ? 1 : 0][bar % 8],
       swing = k % 2 ? BEAT * 0.16 : 0,
       quiet = t < rest.to;
-    if (!k) groove = s.heat;
+    if (!k) {
+      if (!groove) since = t;
+      groove = s.heat;
+    }
     empty = !FORM[bar % 16];
     const hot = quiet || s.hush > 0.3 ? 0 : Math.min(groove, s.heat);
-    if (hot) beat(k, bar, t, swing, hot);
+    if (hot) feet(k, bar, t, swing, hot);
     if (quiet) return;
     const all = Object.keys(PARTS).filter(id => s.counts[id] > 0),
       own = all.filter(id => !PARTS[id].apart),
@@ -560,7 +613,8 @@
       const have = s.counts[id],
         Q = PARTS[id],
         r = own.indexOf(id);
-      if (rest.to > 0 && t < rest.to + (Q.apart ? 64 : ((r + rest.r) % own.length) * 6) * BEAT) continue; // after a silence they come back one kind at a time
+      // after a silence they come back one kind at a time
+      if (rest.to > 0 && t < rest.to + (Q.apart ? 64 : ((r + rest.r) % own.length) * 6) * BEAT) continue;
       const mine = Q.apart ? (FORM[bar % 16] ? 1 : 0) : turnOf(id, r, own, bar, k, hot);
       if (!mine) continue;
       const wet = Q.wet && s.rain > 0.4;
@@ -572,25 +626,33 @@
       const loud = ch === 'x',
         turn = bar * 5 + Math.floor(k / 2),
         d = Q.deg[turn % Q.deg.length],
-        semi = Q.bass ? base - (base > 6 ? 12 : 0) + (d === 7 && !scale().includes((base + 7) % 12) ? 12 : d) : degree(d) + (k < 8 && !(d % 5) ? base : 0),
-        v = (loud ? 1 : 0.5) * thin * rnd(0.9, 1.1) * (1 - s.hush) * (s.egg ? 1.8 : 1) * (mine > 1 ? 1.4 : 1) * (have >= 50 ? 0.85 : 1) * Math.max(0.85, Math.sqrt(even(id)));
+        z = t + swing,
+        crowd = loud && have >= 50,
+        semi = Q.bass ? bass(base, d) : degree(d) + (k < 8 && !(d % 5) ? base : 0),
+        gently = (1 - s.hush) * (s.egg ? 0.3 : 1),
+        v = (loud ? 1 : 0.5) * (mine > 1 ? 1.4 : 1) * (crowd ? 0.85 : 1) * thin * Math.sqrt(even(id)) * rnd(0.9, 1.1) * gently,
+        say = (pan, late, n, k) => VOICES[id](out(bus.choir, pan, t), z + late, n, v * k);
       if (v > 0.02) {
-        VOICES[id](out(bus.choir, Q.pan, t), t + swing + rnd(0, 0.008), semi, v);
+        say(Q.pan, rnd(0, 0.008), semi, 1);
         // Fifty of a kind have a second singer, a little late and a third higher. A hundred have one who is not quite in tune.
-        if (loud && have >= 50) VOICES[id](out(bus.choir, -Q.pan * 1.4 || 0.5, t), t + swing + rnd(0.022, 0.042), Q.bass ? semi + 12 : semi + degree(d + 2) - degree(d), v * 0.5);
-        if (loud && have >= 100 && !A.light) VOICES[id](out(bus.choir, Q.pan > 0 ? -0.85 : 0.85, t), t + swing + rnd(0.045, 0.075), semi + (Math.random() < 0.5 ? 0.09 : -0.09), v * 0.42);
+        if (crowd) say(-Q.pan * 1.4 || 0.5, rnd(0.022, 0.042), semi + (Q.bass ? 12 : degree(d + 2) - degree(d)), 0.5);
+        if (crowd && have >= 100 && !A.light) say(Q.pan > 0 ? -0.85 : 0.85, rnd(0.045, 0.075), semi + pick(-0.09, 0.09), 0.42);
       }
-      if (A.onCroak && loud) A.onCroak(id, t + swing);
+      if (A.onCroak && loud) A.onCroak(id, z);
     }
   }
-  // They get behind you. At first everybody stamps on two and four. Then the reeds join in. In the empty bar the singing stops and the stamping does not.
-  function beat(k, bar, t, swing, hot) {
-    const v = 1 - A.state.hush;
+  // The root, the fifth or the octave, and never a fifth that does not belong here.
+  const bass = (base, d) => base - (base > 6 ? 12 : 0) + (d === 7 && !scale().includes((base + 7) % 12) ? 12 : d);
+  // They get behind you. At first everybody stamps on two and four. Then the reeds join in. In the empty bar the singing stops, and the
+  // stamping does not.
+  function feet(k, bar, t, swing, hot) {
+    const v = (1 - A.state.hush) * (1 - 0.45 * clamp((t - since - 40) / 40, 0, 1)); // after a minute of it their feet get tired
     if (k === 4 || k === 12) stamp(t, v);
     else if (hot > 2 && (k === 7 || k === 14)) stamp(t + swing, v * 0.5);
     if (hot > 1 && FORM[bar % 16].length !== 1) {
-      const long = k % 4 === 2;
-      replay('reed' + long, 0.07, (d, t, v) => grit(d, t, { type: 'highpass', f: 6500, q: 0.7, a: 0.5, d: long ? 48 : 18, l: v }), bus.choir, t + swing, (long ? 0.38 : 0.2) * v * (k % 4 ? 1 : 0.7));
+      const long = k % 4 === 2,
+        reed = (d, t, v) => grit(d, t, { type: 'highpass', f: 6500, q: 0.7, a: 0.5, d: long ? 48 : 18, l: v });
+      replay('reed' + long, 0.07, reed, bus.choir, t + swing, (long ? 0.38 : k % 4 ? 0.2 : 0.14) * v);
     }
     if (hot > 2 && !k && A.onHop) A.onHop(t);
   }
@@ -614,8 +676,17 @@
   function hold(secs, down = 0.03) {
     if (!running()) return;
     const t = A.ctx.currentTime;
-    rest = { from: t, to: Math.max(rest.to, t + secs), r: Math.floor(Math.random() * 12) };
+    rest = { from: t, to: Math.max(rest.to, t + secs), r: Math.floor(Math.random() * 12), over: false };
     duck(0, rest.to - t - 0.06, down * 3, 0.03);
+  }
+  // Or until something happens.
+  function resume(secs = 0) {
+    const t = clock();
+    if (!running() || rest.to < t + secs) return;
+    rest.to = t + secs;
+    low = { to: 1, till: 0 };
+    bus.choir.gain.cancelScheduledValues(t);
+    bus.choir.gain.setTargetAtTime(1, Math.max(t, rest.to - 0.06), 0.01);
   }
   // The first of a kind gets a bar to itself, once everybody has turned round. x is loud, o is soft, and the notes come in order.
   const SOLO = {
@@ -665,11 +736,8 @@
     const at = from + (k - s0 + (k & 1 ? 0.16 : 0)) * BEAT;
     return { at, k: ((k % 16) + 16) % 16, wait: Math.max(0, at + lag() - now) };
   }
-  // How far the chorus has got, in sixteenths and parts of one, for anybody who would like to put a foot down at the right moment.
-  const count = () => {
-    const now = clock() - lag();
-    return running() && nextAt > 0 ? step - (nextAt - now) / BEAT : now / BEAT;
-  };
+  // How far it has got, in sixteenths, for anybody who would like to put a foot down at the right moment.
+  const pulse = () => (running() && nextAt ? step - (nextAt - A.ctx.currentTime) / BEAT : clock() / BEAT);
   // How long until something planned for then will be heard.
   const until = at => Math.max(0, at + lag() - clock());
   function schedule() {
@@ -681,6 +749,11 @@
       step = Math.ceil(step / 16) * 16;
     }
     while (nextAt < now + 0.28) {
+      if (!rest.over && nextAt >= rest.to) {
+        // whoever is first after a silence decides where the bar begins, and for a few bars anybody may join in
+        rest.over = true;
+        step = Math.ceil(step / 256) * 256 + (Object.keys(A.state.counts).filter(k => A.state.counts[k] > 0).length > 2 ? 32 : 0);
+      }
       if (!(step % 16)) A.BEAT = BEAT = 60 / P.beat / 4;
       playStep(step, nextAt);
       step++;
@@ -829,7 +902,9 @@
       {
         gap: [30, 70],
         say(d, t) {
-          tone(d, t, 'triangle', [[0, 440], [0.12, 587], [0.7, 587.3], [1.5, 440]], [[0.03, 0.05], [0.7, 0.032], [1.7, 0]], { type: 'lowpass', q: 1, f: 1100 });
+          // somebody, whistling to somebody else
+          const loud = [[0.03, 0.05], [0.7, 0.032], [1.7, 0]];
+          tone(d, t, 'triangle', [[0, 440], [0.12, 587], [0.7, 587.3], [1.5, 440]], loud, { type: 'lowpass', q: 1, f: 1100 });
         }
       }
     ],
@@ -844,7 +919,9 @@
       {
         gap: [90, 200],
         say(d, t) {
-          for (const [k, l, m] of [[1, 0.03, 2600], [2, 0.021, 2000], [2.4, 0.018, 1500], [3, 0.011, 1100], [4.5, 0.007, 700]]) hit(d, t, { f: 293.66 * k, a: 3, d: m, l });
+          // the chapel
+          for (const [k, l, m] of [[1, 0.03, 2600], [2, 0.021, 2000], [2.4, 0.018, 1500], [3, 0.011, 1100], [4.5, 0.007, 700]])
+            hit(d, t, { f: 293.66 * k, a: 3, d: m, l });
         }
       }
     ],
@@ -869,7 +946,8 @@
         say(d, t) {
           // a cow, a long way down, who does not know that you can hear her
           for (let i = 0; i < 3; i++) {
-            for (const [f, l] of [[540, 0.035], [800, 0.03]]) hit(d, t, { type: 'square', f: f * (1 + (i % 2) * 0.012), a: 1, d: 260, l: l * (1 - i * 0.18), lp: 1500 });
+            for (const [f, l] of [[540, 0.055], [800, 0.047]])
+              hit(d, t, { type: 'square', f: f * (1 + (i % 2) * 0.012), a: 1, d: 260, l: l * (1 - i * 0.18), lp: 1500 });
             t += rnd(0.42, 0.75);
           }
         }
@@ -980,7 +1058,7 @@
       hello: [0.35, 1, 0.8],
       ribbit: [0.05, 2, 0.8],
       no: [0.16, 1, 0.7],
-      other: [0.03, 3, 0.82]
+      other: [0.012, 8, 0.88]
     },
     MINE = { lick: 1, bead: 1 },
     FULL = 110; // more than this many things sounding at once, and the small ones wait for next time
@@ -1010,7 +1088,8 @@
   }
   function play(name, o, t) {
     const [gap, many, less] = CEILING[name] || CEILING.other,
-      row = (lately[name] = (lately[name] || []).filter(q => t - q < 0.8 && q < t + 1)),
+      kind = typeof o.n === 'string' ? name + o.n : name, // some files keep all of theirs under one name
+      row = (lately[kind] = (lately[kind] || []).filter(q => t - q < 0.8 && q < t + 1)),
       last = row.length ? row[row.length - 1] : -1;
     if (o.at > t) t = o.at;
     if (t - last < gap - 0.001) {
@@ -1020,7 +1099,7 @@
     if (SMALL[name] && busy() > FULL) return;
     row.push(t);
     heard = true;
-    let d = A.state.egg && !o.outside ? bus.inside : bus.sfx;
+    let d = A.state.egg ? bus.inside : bus.sfx;
     if (row.length > many) {
       const g = A.ctx.createGain();
       g.gain.value = Math.pow(less, row.length - many);
@@ -1068,6 +1147,7 @@
     if (A.ctx.state !== 'running' && !A.muted) A.ctx.resume().catch(() => {});
   }
   function tick() {
+    if (A.listen) A.listen();
     if (waiting.length) wake();
     schedule();
     tickAir();
@@ -1083,8 +1163,17 @@
   // hz() here only knows the notes of the pond you are in, so nothing made with it can be out of tune. degree(d) counts up them.
   // Anything that is heard often and always sounds the same should go through replay().
   A.kit = { tone, hiss, hit, grit, rattle, replay, hz: tuned, degree, triad, out, duck, next, VOICES };
-  Object.assign(A, { start, pause, beat: count, sfx, applyVolume, place, lid, duck, dip, hold, solo, next, until, clock, lag, busy, running, tuned, even, VOICES, PARTS, FORM, SOLO, PLACES, CALLERS, CEILING, SFX, BEAT });
-  Object.assign(A, { _build: c => (build(c), room()), _step: playStep, _bus: () => bus, _air: startAir, _tick: tick, _hz: hz, _noise: () => noiseBuf, _kept: kept, _rest: () => rest });
+  Object.assign(A, { start, pause, sfx, applyVolume, place, lid, duck, dip, hold, resume, solo }); // things to do to it
+  Object.assign(A, { next, until, beat: pulse, clock, lag, busy, running, tuned, even }); // things to ask it
+  Object.assign(A, { VOICES, PARTS, FORM, SOLO, PLACES, CALLERS, CEILING, SFX, BEAT });
+  // for sounds.js, and for the test bench
+  Object.assign(A, { _build: c => (build(c), room()), _step: playStep, _tick: tick, _air: startAir, _bus: () => bus });
+  Object.assign(A, { _hz: hz, _noise: () => noiseBuf, _kept: kept, _rest: () => rest });
   TE.audio = A;
-  if (root.document) setTimeout(ready, 700);
+  if (root.document) {
+    setTimeout(ready, 700);
+    // as early as it can be, and on the way up as well, because that is the only time a phone will listen
+    const first = () => TE.game && start();
+    for (const k of ['pointerdown', 'keydown', 'pointerup', 'touchend', 'click']) root.addEventListener(k, first, { capture: true, passive: true });
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

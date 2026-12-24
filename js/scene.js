@@ -525,9 +525,7 @@
   }
 
   /* ---------- tongues ---------- */
-  const flight = d => clamp(0.045 + (d / S.U) * 0.05, 0.05, 0.11); // how long a tongue is in the air
   // Out, stuck, home again with the fly on the end of it, and down. Whatever a tongue has caught rides back on it.
-  // out: how long it should take to get there, if it matters. quiet: it was not your idea.
   function shoot(q, target, o = {}) {
     const m = mouthOf(q);
     let from = null,
@@ -562,7 +560,7 @@
       k: 0,
       x: m.x,
       y: m.y,
-      out,
+      out: o.out || (from ? clamp(0.03 + (d / S.U) * 0.06, 0.03, 0.09) : flight(d)),
       hold: o.hold || 0.02,
       back: clamp(0.09 + (d / S.U) * 0.1, 0.1, 0.24),
       load: [],
@@ -579,6 +577,7 @@
       q.leanTo = clamp((target.x - m.x) / S.U, -1, 1) * 0.17;
       q.sqv -= 5;
     }
+    if (q.hero && !o.quiet) TE.audio.sfx('flick', { out: S.tongues[S.tongues.length - 1].out }); // quiet: it was not your idea
     q.aimAt = { x: target.x, y: target.y, t: S.t + 0.25 };
     aimEyes(q);
     return g;
@@ -620,6 +619,7 @@
       swallow(g);
     }
   }
+  const flight = d => clamp(0.045 + (d / S.U) * 0.05, 0.05, 0.11); // how long a tongue is in the air
   // A caught fly stops being a fly and becomes something on a tongue.
   function stick(g, f) {
     f.dead = true;
@@ -943,7 +943,6 @@
       still = false,
       streak = 0,
       many = 0;
-    const pan = (first.x / S.W) * 1.2 - 0.6;
     for (const f of taken) {
       const res = g.catchFly(f.special ? f.type : 'fly', f.uid, f.daze ? 2 : f.still ? 1 : 0, f !== first);
       f.held = false;
@@ -954,19 +953,19 @@
         smack(f.x, f.y, f.size * 0.5);
         burst(f.x, f.y, 4, ['#fff', '#ffd76b']);
         const s = g.state.specials.find(s => s.uid === f.uid);
-        TE.audio.sfx('knock', { pan, k: s ? 1 - s.hp / TE.data.SPECIAL[f.type].hp : 0 });
+        TE.audio.sfx('knock', { k: s ? 1 - s.hp / TE.data.SPECIAL[f.type].hp : 0, pan: (f.x / S.W) * 1.2 - 0.6 });
         continue;
       }
-      const big = f.special,
-        show = (x = f.x, y = f.y) => {
+      const big = f.special;
+      streak = res.streak || streak;
+      onto(f, big ? 2 : res.crit ? 1 : 0);
+      // each one it bounces on to is seen, and heard, a moment after the one before, so you can count them
+      const { x, y } = f,
+        show = () => {
           smack(x, y, f.size * (big ? 0.62 : 0.55), big || res.crit);
           if (!big) burst(x, y, 2, ['#e8fbf2', '#bfe9dc'], 0.7);
         };
-      streak = res.streak || streak;
-      onto(f, big ? 2 : res.crit ? 1 : 0);
-      // each one it bounces on to is seen, and heard, a moment after the last, so they can be counted
-      if (many) after(many * 0.032, () => show());
-      else show();
+      many ? after(many * 0.032, show) : show();
       many++;
       if (!big) {
         sum += res.n;
@@ -980,11 +979,11 @@
       else if (res.n > 0) TE.ui.travel(res.n, f.x, f.y - f.size * 0.5);
       else pop(f.x, f.y, 'it did not', { size: S.U * 0.04 });
       burst(f.x, f.y, 18, ['#ffe27a', '#fff6d6', '#9be7d2'], 1.5, 1.5);
-      TE.audio.sfx('got', { type: f.type, luck: res.luck, pan });
+      TE.audio.sfx('gold');
       if (!S.calm) S.stop = 0.06;
     }
     if (sum) tell(first, sum, { crit, still, streak, held });
-    if (many) TE.audio.sfx('lick', { streak: g.state.streak.n, more: many - 1, crit, still, pan });
+    if (many) TE.audio.sfx('lick', { streak: g.state.streak.n, more: many - 1, crit, still, pan: (first.x / S.W) * 1.2 - 0.6 });
   }
   const mine = o => {
     for (const fn of hooks.number) fn(o);
@@ -1213,7 +1212,7 @@
       q.puffTo = Math.min(0.75, 0.3 + n * 0.04);
       q.puffT = w.feast ? 0.75 : 0.18;
     }
-    TE.audio.sfx('glp', { big: n > 5 || w.feast, n });
+    TE.audio.sfx('glp', { big: n > 5 || w.feast });
     const r = (fresh.length && g.catchString(fresh.map(b => b.still))) || { n: 0, count: 0 };
     for (const fn of hooks.worth) fn(r, w);
     for (const fn of hooks.swallow) fn(w.on, r.crit > 0 || w.on.some(b => b.lucky));
@@ -1336,7 +1335,7 @@
     const said = r.n ? tagOf(r.type, r.n) : 'it did not';
     if (said) pop(w.x + S.U * 0.05, w.y, said, { size: S.U * 0.055, col: '#ffe27a', life: 1.3 });
     else TE.ui.travel(r.n, w.x + S.U * 0.05, w.y, { size: S.U * 0.062 });
-    TE.audio.sfx('got', { type: r.type, luck: r.luck, pan: -0.6, now: 1 });
+    TE.audio.sfx('gold');
   }
   // Susan. She came with the pond. She keeps the odd flies you miss.
   // Her web has six strings (water.js). bow: how far a string is being shaken. nod, look, foot: what she thinks of it.
@@ -1745,50 +1744,48 @@
       }
     }
     if (!best || free <= Math.max(6, (S.want || 10) * 0.62)) return;
-    // It sees the fly, sinks a little, and waits for the beat. All of them keep the time of the chorus, whether or not it can be heard.
-    const fly = flight(Math.hypot(best.x - q.x, best.y - q.y)),
-      beat = TE.audio.next(fly),
-      owed = O[id];
     S.lickBank--;
+    inTime(q, best, id, O);
+  }
+  // It sees the fly, sinks a little, and waits for the beat: all of them keep the time of the chorus, whether or not you can hear it.
+  function inTime(q, best, id, O) {
+    const fly = flight(Math.hypot(best.x - q.x, best.y - q.y)),
+      beat = TE.audio.next(fly, Math.random() < 0.6 ? 2 : 1), // more often on the beat than off it, or it would only be a patter
+      n = O[id];
     O[id] = 0;
     q.soon = S.t + beat.wait;
     q.aimAt = { x: best.x, y: best.y, t: q.soon };
     if (!S.calm && !q.hero) q.sqv -= 1.5;
     after(beat.wait - fly, () => {
-      // you were quicker, so it is still hungry
-      if (
-        best.dead ||
-        best.held ||
-        best.leaving ||
-        S.leaving ||
-        S.only ||
-        (q.hero ? S.whip || S.tied || S.lent || S.tongues.some(o => o.q === q && !o.over) : q.busy > 0 || q.away || q.dropY || !S.toads.includes(q))
-      ) {
-        S.lickBank++;
-        O[id] = (O[id] || 0) + owed;
-        return;
-      }
-      S.earned = (S.earned || 0) + owed;
-      best.held = true;
-      S.ghosts = (S.ghosts || []).filter(q => S.t - q.t < 0.5);
-      S.ghosts.push({ f: best, t: S.t });
-      TE.audio.sfx('tiny', { id, at: beat.at, k: beat.k, pan: q.u * 1.4 - 0.7 });
-      shoot(q, best, {
-        w: 0.85,
-        out: TE.audio.until(beat.at) || 0.05,
-        quiet: 1,
-        onHit(tongue) {
-          stick(tongue, best);
-          // a few numbers that can be read, and not a great many that cannot
-          if (S.earned && S.t - (S.toldAt || 0) > 0.34) {
-            S.toldAt = S.t;
-            pop(best.x, best.y - best.size * 0.4, '+' + TE.fmt(S.earned), { size: S.U * 0.031, col: '#dff2d8', life: 0.75 });
-            S.earned = 0;
-          }
-        }
-      });
+      const busy = q.hero ? S.whip || S.tied || S.lent || S.tongues.some(o => o.q === q && !o.over) : q.busy > 0 || q.away || q.dropY || !S.toads.includes(q);
+      if (plain(best) && !busy && !S.leaving && !S.only) return autoShoot(q, best, id, n, beat);
+      // you were quicker, so it is still owed one
+      S.lickBank++;
+      O[id] = (O[id] || 0) + n;
     });
   }
+  function autoShoot(q, best, id, n, beat) {
+    S.earned = (S.earned || 0) + n;
+    best.held = true;
+    S.ghosts = (S.ghosts || []).filter(q => S.t - q.t < 0.5);
+    S.ghosts.push({ f: best, t: S.t });
+    TE.audio.sfx('tiny', { id, at: beat.at, k: beat.k, pan: q.u * 1.4 - 0.7 });
+    shoot(q, best, {
+      w: 0.85,
+      out: clamp(TE.audio.until(beat.at), 0.045, 0.16),
+      quiet: true,
+      onHit(tongue) {
+        stick(tongue, best);
+        // a few numbers that can be read, and not a great many that cannot
+        if (S.earned && S.t - (S.toldAt || 0) > 0.34) {
+          S.toldAt = S.t;
+          pop(best.x, best.y - best.size * 0.4, '+' + TE.fmt(S.earned), { size: S.U * 0.031, col: '#dff2d8', life: 0.75 });
+          S.earned = 0;
+        }
+      }
+    });
+  }
+
   // A few things happen a moment later. Counted in the pond's own time.
   const after = (secs, fn) => S.later.push({ t: S.t + secs, fn });
   // One toad, one fly, now. If there is no fly to be had, there is one after all.
@@ -1879,7 +1876,7 @@
       if (!S.noFlies && !S.flies.some(f => f.uid === s.uid)) {
         const f = newFly(s.type, { uid: s.uid, stay: s.left, life: s.stay });
         S.flies.push(f);
-        TE.audio.sfx('ask', { type: s.type, life: s.left, pan: clamp(f.x / S.W, 0, 1) * 1.6 - 0.8 });
+        TE.audio.sfx('appear', { type: s.type, life: s.left, pan: clamp(f.x / S.W, 0, 1) * 1.6 - 0.8 });
       }
     }
     for (const f of S.flies)

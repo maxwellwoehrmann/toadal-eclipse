@@ -976,7 +976,6 @@
       V.letGo();
       save();
     });
-    for (const k of ['pointerdown', 'keydown', 'pointerup', 'touchend', 'click']) addEventListener(k, () => A.start(), { passive: true, capture: true }); // iPhones only unlock sound on the way up
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         save();

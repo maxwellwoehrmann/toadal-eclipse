@@ -415,7 +415,6 @@
     V.pops = [];
     V.whip = V.belch = null;
     V.bg.travel(NIGHT);
-    TE.audio.lid(700, 4, 0.45); // the pond stays where it is, and you hear it through the water
   }
   function leaveEgg() {
     V.egg = null;
@@ -434,8 +433,8 @@
     e.wob = 1;
     if (e.age < e.deaf) return true; // it has only just been laid
     e.n++;
-    sfx('shell', { n: e.n, outside: 1 }); // and each lets in a bit more of the outside
-    sfx('sunup', { i: e.n - 1, outside: 1 });
+    sfx('plop', { size: 0.8 + e.n * 0.2 });
+    sfx('sunup', { i: e.n - 1 });
     if (e.n > 2) {
       TE.game.emit('crack'); // which presses the button for you
       return true;
@@ -677,7 +676,6 @@
       land();
       V.syncToads();
       V.bg.travel(null);
-      TE.audio.lid();
       return;
     }
     const S = TE.game.state,
@@ -743,7 +741,7 @@
     V.after(0.16, () => cls('hatching', false));
     V.after(0.7, () => cls('waking', false));
     V.bg.travel(null, 2000);
-    sfx('hatch', { body: q.id, outside: 1 });
+    sfx('land');
     if (V.calm) q.happy = 0.4;
     else {
       q.sqv = 14;

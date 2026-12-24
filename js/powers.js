@@ -27,9 +27,17 @@
     face = q => ({ x: q.x, y: q.y - q.size * 0.6 });
 
   /* ---------- sounds ---------- */
-  // BRE ke ke KEX, ko AX, ko AX: when each part starts once the breath is over, how long it is, and how hard. The words are in sounds.js.
-  const WORDS = A.WORDS,
-    SAID = WORDS.map(w => [(w.at - WORDS[0].at) / 1000, w.ms / 1000, w.ring ? 1 : 0.6]);
+  // BRE ke ke KEX, ko AX, ko AX: when each part starts, how long it is, how hard, and on which note. How it sounds is in sounds.js.
+  const SAID = [
+    [0, 0.07, 1, 0],
+    [0.078, 0.055, 0.6, 0],
+    [0.156, 0.055, 0.6, 0],
+    [0.234, 0.11, 1, 7],
+    [0.37, 0.055, 0.6, 7],
+    [0.44, 0.13, 1, 4],
+    [0.6, 0.055, 0.6, 7],
+    [0.67, 0.17, 1, 0]
+  ];
   const ping = (d, t, f, v, long, type = 'sine') =>
     tone(
       d,
@@ -273,14 +281,12 @@
 
   /* ---------- the Big Croak ---------- */
   // Everybody breathes in. There is a moment of nothing. Then it goes out over the water, and whatever it gets to, answers.
-  const OUT = WORDS[0].at / 1000, // the breath
-    BREATH = OUT - 0.02,
-    FINAL = SAID[7][0], // the last thing that is said, and it is said the loudest
+  const BREATH = 0.2,
+    OUT = 0.25, // the breath, and the nothing
     FRONT = 0.62, // how long it takes to get to the far end
     HOLD = 0.5, // how long you may look at what it won
     CARRY = 0.27; // and how long that takes to reach the counter
   let C = null;
-  const C0 = { hushed: 0 }; // when it was last quiet for a while
   // When the noise gets there. A toad hears it across the water, a fly hears it through the air.
   const when = d => FRONT * (1 - Math.sqrt(1 - clamp(d / C.span, 0, 1))),
     toToad = q => Math.hypot(q.x - V.hero.x, (q.y - V.hero.y) / FLAT) / V.U,
@@ -293,7 +299,7 @@
       flies = V.flies.filter(V.plain);
     C = {
       t: 0,
-      out: OUT,
+      out: self ? 0 : OUT,
       self,
       n: p.n || 0,
       cold: p.cold || 0,
@@ -313,17 +319,14 @@
     share(flies);
     V.big = 1.3;
     V.lickBank = -8; // nobody helps themselves just now
-    V.spawnIn = C.out + FRONT + (self ? 0.1 : 0.7);
-    // Afterwards nobody says anything, and they all look at you. The long silence is at most once a minute.
-    const full = !self && V.t - (C0.hushed || -99) > 60;
-    if (full) C0.hushed = V.t;
-    A.sfx('croak', { auto: self, full });
+    V.spawnIn = C.out + FRONT + (self ? 0.1 : 0.55);
     if (self) return;
     $('#pond').classList.add('croaking');
     V.due = C.n + C.cold;
     V.hushed = V.t + OUT + FRONT;
     V.stare = V.t + OUT;
     for (const q of all()) q.thinkIn = 0;
+    A.sfx('breath'); // and nobody else says anything until it is over
     wave({ from: 0.62, to: (V.hero.size * 1.06) / V.U, life: BREATH, w: 0.02, a: 0.4, in: true });
     const b = $('#btnCroak');
     if (b && b.animate && !V.calm) b.animate([{ scale: 0.84 }, { scale: 1.14 }, { scale: 1 }], { duration: 300, easing: 'ease-out' });
@@ -443,10 +446,11 @@
       }
     // the flies would like to know what that was going to be
     if (!c.self && c.t < OUT) for (const f of V.flies) if (V.plain(f) && !f.still) f.rot += (clamp((q.x - f.x) / V.U, -1, 1) * 0.6 - f.rot) * towards(26, dt);
-    if (over(OUT)) {
+    if (c.self ? was === 0 : over(OUT)) {
       q.sqv = c.self ? 6 : 15;
       q.busy = 0.3;
       V.stir(c.self ? 0.35 : 1);
+      A.sfx('brekekekex', { v: c.self ? 0.4 : 1 });
       wave({ to: c.span * 1.08, life: FRONT, a: c.self ? 0.42 : 0.6 });
       if (c.self) wave({ to: c.span * 0.8, life: FRONT, a: 0.3, t: -0.16 });
       else {
@@ -456,24 +460,26 @@
     }
     while (c.shots.length && c.t >= c.shots[0].at) fire(c.shots.shift());
     if (c.self) {
-      if (over(OUT + 0.42)) V.pop(q.x, crown(), '+' + TE.fmt(c.n), { size: V.U * 0.045, col: GOLD, life: 1.4 });
-      if (c.t > OUT + 1.4) settle();
+      if (over(0.42)) V.pop(q.x, crown(), '+' + TE.fmt(c.n), { size: V.U * 0.045, col: GOLD, life: 1.4 });
+      if (c.t > 1.4) settle();
       return;
     }
     // KOAX, and KOAX
-    for (const i of [5, 7])
+    for (const i of [4, 6])
       if (over(OUT + SAID[i][0])) {
-        wave({ to: c.span * (i === 5 ? 0.95 : 0.8), life: FRONT, a: 0.5 });
-        if (!V.calm) V.shake = Math.max(V.shake, i === 5 ? 0.4 : 0.6);
+        wave({ to: c.span * (i === 4 ? 0.95 : 0.8), life: FRONT, a: 0.5 });
+        if (!V.calm) V.shake = Math.max(V.shake, 0.4);
         V.stir(1);
+      }
+    for (const i of [5, 7])
+      if (over(OUT + SAID[i][0]))
         for (const o of V.toads)
           if (!(o.busy > 0)) {
             o.puffTo = 1;
-            o.puffT = SAID[i][1];
+            o.puffT = 0.12;
             if (!V.calm) o.sqv += 3;
           }
-      }
-    if (c.full < 0 && c.t > OUT + FINAL + (c.got >= c.all ? 0.1 : 0.35)) {
+    if (c.full < 0 && (c.got >= c.all ? c.t > OUT + 0.75 : c.t > OUT + 1.4)) {
       c.full = c.kick = c.t;
       A.sfx('tallied');
       // and now they are all looking at you. They lose interest one at a time.
@@ -529,7 +535,7 @@
   function lips(t) {
     let o = 0.2;
     for (const [at, len, hard] of SAID) if (t >= at && t < at + len) o = 0.45 + 0.55 * hard * Math.sin(((t - at) / len) * Math.PI);
-    return t < 0 || t > FINAL + SAID[7][1] ? 0 : o;
+    return t < 0 || t > 0.86 ? 0 : o;
   }
 
   /* ---------- very large letters ---------- */
