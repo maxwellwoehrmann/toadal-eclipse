@@ -1607,5 +1607,5 @@
   const hum = V.puffUp;
   V.puffUp = (...a) => (C && !C.self ? 0 : hum(...a));
   Object.assign(V, { bigCroak, burp });
-  TE.powers = { live, SHOW, ring, duck };
+  TE.powers = { live, SHOW, ring };
 })(typeof window !== 'undefined' ? window : globalThis);

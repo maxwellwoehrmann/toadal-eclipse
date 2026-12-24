@@ -93,7 +93,7 @@
     fresh.t += dt;
     const q = V.toads.find(q => q.id === fresh.id);
     if (V.only || ending() || fresh.t > 5) return void (fresh = null);
-    if (fresh.t < 0.3 || (q && (q.dropY || q.away || q.up))) return; // once they have landed
+    if (fresh.t < 0.3 || (q && (q.dropY || q.hidden || q.away || q.up))) return; // once they have landed
     const s = A.solo(fresh.id);
     fresh = null;
     if (!s || !q || V.lookAt) return;
