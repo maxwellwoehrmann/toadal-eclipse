@@ -782,16 +782,16 @@ body:has(#game.dark) {
   opacity: 0;
 }
 /* you have landed, and the water runs out of the other half as well */
-#bank::after {
+#panels::after {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -50px 0 0;
   z-index: 9;
   pointer-events: none;
   background: linear-gradient(#1f6d66, #0e433f 60%);
   clip-path: inset(100% 0 0 0);
 }
-#game.waking #bank[data-tab='pond']::after {
+#game.waking #bank[data-tab='pond'] #panels::after {
   animation: drain 0.6s cubic-bezier(0.4, 0, 0.3, 1);
 }
 @keyframes drain {

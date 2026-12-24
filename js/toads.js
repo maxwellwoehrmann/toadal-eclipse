@@ -1965,7 +1965,7 @@
           }
         TE.light.wash(q, cv.width, cv.height, z);
       }
-      c.drawImage(s.cv, -85, hy - tall, 170, tall + 80);
+      c.drawImage(s.cv, -85, hy - tall - (pose.lift || 0), 170, tall + 80); // lift: how far they are off the head
     }
     if (L.custom === 'clawed') {
       oval(c, 0, -60, 42, 38);

@@ -78,6 +78,11 @@
     if (gerald) B.beds.push([gerald, last + 0.28]); // he said he would wait
     B.you = last + (gerald ? 0.68 : 0.3);
     B.gone = B.you + 0.38;
+    // The second time, and only then, he has one more look when he thinks that you are asleep.
+    if (gerald && S.life.metas === 1) {
+      B.peek = [gerald, B.gone + 0.06];
+      B.gone += 0.56;
+    }
     B.end = B.gone + 0.44;
     for (const [q, t] of B.beds) {
       q.bed = t;
@@ -137,7 +142,7 @@
         B.kick = 1;
         if (!V.calm) q.sqv += 2.6;
         V.ripple(q.x, q.y + q.size * 0.05, q.size * 0.62);
-        if (!quiet) sfx('plip', { i: said - 1 });
+        if (!quiet) sfx('spawn', { i: said - 1 });
       }
       if (past(1.16)) cls('dark', true); // the count has got down to nothing, and that is the last thing to go out
       // and to bed
@@ -148,10 +153,11 @@
         const n = Math.floor((i * 12) / Math.max(12, B.beds.length));
         if (i && n < B.ticks) return;
         B.ticks = n + 1;
-        sfx('lid', { i: Math.min(n, 11), last: o.name === 'Gerald', pan: o.u * 1.4 - 0.7 });
+        sfx('shuteye', { i: Math.min(n, 11), last: o.name === 'Gerald', pan: o.u * 1.4 - 0.7 });
       });
       if (now) B.now = now;
-      if (past(B.you)) sfx('sleep');
+      if (past(B.you)) sfx('sigh');
+      if (B.peek && past(B.peek[1]) && !quiet) sfx('shuteye', { i: 9 });
       // you look at whoever is going, and then straight ahead
       const w = t > B.gloom[0] && B.now && t < B.you - 0.16 ? V.where(B.now) : null,
         dx = w ? w.x - q.x : 0,
@@ -174,7 +180,7 @@
       }
       else V.bg.travel(null, 600);
       cls('dark', false);
-      sfx('lamp');
+      sfx('eggshine');
     }
     if (t >= B.end) {
       bye = null;
@@ -210,7 +216,8 @@
       U = V.U,
       life = which(),
       r = seeded(life * 31 + one * 7 + 5),
-      room = (TE.backdrop.STIFF[TE.game.state.pond] ? 0.8 : 1) * (life % 2 ? -1 : 1), // not every pond is water from side to side
+      pond = TE.game.state.pond,
+      room = ((TE.backdrop.STIFF || {})[pond] || (TE.backdrop.ART[pond] || {}).pool ? 0.8 : 1) * (life % 2 ? -1 : 1), // not every pond is water from side to side
       P = way.map(([u, v], i) => {
         const j = i && life ? 0.045 : 0;
         v += (r() - 0.5) * j;
@@ -328,8 +335,9 @@
   };
   // k: how dark it is, so how much of them can be seen by themselves.
   function eyes(c, q, k) {
-    const lid = lidOf(q);
-    if (lid > 0.99) return;
+    const P = bye.peek && bye.peek[0] === q && bye.t > bye.peek[1] ? bye.t - bye.peek[1] : 0,
+      lid = P ? 1 - 0.62 * ramp(P, 0, 0.1) * (1 - ramp(P, 0.3, 0.4)) : lidOf(q);
+    if (lid > 0.99 || q.gone || q.hidden) return;
     const base = LOOKS[q.id],
       E = base.eye,
       dim = f => mix(base[f], DARK, 0.86),
@@ -347,7 +355,7 @@
     c.translate(at.x, at.y);
     c.scale(z * (1 + sq * 0.16), z * (1 - sq * 0.2));
     if (!shine) shine = spot(64, 64, [[0, 'rgba(255,238,170,.5)'], [0.45, 'rgba(255,232,150,.14)'], [1, 'rgba(255,232,150,0)']]);
-    for (const d of [-1, 1]) {
+    for (const d of P ? [1] : [-1, 1]) {
       const r = K.eye.r * 3.1;
       c.globalAlpha = k * (1 - lid) * 0.7;
       c.drawImage(shine, d * E.x - r, E.y - r, r * 2, r * 2);
@@ -410,7 +418,7 @@
     if (e.age < e.deaf) return true; // it has only just been laid
     e.n++;
     sfx('plop', { size: 0.8 + e.n * 0.2 });
-    sfx('warm', { i: e.n - 1 });
+    sfx('sunup', { i: e.n - 1 });
     if (e.n > 2) {
       TE.game.emit('crack'); // which presses the button for you
       return true;
@@ -634,6 +642,12 @@
     c.globalAlpha = 1;
   }
 
+  // Your hats leave when you do, and come down a little after you.
+  const hats = { y: 0, v: 0 };
+  V.join('pose', (q, pose) => {
+    if (q.hero && hats.y > 0) pose.lift = hats.y;
+  });
+
   /* ---------- the hatch ---------- */
   const ROCK = -0.24, // it rocks, and on a phone the pond makes room
     JELLY = 0.1, // flat, and then not there any more
@@ -668,7 +682,7 @@
     O.t = Math.min(O.end, O.t + dt * O.rate);
     const t = O.t,
       past = at => was < at && t >= at;
-    if (past(0)) sfx('crack');
+    if (past(0)) sfx('hatched');
     if (V.calm) {
       if (t >= 0.6) landed();
       return;
@@ -677,16 +691,16 @@
       V.burst(q.x, q.y - U * 0.1, 22, ['#dff5ea', '#bfe9dc', '#ffffff'], 1.5, 1.9);
       V.splash(q.x, q.y - U * 0.1, U * 0.13);
     }
-    for (const [at, n] of [[0.3, 0], [0.36, 1], [0.56, 2], [0.62, 3]]) if (past(lerp(JELLY, LAP, at)) && !O.fast) sfx('leg', { i: n });
+    for (const [at, n] of [[0.3, 0], [0.36, 1], [0.56, 2], [0.62, 3]]) if (past(lerp(JELLY, LAP, at)) && !O.fast) sfx('newleg', { i: n });
     if (t > JELLY && t < LAP && (O.swish -= dt) < 0) {
       O.swish = 0.075;
       const [x, y] = lap(U);
       V.ripple(x, y, U * 0.03);
-      if (!O.fast) sfx('swish', { pan: ((x - q.x) / U) * 2.4 });
+      if (!O.fast) sfx('paddle', { pan: ((x - q.x) / U) * 2.4 });
     }
     if (past(LAP)) {
       V.splash(q.x, q.y - U * 0.1, U * 0.1);
-      if (!O.fast) sfx('leap');
+      if (!O.fast) sfx('growup');
     }
     if (t >= LAND) landed();
   }
@@ -716,6 +730,8 @@
       q.sqv = 14;
       q.happy = 0.42;
       V.stop = 0.05;
+      hats.y = 16;
+      hats.v = 40;
       if (big) V.shake = 0.7;
       sfx('plop', { size: 1.4 });
       V.burst(q.x, q.y - q.size * 0.1, 16, ['#e8fbf2', '#bfe9dc', '#ffffff'], 1.3, 1.5);
@@ -884,7 +900,7 @@
         c.strokeStyle = col;
         c.stroke();
       }
-    body(c, q, q.x, y, s, { look: { x: 0, y: k < 0.6 ? -0.6 : 0.5 }, blink: 0, open: k < 0.7 ? 0.3 : 0, squash: -Math.sin(k * Math.PI) * 0.9, dangle: 1, awake: true });
+    body(c, q, q.x, y, s, { look: { x: 0, y: k < 0.6 ? -0.6 : 0.5 }, blink: 0, open: k < 0.7 ? 0.3 : 0, squash: -Math.sin(k * Math.PI) * 0.9, dangle: 1, awake: true, lift: 16 * k * k });
   }
   // Painted at its full size and made smaller, so that growing up costs nothing.
   function body(c, q, x, y, s, pose) {
@@ -901,45 +917,45 @@
   if (K)
     Object.assign(TE.audio.SFX, {
       // some more of it on the water
-      plip(d, t, o) {
+      spawn(d, t, o) {
         const f = K.hz(K.degree(4 + (o.i || 0), true) + 24);
         K.tone(d, t, 'sine', [[0, f * 0.7], [0.045, f], [0.11, f * 1.12]], [[0.008, 0.19], [0.05, 0.11], [0.16, 0]]);
         K.tone(d, t + 0.05, 'sine', [[0, f * 2.02]], [[0.004, 0.045], [0.14, 0]]);
       },
       // a pair of eyes. last: that was Gerald
-      lid(d, t, o) {
+      shuteye(d, t, o) {
         const f = K.hz(K.degree(o.last ? 0 : 10 - (o.i || 0), true) + 24);
         K.tone(d, t, 'sine', [[0, f * 1.35], [0.018, f], [0.07, f * 0.9]], [[0.002, 0.15], [o.last ? 0.26 : 0.075, 0]]);
         K.hiss(d, t, 0.018, 0.08, 2600, 1500, 1.2);
       },
       // yours: a long breath out
-      sleep(d, t) {
+      sigh(d, t) {
         K.hiss(d, t, 0.62, 0.1, 620, 180, 0.7);
         K.tone(d, t, 'sine', [[0, 196], [0.34, 147], [0.6, 146]], [[0.08, 0.11], [0.3, 0.07], [0.66, 0]]);
       },
       // a small light, on by itself
-      lamp(d, t) {
+      eggshine(d, t) {
         [0, 7, 12, 16].forEach((s, i) => K.tone(d, t + i * 0.07, 'sine', [[0, K.hz(s + 24)]], [[0.35, 0.055 - i * 0.008], [1.1, 0.03], [2.4, 0]]));
       },
       // each tap brings the morning on by one note
-      warm(d, t, o) {
+      sunup(d, t, o) {
         const s = [0, 4, 7][o.i || 0] + 24;
         for (const k of [0, 12]) K.tone(d, t + 0.02, 'triangle', [[0, K.hz(s + k)]], [[0.02, k ? 0.05 : 0.1], [0.7, 0]]);
       },
-      crack(d, t) {
+      hatched(d, t) {
         K.hiss(d, t, 0.05, 0.22, 3200, 900, 1);
         K.tone(d, t + 0.09, 'sine', [[0, 170], [0.08, 520], [0.12, 560]], [[0.01, 0.3], [0.07, 0.2], [0.15, 0]]);
         K.hiss(d, t + 0.09, 0.22, 0.16, 1900, 500, 0.7);
       },
-      swish(d, t) {
+      paddle(d, t) {
         K.hiss(d, t, 0.08, 0.34, 700 + Math.random() * 300, 1500, 1.1);
       },
       // and it has a leg
-      leg(d, t, o) {
+      newleg(d, t, o) {
         const f = K.hz([12, 14, 19, 21][o.i || 0] + 24);
         K.tone(d, t, 'triangle', [[0, f * 0.8], [0.02, f]], [[0.003, 0.22], [0.1, 0]]);
       },
-      leap(d, t) {
+      growup(d, t) {
         K.tone(d, t, 'sine', [[0, 190], [0.26, 640]], [[0.03, 0.12], [0.2, 0.08], [0.3, 0]]);
         K.hiss(d, t, 0.26, 0.07, 700, 2400, 0.9);
       }
@@ -951,6 +967,15 @@
     if (V.egg) stepEgg(dt);
     if (out) stepHatch(dt);
     else if (after > 0) after = Math.max(0, after - dt / 1.8);
+    if (hats.y > 0) {
+      hats.v -= 1500 * dt;
+      hats.y += hats.v * dt;
+      if (hats.y <= 0) {
+        hats.v = Math.abs(hats.v) > 60 ? -hats.v * 0.42 : 0;
+        hats.y = hats.v ? 0.01 : 0;
+        V.hero.sqv += 3;
+      }
+    }
     if (V.seen < 1 && !V.egg) V.seen = Math.min(1, V.seen + dt / 0.8);
   });
   V.join('sky', morning);
