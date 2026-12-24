@@ -1703,7 +1703,7 @@
       z = V.cv.getBoundingClientRect(),
       size = src.offsetWidth,
       list = V.toads.filter(q => (u.who === 'pond' || q.id === u.who) && !q.dropY),
-      q = TE.arrivals.gate(u) || (list.length ? list[Math.floor(Math.random() * list.length)] : V.hero), // gate: where a cow, a log or a lamp belongs
+      q = TE.deliveries.gate(u) || (list.length ? list[Math.floor(Math.random() * list.length)] : V.hero), // gate: where a cow, a log or a lamp belongs
       x = z.left + q.x - at.x,
       y = z.top + q.y - q.size * 0.55 - at.y;
     if (z.bottom < 20 || document.querySelectorAll('.sent').length > 7) return answer([u]);

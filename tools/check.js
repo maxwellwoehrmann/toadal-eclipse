@@ -678,6 +678,7 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
         ok(r >= 4.5, `${text} on ${on} at ${name}, ${dark ? 'dark' : 'light'} device: ${r.toFixed(2)}`);
       }
   }
+}
 // 11. What happens in the sky: js/swarms.js moves it about, but what it is worth is decided here.
 {
   const g = fresh(),

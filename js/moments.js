@@ -58,11 +58,11 @@
             if (L.on >= 0 || M.up !== L) return;
             L.on = L.t;
             V.smack(L.g.tx, L.g.ty, V.U * 0.022);
-            TE.audio.sfx('onemore', { n: 0, pan: 0.6 });
+            TE.audio.sfx('onestep', { n: 0, pan: 0.6 });
           }
         }
       );
-    } else if (L.on >= 0) TE.audio.sfx('onemore', { n: L.n, pan: 0.6 });
+    } else if (L.on >= 0) TE.audio.sfx('onestep', { n: L.n, pan: 0.6 });
     L.n++;
     L.idle = 0;
     L.kick = 0;
@@ -818,7 +818,7 @@
   const { tone, hiss, hz, degree } = TE.audio.kit;
   Object.assign(TE.audio.SFX, {
     // One more bit of tongue. Rubber, going up the scale for as long as you hold the button.
-    onemore(d, t, o) {
+    onestep(d, t, o) {
       const f = hz(degree(1 + Math.min(16, o.n || 0), TE.audio.state.night > 0.5) + 12);
       tone(
         d,
