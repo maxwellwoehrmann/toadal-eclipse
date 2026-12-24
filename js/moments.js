@@ -252,7 +252,7 @@
     }
     const first = wait > 0.2 && M.sums.length < 6,
       one = ((o.sum || 0) * (first ? 0.6 : 1)) / n;
-    if (first) M.sums.push({ t: 0, x, y, to, wait, land, size, text: o.text, col: o.col || '#ffe27a', sum: (o.sum || 0) * 0.4 });
+    if (first) M.sums.push({ t: 0, x, y, to, wait, land, size, up: o.up === undefined ? 0.05 : o.up, text: o.text, col: o.col || '#ffe27a', sum: (o.sum || 0) * 0.4 });
     for (let i = 0; i < n; i++) {
       if (M.flies.length >= 60) {
         land(one * (n - i)); // more than enough flies already: the rest are taken as read
@@ -301,7 +301,7 @@
       y1 = s.to[1] + s.size * 0.16,
       p = clamp((s.t - s.wait) / HOP, 0, 1),
       e = Math.pow(p, 2.1),
-      up = U * 0.05 * eOut(Math.min(1, s.t / (s.wait + HOP))),
+      up = U * s.up * eOut(Math.min(1, s.t / (s.wait + HOP))),
       back = Math.sin(clamp((s.t - s.wait + 0.1) / 0.16, 0, 1) * Math.PI) * U * 0.022,
       far = Math.hypot(x1 - s.x, y1 - s.y) || 1,
       z = s.t < 0.1 ? 0.6 + (s.t / 0.1) * 0.55 : s.t < 0.2 ? 1.15 - (s.t - 0.1) * 1.5 : 1;

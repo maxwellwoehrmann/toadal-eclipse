@@ -314,7 +314,8 @@
     const open = !!(S.flags.bent || S.life.metas),
       box = $('#stretchBox'),
       onWater = $('#btnStretch');
-    if (box.hidden === open) box.hidden = !open;
+    const below = performance.now() - touched < 1500; // somebody is buying further down, and nothing above their finger moves
+    if (box.hidden === open && !below) slide([$('#ideaBox'), $('#many').closest('.two > div')], () => (box.hidden = !open));
     flag(box, 'at', open && (D.touching || !!S.flags.moonless));
     if (open) {
       const b = $('.stretch'),
@@ -358,7 +359,7 @@
         line = g.isReady()
           ? 'You can reach it.'
           : `You are touching the Moon. It weighs ${say(g.moonW())} flies and you weigh ${say(S.run.made)}. If you pull now, you will go up.`;
-      set($('#stSay'), line);
+      if (!below) set($('#stSay'), line);
     }
   }
   function drawShop(force) {
@@ -1188,7 +1189,7 @@
       gap = to - shown;
     if (Math.abs(gap) < 0.6 || S.flies < 100 || Math.abs(gap) < to * 1e-9) shown = to;
     else shown += gap * (1 - Math.exp(-dt * (gap < 0 ? DRAIN : pace)));
-    pace += (RUN - pace) * Math.min(1, dt * 0.9);
+    pace += (RUN - pace) * Math.min(1, dt * 0.6);
     const more = D.income - rate;
     if (Math.abs(more) < D.income * 0.004) rate = D.income;
     else rate += more * (1 - Math.exp(-dt * 6));
@@ -1278,13 +1279,13 @@
 
   // Something large has been won. It was paid at once, as everything is, but it says so where it happened, and the count does not
   // know about it until it has travelled there. n: how many (already paid). x, y: where, in the pond's own pixels.
-  // o: size and col of the number, wait: how long it hangs there first, text: if it should say something other than +n,
-  // bare: if you have shown the number yourself and only want the flies.
+  // o: size and col of the number, wait: how long it hangs there first (seconds), up: how far it drifts meanwhile (a share of U),
+  // text: if it should say something other than +n, bare: if you have shown the number yourself and only want the flies.
   function travel(n, x, y, o = {}) {
     if (!(n > 0)) return;
     const V = TE.scene,
       many = clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16),
-      q = { n, t: 6 }; // it always gets there in the end
+      q = { n, all: n, t: 6 }; // it always gets there in the end
     road.add(q);
     if (!TE.moments.stream(x, y, many, { text: '+' + fmt(n), ...o, sum: n, land: (k, first) => arrive(q, k, first) })) road.delete(q);
   }
@@ -1294,7 +1295,7 @@
     bump(first ? 1.7 : 0.4);
     shine(0.7);
     q.n -= k;
-    if (q.n < 0.5 || q.t < 0) road.delete(q);
+    if (q.n < 0.5 + (q.all || 0) * 1e-6 || q.t < 0) road.delete(q);
   }
   function drawHud() {
     if (tick > measured) {
@@ -1861,7 +1862,7 @@
       `<b>You were gone ${esc(span(r.secs))}.</b> ${who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
     );
     $('#pond').append(n);
-    road.add({ n: r.flies, t: 0.8, pace: 2.4 }); // and then it is all counted in, while you look
+    road.add({ n: r.flies, t: 0.8, pace: 2 }); // and then it is all counted in, while you look
     const off = () => {
       n.classList.add('off');
       setTimeout(() => n.remove(), 500);
