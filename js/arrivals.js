@@ -319,22 +319,8 @@
         c.restore();
       }
     },
-    // A block of ice with somebody in it. It does not bounce.
-    wood: {
-      end: 1.5,
-      solid: 1,
-      land(e, q) {
-        sound('clunk', q);
-        V.burst(q.x, q.y - q.size * 0.4, 9, ['#eafaff', '#bfe6f2', '#ffffff'], 0.9, 1.2);
-        push(q, 0.16, 0.9);
-      },
-      step(e, q, t) {
-        q.lean = ring(t, 0.2, 15, 3.6) * Math.min(1, t * 14);
-      },
-      done(e, q) {
-        q.lean = 0;
-      }
-    },
+    // A block of ice with somebody in it. He says it is fine. (All of that is in landed(), because there is a pond where everybody is.)
+    wood: { end: 1.5 },
     // First there is a splash, and nobody. Then there is what it had for lunch. Then there is the rest of it.
     glass: {
       end: 1.6,
@@ -753,7 +739,9 @@
       plan = V.calm && !own.gentle ? QUIETLY : own;
     if (V.calm || plan.floats) q.dropY = 0;
     if (!NO_PAD[q.id]) padOf(q).k = 0;
-    q.show = { q, id: q.id, plan, t: 0, wait: 0, first: false, falling: !!q.dropY || !!plan.hill };
+    const falling = !!q.dropY || !!plan.hill,
+      solid = q.id === 'wood' || G().derived.x('all.ice') > 1;
+    q.show = { q, id: q.id, plan, t: 0, wait: 0, first: false, falling, solid };
     q.hidden = true;
     shows.push(q.show);
   }
@@ -774,11 +762,16 @@
       P = e.plan;
     e.falling = false;
     e.t = 0;
-    e.flat = P.solid || V.calm ? 0 : P.flat || (k ? 2.1 : 1.55);
+    e.flat = e.solid || V.calm ? 0 : P.flat || (k ? 2.1 : 1.55);
     for (const o of V.toads) if (o !== q && Math.hypot(o.x - q.x, o.y - q.y) < V.U * 0.3) watch(o, ...face(q), 0.9);
-    if (P.land) P.land(e, q);
-    else push(q, k ? 0.42 : 0.2, rnd(0.3, 0.7) * (Math.random() < 0.5 ? -1 : 1));
-    if (P.hill) return; // that one has seen to everything
+    if (e.first) watch(V.hero, ...face(q), 0.8);
+    if (e.solid) {
+      // it does not bounce
+      sound('clunk', q);
+      V.burst(q.x, q.y - q.size * 0.4, 9, ['#eafaff', '#bfe6f2', '#ffffff'], 0.9, 1.2);
+    }
+    if (P.land) return P.land(e, q); // that one sees to everything
+    push(q, k ? 0.42 : 0.2, rnd(0.3, 0.7) * (Math.random() < 0.5 ? -1 : 1));
     shock(q, k ? 0.95 : 0.55, k ? 0.5 : 0.26);
     if (!k) return;
     sound('thud', q, { k });
@@ -789,6 +782,7 @@
   function finish(e) {
     const q = e.q;
     if (e.plan.done) e.plan.done(e, q);
+    if (e.solid) q.lean = 0;
     q.show = q.away = null;
     q.hidden = false;
     q.heap = q.rise = undefined;
@@ -813,6 +807,7 @@
     e.t += dt;
     for (const [at, fn] of P.cues) if (was < at && e.t >= at) fn(e, q);
     if (P.step) P.step(e, q, e.t, dt);
+    if (e.solid && e.flat === 0 && !V.calm) q.lean = ring(e.t, 0.2, 15, 3.6) * Math.min(1, e.t * 14);
     if (e.t >= P.end) finish(e);
   }
   // How long it is until the narrator should say who that was.
@@ -1273,7 +1268,7 @@
       if (q.id === 'spadefoot' && !q.hero && !(V.mudK > 0.3) && q.rise === undefined) P.blink = 1; // it is asleep
       return;
     }
-    if (e.falling && q.dropY && !e.plan.solid) {
+    if (e.falling && q.dropY && !e.solid) {
       // long and thin, with a view of where it is going
       const v = clamp(q.vy / (V.H * 1.7), -0.6, 1);
       P.squash = -1.15 * Math.abs(v);
