@@ -1680,10 +1680,16 @@
   /* ---------- live parts ---------- */
 
   // No clipping here: the lid is cut along the eye's own circle. There can be a hundred of these on the screen.
+  // look.each: [left, right], for an eye with ideas of its own: { x, y, lid, wide (lid up), sink (into the head, as toads can) }
   function eye(c, L, d, look, lid) {
+    const own = look.each && look.each[d > 0 ? 1 : 0];
+    if (own) {
+      if (own.x !== undefined) look = own;
+      lid = Math.max(lid * (1 - (own.wide || 0)), own.lid || 0);
+    }
     const e = L.eye,
       x = d * e.x,
-      y = e.y,
+      y = e.y + ((own && own.sink) || 0),
       r = e.r,
       R = r - 1.7;
     oval(c, x, y, r, r);

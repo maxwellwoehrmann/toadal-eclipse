@@ -557,12 +557,6 @@
       .on('star', p => voice(`A star, for ${p.pond.name.toLowerCase()}. ${p.pond.stars[p.i].does}.`, { p: 2 }))
       .on('parcel', openParcel)
       .on('moonTap', moonTap)
-      .on('cowTap', () => {
-        S.flags.moo = 1;
-        A.sfx('moo');
-        const k = V.cowAt[0];
-        V.say({ x: k[0], y: k[1], size: k[2], dropY: 0, hop: 0 }, Math.random() < 0.8 ? 'moo' : 'yes, dear', 'The cow');
-      })
       .on('streakEnd', p => p.n >= X.BURP_AT && V.burp(p.n, p.pay))
       .on('full', p => V.burp(p.n, 0, true))
       .on('burp', b => {
@@ -578,10 +572,10 @@
           setTimeout(() => V.say(q, q.id === 'peeper' ? 'mine was louder' : TE.text.BURPED[Math.floor(Math.random() * TE.text.BURPED.length)], q.name, 1.7), 500);
         }
       })
-      .on('pet', q => {
+      .on('pet', (q, part) => {
         S.life.pets++;
         S.quiet = 0;
-        if (q.hero && S.flags.moonless) pickMoon();
+        if (q.hero && S.flags.moonless && part === 'belly') setTimeout(pickMoon, 420); // it is in there. Let it wobble first
       })
       .on('onCow', q => {
         A.sfx('moo');

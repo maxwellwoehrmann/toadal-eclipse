@@ -1,6 +1,7 @@
 /* Toadal Eclipse: the rest of the hats.
    The leaf, the top hat and the crown live in toads.js; the others join them here. (0,0) is the middle of the underside,
-   where a hat rests on the eyes, and up is negative. t is seconds, for the few that move by themselves. */
+   where a hat rests on the eyes, and up is negative. t is seconds, for the few that move by themselves. o is for when somebody
+   is playing with one (answers-you.js): how far its loose parts have gone. */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
@@ -496,7 +497,7 @@
     },
 
     // Every mistake is one a beginner makes: the stripes do not meet, no two ribs match, and there is an end left over.
-    bobble(c) {
+    bobble(c, t, o) {
       const K = '#2a2450',
         wool = '#7466bb',
         pale = '#f7e9c6',
@@ -576,7 +577,8 @@
           );
         }
       );
-      pompom(c, -13, -47, 12, 13, '#f6c452', '#d99a34', K);
+      if (o.x) line(c, [[-11, -40], [-13 + o.x, -47 + o.y]], 5, K); // it was never sewn on very well
+      pompom(c, -13 + (o.x || 0), -47 + (o.y || 0), 12, 13, '#f6c452', '#d99a34', K);
       sticker(
         c,
         () => {
@@ -768,9 +770,13 @@
       );
     },
 
-    snail(c, t) {
+    // o.hide: how far he has gone in, 0 to 1. o.eyes: how far out each eye is.
+    snail(c, t, o) {
       const K = '#47280f',
         skin = '#f0d8a4',
+        hide = o.hide || 0,
+        out = o.eyes || [1, 1],
+        home = p => (p[0] < -8 ? [p[0] + (-6 - p[0]) * hide, p[1] + (2 - p[1]) * hide] : p),
         a = Math.sin(t * 0.7) * 1.4,
         b = Math.sin(t * 0.5 + 1) * 1.4 - 1.2;
       const stalks = [
@@ -785,10 +791,12 @@
           [-37 + a, -39]
         ]
       ];
-      for (const p of stalks) {
+      stalks.forEach((p, i) => p.forEach((q, j) => j && p.splice(j, 1, [p[0][0] + (q[0] - p[0][0]) * out[i], p[0][1] + (q[1] - p[0][1]) * out[i]])));
+      stalks.forEach((p, i) => {
+        if (out[i] < 0.06) return;
         line(c, p, 7, K);
         line(c, p, 3.4, skin);
-      }
+      });
       sticker(
         c,
         () =>
@@ -805,7 +813,7 @@
             [-33, -3],
             [-20, 3.6],
             [6, 6.2]
-          ]),
+          ].map(home)),
         skin,
         K,
         () =>
@@ -822,16 +830,17 @@
             '#cfae76'
           )
       );
-      line(
-        c,
-        [
-          [-37, -14.6],
-          [-33.6, -12.6],
-          [-29, -14]
-        ],
-        2,
-        K
-      );
+      if (hide < 0.3)
+        line(
+          c,
+          [
+            [-37, -14.6],
+            [-33.6, -12.6],
+            [-29, -14]
+          ],
+          2,
+          K
+        );
       sticker(
         c,
         () => c.ellipse(10, -21, 20, 19, 0, 0, TAU),
@@ -850,6 +859,7 @@
         }
       );
       stalks.forEach((p, i) => {
+        if (out[i] < 0.06) return;
         const [x, y] = p[2];
         dot(c, x, y, 6.2, 6.2, K);
         dot(c, x, y, 4.6, 4.6, '#fffbe8');
@@ -998,9 +1008,13 @@
     },
 
     // Upside down, as pots are worn. Something was still growing in it and has found the hole.
-    pot(c) {
+    pot(c, t, o) {
       const K = '#4f1f0c',
         leaf = '#2c5a22';
+      c.save();
+      c.translate(0, -44);
+      c.rotate(o.nod || 0);
+      c.translate(0, 44);
       line(
         c,
         [
@@ -1049,6 +1063,7 @@
         null,
         2.4
       );
+      c.restore();
       sticker(
         c,
         () => {
@@ -1323,11 +1338,12 @@
   };
 
   // Each one tidies up after itself, so it can be drawn anywhere: on a toad, in a list, on a button.
+  const NOTHING = {};
   const tidy =
     f =>
-    (c, t = 0) => {
+    (c, t = 0, o = NOTHING) => {
       c.save();
-      f(c, t);
+      f(c, t, o);
       c.restore();
     };
   Object.assign(TE.toads.HATS, Object.fromEntries(Object.entries(H).map(([id, f]) => [id, tidy(f)])));

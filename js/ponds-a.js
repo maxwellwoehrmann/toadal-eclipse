@@ -6,7 +6,7 @@
   'use strict';
   const TE = (root.TE = root.TE || {});
   const { smooth, oval, line, mix, alpha, seeded, TAU } = TE.draw;
-  const { ART, blade, cattail, trees, ridge } = TE.backdrop;
+  const { ART, blade, cattail, trees, ridge, touched } = TE.backdrop;
   const INK = '#1d2630',
     PI = Math.PI,
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -686,7 +686,9 @@
       c.rect(x - u * 0.1, y - u * 0.1, u * 0.2, u * 0.114);
       c.clip();
       c.translate(x, y);
-      c.scale(turn * u * 0.0014, u * 0.0014);
+      c.translate(0, u * 0.02);
+      c.scale(turn * u * 0.0014 * (1 + (touched.duck || 0) * 0.7), u * 0.0014 * (1 - (touched.duck || 0)));
+      c.translate(0, -14.3);
       c.rotate(Math.sin(t * 1.1) * 0.07);
       duck(c);
       c.restore();
@@ -734,13 +736,15 @@
       );
       c.beginPath();
       for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * PI + t * 0.04,
+        const a = (i / 9) * PI + t * 0.04 + (touched.wheel || 0),
           X = Math.cos(a) * R,
           Y = Math.sin(a) * R;
         c.moveTo(x + X, y + Y);
         c.lineTo(x - X, y - Y);
       }
       edge(c, u * 0.0032, f);
+      const ref = t * 0.04 + (touched.wheel || 0) - 0.9; // the reflector, for safety
+      dot(c, x + Math.cos(ref) * R * 0.68, y + Math.sin(ref) * R * 0.68, u * 0.016, u * 0.0085, mix('#ffab3d', f, 0.35), ref);
       oval(c, x, y, R, R);
       edge(c, u * 0.021, f);
       c.beginPath();
@@ -1222,7 +1226,8 @@
         top = y - u * 0.2,
         ink = mix(INK, L.frame, 0.5),
         cream = lit('#fff8e4', L),
-        at = (a, b) => [x + a * u * 0.092, top + b * u * 0.056 + Math.sin(a * 5 - t * 4.2) * a * u * 0.009];
+        [way, wild] = touched.flag || [1, 1], // it can be made to turn round
+        at = (a, b) => [x + a * u * 0.092 * way, top + b * u * 0.056 + Math.sin(a * 5 - t * 4.2 * (wild > 1 ? 4 : 1)) * a * u * 0.009 * wild];
       line(
         c,
         [
