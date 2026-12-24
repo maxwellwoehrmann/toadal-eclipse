@@ -7,7 +7,7 @@
   'use strict';
   const TE = (root.TE = root.TE || {});
   const V = TE.scene,
-    { oval, line, TAU } = TE.draw;
+    { oval } = TE.draw;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
     rnd = (a, b) => a + Math.random() * (b - a),
