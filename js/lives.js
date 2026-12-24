@@ -241,7 +241,7 @@
       life = which(),
       r = seeded(life * 31 + one * 7 + 5),
       pond = TE.game.state.pond,
-      small = (TE.backdrop.STIFF || {})[pond] || (TE.backdrop.ART[pond] || {}).pool, // not every pond is water from side to side
+      small = (TE.backdrop.ART[pond] || {}).pool, // not every pond is water from side to side
       room = (small ? 0.8 : 1) * (life % 2 ? -1 : 1),
       P = way.map(([u, v], i) => {
         const j = i && life ? 0.045 : 0;
