@@ -53,7 +53,7 @@
       moon = V.moon;
     k.setTransform(z0, 0, 0, -z0 * 0.8, 0, 0);
     // the Moon is in there as well, in slices
-    if (!moon.gone && moon.act !== 'off') {
+    if (!moon.gone && !moon.up && moon.act !== 'off') {
       const r = moon.r * V.U * 1.064,
         x = moon.x * W,
         y = moon.y * V.H - hz;

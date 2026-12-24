@@ -594,7 +594,7 @@
       return cv;
     }
     function moon(c, w, h, s) {
-      if (s.moon.gone) return;
+      if (s.moon.gone || s.moon.up) return;
       const u = Math.min(w, h * 1.15),
         x = s.moon.x * w,
         y = s.moon.y * h,
@@ -665,7 +665,7 @@
         r = s.moon.r * u * (own ? 1.25 : 1),
         jig = (1 + 3 * (s.stir || 0)) * (s.calm ? 0.4 : 1),
         A = ART[s.pond];
-      if ((s.moon.gone && !own) || D < 4) return;
+      if (((s.moon.gone || s.moon.up) && !own) || D < 4) return;
       c.save();
       if (A && A.pool) {
         // only where there is water
