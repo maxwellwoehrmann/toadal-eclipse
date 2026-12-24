@@ -447,7 +447,7 @@
     for (let i = 0; i < 4; i++) {
       const a = (i * TAU) / 4,
         b = a - TAU / 8;
-      c.quadraticCurveTo(x + Math.cos(b) * r * 0.16, y + Math.sin(b) * r * 0.16, x + Math.cos(a) * r, y + Math.sin(a) * r);
+      c.quadraticCurveTo(x + Math.cos(b) * r * 0.06, y + Math.sin(b) * r * 0.06, x + Math.cos(a) * r, y + Math.sin(a) * r);
     }
     c.closePath();
   }

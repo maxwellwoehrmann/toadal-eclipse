@@ -44,16 +44,18 @@
     worn = key;
     hats = list.map(id => ({ id, t: -1, d: 1, y: 0, v: 0, x: 0, turn: 0, flat: 0, m: {} }));
   }
-  const moving = () => hats.some(h => h.t >= 0 || h.pull || Math.abs(h.y) > 0.2 || Math.abs(h.v) > 1 || h.flat > 0.01);
+  const moving = () => hats.some(h => h.t >= 0 || h.pull || h.back || Math.abs(h.y) > 0.2 || Math.abs(h.x) > 0.3 || Math.abs(h.v) > 1 || h.flat > 0.01);
 
   /* ---------- what each of them does ---------- */
   // time: how long it takes. at(t, h): where it is by then, in the toad's own units; y goes up when it is
-  // negative. cue: things that happen on the way. calm: the same, without the jumping about.
+  // negative. cue: things that happen on the way. let: where it goes on from
+  // when somebody has pulled it and let go, which is mostly the landing.
   const jump = (t, T, high) => (t < 0 || t > T ? 0 : -4 * high * (t / T) * (1 - t / T));
   const HAT = {
     // As a leaf would.
     leaf: {
       time: 1,
+      let: 0.95,
       at: (t, h) => {
         const over = Math.cos(soft(t) * TAU);
         return { y: -30 * Math.sin(t * Math.PI), x: h.d * 13 * Math.sin(t * TAU), turn: h.d * 0.4 * Math.sin(t * TAU), sy: over < 0 ? Math.min(over, -0.14) : Math.max(over, 0.14), mid: -6 };
@@ -63,6 +65,7 @@
     // Up on its elastic, and back.
     party: {
       time: 0.75,
+      let: 0.38,
       at: t => {
         const k = t < 0.24 ? 1 - Math.pow(1 - t / 0.24, 3) : t < 0.32 ? 1 : 1 - Math.pow((t - 0.32) / 0.06, 2),
           y = t < 0.38 ? -52 * k : 0;
@@ -88,6 +91,7 @@
     },
     golf: {
       time: 0.86,
+      let: 0.4,
       at: (t, h) => ({ y: t < 0.4 ? jump(t, 0.4, 62) : t < 0.66 ? jump(t - 0.4, 0.26, 26) : jump(t - 0.66, 0.14, 8), turn: h.d * soft(t / 0.7) * TAU, mid: -13 }),
       cue: [
         [0, () => A.sfx('tock', { level: 0.6 })],
@@ -114,6 +118,7 @@
     // Over your eyes. You wait.
     cowboy: {
       time: 1.25,
+      let: 1.2,
       at: (t, h) => {
         const k = t < 0.94 ? ramp(t, 0, 0.13) : 1 - ramp(t, 0.94, 1.08);
         return { y: 27 * k - 9 * Math.sin(clamp((t - 0.94) / 0.28, 0, 1) * Math.PI), turn: h.d * -0.1 * k, sx: 1 + 0.16 * k, sy: 1 - 0.06 * k, dark: k > 0.5 };
@@ -126,6 +131,7 @@
     },
     crown: {
       time: 1.1,
+      let: 0.44,
       at: (t, h) => ({ y: jump(t, 0.44, 62), turn: t < 0.44 ? h.d * (t / 0.44) * TAU : 0, mid: -14, glint: t > 0.44 ? (t - 0.44) / 0.6 : 0 }),
       cue: [
         [0, () => A.sfx('whip', {})],
@@ -174,6 +180,7 @@
     },
     toad: {
       time: 0.75,
+      let: 0.36,
       at: t => ({ y: jump(t, 0.36, 40) + jump(t - 0.36, 0.2, 11), sy: 1 - 0.2 * ringing(t - 0.36, 22, 8), sx: 1 + 0.14 * ringing(t - 0.36, 22, 8) }),
       cue: [
         [0, () => A.sfx('sing', { id: 'common', deg: 7, level: 0.6 })],
@@ -183,6 +190,7 @@
     },
     pot: {
       time: 1.5,
+      let: 0.34,
       at: t => ({ y: jump(t, 0.34, 34), o: { nod: 0.75 * ringing(t - 0.3, 12, 2.8) } }),
       cue: [
         [0, () => A.sfx('whip', { level: 0.6 })],
@@ -192,6 +200,7 @@
     // It comes up by itself, and there is something under it.
     top: {
       time: 1.35,
+      let: 1.12,
       at: t => ({ y: -46 * soft(t / 0.26) * (1 - ramp(t, 1, 1.12)), turn: 0.06 * Math.sin(t * 9) * soft(t / 0.2) * (1 - ramp(t, 0.8, 1)), under: t > 0.1 && t < 1.05 }),
       cue: [
         [0, () => A.sfx('voila', {})],
@@ -264,6 +273,7 @@
     sync(q);
     if (!hats.length) return;
     let floor = 0, // how far the one below has gone
+      aside = 0,
       fast = 0,
       still = true,
       eye = null;
@@ -274,8 +284,8 @@
       if (h.back && (h.back.t += dt) > 0.11) {
         h.back = null;
         land(h, 1);
-        h.t = 0;
-        h.done = 0;
+        h.t = P.let || 0;
+        h.done = P.cue.filter(q => q[0] < h.t).length;
       }
       let y = 0,
         m = {};
@@ -311,11 +321,13 @@
         h.v = Math.min(fast, 0);
       }
       h.apart = apart;
+      h.x += (aside - h.x) * Math.min(1, dt * 16);
       m.y = (m.y || 0) + h.y;
       h.m = m;
       const top = P.gone && h.t > 0.1 ? Math.min(floor + tall(h.id) * ramp(h.t, 0.1, 0.3) * (1 - ramp(h.t, 1.1, 1.3)), tall(h.id)) : h.y + y,
         speed = (top - (h.top || 0)) / Math.max(dt, 0.001);
       h.top = floor = top;
+      if (!P.gone) aside = h.x + (m.x || 0);
       fast = clamp(speed, -900, 900);
       if (h.t >= 0 || h.pull) {
         still = false;
@@ -441,7 +453,7 @@
         t = tall(h.id),
         mid = m.mid || 0;
       c.save();
-      c.translate((m.x || 0) + off, y + (m.y === undefined ? h.y : m.y));
+      c.translate((m.x || 0) + h.x + off, y + (m.y === undefined ? h.y : m.y));
       if (m.elastic) elastic(c, id, y + m.y, m);
       if (lean) c.rotate(lean);
       if (m.turn) {
@@ -466,8 +478,8 @@
         c.beginPath();
         c.save();
         c.translate(30, -25);
-        c.rotate(g * 1.6);
-        M.spark(c, 0, 0, 24 * Math.sin(clamp(g, 0, 1) * Math.PI));
+        c.rotate(-0.3 + g * 0.8);
+        M.spark(c, 0, 0, 27 * Math.sin(clamp(g, 0, 1) * Math.PI));
         c.restore();
         c.fillStyle = '#fffdf0';
         c.fill();
