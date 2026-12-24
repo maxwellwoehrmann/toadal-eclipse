@@ -399,7 +399,11 @@
           U.travel(g.wall(), m.x, m.y - V.hero.size * 0.6);
           if (once('wallGot')) voice(SAY.wallGot, { p: 3 });
         };
-      const place = { x: r.left + r.width / 2, y: r.top + r.height / 2, art: n.firstChild, size: 44, hit: () => n.remove() };
+      const hit = () => {
+          n.remove();
+          A.sfx('lick', { streak: 12 });
+        },
+        place = { x: r.left + r.width / 2, y: r.top + r.height / 2, art: n.firstChild, size: 44, hit };
       if (TE.page.lick(place, { home: down, slow: 1.25 })) return;
       n.remove();
       down();

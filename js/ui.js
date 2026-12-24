@@ -1600,7 +1600,7 @@
         size: pic.offsetWidth,
         hit() {
           pic.style.visibility = 'hidden';
-          TE.audio.sfx('bead', { i: 2 });
+          TE.audio.sfx('bite', { i: 3 });
           leave(c, true);
         }
       };
@@ -1689,7 +1689,7 @@
     if (cut) return rest();
     eat(u);
     const k = sweep.got.length - 1;
-    TE.audio.sfx('bead', { i: k < 12 ? k : 10 + (k % 2) });
+    TE.audio.sfx('bite', { i: k < 12 ? k : 10 + (k % 2) });
     for (let i = 1; i < sweep.each; i++) {
       const v = affordable()[0]; // a very long list goes down several at a time
       if (v) eat(v);

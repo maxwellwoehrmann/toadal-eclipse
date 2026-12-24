@@ -16,13 +16,26 @@
       hiss(d, t, 0.03, 0.08, 1500, 700, 0.9);
       tone(d, t, 'triangle', [[0, hz(degree(7, 0) + 24)]], [[0.004, 0.09], [0.24, 0]]);
     },
+    // A tongue with a long way to go.
+    reach(d, t) {
+      hiss(d, t, 0.17, 0.9, 700, 3400, 1.1);
+      tone(d, t, 'sine', [[0, 210], [0.1, 820]], [[0.012, 0.13], [0.07, 0.1], [0.11, 0]]);
+    },
+    // Something coming off its card. They climb, one after another, all the way down the list.
+    bite(d, t, o) {
+      const f = hz(degree(3 + (o.i || 0), A.state.night > 0.5) + 24);
+      tone(d, t, 'sine', [[0, f * 1.35], [0.02, f], [0.09, f * 0.8]], [[0.003, 0.25], [0.04, 0.14], [0.1, 0]]);
+      tone(d, t, 'triangle', [[0, f * 2], [0.05, f * 1.7]], [[0.003, 0.05], [0.06, 0]]);
+      hiss(d, t, 0.03, 0.12, 2400, 1300, 1.3);
+    },
     // Rather more than a mouthful, going down in one.
     bolt(d, t) {
-      tone(d, t, 'sine', [[0, 260], [0.09, 92], [0.2, 58]], [[0.008, 0.42], [0.1, 0.34], [0.25, 0]]);
-      tone(d, t + 0.19, 'sine', [[0, 84], [0.07, 168]], [[0.008, 0.2], [0.1, 0]]);
+      tone(d, t, 'sine', [[0, 260], [0.09, 92], [0.2, 58]], [[0.008, 0.33], [0.1, 0.27], [0.25, 0]]);
+      tone(d, t + 0.19, 'sine', [[0, 84], [0.07, 168]], [[0.008, 0.17], [0.1, 0]]);
       hiss(d, t, 0.09, 0.07, 700, 300, 1.2);
     }
   });
+
   // When there is something worth looking up at, you do it with both eyes open, and for once you do not blink.
   V.join('pose', (q, pose) => {
     const a = q.hero && q.awe;
@@ -77,7 +90,7 @@
     V.lent = true;
     glass(L);
     go(L, place);
-    A.sfx('miss');
+    A.sfx('reach');
     return true;
   }
   function go(l, place) {
