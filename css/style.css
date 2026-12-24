@@ -937,8 +937,15 @@ em {
 }
 /* the thing itself is here, so its label can wait */
 .reaching .stop b,
-.croaking .stop b {
+.croaking .stop b,
+.paired .stop b {
   visibility: hidden;
+}
+#buffs {
+  transition: opacity 0.15s;
+}
+.paired #buffs {
+  opacity: 0;
 }
 /* Between two lives nothing can be bought. When it gets dark on the water it gets dark on the bank as well. */
 #game.between {
@@ -1380,6 +1387,12 @@ body:has(#game.dark) {
 }
 .leaf.blank canvas {
   opacity: 0.55;
+}
+.leaf.two {
+  grid-template-columns: 96px 1fr;
+}
+.leaf.two .again {
+  cursor: pointer;
 }
 .plaque {
   padding: 9px 13px;

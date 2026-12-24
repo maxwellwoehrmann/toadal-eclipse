@@ -58,6 +58,7 @@
       hats: {},
       worn: [],
       book: {},
+      pairs: {}, // two odd flies that made a third thing, and how often
       met: {},
       marks: {},
       ach: {},
@@ -258,7 +259,7 @@
       D.offRate = 1 + add('off.rate');
       D.offHours = 12 + add('off.hours');
       D.hatSlots = add('hat.slots');
-      D.specialEvery = 95 / x('special.rate');
+      D.specialEvery = 105 / x('special.rate');
       D.specialStay = 13 * x('special.stay');
       D.webSlots = 3 + add('web');
       D.flyTier = clamp(Math.floor(Math.log10(Math.max(1, D.click)) / 3), 0, 8);
@@ -571,16 +572,58 @@
       if (kinds() === X.SPECIALS.length) giveHat('top');
       const r = { type: s.type, n, isNew, byHand, luck, streak: S.streak.n };
       emit('odd', r);
+      together(s);
       return r;
+    }
+    // Two that belong together, one soon after the other, make something. Whoever has done that is finished with, and does not do it twice.
+    const pairOf = (a, b) => X.PAIRS.find(p => (p.a === a && p.b === b) || (p.a === b && p.b === a));
+    let eaten = [];
+    const lately = () => (eaten = eaten.filter(q => S.life.secs - q.at < X.TOGETHER));
+    function together(s) {
+      // if there is a choice, then the one you have not seen before, and after that the one you ate last
+      const [q] = lately()
+        .map(q => ({ q, p: pairOf(q.type, s.type) }))
+        .filter(o => o.p)
+        .sort((a, b) => (S.pairs[a.p.id] || 0) - (S.pairs[b.p.id] || 0) || b.q.at - a.q.at);
+      if (!q) return eaten.push({ type: s.type, at: S.life.secs });
+      const p = q.p,
+        r = { id: p.id, pair: p, first: !S.pairs[p.id], n: 0, longer: 0, lift: false };
+      eaten = eaten.filter(e => e !== q.q);
+      S.pairs[p.id] = (S.pairs[p.id] || 0) + 1;
+      if (p.lift && D.reach < topMark()) {
+        r.lift = true;
+        S.run.lift++;
+        recalc();
+        checkMarks();
+      }
+      if (p.longer) {
+        r.longer = Math.round(p.longer * x('buff.time'));
+        for (const b of p.of) S.buffs[b] = (S.buffs[b] || 0) + r.longer;
+      }
+      if (!r.lift && !r.longer) {
+        r.n = Math.max(1, Math.floor(seconds(p.secs || 60) * x('special.power')));
+        gain(r.n);
+        S.run.hand += r.n;
+      }
+      touch();
+      emit('pair', r);
     }
     // Susan keeps any odd fly you miss, wrapped, until you want it.
     function wrap(s) {
       if (S.web.length >= D.webSlots) return false;
       const first = !S.flags.susan;
       S.flags.susan = 1;
-      S.web.push({ type: s.type, ate: s.ate || 0 });
-      emit('wrapped', { type: s.type, first });
+      const parcel = { type: s.type, ate: s.ate || 0 };
+      S.web.push(parcel);
+      emit('wrapped', { type: s.type, first, uid: s.uid, parcel });
       return true;
+    }
+    // You can also ask her to get you one that is still about, if she has the room.
+    function fetch(uid) {
+      const i = S.specials.findIndex(s => s.uid === uid);
+      if (i < 0 || S.web.length >= D.webSlots) return false;
+      S.quiet = 0;
+      return wrap(S.specials.splice(i, 1)[0]);
     }
     function unwrap(i) {
       const w = S.web[i];
@@ -737,6 +780,7 @@
       S.up = {};
       S.buffs = {};
       S.specials = [];
+      eaten = [];
       S.acc = {};
       S.ice = 0;
       S.iceT = 0;
@@ -1033,6 +1077,9 @@
       worth,
       wrap,
       unwrap,
+      fetch,
+      pairOf,
+      lately,
       moonM,
       moonW,
       isReady,

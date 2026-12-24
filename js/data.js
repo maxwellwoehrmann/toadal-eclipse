@@ -1221,6 +1221,30 @@
     { id: 'awake', name: 'False alarm', fly: 'fly', fx: [] }
   ];
 
+  /* ---------- two odd flies that belong together ---------- */
+  // Eat one within twelve seconds of the other, and they make a third thing. That pays something on top of what each of them pays:
+  // secs of everything, or so many seconds longer of what they do already (of), or a free stretch (lift).
+  // Every kind of odd fly is in one of these at least, so whatever Susan is keeping, there is somebody for it.
+  X.TOGETHER = 12;
+  X.PAIRS = [
+    { id: 'onfire', a: 'house', b: 'fire', name: 'Like a house on fire', secs: 25, joke: 'They hit it off at once.' },
+    { id: 'toast', a: 'butter', b: 'fire', name: 'Toast', longer: 12, of: ['butter'], joke: 'Butter side down.' },
+    { id: 'dragon', a: 'dragon', b: 'fire', name: 'An actual dragon', longer: 8, of: ['fire'], joke: 'It did try to tell you.' },
+    { id: 'heist', a: 'robber', b: 'gold', name: 'A heist', secs: 45, joke: 'Nobody move, he said. Nobody had been going to.' },
+    { id: 'fingers', a: 'butter', b: 'robber', name: 'Butterfingers', secs: 35, joke: 'He has dropped the bag.' },
+    { id: 'dressage', a: 'horse', b: 'dance', name: 'Dressage', longer: 12, of: ['horse', 'dance'], joke: 'Nobody has told the horse why.' },
+    { id: 'robot', a: 'bot', b: 'dance', name: 'The robot', longer: 12, of: ['bot', 'dance'], joke: 'It is the only one it knows.' },
+    { id: 'cavalry', a: 'horse', b: 'soldier', name: 'The cavalry', longer: 15, of: ['horse'], joke: 'Late, and over the wrong hill.' },
+    { id: 'george', a: 'soldier', b: 'dragon', name: 'St George', secs: 40, joke: 'The dragon had only come about the pond.' },
+    { id: 'contains', a: 'may', b: 'fruit', name: 'May contain fruit', secs: 40, joke: 'And traces of fly.' },
+    { id: 'arrow', a: 'time', b: 'fruit', name: 'Time flies like an arrow', secs: 40, joke: 'Fruit flies like a banana.' },
+    { id: 'extension', a: 'house', b: 'crane', name: 'An extension', lift: 1, joke: 'They had said six weeks.' },
+    { id: 'henge', a: 'stone', b: 'crane', name: 'Stonehenge', secs: 75, joke: 'So that is how they did it.' },
+    { id: 'philosopher', a: 'gold', b: 'stone', name: "The philosopher's stone", secs: 60, joke: 'In America they call it something else.' },
+    { id: 'lords', a: 'house', b: 'lord', name: 'The House of Lords', secs: 120, joke: 'Nobody woke up.' },
+    { id: 'lordofdance', a: 'lord', b: 'dance', name: 'Lord of the Dance', secs: 120, joke: 'He did not move his arms.' }
+  ];
+
   /* ---------- the Gene Pool ---------- */
   // at: where the egg sits, from: which eggs it touches (any one of them opens it), love: how much the test bot wants it
   X.GENES = [
@@ -2044,6 +2068,7 @@
   X.GENE = index(X.GENES);
   X.SPECIAL = index(X.SPECIALS);
   X.BUFF = index(X.BUFFS);
+  X.PAIR = index(X.PAIRS);
   X.HAT = index(X.HATS);
   X.BODY = index(X.BODIES);
   X.POND = index(X.PONDS);

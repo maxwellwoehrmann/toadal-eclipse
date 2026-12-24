@@ -13,10 +13,11 @@ for (const f of ['art-free', 'data', 'core']) {
 }
 const TE = globalThis.TE;
 
+// catches per second, share of time at the screen; susan: how often it asks her to keep an odd fly until the other half of the pair turns up
 const STYLES = {
-  active: { lps: 1.8, from: 1, specials: 0.85, croak: 1, pay: 1 }, // catches per second, share of time at the screen
-  mixed: { lps: 1.6, from: 0.35, specials: 0.5, croak: 0.4, pay: 1 },
-  idle: { lps: 1.5, from: 0.06, specials: 0.1, croak: 0.05, pay: 1 }
+  active: { lps: 1.8, from: 1, specials: 0.85, croak: 1, pay: 1, susan: 0.5 },
+  mixed: { lps: 1.6, from: 0.35, specials: 0.5, croak: 0.4, pay: 1, susan: 0.2 },
+  idle: { lps: 1.5, from: 0.06, specials: 0.1, croak: 0.05, pay: 1, susan: 0 }
 };
 function seedRandom(seed) {
   let s = seed >>> 0 || 1;
@@ -179,8 +180,18 @@ function play(o) {
         for (let i = 0; i <= g.derived.bounce * 0.8; i++) g.catchFly('fly', undefined, Math.random() < 0.12, i > 0);
       }
     }
-    for (const s of S.specials.slice()) if (here && Math.random() < (st.specials * dt) / 3) g.catchFly(s.type, s.uid);
-    if (here && S.web.length && Math.random() < dt / 20) g.unwrap(0);
+    for (const s of S.specials.slice())
+      if (here && Math.random() < (st.specials * dt) / 3) {
+        const other = q => g.pairOf(q.type, s.type),
+          now = g.lately().some(other) || S.web.some(other);
+        if (now || !S.flags.susan || Math.random() >= st.susan || !g.fetch(s.uid)) g.catchFly(s.type, s.uid);
+      }
+    // A parcel is opened when its other half has just been eaten, or to make room.
+    if (here && S.web.length) {
+      const late = g.lately(),
+        i = S.web.findIndex(w => late.some(q => g.pairOf(q.type, w.type)));
+      if (i >= 0 ? Math.random() < dt / 2 : S.web.length >= g.derived.webSlots && Math.random() < dt / 20) g.unwrap(Math.max(0, i));
+    }
     if (g.derived.canCroak && !S.croak && here && Math.random() < st.croak) g.croak();
     if (t >= next && here) {
       let bought = 0;

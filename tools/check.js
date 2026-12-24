@@ -68,7 +68,7 @@ for (const r of rows)
           break;
         }
   }
-for (const list of ['TOADS', 'UPGRADES', 'GENES', 'HATS', 'BODIES', 'PONDS', 'SPECIALS', 'MARKS', 'ACH']) {
+for (const list of ['TOADS', 'UPGRADES', 'GENES', 'HATS', 'BODIES', 'PONDS', 'SPECIALS', 'PAIRS', 'MARKS', 'ACH']) {
   const ids = X[list].map(q => q.id);
   ok(new Set(ids).size === ids.length, list + ' has a repeated id');
 }
@@ -83,7 +83,7 @@ for (const q of X.GENES) for (const f of q.from || []) ok(X.GENE[f], q.id + ' gr
   const from = new Set(['leaf', 'pot', ...X.PONDS.flatMap(p => p.stars.map(s => s.hat)).filter(Boolean)]);
   for (const h of X.HATS) ok(from.has(h.id) || src.includes(`giveHat('${h.id}')`), 'no way to get the hat ' + h.id);
 }
-for (const r of rows.concat(X.TOADS, X.SPECIALS, X.ACH))
+for (const r of rows.concat(X.TOADS, X.SPECIALS, X.PAIRS, X.ACH))
   for (const k of ['name', 'does', 'joke', 'rule', 'fact', 'more', 'say', 'text'])
     if (r[k]) {
       ok(!/[!]/.test(r[k]), `${r.id}.${k} raises its voice: ${r[k]}`);
@@ -455,6 +455,124 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
   h.catchString([0, 0]);
   h.tick(0.1);
   ok(isFinite(h.state.streak.full || 0) && isFinite(h.state.flies) && h.state.life.bestLick === 2, 'an older save can be played with the longer tongue');
+}
+// 8. Two odd flies that belong together.
+{
+  const kinds = new Set(X.PAIRS.flatMap(p => [p.a, p.b])),
+    both = X.PAIRS.map(p => [p.a, p.b].sort().join());
+  ok(X.PAIRS.length === 16 && new Set(both).size === 16, 'sixteen pairs, and no two of them the same');
+  for (const q of X.SPECIALS) ok(kinds.has(q.id), 'there is somebody for ' + q.id);
+  for (const p of X.PAIRS) {
+    ok(X.SPECIAL[p.a] && X.SPECIAL[p.b] && p.a !== p.b, p.id + ' is made of two odd flies that exist');
+    ok(!!p.secs + !!p.longer + !!p.lift === 1, p.id + ' pays one way and not two');
+    for (const b of p.of || []) ok([p.a, p.b].some(f => X.SPECIAL[f].buff === b), `${p.id} can only prolong what one of them does: ${b}`);
+    ok(p.name.length <= 26 && p.joke.length <= 62, p.id + ' fits on a phone');
+  }
+}
+{
+  const eat = (g, type) => {
+      const s = g.spawnSpecial(type);
+      s.hp = 1;
+      return g.catchSpecial(s.uid, true);
+    },
+    wait = (g, secs) => {
+      for (let i = 0; i < secs * 10; i++) g.tick(0.1);
+    },
+    calm = () => {
+      const g = fresh(),
+        got = [];
+      g.state.nextSpecial = 1e9;
+      g.state.toads.common = 5;
+      g.recalc();
+      g.on('pair', r => got.push(r));
+      return [g, g.state, got];
+    };
+  for (const p of X.PAIRS)
+    for (const [a, b] of [
+      [p.a, p.b],
+      [p.b, p.a]
+    ]) {
+      const [g, S, got] = calm(),
+        lift = S.run.lift + [a, b].filter(q => X.SPECIAL[q].does === 'lift').length;
+      eat(g, a);
+      wait(g, 6);
+      ok(!got.length, 'one of them is not enough: ' + a);
+      eat(g, b);
+      const r = got[0];
+      ok(got.length === 1 && r.id === p.id && r.first && S.pairs[p.id] === 1, `${a} and then ${b} make ${p.id}`);
+      if (!r) continue;
+      if (p.secs) ok(r.n > 0 && isFinite(S.flies), p.id + ' pays');
+      for (const q of p.of || []) ok(S.buffs[q] > X.SPECIAL[[p.a, p.b].find(f => X.SPECIAL[f].buff === q)].time - 7 + p.longer, p.id + ' lasts longer');
+      if (p.lift) ok(r.lift && S.run.lift === lift + 1, p.id + ' is one more stretch than you had coming');
+      eat(g, a);
+      ok(got.length === 1, 'and then they are finished with: ' + p.id);
+    }
+  {
+    const [g, S, got] = calm();
+    eat(g, 'house');
+    wait(g, X.TOGETHER + 1);
+    eat(g, 'fire');
+    ok(!got.length, 'after twelve seconds it is too late');
+    wait(g, X.TOGETHER + 1);
+    S.web.push({ type: 'fire', ate: 0 });
+    eat(g, 'house');
+    ok(!got.length && g.lately().length === 1, 'what Susan is keeping has not been eaten');
+    wait(g, 3);
+    g.unwrap(0);
+    ok(got.length === 1 && got[0].id === 'onfire', 'but it counts as soon as you open it');
+    eat(g, 'house');
+    eat(g, 'butter');
+    eat(g, 'fire');
+    ok(got.length === 2 && got[1].id === 'toast', 'if there is a choice, it is the one you have not seen');
+  }
+  {
+    const [g, S, got] = calm();
+    eat(g, 'house');
+    g.away(60);
+    S.specials = [];
+    S.web = [];
+    eat(g, 'fire');
+    ok(!got.length, 'nobody waits while you are out');
+    S.run.made = S.life.made = 1e12;
+    g.recalc();
+    g.metamorphose();
+    ok(!g.lately().length, 'or from one life to the next');
+  }
+  {
+    const [g, S, got] = calm();
+    S.run.lift = 400;
+    g.recalc();
+    eat(g, 'house');
+    eat(g, 'crane');
+    ok(got.length === 1 && !got[0].lift && got[0].n > 0, 'when there is nothing left to stretch for, an extension is paid in flies');
+  }
+  {
+    // Susan will also go and get one.
+    const [g, S] = calm();
+    let kept = 0;
+    g.on('wrapped', p => p.parcel && p.uid && kept++);
+    for (let i = 0; i < 4; i++) g.spawnSpecial('gold');
+    const [a, b, c, d] = S.specials.map(s => s.uid);
+    ok(g.fetch(a) && g.fetch(b) && g.fetch(c) && S.web.length === 3 && kept === 3, 'she fetches what you ask for');
+    ok(S.specials.length === 1 && !g.fetch(a), 'and only once');
+    ok(!g.fetch(d) && S.specials.length === 1, 'and not when her hands are full');
+  }
+  {
+    // They are drawn in pairs.js, which cannot run here, so this only reads it.
+    const t = fs.readFileSync(J('pairs.js'), 'utf8'),
+      part = name => t.slice(t.indexOf(`const ${name} = {`), t.indexOf('\n  };', t.indexOf(`const ${name} = {`))),
+      plays = part('PLAYS'),
+      stills = part('STILL'),
+      noises = part('NOISES');
+    for (const p of X.PAIRS) ok(plays.includes(`\n    ${p.id}(c, t, A, B)`) && stills.includes(`\n    ${p.id}: [`), p.id + ' has a play and a picture');
+    for (const [, n] of part('FOLEY').matchAll(/'([a-z]+)'/g)) ok(noises.includes(`\n    ${n}(d, t`), 'there is such a noise: ' + n);
+  }
+  const old = JSON.parse(JSON.stringify(fresh().state));
+  delete old.pairs;
+  const h = TE.createGame(old, 0);
+  eat(h, 'gold');
+  eat(h, 'robber');
+  ok(h.state.pairs.heist === 1, 'an older save can be introduced to somebody as well');
 }
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

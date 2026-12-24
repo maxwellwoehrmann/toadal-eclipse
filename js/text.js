@@ -402,6 +402,13 @@
       'Two words, a true fly. One word, an impostor. You could teach this.'
     ],
     ['f4', 'Regicide', 'Catch the Lord of the flies', S => S.book.lord, 'There is a vacancy.'],
+    [
+      'f5',
+      'Matchmaker',
+      'Introduce odd flies to each other in 8 different ways',
+      S => own(S.pairs) >= 8,
+      'They all say that they would have got there by themselves.'
+    ],
     ['e1', 'Singing in the rain', 'See it rain 10 times', S => S.life.rains >= 10, 'You were not singing. You were shouting one word.'],
     [
       'e2',
