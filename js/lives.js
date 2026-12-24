@@ -26,13 +26,15 @@
     out = null; // the one that is coming out
 
   /* ---------- while it lasts ---------- */
-  const PUT = ['#bank', '#corner', '#btnCroak', '#btnStretch'],
-    cls = (name, on) => $('#game').classList.toggle(name, on);
+  const cls = (name, on) => $('#game').classList.toggle(name, on),
+    away = on => {
+      for (const n of [$('#bank'), ...$('#pond').children]) if (n.id !== 'scene') n.inert = on;
+    };
   // Nothing can be bought and nothing can be caught, not with the keyboard either.
   function hold(on) {
     L.on = on;
     cls('between', on);
-    for (const q of PUT) $(q).inert = on;
+    away(on);
   }
   // How long the bank and the buttons take to fade.
   const dusk = secs => $('#game').style.setProperty('--dusk', secs + 's');
@@ -57,6 +59,17 @@
   );
   const sfx = (name, o) => TE.audio.sfx(name, o);
 
+  // The dark goes in front of everything there is, so it only joins in when everybody else already has.
+  let drawn = false;
+  function curtain() {
+    if (drawn) return;
+    drawn = true;
+    V.join('top', (...a) => {
+      drawBye(...a);
+      wake(...a);
+    });
+  }
+
   /* ---------- goodbye ---------- */
   // n: how much spawn. dark: what happens when nobody can see.
   function farewell(n, dark) {
@@ -70,6 +83,7 @@
       shut = 1.42,
       last = rest.length ? shut + gap * (rest.length - 1) + 0.08 : shut - 0.2,
       B = (bye = { t: 0, n, dark, deaf: 0.3, rate: S.life.metas < 2 ? 1 : 2.3, said: 0, kick: 0, left: 1, ticks: 0, look: { ...V.hero.look }, now: null });
+    curtain();
     hold(true);
     dusk(B.rate > 1 ? 0.2 : 0.45);
     B.lay = [0.16, 1.3];
@@ -171,7 +185,7 @@
       B.done = true;
       V.leaving = V.noFlies = false;
       V.lookAt = V.covered = null;
-      for (const s of PUT) $(s).inert = false; // the panel wants to be read out
+      away(false); // the panel wants to be read out
       count(false);
       B.dark();
       TE.ui.update(0); // or the buttons of the old life would be there for a moment when the light comes back
@@ -391,7 +405,8 @@
   /* ---------- the egg ---------- */
   const WAKE = 1.15; // how long it takes to light up the pond, starting with itself
   function enterEgg(kind) {
-    V.egg = { n: 0, wob: 0, t: 0, age: 0, deaf: 0.7, glow: 0.6, warm: 0, rate: 1 };
+    V.egg = { n: 0, wob: 0, t: L.fast ? WAKE : 0, age: 0, deaf: L.fast ? 0 : 0.7, glow: 0.6, warm: 0, rate: 1 };
+    curtain();
     V.eggKind = kind;
     V.only = true;
     V.tongues = [];
@@ -511,7 +526,7 @@
       s = 1 + o * 0.25;
     if (k <= 0) return;
     c.globalAlpha = k * 0.72;
-    c.drawImage(R.cv[front], q.x - (R.w / 2) * s, q.y - q.size * 0.03 - (R.h / 2) * s + Math.sin(V.t * 1.3 + front * 1.4) * U * 0.0022, R.w * s, R.h * s);
+    c.drawImage(R.cv[front], q.x - (R.w / 2) * s, q.y - q.size * 0.03 - (R.h / 2) * s + Math.sin(V.t * 1.3 + front * 1.4) * U * (0.0022 + 0.005 * e.wob), R.w * s, R.h * s);
     c.globalAlpha = 1;
   }
   const lamp = (c, x, y, w, h, a) => {
@@ -670,6 +685,7 @@
     hold(true);
     if (q.id !== V.eggKind) V.makeHero(V.eggKind);
     V.hero.hats = S.worn;
+    V.hero.warts = TE.game.derived.warts;
     out = { t: ROCK, land, deaf: S.life.metas > 2 ? 0.1 : 9, rate: S.life.metas > 2 ? 1.2 : 1, end: LAND, swish: 0 };
     V.egg.n = 3;
     V.egg.wob = 1;
@@ -997,10 +1013,6 @@
     c.globalCompositeOperation = 'source-over';
     float(c, U, 0);
     if (out && !V.calm && out.t >= JELLY && out.t < LAP) swim(c, U, false);
-  });
-  V.join('top', (...a) => {
-    drawBye(...a);
-    wake(...a);
   });
   Object.assign(V, { enterEgg, leaveEgg, tapEgg, drawEgg });
 })(typeof window !== 'undefined' ? window : globalThis);
