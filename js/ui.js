@@ -1083,8 +1083,18 @@
   /* ---------- over the water ---------- */
   let buffKey = '',
     measured = 0; // when to look again at how much sky the counter takes up
-  function drawHud() {
-    const w = words(S.flies),
+  // The number runs to where it is going instead of jumping there. Small numbers are exact, because you are counting along.
+  let shown = 0;
+  function roll(dt) {
+    const gap = S.flies - shown;
+    if (S.flies < 100 || Math.abs(gap) < S.flies * 3e-4 + 0.5) shown = S.flies;
+    else shown += gap * (1 - Math.exp(-dt * (gap < 0 ? 22 : 11)));
+    if (Math.abs(S.flies - shown) > 0 || shown !== lastShown) number();
+  }
+  let lastShown = -1;
+  function number() {
+    lastShown = shown;
+    const w = words(Math.floor(shown)),
       N = $('#flies');
     if (N._t !== w[0]) {
       if (!N._t || N._t.length !== w[0].length) measured = 0;
@@ -1092,6 +1102,9 @@
       N.innerHTML = w[0].replace(/\d/g, '<i>$&</i>');
     }
     set($('#unit'), (w[1] ? w[1] + ' ' : '') + (S.flies === 1 ? 'fly' : 'flies'));
+  }
+  function drawHud() {
+    number();
     set($('#rate'), D.income >= 0.05 && S.life.caught > 5 && !S.flags.egg ? `${fmt(D.income)} a second` : '');
     if (tick > measured) {
       measured = tick + 40;
@@ -1280,8 +1293,58 @@
       taking = 0;
       return refresh();
     }
+    const n = $('#ideas').querySelector(`[data-id="${u.id}"]`);
+    if (n) send(n, u);
     taking = setTimeout(takeAll, 85);
     refresh();
+  }
+  const still = () => TE.scene.calm || !document.body.animate;
+  // What you have paid for leaves the shop and goes where it belongs.
+  function send(n, u) {
+    const V = TE.scene,
+      src = n.querySelector('canvas'),
+      a = src && src.getBoundingClientRect(),
+      z = V.cv.getBoundingClientRect();
+    if (still() || !a || !a.width || document.querySelectorAll('.sent').length > 7) return;
+    const list = V.toads.filter(q => (u.who === 'pond' || q.id === u.who) && !q.dropY),
+      k = u.who === 'cow' && V.cowAt && V.cowAt[0],
+      q = k ? { x: k[0], y: k[1], size: k[2], cow: 1 } : list.length ? list[Math.floor(Math.random() * list.length)] : V.hero,
+      x = z.left + q.x - a.left - a.width / 2,
+      y = z.top + q.y - q.size * 0.55 - a.top - a.height / 2;
+    if (y > -20) return; // on a very short screen the pond may be scrolled away
+    const c = el('canvas', 'sent');
+    c.width = src.width;
+    c.height = src.height;
+    c.getContext('2d').drawImage(src, 0, 0);
+    Object.assign(c.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+    document.body.append(c);
+    const up = Math.min(y - 40, -a.height * 1.2);
+    c.animate(
+      [
+        { transform: 'translate(0,0) scale(1)', easing: 'cubic-bezier(.2,.7,.4,1)' },
+        { transform: `translate(${x * 0.5}px,${up}px) scale(1.25) rotate(${x > 0 ? 14 : -14}deg)`, offset: 0.55, easing: 'cubic-bezier(.6,0,.9,.5)' },
+        { transform: `translate(${x}px,${y}px) scale(.55)` }
+      ],
+      { duration: 430 }
+    ).onfinish = () => {
+      c.remove();
+      if (S.flags.egg) return;
+      V.smack(q.x, q.y - q.size * 0.5, q.size * 0.34, true);
+      TE.audio.sfx('plop', { size: 0.6 });
+      for (const o of q.hero ? [q] : q.cow ? [] : list) {
+        o.sqv += 8;
+        V.hop(o, 0.7);
+      }
+    };
+  }
+  function cheer(n) {
+    if (still()) return;
+    const c = n.querySelector('canvas'),
+      k = n.querySelector('.n'),
+      p = n.querySelector('.price');
+    if (c) c.animate([{ transform: 'none' }, { transform: 'translateY(4px) scale(1.12,.8)' }, { transform: 'translateY(-9px) scale(.92,1.12)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+    if (k) k.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.55)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
+    if (p) p.animate([{ transform: 'scale(.93)' }, { transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 170, easing: 'ease-out' });
   }
   function purchase(n) {
     const b = n.dataset.buy,
@@ -1296,7 +1359,10 @@
         t.offsetWidth;
         t.style.animation = '';
       }
-    } else if (b === 'up') ok = g.buyUp(id);
+    } else if (b === 'up') {
+      ok = g.buyUp(id);
+      if (ok) send(n, X.UP[id]);
+    }
     else if (b === 'toad') {
       const k = howMany(id);
       ok = g.buyToad(id, k);
@@ -1305,7 +1371,10 @@
         ok = m > 0 && g.buyToad(id, m);
       }
     }
-    if (ok) refresh();
+    if (ok) {
+      if (b !== 'up') cheer(n);
+      refresh();
+    }
     return ok;
   }
   let touched = -1e9;
@@ -1494,6 +1563,7 @@
     if (n.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) n.animate([{ scale: 1 }, { scale: 1.09 }, { scale: 1 }], { duration: 130, easing: 'ease-out' });
   }
   TE.ui = {
+    roll,
     climb: drawClimb,
     bump,
     tadpole,

@@ -747,6 +747,16 @@ em {
   bottom: 10px;
 }
 
+/* something you have just bought, on its way to the pond */
+.sent {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  will-change: transform;
+}
+#toads .n {
+  display: inline-block;
+}
 /* the thing itself is here, so its label can wait */
 .reaching .stop b {
   visibility: hidden;

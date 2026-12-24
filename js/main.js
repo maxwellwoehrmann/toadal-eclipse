@@ -859,6 +859,7 @@
     S.last = Date.now();
     V.step(dt);
     TE.moments.step(dt);
+    U.roll(dt);
     if (TE.guests) TE.guests.step(dt);
     if (TE.letters) TE.letters.step(dt);
     if (TE.sky) TE.sky.step(dt);
