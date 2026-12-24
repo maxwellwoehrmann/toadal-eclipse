@@ -524,6 +524,21 @@
     }
   }
 
+  // Half a trolley: the half above the water, or the other one upside down.
+  function half(c, w, h, hz, u, L, up) {
+    const y = hz + u * 0.062;
+    c.save();
+    c.beginPath();
+    c.rect(0, up ? 0 : y, w, up ? y : h);
+    c.clip();
+    if (!up) {
+      c.globalAlpha = 0.22;
+      c.translate(0, y * 2);
+      c.scale(1, -1);
+    }
+    put(c, w * 0.2, y, u * 0.0021, 0.6, c => trolley(c, mix('#c3ccd8', L.frame, 0.25 + L.night * 0.25), L.frame));
+    c.restore();
+  }
   ART.drain = {
     light: {
       dawn: {
@@ -627,21 +642,9 @@
       c.drawImage(art, 0, 0, w, H / k);
       // the trolley, and the trolley again underneath
       const x = w * 0.2,
-        y = hz + u * 0.062,
-        steel = mix('#c3ccd8', L.frame, 0.25 + L.night * 0.25);
-      for (const up of [0, 1]) {
-        c.save();
-        c.beginPath();
-        c.rect(0, up ? 0 : y, w, up ? y : h);
-        c.clip();
-        if (!up) {
-          c.globalAlpha = 0.22;
-          c.translate(0, y * 2);
-          c.scale(1, -1);
-        }
-        put(c, x, y, u * 0.0021, 0.6, c => trolley(c, steel, L.frame));
-        c.restore();
-      }
+        y = hz + u * 0.062;
+      half(c, w, h, hz, u, L, 0);
+      half(c, w, h, hz, u, L, 1);
       for (const q of [
         [-0.02, 0.004, 0.05],
         [0.08, -0.001, 0.06],
@@ -649,6 +652,8 @@
       ])
         dot(c, x + q[0] * u, y + q[1] * u, q[2] * u, u * 0.0028, alpha(L.water[0], 0.5));
     },
+    // The half of the trolley that is out of the water, so it can keep still.
+    stands: (c, w, h, hz, u, L) => half(c, w, h, hz, u, L, 1),
     extra(c, w, h, hz, u, L, t) {
       const k = c.canvas.width / w,
         art = barrel(w, h, hz, u, L, k);

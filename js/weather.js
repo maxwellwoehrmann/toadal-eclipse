@@ -39,6 +39,7 @@
       always = D.x('always.rain') > 1, // in the rainforest nobody looks up
       on = D.raining && !V.only;
     S.snow = g.state.pond === 'frozen';
+    S.pipe = g.state.pond === 'drain';
     S.r = V.only ? 0 : V.rainK * (always ? 0.5 : 1);
     if (on && !S.wet) S.age = always ? 99 : 0;
     if (!on && S.wet && S.age > 5 && S.age < 98 && !V.only) S.after = AFTER;
@@ -57,7 +58,7 @@
     for (const d of S.drops) d.t += dt;
     S.drops = S.drops.filter(d => d.t < d.life);
     if (S.r > 0.12 && !S.snow) {
-      let n = 80 * S.r * dt * (V.calm ? 0.4 : 1);
+      let n = 80 * S.r * dt * (V.calm ? 0.4 : S.pipe ? 0.3 : 1);
       while (Math.random() < n-- && S.drops.length < MOST) land();
     }
   }
@@ -118,11 +119,11 @@
         // spread out, and not only at random, so that there are no gaps
         const x = ((i + r() * 0.8) / n) * T,
           y = ((i * 0.618 + r() * 0.12) % 1) * T,
-          l = len * (0.7 + r() * 0.6) * k;
+          l = len * (0.7 + r() * 0.6) * k,
+          z = wide * (0.7 + r() * 0.7) * k * 0.9;
         for (const a of [-T, 0, T])
           for (const b of [-T, 0, T]) {
             if (snow) {
-              const z = wide * (0.7 + r() * 0.7) * k * 0.9;
               c.moveTo(x + a + z, y + b);
               c.arc(x + a, y + b, z, 0, TAU);
             } else {
@@ -135,15 +136,15 @@
       return cv;
     });
   }
-  // speed: screens a second.
-  function fall(c, W, H, cv, speed, a) {
+  // speed: screens a second. low: where it stops, if that is not the bottom.
+  function fall(c, W, H, cv, speed, a, low = H) {
     const T = cv.width,
       d = V.t * speed * H * V.dpr,
       x = S.snow ? (Math.sin(V.t * 0.7) * 14 - V.t * 9) * V.dpr : -d * SLANT,
       ox = ((x % T) + T) % T,
       oy = ((d % T) + T) % T,
       w = V.cv.width,
-      h = V.cv.height;
+      h = Math.round(low * V.dpr);
     c.save();
     c.setTransform(1, 0, 0, 1, ox - T, oy - T);
     c.globalAlpha = a;
@@ -330,8 +331,10 @@
     for (const i of [0, 1]) {
       const x = ((V.t * (i ? 9 : 5)) % P) - P,
         y = -h * (1 - soft(S.r)) * (1.05 + i * 0.4) - (i ? h * 0.16 : 0);
-      for (const d of [0, P]) if (x + d < W && x + d + P > 0) c.drawImage(cv, 0, (i * cv.height) / 2, cv.width, cv.height / 2, x + d, y, P, h);
+      // two pixels short, or the bottom of one cloud has the top of the other in it
+      for (const d of [0, P]) if (x + d < W && x + d + P > 0) c.drawImage(cv, 0, (i * cv.height) / 2, cv.width, cv.height / 2 - 2, x + d, y, P, h - 2 / V.dpr);
     }
+    if (S.pipe) fall(c, W, H, sheet('far', 26, 14, 1.1, 'rgba(222,244,248,.34)', false), V.calm ? 0.7 : 1, S.r, V.hz * H);
   }
   // Less light, most of all from above.
   function veil(c, W, H) {
@@ -350,13 +353,14 @@
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
   }
+  // In the storm drain you can see it raining, and it is not raining on you. It drips.
   function far(c, W, H) {
-    if (S.r < 0.02) return;
+    if (S.r < 0.02 || S.pipe) return;
     if (S.snow) fall(c, W, H, sheet('far', 34, 0, 1.5, 'rgba(244,250,255,.75)', true), 0.12, S.r);
     else fall(c, W, H, sheet('far', 26, 14, 1.1, 'rgba(222,244,248,.34)', false), V.calm ? 0.7 : 1, S.r);
   }
   function near(c, W, H) {
-    if (S.r < 0.02 || V.calm) return;
+    if (S.r < 0.02 || V.calm || S.pipe) return;
     if (S.snow) fall(c, W, H, sheet('near', 9, 0, 3.2, 'rgba(250,253,255,.85)', true), 0.2, S.r);
     else fall(c, W, H, sheet('near', 12, 52, 2.2, 'rgba(232,250,252,.42)', false), 1.9, S.r);
   }
