@@ -39,12 +39,11 @@
       V.big > 0 ||
       S.flags.egg ||
       S.specials.length ||
-      F.now ||
       F.next.length ||
       F.bye ||
       F.wipe ||
-      (TE.finale && TE.finale.on) ||
-      (TE.guests && TE.guests.now) ||
+      [F, TE.guests, TE.pairs].some(q => q && q.now) ||
+      [TE.finale, TE.lives].some(q => q && q.on) ||
       document.querySelector('dialog')
     );
   };
