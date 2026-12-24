@@ -371,17 +371,20 @@
     c.fillStyle = g;
     c.fillRect(hz * l, y1, hz, hz);
   }
-  const slice = v => 1 - Math.pow(1 - v, 1.3); // thinner towards the top, where they fade
-  // A column is drawn in strips, each of them where the column is at that height, and the dust slides up through all of them.
+  const slice = v => 1 - Math.pow(1 - v, 1.4); // thinner towards the top, where they fade
+  // A column is drawn in strips, each leaning the way the column leans just there, and the dust slides up through all of them.
   function drawSmoke(c, s, out) {
     const t = Math.max(0, M.t),
       U = V.U,
       up = Math.max(0, t - M.go),
       reach = clamp(t / 3.1, 0, 1), // how high it has got
       tall = M.base - M.top,
-      n = Math.max(8, Math.round(tall / Math.max(14, U * 0.036))),
-      lit = u => clamp((u - M.line) / 0.34 + 0.5 + up * 0.5 + wave(u) * 0.7, 0, 1),
-      seen = (q, u) => out * clamp((reach - u) * 7, 0, 1) * clamp((1 - u) * 3.2, 0, 1) * clamp(u * 12, 0, 1) * lerp(0.1, 1, q.thick[bin(u)]) * lerp(0.35, 1, clamp((q.roof - u) * 3 + 0.8, 0, 1));
+      n = Math.max(9, Math.round(tall / Math.max(13, U * 0.034))),
+      lit = u => clamp((u - M.line) / 0.4 + 0.5 + up * 0.5 + wave(u, 5) * 0.4, 0, 1),
+      seen = (q, u) => out * clamp((reach - u) * 7, 0, 1) * clamp((1 - u) * 3.2, 0, 1) * clamp(u * 12, 0, 1) * lerp(0.1, 1, q.thick[bin(u)]) * lerp(0.35, 1, clamp((q.roof - u) * 3 + 0.8, 0, 1)),
+      B = c.getTransform(),
+      edge = [];
+    for (let i = 0; i <= n; i++) edge.push(Math.round((M.base - slice(i / n) * tall) * V.dpr) / V.dpr);
     for (const q of M.cols) {
       // the water has seen it too
       const w0 = U * 0.075,
@@ -390,33 +393,42 @@
       c.drawImage(s.cv, s.hz, s.y1, s.hz, s.hz, q.x * V.W - w0 + Math.sin(t * 1.3) * U * 0.006, M.base - h0 * 0.42, w0 * 2, h0 * 1.4);
       for (let i = 0; i < 8; i++) {
         const u = (i / 8 + q.s + t * 0.07) % 1,
-          w = (width(q, u, t) * 1.55 + U * 0.018) * (1 + 0.4 * wave(u)),
-          h = Math.max(w * 1.25, tall * 0.11);
-        c.globalAlpha = seen(q, u) * (0.85 + 0.15 * wave(u));
-        if (c.globalAlpha > 0.03) c.drawImage(s.cv, lit(u) > 0.5 ? s.hz : 0, s.y1, s.hz, s.hz, middle(q, u, t) - w, high(u) - h, w * 2, h * 2);
+          w = width(q, u, t) * 1.55 + U * 0.018,
+          h = Math.max(w * 1.25, tall * 0.11),
+          sun = clamp(lit(u) * 2 - 0.5, 0, 1);
+        for (let l = 0; l < 2; l++) {
+          c.globalAlpha = 0.9 * seen(q, u) * (l ? sun : 1 - sun);
+          if (c.globalAlpha > 0.03) c.drawImage(s.cv, l * s.hz, s.y1, s.hz, s.hz, middle(q, u, t) - w, high(u) - h, w * 2, h * 2);
+        }
       }
+      let x2 = middle(q, 0, t);
       for (let i = 0; i < n; i++) {
-        const u1 = slice(i / n),
-          u2 = slice((i + 1) / n),
-          u = (u1 + u2) / 2,
-          a = seen(q, u);
-        if (a < 0.03) continue;
-        const x = middle(q, u, t),
-          w = width(q, u, t) * (2.5 + up * 0.35),
-          y1 = Math.round((M.base - u1 * tall) * V.dpr) / V.dpr,
-          y2 = Math.round((M.base - u2 * tall) * V.dpr) / V.dpr;
+        const u = slice((i + 0.5) / n),
+          a = seen(q, u),
+          x1 = x2,
+          y1 = edge[i],
+          y2 = edge[i + 1];
+        x2 = middle(q, slice((i + 1) / n), t);
+        if (a < 0.02) continue;
+        const lean = (x2 - x1) / (y2 - y1),
+          w = width(q, u, t) * (2.5 + up * 0.35);
+        c.setTransform(B.a, 0, B.a * lean, B.d, B.e + B.a * (x1 - lean * y1), B.f);
         for (let k = 0; k < 2; k++) {
           // two of them, one sliding faster than the other, so it is never the same smoke twice
           const sy = s.y0 + ((((y2 + t * U * (k ? 0.13 : 0.075) + q.s * 90 * (k + 1)) * V.dpr) % s.th) + s.th) % s.th,
-            wide = w * (k ? 0.72 : 1);
-          c.globalAlpha = a * (k ? 0.8 : 1);
-          c.drawImage(s.cv, lit(u) > (k ? 0.62 : 0.38) ? s.tw : 0, sy, s.tw, (y1 - y2) * V.dpr, x - wide, y2, wide * 2, y1 - y2);
+            wide = w * (k ? 0.72 : 1),
+            sun = clamp((lit(u) - (k ? 0.4 : 0.15)) / 0.45, 0, 1);
+          for (let l = 0; l < 2; l++) {
+            c.globalAlpha = a * (k ? 0.8 : 1) * (l ? sun : 1 - sun);
+            if (c.globalAlpha > 0.03) c.drawImage(s.cv, l * s.tw, sy, s.tw, (y1 - y2) * V.dpr, -wide, y2, wide * 2, y1 - y2);
+          }
         }
       }
+      c.setTransform(B);
     }
   }
   // As one of them turns to the sun so does the next, and the light runs up the column.
-  const wave = u => (V.calm || M.t < 1.5 ? 0 : Math.pow(Math.max(0, Math.sin(2.1 * M.t - 7.5 * u)), 10));
+  const wave = (u, sharp = 10) => (V.calm || M.t < 1.5 ? 0 : Math.pow(Math.max(0, Math.sin(2.1 * M.t - 7.5 * u)), sharp));
   function drawMidges(c, front) {
     if (!M) return;
     const s = sheetFor(),
