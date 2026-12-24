@@ -126,7 +126,7 @@
   // The same picture, standing in the light of the hour. u: pixels in one drawing unit. side: which side the lamp is on, 1 right, -1 left.
   // o.eye: the look's eye, for the light around it at night. o.own: keeps more of its own colour in the evening.
   // o.fresh: anything that changes when the picture itself has been repainted.
-  // o.tall: the bright edge goes all the way down (hats), and not only to the shoulders.
+  // o.tall: the bright edge goes all the way down (hats), and not only to the shoulders. o.plain: how much of it is left as it was.
   function lit(key, base, z, side, u, o = {}) {
     if (!zones || !z) return base;
     key += '|' + z + side + base.width;
@@ -161,6 +161,12 @@
     c.drawImage(base, 0, 0);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
+    // a flower that is the brightest thing in the picture is allowed to go on being it, until it gets dark
+    if (o.plain) {
+      c.globalAlpha = o.plain * (1 - M.night);
+      c.drawImage(base, 0, 0);
+      c.globalAlpha = 1;
+    }
     // the side away from the lamp
     let g = c.createLinearGradient(w * (0.5 + side * 0.22), h * 0.1, w * (0.5 - side * 0.3), h);
     g.addColorStop(0.3, alpha(M.water[2], 0));
