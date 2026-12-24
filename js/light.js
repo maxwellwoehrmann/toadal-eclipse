@@ -320,15 +320,16 @@
       swell = Math.sin(hit * Math.PI),
       z = (r + Math.sin(V.t * 1.1) * 0.5) * f * (1 + 0.09 * swell),
       o = z * (1 + 0.2 * swell),
+      x = at.x + (q.lean || 0) * up * f,
       y = at.y - up * f * (1 - (q.sq || 0) * 0.2),
       art = inside(q.id, custom ? 0 : q.full || 0, TE.toads.bodySprite(q.id, q.size * V.dpr, custom ? 0 : q.full || 0), bare);
     c.globalAlpha = k;
-    c.drawImage(glow(), at.x - o * 3.4, y - o * 3, o * 6.8, o * 6);
+    c.drawImage(glow(), x - o * 3.4, y - o * 3, o * 6.8, o * 6);
     c.globalAlpha = 0.92 * k;
-    c.drawImage(art, at.x - z * 1.1, y - z * 1.1, z * 2.2, z * 2.2);
+    c.drawImage(art, x - z * 1.1, y - z * 1.1, z * 2.2, z * 2.2);
     c.globalCompositeOperation = 'screen';
     c.globalAlpha = 0.75 * k;
-    c.drawImage(glow(), at.x - z * 1.7, y - z * 1.7, z * 3.4, z * 3.4);
+    c.drawImage(glow(), x - z * 1.7, y - z * 1.7, z * 3.4, z * 3.4);
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
   }

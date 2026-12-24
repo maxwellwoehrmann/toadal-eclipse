@@ -2377,7 +2377,7 @@
       c.restore();
     } else S.mumAt = null;
   }
-  // The golden ones sit in front of the mist, not in it. Nobody is going to lose sight of them again.
+  // The golden ones are not greyed by the distance like the cows. Nobody is going to lose sight of them again.
   function golden(c, W, H, U) {
     const s = G().state,
       n = TE.light.night,
