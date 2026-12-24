@@ -17,8 +17,8 @@
     muted: false,
     light: false, // a small screen or a struggling machine: no room around it, and nobody sings in threes
     // What the pond is like just now. band.js keeps it up to date. hush: how far the chorus holds its breath. still: the same for the air.
-    // heat: how much they are getting behind you. egg: you are in one.
-    state: { counts: {}, night: 0, rain: 0, hush: 0, still: 0, heat: 0, egg: 0, leaving: 0, pond: 'garden' },
+    // heat: how much they are getting behind you. egg: you are in one. bare: there is a toad, and a fly, and nothing else yet.
+    state: { counts: {}, night: 0, rain: 0, hush: 0, still: 0, heat: 0, egg: 0, leaving: 0, bare: 0, pond: 'garden' },
     listen: null, // asked before every few notes, so that the state is always fresh
     onCroak: null, // (who, when): one loud note, so that a throat can go with it
     onStamp: null, // (when, how hard)
@@ -1029,7 +1029,7 @@
       air.lap = t + P.laps[0] * rnd(0.3, 1.7);
       hit(out(bus.weather, rnd(-0.9, 0.9), t), t + 0.02, { f: [[0, f], [40, f * 1.7]], a: 8, d: 70, l: P.laps[2] * rnd(0.4, 1) });
     }
-    if (s.hush > 0.2 || s.still || s.egg || empty || t < rest.to + 2) return;
+    if (s.hush > 0.2 || s.still || s.egg || s.bare || empty || t < rest.to + 2) return;
     for (const c of air.turns) {
       if (t < c.at) continue;
       c.at = t + rnd(...c.q.gap);
@@ -1057,6 +1057,7 @@
       voice: [0.03, 4, 0.9],
       hello: [0.35, 1, 0.8],
       ribbit: [0.05, 2, 0.8],
+      stretch: [0.09, 2, 0.85],
       no: [0.16, 1, 0.7],
       other: [0.012, 8, 0.88]
     },

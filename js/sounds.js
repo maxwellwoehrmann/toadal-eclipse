@@ -168,7 +168,7 @@
         rich = n > 11 ? 4 : n > 7 ? 3 : n > 4 ? 2 : n > 2 ? 1 : 0;
       home()
         .slice(0, rich)
-        .forEach((g, i) => hit(d, t + 0.1 + i * 0.016, { type: 'triangle', f: at(g) / 2, a: 3, d: 260 + n * 22, l: 0.12 }));
+        .forEach((g, i) => hit(d, t + 0.1 + i * 0.016, { type: 'triangle', f: at(g) / 2, a: 3, d: 210 + n * 13, l: 0.12 }));
     },
     // There was nothing there. (If no tongue has just left, this is the tongue leaving.)
     miss(d, t) {
@@ -235,6 +235,7 @@
     wood: [820, 61, 0.2],
     glass: [2300, 96, 0.11],
     goliath: [250, 176, 0.26],
+    clawed: [980, 54, 0.18],
     cane: [420, 102, 0.22]
   };
   let onBeat = 0,
@@ -340,7 +341,7 @@
     land(d, t) {
       if (A.state.egg) {
         A.lid();
-        SFX.plop(d, t, { size: 1.8 });
+        hit(d, t, { f: [[0, 170], [60, 80]], a: 2, h: 20, d: 260, l: 0.34 });
         return grit(d, t, { f: 2400, f1: 700, q: 0.6, a: 4, d: 420, l: 0.4 });
       }
       if (t - stretched < 0.05) t += 0.3;
