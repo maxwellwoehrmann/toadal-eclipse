@@ -2691,7 +2691,6 @@
     autoLick,
     volley,
     after,
-    burp,
     FROST,
     stick,
     PINK,
