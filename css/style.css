@@ -758,7 +758,8 @@ em {
   display: inline-block;
 }
 /* the thing itself is here, so its label can wait */
-.reaching .stop b {
+.reaching .stop b,
+.landed .stop b {
   visibility: hidden;
 }
 #buffs {

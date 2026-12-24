@@ -471,7 +471,11 @@
     if (!L.said) L.say(false);
     M.now = null;
     V.lookAt = null;
-    $('#pond').classList.remove('reaching');
+    // where you are going next is not said on top of what you have just got
+    const P = $('#pond').classList;
+    P.remove('reaching');
+    P.add('landed');
+    V.after(2.4, () => M.now || P.remove('landed'));
   }
 
   // A tongue with a near end and a far end. P: [x, y, how wide it is there, 0 to 1], w: how wide that is.
