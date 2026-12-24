@@ -184,7 +184,11 @@
     seed: Math.random() * 9,
     vy: 0,
     dropY: 0,
-    full: 0
+    full: 0,
+    lean: 0,
+    leanTo: 0,
+    wings: 0,
+    side: 0
   });
   // Everybody keeps their name from life to life, because it is always them who come back. The first is always Gerald.
   function newToad(id, i, drop) {
@@ -274,11 +278,18 @@
     const k = 1 - Math.pow(0.0009, dt);
     q.look.x += (q.aim.x - q.look.x) * k;
     q.look.y += (q.aim.y - q.look.y) * k;
-    q.open += ((q.busy > 0 ? 1 : 0) - q.open) * Math.min(1, dt * 26);
+    q.open += ((q.busy > 0 ? 1 : 0) - q.open) * Math.min(1, dt * (q.busy > 0 ? 26 : 60)); // it shuts a good deal faster than it opens
     if (q.busy > 0) q.busy -= dt;
     q.puff += (q.puffTo - q.puff) * Math.min(1, dt * (q.puffTo > q.puff ? 20 : 9));
     if (q.puffTo > 0 && (q.puffT -= dt) <= 0) q.puffTo = 0;
-    if (q.gulp > 0) q.gulp = Math.max(0, q.gulp - dt * 4.2);
+    if (q.gulp > 0 && (q.gulp = Math.max(0, q.gulp - dt * 4.2)) === 0 && q.gulps && q.gulps.length) {
+      q.side = q.gulps.shift();
+      q.gulp = 1;
+      q.sqv += 4;
+      TE.audio.sfx('glp', { big: true });
+    }
+    if (q.wings > 0) q.wings = q.busy > 0 ? 0 : Math.max(0, q.wings - dt * 6.5);
+    if (q.hero) q.lean += (q.leanTo - q.lean) * Math.min(1, dt * 26);
     if (!q.hero && q.busy <= 0 && !S.calm && Math.random() < dt * (G().state.buffs.dance ? 1.6 : 0.012)) hop(q, 0.5);
     q.breath = Math.sin(S.t * 1.9 + q.seed * 3) * 0.055;
   }
@@ -329,7 +340,7 @@
     const m = mouthPoint(q.id),
       k = q.size / 100,
       p = place(q);
-    return { x: p.x, y: p.y + q.dropY - q.hop + m.y * k };
+    return { x: p.x - (q.lean || 0) * m.y * k, y: p.y + q.dropY - q.hop + m.y * k };
   };
 
   /* ---------- flies ---------- */
@@ -551,6 +562,10 @@
       chain: o.chain || null
     });
     q.busy = 0.3;
+    if (q.hero && !S.calm) {
+      q.leanTo = clamp((target.x - m.x) / S.U, -1, 1) * 0.17;
+      q.sqv -= 5;
+    }
     q.aimAt = { x: target.x, y: target.y, t: S.t + 0.25 };
     aimEyes(q);
   }
@@ -588,11 +603,23 @@
     const q = g.q;
     q.sqv += g.load.length ? 7 : 4;
     if (!g.load.length) return;
-    if (!(q.gulp > 0.45)) q.gulp = 1;
-    if (q.hero) TE.audio.sfx('glp');
-    if (!S.tongues.some(o => o !== g && o.q === q && !o.over)) {
-      q.busy = 0;
-      q.open = Math.min(q.open, 0.35);
+    const last = !S.tongues.some(o => o !== g && o.q === q && !o.over) && !(q.hero && S.whip);
+    if (!(q.gulp > 0.45)) {
+      q.gulp = 1;
+      q.side = 0;
+    }
+    if (last) q.busy = 0;
+    if (q.hero) {
+      TE.audio.sfx('glp', { big: g.feast });
+      if (last) q.wings = 1; // the wings always go last
+      // Something large takes three goes: one eye, the other eye, and then both together.
+      if (g.feast && last && S.t - (S.feasted || -9) > 1.5) {
+        S.feasted = S.t;
+        q.side = -1;
+        q.gulps = [1, 0];
+        q.puffTo = 0.62;
+        q.puffT = 0.75;
+      }
     }
     if (g.onHome) g.onHome(g);
   }
@@ -778,7 +805,7 @@
         if (!sweeping) g.emit('noTongue');
         return false;
       }
-      return snap(hits[0]);
+      return sweeping && g.derived.sweep ? gather(hits[0]) : snap(hits[0]);
     }
     if (sweeping) return false;
     // Somebody got there half a second before you. Nobody could have aimed at that, so there was another one behind it.
@@ -831,15 +858,12 @@
     return false;
   }
   const tagOf = (type, n) => (TE.data.SPECIAL[type] && TE.data.SPECIAL[type].tag) || (type === 'dragon' && n <= 1 ? 'too soon' : '');
-  // The hero's tongue goes for one fly, then bounces on to as many more as it has learned to.
-  function snap(first) {
-    const g = G(),
-      D = g.derived,
-      chain = [],
-      taken = [first];
+  // One fly, and as many more nearby as your tongue has learned to bounce on to.
+  function chainFrom(first) {
+    const taken = [first];
     let from = first;
     first.held = true;
-    for (let i = 0; i < D.bounce; i++) {
+    for (let i = 0; i < G().derived.bounce; i++) {
       let best = null,
         bd = S.U * 0.32;
       for (const f of S.flies) {
@@ -853,54 +877,234 @@
       if (!best) break;
       best.held = true;
       taken.push(best);
-      chain.push(best);
       from = best;
     }
+    return taken;
+  }
+  // The moment of the touch. It is counted here, and nowhere else; onto() hangs it on whatever tongue touched it.
+  function touch(taken, onto, held) {
+    const g = G(),
+      first = taken[0];
+    let sum = 0,
+      crit = false,
+      still = false,
+      streak = 0;
+    for (const f of taken) {
+      const res = g.catchFly(f.special ? f.type : 'fly', f.uid, f.still, f !== first);
+      f.held = false;
+      if (!res) {
+        f.vx = rnd(-1, 1) * S.U;
+        f.vy = -S.U * 0.5;
+        f.hurt = 0.25;
+        smack(f.x, f.y, f.size * 0.5);
+        burst(f.x, f.y, 4, ['#fff', '#ffd76b']);
+        TE.audio.sfx('knock');
+        continue;
+      }
+      const big = f.special;
+      streak = res.streak || streak;
+      onto(f, big ? 2 : res.crit ? 1 : 0);
+      smack(f.x, f.y, f.size * (big ? 0.62 : 0.55), big || res.crit);
+      if (!big) {
+        sum += res.n;
+        crit = crit || res.crit;
+        still = still || res.still;
+        burst(f.x, f.y, 2, ['#e8fbf2', '#bfe9dc'], 0.7);
+        continue;
+      }
+      const said = tagOf(f.type, res.n);
+      if (res.n > 0) {
+        pop(f.x, f.y - f.size * 0.5, said || '+' + TE.fmt(res.n), { size: S.U * 0.074, col: '#ffe27a', life: 1.6 });
+        TE.moments.stream(f.x, f.y, 14);
+      } else pop(f.x, f.y, 'it did not', { size: S.U * 0.04 });
+      burst(f.x, f.y, 18, ['#ffe27a', '#fff6d6', '#9be7d2'], 1.5, 1.5);
+      TE.audio.sfx('gold');
+      if (!S.calm) S.stop = 0.06;
+    }
+    if (sum) tell(first, sum, { crit, still, streak, held });
+    TE.audio.sfx('lick', { streak: g.state.streak.n, pan: (first.x / S.W) * 1.2 - 0.6 });
+  }
+  // One number for each lick, however many flies were on it. While you hold, it is one number that climbs.
+  function tell(f, n, o) {
+    const size = S.U * (o.still ? 0.052 : 0.04 + Math.min(0.014, o.streak * 0.0005)),
+      col = o.crit ? '#ffb3c2' : o.still ? '#d6f7c0' : '#fff6d6',
+      x = f.x,
+      y = Math.max(f.y - f.size * 0.4, S.hudH + size);
+    const t = S.tally;
+    if (!o.held) return pop(x, y, '+' + TE.fmt(n), { size: o.crit ? size * 1.25 : size, col, life: 0.85 });
+    if (t && S.t - t.at < 0.6) {
+      t.n += n;
+      t.at = S.t;
+      t.x1 = x;
+      t.y1 = y;
+      t.punch = 1;
+      return;
+    }
+    if (t) cashIn(t);
+    S.tally = { n, x, y, x1: x, y1: y, at: S.t, punch: 1 };
+  }
+  // When you stop, a number worth having goes up and joins the others.
+  function cashIn(t) {
+    const worth = t.n / Math.max(1, G().derived.income);
+    pop(t.x, t.y, '+' + TE.fmt(t.n), { size: tallySize(t), col: worth > 10 ? '#ffe27a' : '#fff6d6', life: 0.7 });
+    if (worth > 3) TE.moments.stream(t.x, t.y, Math.min(9, 3 + Math.round(worth / 3)));
+    S.tally = null;
+  }
+  const tallySize = t => S.U * clamp(0.044 + 0.012 * Math.log10(1 + t.n / Math.max(1, G().derived.income)), 0.044, 0.068);
+
+  // The hero's tongue goes for one fly, then bounces on to as many more as it has learned to.
+  function snap(first) {
+    const taken = chainFrom(first);
     shoot(S.hero, first, {
-      w: 1 + Math.min(1, D.bounce * 0.07),
-      chain,
+      w: 1 + Math.min(1, G().derived.bounce * 0.07),
+      chain: taken.slice(1),
       onHit(tongue) {
-        for (const f of taken) {
-          const res = g.catchFly(f.special ? f.type : 'fly', f.uid, f.still, f !== first);
-          f.held = false;
-          if (!res) {
-            f.vx = rnd(-1, 1) * S.U;
-            f.vy = -S.U * 0.5;
-            f.hurt = 0.25;
-            burst(f.x, f.y, 6, ['#fff', '#ffd76b']);
-            continue;
-          }
+        touch(taken, (f, heavy) => {
           stick(tongue, f);
-          const big = f.special,
-            streak = res.streak || 0;
-          smack(f.x, f.y, f.size * (big ? 0.62 : 0.55), big || res.crit);
-          if (big || res.crit) tongue.hold = Math.max(tongue.hold, big ? 0.11 : 0.05);
-          const said = big && tagOf(f.type, res.n);
-          if (res.n > 0)
-            pop(f.x, f.y - f.size * 0.4, said || '+' + TE.fmt(res.n), {
-              size: S.U * (big ? 0.064 : res.still ? 0.052 : 0.04 + Math.min(0.014, streak * 0.0005)),
-              col: big ? '#ffe27a' : res.crit ? '#ffb3c2' : res.still ? '#d6f7c0' : '#fff6d6',
-              life: big ? 1.3 : 0.85
-            });
-          else if (big) pop(f.x, f.y, 'it did not', { size: S.U * 0.04 });
-          burst(
-            f.x,
-            f.y,
-            big ? 22 : 2,
-            big ? ['#ffe27a', '#fff6d6', '#ff8aa3', '#9be7d2'] : ['#eefaff', '#5d6c7b', '#cfe6ea'],
-            big ? 1.5 : 0.8,
-            big ? 1.5 : 1
-          );
-          if (big) {
-            TE.audio.sfx('gold');
-            if (!S.calm) S.stop = 0.06;
-            if (res.n > 0) TE.moments.stream(f.x, f.y, 14);
-          }
-        }
-        TE.audio.sfx('lick', { streak: g.state.streak.n, pan: (first.x / S.W) * 1.2 - 0.6 });
+          if (!heavy) return;
+          tongue.hold = Math.max(tongue.hold, heavy > 1 ? 0.11 : 0.05);
+          if (heavy > 1) tongue.feast = true;
+        });
       }
     });
     return true;
+  }
+
+  /* ---------- holding: one long tongue ---------- */
+  // Hold, and it does not go home between flies. It follows your hand, and whatever it touches runs down it into your mouth.
+  function gather(first) {
+    const w = S.whip || uncoil();
+    w.home = -1;
+    w.last = S.t;
+    w.goal = { f: first, until: S.t + 0.055 };
+    touch(
+      chainFrom(first),
+      (f, heavy) => {
+        f.dead = true;
+        w.beads.push({ id: f.look || f.type, x: f.x, y: f.y, size: f.size * f.grow, t: -0.025 * (w.fresh++ % 5), seed: f.t, heavy });
+      },
+      true
+    );
+    w.fresh = 0;
+    return true;
+  }
+  function uncoil() {
+    const m = mouthOf(S.hero);
+    return (S.whip = { m, x: m.x, y: m.y, vx: 0, vy: 0, cx: m.x, cy: m.y, ux: 0, uy: 0, beads: [], fresh: 0, home: -1, last: S.t, t: 0, eaten: 0 });
+  }
+  function stepWhip(dt, on) {
+    let w = S.whip;
+    if (!w) {
+      if (!on) return;
+      w = uncoil();
+    }
+    const q = S.hero,
+      m = (w.m = mouthOf(q));
+    w.t += dt;
+    if (!on && w.home < 0) {
+      w.home = 0;
+      w.from = [w.x, w.y, w.cx, w.cy];
+    } else if (on) w.home = -1;
+    if (w.home >= 0) {
+      const k = Math.pow(Math.min(1, (w.home += dt) / 0.15), 2.3),
+        [x, y, cx, cy] = w.from;
+      w.x = lerp(x, m.x, k);
+      w.y = lerp(y, m.y, k);
+      w.cx = lerp(cx, m.x, k);
+      w.cy = lerp(cy, m.y, k);
+      if (k >= 1) {
+        const n = w.beads.length;
+        S.whip = null;
+        q.busy = 0;
+        q.open = Math.min(q.open, 0.35);
+        q.sqv += 6;
+        if (n || w.eaten) {
+          q.gulp = 1;
+          q.wings = n ? 1 : 0;
+          TE.audio.sfx('glp', { big: n > 5 });
+          if (n > 5) {
+            q.puffTo = 0.6;
+            q.puffT = 0.16;
+          }
+        }
+        return;
+      }
+    } else {
+      const u = w.goal && S.t < w.goal.until ? w.goal.f : S.keyHeld ? w.goal && w.goal.f : { x: S.ptr.x, y: S.ptr.y - (S.ptr.mouse ? 0 : S.U * 0.06) },
+        gx = u ? clamp(u.x, 6, S.W - 6) : w.x,
+        gy = u ? clamp(u.y, 6, S.H - 6) : w.y,
+        n = Math.max(1, Math.ceil(dt / 0.012)),
+        h = dt / n;
+      for (let i = 0; i < n; i++) {
+        w.vx += ((gx - w.x) * 460 - w.vx * (S.calm ? 43 : 35)) * h;
+        w.vy += ((gy - w.y) * 460 - w.vy * (S.calm ? 43 : 35)) * h;
+        w.x += w.vx * h;
+        w.y += w.vy * h;
+        const mx = (m.x + w.x) / 2,
+          my = (m.y + w.y) / 2;
+        w.ux += ((mx - w.cx) * 150 - w.ux * (S.calm ? 25 : 14)) * h;
+        w.uy += ((my - w.cy) * 150 - w.uy * (S.calm ? 25 : 14)) * h;
+        w.cx += w.ux * h;
+        w.cy += w.uy * h;
+        // it bends like something with a will of its own, but not into a knot
+        const bx = w.cx - mx,
+          by = w.cy - my,
+          far = Math.hypot(bx, by),
+          most = Math.hypot(w.x - m.x, w.y - m.y) * (S.calm ? 0.12 : 0.4) + 2;
+        if (far > most) {
+          w.cx = mx + (bx / far) * most;
+          w.cy = my + (by / far) * most;
+        }
+      }
+    }
+    q.busy = 0.05;
+    q.aimAt = { x: w.x, y: w.y, t: S.t + 0.2 };
+    q.leanTo = clamp((w.x - q.x) / S.U, -1, 1) * 0.17;
+    const rush = w.beads.length > 12 ? 2 : 1;
+    let down = 0;
+    for (const b of w.beads) {
+      b.t += dt * rush;
+      if (b.t > 0.06 + 0.36) down++;
+    }
+    if (!down) return;
+    w.beads = w.beads.filter(b => b.t <= 0.06 + 0.36);
+    w.eaten += down;
+    if (!(q.gulp > 0.3)) q.gulp = 1;
+    q.puffTo = Math.max(q.puffTo, 0.32);
+    q.puffT = 0.09;
+    TE.audio.sfx('glp');
+  }
+  // Where a bead is: pulled on to the tip first, then down the curve.
+  function beadAt(w, b) {
+    if (b.t < 0.06) {
+      const k = clamp(b.t / 0.06, 0, 1);
+      return [lerp(b.x, w.x, k), lerp(b.y, w.y, k), 1];
+    }
+    const p = Math.pow((b.t - 0.06) / 0.36, 1.7),
+      u = 1 - p,
+      a = p * p,
+      k = 2 * p * u,
+      e = u * u;
+    return [w.m.x * a + w.cx * k + w.x * e, w.m.y * a + w.cy * k + w.y * e, 1 - p * 0.4];
+  }
+  function drawWhip(c) {
+    const w = S.whip;
+    if (!w) return;
+    tonguePath(
+      c,
+      S.U * 0.0125 * clamp(S.hero.size / (S.U * 0.23), 0.8, 1.2) * (1.15 + Math.min(1, G().derived.bounce * 0.07)),
+      () => {
+        c.beginPath();
+        c.moveTo(w.m.x, w.m.y);
+        c.quadraticCurveTo(w.cx, w.cy, w.x, w.y);
+      },
+      w.x,
+      w.y
+    );
+    for (const b of w.beads) {
+      const [x, y, k] = beadAt(w, b);
+      drawFly(c, b.id, x, y, b.size * k, S.t + b.seed, Math.sin(S.t * 20 + b.seed) * 0.3);
+    }
   }
   function toadAt(x, y) {
     const list = [...S.toads, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
@@ -1360,6 +1564,7 @@
   function autoLick(id, n) {
     const O = S.owed;
     O[id] = (O[id] || 0) + n;
+    if (id === 'you' && S.whip) return;
     const list = id === 'you' ? [S.hero] : S.toads.filter(q => q.id === id && q.busy <= 0 && !q.dropY);
     if (id === 'flying') {
       O[id] = 0;
@@ -1391,7 +1596,7 @@
     }
     if (!best || free <= Math.max(6, (S.want || 10) * 0.62)) return;
     S.lickBank--;
-    const amount = O[id];
+    S.earned = (S.earned || 0) + O[id];
     O[id] = 0;
     best.held = true;
     S.ghosts = (S.ghosts || []).filter(q => S.t - q.t < 0.5);
@@ -1400,7 +1605,12 @@
       w: 0.85,
       onHit(tongue) {
         stick(tongue, best);
-        if (S.pops.length < 12) pop(best.x, best.y - best.size * 0.4, '+' + TE.fmt(amount), { size: S.U * 0.03, col: '#dff2d8', life: 0.65 });
+        // a few numbers that can be read, and not a great many that cannot
+        if (S.earned && S.t - (S.toldAt || 0) > 0.34) {
+          S.toldAt = S.t;
+          pop(best.x, best.y - best.size * 0.4, '+' + TE.fmt(S.earned), { size: S.U * 0.031, col: '#dff2d8', life: 0.75 });
+          S.earned = 0;
+        }
         TE.audio.sfx('tiny', { pan: q.u * 1.4 - 0.7 });
       }
     });
@@ -1534,7 +1744,8 @@
     stepToad(S.hero, dt);
     for (const q of S.tongues) stepTongue(q, dt);
     S.tongues = S.tongues.filter(q => !q.over);
-    if (S.tongues.some(q => q.q === S.hero)) S.hero.busy = 0.1;
+    if (S.tongues.some(q => q.q === S.hero)) S.hero.busy = 0.03;
+    else if (!S.whip) S.hero.leanTo = 0;
     for (const p of S.pops) {
       p.t += dt;
       p.y += p.vy * dt * (1 - (p.t / p.life) * 0.7);
@@ -1588,7 +1799,21 @@
       S.sweepIn <= 0 &&
       ((S.ptr.down && D.sweep && !(S.grab && S.grab.q)) || (S.hover && S.ptr.in && S.ptr.mouse) || (S.keyHeld && !S.egg))
     ) {
-      if (S.keyHeld ? keyLick() : tap(S.ptr.x, S.ptr.y, true)) S.sweepIn = D.sweep ? D.sweepEvery : 0.45;
+      if (S.keyHeld ? keyLick(true) : tap(S.ptr.x, S.ptr.y, true)) S.sweepIn = D.sweep ? D.sweepEvery : 0.45;
+    }
+    // the long tongue stays out for as long as you hold, or for as long as there is something to catch if nobody is holding
+    const holding = S.ptr.down && !(S.grab && S.grab.q) && (S.whip || S.t - (S.tapT || 0) > 0.26);
+    stepWhip(
+      dt,
+      !!D.sweep && !S.egg && !S.only && !S.carry && !S.noHero && g.canLick() && (holding || ((S.hover || S.keyHeld) && S.whip && S.t - S.whip.last < 0.45))
+    );
+    if (S.tally) {
+      const t = S.tally,
+        k = Math.min(1, dt * 12);
+      t.x += (clamp(t.x1, S.U * 0.09, S.W - S.U * 0.09) - t.x) * k;
+      t.y += (t.y1 - t.y) * k;
+      t.punch = Math.max(0, t.punch - dt * 8);
+      if (S.t - t.at > 0.6) cashIn(t);
     }
     const A = TE.audio;
     if (!(A.ctx && A.ctx.state === 'running') && S.toads.length && !S.only && !S.noFlies && (S.croakIn = (S.croakIn || 0) - dt) < 0) {
@@ -1863,6 +2088,9 @@
         hats: q.hats,
         warts: q.hero ? q.warts : 0,
         gulp: q.gulp ? Math.sin(q.gulp * Math.PI) : 0,
+        side: q.side,
+        lean: q.lean,
+        wings: q.wings,
         full: q.full,
         t: S.t
       },
@@ -2190,6 +2418,7 @@
         }
       for (const s of S.smacks) drawSmack(c, s);
       for (const q of S.tongues) drawTongue(c, q);
+      drawWhip(c);
       for (const f of S.flies)
         if (f.special) {
           const r = f.size * (0.95 + Math.sin(S.t * 4) * 0.06);
@@ -2237,6 +2466,10 @@
       B.front(c, W, H, env);
     }
     if (S.over) S.over(c, W, H, U);
+    if (S.tally) {
+      const t = S.tally;
+      pop1(c, t.x, t.y, '+' + TE.fmt(t.n), tallySize(t) * (1 + (S.calm ? 0 : Math.sin(t.punch * Math.PI) * 0.2)), t.n > G().derived.income * 10 ? '#ffe27a' : '#fff6d6');
+    }
     for (const p of S.pops) {
       const k = p.t / p.life,
         z = p.size * (k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : 1.1 - Math.min(0.1, (k - 0.12) * 0.5));
@@ -2405,7 +2638,7 @@
     });
     cv.addEventListener('contextmenu', e => e.preventDefault());
   }
-  function keyLick() {
+  function keyLick(held) {
     if (S.egg) return tapEgg(S.hero.x, S.hero.y - S.U * 0.1);
     if (!G().canLick()) return false;
     let best = null,
@@ -2418,7 +2651,7 @@
         best = f;
       }
     }
-    return best ? (best.bent ? dodge(best) : snap(best)) : false;
+    return best ? (best.bent ? dodge(best) : held && G().derived.sweep ? gather(best) : snap(best)) : false;
   }
 
   function init(canvas) {

@@ -628,8 +628,8 @@
       hiss(d, t, 0.08, 0.3, 1600, 700, 1.4);
     },
     // Down it goes.
-    glp(d, t) {
-      const f = 210 + Math.random() * 40;
+    glp(d, t, o) {
+      const f = (o.big ? 150 : 210) + Math.random() * 40;
       tone(
         d,
         t,
@@ -645,6 +645,23 @@
           [0.095, 0]
         ]
       );
+    },
+    // It did not stick. There is more of it than that.
+    knock(d, t) {
+      tone(
+        d,
+        t,
+        'triangle',
+        [
+          [0, 620],
+          [0.03, 330]
+        ],
+        [
+          [0.002, 0.2],
+          [0.05, 0]
+        ]
+      );
+      hiss(d, t, 0.03, 0.12, 2600, 1400, 1.2);
     },
     // Something large turns up.
     arrive(d, t) {

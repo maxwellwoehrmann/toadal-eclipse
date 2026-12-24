@@ -1878,6 +1878,7 @@
       q = pose.squash || 0;
     c.save();
     c.translate(x, y);
+    if (pose.lean) c.transform(1, 0, -pose.lean, 1, 0, 0); // it leans from the feet
     c.scale(k * (1 + q * 0.16) * (pose.flip ? -1 : 1), k * (1 - q * 0.2));
     if (pose.dangle && !L.custom)
       for (const d of [-1, 1]) {
@@ -1901,15 +1902,33 @@
       const w = wartSprite(id, pose.warts, size * dpr);
       if (w) c.drawImage(z ? TE.light.lit(id + 'w' + pose.warts, w, z, side, 0.01) : w, BOX.x, BOX.y, BOX.w, BOX.h);
     }
-    throat(c, L, pose.puff || 0);
+    const gulp = pose.gulp || 0,
+      open = Math.max(pose.open || 0, L.sac === false && !gulp ? (pose.puff || 0) * 0.55 : 0);
+    throat(c, L, Math.max(pose.puff || 0, gulp * 0.3));
+    // Toads swallow with their eyes: they sink into the head and push. side: one of them (-1, 1) or both (0).
     const look = pose.look || { x: 0, y: 0 },
-      gulp = pose.gulp || 0,
-      lid = Math.max(L.eye.lid * (pose.awake ? 0.25 : 1), pose.blink || 0, gulp * 0.62);
-    if (gulp) c.translate(0, gulp * 6.5); // toads swallow with their eyes
-    eye(c, L, -1, look, lid);
-    eye(c, L, 1, look, lid);
-    if (gulp) c.translate(0, -gulp * 6.5);
-    mouth(c, L, Math.max(pose.open || 0, L.sac === false ? (pose.puff || 0) * 0.55 : 0));
+      sink = Math.min(12, L.eye.r * 0.85);
+    for (const d of [-1, 1]) {
+      const g = !gulp || (pose.side && pose.side !== d) ? 0 : gulp;
+      if (g) c.translate(0, g * sink);
+      eye(c, L, d, look, Math.max(L.eye.lid * (pose.awake ? 0.25 : 1), pose.blink || 0, g * 0.95));
+      if (g) c.translate(0, -g * sink);
+    }
+    mouth(c, L, open);
+    // the last of it, on its way in
+    if (pose.wings > 0 && L.mouth && open < 0.3) {
+      const w = pose.wings,
+        m = L.mouth;
+      for (const d of [0, 1]) {
+        c.beginPath();
+        c.ellipse(m.x * 0.5 + d * 7 + w * 5, m.y + m.dip * 0.75 + 5 + d * 2 - (1 - w) * 5, 4 + 9 * w, 3 + 2.6 * w, 0.85 - d * 0.5, 0, TAU);
+        c.fillStyle = '#e4f0f6';
+        c.fill();
+        c.lineWidth = 2;
+        c.strokeStyle = '#1d2630';
+        c.stroke();
+      }
+    }
     if (pose.hats && pose.hats.length) {
       let hy = L.hatY !== undefined ? L.hatY : Math.min(L.eye.y - L.eye.r + 3, (L.head || HEAD)[0][1]);
       const stack = pose.hats.includes('bowl') ? ['bowl', ...pose.hats.filter(h => h !== 'bowl')] : pose.hats; // the goldfish bowl always goes on first
