@@ -674,7 +674,7 @@
   }
   // For Space, and for sweeping without holding: where the nearest of them is.
   function nearest(x, y, far) {
-    let best = null;
+    let best = V.keyHeld || joined(V.whip) ? ofNine(x, y, 1e9) : null; // anybody would
     if (M && !M.done && TE.game.canLick())
       for (const m of M.all) {
         if (m.got || m.held || m.k < 0.6) continue;
@@ -956,6 +956,33 @@
     }
     return TE.game.bonus(X.PAST[P.once ? 1 : 0]);
   }
+  // The nearest of them that can be had.
+  function ofNine(x, y, far) {
+    let best = null;
+    for (const f of P ? P.list : []) {
+      const d = Math.hypot(f.x - x, f.y - y) - f.size * 0.45;
+      if (!f.dead && !f.held && d < far) [far, best] = [d, f];
+    }
+    return best;
+  }
+  // If it is the nine you are pointing at, it is the nine you get: nobody else sticks to the long tongue on the way there, or
+  // once it has one of them on it. And it does not come home while you go on finding them.
+  const joined = w => P && w && w.on.some(b => b.past);
+  function formed(x, y, r, w) {
+    const f = w.home < 0 && ofNine(x, y, r);
+    if (!f) {
+      const them = joined(w) || ofNine(V.ptr.x, V.ptr.y, V.keyHeld ? 1e9 : V.U * 0.16);
+      // an odd one, or the one with the bent wing, is another matter
+      return them && !V.flies.some(o => (o.special || o.bent) && !o.dead && Math.hypot(o.x - x, o.y - y) < o.size + r);
+    }
+    f.dead = true;
+    w.on.push({ id: f.look, x: f.x, y: f.y, size: f.size * f.grow, t: 0, seed: f.t, still: 2, past: f.past });
+    w.first = clamp(w.first, 0, 0.7);
+    w.stuckAt = 0.032;
+    TE.game.holdStreak();
+    A.sfx('bead', { i: w.on.length - 1, pan: (x / V.W) * 1.2 - 0.6 });
+    return true;
+  }
   // They have been given goggles, and scarves. You cannot have a display team without scarves.
   function ace(d) {
     const ink = '#1d2630',
@@ -1203,7 +1230,7 @@
     for (const f of V.flies) if (f.off && (f.x < -24 || f.x > V.W + 24)) f.dead = true;
   }
   V.join('step', step);
-  V.join('touch', (x, y, r, how, w) => (how === 'hold' ? held(x, y, r, w) : tapped(x, y, r)));
+  V.join('touch', (x, y, r, how, w) => (how === 'hold' ? held(x, y, r, w) || formed(x, y, r, w) : tapped(x, y, r)));
   V.join('worth', came);
   V.join('lure', nearest);
   // They come up on the far side of everybody, except through the hole in the ice, which is nearer.
