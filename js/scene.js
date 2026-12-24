@@ -67,6 +67,9 @@
     owed: {},
     only: false,
     rainK: 0,
+    air: { rain: 0, after: 0 }, // the weather, as the light sees it (weather.js)
+    crowd: 1,
+    lampK: 0,
     flash: 0,
     purpleUp: 0,
     bent: null,
@@ -122,7 +125,16 @@
       room = S.lane ? 40 : 0;
     q.x = q.hero ? q.u * S.W : q.u * (S.W - room);
     q.y = waterY(q.v);
-    q.size = q.hero ? S.U * 0.172 * L.scale * heroScale(q.id) : S.U * 0.2 * (0.4 + 0.5 * q.v) * L.scale * (PLUMP[q.id] || 0.92);
+    q.size = q.hero ? S.U * 0.172 * L.scale * heroScale(q.id) : S.U * 0.2 * (0.4 + 0.5 * q.v) * S.crowd * L.scale * (PLUMP[q.id] || 0.92);
+  }
+  // The more of them there are the smaller they sit, so there is always some water. You stay as you are.
+  const crowded = () => 1 - 0.12 * clamp((S.toads.length - 24) / 12, 0, 1);
+  function shuffleUp(dt) {
+    const to = crowded();
+    if (S.crowd === to) return;
+    const was = S.crowd;
+    S.crowd = to < was ? Math.max(to, was - dt * 0.2) : Math.min(to, was + dt * 0.2);
+    for (const q of S.toads) q.size *= S.crowd / was;
   }
   const heroScale = id => (id === 'you' ? 1 : (1.25 / LOOKS[id].scale) * clamp(0.75 + LOOKS[id].scale * 0.25, 0.85, 1.12)); // whatever you are, you are the main character
 
@@ -173,6 +185,7 @@
       if (have > want) S.toads = S.toads.filter(q => q.id !== id || q.i < want);
     }
     S.toads.sort((a, b) => a.v - b.v);
+    if (quiet) shuffleUp(9);
   }
   const plop = q => {
     q.sqv = 9;
@@ -324,6 +337,13 @@
         grow: 0,
         ...o
       };
+    // Some are further away and some are nearer, but they are all as easy to catch as each other: grip is the size your tongue thinks they are.
+    if (!odd && !o.size) {
+      const k = Math.random();
+      f.deep = k < 0.35 ? -1 : k < 0.8 ? 0 : 1;
+      if (f.deep) f.size = S.U * (f.deep < 0 ? rnd(0.044, 0.05) : rnd(0.066, 0.074)) * S.bigFlies;
+      f.grip = S.U * 0.058 * S.bigFlies;
+    }
     if (o.x === undefined && Math.random() < 0.5) {
       f.x = rnd(0.1, 0.9) * S.W;
       f.y = -16;
@@ -402,7 +422,7 @@
       f.wx = s.x + f.perch.dx * f.perch.q.size;
       f.wy = s.y + f.perch.dy * f.perch.q.size;
     }
-    const sp = S.U * 0.2 * (STYLE[f.type] || 1) * (f.flee || 1),
+    const sp = S.U * 0.2 * (STYLE[f.type] || 1) * (f.flee || 1) * (f.deep < 0 ? 0.8 : f.deep > 0 ? 1.12 : 1),
       dx = f.wx - f.x,
       dy = f.wy - f.y,
       d = Math.hypot(dx, dy) || 1;
@@ -784,6 +804,7 @@
   }
   function splash(x, y, size) {
     S.rings.push({ x, y, t: 0, r: size * 0.5 }, { x, y, t: -0.12, r: size * 0.42 });
+    S.stir(0.5, y);
     burst(x, y, 9, ['#e8fbf2', '#bfe9dc', '#8fd0c0'], 0.8, 1.1);
   }
   function ripple(x, y, r) {
@@ -801,7 +822,7 @@
     const a = [];
     for (const f of S.flies) {
       if (f.dead || f.held || (f.leaving && !f.bent)) continue;
-      const d = Math.hypot(f.x - x, f.y - y) - f.size * (f.special || f.bent ? 0.7 : 0.45);
+      const d = Math.hypot(f.x - x, f.y - y) - (f.grip || f.size) * (f.special || f.bent ? 0.7 : 0.45);
       if (d < r) a.push([d - (f.special || f.bent ? r * 0.5 : f.still ? r * 0.2 : 0), f]);
     }
     return a.sort((p, q) => p[0] - q[0]).map(p => p[1]);
@@ -829,7 +850,7 @@
     }
     if (sweeping) return false;
     // Somebody got there half a second before you. Nobody could have aimed at that, so there was another one behind it.
-    const ghost = g.canLick() && (S.ghosts || []).find(q => S.t - q.t < 0.5 && Math.hypot(q.f.x - x, q.f.y - y) < reach() + q.f.size * 0.45);
+    const ghost = g.canLick() && (S.ghosts || []).find(q => S.t - q.t < 0.5 && Math.hypot(q.f.x - x, q.f.y - y) < reach() + (q.f.grip || q.f.size) * 0.45);
     if (ghost) {
       S.ghosts = S.ghosts.filter(q => q !== ghost);
       const f = newFly('fly', { x: ghost.f.x, y: ghost.f.y, grow: 1, look: ghost.f.look });
@@ -1100,7 +1121,7 @@
       bd = 0;
     for (const f of S.flies) {
       if (f.dead || f.held || (f.leaving && !f.bent)) continue;
-      const d = Math.hypot(f.x - w.x, f.y - w.y) - f.size * (f.special || f.bent ? 0.7 : 0.45) - r;
+      const d = Math.hypot(f.x - w.x, f.y - w.y) - (f.grip || f.size) * (f.special || f.bent ? 0.7 : 0.45) - r;
       if (d < bd && !(f.special && S.t - w.hitAt < 0.24)) {
         bd = d;
         best = f;
@@ -1891,6 +1912,7 @@
         }
       }
     if (S.noFlies) for (const f of S.flies) if (f.leaving && (f.x < -40 || f.x > S.W + 40 || f.y < -40)) f.dead = true;
+    shuffleUp(dt);
     for (const q of S.toads) stepToad(q, dt);
     stepToad(S.hero, dt);
     for (const q of S.tongues) stepTongue(q, dt);
@@ -1937,13 +1959,13 @@
     S.says = S.says.filter(s => s.t < s.dur);
     for (const b of S.babies) b.t += dt;
     S.babies = S.babies.filter(b => b.t < 1.6);
+    S.lampK = clamp(S.lampK + (S.lamp ? dt : -dt) / 0.7, 0, 1);
     if (S.big > 0) S.big -= dt;
     if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 1.6);
     if (S.flash > 0) S.flash -= dt * 3;
     if (S.purpleUp > 0) S.purpleUp -= dt;
     S.rainK += ((D.raining ? 1 : 0) - S.rainK) * Math.min(1, dt * 1.6);
     S.mudK = (S.mudK || 0) + ((D.thunder ? 1 : 0) - (S.mudK || 0)) * Math.min(1, dt * 5);
-    if (S.rainK > 0.3 && Math.random() < dt * 14 * S.rainK) ripple(rnd(0, 1) * S.W, waterY(rnd(0, 1)), S.U * rnd(0.01, 0.03));
     // sweeping: hold (or hover, if that is switched on) and pass over them
     S.sweepIn = (S.sweepIn || 0) - dt;
     if (S.carry) {
@@ -2000,11 +2022,9 @@
     const h = S.hero;
     return [h.x + h.size * 0.68, h.y + h.size * 0.11, h.size * 0.36];
   };
-  function parcel(c, x, y, z) {
+  function parcel(c, z) {
     c.save();
-    c.translate(x, y);
     c.scale(z / 40, z / 40);
-    c.rotate(0.05 + Math.sin(S.t * 1.7) * 0.012);
     c.lineJoin = c.lineCap = 'round';
     c.lineWidth = 2.6;
     c.strokeStyle = '#24401c';
@@ -2085,16 +2105,19 @@
 
   /* ---------- drawing ---------- */
   // Lily pads do not move, so each is painted once and stamped. Forgotten when the pond or its size changes.
-  const pads = new Map();
+  const pads = new Map(),
+    things = new Map();
   let padKey = '';
+  function forget() {
+    const k = G().state.pond + S.U + S.dpr;
+    if (k === padKey) return;
+    padKey = k;
+    pads.clear();
+    things.clear();
+  }
   function padStamp(c, x, y, r, notch, z = 'near', side = 1) {
-    const pond = G().state.pond,
-      k0 = pond + S.U + S.dpr;
-    if (k0 !== padKey) {
-      padKey = k0;
-      pads.clear();
-    }
-    const R = Math.max(4, Math.round(r)),
+    forget();
+    const R = Math.max(4, Math.ceil(r / 4) * 4), // a few sizes, so that nobody needs a new one for being a little smaller
       key = R + ':' + notch.toFixed(2);
     let s = pads.get(key);
     if (!s) {
@@ -2103,18 +2126,44 @@
       s.height = Math.ceil(R * 1.9 * S.dpr);
       const k = s.getContext('2d');
       k.scale(S.dpr, S.dpr);
-      TE.backdrop.padFor(pond)(k, R * 1.35, R * 0.95, R, { notch });
+      TE.backdrop.padFor(G().state.pond)(k, R * 1.35, R * 0.95, R, { notch });
       pads.set(key, s);
     }
-    c.drawImage(TE.light.lit('pad' + key, s, z, side, (S.dpr * R) / 160), x - R * 1.35, y - R * 0.95, R * 2.7, R * 1.9);
+    c.drawImage(TE.light.lit('pad' + key, s, z, side, (S.dpr * R) / 160), x - r * 1.35, y - r * 0.95, r * 2.7, r * 1.9);
+  }
+  // Anything else that keeps its shape: painted once in a box of its own, given the light of the hour, and stamped.
+  // size: how large it is on the screen. box: left, top, width and height as shares of that. fn(c, size) paints it around (0, 0).
+  function thing(c, id, x, y, size, box, fn, o = {}) {
+    forget();
+    const [l, t, w, h] = box,
+      Z = Math.max(4, Math.ceil(size / 4) * 4),
+      key = id + '@' + Z;
+    let s = things.get(key);
+    if (!s) {
+      s = document.createElement('canvas');
+      s.width = Math.ceil(w * Z * S.dpr);
+      s.height = Math.ceil(h * Z * S.dpr);
+      const k = s.getContext('2d');
+      k.scale(S.dpr, S.dpr);
+      k.translate(-l * Z, -t * Z);
+      fn(k, Z);
+      things.set(key, s);
+    }
+    const art = TE.light.lit(key, s, o.z || 'near', o.side || 1, (S.dpr * Z) / 100, { tall: true });
+    if (!o.rot) return c.drawImage(art, x + l * size, y + t * size, w * size, h * size);
+    c.save();
+    c.translate(x, y);
+    c.rotate(o.rot);
+    c.drawImage(art, l * size, t * size, w * size, h * size);
+    c.restore();
   }
   // Which side of somebody the light comes from.
   const sideOf = q => (S.moon.gone ? (q.hero || q.x < S.hero.x ? 1 : -1) : q.x < S.moon.x * S.W || q.hero ? 1 : -1);
   // The far bank, with its cows and souvenirs, is refreshed a few times a second and not sixty.
-  const bank = { cv: null, at: -9, key: '' };
+  const bank = { cv: null, at: -9, key: '', top: 0, tall: 1 };
   function farBank(c, W, H, U) {
-    const top = Math.max(0, S.hz * H - U * 0.42),
-      tall = Math.min(H - top, U * 0.42 + (H - S.hz * H) * 0.5),
+    const top = (bank.top = Math.max(0, S.hz * H - U * 0.42)),
+      tall = (bank.tall = Math.min(H - top, U * 0.42 + (H - S.hz * H) * 0.5)),
       key = [W, H, S.dpr, G().state.pond].join();
     if (!bank.cv) bank.cv = document.createElement('canvas');
     if (key !== bank.key || S.t - bank.at > (S.calm || S.slow ? 0.25 : 0.11) || S.t < bank.at) {
@@ -2141,6 +2190,10 @@
       k.globalCompositeOperation = 'source-atop';
       k.fillStyle = alpha(tone, much);
       k.fillRect(0, 0, w, h);
+      if (L.shade > 0.01) {
+        k.fillStyle = alpha('#04222f', L.shade * 0.7);
+        k.fillRect(0, 0, w, h);
+      }
       k.globalCompositeOperation = 'source-over';
       const g = k.createLinearGradient(0, y - z * 0.15, 0, y + z * 0.05);
       g.addColorStop(0, alpha(m, 0));
@@ -2150,66 +2203,6 @@
       k.fillRect(0, y - z * 0.15, w, z * 0.2);
     }
     c.drawImage(bank.cv, 0, top, W, tall);
-  }
-  // Everybody again, upside down in the water: painted a few times a second at half size, and stamped in strips that slide.
-  const glass = { cv: null, at: -9 };
-  function mirror(c, W, H, U) {
-    if (S.only || TE.backdrop.STIFF[G().state.pond] === 1) return;
-    const hz = S.hz * H,
-      D = H - hz,
-      k0 = S.dpr * 0.5,
-      w = Math.ceil(W * k0),
-      h = Math.ceil(D * k0),
-      M = TE.light;
-    if (!glass.cv) glass.cv = document.createElement('canvas');
-    const cv = glass.cv,
-      fresh = cv.width !== w || cv.height !== h;
-    if (fresh || S.t - glass.at > (S.calm || S.slow ? 0.25 : 0.12) || S.t < glass.at) {
-      glass.at = S.t;
-      if (fresh) {
-        cv.width = w;
-        cv.height = h;
-      }
-      const k = cv.getContext('2d');
-      k.setTransform(1, 0, 0, 1, 0, 0);
-      k.clearRect(0, 0, w, h);
-      const top = Math.max(0, hz - U * 0.42),
-        tall = Math.min(H - top, U * 0.42 + D * 0.5);
-      k.setTransform(k0, 0, 0, -k0 * 0.8, 0, 0);
-      k.save();
-      k.beginPath();
-      k.rect(0, -D, W, D);
-      k.clip();
-      if (bank.cv) k.drawImage(bank.cv, 0, top - hz, W, tall);
-      k.restore();
-      for (const q of [...S.toads, S.hero].sort((a, b) => a.v - b.v)) {
-        if (q.gone || q.away || (NO_PAD[q.id] && !q.hero) || q.up || q.on || q.home || (q.hero && S.noHero)) continue;
-        const z = M.zone(q),
-          full = LOOKS[q.id].custom ? 0 : q.full,
-          B = TE.toads.bodySprite(q.id, q.size * S.dpr, full),
-          f = q.size / 100,
-          L = LOOKS[q.id];
-        k.setTransform(k0 * f, 0, 0, -k0 * f * 0.8, q.x * k0, (q.y - hz + q.hop - q.dropY) * k0);
-        k.drawImage(M.lit(q.id + full, B, z, sideOf(q), B.width / 220, { eye: L.custom ? null : L.eye }), -110, -125, 220, 170);
-        if (L.custom) continue;
-        for (const d of [-1, 1]) {
-          k.beginPath();
-          k.ellipse(d * L.eye.x, L.eye.y, L.eye.r * 0.8, L.eye.r * 0.8 * (1 - Math.max(L.eye.lid, q.blink)), 0, 0, TAU);
-          k.fillStyle = mix(M.look(q.id, z).eye.iris, M.water[1], 0.35);
-          k.fill();
-        }
-      }
-    }
-    const N = 20,
-      A = S.calm ? 0.3 : 1;
-    c.globalAlpha = 0.44 + 0.1 * M.night;
-    for (let i = 0; i < N; i++) {
-      const a = D * Math.pow(i / N, 1.3),
-        z = D * Math.pow((i + 1) / N, 1.3) - a,
-        m = (0.8 + (i / N) * 5) * A;
-      c.drawImage(cv, 0, a * k0, w, Math.max(1, z * k0), Math.sin(S.t * 1.6 + i * 1.3) * m, hz + a, W, z + 0.6);
-    }
-    c.globalAlpha = 1;
   }
   function put(c, q, sink = 0) {
     if (q.gone) return;
@@ -2385,22 +2378,6 @@
       drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0 }, S.dpr);
     }
   }
-  function rain(c, W, H, U) {
-    if (S.rainK < 0.03) return;
-    c.lineWidth = Math.max(1, U * 0.0026);
-    c.strokeStyle = `rgba(222,244,248,${0.42 * S.rainK})`;
-    c.beginPath();
-    const n = S.calm ? 26 : 80;
-    for (let i = 0; i < n; i++) {
-      const p = (i * 0.6180339 + S.t * (1.5 + (i % 5) * 0.12)) % 1,
-        x = ((i * 0.381966) % 1) * W * 1.15 - p * U * 0.1,
-        y = p * H * 1.05 - 10;
-      c.moveTo(x, y);
-      c.lineTo(x - U * 0.009, y + U * 0.05);
-    }
-    c.stroke();
-  }
-
   function draw() {
     const c = S.c,
       W = S.W,
@@ -2408,33 +2385,49 @@
       U = S.U,
       g = G(),
       B = S.bg,
+      R = TE.weather,
       st = g.state;
     if (!W) return;
     c.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
-    const time = g.derived.night && !g.isNight() ? 0.76 : st.time,
-      env = (S.env = { pond: st.pond, time, horizon: S.hz, moon: S.moon, rain: S.rainK, t: S.t, dpr: S.dpr });
+    // S.held: the hour, if somebody is holding it still. In the ending it is always the middle of the night.
+    const time = S.held ? S.held : g.derived.night && !g.isNight() ? 0.76 : st.time,
+      h = S.hero,
+      // When the Moon is inside you, you are the lamp. In the ending that starts when you have swallowed it.
+      lamp = (S.lamp = S.moon.gone && !S.egg && !S.noHero && (S.held || !(TE.finale && TE.finale.on)) ? { x: h.x, y: h.y + h.size * 0.2, k: S.lampK } : null),
+      env = (S.env = {
+        pond: st.pond,
+        time,
+        horizon: S.hz,
+        moon: S.moon,
+        rain: S.air.rain,
+        t: S.t,
+        dpr: S.dpr,
+        calm: S.calm,
+        lamp,
+        stir: S.stirred,
+        water: S.water
+      });
     c.save();
     if (S.shake > 0) c.translate(Math.sin(S.t * 71) * S.shake * U * 0.008, Math.cos(S.t * 63) * S.shake * U * 0.008);
     const hidden = S.covered && S.covered(); // the ending paints over all of this, so do not paint it
     if (!hidden) {
+      TE.light.set(B.light(), !!lamp, S.air.rain, S.air.after);
       B.back(c, W, H, env);
+      R.behind(c, W, H, U);
       if (S.moon.act !== 'off') B.moon(c, W, H, env);
       moonFace(c, W, H, U);
       if (S.overSky) S.overSky(c, W, H, U);
       B.sky(c, W, H, env);
+      R.over(c, W, H, U);
       B.glints(c, W, H, env);
       B.extra(c, W, H, env);
-      if (S.rainK > 0.02) {
-        c.fillStyle = `rgba(28,66,72,${0.26 * S.rainK})`;
-        c.fillRect(0, 0, W, H);
-      }
-      TE.light.set(B.light(), !!S.moon.gone && !S.egg && !(TE.finale && TE.finale.on));
+      R.veil(c, W, H, U);
       paint('sky', c);
       if (!S.only) farBank(c, W, H, U);
       if (TE.sky && !S.only) TE.sky.draw(c, W, H, U);
       if (TE.guests) TE.guests.back(c, W, H, U);
-      B.shade(c, W, H, env);
-      mirror(c, W, H, U);
+      R.far(c, W, H, U);
+      if (lamp) TE.light.pool(c, h, U, lamp.k);
       c.lineWidth = Math.max(1, U * 0.003);
       for (const r of S.rings)
         if (r.t > 0) {
@@ -2473,8 +2466,12 @@
           c.fillStyle = 'rgba(3,40,42,.35)';
           c.fill();
         } else if (!q.away) pad(c, q.x, q.y - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) });
-        if (q.hero && st.pond === 'garden') TE.backdrop.lotus(c, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3);
+        if (q.hero && st.pond === 'garden') {
+          const open = Math.round(10 * (1 - 0.62 * B.light().night)) / 10; // it shuts at night
+          thing(c, 'lotus' + open, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), { z: 'hero' });
+        }
         put(c, q);
+        if (q.hero && lamp) TE.light.belly(c, q, where(q), lamp.k);
         if (!q.hero && (q.id === 'wood' || allIce)) ice(c, q);
         if (st.cheer.left > 0 && st.cheer.id === q.id && !q.hero && Math.sin(S.t * 14 + q.seed) > 0.5) hop(q, 0.5);
       }
@@ -2491,7 +2488,7 @@
         for (const q of stacked.sort((a, b) => deep(a) - deep(b))) put(c, q);
         if (S.carry) put(c, S.carry);
       }
-      if (S.parcel && !S.egg && !S.only) parcel(c, ...parcelAt());
+      if (S.parcel && !S.egg && !S.only) thing(c, 'parcel', ...parcelAt(), [-0.65, -1.15, 1.5, 1.45], parcel, { z: 'hero', rot: 0.05 + Math.sin(S.t * 1.7) * 0.012 });
       for (const b of S.babies) {
         const k = b.t / 1.6;
         drawToad(
@@ -2501,26 +2498,17 @@
           b.y - Math.abs(Math.sin(k * Math.PI * 2)) * S.U * 0.07 * (1 - k),
           b.s * (k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 1),
           {},
-          S.dpr
+          S.dpr,
+          'near',
+          sideOf(b)
         );
-      }
-      if (S.moon.gone && !S.egg && !(TE.finale && TE.finale.on)) {
-        const h = S.hero,
-          x = h.x,
-          y = h.y - h.size * 0.28,
-          r = U * 0.5,
-          q = c.createRadialGradient(x, y, r * 0.06, x, y, r);
-        q.addColorStop(0, 'rgba(255,236,180,.5)');
-        q.addColorStop(0.35, 'rgba(255,232,170,.16)');
-        q.addColorStop(1, 'rgba(255,232,170,0)');
-        c.fillStyle = q;
-        c.fillRect(x - r, y - r, r * 2, r * 2);
       }
       if (S.overWater) S.overWater(c, W, H, U);
       susan(c, W, H, U);
       paint('middle', c);
-      for (const q of S.gliders) drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr);
-      for (const f of S.flies)
+      for (const q of S.gliders) drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
+      const mist = B.light().sky[1];
+      for (const f of S.flies.length > 1 ? [...S.flies].sort((a, b) => (a.deep || 0) - (b.deep || 0)) : S.flies)
         if (!f.special) {
           if (f.still) {
             c.beginPath();
@@ -2533,7 +2521,7 @@
             c.setLineDash([]);
           }
           if (f.bent) TE.scene.drawBent(c, f.x, f.y, f.size * f.grow, f.t, f.rot);
-          else drawFly(c, f.look || f.type, f.x, f.y, f.size * f.grow, f.t, f.rot, f.still ? 0.06 : undefined);
+          else drawFly(c, f.look || f.type, f.x, f.y, f.size * f.grow, f.t, f.rot, f.still ? 0.06 : undefined, f.deep < 0 ? mist : '');
         }
       paint('flies', c);
       for (const w of S.waves)
@@ -2609,11 +2597,7 @@
         c.restore();
       }
       c.globalAlpha = 1;
-      rain(c, W, H, U);
-      if (S.flash > 0 && !S.calm) {
-        c.fillStyle = `rgba(240,250,255,${Math.min(0.55, S.flash * 0.5)})`;
-        c.fillRect(0, 0, W, H);
-      }
+      R.near(c, W, H, U);
       if (TE.guests) TE.guests.front(c, W, H, U);
       paint('front', c);
       B.front(c, W, H, env);
@@ -2871,6 +2855,9 @@
     openWeb,
     letGo,
     where,
+    place,
+    bank,
+    NO_PAD,
     SEATS
   });
 })(typeof window !== 'undefined' ? window : globalThis);

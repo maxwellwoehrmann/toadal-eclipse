@@ -48,6 +48,7 @@
     now = {},
     frame = 0,
     left = 99, // how many pictures may still be repainted in this frame
+    hurry = false, // all of them, in the next one
     lamp = null,
     zones = null;
   const M = { night: 0, gone: false, rain: 0, after: 0, bank: null };
@@ -55,12 +56,13 @@
   // Once a frame, with the light from the backdrop. gone: the Moon is inside you, and you are the lamp.
   // rain: 0 to 1, and after: 1 when it has just stopped, when everything is wet and the Sun comes in underneath.
   function set(L, gone, rain = 0, after = 0) {
-    left = 3;
+    left = hurry ? 999 : 3;
+    hurry = false;
     frame++;
     rain = Math.round(rain * 4) / 4;
     after = Math.round(after * 4) / 4;
     if (lamp === L && M.gone === gone && M.rain === rain && M.after === after) return;
-    if (!lamp || M.gone !== gone) left = 199;
+    if (!lamp || M.gone !== gone) left = 999;
     lamp = L;
     M.gone = gone;
     M.rain = rain;
@@ -205,6 +207,75 @@
     }
     return s.cv;
   }
-  Object.assign(M, { set, zone, look, lit, col, stamp: () => now });
+
+  /* ---------- when you are the lamp ---------- */
+  // One warm light, painted once and stamped at whatever size it is wanted.
+  let warm = null;
+  function glow() {
+    if (warm) return warm;
+    const c = (warm = make(256, 256)).getContext('2d'),
+      g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
+    g.addColorStop(0, 'rgba(255,226,150,.85)');
+    g.addColorStop(0.35, 'rgba(255,214,130,.38)');
+    g.addColorStop(1, 'rgba(255,205,120,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 256, 256);
+    return warm;
+  }
+  // Where the stomach is, in the toad's own units: how far up, and how large a Moon there is room for.
+  const BELLY = { you: [26, 23] },
+    moons = new Map();
+  // The Moon with your skin in front of it: your hands and the folds of your stomach show through.
+  function inside(id, full, body) {
+    const key = id + full + '@' + body.width;
+    let s = moons.get(key);
+    if (s) return s;
+    if (moons.size > 12) moons.clear();
+    const [up, r] = BELLY[id] || BELLY.you,
+      u = body.width / 220,
+      R = r * u * 1.1,
+      c = (s = make(R * 2, R * 2)).getContext('2d'),
+      moon = TE.backdrop.moonSprite(),
+      k = r * u * 1.064;
+    c.drawImage(moon, R - k, R - k, k * 2, k * 2);
+    c.globalCompositeOperation = 'multiply';
+    c.globalAlpha = 0.5;
+    c.drawImage(body, R - 110 * u, R - (125 - up) * u);
+    c.globalAlpha = 1;
+    const g = c.createRadialGradient(R, R, r * u * 0.8, R, R, r * u);
+    g.addColorStop(0, '#000');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalCompositeOperation = 'destination-in';
+    c.fillStyle = g;
+    c.fillRect(0, 0, s.width, s.height);
+    moons.set(key, s);
+    return s;
+  }
+  // at: where your feet are. k: how brightly.
+  function belly(c, q, at, k = 1) {
+    if (k <= 0) return;
+    const V = TE.scene,
+      custom = TE.toads.LOOKS[q.id].custom,
+      [up, r] = BELLY[q.id] || BELLY.you,
+      f = q.size / 100,
+      hit = clamp((V.t - (V.pressed || -9)) / 0.26, 0, 1),
+      z = (r + Math.sin(V.t * 1.1) * 0.5) * f * (1 + 0.06 * Math.sin(hit * Math.PI)),
+      y = at.y - up * f * (1 - (q.sq || 0) * 0.2),
+      art = inside(q.id, custom ? 0 : q.full || 0, TE.toads.bodySprite(q.id, q.size * V.dpr, custom ? 0 : q.full || 0));
+    c.globalAlpha = k;
+    c.drawImage(glow(), at.x - z * 3.4, y - z * 3, z * 6.8, z * 6);
+    c.globalAlpha = 0.92 * k;
+    c.drawImage(art, at.x - z * 1.1, y - z * 1.1, z * 2.2, z * 2.2);
+    c.globalAlpha = k;
+    c.drawImage(glow(), at.x - z * 1.7, y - z * 1.7, z * 3.4, z * 3.4);
+    c.globalAlpha = 1;
+  }
+  // And what of it falls on the water.
+  function pool(c, q, U, k = 1) {
+    c.globalAlpha = k;
+    c.drawImage(glow(), q.x - U * 0.62, q.y - q.size * 0.1 - U * 0.34, U * 1.24, U * 0.68);
+    c.globalAlpha = 1;
+  }
+  Object.assign(M, { set, zone, look, lit, col, glow, belly, pool, BELLY, stamp: () => now, all: () => (hurry = true) });
   TE.light = M;
 })(typeof window !== 'undefined' ? window : globalThis);

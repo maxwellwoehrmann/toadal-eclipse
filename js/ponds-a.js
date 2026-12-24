@@ -1694,6 +1694,9 @@
   }
 
   ART.desert = {
+    pool(c, w, h, hz, u) {
+      smooth(c, shore(w, h, hz, u, -0.006));
+    },
     light: {
       dawn: {
         sky: ['#9a8cc4', '#f2b1ae', '#ffe6b8'],

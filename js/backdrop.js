@@ -12,7 +12,8 @@
   /* ---------- light through the day: 0 dawn, .25 noon, .5 dusk, .75 midnight ---------- */
   // ART[pond] = { light: four moods, far(c,w,hz,u,L): everything beyond the water, and optionally
   //   water(c,w,h,hz,u,L): what is below the horizon, front(c,w,h,u,L,t): the dark frame nearest us,
-  //   pad(c,x,y,r,o): what a toad sits on, extra(c,w,h,hz,u,L,t): something small that moves, behind the toads }
+  //   pad(c,x,y,r,o): what a toad sits on, extra(c,w,h,hz,u,L,t): something small that moves, behind the toads,
+  //   pool(c,w,h,hz,u): the outline of the water, where it does not go all the way to the edges }
   const ART = {
     garden: {
       light: {
@@ -59,8 +60,7 @@
       }
     }
   };
-  const ORDER = ['dawn', 'noon', 'dusk', 'night'],
-    STIFF = { frozen: 1, desert: 1 }; // where the water does not move
+  const ORDER = ['dawn', 'noon', 'dusk', 'night'];
   function lightAt(pond, time) {
     const set = (ART[pond] || ART.garden).light,
       p = (((time % 1) + 1) % 1) * 4,
@@ -81,6 +81,7 @@
       glow: m(A.glow, B.glow),
       shade: lerp(A.shade, B.shade, k),
       dawn: i === 0 ? 1 - k : i === 3 ? k : 0,
+      noon: i === 1 ? 1 - k : i === 0 ? k : 0,
       night: i === 3 ? 1 - k : i === 2 ? k : 0,
       dusk: i === 2 ? 1 - k : i === 1 ? k : 0
     };
@@ -371,19 +372,23 @@
       c.fillRect(0, 0, w, hz + 2);
       const mx = s.moon.x * w,
         my = s.moon.y * h;
-      g = c.createRadialGradient(mx, my, 0, mx, my, u * 0.62);
-      g.addColorStop(0, alpha(L.glow, 0.55));
-      g.addColorStop(0.3, alpha(L.glow, 0.2));
-      g.addColorStop(1, alpha(L.glow, 0));
-      c.fillStyle = g;
-      c.fillRect(0, 0, w, hz + 2);
+      if (!s.moon.gone) {
+        g = c.createRadialGradient(mx, my, 0, mx, my, u * 0.62);
+        g.addColorStop(0, alpha(L.glow, 0.55));
+        g.addColorStop(0.3, alpha(L.glow, 0.2));
+        g.addColorStop(1, alpha(L.glow, 0));
+        c.fillStyle = g;
+        c.fillRect(0, 0, w, hz + 2);
+      }
       const A = ART[s.pond] || ART.garden,
         far = A.far || ART.garden.far;
       far(c, w, hz, u, L);
-      if (A.water) {
-        A.water(c, w, h, hz, u, L);
-        return;
-      }
+      if (A.water) A.water(c, w, h, hz, u, L);
+      else lake(c, w, h, hz, u, far);
+      if (s.water) shade(c, w, h, s); // in the pond it is part of the picture, and only the water gets it
+    }
+    function lake(c, w, h, hz, u, far) {
+      let g;
       // water, with the far bank lying in it upside down
       g = c.createLinearGradient(0, hz, 0, h);
       g.addColorStop(0, L.water[0]);
@@ -427,9 +432,11 @@
       }
     }
 
-    // s: { pond, time, horizon, moon:{x,y,r,gone,pull}, rain, t, dpr }
+    // s: { pond, time, horizon, moon:{x,y,r,gone,pull}, rain, t, dpr, stir, water }
+    // water: somebody else paints everything below the horizon (water.js), because it moves. It is given this picture to do it with.
+    let made = 0;
     function back(c, w, h, s) {
-      const k = [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y].join();
+      const k = [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y, !!s.moon.gone, !!s.water].join();
       if (k !== key || Math.abs(s.t - stamp) > 1) {
         const n = lightAt(s.pond, s.time),
           sig = JSON.stringify(n);
@@ -437,33 +444,42 @@
         if (k !== key || sig !== lit) {
           L = n;
           lit = sig;
+          made++;
           paintStill(w, h, s.dpr, s);
           key = k;
         }
       } // only when the light has really changed
-      c.drawImage(still, 0, 0, w, h);
-      const hz = s.horizon * h,
-        u = Math.min(w, h * 1.15);
-      // Water is the same picture again, in strips that slide a little, more the nearer they are.
-      if (!STIFF[s.pond]) {
-        const D = h - hz,
-          N = 24,
-          A = s.calm ? 0.3 : 1;
-        for (let i = 0; i < N; i++) {
-          const a = hz + 3 + D * Math.pow(i / N, 1.5),
-            z = hz + 3 + D * Math.pow((i + 1) / N, 1.5) - a,
-            m = (0.6 + (i / N) * 4.4) * A;
-          c.drawImage(still, 0, a * s.dpr, w * s.dpr, z * s.dpr + 1, Math.sin(s.t * 1.1 + i * 1.7) * m - m, a, w + m * 2, z + 1);
-        }
-      }
-      if (L.night > 0.02)
+      const hz = s.horizon * h;
+      if (s.water) {
+        const cut = Math.min(still.height - 4, Math.round((hz + 3) * s.dpr));
+        c.drawImage(still, 0, 0, still.width, cut, 0, 0, still.width / s.dpr, cut / s.dpr);
+        s.water(c, w, h, still, cut, L, made);
+      } else c.drawImage(still, 0, 0, w, h);
+      // when there is no Moon there are a great many of them
+      const gone = s.moon.gone ? 1.5 : 1,
+        dark = Math.min(1, (L.night + (s.moon.gone ? L.dusk * 0.4 : 0)) * gone);
+      if (dark > 0.02) {
+        c.fillStyle = '#fffbe6';
         for (const q of stars) {
-          const y = q[1] * hz * 0.8;
-          c.globalAlpha = L.night * (0.55 + 0.45 * Math.sin(s.t * 1.7 + q[3])) * (1 - q[1] * 0.7);
-          c.fillStyle = '#fffbe6';
-          c.fillRect(q[0] * w, y, q[2], q[2]);
+          const y = q[1] * hz * 0.8,
+            z = q[2] * (s.moon.gone ? 1.3 : 1);
+          c.globalAlpha = dark * (0.55 + 0.45 * Math.sin(s.t * 1.7 + q[3])) * (1 - q[1] * 0.7);
+          c.fillRect(q[0] * w, y, z, z);
         }
-      c.globalAlpha = 1;
+        c.globalAlpha = 1;
+      }
+    }
+    // Only what stands on the far side, with nothing behind it, for when there is lightning.
+    function shapes(w, h, s, k = 0.5) {
+      const cv = document.createElement('canvas'),
+        hz = s.horizon * h,
+        far = (ART[s.pond] || ART.garden).far || ART.garden.far;
+      cv.width = Math.ceil(w * k);
+      cv.height = Math.ceil((hz + 3) * k);
+      const c = cv.getContext('2d');
+      c.scale(k, k);
+      far(c, w, hz, Math.min(w, h * 1.15), L);
+      return cv;
     }
     function moon(c, w, h, s) {
       if (s.moon.gone) return;
@@ -485,12 +501,19 @@
     }
     function sky(c, w, h, s) {
       const hz = s.horizon * h,
-        u = Math.min(w, h * 1.15);
+        u = Math.min(w, h * 1.15),
+        col = mix(mix(L.sky[1], L.glow, 0.62), mix(L.sky[0], '#6d858c', 0.7), 0.8 * (s.rain || 0));
       clouds.forEach((q, i) => {
         const cw = q[2] * u,
           x = ((q[0] * w + s.t * (1.6 + i * 0.7)) % (w + cw * 3)) - cw * 1.5,
-          y = q[1] * hz,
-          col = mix(L.sky[1], L.glow, 0.62);
+          y = q[1] * hz;
+        // one of them has a shadow, at noon, and it crosses the water when the cloud does
+        if (i === 1 && L.noon > 0.05) {
+          c.beginPath();
+          c.ellipse(x, hz + (h - hz) * 0.3, u * 0.18, u * 0.0225, 0, 0, TAU);
+          c.fillStyle = `rgba(9,58,70,${0.12 * L.noon})`;
+          c.fill();
+        }
         c.beginPath();
         smooth(c, [
           [x - cw, y],
@@ -506,19 +529,41 @@
         c.fill();
       });
     }
+    // The Moon's road: it starts under the Moon and comes all the way to you. When the Moon is inside you it starts at your pad.
     function glints(c, w, h, s) {
       const hz = s.horizon * h,
-        u = Math.min(w, h * 1.15);
-      if (!s.moon.gone)
-        for (let i = 0; i < 15; i++) {
-          const k = i / 15,
-            y = hz + 4 + k * k * (h - hz) * 0.9,
-            wd = s.moon.r * u * (0.5 + k * 0.9) * (0.6 + 0.4 * Math.sin(s.t * 1.6 + i * 1.9));
-          c.beginPath();
-          c.ellipse(s.moon.x * w + Math.sin(s.t * 0.9 + i * 2.2) * (2 + k * 7), y, Math.max(1, wd), 0.8 + k * 2, 0, 0, TAU);
-          c.fillStyle = alpha(L.glow, (0.5 - k * 0.36) * lerp(0.55, 1, L.night) * (s.moon.lit || 1));
-          c.fill();
+        u = Math.min(w, h * 1.15),
+        own = s.lamp, // { x, y, k }: you, if it is you
+        n = own ? 15 : 34,
+        x0 = own ? own.x : s.moon.x * w,
+        y0 = own ? own.y : hz + 4,
+        D = (h - y0) * (own ? 1 : 0.96),
+        r = s.moon.r * u * (own ? 1.25 : 1),
+        jig = (1 + 3 * (s.stir || 0)) * (s.calm ? 0.4 : 1),
+        A = ART[s.pond];
+      if ((s.moon.gone && !own) || D < 4) return;
+      c.save();
+      if (A && A.pool) {
+        // only where there is water
+        c.beginPath();
+        A.pool(c, w, h, hz, u);
+        c.clip();
+      }
+      const a = own ? 0.62 * own.k : (0.2 + 0.35 * L.night) * (s.moon.lit || 1) * (1 - 0.7 * (s.rain || 0));
+      for (const odd of [0, 1]) {
+        c.beginPath();
+        for (let i = odd; i < n; i += 2) {
+          const k = i / n,
+            y = y0 + D * Math.pow(k, 1.7),
+            wd = Math.max(1, r * (0.35 + 1.1 * k) * (0.35 + 0.65 * Math.abs(Math.sin(s.t * 1.9 * (s.calm ? 0.4 : 1) + i * 2.4)))),
+            x = x0 + Math.sin(s.t * 0.9 + i * 2.2) * (1.5 + k * 7) * jig;
+          c.moveTo(x + wd, y);
+          c.ellipse(x, y, wd, 0.4 + k * 1.3, 0, 0, TAU);
         }
+        c.fillStyle = alpha(own ? '#ffe7a6' : L.glow, odd ? a * 0.5 : a);
+        c.fill();
+      }
+      c.restore();
     }
     // Plants at the very front, cropped by the edges, dark so the pond glows behind them.
     function front(c, w, h, s) {
@@ -555,13 +600,12 @@
       const A = ART[s.pond];
       if (A && A.extra) A.extra(c, w, h, s.horizon * h, Math.min(w, h * 1.15), L, s.t);
     }
-    return { back, moon, sky, glints, front, shade, extra, light: () => L };
+    return { back, moon, sky, glints, front, shade, extra, shapes, light: () => L };
   }
 
   TE.backdrop = {
     create,
     ART,
-    STIFF,
     pad,
     padFor: id => (ART[id] && ART[id].pad) || ((c, x, y, r, o) => pad(c, x, y, r, null, o)),
     lotus,

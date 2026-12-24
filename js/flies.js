@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
-  const { smooth, oval, line, alpha, TAU } = TE.draw;
+  const { smooth, oval, line, alpha, hexToRgb, TAU } = TE.draw;
   const INK = '#1d2630';
 
   function wing(c, d, flap, w, h, col, y) {
@@ -819,28 +819,37 @@
   const CROWD = new Set(['fly', 'fly1', 'fly2', 'fly3', 'fly4', 'fly5', 'fly6', 'fly7', 'fly8', 'space']),
     stamps = new Map(),
     BEATS = 6;
-  function stamp(id, px, k) {
+  // mist: the colour of the sky, for the ones that are further away. It is rounded off, so that evening does not need a new fly every second.
+  const soft = h => '#' + hexToRgb(h).map(v => Math.min(255, Math.round(v / 24) * 24).toString(16).padStart(2, '0')).join('');
+  function stamp(id, px, k, mist) {
     const step = Math.max(16, Math.ceil(px / 8) * 8),
-      key = id + '@' + step + '.' + k;
+      far = mist ? soft(mist) : '',
+      key = id + '@' + step + '.' + k + far;
     let s = stamps.get(key);
     if (!s) {
-      if (stamps.size > 220) stamps.clear();
+      if (stamps.size > 320) for (const q of [...stamps.keys()].slice(0, 120)) stamps.delete(q);
       s = document.createElement('canvas');
       s.width = s.height = Math.ceil(step * 1.6);
       const c = s.getContext('2d');
       c.translate(s.width / 2, s.height / 2);
       c.scale(step / 40, step / 40);
       FLIES[id](c, k / (BEATS - 1), 0);
+      if (far) {
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.globalCompositeOperation = 'source-atop';
+        c.fillStyle = alpha(far, 0.22);
+        c.fillRect(0, 0, s.width, s.height);
+      }
       stamps.set(key, s);
     }
     return s;
   }
 
-  function drawFly(c, id, x, y, size, t = 0, rot = 0, flap) {
+  function drawFly(c, id, x, y, size, t = 0, rot = 0, flap, mist) {
     const f = flap === undefined ? (Math.sin(t * 55) + 1) / 2 : flap;
     if (size < 1) return;
     if (TE.flies.dpr && CROWD.has(id)) {
-      const s = stamp(id, size * TE.flies.dpr, Math.round(clampF(f) * (BEATS - 1))),
+      const s = stamp(id, size * TE.flies.dpr, Math.round(clampF(f) * (BEATS - 1)), mist),
         z = size * 0.8;
       if (rot) {
         c.save();
