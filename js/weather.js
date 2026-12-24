@@ -50,7 +50,8 @@
     S.glow = soft((AFTER - S.after) / 1.5) * soft(S.after / 4);
     V.air.rain = S.r;
     V.air.after = S.after > 0 ? S.glow : 0;
-    if (S.after > 0 && AFTER - S.after > 1.6 && !S.snow && TE.main.once('rainbow')) TE.main.voice('A rainbow. Everybody has decided that it is not food.', { p: 3 });
+    if (S.after > 0 && AFTER - S.after > 1.6 && !S.snow && TE.main.once('rainbow'))
+      TE.main.voice('A rainbow. Everybody has decided that it is not food.', { p: 3 });
     // lightning: V.flash is how bright, and whoever wants some sets it
     if (V.flash > S.was && V.flash > 0.3 && !V.calm) strike(V.flash);
     S.was = Math.max(0, V.flash);
@@ -60,7 +61,7 @@
     if (S.r > 0.12 && !S.snow) {
       let n = 80 * S.r * dt * (V.calm ? 0.4 : S.pipe ? 0.3 : 1);
       while (Math.random() < n-- && S.drops.length < MOST) land();
-    }
+    } else if (S.after > AFTER - 6 && !S.snow && Math.random() < dt * 8) land(); // the trees have not finished
   }
   // Seven in ten land on the water. The others land on somebody.
   function land() {
@@ -167,9 +168,10 @@
       for (let i = 0; i < 2; i++)
         for (let j = -2; j <= 2; j++) {
           const a = j * 0.52,
-            d = z * (i ? 0.42 : 0.24);
+            d = z * (i ? 0.42 : 0.24),
+            s = z * (i ? 0.045 : 0.06);
           c.beginPath();
-          c.ellipse(z * (0.6 + i * 1.2) + Math.sin(a) * d * 1.15, z * 1.75 - Math.cos(a) * d, z * (i ? 0.045 : 0.06), z * (i ? 0.075 : 0.1), a, 0, TAU);
+          c.ellipse(z * (0.6 + i * 1.2) + Math.sin(a) * d * 1.15, z * 1.75 - Math.cos(a) * d, s, s * 1.7, a, 0, TAU);
           c.fill();
         }
       return cv;
@@ -331,7 +333,8 @@
       const x = whole(((V.t * (i ? 9 : 5)) % P) - P),
         y = whole(-h * (1 - soft(S.r)) * (1.05 + i * 0.4) - (i ? h * 0.16 : 0));
       // two pixels short, or the bottom of one cloud has the top of the other in it
-      for (const d of [0, P]) if (x + d < W && x + d + P > 0) c.drawImage(cv, 0, (i * cv.height) / 2, cv.width, cv.height / 2 - 2, x + d, y, P, h - 2 / V.dpr);
+      for (const d of [0, P])
+        if (x + d < W && x + d + P > 0) c.drawImage(cv, 0, (i * cv.height) / 2, cv.width, cv.height / 2 - 2, x + d, y, P, h - 2 / V.dpr);
     }
     if (S.pipe) fall(c, W, H, sheet('far', 26, 14, 1.1, 'rgba(222,244,248,.4)'), V.calm ? 0.7 : 1, S.r, V.hz * H);
   }
