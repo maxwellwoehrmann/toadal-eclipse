@@ -7,6 +7,7 @@
     A = TE.audio,
     V = TE.scene,
     X = TE.data;
+  if (TE.band) return; // one band is enough
   let g = null,
     S,
     D,

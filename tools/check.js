@@ -296,12 +296,13 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
   for (const id in A.PARTS) for (const q of A.PARTS[id].pat) ok(/^[xo.]{16}$/.test(q), id + ' sings sixteen sixteenths: ' + q);
   ok(A.FORM.length === 16 && A.FORM.filter(q => !q).length === 1, 'once in sixteen bars nobody says anything');
   for (const q of X.SPECIALS) ok(A.ODD[q.id] && A.ODD[q.id].ask && A.ODD[q.id].got, q.id + ' has a question and an answer');
+  const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').match(/src="js\/[^"]+"/g);
+  for (const q of new Set(page)) ok(page.indexOf(q) === page.lastIndexOf(q), 'nobody is on the page twice: ' + q);
   ok(A.WORDS.map(w => w.say).join('') === 'BREKEKEKEXKOAXKOAX', 'the croak says what it says');
   for (const id in A.CEILING) ok(id === 'other' || A.SFX[id], 'a ceiling for something that makes a sound: ' + id);
   // every sound that anybody asks for by name is there
   const all = fs.readdirSync(path.join(__dirname, '..', 'js')).map(f => fs.readFileSync(J(f), 'utf8')).join('\n');
-  for (const [, name] of all.matchAll(/(?:audio|A)\.sfx\('([a-z]+)'/g))
-    ok(A.SFX[name] || new RegExp(`\\b${name}(\\(|: \\(?| = \\(?)d\\b`).test(all), 'there is a sound called ' + name);
+  for (const m of all.matchAll(/(?:audio|A)\.sfx\('([a-z]+)'/g)) ok(A.SFX[m[1]] || all.includes(m[1] + '(d, t') || all.includes(m[1] + ': (d, t') || all.includes('SFX.' + m[1] + ' ='), 'there is a sound called ' + m[1]);
 }
 // 6. Things that were once wrong, and are not to be wrong again.
 {
