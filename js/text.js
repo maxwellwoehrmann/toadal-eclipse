@@ -308,6 +308,15 @@
     ['s1', 'In the zone', 'Build a streak of 50', S => S.life.bestStreak >= 50, 'You were somewhere else. It was peaceful. There were flies.'],
     ['s2', 'Do not blink', 'Build a streak of 250', S => S.life.bestStreak >= 250, 'You blinked. Flies cannot blink, so they all saw.'],
     ['s3', 'Untouchable', 'Build a streak of 1,000', S => S.life.bestStreak >= 1000, 'They have started telling their children about you.'],
+    [
+      'k1',
+      'Seven at one blow',
+      'Bring home 7 flies on one lick',
+      S => (S.life.bestLick || 0) >= 7,
+      'A tailor did it once, with some jam, and got half a kingdom for it. You got seven flies.'
+    ],
+    ['k2', 'Standing room only', 'Bring home 15 flies on one lick', S => (S.life.bestLick || 0) >= 15, 'The ones at the back had to hold on.'],
+    ['k3', 'Manners', 'Burp 25 times', S => (S.life.burps || 0) >= 25, 'In some places it is a compliment to the cook. You are the cook.'],
     ['q1', 'It thought it was safe', 'Catch 10 flies that were sitting still', S => S.life.settled >= 10, 'It had read about toads.'],
     ['q2', 'Nowhere to sit', 'Catch 200 flies that were sitting still', S => S.life.settled >= 200, 'Word has got round. They are standing.'],
     ['w1', 'Fly on the wall', 'Catch a fly that is not in the pond', S => S.life.wall >= 1, 'It heard everything.'],
