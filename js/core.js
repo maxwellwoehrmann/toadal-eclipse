@@ -246,7 +246,7 @@
       D.sweep = add('sweep') > 0;
       D.sweepEvery = 0.24 / x('sweep.speed');
       D.room = X.ROOM + 2 * D.bounce;
-      D.lick1 = X.LICK1 - 0.045 * D.bounce; // a longer lick starts a little lower, because it ends a good deal higher
+      D.lick1 = X.LICK1 - 0.033 * D.bounce; // a longer lick starts a little lower, because it ends a good deal higher
       D.streakCap = 20 + add('streak.cap');
       D.streakStep = 0.01 + add('streak.step');
       D.streakTime = 1.8 + add('streak.time');
