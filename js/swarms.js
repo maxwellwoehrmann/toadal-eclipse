@@ -153,9 +153,9 @@
     const of = M;
     V.after(1.2, () => {
       if (M !== of) return;
-      if (!S.flags.b_midges) say('The midges are up.', 3, 'midges');
+      if (!S.flags.b_midges) return say('The midges are up.', 3, 'midges');
       // It was. (Kirby and Spence, 1815; and John Swinton told the Royal Society in 1767, while there were still people about who had seen it.)
-      else say('In 1736 people thought Salisbury Cathedral was on fire. It was gnats.', 3, 'midges2');
+      M.steeple = say('In 1736 people thought Salisbury Cathedral was on fire. It was gnats.', 3, 'midges2');
     });
   }
   // The columns are shares of the pond, so they are worked out afresh every frame: it can change size at any moment.
@@ -185,9 +185,14 @@
     const lean = 0.055 * Math.sin(0.62 * t + q.s * 4 - 3.1 * u) + 0.03 * Math.sin(1.13 * t + q.s * 7 - 6.4 * u),
       over = 0.05 * q.side * Math.pow(clamp((u - 0.66) / 0.34, 0, 1), 2), // and right at the top it lies down
       gust = 0.09 * Math.exp(-Math.pow((t - 6.4 - q.x * 1.5) / 0.75, 2)); // somebody has opened a door somewhere
-    return q.x * V.W + (lean + over + gust) * V.U * Math.pow(u, 1.5);
+    return q.x * V.W + (lean + over + gust) * V.U * Math.pow(u, 1.5) * (1 - spire(q));
   }
-  const width = (q, u, t) => V.U * (0.011 + 0.058 * Math.pow(u, 0.75)) * (1 + 0.26 * Math.sin(8.2 * u - 1.7 * t + q.s * 5)),
+  // The second evening, while somebody is telling you about Salisbury, the one in the middle stands up straight and comes to a point.
+  const spire = q => (M.steeple && q === M.cols[1] ? soft(1.6, 3.4, M.t) * (1 - soft(7.6, 9.4, M.t)) : 0),
+    width = (q, u, t) => {
+      const loose = (0.011 + 0.058 * Math.pow(u, 0.75)) * (1 + 0.26 * Math.sin(8.2 * u - 1.7 * t + q.s * 5));
+      return V.U * lerp(loose, u < 0.45 ? 0.036 : 0.052 * (1.02 - u), spire(q));
+    },
     tri = v => (2 / Math.PI) * Math.asin(Math.sin(v)); // there and back again, with a corner at each end
 
   function stepMidges(dt) {
