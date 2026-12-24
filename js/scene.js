@@ -2274,7 +2274,8 @@
       fill = D.iceRate ? clamp(g.state.ice / (D.iceRate * D.iceMax), 0, 1) : 0,
       s = q.size,
       x = q.x,
-      y = q.y;
+      y = q.y,
+      n = TE.light.night;
     c.beginPath();
     smooth(c, [
       [x - s * 0.72, y + s * 0.05],
@@ -2285,10 +2286,10 @@
       [x + s * 0.8, y - s * 0.44],
       [x + s * 0.7, y + s * 0.05]
     ]);
-    c.fillStyle = `rgba(196,236,248,${0.34 + fill * 0.3})`;
+    c.fillStyle = alpha(TE.light.col('#c4ecf8'), (0.34 + fill * 0.3) * (1 - 0.25 * n));
     c.fill();
     c.lineWidth = Math.max(1.5, s * 0.035);
-    c.strokeStyle = 'rgba(240,252,255,.9)';
+    c.strokeStyle = alpha(TE.light.col('#f0fcff'), 0.9 - 0.2 * n);
     c.stroke();
     line(
       c,
@@ -2369,7 +2370,7 @@
     } else S.mumAt = null;
     for (let i = Math.min(s.golden, 34) - 1; i >= 0; i--) {
       const x = W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885),
-        y = waterY(i ? -0.05 + (i % 4) * 0.035 : -0.02),
+        y = waterY(i ? -0.05 + (i % 4) * 0.035 : -0.02) - H * 0.012,
         z = U * (i ? 0.058 : 0.08);
       c.beginPath();
       c.arc(x, y - z * 0.4, z * 1.3, 0, TAU);
