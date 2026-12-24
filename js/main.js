@@ -459,6 +459,7 @@
     g.on('air', () => voice('That was air.'))
       .on('lick', p => V.autoLick(p.id, p.n))
       .on('toad', p => {
+        if (p.gift && TE.prizes.gift(p)) return;
         V.syncToads();
         const list = V.toads.filter(q => q.id === p.id),
           q = list[Math.floor(Math.random() * list.length)];
@@ -492,9 +493,7 @@
       })
       .on('stretch', p => {
         V.hero.sqv = p.auto ? -3 : -7;
-        if (p.auto) return;
-        A.sfx('stretch', { n: D.stretches });
-        TE.moments.stretch();
+        if (!p.auto) TE.moments.stretch();
       })
       .on('upgrade', (u, auto) => {
         if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1;
@@ -509,15 +508,13 @@
       .on('mark', p => {
         const L = g.ladder,
           nx = L[S.run.marks];
-        if (!p.first) {
-          A.sfx('land');
-          return V.burst(...TE.moments.tip(), 14, ['#ffe27a', '#fff6d6', '#ff8aa3']);
-        }
-        TE.moments.reach(p.mark);
-        voice(p.mark.say, { p: 4 });
-        if (S.life.eclipses) return;
+        if (!p.first) return p.auto || TE.moments.pass(p.mark);
         const to = nx && nx.m < g.moonM() ? nx : X.MARK.moon;
-        if (p.mark.id !== 'eyebrow') voice(to.fly, { p: 3, tag: 'fly' });
+        TE.moments.reach(p.mark, cue => {
+          voice(p.mark.say, { p: 4, cue });
+          if (!S.life.eclipses && p.mark.id !== 'eyebrow') voice(to.fly, { p: 3, tag: 'fly' });
+        });
+        if (S.life.eclipses) return;
         if (S.flags.card && S.flags.card !== to.id) deliver();
         S.flags.card = to.id;
         cardAt = performance.now() + rnd(35, 70) * 1000;
@@ -529,7 +526,7 @@
         if (p.first) voice('This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.', { p: 4 });
       })
       .on('croak', () => V.bigCroak())
-      .on('thaw', p => V.crackIce(p.n))
+      .on('thaw', p => TE.prizes.thaw(p.n))
       .on('born', () => V.birth())
       .on('rain', p => {
         V.flash = 1;

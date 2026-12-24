@@ -647,7 +647,7 @@
         const first = !S.marks[m.id];
         S.marks[m.id] = 1;
         recalc();
-        emit('mark', { mark: m, first });
+        emit('mark', { mark: m, first, auto });
       }
       if (S.mum && !S.flags.passed && D.reach > S.mum.best && D.reach > 0.2) {
         S.flags.passed = 1;

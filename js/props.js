@@ -1,7 +1,9 @@
 /* Toadal Eclipse: the landmarks.
    One sticker for everything a tongue passes on its way to the Moon, and for what is out past it. They mark the climb
    at the side of the screen, and afterwards they stay in the pond as souvenirs. Each is drawn around (0,0), about 40
-   units across, lit from the upper right. Whatever stands on the ground stands at y = 19. */
+   units across, lit from the upper right. Whatever stands on the ground stands at y = 19.
+   An icon is 34 pixels wide. In the glass (moments.js) the same thing is ten times that, so there the lines are thinner,
+   there is more to see, and it has an opinion about being licked. */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
@@ -12,6 +14,13 @@
     YOU = '#93a544',
     GOLD = '#f2b233',
     TONGUE = '#ff6d8a';
+  let W = 1, // how heavy the dark lines are, next to those of an icon
+    near = false; // whether anybody is close enough to see the small things
+  const feel = { much: 0, secs: 0 }; // what it makes of being licked, 0 to 1, and for how long that has been going on
+  const ease = (a, b) => {
+    const k = Math.max(0, Math.min(1, (feel.secs - a) / (b - a)));
+    return k * k * (3 - 2 * k) * (feel.much > 0 ? 1 : 0);
+  };
 
   /* ---------- paper and scissors ---------- */
   // Outlines, to hand to fill(), ink() and cut(): a soft curve, straight edges, an oval, a box, a clump of rounds, a glint, a star.
@@ -51,7 +60,7 @@
   function ink(c, path, w = 2, col = INK) {
     c.beginPath();
     path(c);
-    c.lineWidth = w;
+    c.lineWidth = col === INK ? w * W : w;
     c.lineJoin = 'round';
     c.strokeStyle = col;
     c.stroke();
@@ -82,7 +91,7 @@
     inside(c, all, () => fill(c, clump(set, k, 1.7, -1.8), col));
   }
   function rod(c, pts, w, col, edge = 2.6) {
-    line(c, pts, w + edge, INK);
+    line(c, pts, w + edge * W, INK);
     line(c, pts, w, col);
   }
   function dot(c, x, y, r, col, ry = r, rot = 0) {
@@ -91,7 +100,7 @@
     c.fill();
   }
   function bead(c, x, y, r, col) {
-    dot(c, x, y, r + 1.2, INK);
+    dot(c, x, y, r + 1.2 * W, INK);
     dot(c, x, y, r, col);
   }
   function shine(c, x, y, r, ry, rot = 0, a = 0.5) {
@@ -116,11 +125,11 @@
 
   /* ---------- three small amphibians ---------- */
   // Sitting, from the front. For all of them, everything goes down twice: once a little too big in ink, then in colour.
-  function sitter(c, x, y, k, col, belly) {
+  function sitter(c, x, y, k, col, belly, shut) {
     c.save();
     c.translate(x, y);
     c.scale(k, k);
-    for (const o of [1.5 / k, 0]) {
+    for (const o of [(1.5 * W) / k, 0]) {
       const f = o ? INK : col;
       for (const d of [-1, 1]) {
         dot(c, d * 4.8, -2.2, 2.6 + o, f, 2.1 + o);
@@ -143,8 +152,19 @@
     );
     for (const d of [-1, 1]) {
       dot(c, d * 3.3, -8.2, 2.3, INK);
-      dot(c, d * 3.3, -8.1, 1.85, '#ffd86a');
-      dot(c, d * 3.3, -8.4, 0.95, INK, 0.65);
+      dot(c, d * 3.3, -8.1, 1.85, shut ? col : '#ffd86a');
+      if (shut)
+        line(
+          c,
+          [
+            [d * 3.3 - 1.5, -7.9],
+            [d * 3.3, -7.3],
+            [d * 3.3 + 1.5, -7.9]
+          ],
+          0.8,
+          INK
+        );
+      else dot(c, d * 3.3, -8.4, 0.95, INK, 0.65);
     }
     c.restore();
   }
@@ -153,7 +173,7 @@
     c.save();
     c.translate(x, y);
     c.scale(k, k);
-    for (const o of [1.4 / k, 0]) {
+    for (const o of [(1.4 * W) / k, 0]) {
       const f = o ? INK : col;
       dot(c, -3.4, -2.6, 3.6 + o, f, 2.6 + o);
       dot(c, -1, -5, 4.6 + o, f, 3.6 + o, -0.55);
@@ -178,9 +198,10 @@
         f
       );
     }
-    dot(c, 2.1, -10.7, 2.2, INK);
-    dot(c, 2.2, -10.5, 1.7, GOLD);
-    dot(c, 2.6, -10.7, 1, INK);
+    const wide = near ? ease(0.04, 0.12) : 0;
+    dot(c, 2.1, -10.7, 2.2 + wide * 0.7, INK);
+    dot(c, 2.2, -10.5, 1.7 + wide * 0.8, GOLD);
+    dot(c, 2.6 - wide * 1.7, -10.7, 1 - wide * 0.2, INK);
     c.restore();
   }
   // All four legs out, the way nobody chooses to travel.
@@ -189,7 +210,7 @@
     c.translate(x, y);
     c.rotate(rot);
     c.scale(k, k);
-    for (const o of [1.4, 0]) {
+    for (const o of [1.4 * W, 0]) {
       const f = o ? INK : '#6cc04a';
       for (const d of [-1, 1]) {
         line(
@@ -222,6 +243,28 @@
       dot(c, d * 2.8, -5.8, 1.95, '#ffe27a');
       dot(c, d * 2.8, -5.8, 1, INK);
     }
+    c.restore();
+  }
+
+  // The one in the oak. out: how far, and how wide its eyes are. It was going to have a quiet morning.
+  function squirrel(c, x, y, out) {
+    const fur = '#c9743a';
+    c.save();
+    c.translate(x, y - 1.6 * out);
+    c.scale(0.74 + 0.4 * out, 0.74 + 0.4 * out);
+    for (const o of [1.2 * W, 0]) {
+      const f = o ? INK : fur;
+      for (const d of [-1, 1]) dot(c, d * 1.9, -2.7, 0.75 + o, f, 1.3 + o, d * 0.3);
+      dot(c, 0, 0, 2.7 + o, f, 2.5 + o);
+    }
+    dot(c, 0, 1.1, 1.5, '#f3d9ae', 1.1);
+    for (const d of [-1, 1]) {
+      const r = 0.72 + 0.5 * out;
+      dot(c, d * 1.15, -0.5, r + 0.25, INK);
+      dot(c, d * 1.15, -0.5, r, '#ffffff');
+      dot(c, d * 1.15 - 0.3 * out, -0.4, 0.42, INK);
+    }
+    dot(c, 0, 0.75, 0.45, INK, 0.35);
     c.restore();
   }
 
@@ -328,6 +371,8 @@
       );
     },
     daisy(c, t) {
+      const n = near ? 13 : 9,
+        off = near && feel.much ? feel.secs - 0.16 : -1; // one of them has had enough
       c.translate(0, 19);
       c.rotate(Math.sin(t * 1.2) * 0.05);
       c.translate(0, -19);
@@ -356,28 +401,49 @@
         1.6,
         -1.6
       );
-      const petal = i => {
-          const a = (i * TAU) / 9;
-          return round(Math.sin(a) * 8, -5.4 - Math.cos(a) * 8, 3.3, 4.8, a);
-        },
-        all = c => {
-          for (let i = 0; i < 9; i++) petal(i)(c);
-        };
-      ink(c, all, 3.6);
-      for (let i = 0; i < 9; i++) fill(c, petal(i), i > 4 && i < 8 ? '#d5e0e8' : '#ffffff');
-      for (let i = 0; i < 9; i++) {
-        const a = ((i + 0.5) * TAU) / 9;
+      if (near)
         line(
           c,
           [
-            [Math.sin(a) * 5, -5.4 - Math.cos(a) * 5],
-            [Math.sin(a) * 9, -5.4 - Math.cos(a) * 9]
+            [1.2, 16.4],
+            [5.4, 13.6],
+            [10.4, 11.4]
           ],
-          0.9,
-          '#a9bac8'
+          0.7,
+          '#37803a'
         );
+      const at = i => (i * TAU) / n + (near ? feel.much * 0.13 * Math.sin(i * 1.9 + feel.secs * 17) * Math.exp(-feel.secs * 3) : 0),
+        petal = (i, x = 0, y = 0, turn = 0) => {
+          const a = at(i);
+          return round(Math.sin(a) * 8 + x, -5.4 - Math.cos(a) * 8 + y, near ? 2.55 : 3.3, near ? 5 : 4.8, a + turn);
+        },
+        back = i => round(Math.sin(at(i + 0.5)) * 7.4, -5.4 - Math.cos(at(i + 0.5)) * 7.4, 2.4, 4.8, at(i + 0.5)),
+        all = c => {
+          for (let i = 0; i < n; i++) {
+            if (near) back(i)(c);
+            if (i !== 10 || off < 0) petal(i)(c);
+          }
+        };
+      ink(c, all, 3.6);
+      if (near) for (let i = 0; i < n; i++) fill(c, back(i), '#c6d4de');
+      for (let i = 0; i < n; i++) if (i !== 10 || off < 0) fill(c, petal(i), i > n * 0.5 && i < n * 0.9 ? '#dde7ee' : '#ffffff');
+      for (let i = 0; i < n; i++) {
+        const a = at(i + (near ? 0 : 0.5));
+        if (i !== 10 || off < 0)
+          line(
+            c,
+            [
+              [Math.sin(a) * 5, -5.4 - Math.cos(a) * 5],
+              [Math.sin(a) * (near ? 10.4 : 9), -5.4 - Math.cos(a) * (near ? 10.4 : 9)]
+            ],
+            near ? 0.45 : 0.9,
+            '#a9bac8'
+          );
       }
+      if (off >= 0) cut(c, petal(10, -5 * off - Math.sin(off * 8) * 2, 7 * off + 20 * off * off, off * 5), '#ffffff', '#c6d4de', 1.6, 0.8, -0.8);
       cut(c, round(0, -5.4, 4.5), '#ffce3a', '#e39a1c', 1.8, 1.5, -1.3);
+      if (near)
+        for (let i = 0; i < 17; i++) dot(c, Math.sin(i * 2.4) * Math.sqrt(i) * 0.86, -5.4 + Math.cos(i * 2.4) * Math.sqrt(i) * 0.86, 0.36, '#e39a1c');
       shine(c, 1.6, -7, 1.3, 0.9, 0.5, 0.7);
     },
     gnome(c) {
@@ -398,7 +464,26 @@
         '#31598f'
       );
       cut(c, round(0, -1.4, 8.8, 5.4), '#f6c9a2', '#dc9f78');
-      for (const d of [-1, 1]) unmoved(c, d * 4, -2.5, 1.55);
+      if (near) for (const d of [-1, 1]) dot(c, d * 6.1, 0.4, 1.9, 'rgba(226,120,84,.5)', 1.3);
+      for (const d of [-1, 1])
+        if (!near) unmoved(c, d * 4, -2.5, 1.55);
+        else {
+          // he has seen worse. He looks to see what it was this time, and then he looks in front of him again
+          const x = d * 3.9,
+            look = (ease(0.06, 0.16) - ease(0.95, 1.1)) * -1.05,
+            lid = 0.44 - 0.4 * (ease(0, 0.05) - ease(0.14, 0.24)) + 0.06 * ease(0.2, 0.3),
+            eye = round(x, -2.1, 2.1, 1.85);
+          dot(c, x, -2.1, 2.55, INK, 2.3);
+          fill(c, eye, '#ffffff');
+          inside(c, eye, () => {
+            dot(c, x + look, -1.5, 1.05, INK);
+            dot(c, x + look + 0.35, -1.9, 0.32, '#ffffff');
+            c.fillStyle = '#e4b08a';
+            c.fillRect(x - 3, -4.2, 6, 4.2 * lid);
+            c.fillStyle = INK;
+            c.fillRect(x - 3, -4.2 + 4.2 * lid - 0.35, 6, 0.75);
+          });
+        }
       cut(
         c,
         curve(
@@ -414,7 +499,47 @@
         WHITE,
         '#c9d6dc'
       );
+      if (near) {
+        for (const p of [
+          [-6.4, 4.4, -4.6, 9.6],
+          [-2.6, 6.6, -1.8, 12.4],
+          [1.8, 6.8, 1.4, 12.6],
+          [6, 4.6, 4.6, 9.4]
+        ])
+          line(
+            c,
+            [
+              [p[0], p[1]],
+              [(p[0] + p[2]) / 2 + 0.5, (p[1] + p[3]) / 2],
+              [p[2], p[3]]
+            ],
+            0.7,
+            '#c0ced6'
+          );
+        cut(
+          c,
+          curve(
+            mirrored([
+              [0, 3],
+              [3.6, 2.2],
+              [7.6, 3.8],
+              [9.2, 2.6],
+              [6.4, 6.4],
+              [2.6, 5.9],
+              [0, 4.8]
+            ])
+          ),
+          WHITE,
+          '#d5e0e5',
+          1.5,
+          0.6,
+          -0.8
+        );
+      }
       cut(c, round(0, 1.2, 2.9, 2.5), '#f29d82', '#cf7457', 1.6, 1.2, -1);
+      c.translate(0, -5);
+      c.rotate(near ? 0.13 * ease(0.1, 0.42) : 0);
+      c.translate(0, 5);
       cut(
         c,
         c => {
@@ -428,6 +553,21 @@
         '#d8403c',
         '#9f2b31'
       );
+      if (near)
+        for (const p of [
+          [-4.4, -8.6, 0.4, -7.6],
+          [-1.4, -13.4, 1.4, -12.8]
+        ])
+          line(
+            c,
+            [
+              [p[0], p[1]],
+              [(p[0] + p[2]) / 2, p[3] + 0.4],
+              [p[2], p[3]]
+            ],
+            0.8,
+            '#9f2b31'
+          );
       shine(c, 2.6, -12.4, 1, 2.6, -0.25, 0.35);
     },
     cattail(c, t) {
@@ -500,6 +640,33 @@
       );
       head(2.8, -5.6, 7, 14, 0.1);
       head(-6.4, 2, 5.4, 8.6, -0.1);
+      // it was only just holding together as it was
+      if (near && feel.much)
+        for (let i = 0; i < 11; i++) {
+          const k = feel.secs - i * 0.035;
+          if (k < 0) continue;
+          const x = -1 + Math.sin(i * 2.4) * 4 + k * (6 + (i % 4) * 5),
+            y = -10 + i * 1.1 + Math.sin(k * 6 + i) * 1.2 - k * 5;
+          line(
+            c,
+            [
+              [x, y],
+              [x - 0.5, y + 2.2]
+            ],
+            0.5,
+            '#8a6a48'
+          );
+          for (const a of [-0.9, -0.3, 0.3, 0.9])
+            line(
+              c,
+              [
+                [x, y],
+                [x + Math.sin(a) * 2, y - Math.cos(a) * 1.8]
+              ],
+              0.6,
+              '#fbf0d8'
+            );
+        }
     },
     giraffe(c, t) {
       // the giraffe looks away first
@@ -507,6 +674,8 @@
         dark = '#cf9335',
         spot = '#a9602c',
         shut = Math.sin(t * 0.7) > 0.985,
+        away = near ? ease(0.42, 0.6) : 0,
+        lid = near && feel.much ? -0.7 * (1 - away) + 1.1 * away : 0,
         body = c => {
           smooth(
             c,
@@ -558,12 +727,23 @@
         skin,
         dark
       );
+      if (near)
+        fill(
+          c,
+          curve([
+            [-7.6, -8],
+            [-10, -11.2],
+            [-13.6, -11.6],
+            [-11.4, -8.2]
+          ]),
+          '#dc9a72'
+        );
       rod(
         c,
         [
           [14, 2],
-          [15.2, 5.2],
-          [14.4, 7.6]
+          [15.2, 5.2 - away * 2],
+          [14.4, 7.6 - away * 4]
         ],
         2.8,
         '#9a559a',
@@ -589,6 +769,18 @@
             ]),
             spot
           );
+        if (near)
+          line(
+            c,
+            [
+              [-4.6, -11],
+              [-7.6, -4],
+              [-9.6, 7],
+              [-12.4, 19]
+            ],
+            2.6,
+            '#8f4f24'
+          );
       });
       ink(c, body);
       dot(c, 14.6, -0.8, 0.9, INK, 1.1);
@@ -605,17 +797,31 @@
       shine(c, 10, -4.8, 2, 0.7, 0.62, 0.55);
       dot(c, 3, -5.2, 3.7, INK, 3.5);
       dot(c, 3, -5.2, 2.6, WHITE, 2.4);
-      dot(c, 1.7, -4.7, 1.5, INK);
+      dot(c, 1.7 + away * 2.7, -4.7, 1.5 - (near && feel.much ? 0.35 * (1 - away) : 0), INK);
       fill(
         c,
         c => {
-          c.moveTo(-1, shut ? -3 : -5.7);
+          c.moveTo(-1, shut ? -3 : -5.7 + lid);
           c.quadraticCurveTo(-0.6, -9, 3, -9.2);
-          c.quadraticCurveTo(6.4, -8.6, 7, shut ? -2.7 : -5.3);
+          c.quadraticCurveTo(6.4, -8.6, 7, shut ? -2.7 : -5.3 + lid);
           c.closePath();
         },
         skin
       );
+      if (near)
+        for (const p of [
+          [6, -5.6, 8.4, -7],
+          [6.8, -5.2, 9.4, -5.8]
+        ])
+          line(
+            c,
+            [
+              [p[0], p[1] + lid],
+              [p[2], p[3] + lid]
+            ],
+            0.9,
+            INK
+          );
       line(
         c,
         shut
@@ -625,8 +831,8 @@
               [6.6, -3.6]
             ]
           : [
-              [-0.8, -5.8],
-              [7, -5.4]
+              [-0.8, -5.8 + lid],
+              [7, -5.4 + lid]
             ],
         1.5,
         INK
@@ -646,8 +852,29 @@
         '#9a6a40',
         '#6b4426'
       );
-      dot(c, -1.9, 10, 2.2, '#3a2414', 2.8);
-      if (Math.sin(t * 0.9) < 0.97) for (const d of [-1, 1]) dot(c, -1.9 + d * 0.85, 9.6, 0.6, '#fff6d2');
+      if (near) {
+        for (const p of [
+          [-4.4, 3, -5, 8],
+          [-5.6, 12, -7.2, 16.6],
+          [-0.2, 2.4, 0, 6],
+          [1.6, 14.6, 2.6, 16.8]
+        ])
+          line(
+            c,
+            [
+              [p[0], p[1]],
+              [p[2], p[3]]
+            ],
+            0.8,
+            '#6b4426'
+          );
+        dot(c, -1.9, 10, 3 + 0.6 * W, INK, 3.6 + 0.6 * W);
+        dot(c, -1.9, 10, 3, '#3a2414', 3.6);
+        squirrel(c, -1.9, 11, ease(0.02, 0.1));
+      } else {
+        dot(c, -1.9, 10, 2.2, '#3a2414', 2.8);
+        if (Math.sin(t * 0.9) < 0.97) for (const d of [-1, 1]) dot(c, -1.9 + d * 0.85, 9.6, 0.6, '#fff6d2');
+      }
       puff(
         c,
         [
@@ -660,6 +887,22 @@
         '#6db54c',
         '#3d8b41'
       );
+      if (near)
+        for (const p of [
+          [-12, -5.4],
+          [-7.4, -12.6],
+          [-5, -4.2],
+          [2.2, -13],
+          [1.4, -6.4],
+          [7.6, -6],
+          [10, -1.6]
+        ]) {
+          c.beginPath();
+          c.arc(p[0], p[1], 2, Math.PI * 1.05, Math.PI * 1.9);
+          c.lineWidth = 1;
+          c.strokeStyle = '#97d06a';
+          c.stroke();
+        }
       rod(
         c,
         [
@@ -753,6 +996,18 @@
       inside(c, all, () => {
         c.translate(1.4, -0.9);
         fill(c, all, '#4c9b57');
+        if (near)
+          for (let i = 0; i < 6; i++)
+            for (const d of [-1, 1])
+              line(
+                c,
+                [
+                  [d * 0.6 - 0.8, -13.6 + i * 3.4],
+                  [d * (1.4 + i * 0.7) - 0.8, -12.4 + i * 3.4]
+                ],
+                0.6,
+                d > 0 ? '#86c778' : '#2c7048'
+              );
       });
       cut(c, cone, '#c98d4f', '#8a5a30', 0, 1.2, -1);
       inside(c, cone, () => {
@@ -787,7 +1042,7 @@
       c.translate(0, -14);
       c.rotate(Math.sin(t * 1.5) * 0.04);
       c.translate(0, 14);
-      ink(c, round(0, -14, 3.9), 3.9);
+      ink(c, round(0, -14, 3.9), 2.2 + 1.7 / W);
       ink(c, round(0, -14, 3.9), 1.7, '#dbe5e8');
       cut(
         c,
@@ -827,17 +1082,45 @@
           dark
         );
       }
+      if (near)
+        for (const p of [
+          [-2.8, 1.8, 2.8, 6.2],
+          [-1.6, -6.6, 1.4, -2],
+          [1.6, -6.6, -1.4, -2],
+          [-5.4, 10.6, -9.6, 13.2],
+          [5.4, 10.6, 9.6, 13.2],
+          [-11, 15, -7, 16.8],
+          [11, 15, 7, 16.8]
+        ])
+          line(
+            c,
+            [
+              [p[0], p[1]],
+              [p[2], p[3]]
+            ],
+            0.6,
+            dark
+          );
       bar(-8.4, 6.8, 16.8, 2.9);
       bar(-4.8, -1.8, 9.6, 2.7);
       bar(-2.8, -10.4, 5.6, 2.6);
+      // the restaurant. Nobody in it looks up
+      if (near)
+        for (let i = 0; i < 6; i++) {
+          fill(c, box(-7.3 + i * 2.5, 7.3, 2, 1.9, 0.5), '#fff7cf');
+          if (i !== 1 && i !== 4) dot(c, -6.3 + i * 2.5, 8.7, 0.5, '#5f3920', 0.6);
+        }
     },
     cloud(c, t) {
       // it has been known to happen
-      for (const [x, o] of [
+      const wet = [
         [-12, 0.37],
         [-4.6, 0.74]
-      ]) {
-        const p = (t * 0.8 + o) % 1,
+      ];
+      if (near) wet.push([1.6, 0.14]);
+      if (near && feel.much) wet.push([-8.4, 0.1], [-1.4, 0.45], [5, 0.8], [11.6, 0.3]);
+      for (const [x, o] of wet) {
+        const p = ((t + feel.secs * 1.7) * 0.8 + o) % 1,
           k = Math.min(1, (1 - p) * 5),
           y = 5.2 + p * 8;
         cut(
@@ -855,7 +1138,8 @@
           -0.9
         );
       }
-      sprawl(c, 8.8, 10, 0.68, 0.4 + Math.sin(t * 3) * 0.1);
+      const gone = near ? Math.max(0, feel.secs - 0.3) * (feel.much ? 1 : 0) : 0;
+      sprawl(c, 8.8 + gone * 3, 10 + gone * gone * 40, 0.68, 0.4 + Math.sin(t * 3) * 0.1 + gone * 2);
       puff(
         c,
         [
@@ -936,7 +1220,9 @@
         '#c4d3e2'
       );
       ink(c, peak);
-      sitter(c, -2.1, -3.2 + (Math.sin(t * 0.8) > 0.97 ? 0.8 : 0), 1.36, '#b39c4c', '#f8eecb');
+      // she nods
+      const nod = near && feel.much && feel.secs > 0.5 && feel.secs < 1.07 ? Math.max(0, Math.sin((feel.secs - 0.5) * 11)) : 0;
+      sitter(c, -2.1, -3.2 + (Math.sin(t * 0.8) > 0.97 ? 0.8 : 0) + nod * 1.3, 1.36, '#b39c4c', '#f8eecb', nod > 0.4);
     },
     plane(c, t) {
       const red = '#e4506a',
@@ -996,7 +1282,32 @@
         );
       });
       ink(c, hull);
-      for (const x of [-9.4, -4.4, 0.6, 5.6]) bead(c, x, -1.7, 1.3, '#a9dcf0');
+      for (const x of [-9.4, -4.4, 0.6, 5.6]) bead(c, x, -1.7, near ? 1.9 : 1.3, '#a9dcf0');
+      // 14A
+      if (near) {
+        const y = 0.4 + (1 - ease(0.03, 0.15)) * 3.4;
+        inside(c, round(0.6, -1.7, 1.9), () => {
+          dot(c, 0.6, y - 1.9, 1.6, '#6a4326', 1.2);
+          dot(c, 0.6, y - 1.2, 1.4, '#f0b98e', 1.3);
+          for (const d of [-1, 1]) {
+            dot(c, 0.6 + d * 0.62, y - 1.5, 0.58, '#ffffff');
+            dot(c, 0.42 + d * 0.62, y - 1.45, 0.28, INK);
+          }
+          c.fillStyle = '#eef2ee';
+          c.fillRect(-2, -4, 5, 4.4 * ease(0.62, 0.82));
+          c.fillStyle = '#aebfc8';
+          c.fillRect(-2, -4 + 4.4 * ease(0.62, 0.82) - 0.5, 5, 0.5);
+        });
+        line(
+          c,
+          [
+            [9.3, -4.8],
+            [9.4, 1]
+          ],
+          0.6,
+          '#9fb0ba'
+        );
+      }
       cut(c, box(-0.4, 7, 7.4, 4.6, 2.3), red, rd, 1.8, 1, -1);
       cut(
         c,
@@ -1047,9 +1358,23 @@
             d > 0 ? '#ff8a3c' : '#ec6d26'
           );
       });
+      if (near)
+        inside(c, top, () => {
+          for (const d of [-1, 1])
+            line(
+              c,
+              [
+                [0, -19],
+                [d * 4.6, -13],
+                [d * 4.7, -4]
+              ],
+              0.6,
+              '#cfd9dd'
+            );
+        });
       ink(c, top);
       shine(c, 11.4, -12.6, 2.8, 1.1, 0.75, 0.55);
-      for (const o of [1.3, 0]) {
+      for (const o of [1.3 * W, 0]) {
         const f = o ? INK : WHITE;
         for (const d of [-1, 1]) {
           line(
@@ -1127,12 +1452,17 @@
       ink(c, hull);
       bead(c, 0, -4.4, 1.9, '#8fd0ea');
       c.restore();
-      sprawl(c, 9.2, 1.4, 0.9, 1.15 + Math.sin(t * 2) * 0.12);
+      sprawl(c, 9.2 + feel.secs * 1.2, 1.4 - feel.secs * 1.6, 0.9, 1.15 + Math.sin(t * 2) * 0.12 + feel.secs * 2.6);
     },
     space(c, t) {
       // a sewn-on badge
       const sky = round(0, 0, 14.6);
       cut(c, round(0, 0, 18.4), '#f6e6c2', '#cdb685');
+      if (near) {
+        c.setLineDash([1.7, 1.2]);
+        ink(c, round(0, 0, 16.5), 0.8, '#a98a4e');
+        c.setLineDash([]);
+      }
       fill(c, sky, '#131a33');
       inside(c, sky, () => {
         dot(c, -5, 26, 26.4, '#a5e6ff');
@@ -1159,7 +1489,8 @@
         );
       });
       ink(c, sky, 1.8);
-      fill(c, glint(4.4, -6.4, 5.8 + Math.sin(t * 2.4) * 0.6), '#fffbe2');
+      if (near) for (let i = 0; i < 9; i++) dot(c, Math.sin(i * 2.7) * 11, -5 - Math.cos(i * 1.9) * 7, 0.35 + (i % 3) * 0.12, '#cfe0f0');
+      fill(c, glint(4.4, -6.4, 5.8 + Math.sin(t * 2.4 + feel.secs * 9) * 0.6 + feel.much), '#fffbe2');
     },
     station(c, t) {
       c.rotate(-0.3);
@@ -1199,6 +1530,27 @@
       bead(c, 0, -12.6, 1.5, Math.sin(t * 3) > 0.6 ? '#ffb3bf' : '#e4506a');
       cut(c, box(-3.8, -11, 7.6, 21.6, 3.4), WHITE, '#bccbd4', 2.2, 1.8, -1.4);
       cut(c, box(-7, -3.8, 14, 7.4, 2), '#e9f1f3', '#aebfc8', 2.2, 1.4, -1.4);
+      // somebody with a clipboard
+      if (near) {
+        const up = ease(0.05, 0.2);
+        bead(c, 0, -0.1, 2.7, '#27506b');
+        inside(c, round(0, -0.1, 2.7), () => {
+          c.rotate(0.3);
+          dot(c, 0, 0.6 + (1 - up) * 4, 2.1, '#ffffff');
+          dot(c, 0, 0.6 + (1 - up) * 4, 1.6, '#f0b98e');
+          for (const d of [-1, 1]) dot(c, d * 0.62 - 0.25, 0.4 + (1 - up) * 4, 0.34, INK, 0.42);
+        });
+        for (const y of [-8.6, 8])
+          line(
+            c,
+            [
+              [-2.6, y],
+              [2.6, y]
+            ],
+            0.6,
+            '#9fb0ba'
+          );
+      }
     },
     moonwide(c) {
       // you have been measuring; you did not mean to
@@ -1211,6 +1563,13 @@
         [2, 9, 2.4]
       ])
         dot(c, p[0], p[1], p[2], '#d6c998');
+      if (near && feel.much)
+        for (const x of [-7.6, 0.8]) {
+          const k = ease(0.08, 0.2);
+          dot(c, x, -7.6, 2.6 + 0.7 * W, INK, (2.6 + 0.7 * W) * k);
+          dot(c, x, -7.6, 2.6, '#fffef6', 2.6 * k);
+          dot(c, x - 0.9 * ease(0.3, 0.42) + 0.2, -7.2, 1.25, INK, 1.25 * k);
+        }
       c.rotate(-0.14);
       cut(c, box(-17.4, -3.4, 28, 6.8, 0.8), '#ffd34a', '#e8a92a', 1.8, 0.6, -1.6);
       for (let i = 0; i < 8; i++)
@@ -1235,6 +1594,17 @@
       );
       cut(c, box(8, -6, 11, 12.6, 3), '#d8403c', '#9f2b31');
       bead(c, 13.5, 0.3, 2.2, STEEL);
+      if (near)
+        for (let i = 0; i < 18; i++)
+          line(
+            c,
+            [
+              [-15.6 + i * 1.32, -2.7],
+              [-15.6 + i * 1.32, -1.8]
+            ],
+            0.45,
+            INK
+          );
     },
     earth(c, t) {
       // a ball of mirrors, with the Earth in the ones that face it
@@ -1257,6 +1627,13 @@
           }
       });
       ink(c, ball);
+      if (near && feel.much)
+        for (const p of [
+          [-8.6, 5, 5, 0.1],
+          [4.6, 9.4, 4, 0.25],
+          [-3.4, -6.6, 4.4, 0.4]
+        ])
+          fill(c, glint(p[0], p[1], 0.1 + p[2] * Math.max(0, Math.sin((feel.secs - p[3]) * 5))), '#ffffff');
       const s = glint(9.4, -9, 8 + Math.sin(t * 2) * 0.8);
       ink(c, s, 3.6);
       fill(c, s, '#ffffff');
@@ -1295,7 +1672,14 @@
       }
       cut(c, box(-5, -6.6, 10, 13.2, 1.6), '#ffce5a', '#d88f12');
       for (const d of [-1, 1]) {
+        c.save();
+        if (near && d < 0) {
+          c.translate(-6, 0);
+          c.rotate(-0.85 * ease(0.02, 0.16) + 0.2 * ease(0.16, 0.3));
+          c.translate(6, 0);
+        }
         cut(c, round(d * 11, 0, 4.2, 8), WHITE, '#bccbd4', 2, 1.4, -1);
+        if (near) ink(c, round(d * 11, 0, 2.2, 4.4), 0.5, '#bccbd4');
         line(
           c,
           [
@@ -1306,7 +1690,19 @@
           INK
         );
         bead(c, d * 16, 0, 1.4, '#e4506a');
+        c.restore();
       }
+      if (near)
+        for (const y of [-3.4, 0, 3.4])
+          line(
+            c,
+            [
+              [-3.6, y],
+              [3.6, y]
+            ],
+            0.6,
+            '#d88f12'
+          );
     },
     round(c) {
       // the back of your own head, the long way round
@@ -1373,6 +1769,9 @@
         1.4,
         -1.6
       );
+      // now they both say the same thing
+      c.save();
+      if (near) c.scale(Math.cos(Math.PI * ease(0.04, 0.4)) || 0.01, 1);
       cut(
         c,
         edges([
@@ -1388,6 +1787,20 @@
         1.6,
         -1.6
       );
+      if (near)
+        for (const y of [-12.4, -8])
+          line(
+            c,
+            [
+              [-7.6, y],
+              [-1, y + 0.5]
+            ],
+            0.6,
+            '#c98f45'
+          );
+      bead(c, 5.6, -10.2, 2.3, '#fff6d2');
+      dot(c, 5, -9.6, 0.8, '#cdbd8a');
+      c.restore();
       cut(
         c,
         edges([
@@ -1403,8 +1816,6 @@
         1.6,
         -1.6
       );
-      bead(c, 5.6, -10.2, 2.3, '#fff6d2');
-      dot(c, 5, -9.6, 0.8, '#cdbd8a');
       bead(c, -5.6, 2.4, 2.3, '#4fa8e0');
       dot(c, -5, 1.6, 1.1, '#6db54c');
     },
@@ -1477,11 +1888,33 @@
       fill(c, rays, '#ff9d2e');
       cut(c, round(0, 0, 11), '#ffd34a', '#f7a928', 1.8);
       shine(c, 5, -6.4, 2.4, 1.3, 0.7, 0.6);
+      const woke = near ? ease(0.05, 0.12) : 0;
       for (const d of [-1, 1]) {
-        arc(c, d * 4.4, -1.8, 2.2, 0.3, Math.PI - 0.3, 1.5);
+        if (woke && d < 0) {
+          // one eye will do
+          dot(c, -4.4, -1.4, 2.5 + 0.7 * W, INK, (2.5 + 0.7 * W) * woke);
+          dot(c, -4.4, -1.4, 2.5, '#ffffff', 2.5 * woke);
+          dot(c, -5.2, -1, 1.2, INK, 1.2 * woke);
+          inside(c, round(-4.4, -1.4, 2.6), () => {
+            c.fillStyle = '#f7a928';
+            c.fillRect(-8, -5, 7, 2.2 + 1.5 * ease(0.2, 0.3));
+            c.fillStyle = INK;
+            c.fillRect(-8, -3.2 + 1.5 * ease(0.2, 0.3), 7, 0.8);
+          });
+        } else arc(c, d * 4.4, -1.8, 2.2, 0.3, Math.PI - 0.3, 1.5);
         dot(c, d * 6.8, 2.8, 1.7, 'rgba(240,110,60,.45)', 1.1);
       }
-      arc(c, 0, 2.6, 2.6, 0.5, Math.PI - 0.5, 1.5);
+      if (woke)
+        line(
+          c,
+          [
+            [-2, 4.6],
+            [2, 4.2]
+          ],
+          1.5,
+          INK
+        );
+      else arc(c, 0, 2.6, 2.6, 0.5, Math.PI - 0.5, 1.5);
     },
     pluto(c) {
       const disc = round(0, 0, 15.6);
@@ -1503,6 +1936,10 @@
         dot(c, -6, -9, 2.4, '#c79a74');
         c.translate(3, 3);
         c.rotate(-0.24);
+        if (near) {
+          const k = 1 + 0.14 * feel.much * Math.max(0, Math.sin(feel.secs * 13)) * Math.exp(-feel.secs * 1.2);
+          c.scale(k, k);
+        }
         fill(
           c,
           c => {
@@ -1592,12 +2029,26 @@
       };
       c.rotate(0.1 + Math.sin(t * 1.1) * 0.08);
       cut(c, star, '#ee5b43', '#b8332f', 2, 1.8, -1.8);
-      for (const d of [-1, 1]) unmoved(c, d * 3.4, 0.4, 1.5);
+      const cross = near ? ease(0.05, 0.2) : 0;
+      for (const d of [-1, 1]) {
+        unmoved(c, d * 3.4, 0.4, 1.5);
+        if (cross)
+          line(
+            c,
+            [
+              [d * 5.6, -2.6],
+              [d * 1.8, -2.6 + cross * 1.7]
+            ],
+            1.2,
+            INK
+          );
+      }
       line(
         c,
         [
-          [-1.8, 4.4],
-          [1.8, 4.4]
+          [-1.8, 4.4 + cross * 0.8],
+          [0, 4.4 - cross * 0.4],
+          [1.8, 4.4 + cross * 0.8]
         ],
         1.3,
         INK
@@ -1606,12 +2057,13 @@
     },
     galaxy(c, t) {
       const disc = round(0, 0, 13),
-        arms = arm(3.9, 13.8, 1, t * 0.15);
+        arms = arm(3.9, 13.8, 1, t * 0.15 + feel.secs * 0.6);
       ink(c, disc, 4);
       ink(c, arms, 4);
       fill(c, disc, '#3a2f6b');
       fill(c, arms, '#8f7fe0');
-      fill(c, arm(1.6, 13.8, 0.92, t * 0.15), '#e2dbff');
+      fill(c, arm(1.6, 13.8, 0.92, t * 0.15 + feel.secs * 0.6), '#e2dbff');
+      if (near) for (let i = 0; i < 22; i++) dot(c, Math.sin(i * 2.4) * (4 + i * 0.4), Math.cos(i * 2.4) * (4 + i * 0.4), 0.3 + (i % 3) * 0.14, '#fffbe6');
       dot(c, 0, 0, 4.6, '#ffe6a0');
       dot(c, 1, -1, 2.4, '#fff6d6');
     },
@@ -1626,8 +2078,9 @@
         disc = lay(round(0, 0, 18.6));
       cut(c, disc, '#2f68a8', '#1f4273', 0);
       inside(c, disc, () => {
-        fill(c, lay(arm(4.4, 12, 1, t * 0.15, 3.7, 5)), '#4f9fd6');
-        fill(c, lay(arm(1.9, 12, 0.9, t * 0.15, 3.7, 5)), '#d2f0ff');
+        fill(c, lay(arm(4.4, 12, 1, t * 0.15 + feel.secs * 0.6, 3.7, 5)), '#4f9fd6');
+        fill(c, lay(arm(1.9, 12, 0.9, t * 0.15 + feel.secs * 0.6, 3.7, 5)), '#d2f0ff');
+        if (near) for (let i = 0; i < 22; i++) fill(c, lay(round(Math.sin(i * 2.4) * (6 + i * 0.5), Math.cos(i * 2.4) * (6 + i * 0.5), 0.35 + (i % 3) * 0.16)), '#fffbe6');
       });
       ink(c, disc);
       dot(c, 0, -0.3, 5.6, '#ffb9cc', 4.2, -0.5);
@@ -1649,7 +2102,11 @@
         [-2.4, 5, 1.3]
       ])
         fill(c, glint(p[0], p[1], p[2]), '#d9d0ff');
-      TE.flies.drawFly(c, 'fly', 8.4, -8.2, 19.4, t, 0.6, t ? undefined : 0.3);
+      if (!near) return TE.flies.drawFly(c, 'fly', 8.4, -8.2, 19.4, t, 0.6, t ? undefined : 0.3);
+      c.translate(8.4, -8.2);
+      c.rotate(0.6);
+      c.scale(0.485, 0.485);
+      TE.flies.FLIES.fly(c, 0.3, t);
     }
   };
 
@@ -1693,8 +2150,24 @@
     return cv;
   }
   // (x,y) is the middle, size is how wide its 40 units come out, t is seconds; leave t out for one that keeps still.
-  function drawMark(c, id, x, y, size, t = 0) {
+  // look: { much, secs } if somebody has gone up close to it, and what it feels about that so far.
+  function drawMark(c, id, x, y, size, t = 0, look) {
     if (!MARKS[id]) return;
+    if (look) {
+      near = true;
+      W = 0.62;
+      feel.much = look.much || 0;
+      feel.secs = look.secs || 0;
+      c.save();
+      c.translate(x, y);
+      c.scale(size / 40, size / 40);
+      MARKS[id](c, t);
+      c.restore();
+      near = false;
+      W = 1;
+      feel.much = feel.secs = 0;
+      return;
+    }
     const m = c.getTransform(),
       px = Math.round(size * m.a);
     c.save();

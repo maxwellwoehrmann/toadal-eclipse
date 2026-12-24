@@ -140,7 +140,7 @@
     });
     talk.sort((a, b) => b.p - a.p);
     for (let i = talk.length - 1; talk.length > 6 && i >= 0; i--) if (!talk[i].keep) talk.splice(i, 1);
-    if (p >= 3) talkT = Math.min(talkT, p >= 8 ? 0.05 : Math.max(0.05, talkMin));
+    if (p >= 3) talkT = Math.min(talkT, p >= 8 || o.cue ? 0 : Math.max(0.05, talkMin)); // cue: it belongs to something you are looking at, so now
     return true;
   }
   // On a phone there is room for about two lines between the buttons, so a long remark is made in two breaths.
@@ -1019,6 +1019,7 @@
 
   /* ---------- the climb, up the side of the pond ---------- */
   function drawClimb() {
+    if (TE.moments.still > 0) return; // your tongue is on it
     const C = $('#climb'),
       on = !!(S.flags.bent || S.life.metas) && !S.flags.egg;
     flag(C, 'on', on);
@@ -1077,7 +1078,8 @@
       k = clamp(Math.log(D.reach / pv) / Math.log(nx / pv), 0, 1),
       from = i > 0 ? 0.86 : 1,
       to = L[i] ? slots[0] : 0.06;
-    prop(C.querySelector('.lickup'), '--h', ((1 - (from + (to - from) * k)) * 100).toFixed(1) + '%');
+    C.tall = (1 - (from + (to - from) * k)) * 100;
+    if (!TE.moments.up) prop(C.querySelector('.lickup'), '--h', C.tall.toFixed(1) + '%'); // or else your tongue takes it up
   }
 
   /* ---------- over the water ---------- */
@@ -1127,6 +1129,7 @@
       $('#buffs').replaceChildren(
         ...list.map(b => {
           const n = el('li', '', `${b.q.fly ? '<canvas></canvas>' : ''}<span>${esc(b.q.name)}</span> <b></b>`);
+          n.dataset.b = b.id;
           if (b.q.fly) odd(n.firstChild, 28, b.q.fly);
           return n;
         })
