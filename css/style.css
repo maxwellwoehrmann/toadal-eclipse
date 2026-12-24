@@ -246,15 +246,6 @@ button {
   padding: 3px 12px 3px 4px;
   font-weight: 700;
   font-size: 14px;
-  width: fit-content;
-  transform-origin: 16px 50%;
-  animation: pill 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-@keyframes pill {
-  from {
-    scale: 0.4;
-    opacity: 0;
-  }
 }
 #buffs canvas {
   width: 28px;

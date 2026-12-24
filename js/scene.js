@@ -938,7 +938,7 @@
         continue;
       }
       const said = tagOf(f.type, res.n);
-      if (said) TE.ui.stow(said, f.x, f.y - f.size * 0.5, f.type);
+      if (said) pop(f.x, f.y - f.size * 0.5, said, { size: S.U * 0.074, col: '#ffe27a', life: 1.6 });
       else if (res.n > 0) TE.ui.travel(res.n, f.x, f.y - f.size * 0.5);
       else pop(f.x, f.y, 'it did not', { size: S.U * 0.04 });
       burst(f.x, f.y, 18, ['#ffe27a', '#fff6d6', '#9be7d2'], 1.5, 1.5);
@@ -1171,7 +1171,7 @@
     const top = Math.max(q.y - q.size * (1.05 + tall / 100), S.hudH + S.U * 0.1),
       size = S.U * Math.min(0.074, 0.042 + 0.0024 * r.count);
     const col = r.crit ? '#ffd35a' : '#fff6d6';
-    if (r.count > 6) TE.ui.travel(r.n, q.x, top, { size, col, wait: 0.3, plain: true });
+    if (r.count > 6) TE.ui.travel(r.n, q.x, top, { size, col, wait: 0.3 });
     else pop(q.x, top, '+' + TE.fmt(r.n), { size, col, life: 1 });
     if (r.count > 4 && (r.best || S.t - (S.boastAt || -9) > 8)) {
       S.boastAt = S.t;
@@ -1249,7 +1249,7 @@
     if (!r) return;
     burst(w.x, w.y, 20, ['#ffffff', '#ffe27a', '#ff8aa3'], 1.3, 1.4);
     const said = r.n ? tagOf(r.type, r.n) : 'it did not';
-    if (said) TE.ui.stow(said, w.x + S.U * 0.05, w.y, r.type);
+    if (said) pop(w.x + S.U * 0.05, w.y, said, { size: S.U * 0.055, col: '#ffe27a', life: 1.3 });
     else TE.ui.travel(r.n, w.x + S.U * 0.05, w.y, { size: S.U * 0.062 });
     TE.audio.sfx('gold');
   }

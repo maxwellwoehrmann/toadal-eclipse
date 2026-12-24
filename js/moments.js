@@ -234,17 +234,17 @@
   /* ---------- flies on their way to being counted ---------- */
   // Something rare turns out to have been a lot of small flies. They go and join the rest, and the number goes in front.
   // n: how many flies. o: what the number says (text, size, col, or bare for none), how long it hangs there first (wait), what it
-  // is all worth (sum), who to tell as it lands (land), where that is if it is not the count (to), and plain if it is nothing rare.
-  // To have something counted, use TE.ui.travel(), which calls this.
+  // is all worth (sum) and who to tell as it lands (land). To have something counted, use TE.ui.travel(), which calls this.
   function stream(x, y, n, o = {}) {
     if (quiet()) return false;
     const N = ($('#flies').offsetWidth ? $('#flies') : $('#count')).getBoundingClientRect(),
       b = V.cv.getBoundingClientRect(),
-      to = o.to || [N.left - b.left, N.top - b.top + N.height * 0.5, Math.min(N.width * 0.5, V.U * 0.24)],
+      to = [N.left - b.left, N.top - b.top + N.height * 0.5, Math.min(N.width * 0.5, V.U * 0.24)],
       land = o.land || (() => TE.ui.bump()),
       size = o.size || V.U * 0.074,
       half = o.text ? Math.min(V.W / 2 - 4, Math.max(26, String(o.text).length * size * 0.27 + 6)) : 0,
-      wait = o.text && !o.bare ? o.wait || 0.42 : 0.12;
+      wait = o.text && !o.bare ? o.wait || 0.42 : 0.12,
+      rich = !(o.sum < TE.game.seconds(TE.ui.LARGE)); // or else they are ordinary flies
     x = clamp(x, half, V.W - half);
     y = Math.max(y, x - half < V.hudW ? V.hudH + size : size);
     if (V.calm) {
@@ -255,7 +255,7 @@
       one = ((o.sum || 0) * (first ? 0.6 : 1)) / n;
     if (first)
       M.sums.push({
-        ...{ t: 0, x, y, to, wait, land, size, plain: o.plain },
+        ...{ t: 0, x, y, to, wait, land, size, rich },
         up: o.up === undefined ? 0.05 : o.up,
         text: o.text,
         col: o.col || '#ffe27a',
@@ -276,7 +276,7 @@
         my: y + Math.sin(a) * d,
         life: wait + HOP + 0.05 + i * 0.027 - go,
         z: V.U * rnd(0.022, 0.03),
-        id: o.plain ? 'fly' : 'gold'
+        id: rich ? 'gold' : 'fly'
       });
     }
     return true;
@@ -287,7 +287,7 @@
       if ((s.t += dt) >= s.wait + HOP) {
         s.done = true;
         s.land(s.sum, true);
-        if (!s.plain) TE.audio.sfx('sum');
+        if (s.rich) TE.audio.sfx('sum');
       }
     M.sums = M.sums.filter(s => !s.done);
     let home = -1;

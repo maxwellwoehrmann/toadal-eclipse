@@ -1279,62 +1279,24 @@
   // Something large has been won. It was paid at once, as everything is, but it says so where it happened, and the count does not
   // know about it until it has travelled there. n: how many (already paid). x, y: where, in the pond's own pixels.
   // o: size and col of the number, wait: how long it hangs there first (seconds), up: how far it drifts meanwhile (a share of U),
-  // text: if it should say something other than +n, bare: if you have shown the number yourself and only want the flies,
-  // plain: large, but nothing rare, so nothing turns gold.
+  // text: if it should say something other than +n, bare: if you have shown the number yourself and only want the flies.
   function travel(n, x, y, o = {}) {
     if (!(n > 0)) return;
     const V = TE.scene,
       many = clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16),
-      q = { n, all: n, t: 6, plain: o.plain }; // it always gets there in the end
+      q = { n, all: n, t: 6 }; // it always gets there in the end
     road.add(q);
     if (!TE.moments.stream(x, y, many, { text: '+' + fmt(n), ...o, sum: n, land: (k, first) => arrive(q, k, first) })) road.delete(q);
   }
+  const LARGE = 6; // how many seconds of the pond's own work something has to be worth before anything turns gold
   // k: how much of it has got here. The number itself comes first, and weighs more than all the flies behind it.
   function arrive(q, k, first) {
     pace = Math.min(pace, q.pace || 6);
-    bump(!first ? 0.4 : q.plain ? 1.2 : 1.7);
-    if (!q.plain) shine(0.7);
+    const plain = q.all < g.seconds(LARGE);
+    bump(!first ? 0.4 : plain ? 1.2 : 1.7);
+    if (!plain) shine(0.7);
     q.n -= k;
     if (q.n < 0.5 + (q.all || 0) * 1e-6 || q.t < 0) road.delete(q);
-  }
-  // Some prizes are not flies. They go to where they are kept, which is a pill under the count, and it gives a little when they get there.
-  function stow(text, x, y, type) {
-    const V = TE.scene,
-      buff = X.SPECIAL[type] && X.SPECIAL[type].buff,
-      size = V.U * 0.074;
-    drawBuffs();
-    const n = buff && $('#buffs').querySelector(`[data-id="${buff}"]`);
-    if (!n || V.calm) return V.pop(x, y, text, { size, col: '#ffe27a', life: 1.6 });
-    const a = $('#hud').getBoundingClientRect(), // measured by way of the box it is in, because it is still growing
-      z = V.cv.getBoundingClientRect(),
-      top = a.top - z.top + n.offsetTop,
-      to = [a.left - z.left + n.offsetLeft, top + n.offsetHeight / 2, n.offsetWidth * 0.4],
-      land = () => n.animate([{ transform: 'none' }, { transform: 'scale(1.14,1.2)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
-    TE.moments.stream(x, Math.max(y, top + n.offsetHeight + size), 0, { text, size, to, land, wait: 0.55, up: 0 }); // hanging clear of it
-  }
-  function drawBuffs() {
-    const list = Object.keys(S.buffs)
-      .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
-      .filter(b => b.q);
-    if (D.raining) list.push({ id: 'rain', q: { name: `Rain: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: S.rain.left });
-    if (S.act.left > 0) list.push({ id: 'act', q: { name: 'The Moon', fly: '' }, left: S.act.left });
-    const k = list.map(b => b.id).join(),
-      box = $('#buffs');
-    if (k !== buffKey) {
-      buffKey = k;
-      const old = {};
-      for (const n of box.children) old[n.dataset.id] = n;
-      box.replaceChildren(
-        ...list.map(b => {
-          if (old[b.id]) return old[b.id];
-          const n = el('li', '', `${b.q.fly ? '<canvas></canvas>' : ''}<span>${esc(b.q.name)}</span> <b></b>`);
-          n.dataset.id = b.id;
-          if (b.q.fly) odd(n.firstChild, 28, b.q.fly);
-          return n;
-        })
-      );
-    }
-    list.forEach((b, i) => set(box.children[i].lastChild, b.left > 0 && b.left < 1e4 ? Math.ceil(b.left) + ' s' : ''));
   }
   function drawHud() {
     if (tick > measured) {
@@ -1347,7 +1309,23 @@
       TE.scene.hudW = Math.min(a.right - z.left, z.width * 0.8);
       TE.scene.hudH = low - z.top;
     }
-    drawBuffs();
+    const list = Object.keys(S.buffs)
+      .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
+      .filter(b => b.q);
+    if (D.raining) list.push({ id: 'rain', q: { name: `Rain: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: S.rain.left });
+    if (S.act.left > 0) list.push({ id: 'act', q: { name: 'The Moon', fly: '' }, left: S.act.left });
+    const k = list.map(b => b.id).join();
+    if (k !== buffKey) {
+      buffKey = k;
+      $('#buffs').replaceChildren(
+        ...list.map(b => {
+          const n = el('li', '', `${b.q.fly ? '<canvas></canvas>' : ''}<span>${esc(b.q.name)}</span> <b></b>`);
+          if (b.q.fly) odd(n.firstChild, 28, b.q.fly);
+          return n;
+        })
+      );
+    }
+    list.forEach((b, i) => set($('#buffs').children[i].lastChild, b.left > 0 && b.left < 1e4 ? Math.ceil(b.left) + ' s' : ''));
     flag($('#btnStretch'), 'on', !!(S.flags.bent || S.life.metas) && !S.flags.egg && !D.touching);
     const cb = $('#btnCroak'),
       on = D.canCroak && !S.flags.egg;
@@ -2001,7 +1979,7 @@
     climb: drawClimb,
     bump,
     travel,
-    stow,
+    LARGE,
     tadpole,
     init,
     update,
