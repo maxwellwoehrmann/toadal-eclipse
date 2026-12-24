@@ -1,4 +1,4 @@
-/* Toadal Eclipse: the water.
+/* Toadal Eclipse: what the water shows.
    Everything below the horizon is painted on a canvas of its own, with everybody in it upside down, a few times a second. Every frame it is
    put on the screen in strips that slide a little, thin ones far away and thick ones near. When something falls in, they slide further. */
 (function (root) {
@@ -154,5 +154,5 @@
     }
     if (stands) c.drawImage(solid, 0, y0, w / dpr, solid.height / dpr);
   };
-  TE.water = { N, now, glass, wet };
+  TE.mirror = { N, now, glass, wet };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -434,7 +434,7 @@
     }
 
     // s: { pond, time, horizon, moon:{x,y,r,gone,pull}, rain, t, dpr, stir, water }
-    // water: somebody else paints everything below the horizon (water.js), because it moves. It is given this picture to do it with.
+    // water: somebody else paints everything below the horizon (mirror.js), because it moves. It is given this picture to do it with.
     let made = 0;
     function back(c, w, h, s) {
       const k = [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y, !!s.moon.gone, !!s.water].join();

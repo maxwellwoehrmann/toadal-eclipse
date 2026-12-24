@@ -109,7 +109,7 @@
     if (L) return L;
     const B = TE.toads.LOOKS[id],
       Z = zones[z];
-    L = { ...B, eye: { ...B.eye, iris: shine(B.eye.iris) } };
+    L = { ...B, eyeKey: '', eye: { ...B.eye, iris: shine(B.eye.iris) } };
     for (const f of ['skin', 'light', 'dark', 'ink', 'belly', 'throat']) if (B[f] && B[f][0] === '#') L[f] = seen(B[f], Z, B.own);
     looks.set(key, L);
     return L;
