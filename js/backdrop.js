@@ -59,7 +59,8 @@
       }
     }
   };
-  const ORDER = ['dawn', 'noon', 'dusk', 'night'];
+  const ORDER = ['dawn', 'noon', 'dusk', 'night'],
+    STIFF = { frozen: 1, desert: 1 }; // where the water does not move
   function lightAt(pond, time) {
     const set = (ART[pond] || ART.garden).light,
       p = (((time % 1) + 1) % 1) * 4,
@@ -79,6 +80,7 @@
       frame: m(A.frame, B.frame),
       glow: m(A.glow, B.glow),
       shade: lerp(A.shade, B.shade, k),
+      dawn: i === 0 ? 1 - k : i === 3 ? k : 0,
       night: i === 3 ? 1 - k : i === 2 ? k : 0,
       dusk: i === 2 ? 1 - k : i === 1 ? k : 0
     };
@@ -442,6 +444,18 @@
       c.drawImage(still, 0, 0, w, h);
       const hz = s.horizon * h,
         u = Math.min(w, h * 1.15);
+      // Water is the same picture again, in strips that slide a little, more the nearer they are.
+      if (!STIFF[s.pond]) {
+        const D = h - hz,
+          N = 24,
+          A = s.calm ? 0.3 : 1;
+        for (let i = 0; i < N; i++) {
+          const a = hz + 3 + D * Math.pow(i / N, 1.5),
+            z = hz + 3 + D * Math.pow((i + 1) / N, 1.5) - a,
+            m = (0.6 + (i / N) * 4.4) * A;
+          c.drawImage(still, 0, a * s.dpr, w * s.dpr, z * s.dpr + 1, Math.sin(s.t * 1.1 + i * 1.7) * m - m, a, w + m * 2, z + 1);
+        }
+      }
       if (L.night > 0.02)
         for (const q of stars) {
           const y = q[1] * hz * 0.8;
@@ -547,6 +561,7 @@
   TE.backdrop = {
     create,
     ART,
+    STIFF,
     pad,
     padFor: id => (ART[id] && ART[id].pad) || ((c, x, y, r, o) => pad(c, x, y, r, null, o)),
     lotus,

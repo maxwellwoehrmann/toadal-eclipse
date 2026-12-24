@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
-  const { oval, line, alpha, TAU, smooth } = TE.draw;
+  const { oval, line, mix, alpha, TAU, smooth } = TE.draw;
   const { LOOKS, drawToad, mouthPoint } = TE.toads;
   const { drawFly } = TE.flies;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
@@ -1716,7 +1716,7 @@
   // Lily pads do not move, so each is painted once and stamped. Forgotten when the pond or its size changes.
   const pads = new Map();
   let padKey = '';
-  function padStamp(c, x, y, r, notch) {
+  function padStamp(c, x, y, r, notch, z = 'near', side = 1) {
     const pond = G().state.pond,
       k0 = pond + S.U + S.dpr;
     if (k0 !== padKey) {
@@ -1735,8 +1735,10 @@
       TE.backdrop.padFor(pond)(k, R * 1.35, R * 0.95, R, { notch });
       pads.set(key, s);
     }
-    c.drawImage(s, x - R * 1.35, y - R * 0.95, R * 2.7, R * 1.9);
+    c.drawImage(TE.light.lit('pad' + key, s, z, side, (S.dpr * R) / 160), x - R * 1.35, y - R * 0.95, R * 2.7, R * 1.9);
   }
+  // Which side of somebody the light comes from.
+  const sideOf = q => (S.moon.gone ? (q.hero || q.x < S.hero.x ? 1 : -1) : q.x < S.moon.x * S.W || q.hero ? 1 : -1);
   // The far bank, with its cows and souvenirs, is refreshed a few times a second and not sixty.
   const bank = { cv: null, at: -9, key: '' };
   function farBank(c, W, H, U) {
@@ -1758,8 +1760,85 @@
       k.clearRect(0, 0, w, h);
       k.setTransform(S.dpr, 0, 0, S.dpr, 0, -top * S.dpr);
       scenery(k, W, H, U);
+      // far away, so the evening is in between; and a little mist where the water starts
+      const L = S.bg.light(),
+        [tone, much] = TE.light.bank,
+        y = (S.hz * H - top) * S.dpr,
+        z = U * S.dpr,
+        m = mix(L.sky[2], L.glow, 0.35);
+      k.setTransform(1, 0, 0, 1, 0, 0);
+      k.globalCompositeOperation = 'source-atop';
+      k.fillStyle = alpha(tone, much);
+      k.fillRect(0, 0, w, h);
+      k.globalCompositeOperation = 'source-over';
+      const g = k.createLinearGradient(0, y - z * 0.15, 0, y + z * 0.05);
+      g.addColorStop(0, alpha(m, 0));
+      g.addColorStop(0.72, alpha(m, 0.3 - 0.1 * L.night));
+      g.addColorStop(1, alpha(m, 0));
+      k.fillStyle = g;
+      k.fillRect(0, y - z * 0.15, w, z * 0.2);
     }
     c.drawImage(bank.cv, 0, top, W, tall);
+  }
+  // Everybody again, upside down in the water: painted a few times a second at half size, and stamped in strips that slide.
+  const glass = { cv: null, at: -9 };
+  function mirror(c, W, H, U) {
+    if (S.only || TE.backdrop.STIFF[G().state.pond] === 1) return;
+    const hz = S.hz * H,
+      D = H - hz,
+      k0 = S.dpr * 0.5,
+      w = Math.ceil(W * k0),
+      h = Math.ceil(D * k0),
+      M = TE.light;
+    if (!glass.cv) glass.cv = document.createElement('canvas');
+    const cv = glass.cv,
+      fresh = cv.width !== w || cv.height !== h;
+    if (fresh || S.t - glass.at > (S.calm || S.slow ? 0.25 : 0.12) || S.t < glass.at) {
+      glass.at = S.t;
+      if (fresh) {
+        cv.width = w;
+        cv.height = h;
+      }
+      const k = cv.getContext('2d');
+      k.setTransform(1, 0, 0, 1, 0, 0);
+      k.clearRect(0, 0, w, h);
+      const top = Math.max(0, hz - U * 0.42),
+        tall = Math.min(H - top, U * 0.42 + D * 0.5);
+      k.setTransform(k0, 0, 0, -k0 * 0.8, 0, 0);
+      k.save();
+      k.beginPath();
+      k.rect(0, -D, W, D);
+      k.clip();
+      if (bank.cv) k.drawImage(bank.cv, 0, top - hz, W, tall);
+      k.restore();
+      for (const q of [...S.toads, S.hero].sort((a, b) => a.v - b.v)) {
+        if ((NO_PAD[q.id] && !q.hero) || q.up || q.on || q.home || (q.hero && S.noHero)) continue;
+        const z = M.zone(q),
+          full = LOOKS[q.id].custom ? 0 : q.full,
+          B = TE.toads.bodySprite(q.id, q.size * S.dpr, full),
+          f = q.size / 100,
+          L = LOOKS[q.id];
+        k.setTransform(k0 * f, 0, 0, -k0 * f * 0.8, q.x * k0, (q.y - hz + q.hop - q.dropY) * k0);
+        k.drawImage(M.lit(q.id + full, B, z, sideOf(q), B.width / 220, L.custom ? null : L.eye), -110, -125, 220, 170);
+        if (L.custom) continue;
+        for (const d of [-1, 1]) {
+          k.beginPath();
+          k.ellipse(d * L.eye.x, L.eye.y, L.eye.r * 0.8, L.eye.r * 0.8 * (1 - Math.max(L.eye.lid, q.blink)), 0, 0, TAU);
+          k.fillStyle = mix(M.look(q.id, z).eye.iris, M.water[1], 0.35);
+          k.fill();
+        }
+      }
+    }
+    const N = 20,
+      A = S.calm ? 0.3 : 1;
+    c.globalAlpha = 0.44 + 0.1 * M.night;
+    for (let i = 0; i < N; i++) {
+      const a = D * Math.pow(i / N, 1.3),
+        z = D * Math.pow((i + 1) / N, 1.3) - a,
+        m = (0.8 + (i / N) * 5) * A;
+      c.drawImage(cv, 0, a * k0, w, Math.max(1, z * k0), Math.sin(S.t * 1.6 + i * 1.3) * m, hz + a, W, z + 0.6);
+    }
+    c.globalAlpha = 1;
   }
   function put(c, q, sink = 0) {
     const id = q.id;
@@ -1787,7 +1866,9 @@
         full: q.full,
         t: S.t
       },
-      S.dpr
+      S.dpr,
+      TE.light.zone(q),
+      sideOf(q)
     );
     c.globalAlpha = 1;
   }
@@ -1800,11 +1881,11 @@
     c.restore();
     c.beginPath();
     c.ellipse(q.x, q.y, q.size * 0.82, q.size * 0.2, 0, 0, TAU);
-    c.fillStyle = '#4b3a2a';
+    c.fillStyle = TE.light.col('#4b3a2a', 'front');
     c.fill();
     c.beginPath();
     c.ellipse(q.x + q.size * 0.1, q.y - q.size * 0.04, q.size * 0.6, q.size * 0.11, 0, 0, TAU);
-    c.fillStyle = '#6a5340';
+    c.fillStyle = TE.light.col('#6a5340', 'front');
     c.fill();
     if (sleepy && up < 0.5) {
       c.fillStyle = '#fff6d6';
@@ -1971,9 +2052,12 @@
         c.fillStyle = `rgba(28,66,72,${0.26 * S.rainK})`;
         c.fillRect(0, 0, W, H);
       }
+      TE.light.set(B.light(), !!S.moon.gone && !S.egg && !(TE.finale && TE.finale.on));
       if (!S.only) farBank(c, W, H, U);
       if (TE.sky && !S.only) TE.sky.draw(c, W, H, U);
       if (TE.guests) TE.guests.back(c, W, H, U);
+      B.shade(c, W, H, env);
+      mirror(c, W, H, U);
       c.lineWidth = Math.max(1, U * 0.003);
       for (const r of S.rings)
         if (r.t > 0) {
@@ -1983,7 +2067,7 @@
           c.strokeStyle = `rgba(236,255,240,${(1 - k) * 0.6})`;
           c.stroke();
         }
-      const pad = (k, x, y, r, o) => padStamp(k, x, y, r, o.notch),
+      const pad = (k, x, y, r, o) => padStamp(k, x, y, r, o.notch, o.z, o.s),
         allIce = g.derived.x('all.ice') > 1,
         all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), S.hero].sort((a, b) => a.v - b.v);
       if (S.egg) {
@@ -1994,7 +2078,7 @@
       }
       if (S.noHero) all.splice(all.indexOf(S.hero), 1);
       if (!S.only)
-        for (const q of S.toads) if ((q.on || q.up) && !NO_PAD[q.id]) pad(c, q.x, q.y - q.size * 0.03, q.size * 0.98, { notch: q.u * 9 + q.v * 5 }); // they have left, but not for good
+        for (const q of S.toads) if ((q.on || q.up) && !NO_PAD[q.id]) pad(c, q.x, q.y - q.size * 0.03, q.size * 0.98, { notch: q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) }); // they have left, but not for good
       for (const q of all) {
         if (!q.hero && q.id === 'spadefoot') {
           mud(c, q, S.mudK || 0, true);
@@ -2009,7 +2093,7 @@
           c.ellipse(q.x, q.y + q.size * 0.02, q.size * 0.8, q.size * 0.15, 0, 0, TAU);
           c.fillStyle = 'rgba(3,40,42,.35)';
           c.fill();
-        } else pad(c, q.x, q.y - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5 });
+        } else pad(c, q.x, q.y - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) });
         if (q.hero && st.pond === 'garden') TE.backdrop.lotus(c, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3);
         put(c, q);
         if (!q.hero && (q.id === 'wood' || allIce)) ice(c, q);
@@ -2041,7 +2125,6 @@
           S.dpr
         );
       }
-      B.shade(c, W, H, env);
       if (S.moon.gone && !S.egg && !(TE.finale && TE.finale.on)) {
         const h = S.hero,
           x = h.x,
@@ -2386,6 +2469,7 @@
     newFly,
     waterY,
     toadAt,
+    sideOf,
     openWeb,
     letGo,
     where,

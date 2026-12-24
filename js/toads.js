@@ -1871,8 +1871,9 @@
   }
 
   // pose: { look:{x,y}, blink:0..1, open:0..1, puff:0..1, squash:-1..1, flip, hats:[ids], still }
-  function drawToad(c, id, x, y, size, pose = {}, dpr = 1) {
-    const L = LOOKS[id],
+  // z and side: how far away it sits and which side the Moon is on (light.js). Leave them out for a picture in plain colours.
+  function drawToad(c, id, x, y, size, pose = {}, dpr = 1, z = '', side = 1) {
+    const L = z ? TE.light.look(id, z) : LOOKS[id],
       k = size / 100,
       q = pose.squash || 0;
     c.save();
@@ -1893,10 +1894,12 @@
         );
         foot(c, d * 28 + sw * 1.6, 34, d, 13, 3, L.pads ? 3.6 : 4.6, L.hand || L.dark, L.ink, L.pads ? L.pads * 0.8 : 0);
       }
-    c.drawImage(bodySprite(id, size * dpr, L.custom ? 0 : pose.full), BOX.x, BOX.y, BOX.w, BOX.h);
+    const full = L.custom ? 0 : pose.full || 0,
+      body = bodySprite(id, size * dpr, full);
+    c.drawImage(z ? TE.light.lit(id + full, body, z, side, body.width / BOX.w, L.custom ? null : L.eye) : body, BOX.x, BOX.y, BOX.w, BOX.h);
     if (pose.warts) {
       const w = wartSprite(id, pose.warts, size * dpr);
-      if (w) c.drawImage(w, BOX.x, BOX.y, BOX.w, BOX.h);
+      if (w) c.drawImage(z ? TE.light.lit(id + 'w' + pose.warts, w, z, side, 0.01) : w, BOX.x, BOX.y, BOX.w, BOX.h);
     }
     throat(c, L, pose.puff || 0);
     const look = pose.look || { x: 0, y: 0 },
@@ -1914,8 +1917,8 @@
       let tall = 60;
       for (const h of stack) tall += HAT_TALL[h] || 24;
       const step = Math.max(24, Math.ceil((size * dpr) / 24) * 24),
-        key = stack.join() + '@' + step,
-        now = stack.some(h => MOVES.has(h)) ? Math.floor((pose.t || 0) * 10) : 0;
+        key = stack.join() + '@' + step + z,
+        now = stack.some(h => MOVES.has(h)) ? Math.floor((pose.t || 0) * 10) : z ? TE.light.stamp() : 0;
       let s = towers.get(key);
       if (!s || s.now !== now) {
         const k = step / 100,
@@ -1941,6 +1944,7 @@
             q.restore();
             y -= HAT_TALL[h] || 24;
           }
+        TE.light.wash(q, cv.width, cv.height, z);
       }
       c.drawImage(s.cv, -85, hy - tall, 170, tall + 80);
     }
@@ -1972,5 +1976,5 @@
     return m ? { x: 0, y: m.y + m.dip * 0.7 } : { x: 0, y: -40 };
   }
 
-  TE.toads = { LOOKS, HATS, HAT_TALL, drawToad, mouthPoint, cache };
+  TE.toads = { LOOKS, HATS, HAT_TALL, drawToad, bodySprite, mouthPoint, cache };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -323,7 +323,7 @@
         s = 1 - 0.25 * k;
         sq = -0.3;
       }
-      TE.toads.drawToad(c, p.id, x, y, p.size * s, { squash: sq, open: p.t < FALL ? 0.7 : 0, look: { x: p.d * 0.6, y: 0.3 }, dangle: p.t < FALL ? 1 : 0, t: V.t }, V.dpr);
+      TE.toads.drawToad(c, p.id, x, y, p.size * s, { squash: sq, open: p.t < FALL ? 0.7 : 0, look: { x: p.d * 0.6, y: 0.3 }, dangle: p.t < FALL ? 1 : 0, t: V.t }, V.dpr, TE.light.zone(q), V.sideOf(q));
     }
   }
 
