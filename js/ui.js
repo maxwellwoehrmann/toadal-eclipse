@@ -828,6 +828,7 @@
   const PAGES = [
     ['toads', 'Toads'],
     ['odd', 'Odd flies'],
+    ['pairs', 'Two at once'],
     ['up', 'The way up'],
     ['cards', 'Postcards'],
     ['callers', 'Callers'],
@@ -862,6 +863,7 @@
         TE.letters ? TE.letters.key() : ''
       ].join();
     $('#chips [data-g=callers]').hidden = !(TE.guests && TE.guests.any());
+    $('#chips [data-g=pairs]').hidden = !(TE.pairs && TE.pairs.any());
     if (page !== 'sums' && key === sig.guide && !force) return;
     sig.guide = key;
     for (const b of $('#chips').children) b.setAttribute('aria-pressed', b.dataset.g === page);
@@ -904,7 +906,8 @@
         if (!k) shadow(n.firstChild);
         L.append(n);
       }
-      if (TE.pairs) TE.pairs.page(L);
+    } else if (page === 'pairs') {
+      TE.pairs.page(L);
     } else if (page === 'up') {
       const list = X.MARKS.concat(S.life.eclipses ? X.BEYOND : []),
         past = list.filter(m => S.marks[m.id]);

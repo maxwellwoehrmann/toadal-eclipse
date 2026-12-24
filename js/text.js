@@ -238,7 +238,6 @@
     ['Somewhere a frog has jumped in. You heard the sound of water.'],
     ['Nobody has said anything for a while. It is going well.'],
     ['Susan has redone the top left corner. You say it looks nice.', S => S.flags.susan],
-    ['If you tap Susan, she will go and get one for you. She has the legs for it.', S => S.flags.susan && !S.flags.b_fetch],
     ['One of the lily pads is a bit nicer than the others. You are on it.'],
     ['The Moon has moved slightly. You have not mentioned it.', S => !S.flags.moonless],
     ['You blink. You were not going to, but you do.'],

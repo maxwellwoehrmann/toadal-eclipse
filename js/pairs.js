@@ -12,7 +12,6 @@
   const INK = '#1d2630',
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
-    rnd = (a, b) => a + Math.random() * (b - a),
     eOut = t => 1 - Math.pow(1 - t, 3),
     spring = t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2),
     ring = (t, size, fast, fade) => (t < 0 ? 0 : size * Math.exp(-fade * t) * Math.cos(fast * t)),
@@ -26,7 +25,7 @@
   let g = null,
     S = null;
   const quiet = () => V.only || V.egg || V.leaving || (TE.finale && TE.finale.on),
-    sfx = (n, o) => TE.audio.sfx(n, o);
+    sfx = (n, o) => TE.audio.sfx('pairs', { ...o, n }); // all the noises in here go by one name
 
   /* ---------- silk ---------- */
   // When one of two that belong together is with Susan, or has only just gone down, a thread hangs between it and the other.
@@ -39,7 +38,7 @@
     return at;
   }
   function stepSilk(dt) {
-    const at = !quiet() && (S.web.length || g.lately().length) ? around() : null,
+    const at = S.flags.susan && !quiet() && (S.web.length || g.lately().length) ? around() : null,
       m = at && V.mouthOf(V.hero);
     for (const p of X.PAIRS) {
       let t = P.threads.find(q => q.p === p && !q.cut);
@@ -161,8 +160,9 @@
     HAUL = 0.22;
   function ask() {
     if (!S.flags.susan || quiet()) return false;
-    const mine = f => P.arms.some(a => a.uid === f.uid),
-      f = V.flies.filter(f => f.uid && !f.dead && !f.leaving && !f.held && !mine(f)).sort((a, b) => (a.left || 1) - (b.left || 1))[0];
+    // the one that would be gone first
+    const busy = f => P.arms.some(a => a.uid === f.uid),
+      [f] = V.flies.filter(f => f.uid && !f.dead && !f.leaving && !f.held && !busy(f)).sort((a, b) => (a.left || 1) - (b.left || 1));
     if (!f) return false;
     if (S.web.length + P.arms.filter(a => !a.parcel && !a.miss).length >= g.derived.webSlots) {
       sfx('no');
@@ -174,6 +174,16 @@
     P.arms.push({ uid: f.uid, f, type: f.type, t: 0, x: f.x, y: f.y, size: f.size, asked: true });
     sfx('cast', { pan: -0.4 });
     return true;
+  }
+  // She mentions it once, when you have known each other for a while and there is something for her to get.
+  function offer(dt) {
+    if ((P.look = (P.look || 0) - dt) > 0) return;
+    P.look = 1;
+    const F = S.flags;
+    if (!F.susan || F.b_fetch || F.b_offer || S.life.specials < 8 || S.web.length >= g.derived.webSlots || V.whip || quiet()) return;
+    // it has been here for a second, and will be for a while
+    const f = V.flies.find(f => f.uid && !f.dead && !f.leaving && !f.held && (1 - f.left) * f.life > 1 && f.left * f.life > 7);
+    if (f && TE.main.voice('Susan says that she could get that one, if you tapped her.', { p: 2 })) TE.main.once('offer');
   }
   // The rules have given it to her, because you asked or because its time was up.
   function wrapped(p) {
@@ -230,7 +240,8 @@
       f = V.flies.find(f => f.uid && !f.dead && !f.leaving),
       see = a || f,
       d = see ? Math.hypot(see.x - s[0], see.y - s[1]) || 1 : 1,
-      gx = busy ? ((a.x - s[0]) / d) * (a.t < THROW ? 0.014 : -0.008) + (a.t > THROW && a.t < THROW + WIND && !V.calm ? Math.sin(V.t * 70) * 0.0022 : 0) : 0,
+      pull = busy ? ((a.x - s[0]) / d) * (a.t < THROW ? 0.014 : -0.008) : 0,
+      gx = pull + (busy && a.t > THROW && a.t < THROW + WIND && !V.calm ? Math.sin(V.t * 70) * 0.0022 : 0),
       n = Math.ceil(dt / 0.012);
     if (P.shrug > 0) P.shrug -= dt;
     for (let i = 0; i < n; i++) {
@@ -272,8 +283,10 @@
         c.stroke();
         continue;
       }
-      const r = lerp(a.size * 0.56, U * 0.03, h);
-      bundle(c, a.type, x + (V.calm ? 0 : Math.sin(V.t * 60) * U * 0.002 * (1 - w)), y, r, w, (a.rot || 0) * (1 - w) + (V.calm ? 0 : Math.sin(w * Math.PI * 3) * 0.35 * (1 - h)));
+      const r = lerp(a.size * 0.56, U * 0.03, h),
+        k = V.calm ? 0 : 1,
+        turn = a.rot * (1 - w) + k * Math.sin(w * Math.PI * 3) * 0.35 * (1 - h);
+      bundle(c, a.type, x + k * Math.sin(V.t * 60) * U * 0.002 * (1 - w), y, r, w, turn);
     }
   }
   // Something odd with so much silk round it: four turns, and then it is a parcel.
@@ -414,7 +427,10 @@
       const k = ease(t, 0.02, 0.26),
         y = 0.2;
       A(lerp(-0.34, 0, k), lerp(0, y, k), { r: wig(t, 9, 0.05 * k), s: 1 + 0.1 * k });
-      for (const i of [-2, 2, -1, 1, 0]) flame(c, i * 0.15, y - 0.4 + Math.abs(i) * 0.15, (0.46 - Math.abs(i) * 0.08) * ease(t, 0.2 + Math.abs(i) * 0.06, 0.16), t + i * 1.7);
+      for (const i of [-2, 2, -1, 1, 0]) {
+        const e = Math.abs(i);
+        flame(c, i * 0.15, y - 0.4 + e * 0.15, (0.46 - e * 0.08) * ease(t, 0.2 + e * 0.06, 0.16), t + i * 1.7);
+      }
       B(lerp(0.34, 0, k), lerp(0, y - 0.66, k) + arc(k, 0.3), { s: 0.78, r: wig(t, 9, 0.12) });
     },
     // Up, over, and down on the wrong side, like always.
@@ -740,8 +756,10 @@
     if (o.gilt > 0.02) {
       const w = Math.ceil(px * 1.5);
       if (!gold) gold = document.createElement('canvas');
-      gold.width = gold.height = w;
+      if (gold.width !== w) gold.width = gold.height = w;
       const k = gold.getContext('2d');
+      k.globalCompositeOperation = 'source-over';
+      k.clearRect(0, 0, w, w);
       drawFly(k, id, w / 2, w / 2, px, T, 0, o.flap);
       k.globalCompositeOperation = 'source-atop';
       k.fillStyle = 'rgba(255,198,40,.64)';
@@ -763,7 +781,11 @@
     OUT = 0.24;
   function met(r) {
     P.next.push({ r, wait: 0.28 });
-    if (P.next.length > 3) P.next.shift();
+    // a joke is only told once, so it is never one of those that is left out
+    const old = P.next.findIndex(q => !q.r.first);
+    if (P.next.length > 3 && old >= 0) P.next.splice(old, 1);
+    const b = document.querySelector('#tabs [data-tab=guide]');
+    if (b && TE.ui.tab !== 'guide' && TE.main.once('twos')) b.classList.add('new');
   }
   // What it was good for, in as few words as possible.
   const paid = r => (r.lift ? 'one more stretch' : r.longer ? `${r.longer} seconds longer` : '+' + TE.fmt(r.n));
@@ -779,11 +801,12 @@
       L.y = Math.max(z, V.H * 0.24, V.hudH + z * 0.8);
     }
   }
-  const badge = on => document.querySelector('#pond').classList.toggle('paired', on);
+  // The effects under the counter and the label on the climb step aside for a moment.
+  const makeWay = on => document.querySelector('#pond').classList.toggle('paired', on);
   function stepCard(dt) {
     let L = P.now;
     if (quiet()) {
-      if (L) badge(false);
+      if (L) makeWay(false);
       P.now = null;
       P.next.length = 0;
       return;
@@ -793,7 +816,7 @@
       if (!q || (q.wait -= dt) > 0 || TE.moments.now || V.big > 0) return;
       P.next.shift();
       L = P.now = { r: q.r, p: q.r.pair, t: 0, stay: q.r.first ? 1.7 : 1.2 };
-      badge(true);
+      makeWay(true);
       sfx('meet');
     }
     const was = L.t;
@@ -815,13 +838,13 @@
     const f = WORLD[L.p.id];
     if (f && f.step && L.t > IN && L.t < IN + L.stay) f.step(L.t - IN, dt, L);
     // somebody else is waiting, or something larger has turned up
-    if (!L.go && (L.t > IN + L.stay || (L.t > IN + 0.75 && (P.next.length || TE.moments.now)))) {
+    if (!L.go && (L.t > IN + L.stay || (L.t > IN + 0.75 && (P.next.length || TE.moments.now)) || V.big > 0)) {
       L.go = L.t;
       if (L.r.n) TE.moments.stream(L.x, L.y, 12);
     }
     if (L.go && L.t > L.go + OUT) {
       P.now = null;
-      badge(false);
+      makeWay(false);
     }
   }
   function drawCard(c, W, H, U) {
@@ -862,8 +885,8 @@
     const big = clamp(U * 0.066, 19, 46),
       small = Math.max(15, big * 0.62),
       room = Math.min(W - 24, 2 * Math.min(L.x - 10, W - (V.lane ? 52 : 10) - L.x)),
-      fit = (text, size, weight) => {
-        c.font = weight ? `${weight} ${size}px "Baloo 2",sans-serif` : `${size}px "Bagel Fat One","Baloo 2",sans-serif`;
+      fit = (text, size) => {
+        c.font = `${size}px "Bagel Fat One","Baloo 2",sans-serif`;
         return size * Math.min(1, room / c.measureText(text).width);
       },
       y = L.y + z * 0.72 + big * 0.8,
@@ -871,10 +894,10 @@
       k2 = clamp((t - 0.24) / 0.16, 0, 1),
       tag = paid(L.r);
     c.globalAlpha = clamp((t - 0.04) / 0.08, 0, 1) * hush;
-    V.text(c, L.x, y, L.p.name, fit(L.p.name, big, 0) * k1, '#ffe27a');
+    V.text(c, L.x, y, L.p.name, fit(L.p.name, big) * k1, '#ffe27a');
     if (k2 > 0) {
       c.globalAlpha = k2 * hush;
-      V.text(c, L.x, y + small * 1.25, tag, fit(tag, small, 0), L.r.n ? '#fff6d6' : '#d6f7c0');
+      V.text(c, L.x, y + small * 1.25, tag, fit(tag, small), L.r.n ? '#fff6d6' : '#d6f7c0');
     }
     c.globalAlpha = 1;
   }
@@ -977,7 +1000,8 @@
       f = L && WORLD[L.p.id];
     if (f && f.pose && L.t > IN && !L.go) f.pose(q, pose, L.t - IN);
   });
-  // A few noises off. [when, what, how]
+  // A few noises off: [when, what, how].
+  const run = (n, from, gap, what) => Array.from({ length: n }, (_, i) => [from + i * gap, what, { i }]);
   const FOLEY = {
     onfire: [[0.24, 'puff']],
     toast: [
@@ -985,22 +1009,27 @@
       [0.52, 'splat']
     ],
     dragon: [[0.2, 'roar']],
-    heist: [0, 1, 2, 3, 4, 5].map(i => [0.05 + i * 0.2, 'toe', { i }]),
-    fingers: [0, 1, 2, 3, 4, 5].map(i => [0.5 + i * 0.05, 'coin', { i }]),
-    robot: [0, 1, 2, 3, 4, 5, 6].map(i => [i * 0.154, 'servo', { i }]),
-    cavalry: [0, 1, 2, 3, 4, 5].map(i => [0.12 + Math.floor(i / 3) * 0.44 + (i % 3) * 0.11, 'clop', { i: i % 3 }]),
-    dressage: [0, 1, 2, 3].map(i => [0.1 + i * 0.3, 'clop', { i: 1 }]),
-    george: [[0.2, 'knock']],
+    heist: run(6, 0.05, 0.2, 'toe'),
+    fingers: run(6, 0.5, 0.05, 'coin'),
+    dressage: run(4, 0.1, 0.3, 'clop'),
+    robot: run(7, 0, 0.154, 'servo'),
+    cavalry: [...run(3, 0.12, 0.11, 'clop'), ...run(3, 0.56, 0.11, 'clop')],
+    george: [
+      [0.2, 'prod'],
+      [1.04, 'prod']
+    ],
     arrow: [[0.12, 'whee']],
     extension: [[0.48, 'thud']],
     henge: [[0.52, 'thud', { deep: 1 }]],
     philosopher: [[0.26, 'ping']],
     lords: [[0.5, 'snore']],
-    lordofdance: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => [0.2 + i * 0.083, 'toe', { i: i * 3, hard: 1 }])
+    lordofdance: run(10, 0.2, 0.083, 'tap')
   };
 
   /* ---------- sounds ---------- */
+  // Everything that has a note is in the pond's own scale, which turns minor at night.
   const { tone, hiss, rattle, hz, degree } = TE.audio.kit,
+    note = (n, up = 24) => hz(degree(n, TE.audio.state.night > 0.5) + up),
     soft = (d, t, f, a, len, type = 'sine') =>
       tone(
         d,
@@ -1027,107 +1056,153 @@
           [len, 0]
         ]
       );
-  Object.assign(TE.audio.SFX, {
+  const NOISES = {
     // one thread, plucked
     silk(d, t) {
-      const f = hz(degree(10, TE.audio.state.night > 0.5) + 36);
-      soft(d, t, f, 0.05, 0.5);
-      soft(d, t + 0.09, f * 1.5, 0.035, 0.6);
+      soft(d, t, note(10, 36), 0.05, 0.5);
+      soft(d, t + 0.09, note(13, 36), 0.035, 0.6);
     },
     cast(d, t) {
-      hiss(d, t, 0.13, 0.11, 900, 4200, 1.6);
+      hiss(d, t, 0.14, 0.55, 900, 4200, 0.9);
     },
     wind(d, t) {
-      for (let i = 0; i < 4; i++) slide(d, t + i * 0.065, 340 * Math.pow(1.19, i), 520 * Math.pow(1.19, i), 0.06, 0.05, 'triangle');
+      for (let i = 0; i < 4; i++) slide(d, t + i * 0.065, note(5 + i) * 0.7, note(5 + i), 0.11, 0.05, 'triangle');
     },
     home(d, t) {
       slide(d, t, 210, 120, 0.2, 0.09);
-      soft(d, t + 0.02, hz(degree(7, 0) + 36), 0.05, 0.35);
+      soft(d, t + 0.02, note(7, 36), 0.05, 0.35);
+    },
+    no(d, t) {
+      soft(d, t, note(1), 0.13, 0.08, 'triangle');
+      soft(d, t + 0.11, note(0), 0.13, 0.11, 'triangle');
     },
     // Two notes a long way apart, that turn out to be the same note.
     meet(d, t) {
-      slide(d, t, 196, hz(degree(5, 0) + 24), 0.1, 0.27, 'triangle');
-      slide(d, t, 1760, hz(degree(5, 0) + 24), 0.05, 0.27, 'triangle');
-      TE.audio.SFX.plop(d, t + 0.25, { size: 0.7 });
-      TE.audio.SFX.plop(d, t + 0.3, { size: 1.1 });
+      slide(d, t, note(0), note(5), 0.09, 0.27, 'triangle');
+      slide(d, t, note(13), note(5), 0.045, 0.27, 'triangle');
+      for (const [at, f] of [
+        [0.25, 400],
+        [0.31, 300]
+      ])
+        slide(d, t + at, f, f * 2.4, 0.2, 0.09);
       [5, 7, 9, 12].forEach((n, i) => {
-        soft(d, t + 0.36 + i * 0.075, hz(degree(n, 0) + 24), 0.12, 0.5, 'triangle');
-        soft(d, t + 0.36 + i * 0.075, hz(degree(n + 2, 0) + 24), 0.07, 0.5);
+        soft(d, t + 0.38 + i * 0.075, note(n), 0.085, 0.5, 'triangle');
+        soft(d, t + 0.38 + i * 0.075, note(n + 2), 0.05, 0.5);
       });
     },
     puff(d, t) {
-      hiss(d, t, 0.34, 0.16, 300, 1900, 0.8);
-      for (let i = 0; i < 6; i++) hiss(d, t + 0.1 + i * 0.09 + Math.random() * 0.05, 0.012, 0.14, 3600, 2400, 1);
+      hiss(d, t, 0.36, 0.75, 300, 1900, 0.8);
+      for (let i = 0; i < 7; i++) hiss(d, t + 0.1 + i * 0.09 + Math.random() * 0.05, 0.014, 0.9, 3600, 2400, 0.8);
     },
     ping(d, t) {
-      soft(d, t, 1980, 0.09, 0.5);
-      soft(d, t, 1980 * 2.76, 0.025, 0.2);
+      soft(d, t, note(12, 36), 0.08, 0.5);
+      soft(d, t, note(12, 36) * 2.76, 0.022, 0.2);
     },
     splat(d, t) {
-      hiss(d, t, 0.09, 0.3, 1500, 420, 0.9);
-      slide(d, t, 170, 70, 0.3, 0.1);
+      hiss(d, t, 0.1, 0.8, 1500, 520, 0.8);
+      slide(d, t, 170, 70, 0.22, 0.1);
     },
     roar(d, t) {
-      hiss(d, t, 0.7, 0.3, 420, 1500, 0.7);
-      rattle(d, t, 88, { dur: 0.6, rate: 29, from: 0.8, to: 1.2, level: 0.35, floor: 0.4, mouth: [[420, 2, 1], [900, 3, 0.5]] });
+      hiss(d, t, 0.7, 0.7, 420, 1500, 0.7);
+      rattle(d, t, 88, {
+        dur: 0.6,
+        rate: 29,
+        from: 0.8,
+        to: 1.2,
+        level: 0.6,
+        floor: 0.4,
+        mouth: [
+          [420, 2, 1],
+          [900, 3, 0.5]
+        ]
+      });
     },
+    // on tiptoe
     toe(d, t, o) {
-      const f = o.hard ? 1500 + (o.i % 2) * 420 : hz([9, 7, 8, 5, 6, 3][o.i % 6] + 38);
-      soft(d, t, f, o.hard ? 0.06 : 0.09, o.hard ? 0.035 : 0.1, 'triangle');
-      if (o.hard) hiss(d, t, 0.018, 0.14, 3000, 1900, 1);
+      soft(d, t, note([9, 7, 8, 5, 6, 3][o.i % 6]), 0.22, 0.1, 'triangle');
+    },
+    // and in hard shoes
+    tap(d, t, o) {
+      soft(d, t, o.i % 3 ? 1920 : 1500, 0.24, 0.035, 'triangle');
+      hiss(d, t, 0.02, 1.1, 3000, 1900, 0.8);
     },
     coin(d, t, o) {
-      const f = hz(degree(12 + (o.i * 2) % 5, 0) + 24);
-      soft(d, t, f, 0.05, 0.14);
-      soft(d, t, f * 2.76, 0.02, 0.08);
+      const f = note(12 + ((o.i * 2) % 5));
+      soft(d, t, f, 0.12, 0.14);
+      soft(d, t, f * 2.76, 0.045, 0.08);
     },
     servo(d, t, o) {
-      slide(d, t, o.i % 2 ? 300 : 220, o.i % 2 ? 220 : 300, 0.045, 0.08, 'square');
+      slide(d, t, o.i % 2 ? 300 : 220, o.i % 2 ? 220 : 300, 0.08, 0.08, 'square');
     },
     clop(d, t, o) {
-      const f = [880, 880, 620][o.i || 0];
-      slide(d, t, f, f * 0.7, 0.2, 0.05, 'triangle');
-      hiss(d, t, 0.014, 0.14, f * 1.8, f * 1.4, 1);
+      const f = [880, 880, 620][o.i % 3];
+      slide(d, t, f, f * 0.7, 0.28, 0.05, 'triangle');
+      hiss(d, t, 0.016, 0.6, f * 1.8, f * 1.4, 1);
+    },
+    // with the end of a lance, not very hard
+    prod(d, t) {
+      slide(d, t, 620, 330, 0.18, 0.05, 'triangle');
+      hiss(d, t, 0.03, 0.4, 2600, 1400, 1);
     },
     whee(d, t) {
       hiss(d, t, 0.3, 0.12, 1200, 5200, 1.8);
-      slide(d, t + 0.02, 330, 700, 0.06, 0.55);
+      slide(d, t + 0.02, note(1), note(6), 0.06, 0.55);
     },
     thud(d, t, o) {
       const k = o.deep ? 0.7 : 1;
-      slide(d, t, 150 * k, 58 * k, 0.5, 0.16);
-      hiss(d, t, 0.12, 0.26, 900 * k, 260, 0.8);
+      slide(d, t, 150 * k, 58 * k, 0.24, 0.16);
+      slide(d, t, 520 * k, 330 * k, 0.16, 0.06, 'triangle');
+      hiss(d, t, 0.12, 0.8, 1100 * k, 420, 0.8);
     },
     snore(d, t) {
-      rattle(d, t, 74, { dur: 0.55, rate: 24, from: 0.86, to: 1.1, level: 0.34, floor: 0.15, mouth: [[300, 2, 1], [760, 4, 0.4]] });
-      hiss(d, t + 0.62, 0.4, 0.05, 900, 500, 1);
+      rattle(d, t, 74, {
+        dur: 0.55,
+        rate: 24,
+        from: 0.86,
+        to: 1.1,
+        level: 0.6,
+        floor: 0.15,
+        mouth: [
+          [300, 2, 1],
+          [760, 4, 0.7]
+        ]
+      });
+      hiss(d, t + 0.62, 0.4, 0.3, 900, 500, 1);
     }
-  });
+  };
+  TE.audio.SFX.pairs = (d, t, o) => NOISES[o.n](d, t, o);
 
   /* ---------- the page in the field guide ---------- */
-  P.key = () => X.PAIRS.map(p => TE.game.state.pairs[p.id] || 0).join();
+  // There is no such page until there is something to put on it.
+  P.any = () => !!TE.game.state.flags.b_silk || Object.keys(TE.game.state.pairs).length > 0;
+  P.key = () => X.PAIRS.map(p => TE.game.state.pairs[p.id] || 0).join() + P.any();
   const what = p =>
     p.lift
       ? 'One more stretch, free.'
       : p.longer
         ? `${p.of.map(b => X.BUFF[b].name.split(':')[0]).join(' and ')} ${p.of.length > 1 ? 'last' : 'lasts'} ${p.longer} seconds longer.`
         : `Another ${p.secs} seconds of flies.`;
+  const who = id => X.SPECIAL[id].name;
   P.page = L => {
     const { el, esc, paint } = TE.ui,
-      s = TE.game.state,
-      n = el('div', 'twos', '<h3>Two at once</h3><p class="soft">Some of them belong together. Eat one soon after the other and see. If you tap Susan, she will fetch one and hold on to it while you look for the other.</p>');
+      s = TE.game.state;
     let hidden = 0;
+    const intro =
+      'Some of them belong together. Eat one soon after the other and see. ' +
+      'If you tap Susan, she will fetch one and hold on to it while you look for the other.';
+    L.append(el('p', 'soft', intro));
     for (const p of X.PAIRS) {
       const k = s.pairs[p.id];
       if (!k && !(s.book[p.a] && s.book[p.b])) {
         hidden++;
         continue;
       }
-      const a = el(
-          'article',
-          'leaf small two',
-          `<canvas></canvas><div><h3>${k ? esc(p.name) + (k > 1 ? ` <small>${TE.fmt(k)} times</small>` : '') : 'Not introduced yet'}</h3>${k ? `<p>${esc(what(p))}</p><p class="soft">${esc(p.joke)}</p>` : `<p class="soft">${esc(X.SPECIAL[p.a].name)}, ${esc(X.SPECIAL[p.b].name.replace(/^[A-Z]/, m => m.toLowerCase()))}.</p>`}</div>`
-        ),
+      const times = k > 1 ? ` <small>${TE.fmt(k)} times</small>` : '',
+        name = k ? esc(p.name) + times : 'Not introduced yet',
+        text = k
+          ? `<p>${esc(what(p))}</p><p class="soft">${esc(p.joke)}</p>`
+          : `<p class="soft">${esc(who(p.a))}, ${esc(who(p.b).toLowerCase())}.</p>`,
+        a = el('article', 'leaf small two', `<canvas></canvas><div><h3>${name}</h3>${text}</div>`),
         cv = a.firstChild,
         [still, size, dx, dy] = STILL[p.id],
         show = t =>
@@ -1142,10 +1217,9 @@
           });
       show(still);
       if (k) again(cv, still, show);
-      n.append(a);
+      L.append(a);
     }
-    if (hidden) n.append(el('p', 'soft', hidden === X.PAIRS.length ? 'You have not met two of those yet.' : 'There are more. You have not met everybody yet.'));
-    L.append(n);
+    if (hidden) L.append(el('p', 'soft', 'There are more. You have not met everybody yet.'));
   };
   // Tap the picture and they do it again.
   function again(cv, still, show) {
@@ -1178,25 +1252,32 @@
     stepSilk(dt);
     stepArms(dt);
     stepCard(dt);
-    // the one with somebody waiting for it is opened first
-    if (V.webAt && V.webAt.length > 1 && P.threads.length) {
-      const due = w => (P.threads.some(t => !t.cut && S.web[w.i] && (t.p.a === S.web[w.i].type || t.p.b === S.web[w.i].type)) ? 0 : 1);
-      V.webAt.sort((a, b) => due(a) - due(b) || a.i - b.i);
-    }
+    offer(dt);
+  }
+  // From the keyboard, the parcel that somebody is waiting for is opened first.
+  function sortWeb() {
+    if (V.webAt.length < 2 || !P.threads.length) return;
+    const tied = w => P.threads.some(t => !t.cut && [t.p.a, t.p.b].includes((S.web[w.i] || {}).type));
+    V.webAt.sort((a, b) => tied(b) - tied(a) || a.i - b.i);
   }
   V.join('step', step);
   V.join('middle', (c, W, H, U) => {
-    if (quiet()) return;
+    if (quiet() || !S) return;
+    sortWeb(); // the web has just been drawn
     drawSilk(c, U);
     drawArms(c, U);
   });
   V.join('front', drawCard);
+  // Whichever is nearer to your finger is the one you meant. If that is Susan, you still get the fly as well.
   V.join('touch', (x, y, r, how) => {
-    if (how !== 'tap' || !V.susanAt || Math.hypot(x - V.susanAt[0], y - V.susanAt[1]) > Math.max(24, V.susanAt[2])) return false;
-    const under = V.near(x, y, r);
-    if (under.length && under[0].special) return false;
-    return ask() && !under.length;
+    if (how !== 'tap' || !V.susanAt) return false;
+    const [sx, sy, size] = V.susanAt,
+      d = Math.hypot(x - sx, y - sy),
+      [f] = V.near(x, y, r);
+    if (d > Math.max(24, size) || (f && (f.special || Math.hypot(f.x - x, f.y - y) < d))) return false;
+    return ask() && !f;
   });
-  Object.assign(P, { ask, play, PLAYS, STILL, around, show: (id, r) => met(Object.assign({ id, pair: X.PAIR[id], first: false, n: 1234567, longer: 0, lift: false }, r)) });
-  TE.pairs = P;
+  // show(id) is for looking at one without having to catch it.
+  const show = (id, r) => met({ id, pair: X.PAIR[id], first: false, n: 1234567, longer: 0, lift: false, ...r });
+  TE.pairs = Object.assign(P, { ask, play, show, PLAYS, STILL, NOISES, FOLEY });
 })(typeof window !== 'undefined' ? window : globalThis);

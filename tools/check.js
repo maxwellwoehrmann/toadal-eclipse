@@ -557,6 +557,16 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
     ok(S.specials.length === 1 && !g.fetch(a), 'and only once');
     ok(!g.fetch(d) && S.specials.length === 1, 'and not when her hands are full');
   }
+  {
+    // They are drawn in pairs.js, which cannot run here, so this only reads it.
+    const t = fs.readFileSync(J('pairs.js'), 'utf8'),
+      part = name => t.slice(t.indexOf(`const ${name} = {`), t.indexOf('\n  };', t.indexOf(`const ${name} = {`))),
+      plays = part('PLAYS'),
+      stills = part('STILL'),
+      noises = part('NOISES');
+    for (const p of X.PAIRS) ok(plays.includes(`\n    ${p.id}(c, t, A, B)`) && stills.includes(`\n    ${p.id}: [`), p.id + ' has a play and a picture');
+    for (const [, n] of part('FOLEY').matchAll(/'([a-z]+)'/g)) ok(noises.includes(`\n    ${n}(d, t`), 'there is such a noise: ' + n);
+  }
   const old = JSON.parse(JSON.stringify(fresh().state));
   delete old.pairs;
   const h = TE.createGame(old, 0);
