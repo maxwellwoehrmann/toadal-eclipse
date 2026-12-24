@@ -1282,13 +1282,18 @@
   // know about it until it has travelled there. n: how many (already paid). x, y: where, in the pond's own pixels.
   // o: size and col of the number, wait: how long it hangs there first (seconds), up: how far it drifts meanwhile (a share of U),
   // text: if it should say something other than +n, bare: if you have shown the number yourself and only want the flies.
-  function travel(n, x, y, o = {}) {
-    if (!(n > 0)) return;
-    const V = TE.scene,
-      many = clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16),
-      q = { n, all: n, t: 6 }; // it always gets there in the end
-    road.add(q);
-    if (!TE.moments.stream(x, y, many, { text: '+' + fmt(n), ...o, sum: n, land: (k, first) => arrive(q, k, first) })) road.delete(q);
+  const travel = (n, x, y, o) => owe(n)(x, y, o);
+  // The same, for something that is paid now and only said later. The count starts waiting now, or it would run on ahead and have to
+  // come all the way back. You are given the way to say it: x, y and o as above, or nothing at all if there is nothing to be said.
+  function owe(n) {
+    const q = { n, all: n, t: 6 }; // it always gets there in the end
+    if (n > 0) road.add(q);
+    return (x, y, o = {}) => {
+      if (!road.has(q)) return;
+      const many = clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16),
+        land = (k, first) => arrive(q, k, first);
+      if (x === undefined || !TE.moments.stream(x, y, many, { text: '+' + fmt(n), ...o, sum: n, land })) road.delete(q);
+    };
   }
   // k: how much of it has got here. The number itself comes first, and weighs more than all the flies behind it.
   function arrive(q, k, first) {
@@ -1975,6 +1980,7 @@
     strip: h => prop($('#climb .lickup'), '--h', h.toFixed(1) + '%'), // your tongue is holding the other end of it
     bump,
     travel,
+    owe,
     tadpole,
     init,
     update,

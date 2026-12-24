@@ -114,24 +114,28 @@
           V.smack(w.x, w.y, w.r * 0.7);
           V.tugged = V.t;
           say('silktug', { pan: -0.7 });
-          later(() => opened(r));
+          const tell = TE.ui.owe(r.n);
+          later(() => opened(r, tell));
         }
       }
     );
     return true;
   }
   // What it was. The same as if you had caught it yourself, only later, and with silk in your teeth.
-  function opened(r) {
-    if (quiet()) return;
+  function opened(r, tell) {
+    if (quiet()) return tell();
     if (TE.main.once('wrapping')) TE.main.voice(TE.text.SAY.silk, { p: 2 });
     const q = V.hero,
       m = V.mouthOf(q),
       y = Math.max(crown(q) - V.U * 0.02, V.hudH + V.U * 0.09);
-    if (gives(r.type)); // that is seen to further down
+    if (gives(r.type)) tell(); // that is seen to further down
     else if (r.n > 0) {
       const tag = V.tagOf(r.type, r.n);
-      if (tag) V.pop(q.x, y, tag, { size: V.U * 0.066, col: '#ffe27a', life: 1.6 });
-      else TE.ui.travel(r.n, q.x, y, { size: V.U * 0.066 });
+      if (!tag) tell(q.x, y, { size: V.U * 0.066 });
+      else {
+        V.pop(q.x, y, tag, { size: V.U * 0.066, col: '#ffe27a', life: 1.6 });
+        tell();
+      }
       say('gold');
     } else V.pop(q.x, y, 'it did not', { size: V.U * 0.042, life: 1.4 });
   }
@@ -360,16 +364,17 @@
     MID = [-0.02, -0.42];
   function thaw(n) {
     if (quiet()) return;
-    const all = TE.game.derived.x('all.ice') > 1,
+    const tell = TE.ui.owe(n),
+      all = TE.game.derived.x('all.ice') > 1,
       list = V.toads.filter(q => (q.id === 'wood' || all) && !q.away && !q.up).sort((a, b) => b.v - a.v),
       first = list.find(q => q.id === 'wood') || list[0] || V.hero;
     say('shards', { pan: (first.x / V.W) * 1.4 - 0.7 });
     list.forEach((q, i) => (q.cracked = V.t + Math.min(0.3, i * 0.035)));
     // then nothing, for a moment
     V.after(V.FROST.hold, () => {
-      if (quiet()) return;
+      if (quiet()) return tell();
       list.slice(0, 9).forEach((q, i) => V.after(Math.min(0.3, i * 0.035), () => smash(q, i < 5)));
-      TE.ui.travel(n, first.x, first.y - first.size * 1.15, { size: V.U * 0.06, col: '#d8f4ff' }); // everything it had caught was in there with it
+      tell(first.x, first.y - first.size * 1.15, { size: V.U * 0.06, col: '#d8f4ff' }); // everything it had caught was in there with it
       say('thaw');
     });
   }

@@ -2092,6 +2092,16 @@ dialog.roll .big {
     display: none;
   }
 }
+/* the very smallest phones: the heading and the button, and nothing between them */
+@media (max-width: 350px) {
+  h2 .more {
+    display: none;
+  }
+  h2 .all {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+}
 @media (pointer: coarse) {
   dialog .keys,
   .tick:has(#o-hover) {
