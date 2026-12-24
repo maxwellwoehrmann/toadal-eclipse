@@ -1911,7 +1911,8 @@
     for (const d of [-1, 1]) {
       const g = !gulp || (pose.side && pose.side !== d) ? 0 : gulp;
       if (g) c.translate(0, g * sink);
-      eye(c, L, d, look, Math.max(L.eye.lid * (pose.awake ? 0.25 : 1), pose.blink || 0, g * 0.95));
+      // looks: each eye minds its own business. wide: no lids at all.
+      eye(c, L, d, (pose.looks && pose.looks[d > 0 ? 1 : 0]) || look, Math.max(pose.wide ? 0 : L.eye.lid * (pose.awake ? 0.25 : 1), pose.blink || 0, g * 0.95));
       if (g) c.translate(0, -g * sink);
     }
     mouth(c, L, open);
