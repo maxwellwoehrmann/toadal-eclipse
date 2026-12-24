@@ -184,7 +184,7 @@
         e.fillStyle = g;
       }
       e.fillRect(0, 0, edge.width, edge.height);
-      c.globalAlpha = Z.rim;
+      c.globalAlpha = Z.rim * (o.tall ? 0.7 : 1);
       c.drawImage(edge, 0, 0, w, h, 0, 0, w, h);
       c.globalAlpha = 1;
     }

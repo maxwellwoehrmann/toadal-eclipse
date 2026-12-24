@@ -7,7 +7,7 @@
   const V = TE.scene,
     { mix, TAU } = TE.draw;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-  const N = 22,
+  const N = 34,
     CUT = Array.from({ length: N + 1 }, (_, i) => Math.pow(i / N, 1.35)),
     REACH = 0.08; // how far a splash is felt, as a share of the pond's height
   const want = new Array(N).fill(0), // how much each strip has been shaken
