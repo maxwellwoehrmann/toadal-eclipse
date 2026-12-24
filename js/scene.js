@@ -114,6 +114,8 @@
     gliders: [],
     babies: [],
     ptr: { x: 0, y: 0, in: false, down: false, mouse: false },
+    hudW: 0,
+    hudH: 0,
     hero: null,
     shake: 0,
     calm: false,
@@ -286,7 +288,7 @@
     let best = null,
       bd = 1e9;
     if (S.lookAt) best = S.lookAt;
-    else if (S.burp && S.burp.t > WIND && !q.hero) best = { x: S.hero.x, y: S.hero.y - S.hero.size * 0.6 };
+    else if (S.belch && S.belch.t > WIND && !q.hero) best = { x: S.hero.x, y: S.hero.y - S.hero.size * 0.6 };
     else if (q.aimAt && q.aimAt.t > S.t) best = q.aimAt;
     else {
       for (const f of S.flies) {
@@ -358,10 +360,14 @@
     wander(f, true);
     return f;
   }
+  // The counter and the buttons are in front of the sky, and a fly behind them cannot be seen or tapped.
+  const behind = (x, y, room = 0) => (x > S.W - 130 && y < 84 + room) || (x < S.hudW + 14 && y < S.hudH + 22 + room);
   function wander(f, inward) {
-    f.wx = rnd(inward ? 0.16 : 0.06, inward ? 0.84 : 0.92) * S.W;
-    f.wy = rnd(flyTop(), flyBottom());
-    if (f.wx > S.W - 130 && f.wy < 84) f.wx = S.W - rnd(140, 260);
+    for (let i = 0; i < 6; i++) {
+      f.wx = rnd(inward ? 0.16 : 0.06, inward ? 0.84 : 0.92) * S.W;
+      f.wy = rnd(flyTop(), flyBottom());
+      if (!behind(f.wx, f.wy, S.U * 0.03)) break;
+    }
     f.wait = Math.random() < 0.3 ? rnd(0.2, 0.9) : 0;
     f.perch = null;
   }
@@ -459,7 +465,7 @@
     f.y += (f.vy + oy) * dt;
     if (!f.perch && !f.leaving) {
       f.y = clamp(f.y, flyTop() * 0.7, flyBottom() + S.H * 0.03);
-      if (f.x > S.W - 120 && f.y < 78) {
+      if (behind(f.x, f.y)) {
         f.y += S.U * 0.5 * dt;
         f.vy = Math.max(f.vy, S.U * 0.1);
       }
@@ -472,14 +478,14 @@
   const fullness = n => (n < 10 ? 0 : n < 20 ? 1 : n < 40 ? 2 : n < 75 ? 3 : n < 130 ? 4 : 5);
   const WIND = 0.32; // how long you breathe in for
   function burp(n, pay) {
-    if (S.only || S.noHero || S.burp) return;
-    S.burp = { t: 0, k: n / (n + 60), n, pay };
+    if (S.only || S.noHero || S.belch) return;
+    S.belch = { t: 0, k: n / (n + 60), n, pay };
     S.hero.puffTo = 1;
     S.hero.puffT = WIND;
   }
   function stepBurp(dt) {
     const q = S.hero,
-      b = S.burp,
+      b = S.belch,
       lv = b && b.t < WIND ? q.full : fullness(G().state.streak.n);
     if (lv > q.full) {
       q.full = lv;
@@ -515,7 +521,7 @@
         mark = b.n >= 500 ? 9 : clamp(Math.round(1 + b.k * 8 + rnd(-1, 0.6)), 0, 8);
       if (list.length) say(pick(list), ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][mark], '', 1.3);
     }
-    if (b.t > WIND + (b.len || 0) + 1) S.burp = null;
+    if (b.t > WIND + (b.len || 0) + 1) S.belch = null;
   }
 
   /* ---------- tongues ---------- */
@@ -583,6 +589,7 @@
     q.sqv += g.load.length ? 7 : 4;
     if (!g.load.length) return;
     if (!(q.gulp > 0.45)) q.gulp = 1;
+    if (q.hero) TE.audio.sfx('glp');
     if (!S.tongues.some(o => o !== g && o.q === q && !o.over)) {
       q.busy = 0;
       q.open = Math.min(q.open, 0.35);
@@ -884,7 +891,11 @@
             big ? 1.5 : 0.8,
             big ? 1.5 : 1
           );
-          if (big) TE.audio.sfx('gold');
+          if (big) {
+            TE.audio.sfx('gold');
+            if (!S.calm) S.stop = 0.06;
+            if (res.n > 0) TE.moments.stream(f.x, f.y, 14);
+          }
         }
         TE.audio.sfx('lick', { streak: g.state.streak.n, pan: (first.x / S.W) * 1.2 - 0.6 });
       }

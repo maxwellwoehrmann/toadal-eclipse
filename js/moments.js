@@ -66,12 +66,42 @@
   const ENTER = 0.3,
     LICK = 0.5;
   function begin(mark) {
-    const z = Math.min(V.U * 0.32, V.H * 0.3),
-      y = Math.max(V.H * 0.31, 104 + z * 0.5);
-    M.now = { mark, t: 0, z, x: V.W * 0.5, y, hit: -1, off: -1, bend: 0, bv: 0, squash: 0, sv: 0, home: home(mark.id) };
+    if (mark.id === 'eyebrow') return ownFace();
+    M.now = { mark, t: 0, hit: -1, off: -1, bend: 0, squash: 0 };
+    lay(M.now);
     V.hideMark = mark.id;
+    $('#pond').classList.add('reaching');
     TE.audio.sfx('arrive');
   }
+  // Worked out afresh every frame, because the pond can change size at any moment.
+  function lay(L) {
+    L.z = Math.min(V.U * 0.34, V.H * 0.31);
+    L.x = V.W * 0.5 + Math.min(V.W * 0.13, L.z * 0.62);
+    L.y = Math.max(V.H * 0.31, 104 + L.z * 0.5);
+    L.home = home(L.mark.id);
+  }
+  // The first thing you can reach is yourself.
+  function ownFace() {
+    const q = V.hero,
+      L = TE.toads.LOOKS[q.id].eye || { x: 26, y: -84, r: 14 },
+      k = q.size / 100;
+    V.shoot(
+      q,
+      { x: q.x + L.x * k, y: q.y + (L.y - L.r * 1.05) * k, dead: true },
+      {
+        w: 1.7,
+        hold: 0.7,
+        onHit() {
+          q.happy = 0.75;
+          q.sqv = -5;
+          TE.audio.sfx('slap');
+          TE.audio.sfx('land');
+        }
+      }
+    );
+  }
+  // Something that has just been hit: a wobble that dies away. An exact curve, so a slow frame cannot make it explode.
+  const ring = (t, size, fast, fade) => (t < 0 ? 0 : size * Math.exp(-fade * t) * Math.cos(fast * t));
   function stepMark(dt) {
     const L = M.now;
     if (!L) {
@@ -81,23 +111,18 @@
     if (quiet()) return end();
     const was = L.t;
     L.t += dt;
-    // it wobbles like something that has just been licked
-    L.sv += (-L.squash * 420 - L.sv * 9) * dt;
-    L.squash += L.sv * dt;
-    L.bv += (-L.bend * 300 - L.bv * 8) * dt;
-    L.bend += L.bv * dt;
+    lay(L);
     if (was < ENTER && L.t >= ENTER) {
       const low = L.y + L.z * 0.3;
       V.shoot(
         V.hero,
-        { x: L.x - L.z * 0.06, y: low, dead: true },
+        { x: L.x - L.z * 0.16, y: low, dead: true },
         {
           w: 2.6,
           hold: LICK,
           onHit(g) {
             L.tongue = g;
             L.hit = L.t;
-            L.sv = 7;
             V.stop = V.calm ? 0 : 0.07;
             V.smack(g.tx, g.ty, L.z * 0.16, true);
             TE.audio.sfx('slap');
@@ -110,13 +135,10 @@
     if (L.hit >= 0 && L.off < 0) {
       const k = clamp((L.t - L.hit) / LICK, 0, 1),
         e = k * k * (3 - 2 * k);
-      L.tongue.ty = L.y + L.z * (0.3 - 0.62 * e);
-      L.tongue.tx = L.x + L.z * (-0.06 + 0.1 * Math.sin(k * 3));
-      L.bend += (-0.1 * Math.sin(k * Math.PI) - L.bend) * Math.min(1, dt * 14);
+      L.tongue.ty = L.y + L.z * (0.3 - 0.6 * e);
+      L.tongue.tx = L.x + L.z * (-0.16 + 0.24 * e);
       if (k >= 1) {
         L.off = L.t;
-        L.sv = -8;
-        L.bv = 5;
         TE.audio.sfx('unstick');
         for (let i = 0; i < 7; i++)
           V.puffs.push({
@@ -131,6 +153,9 @@
           });
       }
     }
+    // pushed over a little by the tongue, and springing back when it lets go
+    L.squash = L.hit < 0 ? 0 : ring(L.t - L.hit, 0.2, 24, 9) + (L.off < 0 ? 0 : ring(L.t - L.off, -0.17, 21, 6));
+    L.bend = L.hit < 0 ? 0 : L.off < 0 ? -0.16 * Math.sin(clamp((L.t - L.hit) / LICK, 0, 1) * Math.PI * 0.62) : ring(L.t - L.off, -0.15, 17, 5);
     const wait = M.next.length ? 0.55 : 1.5;
     if (!L.go && ((L.off >= 0 && L.t > L.off + wait) || (L.late && L.hit < 0 && L.t > L.late))) L.go = L.t;
     if (L.go && L.t > L.go + 0.5) {
@@ -143,6 +168,7 @@
   function end() {
     M.now = null;
     V.hideMark = '';
+    $('#pond').classList.remove('reaching');
   }
   function drawMark(c, W, H, U) {
     const L = M.now;
@@ -185,13 +211,21 @@
     const k = clamp((L.t - 0.12) / 0.2, 0, 1) * (1 - clamp(out * 3, 0, 1));
     if (k > 0) {
       const z = clamp(U * 0.062, 20, 44),
-        ty = L.y - L.z * 0.5 - z * 0.92;
+        ty = L.y - L.z * 0.5 - z * 0.92,
+        room = W - 116, // the buttons and the climb are on the right
+        fit = (text, size, weight) => {
+          c.font = weight ? `${weight} ${size}px "Baloo 2",sans-serif` : `${size}px "Bagel Fat One","Baloo 2",sans-serif`;
+          return size * Math.min(1, room / c.measureText(text).width);
+        },
+        small = fit(L.mark.does, Math.max(13, z * 0.42), 700);
+      c.font = `700 ${small}px "Baloo 2",sans-serif`;
+      const mid = Math.min(L.x, W - 58 - c.measureText(L.mark.does).width / 2);
       c.globalAlpha = k;
-      V.text(c, W / 2, ty, L.mark.name, z, '#fff6d6');
+      V.text(c, mid, ty, L.mark.name, fit(L.mark.name, z, 0), '#fff6d6');
       if (L.hit >= 0) {
         const q = clamp((L.t - L.hit) / 0.18, 0, 1);
         c.globalAlpha = k * q;
-        V.text(c, W / 2, ty + z * 0.68, L.mark.does, Math.max(13, z * 0.42) * (0.8 + 0.2 * spring(q)), '#d6f7c0', 0.3, 700);
+        V.text(c, mid, ty + z * 0.68, L.mark.does, small * (0.8 + 0.2 * spring(q)), '#d6f7c0', 0.3, 700);
       }
       c.globalAlpha = 1;
     }
@@ -236,8 +270,9 @@
 
   /* ---------- somebody new ---------- */
   // There is no more room on the pads, so they land on somebody, apologise, and get into the water.
+  const STAY = { surinam: 1, spadefoot: 1, goliath: 1, axolotl: 1, purple: 1, clawed: 1, flying: 1 }; // these do not arrive from above
   function drop(id, n = 1) {
-    if (quiet()) return false;
+    if (quiet() || STAY[id]) return false;
     const on = V.toads.filter(q => q.id === id && !q.dropY && !q.up && !q.on && !q.home);
     if (!on.length) return false;
     const many = Math.min(n, V.calm ? 1 : 5);

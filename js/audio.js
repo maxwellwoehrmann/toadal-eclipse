@@ -21,6 +21,7 @@
     timer = 0,
     air = null,
     lastLick = 0,
+    lastGulp = 0,
     walk = 6;
 
   /* ---------- notes ---------- */
@@ -626,6 +627,105 @@
     miss(d, t) {
       hiss(d, t, 0.08, 0.3, 1600, 700, 1.4);
     },
+    // Down it goes.
+    glp(d, t) {
+      const f = 210 + Math.random() * 40;
+      tone(
+        d,
+        t,
+        'sine',
+        [
+          [0, f * 1.5],
+          [0.045, f * 0.62],
+          [0.085, f * 0.95]
+        ],
+        [
+          [0.006, 0.17],
+          [0.05, 0.11],
+          [0.095, 0]
+        ]
+      );
+    },
+    // Something large turns up.
+    arrive(d, t) {
+      hiss(d, t, 0.32, 0.12, 300, 2400, 0.9);
+      [0, 7, 12].forEach((s, i) =>
+        tone(
+          d,
+          t + 0.03 + i * 0.045,
+          'triangle',
+          [
+            [0, hz(s + 24) * 0.7],
+            [0.12, hz(s + 24)]
+          ],
+          [
+            [0.06, 0.1],
+            [0.42, 0]
+          ]
+        )
+      );
+    },
+    // A very wet tongue on something that was not expecting it.
+    slap(d, t) {
+      hiss(d, t, 0.035, 0.5, 3600, 1200, 0.7);
+      hiss(d, t + 0.012, 0.16, 0.3, 1300, 320, 1.1);
+      tone(
+        d,
+        t,
+        'sine',
+        [
+          [0, 190],
+          [0.09, 62]
+        ],
+        [
+          [0.003, 0.55],
+          [0.06, 0.32],
+          [0.14, 0]
+        ]
+      );
+    },
+    unstick(d, t) {
+      hiss(d, t, 0.09, 0.16, 500, 2200, 2);
+      tone(
+        d,
+        t + 0.05,
+        'sine',
+        [
+          [0, 170],
+          [0.055, 820],
+          [0.07, 760]
+        ],
+        [
+          [0.02, 0.2],
+          [0.055, 0.3],
+          [0.1, 0]
+        ]
+      );
+    },
+    // One more, one more, one more.
+    count(d, t, o) {
+      const f = hz(degree(9 + Math.min(14, o.n || 0), 0) + 24);
+      tone(
+        d,
+        t,
+        'sine',
+        [[0, f]],
+        [
+          [0.003, 0.075],
+          [0.09, 0]
+        ]
+      );
+      tone(
+        d,
+        t,
+        'sine',
+        [[0, f * 2.76]],
+        [
+          [0.002, 0.018],
+          [0.035, 0]
+        ]
+      );
+    },
     // What a long streak turns into. k is how long it was, 0 to 1: a hiccup of a thing, or something the far bank can hear.
     burp(d, t, o) {
       const k = o.k || 0.2,
@@ -1106,6 +1206,10 @@
     if (name === 'lick' || name === 'tiny') {
       if (t - lastLick < (name === 'tiny' ? 0.12 : 0.07)) return;
       lastLick = t;
+    }
+    if (name === 'glp') {
+      if (t - lastGulp < 0.13) return;
+      lastGulp = t;
     }
     SFX[name](out(bus.sfx, o.pan, t), t, o);
   }

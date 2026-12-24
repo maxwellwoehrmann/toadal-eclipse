@@ -705,13 +705,20 @@
       first ? 'Not yet' : 'Not yet'
     );
   }
+  // The rules only change once it is dark, so nothing is lost if you walk away in the middle.
   function meta() {
+    if (!D.canMeta || TE.moments.wipe) return;
+    A.sfx('meta');
+    V.hero.happy = 1.4;
+    for (const q of V.toads) setTimeout(() => V.hop(q, 0.9), Math.random() * 420);
+    TE.moments.iris(becomeEgg, { shut: V.calm ? 0.35 : 1.05, open: 0.6, wait: 0.2 });
+  }
+  function becomeEgg() {
     if (!g.metamorphose()) return;
     S.flags.egg = 1;
     for (const n of document.querySelectorAll('.wallfly,.post,.back')) n.remove();
     wallFly = null;
     wallAt = 0;
-    A.sfx('meta');
     V.moon.act = '';
     V.toads = [];
     V.flies = [];

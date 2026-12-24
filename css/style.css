@@ -747,6 +747,15 @@ em {
   bottom: 10px;
 }
 
+/* the thing itself is here, so its label can wait */
+.reaching .stop b {
+  visibility: hidden;
+}
+/* between two lives nothing can be bought */
+#game.between {
+  pointer-events: none;
+}
+
 /* the climb */
 .rope {
   position: absolute;

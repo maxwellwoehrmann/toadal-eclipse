@@ -1081,16 +1081,28 @@
   }
 
   /* ---------- over the water ---------- */
-  let buffKey = '';
+  let buffKey = '',
+    measured = 0; // when to look again at how much sky the counter takes up
   function drawHud() {
     const w = words(S.flies),
       N = $('#flies');
     if (N._t !== w[0]) {
+      if (!N._t || N._t.length !== w[0].length) measured = 0;
       N._t = w[0];
       N.innerHTML = w[0].replace(/\d/g, '<i>$&</i>');
     }
     set($('#unit'), (w[1] ? w[1] + ' ' : '') + (S.flies === 1 ? 'fly' : 'flies'));
     set($('#rate'), D.income >= 0.05 && S.life.caught > 5 && !S.flags.egg ? `${fmt(D.income)} a second` : '');
+    if (tick > measured) {
+      measured = tick + 40;
+      const r = document.createRange();
+      r.selectNodeContents($('#count'));
+      const a = r.getBoundingClientRect(),
+        z = $('#pond').getBoundingClientRect(),
+        low = $('#rate').textContent ? $('#rate').getBoundingClientRect().bottom : a.bottom;
+      TE.scene.hudW = Math.min(a.right - z.left, z.width * 0.62);
+      TE.scene.hudH = low - z.top;
+    }
     const list = Object.keys(S.buffs)
       .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
       .filter(b => b.q);
