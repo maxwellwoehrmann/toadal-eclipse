@@ -317,6 +317,7 @@
     ],
     ['k2', 'Standing room only', 'Bring home 15 flies on one lick', S => (S.life.bestLick || 0) >= 15, 'The ones at the back had to hold on.'],
     ['k3', 'Manners', 'Burp 25 times', S => (S.life.burps || 0) >= 25, 'In some places it is a compliment to the cook. You are the cook.'],
+    ['k4', 'A betting toad', 'Win 10 bets', S => (S.life.bets || 0) >= 10, 'They have stopped betting. They still say it.'],
     ['q1', 'It thought it was safe', 'Catch 10 flies that were sitting still', S => S.life.settled >= 10, 'It had read about toads.'],
     ['q2', 'Nowhere to sit', 'Catch 200 flies that were sitting still', S => S.life.settled >= 200, 'Word has got round. They are standing.'],
     ['w1', 'Fly on the wall', 'Catch a fly that is not in the pond', S => S.life.wall >= 1, 'It heard everything.'],

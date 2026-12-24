@@ -462,7 +462,7 @@
         if (r.crit) crit++;
       });
       const best = list.length > (S.life.bestLick || 0),
-        r = { n, count: list.length, best, crit, streak: S.streak.n };
+        r = { n, count: list.length, stills: list.filter(s => s === 1).length, best, crit, streak: S.streak.n };
       if (best) S.life.bestLick = list.length;
       emit('catch', r);
       fill();
