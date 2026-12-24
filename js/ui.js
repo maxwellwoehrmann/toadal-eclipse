@@ -872,23 +872,17 @@
       t = performance.now() / 1000;
     paint(cv, Math.round(w), h, c => {
       TE.backdrop.pad(c, w / 2, h - 26, w * 0.46, null, { notch: -0.5 });
-      const id = S.body;
-      drawToad(
-        c,
-        id,
-        w / 2,
-        h - 24,
-        104 * (FIT[id] || 1) * (id === 'you' ? 1 : 0.95),
-        {
+      const id = S.body,
+        size = 104 * (FIT[id] || 1) * (id === 'you' ? 1 : 0.95),
+        pose = {
           look: { x: Math.sin(t * 0.7) * 0.5, y: -0.2 },
           blink: Math.sin(t * 1.3) > 0.985 ? 1 : 0,
           squash: Math.sin(t * 1.9) * 0.05,
           hats: S.worn,
           warts: D.warts,
           t
-        },
-        2
-      );
+        };
+      TE.answers.portrait(c, cv, id, w / 2, h - 24, size, pose); // it minds being poked, too
     });
   }
 

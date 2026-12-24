@@ -349,6 +349,7 @@
     q.sqv = -4;
   }
   function puffUp(id, dur = 0.26, power = 0.9) {
+    if (S.solo) return; // somebody is singing, and it is not the chorus (answers.js)
     for (const q of S.toads)
       if (q.id === id && Math.random() < 0.75) {
         q.puffTo = power;
@@ -1267,17 +1268,20 @@
   }
   // The circle that counts as touching yourself. Inside it, a press is a poke, a tickle or a stroke. Dragged out of it, it is your tongue.
   const onSelf = (x, y) => !!S.hero && Math.hypot(x - S.hero.x, y - (S.hero.y - S.hero.size * 0.45)) < S.hero.size * 0.62;
-  const tallOf = q => (q.hats || []).reduce((n, h) => n + (TE.toads.HAT_TALL[h] || 24), 0); // how high the hats go, in its own units
+  const feetOf = q => 0.33 + 0.0082 * Math.max(...(LOOKS[q.id].torso || [[50]]).map(p => p[0])), // how far out they go
+    tallOf = q => (q.hats || []).reduce((n, h) => n + (TE.toads.HAT_TALL[h] || 24), 0); // how high the hats go, in its own units
   function toadAt(x, y) {
     const list = [...S.toads, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
     for (const q of list)
       if (q) {
         const p = place(q),
-          z = p.size || q.size;
-        if (Math.abs(x - p.x) < z * 0.55 && y > p.y - z && y < p.y + z * 0.1) return q;
+          z = p.size || q.size,
+          low = q.id === 'surinam' ? 0.28 : 0.1; // she lies flat
+        if (Math.abs(x - p.x) < z * 0.55 && y > p.y - z && y < p.y + z * low) return q;
+        if (!q.hero) continue;
         // your hats are part of you, and so are your feet
-        if (q.hero && Math.abs(x - p.x) < z * 0.42 && y <= p.y - z && y > p.y - z * (1.06 + tallOf(q) / 100)) return q;
-        if (q.hero && Math.abs(x - p.x) < z * 0.76 && Math.abs(y - p.y + z * 0.05) < z * 0.15) return q;
+        if (Math.abs(x - p.x) < z * 0.42 && y <= p.y - z && y > p.y - z * (1.06 + tallOf(q) / 100)) return q;
+        if (Math.abs(x - p.x) < z * feetOf(q) && y > p.y - z * 0.2 && y < p.y + z * low) return q;
       }
     return null;
   }
@@ -2162,7 +2166,7 @@
       key = [W, H, S.dpr, G().state.pond].join();
     if (!bank.cv) bank.cv = document.createElement('canvas');
     // every frame while somebody is walking on it (S.busyBank says until when), and nearly so while somebody is playing with it (S.lively)
-    if (key !== bank.key || S.t - bank.at > (S.t < S.busyBank ? 0 : S.lively > S.t && !S.slow ? 0.03 : S.calm || S.slow ? 0.25 : 0.11) || S.t < bank.at) {
+    if (key !== bank.key || S.t - bank.at > (S.t < S.busyBank ? 0 : S.lively > S.t && !S.slow ? 0.04 : S.calm || S.slow ? 0.25 : 0.11) || S.t < bank.at) {
       bank.key = key;
       bank.at = S.t;
       const w = Math.ceil(W * S.dpr),
