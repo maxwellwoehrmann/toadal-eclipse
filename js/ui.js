@@ -363,7 +363,8 @@
     }
   }
   function drawShop(force) {
-    const busy = (!force && performance.now() - touched < 1500) || !!(sweep && !sweep.turn); // somebody is buying toads: nothing above their finger moves until they stop
+    // Somebody is buying toads: nothing above their finger moves until they stop. Nor does it while a tongue is going down the list.
+    const busy = (!force && performance.now() - touched < 1500) || !!(sweep && !sweep.turn);
     // improvements
     const room = allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6; // the toads underneath have to be on the screen as well
     const box = $('#ideas'),
@@ -458,6 +459,7 @@
           n.dataset.buy = 'toad';
           n.dataset.id = q.id;
           face(n.firstChild, q.id, 64, 56);
+          if (box.firstChild && !still()) n.classList.add('seen'); // so that is who it was
         }
         list.push(n);
       }
@@ -1280,22 +1282,61 @@
   // Something large has been won. It was paid at once, as everything is, but it says so where it happened, and the count does not
   // know about it until it has travelled there. n: how many (already paid). x, y: where, in the pond's own pixels.
   // o: size and col of the number, wait: how long it hangs there first (seconds), up: how far it drifts meanwhile (a share of U),
-  // text: if it should say something other than +n, bare: if you have shown the number yourself and only want the flies.
+  // text: if it should say something other than +n, bare: if you have shown the number yourself and only want the flies,
+  // plain: large, but nothing rare, so nothing turns gold.
   function travel(n, x, y, o = {}) {
     if (!(n > 0)) return;
     const V = TE.scene,
       many = clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16),
-      q = { n, all: n, t: 6 }; // it always gets there in the end
+      q = { n, all: n, t: 6, plain: o.plain }; // it always gets there in the end
     road.add(q);
     if (!TE.moments.stream(x, y, many, { text: '+' + fmt(n), ...o, sum: n, land: (k, first) => arrive(q, k, first) })) road.delete(q);
   }
   // k: how much of it has got here. The number itself comes first, and weighs more than all the flies behind it.
   function arrive(q, k, first) {
     pace = Math.min(pace, q.pace || 6);
-    bump(first ? 1.7 : 0.4);
-    shine(0.7);
+    bump(!first ? 0.4 : q.plain ? 1.2 : 1.7);
+    if (!q.plain) shine(0.7);
     q.n -= k;
     if (q.n < 0.5 + (q.all || 0) * 1e-6 || q.t < 0) road.delete(q);
+  }
+  // Some prizes are not flies. They go to where they are kept, which is a pill under the count, and it gives a little when they get there.
+  function keep(text, x, y, type) {
+    const V = TE.scene,
+      buff = X.SPECIAL[type] && X.SPECIAL[type].buff,
+      size = V.U * 0.074;
+    drawBuffs();
+    const n = buff && $('#buffs').querySelector(`[data-id="${buff}"]`);
+    if (!n || V.calm) return V.pop(x, y, text, { size, col: '#ffe27a', life: 1.6 });
+    const a = n.getBoundingClientRect(),
+      z = V.cv.getBoundingClientRect(),
+      to = [a.left - z.left, a.top - z.top + a.height / 2, a.width * 0.4],
+      land = () => n.animate([{ transform: 'none' }, { transform: 'scale(1.14,1.2)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    TE.moments.stream(x, y, 0, { text, size, to, land, wait: 0.55 });
+  }
+  function drawBuffs() {
+    const list = Object.keys(S.buffs)
+      .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
+      .filter(b => b.q);
+    if (D.raining) list.push({ id: 'rain', q: { name: `Rain: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: S.rain.left });
+    if (S.act.left > 0) list.push({ id: 'act', q: { name: 'The Moon', fly: '' }, left: S.act.left });
+    const k = list.map(b => b.id).join(),
+      box = $('#buffs');
+    if (k !== buffKey) {
+      buffKey = k;
+      const old = {};
+      for (const n of box.children) old[n.dataset.id] = n;
+      box.replaceChildren(
+        ...list.map(b => {
+          if (old[b.id]) return old[b.id];
+          const n = el('li', '', `${b.q.fly ? '<canvas></canvas>' : ''}<span>${esc(b.q.name)}</span> <b></b>`);
+          n.dataset.id = b.id;
+          if (b.q.fly) odd(n.firstChild, 28, b.q.fly);
+          return n;
+        })
+      );
+    }
+    list.forEach((b, i) => set(box.children[i].lastChild, b.left > 0 && b.left < 1e4 ? Math.ceil(b.left) + ' s' : ''));
   }
   function drawHud() {
     if (tick > measured) {
@@ -1308,23 +1349,7 @@
       TE.scene.hudW = Math.min(a.right - z.left, z.width * 0.8);
       TE.scene.hudH = low - z.top;
     }
-    const list = Object.keys(S.buffs)
-      .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
-      .filter(b => b.q);
-    if (D.raining) list.push({ id: 'rain', q: { name: `Rain: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: S.rain.left });
-    if (S.act.left > 0) list.push({ id: 'act', q: { name: 'The Moon', fly: '' }, left: S.act.left });
-    const k = list.map(b => b.id).join();
-    if (k !== buffKey) {
-      buffKey = k;
-      $('#buffs').replaceChildren(
-        ...list.map(b => {
-          const n = el('li', '', `${b.q.fly ? '<canvas></canvas>' : ''}<span>${esc(b.q.name)}</span> <b></b>`);
-          if (b.q.fly) odd(n.firstChild, 28, b.q.fly);
-          return n;
-        })
-      );
-    }
-    list.forEach((b, i) => set($('#buffs').children[i].lastChild, b.left > 0 && b.left < 1e4 ? Math.ceil(b.left) + ' s' : ''));
+    drawBuffs();
     flag($('#btnStretch'), 'on', !!(S.flags.bent || S.life.metas) && !S.flags.egg && !D.touching);
     const cb = $('#btnCroak'),
       on = D.canCroak && !S.flags.egg;
@@ -1484,7 +1509,12 @@
         x = a.left - b.left,
         y = a.top - b.top;
       if (!a.width || !b.width || Math.abs(x) + Math.abs(y) < 1) continue;
-      n._slide = n.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 170, delay: wait, fill: 'backwards', easing: 'cubic-bezier(.25,.9,.35,1)' });
+      n._slide = n.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], {
+        duration: 170,
+        delay: wait,
+        fill: 'backwards',
+        easing: 'cubic-bezier(.25,.9,.35,1)'
+      });
       sliding = performance.now() + wait + 170;
     }
   }
@@ -1496,7 +1526,9 @@
     const r = box.getBoundingClientRect(),
       x = e.clientX - r.left + box.scrollLeft,
       y = e.clientY - r.top + box.scrollTop;
-    return [...box.children].find(q => q.dataset.id && x >= q.offsetLeft && x < q.offsetLeft + q.offsetWidth && y >= q.offsetTop && y < q.offsetTop + q.offsetHeight) || n;
+    for (const q of box.children)
+      if (q.dataset.id && x >= q.offsetLeft && x < q.offsetLeft + q.offsetWidth && y >= q.offsetTop && y < q.offsetTop + q.offsetHeight) return q;
+    return n;
   }
   // A card that has been bought stays for a moment after the list has forgotten it, so that something can be taken off it.
   function ghost(n) {
@@ -1510,7 +1542,12 @@
     to.height = from.height;
     to.getContext('2d').drawImage(from, 0, 0);
     c.setAttribute('aria-hidden', 'true');
-    Object.assign(c.style, { left: a.left - b.left + box.scrollLeft + 'px', top: a.top - b.top + box.scrollTop + 'px', width: a.width + 'px', height: a.height + 'px' });
+    Object.assign(c.style, {
+      left: a.left - b.left + box.scrollLeft + 'px',
+      top: a.top - b.top + box.scrollTop + 'px',
+      width: a.width + 'px',
+      height: a.height + 'px'
+    });
     box.style.minHeight = a.height + 'px';
     box.append(c);
     return c;
@@ -1523,13 +1560,15 @@
         if (!box.querySelector('.going')) box.style.minHeight = '';
       };
     if (!c.animate || !c.isConnected) return off();
-    const out = { opacity: 0, transform: still() ? 'none' : 'scale(.96,.7)' };
-    c.animate(hit === true ? [{ transform: 'none' }, { transform: 'scale(1.03,.86)', offset: 0.14 }, { opacity: 1, transform: 'none', offset: 0.36 }, out] : [{ opacity: 1, transform: 'none' }, out], {
+    const here = { opacity: 1, transform: 'none' },
+      out = { opacity: 0, transform: still() ? 'none' : 'scale(.96,.7)' };
+    c.animate(hit === true ? [here, { ...FLAT, offset: 0.14 }, { ...here, offset: 0.36 }, out] : [here, out], {
       duration: hit === true ? 300 : hit || 140,
       fill: 'both'
     }).onfinish = off;
   }
-  const flat = n => still() || n.animate([{ transform: 'none' }, { transform: 'scale(1.03,.86)' }, { transform: 'none' }], { duration: 110, easing: 'ease-out' });
+  const FLAT = { transform: 'scale(1.03,.86)' },
+    flat = n => still() || n.animate([{ transform: 'none' }, FLAT, { transform: 'none' }], { duration: 110, easing: 'ease-out' });
   // Where a picture will be once everything has stopped moving, or nothing if it is out of sight.
   function sight(pic) {
     const box = $('#ideas'),
@@ -1588,7 +1627,8 @@
       who[id] = (who[id] || 1) * (k ? k[2] : 1);
     }
     for (const id in who) {
-      const on = (id === 'you' ? [V.hero] : V.toads.filter(q => (id === 'pond' ? !who[q.id] : q.id === id) && !q.dropY && !q.up)).sort((a, b) => a.x - b.x);
+      const everybody = V.toads.filter(q => (id === 'pond' ? !who[q.id] : q.id === id) && !q.dropY && !q.up),
+        on = id === 'you' ? [V.hero] : everybody.sort((a, b) => a.x - b.x);
       if (!on.length) continue;
       on.forEach((q, i) =>
         V.after((id === 'you' ? 0.2 : 0) + i * 0.04, () => {
@@ -1764,8 +1804,7 @@
     n.classList.remove('shake');
     n.offsetWidth;
     n.classList.add('shake');
-    const C = $('#count');
-    if (!still()) C.animate([{ translate: 0 }, { translate: '-5px' }, { translate: '4px' }, { translate: '-2px' }, { translate: 0 }], { duration: 230 });
+    if (!still()) $('#count').animate({ translate: ['0', '-5px', '4px', '-2px', '0'] }, { duration: 230 });
   }
   let touched = -1e9,
     boughtUp = -1e9;
@@ -1964,6 +2003,7 @@
     climb: drawClimb,
     bump,
     travel,
+    keep,
     tadpole,
     init,
     update,

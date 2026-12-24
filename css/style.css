@@ -246,6 +246,15 @@ button {
   padding: 3px 12px 3px 4px;
   font-weight: 700;
   font-size: 14px;
+  width: fit-content;
+  transform-origin: 16px 50%;
+  animation: pill 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes pill {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
 }
 #buffs canvas {
   width: 28px;
@@ -748,6 +757,29 @@ h2 .all:active {
 .row .live {
   color: var(--ink);
   font-weight: 600;
+}
+/* a shape in the mist turns out to be somebody */
+.row.seen {
+  animation: come 0.4s ease-out;
+}
+.row.seen > canvas {
+  animation: seen 1.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes seen {
+  0%,
+  40% {
+    filter: brightness(0) opacity(0.45);
+    scale: 0.9;
+  }
+  62% {
+    filter: none;
+    scale: 1.16;
+  }
 }
 .row.shy {
   pointer-events: none;

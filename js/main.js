@@ -482,7 +482,8 @@
       })
       .on('croak', p => {
         V.bigCroak();
-        U.travel(p.n, V.W / 2, Math.max(V.H * 0.27, 132) + V.U * 0.18, { size: V.U * 0.08, wait: 0.95, up: 0 }); // under the words, once they have been read
+        // what it won hangs under the words until they have been read
+        U.travel(p.n, V.W / 2, Math.max(V.H * 0.27, 132) + V.U * 0.18, { size: V.U * 0.08, wait: 0.95, up: 0 });
       })
       .on('thaw', p => V.crackIce(p.n))
       .on('born', () => V.birth())

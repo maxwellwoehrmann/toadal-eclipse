@@ -82,8 +82,8 @@
   function glass(l) {
     const d = Math.min(innerWidth < 640 ? 2 : 1.5, root.devicePixelRatio || 1),
       a = document.querySelector('#bank').getBoundingClientRect(),
-      side = a.left > 40,
-      b = l.host ? [0, 0, innerWidth, innerHeight] : [a.left - (side ? 5 : 0), a.top - (side ? 0 : 21), a.width + (side ? 5 : 0), a.height + (side ? 0 : 21)],
+      [dx, dy] = a.left > 40 ? [5, 0] : [0, 21],
+      b = l.host ? [0, 0, innerWidth, innerHeight] : [a.left - dx, a.top - dy, a.width + dx, a.height + dy],
       cv = (l.cv = TE.ui.el('canvas', 'over'));
     Object.assign(cv.style, { left: b[0] + 'px', top: b[1] + 'px', width: b[2] + 'px', height: b[3] + 'px' });
     cv.width = Math.ceil(b[2] * d);

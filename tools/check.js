@@ -409,7 +409,8 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
     page = fs.readFileSync(J('page.js'), 'utf8'),
     rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)),
     mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
-    lum = c => c.map(v => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0),
+    lin = v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)),
+    lum = c => c.reduce((a, v, i) => a + lin(v / 255) * [0.2126, 0.7152, 0.0722][i], 0),
     ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
   // [light, dark] for each colour, as the stylesheet mixes them; all: the amounts page.js would set
   const colour = (name, dark, tint, all) => {
