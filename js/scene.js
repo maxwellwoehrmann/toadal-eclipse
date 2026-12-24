@@ -2200,6 +2200,9 @@
         k.fillRect(0, 0, w, h);
       }
       k.globalCompositeOperation = 'source-over';
+      k.setTransform(S.dpr, 0, 0, S.dpr, 0, -top * S.dpr);
+      golden(k, W, H, U);
+      k.setTransform(1, 0, 0, 1, 0, 0);
       const g = k.createLinearGradient(0, y - z * 0.15, 0, y + z * 0.05);
       g.addColorStop(0, alpha(m, 0));
       g.addColorStop(0.72, alpha(m, 0.3 - 0.1 * L.night));
@@ -2373,15 +2376,21 @@
       c.fillStyle = 'rgba(214,220,210,.3)';
       c.restore();
     } else S.mumAt = null;
-    for (let i = Math.min(s.golden, 34) - 1; i >= 0; i--) {
+  }
+  // The golden ones sit in front of the mist, not in it. Nobody is going to lose sight of them again.
+  function golden(c, W, H, U) {
+    const s = G().state,
+      n = TE.light.night,
+      F = TE.finale;
+    // the first one has not arrived until the ending says so
+    for (let i = Math.min(s.golden, 34) - 1; i >= (F && F.on && F.long ? 1 : 0); i--) {
       const x = W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885),
         y = waterY(i ? -0.05 + (i % 4) * 0.035 : -0.02) - H * 0.012,
         z = U * (i ? 0.058 : 0.08);
-      c.beginPath();
-      c.arc(x, y - z * 0.4, z * 1.3, 0, TAU);
-      c.fillStyle = 'rgba(255,190,90,.14)';
-      c.fill();
-      drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0 }, S.dpr);
+      c.globalAlpha = 0.2 + 0.16 * n;
+      c.drawImage(TE.light.glow('water'), x - z * 1.5, y - z * 1.9, z * 3, z * 3);
+      c.globalAlpha = 1;
+      drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0 }, S.dpr, 'near', sideOf({ x }));
     }
   }
   function draw() {
