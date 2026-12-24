@@ -58,7 +58,7 @@
             if (L.on >= 0 || M.up !== L) return;
             L.on = L.t;
             V.smack(L.g.tx, L.g.ty, V.U * 0.022);
-            TE.audio.sfx('onestep', { n: 0, pan: 0.6 });
+            TE.audio.sfx('stretch', { pan: 0.6 }); // the nearer something new is, the higher it sounds
           }
         }
       );
