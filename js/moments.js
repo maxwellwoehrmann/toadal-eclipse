@@ -115,7 +115,7 @@
     if (L.on >= 0 && !V.calm) V.hero.sq += (-0.3 * pull - V.hero.sq) * Math.min(1, dt * 14); // it takes all of you
     V.hero.aimAt = { x: L.x, y, t: V.t + 0.2 };
     L.far = TE.dist(TE.game.derived.reach);
-    L.more = `+${Math.max(1, Math.round((worth() / L.from - 1) * 100))}%`;
+    L.more = `+${TE.fmt(Math.max(1, Math.round((worth() / L.from - 1) * 100)))}%`;
   }
   function drawUp(c, W, H, U) {
     const L = M.up && M.up.on >= 0 ? M.up : M.label;
@@ -172,20 +172,20 @@
   // out of the glass, and lives on the far bank from then on.
   // This never stops the pond. A tap on a fly takes the tongue away, and then the rest goes by quickly.
   const T = {
-    tongue: 0.13,
-    open: 0.26,
-    opened: 0.52,
-    come: 0.7,
-    away: 0.8,
+    tongue: 0.13, // up out of your mouth
+    open: 0.26, // the glass, from there
+    opened: 0.5,
+    come: 0.7, // your tongue comes into the picture
+    away: 0.8, // the fly has seen it
     hit: 0.92,
-    top: 1.4,
-    off: 1.5,
-    back: 1.56,
-    shut: 2.02,
-    gone: 2.2,
-    fall: 2.27,
-    land: 2.64,
-    end: 2.96
+    top: 1.38, // slowly
+    off: 1.47,
+    back: 1.53, // home
+    shut: 1.94,
+    gone: 2.1,
+    fall: 2.16, // after hanging there for as long as it takes to notice
+    land: 2.5,
+    end: 2.82
   };
   const STAR = [
     [0.3, 0.33],
