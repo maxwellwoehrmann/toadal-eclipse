@@ -195,6 +195,52 @@ const fresh = () => {
   ok(G.state.golden > 1500, 'sixteen Moons make more golden toads than were ever counted: ' + G.state.golden);
 }
 
+// What happens in the sky: js/swarms.js moves it about, but what it is worth is decided here.
+{
+  const g = fresh(),
+    S = g.state;
+  S.toads.common = 40;
+  g.recalc();
+  const one = g.seconds(1),
+    a = S.flies,
+    n0 = S.streak.n,
+    c0 = S.life.caught;
+  let sum = 0;
+  for (let left = 150; left > 0; left -= 16) sum += g.mouthful((X.MIDGES * Math.min(16, left)) / 150);
+  ok(Math.abs(sum / one - X.MIDGES) < 0.2 && S.flies - a === sum, `an evening of midges is worth ${X.MIDGES} seconds, however it is eaten: ${(sum / one).toFixed(2)}`);
+  ok(S.streak.n === n0 + 10 && S.quiet === 0, 'a mouthful is one more in a row, and you were there');
+  ok(S.life.caught === c0, 'but nobody has counted them');
+  ok(g.mouthful(1e-9) === 1, 'and it is never worth nothing');
+  ok(X.MIDGES + X.MIDGES_ALL <= 20 && X.PAST[0] < X.PAST[1] && X.PAST[1] <= 12, 'none of it is worth waiting for if you would rather not');
+}
+{
+  const g = fresh(),
+    S = g.state;
+  let n = 0;
+  g.on('dusk', () => n++);
+  S.flags.night = 1;
+  S.time = 0.1;
+  for (let i = 0; i < 4200; i++) g.tick(0.1);
+  ok(n === 1, 'it gets dark once a day: ' + n);
+  S.time = 0.45;
+  g.unwrap(S.web.push({ type: 'time', ate: 0 }) - 1);
+  ok(n === 2 && S.time > 0.5, 'even if a time fly moves the clock past it');
+  g.away(7 * 3600);
+  ok(n === 2, 'and nobody is told about the evenings they were not there for');
+}
+{
+  const g = fresh(),
+    S = g.state,
+    by = [];
+  g.on('croak', c => by.push(!!c.auto));
+  S.up.croak1 = 1;
+  S.genes.croakbuy = 1;
+  g.recalc();
+  g.croak();
+  S.croak = 0;
+  for (let i = 0; i < 20 && by.length < 2; i++) g.tick(0.1);
+  ok(by.join() === 'false,true', 'a croak knows whether it was you: ' + by);
+}
 // 4. Watching and not watching pay the same, as the game promises.
 {
   const mk = () => {
@@ -262,52 +308,6 @@ const fresh = () => {
 }
 for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity])
   ok(typeof TE.fmt(v) === 'string' && TE.words(v).length === 2 && !/NaN|undefined/.test(TE.fmt(v) + TE.words(v)), 'can say ' + v);
-// What happens in the sky: js/swarms.js moves it about, but what it is worth is decided here.
-{
-  const g = fresh(),
-    S = g.state;
-  S.toads.common = 40;
-  g.recalc();
-  const one = g.seconds(1),
-    a = S.flies,
-    n0 = S.streak.n,
-    c0 = S.life.caught;
-  let sum = 0;
-  for (let left = 150; left > 0; left -= 16) sum += g.mouthful((X.MIDGES * Math.min(16, left)) / 150);
-  ok(Math.abs(sum / one - X.MIDGES) < 0.2 && S.flies - a === sum, `an evening of midges is worth ${X.MIDGES} seconds, however it is eaten: ${(sum / one).toFixed(2)}`);
-  ok(S.streak.n === n0 + 10 && S.quiet === 0, 'a mouthful is one more in a row, and you were there');
-  ok(S.life.caught === c0, 'but nobody has counted them');
-  ok(g.mouthful(1e-9) === 1, 'and it is never worth nothing');
-  ok(X.MIDGES + X.MIDGES_ALL <= 20 && X.PAST[0] < X.PAST[1] && X.PAST[1] <= 12, 'none of it is worth waiting for if you would rather not');
-}
-{
-  const g = fresh(),
-    S = g.state;
-  let n = 0;
-  g.on('dusk', () => n++);
-  S.flags.night = 1;
-  S.time = 0.1;
-  for (let i = 0; i < 4200; i++) g.tick(0.1);
-  ok(n === 1, 'it gets dark once a day: ' + n);
-  S.time = 0.45;
-  g.unwrap(S.web.push({ type: 'time', ate: 0 }) - 1);
-  ok(n === 2 && S.time > 0.5, 'even if a time fly moves the clock past it');
-  g.away(7 * 3600);
-  ok(n === 2, 'and nobody is told about the evenings they were not there for');
-}
-{
-  const g = fresh(),
-    S = g.state,
-    by = [];
-  g.on('croak', c => by.push(!!c.auto));
-  S.up.croak1 = 1;
-  S.genes.croakbuy = 1;
-  g.recalc();
-  g.croak();
-  S.croak = 0;
-  for (let i = 0; i < 20 && by.length < 2; i++) g.tick(0.1);
-  ok(by.join() === 'false,true', 'a croak knows whether it was you: ' + by);
-}
 // 6. Things that were once wrong, and are not to be wrong again.
 {
   const g = fresh(),

@@ -1968,12 +1968,8 @@
     }
     const able = D.sweep && S.sweepIn <= 0 && !S.egg && !S.only && !S.carry && !S.noHero && !S.leaving && g.canLick(),
       finger = S.ptr.down && !(S.grab && S.grab.q),
-      hovering =
-        S.hover &&
-        S.ptr.in &&
-        S.ptr.mouse &&
-        (S.whip ? S.whip.t < 0.7 || S.whip.on.length : near(S.ptr.x, S.ptr.y, reach()).length || lured(S.ptr.x, S.ptr.y, reach()));
-    if (S.whip || able) stepLong(dt, able && (finger || S.keyHeld || hovering));
+      hovering = S.hover && S.ptr.in && S.ptr.mouse && (S.whip ? S.whip.t < 0.7 || S.whip.on.length : near(S.ptr.x, S.ptr.y, reach()).length);
+    if (S.whip || able) stepLong(dt, able && (finger || S.keyHeld || hovering || (S.hover && S.ptr.in && S.ptr.mouse && !S.whip && lured(S.ptr.x, S.ptr.y, reach()))));
     const A = TE.audio;
     if (!(A.ctx && A.ctx.state === 'running') && S.toads.length && !S.only && !S.noFlies && (S.croakIn = (S.croakIn || 0) - dt) < 0) {
       S.croakIn = rnd(0.5, 1.5) / new Set(S.toads.map(q => q.id)).size;

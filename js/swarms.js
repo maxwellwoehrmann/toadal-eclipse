@@ -659,7 +659,7 @@
       z = V.U * (gold ? 0.075 : Math.min(0.074, 0.042 + 0.0024 * many));
     if (!sum) return;
     V.pop(...above(0), '+' + TE.fmt(sum), { size: z, col: gold ? '#ffe27a' : r.crit ? '#ffd35a' : '#fff6d6', life: gold ? 1.7 : 1 });
-    if (p && P.once) V.pop(...above(z * 1.05), `all ${P.list.length === 9 ? 'nine' : 'eight'} at once`, { size: V.U * 0.052, col: '#ffe27a', life: 1.9 });
+    if (p && P.once) V.pop(...above(z * 1.05), `all ${V.WORD[P.list.length]} at once`, { size: V.U * 0.052, col: '#ffe27a', life: 1.9 });
     else if (many > 4 && (r.best || V.t - (V.boastAt || -9) > 8)) {
       V.boastAt = V.t;
       V.pop(...above(z * 1.05), `${V.WORD[many] || many} at once`, { size: V.U * 0.05, col: '#ffe27a', life: 1.4 });
@@ -783,7 +783,8 @@
     P = { t: -0.9, name, d, list: [], smoke: [], key: '', road: [], eye: { x: 0, y: 0, t: 0 }, taken: 0, won: 0, once: false };
     const at = spots(0);
     for (let i = 0; i < at.length; i++) {
-      const f = V.newFly('fly', { past: i + 1, daze: 1, held: true, look: d > 0 ? 'ace' : 'ace2', x: -99, y: -99, grow: 1, wait: 1e9 });
+      // daze: they are worth two each. past, spoken: nobody else's
+      const f = V.newFly('fly', { past: i + 1, spoken: 1, daze: 1, held: true, look: d > 0 ? 'ace' : 'ace2', x: -99, y: -99, grow: 1, wait: 1e9 });
       P.list.push(f);
     }
     V.few = 0.5;
@@ -897,7 +898,7 @@
   }
   function over() {
     for (const f of P.list) {
-      if (V.noFlies || V.leaving) Object.assign(f, { past: 0, daze: 0, held: false, wait: 0 });
+      if (V.noFlies || V.leaving) Object.assign(f, { past: 0, spoken: 0, daze: 0, held: false, wait: 0 });
       else f.dead = true;
     }
     drone(P, 99);
