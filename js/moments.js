@@ -420,6 +420,7 @@
     }
     if (crossed(L, was, T.off)) TE.audio.sfx('unstick');
     if (crossed(L, was, T.shut)) TE.audio.sfx('tick');
+    if (crossed(L, was, T.fall) && !L.star && !V.calm) TE.audio.sfx('tumble');
     V.lookAt = L.t < T.fall ? { x: L.x, y: L.y } : { x: L.home[0], y: L.home[1] };
     if (crossed(L, was, T.land)) {
       const [x, y, z] = L.home;
@@ -544,7 +545,8 @@
     if (L.t >= T.fall) return drawFall(c, U, true);
     const t = L.t,
       r = L.r,
-      x = L.x,
+      jolt = V.calm || L.view.still ? 0 : ring(t - T.hit, r * 0.05, 34, 9), // it was a wet one
+      x = L.x + jolt,
       [ax, ay] = L.view.at,
       grow = clamp((t - T.open) / (T.opened - T.open), 0, 1),
       shut = clamp((t - T.shut) / (T.gone - T.shut), 0, 1),
@@ -607,8 +609,8 @@
         fit = Math.min(1, (W - 26) / width(c, L.mark.name, z)),
         s = V.calm ? 1 : 0.7 + 0.3 * spring(told);
       c.globalAlpha = told;
-      V.text(c, x, ty, L.mark.name, z * fit * s, '#fff6d6');
-      V.text(c, x, ty + z * 0.76, TE.dist(L.mark.m), z * 0.62 * s, '#fff6d6');
+      V.text(c, L.x, ty, L.mark.name, z * fit * s, '#fff6d6');
+      V.text(c, L.x, ty + z * 0.76, TE.dist(L.mark.m), z * 0.62 * s, '#fff6d6');
     }
     c.restore();
   }
@@ -806,6 +808,24 @@
           [0.05, 0.07],
           [k * 0.8, 0.13],
           [k, 0]
+        ]
+      );
+    },
+    // On its way down to the bank, over and over.
+    tumble(d, t) {
+      tone(
+        d,
+        t,
+        'sine',
+        [
+          [0, 1150],
+          [0.12, 1000],
+          [0.36, 430]
+        ],
+        [
+          [0.03, 0.05],
+          [0.25, 0.075],
+          [0.37, 0]
         ]
       );
     },

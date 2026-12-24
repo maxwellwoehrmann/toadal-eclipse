@@ -551,7 +551,7 @@
         }
         was.over = true;
         from = { x: was.x, y: was.y };
-        riders = [...was.riders, ...was.load.map((f, i) => ({ id: f.id, size: f.size, seed: f.t, t: -0.03 * i }))];
+        riders = [...was.riders, ...was.load.map((f, i) => ({ id: f.id, size: f.size, seed: f.t, t: -0.03 * i, lucky: f.lucky }))];
       }
     }
     const d = from ? Math.hypot(target.x - from.x, target.y - from.y) : Math.hypot(target.x - m.x, target.y - m.y);
@@ -596,11 +596,12 @@
     g.t += dt;
     if (g.riders.length) {
       for (const b of g.riders) b.t += dt;
-      const n = g.riders.length;
-      g.riders = g.riders.filter(b => b.t < 0.17);
-      if (g.riders.length < n) {
+      const down = g.riders.filter(b => b.t >= 0.17);
+      if (down.length) {
+        g.riders = g.riders.filter(b => b.t < 0.17);
         if (!(g.q.gulp > 0.3)) g.q.gulp = 1;
         TE.audio.sfx('glp');
+        for (const fn of hooks.swallow) fn(down, down.some(b => b.lucky));
       }
     }
     const m = (g.m = mouthOf(g.q));
@@ -1016,7 +1017,7 @@
       w.y = was.y;
       w.cx = (m.x + w.x) / 2;
       w.cy = (m.y + w.y) / 2;
-      w.on = was.load.map(f => ({ id: f.id, x: f.x, y: f.y, size: f.size, t: 0.05, seed: f.t, paid: true }));
+      w.on = was.load.map(f => ({ id: f.id, x: f.x, y: f.y, size: f.size, t: 0.05, seed: f.t, paid: true, lucky: f.lucky }));
       if (w.on.length) w.first = 0;
     }
     return w;
@@ -1186,7 +1187,7 @@
     }
     TE.audio.sfx('glp', { big: n > 5 || w.feast });
     const r = fresh.length ? g.catchString(fresh.map(b => b.still)) : null;
-    for (const fn of hooks.swallow) fn(w.on, !!r && r.crit > 0);
+    for (const fn of hooks.swallow) fn(w.on, (!!r && r.crit > 0) || w.on.some(b => b.lucky));
     if (!r) return;
     let tall = 0;
     for (const h of q.hats) tall += TE.toads.HAT_TALL[h] || 24;
