@@ -1330,12 +1330,17 @@
           if (old[b.id]) return old[b.id];
           const n = el('li', '', `${b.q.fly ? '<canvas></canvas>' : ''}<span>${esc(b.q.name)}</span> <b></b>`);
           n.dataset.b = b.id;
+          n._since = tick;
           if (b.q.fly) odd(n.firstChild, 28, b.q.fly);
           return n;
         })
       );
     }
-    list.forEach((b, i) => set($('#buffs').children[i].lastChild, b.left > 0 && b.left < 1e4 ? Math.ceil(b.left) + ' s' : ''));
+    list.forEach((b, i) => {
+      const n = $('#buffs').children[i];
+      set(n.lastChild, b.left > 0 && b.left < 1e4 ? Math.ceil(b.left) + ' s' : '');
+      flag(n, 'read', tick - n._since > 38);
+    });
     flag($('#btnStretch'), 'on', !!(S.flags.bent || S.life.metas) && !S.flags.egg && !D.touching);
     const cb = $('#btnCroak'),
       on = D.canCroak && !S.flags.egg;

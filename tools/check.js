@@ -400,6 +400,36 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
     ok(T.DAYS[k].length <= 84, 'short enough for a phone: ' + T.DAYS[k]);
   }
 }
+// One croak is one croak, however much it sets off. And whatever you have eaten can be seen.
+{
+  const g = fresh(),
+    S = g.state,
+    heard = [];
+  Object.assign(S.toads, { common: 20, wood: 5, spadefoot: 2 });
+  S.up.croak1 = S.up.croak4 = 1;
+  g.recalc();
+  S.ice = 5000;
+  for (const e of ['croak', 'thaw', 'buff']) g.on(e, p => heard.push([e, p]));
+  const f0 = S.flies;
+  ok(g.croak() && !g.croak(), 'one croak, and then a rest');
+  const c = heard.filter(h => h[0] === 'croak').map(h => h[1]);
+  ok(c.length === 1 && !heard.some(h => h[0] === 'thaw'), 'a croak that thaws the ice is announced once: ' + heard.map(h => h[0]));
+  ok(c[0].cold === 5000 && S.flies === f0 + c[0].n + 5000 && S.life.thaws === 1, 'and what was in the ice is paid, once');
+  ok(c[0].auto === false && S.buffs.awake > 0, 'you did that, and it woke somebody');
+  S.croak = 0;
+  S.genes.croakbuy = 1;
+  g.recalc();
+  for (let i = 0; i < 8; i++) g.tick(0.1);
+  const d = heard.filter(h => h[0] === 'croak').map(h => h[1]);
+  ok(d.length === 2 && d[1].auto === true, 'and it knows when nobody pressed anything');
+}
+{
+  const src = fs.readFileSync(J('powers.js'), 'utf8'),
+    show = src.slice(src.indexOf('const SHOW = {'), src.indexOf('function stepPowers'));
+  for (const b of X.BUFFS) ok(new RegExp('\\n    ' + b.id + ': \\{').test(show), 'there is something to see when you have eaten this: ' + b.id);
+  const g = fresh();
+  ok(g.catchString([0, 2, 2, 1]).over === 2, 'the ones that were upside down are counted');
+}
 // 7. The long lick, the full stomach and what comes of it.
 {
   const g = fresh(),

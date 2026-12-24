@@ -2030,7 +2030,7 @@
         const k = step / 100,
           cv = s ? s.cv : document.createElement('canvas');
         if (!s) {
-          if (towers.size > 40) towers.clear();
+          if (towers.size > 120) towers.clear();
           cv.width = Math.ceil(170 * k);
           cv.height = Math.ceil((tall + 80) * k);
           towers.set(key, (s = { cv }));

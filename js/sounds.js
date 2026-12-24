@@ -492,7 +492,8 @@
         many = Math.min(o.auto || A.light ? 3 : 5, 1 + Math.floor((kinds + 1) / 2.5)),
         v = o.auto ? 0.45 : 1;
       if (!o.auto) {
-        grit(d, t, { f: 420, f1: 1500, q: 0.7, a: 190, d: 60, l: 0.1 });
+        // in through the nose, louder and louder, until there is no more room
+        for (let i = 0; i < 6; i++) hiss(d, t + i * 0.026, 0.08, 0.14 + i * 0.07, 420 + i * 190, 620 + i * 230, 1);
         A.hold(o.full ? 3.1 : 1.9);
         if (o.full) A.dip(0.1, 1.9, 1.15);
       } else A.duck(0.3, 1.7);

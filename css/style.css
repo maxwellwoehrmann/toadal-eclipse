@@ -259,14 +259,12 @@ button {
   overflow: hidden;
   white-space: nowrap;
   max-width: 240px;
-  animation: fold 0.5s ease-in-out 4.5s forwards;
+  transition: all 0.5s ease-in-out;
 }
-@keyframes fold {
-  to {
-    max-width: 0;
-    margin-right: -6px;
-    opacity: 0;
-  }
+#buffs .read canvas + span {
+  max-width: 0;
+  margin-right: -6px;
+  opacity: 0;
 }
 #corner {
   position: absolute;
