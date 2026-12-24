@@ -1175,7 +1175,7 @@
       c.restore();
     };
     drip(q.x, q.y - q.size * 0.5, 7, 1.5);
-    A.sfx('shiver', { pan: panOf(q.x) });
+    A.sfx('shudder', { pan: panOf(q.x) });
   }
   V.join('pose', (q, pose) => {
     // Lids up. It is not every day.
@@ -1412,7 +1412,7 @@
         ]
       );
     },
-    shiver(d, t) {
+    shudder(d, t) {
       for (let i = 0; i < 5; i++) hiss(d, t + i * 0.07, 0.05, 0.42 * (1 - i * 0.15), 1500, 2800, 1.2);
     }
   });

@@ -263,9 +263,8 @@
         q.puffTo = 1.15;
         q.puffT = 0.36;
         if (!e.first) return sound('voice', q, { id: 'peeper', up: 1, i: q.i });
-        const m = V.mouthOf(q);
         sound('peep', q);
-        for (let i = 0; i < 3; i++) V.waves.push({ x: m.x, y: m.y, t: -i * 0.1, s: 0.42 });
+        for (let i = 0; i < 3; i++) TE.powers.ring({ x: q.x, y: q.y, from: 0.05, to: 0.42, life: 0.75, w: 0.022, a: 0.55, t: -i * 0.1 });
         flinch(q, 0.45);
       }
     },

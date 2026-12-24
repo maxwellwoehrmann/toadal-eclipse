@@ -600,7 +600,7 @@
     });
     d.querySelector('button').onclick = () => d.close();
     d.showModal();
-    A.sfx('meta');
+    A.sfx('back');
     return false;
   }
   // Every one after the first is quicker. You know how it goes.
