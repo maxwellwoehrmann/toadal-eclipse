@@ -426,6 +426,9 @@ small {
   color: var(--ink);
 }
 
+#ideaBox h2 {
+  min-height: 40px; /* with a button in it or without */
+}
 h2 .more {
   white-space: nowrap;
   font: 600 14px/1 var(--text);
@@ -445,10 +448,14 @@ h2 .all {
   color: #fff;
   font: 700 15px/1 var(--text);
   box-shadow: 0 3px 0 var(--tongue-deep);
+  transition:
+    translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1),
+    box-shadow 0.16s;
 }
 h2 .all:active {
   translate: 0 3px;
-  box-shadow: none;
+  box-shadow: 0 0 0 var(--tongue-deep);
+  transition-duration: 0.03s;
 }
 
 /* prices: a pink pill that fills up as you can nearly afford it */
@@ -483,13 +490,18 @@ h2 .all:active {
   background: var(--tongue);
   color: #fff;
   box-shadow: 0 3px 0 var(--tongue-deep);
+  transition:
+    translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1),
+    box-shadow 0.16s;
 }
 .can .price i {
   opacity: 0;
 }
+/* down at once, up with a spring */
 .can:active .price {
   translate: 0 3px;
-  box-shadow: none;
+  box-shadow: 0 0 0 var(--tongue-deep);
+  transition-duration: 0.03s;
 }
 .price::before {
   content: '';
@@ -576,8 +588,23 @@ h2 .all:active {
 }
 
 .ideas {
+  position: relative;
+  isolation: isolate;
   display: grid;
   gap: 6px;
+}
+/* bought, and on its way out: the next one slides over it */
+.idea.going {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  scroll-snap-align: none !important;
+}
+.idea.taken > canvas {
+  visibility: hidden;
+}
+.idea.taken > :not(canvas) {
+  opacity: 0.4;
 }
 .idea {
   display: grid;
@@ -658,6 +685,44 @@ h2 .all:active {
   color: var(--leaf);
   margin-left: 6px;
 }
+/* the picture gives a little as well */
+.buy > canvas {
+  transition:
+    scale 0.2s cubic-bezier(0.3, 1.9, 0.5, 1),
+    translate 0.2s cubic-bezier(0.3, 1.9, 0.5, 1);
+  transform-origin: 50% 88%;
+}
+.can:active > canvas {
+  scale: 1.07 0.9;
+  transition-duration: 0.04s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .can:hover .price:not(:active) {
+    translate: 0 -1px;
+    box-shadow: 0 4px 0 var(--tongue-deep);
+  }
+  .can:hover:active .price {
+    translate: 0 3px;
+    box-shadow: 0 0 0 var(--tongue-deep);
+  }
+  h2 .all:hover:not(:active),
+  .big:hover:not(:active, :disabled) {
+    translate: 0 -1px;
+    box-shadow: 0 4px 0 var(--tongue-deep);
+  }
+  .buy:hover:not(:active) > canvas {
+    translate: 0 -4px;
+    scale: 1.05;
+  }
+  .idea:hover {
+    box-shadow: 0 0 0 2px var(--line);
+  }
+  #tabs button:hover,
+  h2 .more:hover,
+  .seg button:hover {
+    color: var(--ink);
+  }
+}
 .row small {
   display: block;
 }
@@ -686,6 +751,37 @@ h2 .all:active {
   width: var(--w, 0);
   background: var(--leaf);
   border-radius: 9px;
+  transition: width 0.18s ease-out;
+}
+/* and that is twice as many, for good */
+.twice {
+  position: absolute;
+  margin: -3px 0 0 8px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #ffd35a;
+  color: #3c2c00;
+  font: 400 17px/1 var(--fat) !important;
+  animation: twice 1.5s forwards;
+}
+@keyframes twice {
+  0% {
+    scale: 0.3;
+    opacity: 0;
+  }
+  14% {
+    scale: 1.3;
+    opacity: 1;
+  }
+  24%,
+  80% {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    translate: 0 -8px;
+    opacity: 0;
+  }
 }
 .big {
   display: flex;
@@ -699,10 +795,14 @@ h2 .all:active {
   color: #fff;
   font: 400 20px/1 var(--fat);
   box-shadow: 0 4px 0 var(--tongue-deep);
+  transition:
+    translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1),
+    box-shadow 0.16s;
 }
 .big:active {
   translate: 0 4px;
-  box-shadow: none;
+  box-shadow: 0 0 0 var(--tongue-deep);
+  transition-duration: 0.03s;
 }
 .big:disabled {
   background: var(--tongue-pale);
@@ -744,6 +844,16 @@ em {
 }
 .shake .price {
   animation: shake 0.12s 2;
+}
+/* how long it will be is the answer, so it speaks up */
+@keyframes say {
+  30% {
+    scale: 1.22;
+    color: var(--ink);
+  }
+}
+.shake .pay > small {
+  animation: say 0.6s;
 }
 
 /* on a phone, what you can afford is often just out of sight */
@@ -1694,6 +1804,7 @@ dialog.roll .big {
   .ideas {
     display: flex;
     overflow-x: auto;
+    overflow-anchor: none;
     scroll-snap-type: x mandatory;
     margin: 0 -14px;
     padding: 0 14px 6px;

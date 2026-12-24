@@ -452,12 +452,8 @@
         A.sfx('stretch', { n: D.stretches });
         TE.moments.stretch();
       })
-      .on('upgrade', (u, auto) => {
-        if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1;
-        if (auto) return;
-        A.sfx('upgrade');
-        V.hero.sqv = 4;
-        for (const q of V.toads) if (q.id === u.who) V.hop(q, 0.8);
+      .on('upgrade', u => {
+        if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1; // what it looks like is up to the shop: see serve() in ui.js
       })
       .on('gene', () => {
         V.hero.hats = S.worn;
