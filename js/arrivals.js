@@ -133,6 +133,10 @@
     p.vy = Math.min(p.vy + down * V.U, V.U * 0.45);
     p.va = clamp(p.va + turn, -1.6, 1.6);
   }
+  // A squash (more than 0) or a stretch, and whatever comes of it.
+  const kick = (q, v) => {
+    if (!V.calm) q.sqv = v;
+  };
   // From a share of its size to all of it: a new one coming up, or an old one getting larger.
   const spread = (q, from, wait = 0) => Object.assign(padOf(q), { k: from, grow: from, t: -wait });
   function stepPads(dt) {
@@ -243,12 +247,13 @@
   //   0.5(e, q): what happens at that moment. end: when it is over.
   //   start, step(e, q, t, dt), pose(e, q, P, t): the rest of it. under: painted on the water. over: painted in front of everybody.
   //   hello: when the narrator says who it is. named: how much later you are told what they are called.
-  //   e.first: the first one ever. Those take their time.
+  //   e.first: the first one ever. Those take their time. gentle: nothing in it that anybody in Calm would mind.
   const shows = [];
   const PLANS = {
     common: {
       end: 0.9,
-      0.45: (e, q) => watch(q, ...face(V.hero), 0.9)
+      0.42: speak,
+      0.5: (e, q) => watch(q, ...face(V.hero), 0.9)
     },
     // It is the size of a paper clip, and it is very loud.
     peeper: {
@@ -269,13 +274,13 @@
       end: 1.7,
       hello: 0.62,
       0.62(e, q) {
-        q.sqv = -7;
+        kick(q, -7);
         watch(q, ...face(V.hero), 1.2);
-        if (!e.first) return;
+        if (!e.first) return speak(e, q);
         const m = V.mouthOf(q);
         sound('open', q);
         V.smack(m.x, m.y - q.size * 0.24, q.size * 0.5);
-        V.hero.sqv -= 9;
+        kick(V.hero, -9);
         watch(V.hero, ...face(q), 1);
         shock(q, 0.5, 0.2);
       },
@@ -330,6 +335,7 @@
     glass: {
       end: 1.6,
       hello: 0.5,
+      1.4: speak,
       pose(e, q, P, t) {
         P.fade = 0.1 + (e.falling ? 0 : 0.9 * soft(ramp(t, 0.55, 1.35)));
       },
@@ -347,6 +353,7 @@
       hello: 0.4,
       0.12: (e, q) => watch(V.hero, ...face(q), 1.3),
       0.3: (e, q) => watch(q, ...face(V.hero), 2.4),
+      0.8: speak,
       1.5(e, q) {
         if (!e.first) return;
         watch(V.hero, V.hero.x + (q.x > V.hero.x ? -1 : 1) * V.U, V.hero.y - V.U * 0.7, 1.1);
@@ -360,6 +367,7 @@
     cane: {
       end: 1.9,
       hello: 0.7,
+      0.4: speak,
       0.55: (e, q) => e.first && drop('cane', 1, q),
       0.95: (e, q) => e.first && drop('cane', 1, q)
     },
@@ -368,30 +376,32 @@
       end: 2.2,
       hello: 0.35,
       hill: 1.75,
+      gentle: 1,
       start(e, q) {
         if (!e.first) return;
         e.hill = 0.001;
         q.hidden = true;
         sound('rumble', q, { secs: 1.3 });
       },
-      // Until it jumps.
+      // Until it jumps. In Calm it only takes the grass off.
       before(e, q, dt) {
         const t = (e.hill += dt);
         hold(q);
         if (t < 1) {
-          V.shake = Math.max(V.shake, 0.32 * ramp(t, 0, 0.7));
+          if (!V.calm) V.shake = Math.max(V.shake, 0.32 * ramp(t, 0, 0.7));
           if (Math.random() < dt * 9) V.ripple(q.x + rnd(-0.7, 0.7) * q.size, q.y, q.size * 0.5);
         }
         if (Math.random() < dt * 5) stare(q.x, q.y - q.size * 0.6, 0.7, 0.4);
         if (t < this.hill) return;
         e.hill = 0;
         q.hidden = false;
-        q.dropY = -1;
+        q.dropY = V.calm ? 0 : -1;
         q.vy = -V.H * 1.55;
         V.burst(q.x, q.y - q.size * 0.7, 18, ['#7fae52', '#5f8f3c', '#a8d977', '#fff6d6'], 1.2, 1.3);
         sound('wing', q);
       },
       land(e, q) {
+        if (V.calm) return;
         sound('thud', q, { k: 2.4 });
         V.shake = 1;
         V.stop = 0.05;
@@ -406,6 +416,9 @@
         }
         if (e.first && V.cowAt.length) V.after(1, () => A.sfx('low', { v: 0.5, pan: -0.3 }));
       },
+      pose(e, q, P, t) {
+        if (V.calm && !e.first) P.fade = soft(ramp(t, 0, 0.6));
+      },
       under(c, e, q) {
         if (e.hill) hill(c, q, e.hill);
       }
@@ -414,6 +427,7 @@
     surinam: {
       end: 2.3,
       hello: 0.95,
+      gentle: 1,
       start(e, q) {
         q.hidden = true;
         e.side = q.x < V.W / 2 ? 1 : -1;
@@ -428,7 +442,7 @@
       1.75: e => e.first && V.birth(),
       pose(e, q, P, t) {
         P.fade = ramp(t, 0.85, 1.08);
-        P.squash += ring(t - 0.95, 0.8, 15, 5);
+        if (!V.calm) P.squash += ring(t - 0.95, 0.8, 15, 5);
       },
       under(c, e, q, t) {
         const a = 0.5 * ramp(t, 0, 0.45) * (1 - ramp(t, 0.95, 1.2));
@@ -439,6 +453,7 @@
     axolotl: {
       end: 2.9,
       hello: 1,
+      gentle: 1,
       start(e, q) {
         e.from = V.W + q.size * 0.8 - q.x;
         e.wake = 0;
@@ -446,7 +461,7 @@
       },
       0.95(e, q) {
         q.away = null;
-        q.sqv = 9;
+        kick(q, 9);
         V.splash(q.x, q.y, q.size * 0.7);
         sound('plop', q, { size: 0.9 });
       },
@@ -477,6 +492,7 @@
       end: 4.7,
       hello: 2.2,
       named: 1.3,
+      gentle: 1,
       floats: 1,
       start(e, q) {
         e.t = e.first ? 0 : 0.6;
@@ -484,7 +500,7 @@
       },
       1.9(e, q) {
         sound('tock', q, { f: 300 });
-        q.sqv = 6;
+        kick(q, 6);
         if (e.first) {
           push(V.hero, 0.1, -0.4);
           return watch(V.hero, q.away.x, q.away.y - q.size * 0.6, 1.9);
@@ -498,14 +514,14 @@
       3.35(e, q) {
         if (!e.first) return;
         A.sfx('tock', { f: 430 });
-        q.sqv = 5;
+        kick(q, 5);
         q.blinkT = 0.16;
       },
       3.7: e => e.first && push(V.hero, 0.08, -0.4),
       4.2(e, q) {
         if (!e.first) return;
         q.away = null;
-        q.sqv = 9;
+        kick(q, 9);
         V.splash(q.x, q.y, q.size);
         sound('plop', q);
         push(q, 0.2, 0.6);
@@ -536,6 +552,7 @@
     spadefoot: {
       end: 2.7,
       hello: 0.8,
+      gentle: 1,
       start(e, q) {
         q.heap = 0;
         q.rise = -1;
@@ -570,6 +587,7 @@
     purple: {
       end: 3.1,
       hello: 2.5,
+      gentle: 1,
       start(e, q) {
         q.heap = 0;
         q.rise = -1;
@@ -600,7 +618,7 @@
       }
     }
   };
-  // In Calm nobody falls, swims or jumps. They come out of the evening.
+  // In Calm nobody falls. They come out of the evening.
   const QUIETLY = {
     end: 0.7,
     hello: 0.3,
@@ -616,6 +634,13 @@
     e.tap = e.t;
     sound('tap', q);
   }
+  // Everybody is an instrument (audio.js). This is them, on their own, saying which one.
+  function speak(e, q) {
+    q.puffTo = 0.85;
+    q.puffT = 0.3;
+    sound('voice', q, { id: q.id, i: q.i });
+  }
+
   // A toad seen through the water, or through what you took it for.
   const flatArt = new Map();
   function flat(id, px, col) {
@@ -660,6 +685,12 @@
       const x = -52 + i * 13,
         y = -89 + Math.abs(x) * 0.33;
       TE.backdrop.blade(c, x, y + 5, 11 + ((i * 7) % 5) * 2.4, ((i * 5) % 7) - 3, Math.sin(t * 3 + i) * 1.5, 5, i % 2 ? L.near : col);
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = (i * TAU) / 6;
+      oval(c, 12 + (i < 6 ? Math.cos(a) * 4.4 : 0), -96 + (i < 6 ? Math.sin(a) * 4.4 : 0), 3.1, 3.1);
+      c.fillStyle = i < 6 ? '#fffdf0' : '#ffce3a';
+      c.fill();
     }
     c.restore();
     // and then it opens its eyes
@@ -714,7 +745,8 @@
   function sit(q) {
     fresh.push(q);
     if (shut() || S().run.secs < 0.5) return; // on the first morning they are simply there, as they always have been
-    const plan = V.calm ? QUIETLY : PLANS[q.id] || PLANS.common;
+    const own = PLANS[q.id] || PLANS.common,
+      plan = V.calm && !own.gentle ? QUIETLY : own;
     if (V.calm || plan.floats) q.dropY = 0;
     if (!NO_PAD[q.id]) padOf(q).k = 0;
     q.show = { q, id: q.id, plan, t: 0, wait: 0, first: false, falling: !!q.dropY || !!plan.hill };
@@ -725,7 +757,7 @@
     e.on = true;
     q.hidden = false;
     if (q.pad) spread(q, 0.001);
-    if (e.falling) {
+    if (e.falling && !V.calm) {
       // the heavy ones are out of the picture for longer, and then in a hurry
       q.dropY = HEAVY[q.id] ? -q.y - q.size * 1.3 : -V.H * 0.35 - q.y * 0.4;
       q.vy = HEAVY[q.id] ? V.H * 1.1 : 0;
@@ -738,7 +770,7 @@
       P = e.plan;
     e.falling = false;
     e.t = 0;
-    e.flat = P.solid ? 0 : P.flat || (k ? 2.1 : 1.55);
+    e.flat = P.solid || V.calm ? 0 : P.flat || (k ? 2.1 : 1.55);
     for (const o of V.toads) if (o !== q && Math.hypot(o.x - q.x, o.y - q.y) < V.U * 0.3) watch(o, ...face(q), 0.9);
     if (P.land) P.land(e, q);
     else push(q, k ? 0.42 : 0.2, rnd(0.3, 0.7) * (Math.random() < 0.5 ? -1 : 1));
@@ -762,7 +794,10 @@
     const q = e.q,
       P = e.plan;
     if (shut() || !V.toads.includes(q)) return finish(e);
-    if ((e.wait -= dt) > 0) return e.falling && hold(q);
+    if ((e.wait -= dt) > 0) {
+      q.busy = 0.05; // nobody catches anything before they are here
+      return e.falling && hold(q);
+    }
     if (!e.on) begin(e, q);
     if (e.hill) return P.before(e, q, dt);
     if (e.falling) {
@@ -983,7 +1018,8 @@
     if (shut()) return;
     if (first && p.first) first.show.first = true;
     // One at a time, please. And if she has brought copies of everybody else, they wait until she has sat down.
-    seats.forEach((q, i) => (q.show.wait = i * 0.16));
+    const queue = shows.filter(e => !e.on).length - seats.length - others.length;
+    seats.forEach((q, i) => (q.show.wait = queue * 0.09 + i * 0.16));
     others.forEach((q, i) => (q.show.wait = (p.first ? 4.4 : 0.4) + i * 0.16));
     if (p.auto && !p.first) {
       const q = Math.random() < 0.3 && pick(seated(p.id));
@@ -995,7 +1031,7 @@
       if (NOD[p.id] || p.id === 'flying') nod(p.id);
       else drop(p.id, p.n - seats.length);
     }
-    if (p.n > 1 || !first) count(p.id, p.n);
+    if (p.n > 1 || (!first && !p.first)) count(p.id, p.n);
     if (first && (p.n === 1 || p.first)) meet(first); // a crowd introduces itself
     if (p.first) V.after(p.id === 'flying' ? SLAP + 0.2 : first ? until(first.show) : 0.2, () => TE.main.voice(X.TOAD[p.id].hello, { p: 3 }));
   }
@@ -1024,13 +1060,16 @@
     const x = list.reduce((a, q) => a + q.x, 0) / list.length,
       low = { surinam: 1, spadefoot: 1, purple: 1 }[id];
     let y = Math.min(...list.map(q => V.waterY(q.v) - q.size * (low ? 0.6 : 0.95)));
-    // but clear of the two buttons at the bottom
-    const b = V.cv.getBoundingClientRect();
-    for (const n of document.querySelectorAll('#btnCroak, #btnStretch')) {
-      const r = n.getBoundingClientRect();
-      if (r.width && x > r.left - b.left - U * 0.05 && x < r.right - b.left + U * 0.05) y = Math.min(y, r.top - b.top - U * 0.02);
-    }
+    for (const r of buttons()) if (x > r.left - U * 0.05 && x < r.right + U * 0.05) y = Math.min(y, r.top - U * 0.02);
     return [x, y];
+  }
+  // The two buttons at the bottom, in the pond's own pixels. Nothing can be read behind them.
+  function buttons() {
+    const b = V.cv.getBoundingClientRect();
+    return [...document.querySelectorAll('#btnCroak, #btnStretch')]
+      .map(n => n.getBoundingClientRect())
+      .filter(r => r.width)
+      .map(r => ({ left: r.left - b.left, right: r.right - b.left, top: r.top - b.top }));
   }
   // The first time you ever see somebody, you are told what they are called. Not at the very beginning: there is enough to look at.
   const names = [],
@@ -1042,7 +1081,7 @@
     if ((F[k] || 0) > q.i) return;
     F[k] = q.i + 1;
     if (G().derived.total < 4) return;
-    V.after(until(e) + (e.first ? (e.plan.named || 0) - 0.1 : 0), () => V.toads.includes(q) && names.push({ q, t: 0 }));
+    V.after(until(e) + (e.first ? (e.plan.named || 0) - 0.1 : 0), () => V.toads.includes(q) && names.push({ q, t: 0, not: buttons() }));
   }
 
   /* ---------- twice as much ---------- */
@@ -1063,7 +1102,7 @@
     if (shut() || (!list.length && id !== 'flying')) return by;
     if (wait > 1.5) {
       // two are waiting already, and that is enough: the rest only say it
-      signs.push({ word, t: -0.05, small: 1, at: above(id) });
+      if (signs.length < 4) signs.push({ word, t: -0.05, small: 1, at: above(id) });
       if (!V.calm) for (const q of list) V.after(rnd(0, 0.2), () => V.hop(q, 0.7));
       return by;
     }
@@ -1156,10 +1195,13 @@
       c.globalAlpha = 1 - ramp(w.t, LINGER - 0.25, LINGER);
       V.text(c, x, w.y, text, z * k, '#d6f7c0');
     }
-    for (const { q, t } of names) {
+    for (const { q, t, not } of names) {
       const p = V.where(q),
         z = Math.max(12, U * 0.034),
-        [x, y] = room(p.x, p.y - q.size * (TALL[q.id] || 1.13) - U * 0.01 * eOut(ramp(t, 0, 0.3)), z * 0.55 * q.name.length, z);
+        w = z * 0.55 * q.name.length,
+        top = p.y - q.size * (TALL[q.id] || 1.13) - U * 0.01 * eOut(ramp(t, 0, 0.3)),
+        b = not.find(b => top > b.top && p.x + w / 2 > b.left && p.x - w / 2 < b.right),
+        [x, y] = room(!b ? p.x : b.left > W / 2 ? b.left - w / 2 - 4 : b.right + w / 2 + 4, top, w, z);
       c.globalAlpha = Math.min(1, t / 0.12) * (1 - ramp(t, 1.15, 1.45));
       V.text(c, x, y, q.name, z, '#fff6d6', 0.24, 700);
     }
