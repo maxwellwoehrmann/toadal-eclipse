@@ -12,10 +12,11 @@ well as on the web. Your pond is saved in the browser. On claude.ai it is also s
 | `js/data.js` | Everything you can buy, catch, lick, wear or be, with its price and effect. Change the game here. |
 | `js/text.js` | The narrator, the toads' names and small talk, the fly's letters, the warts (achievements). |
 | `js/core.js` | The rules. No drawing, so it also runs without a screen. |
-| `js/scene.js` | The pond: flies, tongues, toads, weather. |
+| `js/scene.js` | The pond: flies, tongues, toads. |
 | `js/ui.js` | The shop, the Gene Pool, hats, the field guide. |
 | `js/finale.js` | The ending. Do not read this one before you have seen it. |
 | `js/main.js` | The story, saving, settings, the clock. |
+| `js/light.js`, `water.js`, `weather.js` | The hour and what it does to everybody, the pond upside down, and the rain. |
 | `js/guests.js`, `callers.js` | Who comes down to the water when you sit still: the rules and words, and the drawings. |
 | `js/letters.js` | Writing back to the fly. |
 | `js/sky.js` | Tonight's real Moon, its phases and eclipses. |
