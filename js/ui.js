@@ -1476,7 +1476,14 @@
     drawClimb();
     refresh();
   }
+  // Something has just been counted.
+  function bump() {
+    const n = $('#count');
+    if (n.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) n.animate([{ scale: 1 }, { scale: 1.09 }, { scale: 1 }], { duration: 130, easing: 'ease-out' });
+  }
   TE.ui = {
+    climb: drawClimb,
+    bump,
     tadpole,
     init,
     update,

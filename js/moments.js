@@ -1,0 +1,364 @@
+/* Toadal Eclipse: the moments.
+   What it looks like when your tongue gets longer, when it reaches something, when somebody new drops in, and when you become an egg.
+   All of this is only for show. The rules have already happened by the time it starts, so any of it can be cut short. */
+(function (root) {
+  'use strict';
+  const TE = (root.TE = root.TE || {});
+  const V = TE.scene,
+    { oval, TAU } = TE.draw;
+  const $ = q => document.querySelector(q),
+    clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
+    lerp = (a, b, t) => a + (b - a) * t,
+    rnd = (a, b) => a + Math.random() * (b - a),
+    eOut = t => 1 - Math.pow(1 - t, 3),
+    eIn = t => t * t * t,
+    spring = t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
+  const M = { now: null, next: [], flies: [], drops: [], wipe: null };
+  const quiet = () => V.only || V.egg || (TE.finale && TE.finale.on);
+
+  /* ---------- a longer tongue ---------- */
+  // The pink strip at the side of the pond is how far you reach. This is where its tip is, in the pond's own pixels.
+  function tip() {
+    const C = $('#climb'),
+      strip = C && C.querySelector('.lickup');
+    if (!strip || !C.clientHeight) return [V.W * 0.9, V.H * 0.3];
+    const a = C.getBoundingClientRect(),
+      b = V.cv.getBoundingClientRect(),
+      h = parseFloat(strip.style.getPropertyValue('--h')) || 2;
+    return [a.left - b.left + a.width / 2, a.top - b.top + a.height * (1 - h / 100)];
+  }
+  // You buy a longer tongue, so you use it: up to the end of the strip, and the strip follows.
+  function stretch() {
+    if (quiet() || M.reaching) return;
+    TE.ui.climb();
+    const [x, y] = tip();
+    M.reaching = true;
+    V.shoot(
+      V.hero,
+      { x, y, dead: true },
+      {
+        w: 1.9,
+        hold: 0.1,
+        onHit() {
+          V.smack(x, y, V.U * 0.026);
+          if (!M.now) V.pop(x - V.U * 0.1, y + V.U * 0.012, TE.dist(TE.game.derived.reach), { size: V.U * 0.04, life: 0.9 });
+        }
+      }
+    );
+    setTimeout(() => {
+      M.reaching = false;
+    }, 190);
+  }
+
+  /* ---------- something new to lick ---------- */
+  // The thing arrives, large. You lick it, slowly, from the bottom to the top. It gets over it, and goes to live on the far bank.
+  function reach(mark) {
+    if (quiet() || !TE.props || !TE.props.MARKS[mark.id]) return;
+    M.next.push(mark);
+    if (M.next.length > 3) M.next.shift();
+  }
+  // Where it will stand afterwards. The far bank is drawn in scene.js and uses the same sum.
+  function home(id) {
+    const i = TE.data.MARKS.findIndex(m => m.id === id),
+      z = V.U * 0.052;
+    return [(0.035 + ((i * 7) % 18) * 0.0535) * V.W, V.hz * V.H + z * (0.1 + (i % 3) * 0.16), z];
+  }
+  const ENTER = 0.3,
+    LICK = 0.5;
+  function begin(mark) {
+    const z = Math.min(V.U * 0.32, V.H * 0.3),
+      y = Math.max(V.H * 0.31, 104 + z * 0.5);
+    M.now = { mark, t: 0, z, x: V.W * 0.5, y, hit: -1, off: -1, bend: 0, bv: 0, squash: 0, sv: 0, home: home(mark.id) };
+    V.hideMark = mark.id;
+    TE.audio.sfx('arrive');
+  }
+  function stepMark(dt) {
+    const L = M.now;
+    if (!L) {
+      if (M.next.length && !quiet()) begin(M.next.shift());
+      return;
+    }
+    if (quiet()) return end();
+    const was = L.t;
+    L.t += dt;
+    // it wobbles like something that has just been licked
+    L.sv += (-L.squash * 420 - L.sv * 9) * dt;
+    L.squash += L.sv * dt;
+    L.bv += (-L.bend * 300 - L.bv * 8) * dt;
+    L.bend += L.bv * dt;
+    if (was < ENTER && L.t >= ENTER) {
+      const low = L.y + L.z * 0.3;
+      V.shoot(
+        V.hero,
+        { x: L.x - L.z * 0.06, y: low, dead: true },
+        {
+          w: 2.6,
+          hold: LICK,
+          onHit(g) {
+            L.tongue = g;
+            L.hit = L.t;
+            L.sv = 7;
+            V.stop = V.calm ? 0 : 0.07;
+            V.smack(g.tx, g.ty, L.z * 0.16, true);
+            TE.audio.sfx('slap');
+            TE.audio.sfx('land');
+          }
+        }
+      );
+      if (!L.tongue) L.late = L.t + 0.5; // nothing can go wrong with a tongue, but if it does the scene still ends
+    }
+    if (L.hit >= 0 && L.off < 0) {
+      const k = clamp((L.t - L.hit) / LICK, 0, 1),
+        e = k * k * (3 - 2 * k);
+      L.tongue.ty = L.y + L.z * (0.3 - 0.62 * e);
+      L.tongue.tx = L.x + L.z * (-0.06 + 0.1 * Math.sin(k * 3));
+      L.bend += (-0.1 * Math.sin(k * Math.PI) - L.bend) * Math.min(1, dt * 14);
+      if (k >= 1) {
+        L.off = L.t;
+        L.sv = -8;
+        L.bv = 5;
+        TE.audio.sfx('unstick');
+        for (let i = 0; i < 7; i++)
+          V.puffs.push({
+            x: L.x + rnd(-0.3, 0.3) * L.z,
+            y: L.y - L.z * 0.32,
+            vx: rnd(-0.12, 0.12) * V.U,
+            vy: -rnd(0.02, 0.1) * V.U,
+            r: V.U * 0.008,
+            t: -i * 0.02,
+            life: 0.7,
+            col: '255,250,226'
+          });
+      }
+    }
+    const wait = M.next.length ? 0.55 : 1.5;
+    if (!L.go && ((L.off >= 0 && L.t > L.off + wait) || (L.late && L.hit < 0 && L.t > L.late))) L.go = L.t;
+    if (L.go && L.t > L.go + 0.5) {
+      const [x, y] = L.home;
+      end();
+      V.splash(x, y + V.U * 0.03, V.U * 0.05);
+      TE.audio.sfx('plop', { size: 0.8, pan: (x / V.W) * 1.4 - 0.7 });
+    }
+  }
+  function end() {
+    M.now = null;
+    V.hideMark = '';
+  }
+  function drawMark(c, W, H, U) {
+    const L = M.now;
+    if (!L) return;
+    const inn = clamp(L.t / 0.24, 0, 1),
+      out = L.go ? clamp((L.t - L.go) / 0.5, 0, 1) : 0,
+      e = out * out * (3 - 2 * out),
+      s = spring(inn) * lerp(1, L.home[2] / L.z, e),
+      x = lerp(L.x, L.home[0], e),
+      y = lerp(L.y, L.home[1], e) - Math.sin(out * Math.PI) * U * 0.09;
+    // a little sun behind it
+    const glow = Math.min(1, L.t * 5) * (1 - out);
+    if (glow > 0) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(V.calm ? 0.2 : L.t * 0.35);
+      c.beginPath();
+      const n = 12,
+        r = L.z * (0.9 + 0.2 * spring(inn));
+      for (let i = 0; i < n; i++) {
+        const a = (i * TAU) / n;
+        c.moveTo(0, 0);
+        c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        c.lineTo(Math.cos(a + TAU / n / 2) * r, Math.sin(a + TAU / n / 2) * r);
+      }
+      c.fillStyle = `rgba(255,246,206,${0.2 * glow})`;
+      c.fill();
+      oval(c, 0, 0, L.z * 0.62, L.z * 0.62);
+      c.fillStyle = `rgba(255,246,206,${0.3 * glow})`;
+      c.fill();
+      c.restore();
+    }
+    c.save();
+    c.translate(x, y + L.z * 0.5 * s);
+    c.transform(1, 0, L.bend, 1, 0, 0);
+    c.scale(s * (1 + L.squash * 0.9), s * (1 - L.squash * 0.9));
+    TE.props.drawMark(c, L.mark.id, 0, -L.z * 0.5, L.z * 0.92, 0.01 + L.t);
+    c.restore();
+    // what it is, and what it is good for
+    const k = clamp((L.t - 0.12) / 0.2, 0, 1) * (1 - clamp(out * 3, 0, 1));
+    if (k > 0) {
+      const z = clamp(U * 0.062, 20, 44),
+        ty = L.y - L.z * 0.5 - z * 0.92;
+      c.globalAlpha = k;
+      V.text(c, W / 2, ty, L.mark.name, z, '#fff6d6');
+      if (L.hit >= 0) {
+        const q = clamp((L.t - L.hit) / 0.18, 0, 1);
+        c.globalAlpha = k * q;
+        V.text(c, W / 2, ty + z * 0.68, L.mark.does, Math.max(13, z * 0.42) * (0.8 + 0.2 * spring(q)), '#d6f7c0', 0.3, 700);
+      }
+      c.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- flies on their way to being counted ---------- */
+  // Something rare turns out to have been a lot of small flies. They go and join the rest.
+  function stream(x, y, n) {
+    if (quiet()) return;
+    const N = $('#count').getBoundingClientRect(),
+      b = V.cv.getBoundingClientRect(),
+      to = [N.left - b.left + 26, N.top - b.top + N.height * 0.5];
+    if (V.calm) n = Math.ceil(n / 3);
+    for (let i = 0; i < n && M.flies.length < 60; i++) {
+      const a = rnd(0, TAU),
+        d = V.U * rnd(0.05, 0.13);
+      M.flies.push({ t: -i * 0.03, x, y, mx: x + Math.cos(a) * d, my: y + Math.sin(a) * d, to, life: rnd(0.6, 0.72), i, z: V.U * rnd(0.022, 0.03) });
+    }
+  }
+  function stepFlies(dt) {
+    let home = -1;
+    for (const f of M.flies) {
+      f.t += dt;
+      if (f.t >= f.life) {
+        f.done = true;
+        home = f.i;
+      }
+    }
+    if (home < 0) return;
+    M.flies = M.flies.filter(f => !f.done);
+    TE.ui.bump();
+    TE.audio.sfx('count', { n: home });
+  }
+  const flyAt = f => {
+    const p = f.t / f.life,
+      a = eOut(Math.min(1, p / 0.45)),
+      b = p < 0.3 ? 0 : Math.pow((p - 0.3) / 0.7, 2.2),
+      x = lerp(f.x, f.mx, a),
+      y = lerp(f.y, f.my, a);
+    return [lerp(x, f.to[0], b), lerp(y, f.to[1], b) - Math.sin(Math.min(1, b) * Math.PI) * V.U * 0.03];
+  };
+
+  /* ---------- somebody new ---------- */
+  // There is no more room on the pads, so they land on somebody, apologise, and get into the water.
+  function drop(id, n = 1) {
+    if (quiet()) return false;
+    const on = V.toads.filter(q => q.id === id && !q.dropY && !q.up && !q.on && !q.home);
+    if (!on.length) return false;
+    const many = Math.min(n, V.calm ? 1 : 5);
+    for (let i = 0; i < many && M.drops.length < 9; i++) {
+      const q = on[Math.floor(Math.random() * on.length)];
+      M.drops.push({ id, q, t: -i * 0.075, d: Math.random() < 0.5 ? -1 : 1, spin: rnd(-0.5, 0.5), size: q.size * 0.86, fresh: true });
+    }
+    return true;
+  }
+  const FALL = 0.26,
+    SIT = 0.1,
+    LEAP = 0.34;
+  function stepDrops(dt) {
+    for (const p of M.drops) {
+      const was = p.t;
+      p.t += dt;
+      if (was < FALL && p.t >= FALL) {
+        p.q.sqv += 13;
+        TE.audio.sfx('plop', { size: TE.toads.LOOKS[p.id].scale * 0.8, pan: p.q.u * 1.4 - 0.7 });
+        V.smack(p.q.x, p.q.y - p.q.size * 0.86, p.q.size * 0.2);
+      }
+      const end = FALL + SIT + LEAP;
+      if (was < end && p.t >= end) {
+        p.done = true;
+        V.splash(p.q.x + p.d * p.q.size * 1.05, p.q.y + p.q.size * 0.1, p.q.size * 0.5);
+      }
+    }
+    M.drops = M.drops.filter(p => !p.done);
+  }
+  function drawDrops(c) {
+    for (const p of M.drops) {
+      if (p.t < 0) continue;
+      const q = p.q,
+        top = q.y - q.size * (0.8 - Math.max(0, q.sq) * 0.16);
+      let x = q.x,
+        y = top,
+        sq = 0,
+        s = 1;
+      if (p.t < FALL) {
+        const k = p.t / FALL;
+        y = lerp(-q.size * 0.4, top, k * k);
+        sq = -0.5;
+      } else if (p.t < FALL + SIT) sq = 0.9 * Math.sin(((p.t - FALL) / SIT) * Math.PI);
+      else {
+        const k = (p.t - FALL - SIT) / LEAP;
+        x = q.x + p.d * q.size * 1.05 * k;
+        y = lerp(top, q.y + q.size * 0.12, k * k) - Math.sin(k * Math.PI) * q.size * 0.45;
+        s = 1 - 0.25 * k;
+        sq = -0.3;
+      }
+      TE.toads.drawToad(c, p.id, x, y, p.size * s, { squash: sq, open: p.t < FALL ? 0.7 : 0, look: { x: p.d * 0.6, y: 0.3 }, dangle: p.t < FALL ? 1 : 0, t: V.t }, V.dpr);
+    }
+  }
+
+  /* ---------- the lights go down on one life and up on the next ---------- */
+  // A circle closes on you, whatever happens in the dark happens, and it opens again.
+  function iris(dark, o = {}) {
+    if (M.wipe) return;
+    M.wipe = { t: 0, dark, shut: o.shut || 0.5, open: o.open || 0.55, wait: o.wait || 0.16, done: false };
+    $('#game').classList.add('between');
+  }
+  function stepWipe(dt) {
+    const w = M.wipe;
+    if (!w) return;
+    w.t += dt;
+    if (!w.done && w.t >= w.shut) {
+      w.done = true;
+      w.t = w.shut;
+      w.dark();
+    }
+    if (w.t >= w.shut + w.wait + w.open) {
+      M.wipe = null;
+      $('#game').classList.remove('between');
+    }
+  }
+  function drawWipe(c, W, H, U) {
+    const w = M.wipe;
+    if (!w) return;
+    const q = V.hero,
+      x = q.x,
+      y = q.y - q.size * 0.5,
+      far = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)),
+      // it pauses for a moment around your face, because that is the polite thing to do
+      face = q.size * 0.62,
+      p = w.t / w.shut,
+      r = !w.done
+        ? p < 0.62
+          ? lerp(far, face, eOut(p / 0.62))
+          : p < 0.84
+            ? face
+            : lerp(face, 0, eIn((p - 0.84) / 0.16))
+        : w.t < w.shut + w.wait
+          ? 0
+          : lerp(0, far, eIn(clamp((w.t - w.shut - w.wait) / w.open, 0, 1)));
+    c.beginPath();
+    c.rect(-20, -20, W + 40, H + 40);
+    if (r > 0.5) c.arc(x, y, r, 0, TAU, true);
+    c.fillStyle = '#0b2b29';
+    c.fill();
+  }
+
+  /* ---------- hooks ---------- */
+  function step(dt) {
+    stepMark(dt);
+    stepFlies(dt);
+    stepDrops(dt);
+    stepWipe(dt);
+  }
+  // In front of the toads, behind the flies and the tongues.
+  function middle(c, W, H, U) {
+    drawDrops(c);
+    drawMark(c, W, H, U);
+  }
+  function front(c, W, H, U) {
+    for (const f of M.flies)
+      if (f.t > 0) {
+        const [x, y] = flyAt(f);
+        TE.flies.drawFly(c, 'fly', x, y, f.z * 1.6, V.t + f.i, 0);
+      }
+    drawWipe(c, W, H, U);
+  }
+  Object.assign(M, { step, middle, front, stretch, reach, stream, drop, iris, tip });
+  TE.moments = M;
+})(typeof window !== 'undefined' ? window : globalThis);

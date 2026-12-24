@@ -626,6 +626,26 @@
     miss(d, t) {
       hiss(d, t, 0.08, 0.3, 1600, 700, 1.4);
     },
+    // What a long streak turns into. k is how long it was, 0 to 1: a hiccup of a thing, or something the far bank can hear.
+    burp(d, t, o) {
+      const k = o.k || 0.2,
+        dur = 0.2 + k * 0.8;
+      rattle(d, t, 96 - k * 34, {
+        dur,
+        rate: 31 - k * 7,
+        from: 1.3,
+        to: 0.68,
+        level: 0.45 + k * 0.45,
+        floor: 0.22,
+        pulse: 0.017,
+        mouth: [
+          [350 - k * 90, 2.4, 1],
+          [780 - k * 150, 3.4, 0.55],
+          [1500, 5, 0.1]
+        ]
+      });
+      hiss(d, t, dur * 0.9, 0.04 + 0.05 * k, 520, 230, 0.8);
+    },
     tiny(d, t, o) {
       const f = hz(degree(8 + Math.floor(Math.random() * 5), A.state.night > 0.5) + 24);
       tone(

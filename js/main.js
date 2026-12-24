@@ -467,9 +467,11 @@
           return;
         }
         if (q && !q.dropY) {
-          V.hop(q, 0.9);
           V.pop(q.x, q.y - q.size, '+' + fmt(p.n), { size: V.U * 0.04, col: '#d6f7c0' });
-          A.sfx('plop', { size: TE.toads.LOOKS[p.id].scale, pan: q.u * 1.4 - 0.7 });
+          if (!TE.moments.drop(p.id, p.n)) {
+            V.hop(q, 0.9);
+            A.sfx('plop', { size: TE.toads.LOOKS[p.id].scale, pan: q.u * 1.4 - 0.7 });
+          }
         } else if (!q) A.sfx('plop');
         if (p.first) voice(X.TOAD[p.id].hello, { p: 3 });
       })
@@ -493,8 +495,10 @@
           voice(p.id === 'surinam' ? `${fmt(p.n)} ${n}. It is best not to look at them all at once.` : `${fmt(p.n)} ${n}. ${proud()}`);
       })
       .on('stretch', p => {
-        if (!p.auto) A.sfx('stretch', { n: D.stretches });
         V.hero.sqv = p.auto ? -3 : -7;
+        if (p.auto) return;
+        A.sfx('stretch', { n: D.stretches });
+        TE.moments.stretch();
       })
       .on('upgrade', (u, auto) => {
         if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1;
@@ -509,9 +513,11 @@
       .on('mark', p => {
         const L = g.ladder,
           nx = L[S.run.marks];
-        A.sfx('land');
-        V.burst(V.W * 0.9, V.H * 0.5, 14, ['#ffe27a', '#fff6d6', '#ff8aa3']);
-        if (!p.first) return;
+        if (!p.first) {
+          A.sfx('land');
+          return V.burst(...TE.moments.tip(), 14, ['#ffe27a', '#fff6d6', '#ff8aa3']);
+        }
+        TE.moments.reach(p.mark);
         voice(p.mark.say, { p: 4 });
         if (S.life.eclipses) return;
         const to = nx && nx.m < g.moonM() ? nx : X.MARK.moon;
@@ -560,6 +566,10 @@
         A.sfx('moo');
         const k = V.cowAt[0];
         V.say({ x: k[0], y: k[1], size: k[2], dropY: 0, hop: 0 }, Math.random() < 0.8 ? 'moo' : 'yes, dear', 'The cow');
+      })
+      .on('streakEnd', p => p.n >= X.BURP_AT && V.burp(p.n, p.pay))
+      .on('burp', b => {
+        if (once('burp')) voice(b.pay ? `You have burped. It was worth ${fmt(b.pay)} ${b.pay === 1 ? 'fly' : 'flies'}.` : 'You have burped.', { p: 3 });
       })
       .on('pet', q => {
         S.life.pets++;
@@ -841,6 +851,7 @@
     else if (!still) g.tick(Math.min(real > 0 ? real : dt, 8));
     S.last = Date.now();
     V.step(dt);
+    TE.moments.step(dt);
     if (TE.guests) TE.guests.step(dt);
     if (TE.letters) TE.letters.step(dt);
     if (TE.sky) TE.sky.step(dt);

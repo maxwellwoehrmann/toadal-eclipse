@@ -110,6 +110,7 @@
     waves: [],
     says: [],
     smacks: [],
+    puffs: [],
     gliders: [],
     babies: [],
     ptr: { x: 0, y: 0, in: false, down: false, mouse: false },
@@ -180,7 +181,8 @@
     busy: 0,
     seed: Math.random() * 9,
     vy: 0,
-    dropY: 0
+    dropY: 0,
+    full: 0
   });
   // Everybody keeps their name from life to life, because it is always them who come back. The first is always Gerald.
   function newToad(id, i, drop) {
@@ -284,6 +286,7 @@
     let best = null,
       bd = 1e9;
     if (S.lookAt) best = S.lookAt;
+    else if (S.burp && S.burp.t > WIND && !q.hero) best = { x: S.hero.x, y: S.hero.y - S.hero.size * 0.6 };
     else if (q.aimAt && q.aimAt.t > S.t) best = q.aimAt;
     else {
       for (const f of S.flies) {
@@ -462,6 +465,57 @@
       }
     }
     f.rot = clamp((f.vx / (sp || 1)) * 0.32, -0.5, 0.5);
+  }
+
+  /* ---------- a good streak ---------- */
+  // You fill up as you go. When it stops, it has to come out somewhere.
+  const fullness = n => (n < 10 ? 0 : n < 20 ? 1 : n < 40 ? 2 : n < 75 ? 3 : n < 130 ? 4 : 5);
+  const WIND = 0.32; // how long you breathe in for
+  function burp(n, pay) {
+    if (S.only || S.noHero || S.burp) return;
+    S.burp = { t: 0, k: n / (n + 60), n, pay };
+    S.hero.puffTo = 1;
+    S.hero.puffT = WIND;
+  }
+  function stepBurp(dt) {
+    const q = S.hero,
+      b = S.burp,
+      lv = b && b.t < WIND ? q.full : fullness(G().state.streak.n);
+    if (lv > q.full) {
+      q.full = lv;
+      q.sqv += 4;
+    } else if (lv < q.full && (S.thin = (S.thin || 0) - dt) < 0) {
+      q.full--;
+      S.thin = 0.05;
+    }
+    if (!b) return;
+    const was = b.t;
+    b.t += dt;
+    if (b.t < WIND) {
+      q.sq += (-0.6 - q.sq) * Math.min(1, dt * 12);
+      q.sqv = 0;
+    } else if (was < WIND) {
+      const m = mouthOf(q),
+        k = b.k;
+      b.len = 0.2 + k * 0.8;
+      q.busy = b.len;
+      q.sqv = 9;
+      TE.audio.sfx('burp', { k });
+      for (let i = 0; i < 1 + Math.round(k * 3); i++) S.waves.push({ x: m.x, y: m.y, t: -i * 0.11, s: 0.3 + k * 0.55 });
+      burst(m.x, m.y, 3 + Math.round(k * 14), ['#eefaff', '#cfe6ea', '#5d6c7b'], 0.7 + k * 0.7, 1.25);
+      for (let i = 0; i < 2 + Math.round(k * 5); i++)
+        S.puffs.push({ x: m.x + rnd(-0.02, 0.02) * S.U, y: m.y, vx: rnd(-0.07, 0.07) * S.U, vy: -rnd(0.09, 0.2) * S.U, r: S.U * rnd(0.012, 0.02) * (1 + k), t: -i * 0.05, life: rnd(0.8, 1.3) });
+      if (b.pay) pop(m.x, m.y - q.size * 0.75, '+' + TE.fmt(b.pay), { size: S.U * (0.044 + 0.03 * k), col: '#d6f7c0', life: 1.4 });
+      for (const o of S.toads) o.sqv += 5 * k;
+      G().emit('burp', b);
+    } else if (b.t < WIND + b.len) q.sq += Math.sin(b.t * 90) * 0.05;
+    else if (was < WIND + b.len + 0.35 && b.t >= WIND + b.len + 0.35 && b.n >= 30) {
+      // The others give it a mark. Nobody has ever been given a ten for anything under five hundred.
+      const list = S.toads.filter(o => !o.dropY && !NO_PAD[o.id]),
+        mark = b.n >= 500 ? 9 : clamp(Math.round(1 + b.k * 8 + rnd(-1, 0.6)), 0, 8);
+      if (list.length) say(pick(list), ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][mark], '', 1.3);
+    }
+    if (b.t > WIND + (b.len || 0) + 1) S.burp = null;
   }
 
   /* ---------- tongues ---------- */
@@ -1389,6 +1443,11 @@
   function step(dt) {
     const g = G(),
       D = g.derived;
+    // at the biggest moments of contact, everything holds its breath for a few frames
+    if (S.stop > 0) {
+      S.stop -= dt;
+      dt *= 0.06;
+    }
     S.t += dt;
     for (const f of S.flies) stepFly(f, dt);
     S.flies = S.flies.filter(f => !f.dead);
@@ -1481,6 +1540,16 @@
     S.rings = S.rings.filter(r => r.t < 1.1);
     for (const w of S.waves) w.t += dt;
     S.waves = S.waves.filter(w => w.t < 1);
+    stepBurp(dt);
+    for (const p of S.puffs) {
+      p.t += dt;
+      if (p.t > 0) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy *= 1 - dt * 1.4;
+      }
+    }
+    S.puffs = S.puffs.filter(p => p.t < p.life);
     for (const s of S.smacks) s.t += dt;
     S.smacks = S.smacks.filter(s => s.t < (s.big ? 0.26 : 0.13));
     for (const s of S.says) s.t += dt;
@@ -1704,6 +1773,7 @@
         hats: q.hats,
         warts: q.hero ? q.warts : 0,
         gulp: q.gulp ? Math.sin(q.gulp * Math.PI) : 0,
+        full: q.full,
         t: S.t
       },
       S.dpr
@@ -1808,7 +1878,7 @@
       });
     if (TE.props)
       TE.data.MARKS.forEach((m, i) => {
-        if (s.marks[m.id] && m.id !== 'moon') {
+        if (s.marks[m.id] && m.id !== 'moon' && m.id !== S.hideMark) {
           const u = 0.035 + ((i * 7) % 18) * 0.0535,
             z = U * 0.052;
           TE.props.drawMark(c, m.id, u * W, hz + z * (0.1 + (i % 3) * 0.16), z, 0);
@@ -1975,6 +2045,7 @@
       }
       if (S.overWater) S.overWater(c, W, H, U);
       susan(c, W, H, U);
+      TE.moments.middle(c, W, H, U);
       for (const q of S.gliders) drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr);
       for (const f of S.flies)
         if (!f.special) {
@@ -1995,7 +2066,7 @@
         if (w.t > 0) {
           const k = w.t;
           c.beginPath();
-          c.ellipse(w.x, w.y, U * k * 1.1, U * k * 0.85, 0, 0, TAU);
+          c.ellipse(w.x, w.y, U * k * 1.1 * (w.s || 1), U * k * 0.85 * (w.s || 1), 0, 0, TAU);
           c.lineWidth = U * 0.02 * (1 - k);
           c.strokeStyle = `rgba(255,246,214,${(1 - k) * 0.5})`;
           c.stroke();
@@ -2016,6 +2087,13 @@
         });
         c.globalAlpha = 1;
       }
+      for (const p of S.puffs)
+        if (p.t > 0) {
+          const k = p.t / p.life;
+          oval(c, p.x, p.y, p.r * (0.7 + k * 1.5), p.r * (0.7 + k * 1.3));
+          c.fillStyle = `rgba(${p.col || '222,246,206'},${0.5 * (1 - k)})`;
+          c.fill();
+        }
       for (const s of S.smacks) drawSmack(c, s);
       for (const q of S.tongues) drawTongue(c, q);
       for (const f of S.flies)
@@ -2094,6 +2172,7 @@
       pop1(c, x, y + R * 0.16, n > 999 ? '999' : n, R * 0.8, '#fff6d6', 0);
       pop1(c, x, y + R * 0.66, '×' + m.toFixed(1), Math.max(11, R * 0.43), '#ffd0da', 0);
     }
+    if (!S.over) TE.moments.front(c, W, H, U);
     if (S.ptr.in && S.ptr.mouse && !hidden) {
       const r = reach(),
         first = st.life.caught < 1;
@@ -2112,8 +2191,8 @@
     }
     c.restore();
   }
-  function pop1(c, x, y, text, z, col, edge = 0.24) {
-    c.font = `${z}px "Bagel Fat One","Baloo 2",sans-serif`;
+  function pop1(c, x, y, text, z, col, edge = 0.24, weight = 0) {
+    c.font = weight ? `${weight} ${z}px "Baloo 2",sans-serif` : `${z}px "Bagel Fat One","Baloo 2",sans-serif`;
     c.textAlign = 'center';
     if (edge) {
       c.lineJoin = 'round';
@@ -2272,10 +2351,13 @@
     makeHero,
     autoLick,
     bigCroak,
+    burp,
     crackIce,
     birth,
     puffUp,
     pop,
+    text: pop1,
+    smack,
     burst,
     say,
     hop,

@@ -425,6 +425,7 @@
       const crit = Math.random() < D.crit,
         n = Math.max(1, Math.floor((bounced ? D.clickOn : D.click) * streakMult() * (crit ? 5 : 1) * (still ? D.settled : 1)));
       gain(n);
+      st.sum = (st.sum || 0) + n;
       S.run.hand += n;
       S.run.caught++;
       S.life.caught++;
@@ -436,6 +437,16 @@
       const r = { n, streak: st.n, crit, still: !!still };
       emit('catch', r);
       return r;
+    }
+    // A good streak ends in a burp, and there is always something left in a burp. The longer the streak, the bigger the share.
+    function endStreak(loud) {
+      const st = S.streak,
+        n = st.n,
+        pay = n >= X.BURP_AT ? Math.floor((st.sum || 0) * 0.15 * (n / (n + 60))) : 0;
+      st.n = st.left = st.sum = 0;
+      if (pay) gain(pay);
+      if (n >= X.BURP_AT) S.life.burps = (S.life.burps || 0) + 1;
+      if (loud) emit('streakEnd', { n, pay });
     }
     function cheer(id) {
       const k = add('cheer');
@@ -755,11 +766,7 @@
         S.cheer.left = 0;
         touch();
       }
-      if (S.streak.left > 0 && !(S.buffs.dance > 0) && (S.streak.left -= dt) <= 0) {
-        const n = S.streak.n;
-        S.streak.n = 0;
-        emit('streakEnd', n);
-      }
+      if (S.streak.left > 0 && !(S.buffs.dance > 0) && (S.streak.left -= dt) <= 0) endStreak(loud);
       if (S.croak > 0 && (S.croak = Math.max(0, S.croak - dt)) === 0) emit('croakReady');
       // production, in whole flies
       const allIce = x('all.ice') > 1;

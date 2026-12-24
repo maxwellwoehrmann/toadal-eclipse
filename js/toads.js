@@ -1789,13 +1789,17 @@
   }
 
   /* ---------- painting once, stamping often ---------- */
+  // A toad that has had a lot of flies in a row is wider in the middle. Five sizes, from peckish to regrettable.
+  const FULL = 5,
+    fat = (L, n) =>
+      n ? { ...L, torso: (L.torso || TORSO).map(([x, y]) => [x * (1 + (n / FULL) * 0.34 * Math.max(0, 1 - Math.abs(y + 22) / 56)), y]) } : L;
   const cache = new Map(),
     towers = new Map(),
     MOVES = new Set(['raincloud', 'toucan', 'toad', 'snail', 'bowl']);
   const BOX = { x: -110, y: -125, w: 220, h: 170 };
-  function bodySprite(id, px) {
+  function bodySprite(id, px, full = 0) {
     const step = Math.max(24, Math.ceil(px / 24) * 24),
-      key = id + '@' + step;
+      key = id + (full ? 'f' + full : '') + '@' + step;
     let s = cache.get(key);
     if (!s) {
       const k = step / 100,
@@ -1806,7 +1810,7 @@
       c.scale(k, k);
       c.translate(-BOX.x, -BOX.y);
       const L = LOOKS[id];
-      PAINT[L.custom || 'front'](c, L);
+      PAINT[L.custom || 'front'](c, L.custom ? L : fat(L, full));
       s = cv;
       cache.set(key, s);
     }
@@ -1889,7 +1893,7 @@
         );
         foot(c, d * 28 + sw * 1.6, 34, d, 13, 3, L.pads ? 3.6 : 4.6, L.hand || L.dark, L.ink, L.pads ? L.pads * 0.8 : 0);
       }
-    c.drawImage(bodySprite(id, size * dpr), BOX.x, BOX.y, BOX.w, BOX.h);
+    c.drawImage(bodySprite(id, size * dpr, L.custom ? 0 : pose.full), BOX.x, BOX.y, BOX.w, BOX.h);
     if (pose.warts) {
       const w = wartSprite(id, pose.warts, size * dpr);
       if (w) c.drawImage(w, BOX.x, BOX.y, BOX.w, BOX.h);

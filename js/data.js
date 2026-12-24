@@ -21,6 +21,7 @@
     DAY: 420,
     MILESTONES: [10, 25, 50, 100, 150, 200, 250, 300],
     META_AT: 8e8,
+    BURP_AT: 15,
     SPAWN: { k: 10, pow: 0.15 },
     SPAWN_EACH: 0.015,
     MARK_BONUS: 1.26,
