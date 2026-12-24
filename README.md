@@ -18,6 +18,7 @@ well as on the web. Your pond is saved in the browser. On claude.ai it is also s
 | `js/main.js` | The story, saving, settings, the clock. |
 | `js/guests.js`, `callers.js` | Who comes down to the water when you sit still: the rules and words, and the drawings. |
 | `js/letters.js` | Writing back to the fly. |
+| `js/swarms.js` | What comes over all at once: the midges at dusk, and nine flies in formation. |
 | `js/sky.js` | Tonight's real Moon, its phases and eclipses. |
 | `js/audio.js` | Every sound. Nothing is recorded. |
 | `js/toads.js`, `flies.js`, `hats.js`, `props.js`, `icons-*.js`, `ponds-*.js`, `backdrop.js`, `art.js` | The drawings. |

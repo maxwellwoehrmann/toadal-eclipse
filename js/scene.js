@@ -1693,7 +1693,7 @@
       free = 0;
     const px = S.ptr.in || S.t - (S.tapT || -9) < 2 ? S.ptr : null;
     for (const f of S.flies) {
-      if (!plain(f) || f.still || f.grow < 0.7) continue;
+      if (f.dead || f.held || f.special || f.bent || f.still || f.spoken || f.grow < 0.7) continue; // spoken: somebody else has seen it first
       free++;
       if (px && Math.hypot(f.x - px.x, f.y - px.y) < S.U * 0.17) continue;
       const d = Math.hypot(f.x - q.x, f.y - q.y) * rnd(0.7, 1.3);
