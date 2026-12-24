@@ -1986,7 +1986,9 @@
     for (const d of [-1, 1]) {
       const g = !gulp || (pose.side && pose.side !== d) ? 0 : gulp;
       if (g) c.translate(0, g * sink);
-      eye(c, L, d, look, Math.max(L.eye.lid * (1 - 0.75 * Math.max(pose.awake ? 1 : 0, pose.wide || 0)), pose.blink || 0, g * 0.95), k * dpr);
+      // looks: each eye minds its own business. wide: the lids are up, and at 1 they are gone.
+      const lift = Math.max(pose.awake ? 0.75 : 0, +pose.wide || 0);
+      eye(c, L, d, (pose.looks && pose.looks[d > 0 ? 1 : 0]) || look, Math.max(L.eye.lid * (1 - lift), pose.blink || 0, g * 0.95), k * dpr);
       if (g) c.translate(0, -g * sink);
     }
     if (hold) cheeks(c, L, hold, open > 0.05, pose.t || 0);

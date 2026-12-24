@@ -101,6 +101,7 @@
   //                                      say true if it was yours, and nobody else gets it
   // join('hand', (what, x, y, e) => ...) sees the pointer itself: 'down', 'move' (pressed or not: S.ptr.down) and 'up'; say true to keep it
   // join('pose', (q, pose) => ...)       may change how a toad is drawn this frame (see drawToad)
+  // join('drop', (q, x, y, on) => ...)   a toad has been let go of here, over somebody's head or not; say true if you have seen to it
   // join('swallow', (load, lucky) => ...) your own mouth has just shut on all of this; lucky: one of them went down with a bump
   // join('under', (c, q, at) => ...)     between a toad and whatever it is sitting on
   // join('number', o => ...)             may change the number over your own catch: o is what pop() gets, and o.lick what it was for
@@ -111,8 +112,10 @@
   // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
   // S.few: how much of the usual crowd of flies is about, if something else has the sky for a while.
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
+  // q.paint = (c, draw) => ...           turns, stretches or cuts off a toad, and calls draw()
+  // S.whip.by = (whip, dt) => ...        somebody else has hold of the long tongue, and says where it goes until they reel() it in
   const layers = { sky: [], water: [], middle: [], flies: [], front: [], top: [] },
-    hooks = { step: [], touch: [], hand: [], pose: [], swallow: [], under: [], number: [], worth: [], lure: [] };
+    hooks = { step: [], touch: [], hand: [], pose: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [] };
   const join = (where, fn) => (hooks[where] || layers[where]).push(fn);
   const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
   const lured = (x, y, far) => hooks.lure.map(fn => fn(x, y, far)).find(Boolean);
@@ -326,7 +329,7 @@
     q.aim.y = (dy / m) * k;
   }
   function hop(q, p = 1) {
-    if (q.hop || q.dropY || q.up || q.home || (NO_PAD[q.id] && !q.hero) || (q.id === 'goliath' && p < 1)) return;
+    if (q.hop || q.dropY || q.up || q.home || q.away || (NO_PAD[q.id] && !q.hero) || (q.id === 'goliath' && p < 1)) return;
     q.hopv = S.U * 0.62 * p;
     q.sqv = -4;
   }
@@ -339,8 +342,8 @@
   }
   const mouthOf = q => {
     const m = mouthPoint(q.id),
-      k = q.size / 100,
-      p = place(q);
+      p = place(q),
+      k = (p.size || q.size) / 100;
     return { x: p.x + (q.dx || 0) - (q.lean || 0) * m.y * k, y: p.y + (q.dip || 0) + q.dropY - q.hop + m.y * k };
   };
 
@@ -511,6 +514,7 @@
       riders = [];
     // You have one tongue. If it is out already it goes on from where it is, and what was on it starts running home.
     if (q.hero && !o.solo) {
+      if (S.whip) haul(S.whip);
       const was = S.tongues.find(g => g.q === q && !g.over && !g.solo);
       if (was) {
         if (!was.hit && was.onHit) {
@@ -1030,11 +1034,12 @@
     q.aimAt = { x: w.x, y: w.y, t: S.t + 0.2 };
     if (!S.calm) q.leanTo = clamp((w.x - q.x) / S.U, -1, 1) * 0.17;
     if (w.home < 0) {
+      if (w.by) return w.by(w, dt);
       if (w.first >= 0) w.first += dt;
       if (!held || w.on.length >= D.room || w.first > LONG.wait) reel(w);
     }
     if (w.home >= 0) {
-      const k = Math.pow(Math.min(1, (w.home += dt) / LONG.home), 2),
+      const k = Math.pow(Math.min(1, (w.home += dt) / (w.back || LONG.home)), 2),
         [x, y, cx, cy] = w.from;
       w.x = lerp(x, m.x, k);
       w.y = lerp(y, m.y, k);
@@ -1108,9 +1113,8 @@
         }
       }
   }
-  function stickTo(w, dt) {
-    const g = G(),
-      r = stickAt();
+  function stickTo(w, dt, r = stickAt()) {
+    const g = G();
     w.stuckAt -= dt;
     if (w.stuckAt > 0) return;
     for (const fn of hooks.touch) if (fn(w.x, w.y, r, 'hold', w)) return;
@@ -1143,7 +1147,7 @@
     w.stuckAt = 0.032;
     g.holdStreak();
     TE.audio.sfx('bead', { i: w.on.length - 1, pan: (w.x / S.W) * 1.2 - 0.6 });
-    if (w.on.length >= g.derived.room) reel(w);
+    if (w.on.length >= g.derived.room && !w.by) reel(w);
   }
   function reel(w) {
     if (w.home >= 0) return;
@@ -1201,7 +1205,7 @@
   // Where something stuck to the tongue is: they queue up behind the tip, taking sides.
   function onTongue(w, b, i) {
     const L = Math.hypot(w.x - w.m.x, w.y - w.m.y) || 1,
-      t = clamp(1 - (i * S.U * 0.019 + S.U * 0.003) / L, 0.06, 1),
+      t = b.u || clamp(1 - (i * S.U * 0.019 + S.U * 0.003) / L, 0.06, 1),
       u = 1 - t,
       x = u * u * w.m.x + 2 * u * t * w.cx + t * t * w.x + Math.sin(i * 2.4) * S.U * 0.011,
       y = u * u * w.m.y + 2 * u * t * w.cy + t * t * w.y + Math.cos(i * 2.4) * S.U * 0.011,
@@ -1213,7 +1217,7 @@
     if (!w) return;
     tonguePath(
       c,
-      S.U * 0.0145 * clamp(S.hero.size / (S.U * 0.23), 0.8, 1.2),
+      S.U * 0.0145 * clamp(S.hero.size / (S.U * 0.23), 0.8, 1.2) * (w.fat || 1),
       () => {
         c.beginPath();
         c.moveTo(w.m.x, w.m.y);
@@ -1222,6 +1226,7 @@
       w.x,
       w.y
     );
+    if (w.tip) w.tip(c, w);
     for (let i = w.on.length - 1; i >= 0; i--) {
       const b = w.on[i],
         [x, y] = onTongue(w, b, i),
@@ -1235,8 +1240,9 @@
     const list = [...S.toads, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
     for (const q of list)
       if (q) {
-        const p = place(q);
-        if (Math.abs(x - p.x) < q.size * 0.55 && y > p.y - q.size && y < p.y + q.size * 0.1) return q;
+        const p = place(q),
+          z = p.size || q.size;
+        if (Math.abs(x - p.x) < z * 0.55 && y > p.y - z && y < p.y + z * 0.1) return q;
       }
     return null;
   }
@@ -1509,8 +1515,9 @@
   const GRIP = { goliath: 1, spadefoot: 1, purple: 1, surinam: 1 };
   function lift(q) {
     if (!q || q.hero || q.dropY || q.home || GRIP[q.id]) return;
-    q.up = { x: q.x, y: q.y, vx: 0 };
-    q.on = null;
+    const p = place(q);
+    q.up = { x: p.x, y: p.y, vx: 0, size: p.size || q.size };
+    q.on = q.away = null;
     S.carry = q;
     S.says = S.says.filter(s => s.q !== q);
     say(q, pick(['oh', 'up', 'hello', 'all right', 'I was sitting there', 'higher', 'is this about the noise']), q.name, 1.6);
@@ -1530,8 +1537,7 @@
       y = q.up.y;
     let best = null,
       bd = S.U * 0.13;
-    for (const o of [...S.toads, S.hero, ...(S.cowSeat ? [S.cowSeat] : [])]) {
-      if (o === q || o.dropY || (GRIP[o.id] && o.id !== 'goliath') || riders(o) > 3 || below(o, q)) continue;
+    for (const o of seats(q)) {
       const top = topOf(o),
         d = Math.hypot(x - top.x, y - top.y);
       if (d < bd) {
@@ -1539,12 +1545,24 @@
         best = o;
       }
     }
-    if (best && best.cow && !riders(best)) {
+    if (hooks.drop.some(fn => fn(q, x, y, best))) return;
+    if (best) return sit(q, best);
+    if (S.susanAt && Math.hypot(x - S.susanAt[0], y - S.susanAt[1]) < S.U * 0.15) G().emit('inWeb', q);
+    q.home = { x: x - q.x, y: y - q.y, t: 0, d: clamp((Math.hypot(x - q.x, y - q.y) / S.U) * 0.6, 0.2, 0.5), size: q.up.size };
+    q.up = null;
+  }
+  // Whose head it could sit on.
+  const seats = q =>
+    [...S.toads, S.hero, ...(S.cowSeat ? [S.cowSeat] : [])].filter(
+      o => o !== q && !o.dropY && !o.away && (!GRIP[o.id] || o.id === 'goliath') && riders(o) < 4 && !below(o, q)
+    );
+  function sit(q, best) {
+    if (best.cow && !riders(best)) {
       q.on = best;
       q.up = null;
       q.sqv = 8;
       G().emit('onCow', q);
-    } else if (best) {
+    } else {
       let o = best,
         r;
       while ((r = S.toads.find(t => t.on === o))) o = r;
@@ -1558,10 +1576,6 @@
         G().state.flags.stack = 1;
         G().emit('stacked');
       }
-    } else {
-      if (S.susanAt && Math.hypot(x - S.susanAt[0], y - S.susanAt[1]) < S.U * 0.15) G().emit('inWeb', q);
-      q.home = { x: x - q.x, y: y - q.y, t: 0, d: clamp((Math.hypot(x - q.x, y - q.y) / S.U) * 0.6, 0.2, 0.5) };
-      q.up = null;
     }
   }
   const topOf = o => {
@@ -1581,10 +1595,10 @@
   // Where a toad really is just now: in your hand, on somebody's head, or in its own place.
   function place(q) {
     if (q.away) return q.away;
-    if (q.up) return { x: q.up.x, y: q.up.y };
+    if (q.up) return q.up;
     if (q.home) {
       const k = q.home.t / q.home.d;
-      return { x: q.x + q.home.x * (1 - k), y: q.y + q.home.y * (1 - k * k) - Math.sin(k * Math.PI) * S.U * 0.08 };
+      return { x: q.x + q.home.x * (1 - k), y: q.y + q.home.y * (1 - k * k) - Math.sin(k * Math.PI) * S.U * 0.08, size: lerp(q.home.size || q.size, q.size, k) };
     }
     if (q.on) {
       if (q.on !== S.hero && q.on !== S.cowSeat && !S.toads.includes(q.on)) {
@@ -1595,8 +1609,8 @@
       let tall = 0;
       if (q.on.hero) for (const h of q.on.hats) tall += TE.toads.HAT_TALL[h] || 24;
       return {
-        x: p.x + (q.on.dx || 0),
-        y: p.y + (q.on.dip || 0) + q.on.dropY - q.on.hop - q.on.size * (0.8 + tall / 100 - Math.max(0, q.on.sq) * 0.16)
+        x: p.x + (q.on.dx || 0) + (q.sway || 0),
+        y: p.y + (q.on.dip || 0) + q.on.dropY - q.on.hop - (q.gap || 0) - q.on.size * (0.8 + tall / 100 - Math.max(0, q.on.sq) * 0.16)
       };
     }
     return q;
@@ -1632,7 +1646,7 @@
     const O = S.owed;
     O[id] = (O[id] || 0) + n;
     if (id === 'you' && (S.whip || S.tied || S.lent)) return; // it is out already, on business of its own (moments.js), or out of the pond altogether (page.js)
-    const list = id === 'you' ? [S.hero] : S.toads.filter(q => q.id === id && q.busy <= 0 && !q.dropY);
+    const list = id === 'you' ? [S.hero] : S.toads.filter(q => q.id === id && q.busy <= 0 && !q.dropY && !q.away);
     if (id === 'flying') {
       O[id] = 0;
       return;
@@ -1686,7 +1700,7 @@
   const after = (secs, fn) => S.later.push({ t: S.t + secs, fn });
   // From now on they all catch twice as much. So they do it twice, all together.
   function volley(id) {
-    const list = S.toads.filter(q => q.id === id && !q.dropY && !q.up && !q.home).sort((a, b) => a.x - b.x);
+    const list = S.toads.filter(q => q.id === id && !q.dropY && !q.up && !q.home && !q.away).sort((a, b) => a.x - b.x);
     if (!list.length || S.big > 0 || S.leaving) return false;
     const wait = Math.max(0, (S.volleyAt || 0) - S.t);
     if (wait > 1.4) return true; // two are waiting already, and that is enough
@@ -1877,7 +1891,7 @@
         k = Math.min(1, dt * 16),
         x0 = u.x;
       u.x += (clamp(S.ptr.x, 20, S.W - 20) - u.x) * k;
-      u.y += (clamp(S.ptr.y + S.carry.size * 0.55, 40, S.H) - u.y) * k;
+      u.y += (clamp(S.ptr.y + u.size * 0.55, 40, S.H) - u.y) * k;
       u.vx = (u.x - x0) / Math.max(0.001, dt);
       S.carry.sq = -0.35 + Math.sin(S.t * 9) * 0.08;
     } else if (!D.sweep && S.sweepIn <= 0 && ((S.hover && S.ptr.in && S.ptr.mouse) || (S.keyHeld && !S.egg))) {
@@ -2108,8 +2122,9 @@
     }
     c.drawImage(bank.cv, 0, top, W, tall);
   }
-  function put(c, q, sink = 0) {
+  function put(c, q, sink = 0, own) {
     if (q.gone) return;
+    if (q.paint && !own) return q.paint(c, () => put(c, q, sink, true));
     if (q.dive > 0 && !sink) {
       // through its own lily pad and under
       c.save();
@@ -2409,6 +2424,10 @@
           mud(c, q, clamp(S.purpleUp, 0, 1) || (g.derived.toad.purple.total > 0 ? 1 : 0), false);
           continue;
         }
+        if (q.away) {
+          put(c, q);
+          continue;
+        }
         if (NO_PAD[q.id] && !q.hero) {
           c.beginPath();
           c.ellipse(q.x, q.y + q.size * 0.02, q.size * 0.8, q.size * 0.15, 0, 0, TAU);
@@ -2455,9 +2474,11 @@
         );
       }
       if (S.overWater) S.overWater(c, W, H, U);
+      c.save();
       c.globalAlpha = S.seen;
+      if (S.webGive) c.transform(1 - S.webGive[0], S.webGive[1], 0, 1, 0, 0); // somebody has landed in it
       susan(c, W, H, U);
-      c.globalAlpha = 1;
+      c.restore();
       paint('middle', c);
       for (const q of S.gliders) drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
       const mist = B.light().sky[1];
@@ -2541,7 +2562,7 @@
     for (const s of S.says) bubble(c, s);
     if (!S.over) paint('top', c);
     if (S.ptr.in && S.ptr.mouse && !hidden) {
-      const r = S.whip ? stickAt() : reach(),
+      const r = S.whip ? (S.whip.by ? 0 : stickAt()) : reach(),
         first = st.life.caught < 1;
       c.beginPath();
       c.arc(S.ptr.x, S.ptr.y, r, 0, TAU);
@@ -2572,7 +2593,8 @@
   }
   function bubble(c, s) {
     const q0 = s.q,
-      q = q0.on || q0.up || q0.home || q0.away ? { ...q0, ...place(q0), dropY: 0, hop: q0.hop, size: (q0.away && q0.away.size) || q0.size } : q0,
+      at = place(q0),
+      q = at !== q0 ? { ...q0, x: at.x, y: at.y, dropY: 0, size: (at.size || q0.size) * (at.tall || 1) } : q0,
       z = Math.max(13, S.U * 0.03),
       k = clamp(s.t / 0.1, 0, 1) * (s.t > s.dur - 0.2 ? (s.dur - s.t) / 0.2 : 1);
     c.font = `700 ${z}px "Baloo 2",sans-serif`;
@@ -2663,7 +2685,7 @@
       S.ptr.in = S.ptr.x >= 0 && S.ptr.y >= 0 && S.ptr.x <= S.W && S.ptr.y <= S.H;
       if (heard('move', S.ptr.x, S.ptr.y, e)) return;
       const h = S.grab;
-      if (h && h.q && S.ptr.down && !S.carry && Math.hypot(S.ptr.x - h.x, S.ptr.y - h.y) > 16) {
+      if (h && h.q && !h.q.hero && S.ptr.down && !S.carry && Math.hypot(S.ptr.x - h.x, S.ptr.y - h.y) > 16) {
         lift(h.q);
         S.grab = null;
       }
@@ -2716,6 +2738,10 @@
     join,
     reach,
     strike,
+    uncoil,
+    stickTo,
+    onTongue,
+    haul,
     reel,
     plain,
     init,
@@ -2757,6 +2783,11 @@
     onSelf,
     place,
     lift,
+    seats,
+    sit,
+    riders,
+    topOf,
+    GRIP,
     sideOf,
     NO_TONGUE,
     openWeb,
