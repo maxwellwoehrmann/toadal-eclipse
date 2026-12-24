@@ -185,9 +185,9 @@
       M.end = t + 1.6;
     }
     // Before there is anything to see there are rings on the water, and everybody looks round.
-    if (t < 2.2 && Math.random() < dt * (t < 0 ? 16 : 9)) {
+    if (t < 2.4 && Math.random() < dt * (t < 0 ? 26 : 12)) {
       const q = M.cols[Math.floor(rnd(0, 3))];
-      V.ripple(q.x * V.W + rnd(-0.03, 0.03) * U, M.base + rnd(-0.01, 0.022) * U, U * rnd(0.008, 0.02));
+      V.ripple(q.x * V.W + rnd(-0.045, 0.045) * U, M.base + rnd(-0.008, 0.03) * U, U * rnd(0.01, 0.028));
     }
     if (was < 0 && t >= 0)
       for (const o of [...V.toads, V.hero]) o.aimAt = M.cols.reduce((a, q) => (Math.abs(q.x * V.W - o.x) < Math.abs(a.x * V.W - o.x) ? q : a)).eye;
@@ -778,7 +778,11 @@
       const dx = (f.x - x - P.d * U * 0.1) / (U * 0.42),
         dy = (f.y - y) / (U * 0.26),
         d = dx * dx + dy * dy;
-      if (d < 1 && V.plain(f) && !f.still) f.y += (dy < 0 ? -1 : 1) * U * 0.62 * (1 - d) * dt * (f.y < V.H * 0.1 || f.y > V.hz * V.H ? 0.2 : 1);
+      if (d < 1 && V.plain(f) && !f.still) {
+        const edge = f.y < V.H * (0.07 + 0.1 * (f.seed % 1)) || f.y > V.hz * V.H; // but nobody wants to stand right at the back
+        f.y += (dy < 0 ? -1 : 1) * U * 0.62 * (1 - d) * dt * (edge ? 0.1 : 1);
+        f.x -= P.d * U * 0.3 * (1 - d) * dt;
+      }
     }
     P.taken = P.list.filter(f => f.dead).length;
     if (t > CROSS) over();
