@@ -1,0 +1,1714 @@
+/* Toadal Eclipse: the landmarks.
+   One sticker for everything a tongue passes on its way to the Moon, and for what is out past it. They mark the climb
+   at the side of the screen, and afterwards they stay in the pond as souvenirs. Each is drawn around (0,0), about 40
+   units across, lit from the upper right. Whatever stands on the ground stands at y = 19. */
+(function (root) {
+  'use strict';
+  const TE = (root.TE = root.TE || {});
+  const { smooth, mirrored, oval, line, seeded, TAU } = TE.draw;
+  const INK = '#1d2630',
+    WHITE = '#fffdf4',
+    STEEL = '#b7c6cc',
+    YOU = '#93a544',
+    GOLD = '#f2b233',
+    TONGUE = '#ff6d8a';
+
+  /* ---------- paper and scissors ---------- */
+  // Outlines, to hand to fill(), ink() and cut(): a soft curve, straight edges, an oval, a box, a clump of rounds, a glint, a star.
+  const curve = pts => c => smooth(c, pts);
+  const edges = pts => c => {
+    pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+    c.closePath();
+  };
+  const round =
+    (x, y, rx, ry = rx, rot = 0) =>
+    c => {
+      c.moveTo(x + rx * Math.cos(rot), y + rx * Math.sin(rot));
+      c.ellipse(x, y, rx, ry, rot, 0, TAU);
+    };
+  const box = (x, y, w, h, r) => c => c.roundRect(x, y, w, h, r);
+  const clump =
+    (set, k = 1, dx = 0, dy = 0) =>
+    c => {
+      for (const q of set) round(q[0] + dx, q[1] + dy, q[2] * k)(c);
+    };
+  const glint = (x, y, r) => c => {
+    c.moveTo(x, y - r);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * TAU) / 4,
+        b = a - TAU / 8;
+      c.quadraticCurveTo(x + Math.cos(b) * r * 0.16, y + Math.sin(b) * r * 0.16, x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    c.closePath();
+  };
+
+  function fill(c, path, col) {
+    c.beginPath();
+    path(c);
+    c.fillStyle = col;
+    c.fill();
+  }
+  function ink(c, path, w = 2, col = INK) {
+    c.beginPath();
+    path(c);
+    c.lineWidth = w;
+    c.lineJoin = 'round';
+    c.strokeStyle = col;
+    c.stroke();
+  }
+  function inside(c, path, fn) {
+    c.save();
+    c.beginPath();
+    path(c);
+    c.clip();
+    fn();
+    c.restore();
+  }
+  // One flat piece with a dark edge. The darker colour is left showing on the lower left, where the light does not reach.
+  function cut(c, path, col, dark, w = 2, dx = 2.2, dy = -2) {
+    fill(c, path, dark || col);
+    if (dark)
+      inside(c, path, () => {
+        c.translate(dx, dy);
+        fill(c, path, col);
+      });
+    if (w) ink(c, path, w);
+  }
+  // The same for a clump of rounds, which shares one edge.
+  function puff(c, set, col, dark, k = 0.83) {
+    const all = clump(set);
+    ink(c, all, 4);
+    fill(c, all, dark);
+    inside(c, all, () => fill(c, clump(set, k, 1.7, -1.8), col));
+  }
+  function rod(c, pts, w, col, edge = 2.6) {
+    line(c, pts, w + edge, INK);
+    line(c, pts, w, col);
+  }
+  function dot(c, x, y, r, col, ry = r, rot = 0) {
+    oval(c, x, y, r, ry, rot);
+    c.fillStyle = col;
+    c.fill();
+  }
+  function bead(c, x, y, r, col) {
+    dot(c, x, y, r + 1.2, INK);
+    dot(c, x, y, r, col);
+  }
+  function shine(c, x, y, r, ry, rot = 0, a = 0.5) {
+    dot(c, x, y, r, `rgba(255,255,255,${a})`, ry, rot);
+  }
+  function arc(c, x, y, r, a, b, w, col = INK) {
+    c.beginPath();
+    c.arc(x, y, r, a, b);
+    c.lineWidth = w;
+    c.lineCap = 'round';
+    c.strokeStyle = col;
+    c.stroke();
+  }
+  // An eye that has seen worse.
+  function unmoved(c, x, y, r) {
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI);
+    c.closePath();
+    c.fillStyle = INK;
+    c.fill();
+  }
+
+  /* ---------- three small amphibians ---------- */
+  // Sitting, from the front. For all of them, everything goes down twice: once a little too big in ink, then in colour.
+  function sitter(c, x, y, k, col, belly) {
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    for (const o of [1.5 / k, 0]) {
+      const f = o ? INK : col;
+      for (const d of [-1, 1]) {
+        dot(c, d * 4.8, -2.2, 2.6 + o, f, 2.1 + o);
+        dot(c, d * 3.3, -8.1, 2.7 + o, f);
+      }
+      dot(c, 0, -3.6, 4.6 + o, f, 3.6 + o);
+      dot(c, 0, -5.6, 5.4 + o, f, 2.9 + o);
+    }
+    inside(c, round(0, -5.6, 5.4, 2.9), () => dot(c, 0, -2.4, 6, belly, 2.7));
+    dot(c, 0, -1.6, 2.8, belly, 1.6);
+    line(
+      c,
+      [
+        [-3.4, -5],
+        [0, -4.1],
+        [3.4, -5]
+      ],
+      0.9,
+      INK
+    );
+    for (const d of [-1, 1]) {
+      dot(c, d * 3.3, -8.2, 2.3, INK);
+      dot(c, d * 3.3, -8.1, 1.85, '#ffd86a');
+      dot(c, d * 3.3, -8.4, 0.95, INK, 0.65);
+    }
+    c.restore();
+  }
+  // Sitting, from the side.
+  function sideways(c, x, y, k, col) {
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    for (const o of [1.4 / k, 0]) {
+      const f = o ? INK : col;
+      dot(c, -3.4, -2.6, 3.6 + o, f, 2.6 + o);
+      dot(c, -1, -5, 4.6 + o, f, 3.6 + o, -0.55);
+      dot(c, 2.2, -7.4, 4.4 + o, f, 3 + o, -0.08);
+      dot(c, 1.8, -10.4, 2.7 + o, f);
+      line(
+        c,
+        [
+          [2.2, -4],
+          [3, -1]
+        ],
+        2 + o * 2,
+        f
+      );
+      line(
+        c,
+        [
+          [-4, -0.8],
+          [-0.6, -0.8]
+        ],
+        1.6 + o * 2,
+        f
+      );
+    }
+    dot(c, 2.1, -10.7, 2.2, INK);
+    dot(c, 2.2, -10.5, 1.7, GOLD);
+    dot(c, 2.6, -10.7, 1, INK);
+    c.restore();
+  }
+  // All four legs out, the way nobody chooses to travel.
+  function sprawl(c, x, y, k, rot) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(rot);
+    c.scale(k, k);
+    for (const o of [1.4, 0]) {
+      const f = o ? INK : '#6cc04a';
+      for (const d of [-1, 1]) {
+        line(
+          c,
+          [
+            [d * 2, -2],
+            [d * 6, -2.6],
+            [d * 8, -6.4]
+          ],
+          1.8 + o * 2,
+          f
+        );
+        line(
+          c,
+          [
+            [d * 2, 3],
+            [d * 6.6, 3.6],
+            [d * 5.6, 7.4],
+            [d * 9, 9]
+          ],
+          2.1 + o * 2,
+          f
+        );
+        dot(c, d * 2.8, -5.6, 2.6 + o, f);
+      }
+      dot(c, 0, 0, 3.9 + o, f, 5 + o);
+    }
+    dot(c, 0, 1.2, 2.3, '#e9f5b8', 2.9);
+    for (const d of [-1, 1]) {
+      dot(c, d * 2.8, -5.8, 1.95, '#ffe27a');
+      dot(c, d * 2.8, -5.8, 1, INK);
+    }
+    c.restore();
+  }
+
+  /* ---------- the landmarks, on the way up ---------- */
+  // t = seconds, for anything that moves by itself. At t = 0 everything is where it looks best and nothing is mid-blink.
+  const MARKS = {
+    eyebrow(c, t) {
+      // you, licking the only one you have got
+      const head = curve(
+          mirrored([
+            [0, 0],
+            [7.6, 0],
+            [14.6, 3],
+            [17.6, 8],
+            [16.2, 13.4],
+            [9.4, 17.2],
+            [0, 18.2]
+          ])
+        ),
+        up = Math.max(0, Math.sin(t * 1.6)) * 1.1;
+      c.translate(-1.8, 0.6);
+      c.scale(0.95, 0.95);
+      for (const d of [-1, 1]) {
+        dot(c, d * 8.4, 1, 7.2, INK);
+        dot(c, d * 8.4, 1, 5.8, YOU);
+      }
+      cut(c, head, YOU, '#66782b', 0);
+      inside(c, head, () =>
+        fill(
+          c,
+          c => {
+            c.moveTo(-20, 8.6);
+            c.quadraticCurveTo(0, 16.4, 20, 8.6);
+            c.lineTo(20, 20);
+            c.lineTo(-20, 20);
+            c.closePath();
+          },
+          '#f3e3a6'
+        )
+      );
+      ink(c, head);
+      for (const d of [-1, 1]) {
+        const x = d * 8.4;
+        bead(c, x, 0.6, 4.8, GOLD);
+        inside(c, round(x, 0.6, 4.8), () => {
+          dot(c, x, 3.6, 4.7, 'rgba(255,255,255,.28)', 3.4);
+          dot(c, x + 0.8, 0.2, 2.7, INK, 1.7);
+          dot(c, x + 1.6, -0.1, 0.9, '#ffffff', 0.8);
+          c.fillStyle = '#a9b85a';
+          c.fillRect(x - 7, -7, 14, 6);
+          line(
+            c,
+            [
+              [x - 6, -1.2],
+              [x, -0.6],
+              [x + 6, -1.2]
+            ],
+            1.5,
+            INK
+          );
+        });
+      }
+      line(
+        c,
+        [
+          [-13, 8.6],
+          [-8, 11.4],
+          [0, 12.8],
+          [8, 11.4],
+          [13, 8.6]
+        ],
+        1.6,
+        INK
+      );
+      rod(
+        c,
+        [
+          [11.4, 10.4],
+          [17.6, 9.2],
+          [19, 1.6],
+          [17.8, -6 - up],
+          [14, -11 - up]
+        ],
+        2.6,
+        TONGUE
+      );
+      c.translate(8.6, -13 - up);
+      c.rotate(0.16);
+      cut(
+        c,
+        curve([
+          [-6.8, 2],
+          [-4.2, -2.2],
+          [1, -3],
+          [6.6, 0.6],
+          [2, 0.9],
+          [-2, 0.7]
+        ]),
+        '#8a5430',
+        '#5f3920',
+        1.7,
+        0.6,
+        -1
+      );
+    },
+    daisy(c, t) {
+      c.translate(0, 19);
+      c.rotate(Math.sin(t * 1.2) * 0.05);
+      c.translate(0, -19);
+      rod(
+        c,
+        [
+          [-2, 17.2],
+          [0.2, 11],
+          [0, 0]
+        ],
+        2.4,
+        '#5aa845'
+      );
+      cut(
+        c,
+        curve([
+          [-0.6, 16.8],
+          [4, 11.6],
+          [12.6, 9.4],
+          [11, 14.8],
+          [5, 17.8]
+        ]),
+        '#5aa845',
+        '#37803a',
+        1.8,
+        1.6,
+        -1.6
+      );
+      const petal = i => {
+          const a = (i * TAU) / 9;
+          return round(Math.sin(a) * 8, -5.4 - Math.cos(a) * 8, 3.3, 4.8, a);
+        },
+        all = c => {
+          for (let i = 0; i < 9; i++) petal(i)(c);
+        };
+      ink(c, all, 3.6);
+      for (let i = 0; i < 9; i++) fill(c, petal(i), i > 4 && i < 8 ? '#d5e0e8' : '#ffffff');
+      for (let i = 0; i < 9; i++) {
+        const a = ((i + 0.5) * TAU) / 9;
+        line(
+          c,
+          [
+            [Math.sin(a) * 5, -5.4 - Math.cos(a) * 5],
+            [Math.sin(a) * 9, -5.4 - Math.cos(a) * 9]
+          ],
+          0.9,
+          '#a9bac8'
+        );
+      }
+      cut(c, round(0, -5.4, 4.5), '#ffce3a', '#e39a1c', 1.8, 1.5, -1.3);
+      shine(c, 1.6, -7, 1.3, 0.9, 0.5, 0.7);
+    },
+    gnome(c) {
+      for (const d of [-1, 1]) cut(c, round(d * 5.2, 15.9, 4.8, 2.7), '#8a5430', '#5f3920');
+      cut(
+        c,
+        curve(
+          mirrored([
+            [0, 2],
+            [8, 2.4],
+            [11.8, 8],
+            [11.4, 13],
+            [7, 15.2],
+            [0, 15.6]
+          ])
+        ),
+        '#4f86c6',
+        '#31598f'
+      );
+      cut(c, round(0, -1.4, 8.8, 5.4), '#f6c9a2', '#dc9f78');
+      for (const d of [-1, 1]) unmoved(c, d * 4, -2.5, 1.55);
+      cut(
+        c,
+        curve(
+          mirrored([
+            [0, 2.6],
+            [4.6, 1.9],
+            [8.6, -1.6],
+            [10, 4],
+            [6.8, 10.6],
+            [0, 15.2]
+          ])
+        ),
+        WHITE,
+        '#c9d6dc'
+      );
+      cut(c, round(0, 1.2, 2.9, 2.5), '#f29d82', '#cf7457', 1.6, 1.2, -1);
+      cut(
+        c,
+        c => {
+          c.moveTo(-10.4, -4.6);
+          c.quadraticCurveTo(-5, -8.6, -1.6, -17);
+          c.quadraticCurveTo(0.4, -20.4, 3.2, -17.4);
+          c.quadraticCurveTo(5, -8.6, 10.4, -4.6);
+          c.quadraticCurveTo(0, -7, -10.4, -4.6);
+          c.closePath();
+        },
+        '#d8403c',
+        '#9f2b31'
+      );
+      shine(c, 2.6, -12.4, 1, 2.6, -0.25, 0.35);
+    },
+    cattail(c, t) {
+      const s = Math.sin(t * 0.9) * 0.6,
+        head = (x, y, w, h, r) => {
+          c.save();
+          c.translate(x + s, y);
+          c.rotate(r);
+          cut(c, box(-w / 2, -h / 2, w, h, w / 2), '#8f5a34', '#5f3920', 2, 1.6, -1);
+          line(
+            c,
+            [
+              [w * 0.2, -h * 0.28],
+              [w * 0.2, h * 0.1]
+            ],
+            1.1,
+            'rgba(255,225,180,.55)'
+          );
+          c.restore();
+        };
+      cut(
+        c,
+        curve([
+          [-4, 18],
+          [-11, 11],
+          [-17.6, -1],
+          [-8.4, 7],
+          [0, 17.2]
+        ]),
+        '#5aa845',
+        '#37803a',
+        2,
+        1,
+        -2
+      );
+      rod(
+        c,
+        [
+          [-2, 16.8],
+          [-5.6, 8],
+          [-7 + s, -5.6]
+        ],
+        1.8,
+        '#86b552'
+      );
+      rod(
+        c,
+        [
+          [1, 16.8],
+          [1.4, 6],
+          [3.8 + s, -17.6]
+        ],
+        1.8,
+        '#86b552'
+      );
+      cut(
+        c,
+        curve([
+          [-0.6, 17.6],
+          [5, 7],
+          [16, -3],
+          [12, 8],
+          [5, 17.2]
+        ]),
+        '#5aa845',
+        '#37803a',
+        2,
+        1.6,
+        -1.6
+      );
+      head(2.8, -5.6, 7, 14, 0.1);
+      head(-6.4, 2, 5.4, 8.6, -0.1);
+    },
+    giraffe(c, t) {
+      // the giraffe looks away first
+      const skin = '#f4c561',
+        dark = '#cf9335',
+        spot = '#a9602c',
+        shut = Math.sin(t * 0.7) > 0.985,
+        body = c => {
+          smooth(
+            c,
+            [
+              [-13, 18.6],
+              [-10.6, 8],
+              [-8.4, -3],
+              [-5.6, -9.4],
+              [-0.6, -12],
+              [5, -10.4],
+              [11, -6],
+              [16, -3],
+              [17.8, 0.6],
+              [15, 3.4],
+              [10, 3],
+              [5, 2.4],
+              [3, 5],
+              [3.2, 11],
+              [5, 18.6]
+            ],
+            false
+          );
+          c.closePath();
+        };
+      for (const p of [
+        [-3, -10, -4, -16],
+        [1.4, -10.6, 2, -16.6]
+      ]) {
+        rod(
+          c,
+          [
+            [p[0], p[1]],
+            [p[2], p[3]]
+          ],
+          2,
+          skin
+        );
+        bead(c, p[2], p[3], 1.7, spot);
+      }
+      cut(
+        c,
+        curve([
+          [-5, -8],
+          [-9.4, -13],
+          [-16, -13],
+          [-13, -7.4],
+          [-7, -5]
+        ]),
+        skin,
+        dark
+      );
+      rod(
+        c,
+        [
+          [14, 2],
+          [15.2, 5.2],
+          [14.4, 7.6]
+        ],
+        2.8,
+        '#9a559a',
+        2.4
+      );
+      cut(c, body, skin, dark, 0);
+      inside(c, body, () => {
+        for (const p of [
+          [-7.6, -1, 3, 3.6],
+          [-1.2, 6, 3, 2.8],
+          [-8.6, 8.4, 3.2, 3.6],
+          [-1, 13.6, 3.4, 3],
+          [-7.8, 17.8, 3.6, 3]
+        ])
+          fill(
+            c,
+            curve([
+              [p[0] - p[2], p[1] - p[3] * 0.4],
+              [p[0] + p[2] * 0.2, p[1] - p[3]],
+              [p[0] + p[2], p[1] - p[3] * 0.1],
+              [p[0] + p[2] * 0.5, p[1] + p[3]],
+              [p[0] - p[2] * 0.7, p[1] + p[3] * 0.7]
+            ]),
+            spot
+          );
+      });
+      ink(c, body);
+      dot(c, 14.6, -0.8, 0.9, INK, 1.1);
+      line(
+        c,
+        [
+          [17, 1.8],
+          [13.4, 1],
+          [10.4, 1.7]
+        ],
+        1.4,
+        INK
+      );
+      shine(c, 10, -4.8, 2, 0.7, 0.62, 0.55);
+      dot(c, 3, -5.2, 3.7, INK, 3.5);
+      dot(c, 3, -5.2, 2.6, WHITE, 2.4);
+      dot(c, 1.7, -4.7, 1.5, INK);
+      fill(
+        c,
+        c => {
+          c.moveTo(-1, shut ? -3 : -5.7);
+          c.quadraticCurveTo(-0.6, -9, 3, -9.2);
+          c.quadraticCurveTo(6.4, -8.6, 7, shut ? -2.7 : -5.3);
+          c.closePath();
+        },
+        skin
+      );
+      line(
+        c,
+        shut
+          ? [
+              [-0.6, -4],
+              [3, -2.6],
+              [6.6, -3.6]
+            ]
+          : [
+              [-0.8, -5.8],
+              [7, -5.4]
+            ],
+        1.5,
+        INK
+      );
+    },
+    oak(c, t) {
+      // somebody in there is having a difficult morning
+      cut(
+        c,
+        c => {
+          c.moveTo(-6, 0);
+          c.quadraticCurveTo(-5.6, 13, -10.4, 18.4);
+          c.quadraticCurveTo(-2.4, 16.8, 5.6, 18.4);
+          c.quadraticCurveTo(1.2, 13, 1.4, 0);
+          c.closePath();
+        },
+        '#9a6a40',
+        '#6b4426'
+      );
+      dot(c, -1.9, 10, 2.2, '#3a2414', 2.8);
+      if (Math.sin(t * 0.9) < 0.97) for (const d of [-1, 1]) dot(c, -1.9 + d * 0.85, 9.6, 0.6, '#fff6d2');
+      puff(
+        c,
+        [
+          [-11, -3, 6.6],
+          [6.6, -3.4, 7],
+          [-6.6, -10, 6.8],
+          [2.8, -10.6, 7],
+          [-2.6, -3, 8]
+        ],
+        '#6db54c',
+        '#3d8b41'
+      );
+      rod(
+        c,
+        [
+          [12, 9],
+          [12.8, 6.4]
+        ],
+        1.4,
+        '#8a5a36',
+        2.2
+      );
+      cut(
+        c,
+        curve([
+          [7.6, 12],
+          [16.4, 12],
+          [15.8, 15.2],
+          [12, 18.8],
+          [8.2, 15.2]
+        ]),
+        '#e9ab52',
+        '#bb7a30',
+        1.8,
+        1.8,
+        -1
+      );
+      shine(c, 13.8, 14.6, 0.9, 1.4, 0.3, 0.6);
+      cut(
+        c,
+        curve([
+          [6, 12],
+          [7.6, 9.2],
+          [12, 8],
+          [16.4, 9.2],
+          [18, 12],
+          [12, 13.2]
+        ]),
+        '#8a5a36',
+        '#5f3920',
+        1.8,
+        1.4,
+        -0.8
+      );
+    },
+    redwood(c) {
+      const all = c => {
+          for (let i = 0; i < 6; i++) {
+            const y = -18 + i * 3.4,
+              w = 2.2 + i * 0.78;
+            edges([
+              [0, y],
+              [w, y + 5.4],
+              [0, y + 6.4],
+              [-w, y + 5.4]
+            ])(c);
+          }
+        },
+        cone = curve([
+          [11.8, 9.6],
+          [15.2, 12.2],
+          [15.4, 15.8],
+          [12, 18.4],
+          [8.6, 15.8],
+          [8.6, 12.2]
+        ]);
+      cut(
+        c,
+        c => {
+          c.moveTo(-1.7, 2);
+          c.quadraticCurveTo(-2.2, 13, -4.8, 18.6);
+          c.lineTo(4.8, 18.6);
+          c.quadraticCurveTo(2.2, 13, 1.7, 2);
+          c.closePath();
+        },
+        '#cb6b45',
+        '#93432c',
+        2,
+        1.6,
+        -0.6
+      );
+      line(
+        c,
+        [
+          [0.8, 9],
+          [1.2, 16]
+        ],
+        0.9,
+        '#93432c'
+      );
+      ink(c, all, 4);
+      fill(c, all, '#2c7048');
+      inside(c, all, () => {
+        c.translate(1.4, -0.9);
+        fill(c, all, '#4c9b57');
+      });
+      cut(c, cone, '#c98d4f', '#8a5a30', 0, 1.2, -1);
+      inside(c, cone, () => {
+        for (const k of [-5.6, -2, 1.6, 5.2]) {
+          line(
+            c,
+            [
+              [7, 11.4 + k],
+              [17, 17 + k]
+            ],
+            0.9,
+            '#6b4226'
+          );
+          line(
+            c,
+            [
+              [17, 11.4 + k],
+              [7, 17 + k]
+            ],
+            0.9,
+            '#6b4226'
+          );
+        }
+      });
+      ink(c, cone, 1.8);
+    },
+    eiffel(c, t) {
+      // a keyring
+      const metal = '#f0c056',
+        dark = '#bf8a30',
+        bar = (x, y, w, h) => cut(c, box(x, y, w, h, 1), metal, dark, 1.6, 1, -0.8);
+      c.translate(0, -14);
+      c.rotate(Math.sin(t * 1.5) * 0.04);
+      c.translate(0, 14);
+      ink(c, round(0, -14, 3.9), 3.9);
+      ink(c, round(0, -14, 3.9), 1.7, '#dbe5e8');
+      cut(
+        c,
+        c => {
+          c.moveTo(-1.5, -10);
+          c.quadraticCurveTo(-2.6, 7, -13.4, 18.4);
+          c.lineTo(-6.4, 18.4);
+          c.quadraticCurveTo(-5.4, 12, 0, 12);
+          c.quadraticCurveTo(5.4, 12, 6.4, 18.4);
+          c.lineTo(13.4, 18.4);
+          c.quadraticCurveTo(2.6, 7, 1.5, -10);
+          c.closePath();
+        },
+        metal,
+        dark,
+        2,
+        1,
+        -0.6
+      );
+      for (const d of [-1, 1]) {
+        line(
+          c,
+          [
+            [d * 2, 1.6],
+            [d * -2.8, 6]
+          ],
+          0.9,
+          dark
+        );
+        line(
+          c,
+          [
+            [d * 6.6, 11.4],
+            [d * 8.6, 16.4]
+          ],
+          0.9,
+          dark
+        );
+      }
+      bar(-8.4, 6.8, 16.8, 2.9);
+      bar(-4.8, -1.8, 9.6, 2.7);
+      bar(-2.8, -10.4, 5.6, 2.6);
+    },
+    cloud(c, t) {
+      // it has been known to happen
+      for (const [x, o] of [
+        [-12, 0.37],
+        [-4.6, 0.74]
+      ]) {
+        const p = (t * 0.8 + o) % 1,
+          k = Math.min(1, (1 - p) * 5),
+          y = 5.2 + p * 8;
+        cut(
+          c,
+          c => {
+            c.moveTo(x, y - 3.4 * k);
+            c.quadraticCurveTo(x + 4.4 * k, y + 2.4 * k, x, y + 2.8 * k);
+            c.quadraticCurveTo(x - 4.4 * k, y + 2.4 * k, x, y - 3.4 * k);
+            c.closePath();
+          },
+          '#7cc8ea',
+          '#3c8fc0',
+          1.6 * k,
+          0.9,
+          -0.9
+        );
+      }
+      sprawl(c, 8.8, 10, 0.68, 0.4 + Math.sin(t * 3) * 0.1);
+      puff(
+        c,
+        [
+          [-10.4, -4, 6],
+          [-3, -10, 7.4],
+          [6.6, -6.4, 7.2],
+          [11.4, -3, 5.2],
+          [0, -3.4, 5.8]
+        ],
+        WHITE,
+        '#b9d0de'
+      );
+    },
+    andes(c, t) {
+      const back = edges([
+          [2, 18.4],
+          [11.8, 2.6],
+          [18.6, 18.4]
+        ]),
+        peak = edges([
+          [-18.6, 18.4],
+          [-6, -4],
+          [1.8, -4],
+          [13.6, 18.4]
+        ]);
+      cut(c, back, '#a3b2c4', '#7c8ca0', 0);
+      fill(
+        c,
+        edges([
+          [11.8, 2.6],
+          [15.2, 10.6],
+          [12.6, 8.6],
+          [10.4, 11.4],
+          [7.4, 9.6]
+        ]),
+        WHITE
+      );
+      ink(c, back);
+      fill(c, peak, '#8b9bb0');
+      fill(
+        c,
+        edges([
+          [-18.6, 18.4],
+          [-6, -4],
+          [-2.4, -4],
+          [-4.4, 4],
+          [-1, 9],
+          [-5, 13.6],
+          [-2, 18.4]
+        ]),
+        '#5f7086'
+      );
+      fill(
+        c,
+        edges([
+          [-6, -4],
+          [1.8, -4],
+          [6.8, 6],
+          [4, 4.2],
+          [1.8, 8],
+          [-1.6, 3.8],
+          [-4.8, 8.2],
+          [-7.8, 4.4],
+          [-11.6, 6]
+        ]),
+        WHITE
+      );
+      fill(
+        c,
+        edges([
+          [-6, -4],
+          [-2.4, -4],
+          [-3.6, 6.4],
+          [-4.8, 8.2],
+          [-7.8, 4.4],
+          [-11.6, 6]
+        ]),
+        '#c4d3e2'
+      );
+      ink(c, peak);
+      sitter(c, -2.1, -3.2 + (Math.sin(t * 0.8) > 0.97 ? 0.8 : 0), 1.36, '#b39c4c', '#f8eecb');
+    },
+    plane(c, t) {
+      const red = '#e4506a',
+        rd = '#a93350',
+        hull = c =>
+          smooth(c, [
+            [-17, -3.4],
+            [-9, -6],
+            [5, -6.6],
+            [13, -4.8],
+            [17.6, 0.2],
+            [13.6, 4.8],
+            [3, 6.6],
+            [-8, 5.2],
+            [-14.6, 1.4]
+          ]);
+      c.translate(0.6, 0.4 + Math.sin(t * 1.4) * 0.6);
+      c.rotate(-0.17);
+      cut(
+        c,
+        edges([
+          [-15.6, -2],
+          [-17.4, -13],
+          [-11.6, -13],
+          [-5, -4]
+        ]),
+        red,
+        rd
+      );
+      cut(
+        c,
+        edges([
+          [1, -5],
+          [6, -5],
+          [-1, -11.6],
+          [-4.4, -11.6]
+        ]),
+        '#d6e0e5',
+        '#9fb0ba',
+        1.8,
+        1,
+        -1
+      );
+      cut(c, hull, WHITE, '#bccbd4', 0, 0.4, -2.6);
+      inside(c, hull, () => {
+        c.fillStyle = red;
+        c.fillRect(-20, 1.8, 40, 1.8);
+        fill(
+          c,
+          curve([
+            [10.6, -3.6],
+            [14.4, -4],
+            [18, -1],
+            [11, -1]
+          ]),
+          '#25323a'
+        );
+      });
+      ink(c, hull);
+      for (const x of [-9.4, -4.4, 0.6, 5.6]) bead(c, x, -1.7, 1.3, '#a9dcf0');
+      cut(c, box(-0.4, 7, 7.4, 4.6, 2.3), red, rd, 1.8, 1, -1);
+      cut(
+        c,
+        edges([
+          [-4, 3.6],
+          [5.4, 3.6],
+          [-3.8, 14],
+          [-8.8, 14]
+        ]),
+        '#e3ebee',
+        '#9fb0ba',
+        2,
+        1.6,
+        -1.4
+      );
+    },
+    jump(c, t) {
+      const top = c => {
+        c.moveTo(-17.6, -3.4);
+        c.bezierCurveTo(-17.6, -23.6, 17.6, -23.6, 17.6, -3.4);
+        for (let i = 0; i < 4; i++) c.quadraticCurveTo(13.2 - i * 8.8, -7.4, 8.8 - i * 8.8, -3.4);
+        c.closePath();
+      };
+      c.translate(0, -18);
+      c.rotate(Math.sin(t * 1.1) * 0.08);
+      c.translate(0, 18);
+      for (const x of [-17, -8.8, 0, 8.8, 17])
+        line(
+          c,
+          [
+            [x, -3.4],
+            [0, 10]
+          ],
+          1.1,
+          INK
+        );
+      fill(c, top, WHITE);
+      inside(c, top, () => {
+        for (const d of [-1, 1])
+          fill(
+            c,
+            c => {
+              c.moveTo(0, -19);
+              c.quadraticCurveTo(d * 18, -20, d * 18, 0);
+              c.lineTo(d * 8.8, 0);
+              c.quadraticCurveTo(d * 9, -14, 0, -19);
+            },
+            d > 0 ? '#ff8a3c' : '#ec6d26'
+          );
+      });
+      ink(c, top);
+      shine(c, 11.4, -12.6, 2.8, 1.1, 0.75, 0.55);
+      for (const o of [1.3, 0]) {
+        const f = o ? INK : WHITE;
+        for (const d of [-1, 1]) {
+          line(
+            c,
+            [
+              [d * 0.8, 14],
+              [d * 1.4, 17.6]
+            ],
+            1.4 + o * 2,
+            f
+          );
+          line(
+            c,
+            [
+              [d, 12],
+              [d * 3, 8.8]
+            ],
+            1.2 + o * 2,
+            f
+          );
+        }
+        dot(c, 0, 12.8, 2 + o, f, 2.4 + o);
+        dot(c, 0, 9, 2.1 + o, o ? INK : '#ffb92e');
+      }
+    },
+    space80(c, t) {
+      // the condition of the frog, however, is uncertain
+      const hull = c => {
+        c.moveTo(-4.2, 9.4);
+        c.bezierCurveTo(-6.6, -2, -4.8, -12, 0, -18.4);
+        c.bezierCurveTo(4.8, -12, 6.6, -2, 4.2, 9.4);
+        c.closePath();
+      };
+      c.save();
+      c.translate(-9.8, 0);
+      c.rotate(-0.06);
+      cut(
+        c,
+        curve([
+          [-3.6, 9],
+          [0, 8],
+          [3.6, 9],
+          [2.6, 13],
+          [0, 18.4 - Math.abs(Math.sin(t * 23)) * 2],
+          [-2.6, 13]
+        ]),
+        '#ffd34a',
+        '#ff7a2c',
+        2,
+        1.4,
+        -2
+      );
+      for (const d of [-1, 1])
+        cut(
+          c,
+          edges([
+            [d * 4, 1],
+            [d * 8.6, 7.4],
+            [d * 8.6, 11],
+            [d * 3.4, 9]
+          ]),
+          '#d8403c',
+          '#9f2b31',
+          1.8,
+          1,
+          -1
+        );
+      cut(c, hull, WHITE, '#bccbd4', 0);
+      inside(c, hull, () => {
+        c.fillStyle = '#d8403c';
+        c.fillRect(-9, -20, 18, 8.6);
+        c.fillStyle = '#9f2b31';
+        c.fillRect(-9, -20, 7.4, 8.6);
+      });
+      ink(c, hull);
+      bead(c, 0, -4.4, 1.9, '#8fd0ea');
+      c.restore();
+      sprawl(c, 9.2, 1.4, 0.9, 1.15 + Math.sin(t * 2) * 0.12);
+    },
+    space(c, t) {
+      // a sewn-on badge
+      const sky = round(0, 0, 14.6);
+      cut(c, round(0, 0, 18.4), '#f6e6c2', '#cdb685');
+      fill(c, sky, '#131a33');
+      inside(c, sky, () => {
+        dot(c, -5, 26, 26.4, '#a5e6ff');
+        dot(c, -5, 26, 24.4, '#3f97dd');
+        dot(c, -8, 29, 24.6, '#2a72bd');
+        line(
+          c,
+          [
+            [-10, 6.4],
+            [-4, 5.6],
+            [1, 7.4]
+          ],
+          1.8,
+          '#e8f8ff'
+        );
+        line(
+          c,
+          [
+            [3, 11.4],
+            [8, 12.4]
+          ],
+          1.8,
+          '#e8f8ff'
+        );
+      });
+      ink(c, sky, 1.8);
+      fill(c, glint(4.4, -6.4, 5.8 + Math.sin(t * 2.4) * 0.6), '#fffbe2');
+    },
+    station(c, t) {
+      c.rotate(-0.3);
+      c.scale(0.85, 0.85);
+      rod(
+        c,
+        [
+          [-15, 0],
+          [15, 0]
+        ],
+        2.4,
+        STEEL
+      );
+      for (const x of [-14.6, 14.6])
+        for (const d of [-1, 1]) {
+          cut(c, box(x - 4.4, d > 0 ? 2.4 : -14.8, 8.8, 12.4, 0.8), '#f6ae42', '#c9741d', 2.2, 1.4, -1.2);
+          for (const y of [4.1, 8.2])
+            line(
+              c,
+              [
+                [x - 3.2, d * (2.4 + y)],
+                [x + 3.2, d * (2.4 + y)]
+              ],
+              0.9,
+              '#9a5514'
+            );
+          line(
+            c,
+            [
+              [x, d * 3.6],
+              [x, d * 13.6]
+            ],
+            0.9,
+            '#9a5514'
+          );
+        }
+      bead(c, 0, -12.6, 1.5, Math.sin(t * 3) > 0.6 ? '#ffb3bf' : '#e4506a');
+      cut(c, box(-3.8, -11, 7.6, 21.6, 3.4), WHITE, '#bccbd4', 2.2, 1.8, -1.4);
+      cut(c, box(-7, -3.8, 14, 7.4, 2), '#e9f1f3', '#aebfc8', 2.2, 1.4, -1.4);
+    },
+    moonwide(c) {
+      // you have been measuring; you did not mean to
+      c.scale(0.97, 0.97);
+      cut(c, round(-3, 0, 14), '#f7efcf', '#d6c998');
+      for (const p of [
+        [-8, -8, 2.3],
+        [1.6, -9.6, 1.6],
+        [-7, 9.4, 1.7],
+        [2, 9, 2.4]
+      ])
+        dot(c, p[0], p[1], p[2], '#d6c998');
+      c.rotate(-0.14);
+      cut(c, box(-17.4, -3.4, 28, 6.8, 0.8), '#ffd34a', '#e8a92a', 1.8, 0.6, -1.6);
+      for (let i = 0; i < 8; i++)
+        line(
+          c,
+          [
+            [-14.4 + i * 3.1, -2.6],
+            [-14.4 + i * 3.1, i % 2 ? -0.6 : 1.1]
+          ],
+          1.1,
+          INK
+        );
+      rod(
+        c,
+        [
+          [-17.6, -3],
+          [-17.6, 5.2]
+        ],
+        1.5,
+        STEEL,
+        2.2
+      );
+      cut(c, box(8, -6, 11, 12.6, 3), '#d8403c', '#9f2b31');
+      bead(c, 13.5, 0.3, 2.2, STEEL);
+    },
+    earth(c, t) {
+      // a ball of mirrors, with the Earth in the ones that face it
+      const R = 16,
+        ball = round(0, 1.6, R),
+        at = (u, v) => [Math.sin(Math.max(-1.57, Math.min(1.57, v))) * Math.cos(u) * R, 1.6 + Math.sin(u) * R],
+        r = seeded(4),
+        sky = ['#e9f3f6', '#c4d6df', '#ffffff', '#b2c8d4', '#d9e8f2'],
+        sea = ['#4fa8e0', '#4fa8e0', '#6db54c', '#3a86c4'];
+      fill(c, ball, '#5f7587');
+      inside(c, ball, () => {
+        for (let i = 0; i < 6; i++)
+          for (let j = 0; j < 7; j++) {
+            const a = -Math.PI / 2 + (i * Math.PI) / 6 + 0.06,
+              b = a + Math.PI / 6 - 0.11,
+              m = -Math.PI / 2 - 0.2 + (j * Math.PI) / 6 + (i % 2) * 0.2,
+              n = m + Math.PI / 6 - 0.09,
+              k = r();
+            fill(c, edges([at(a, m), at(a, n), at(b, n), at(b, m)]), i > 2 && j < i - 0.5 ? sea[Math.floor(k * 4)] : sky[Math.floor(k * 5)]);
+          }
+      });
+      ink(c, ball);
+      const s = glint(9.4, -9, 8 + Math.sin(t * 2) * 0.8);
+      ink(c, s, 3.6);
+      fill(c, s, '#ffffff');
+    },
+    geo(c) {
+      c.rotate(0.52);
+      rod(
+        c,
+        [
+          [0, -16],
+          [0, 16]
+        ],
+        2,
+        STEEL
+      );
+      for (const d of [-1, 1]) {
+        cut(c, box(-5.2, d > 0 ? 7.6 : -18.8, 10.4, 11.2, 0.8), '#5490d8', '#2f5b9c', 2, 1.4, -1.2);
+        line(
+          c,
+          [
+            [-4.2, d * 13.2],
+            [4.2, d * 13.2]
+          ],
+          0.9,
+          '#1e3d6e'
+        );
+        line(
+          c,
+          [
+            [0, d * 8.6],
+            [0, d * 17.8]
+          ],
+          0.9,
+          '#1e3d6e'
+        );
+      }
+      cut(c, box(-5, -6.6, 10, 13.2, 1.6), '#ffce5a', '#d88f12');
+      for (const d of [-1, 1]) {
+        cut(c, round(d * 11, 0, 4.2, 8), WHITE, '#bccbd4', 2, 1.4, -1);
+        line(
+          c,
+          [
+            [d * 11, 0],
+            [d * 15.6, 0]
+          ],
+          1.5,
+          INK
+        );
+        bead(c, d * 16, 0, 1.4, '#e4506a');
+      }
+    },
+    round(c) {
+      // the back of your own head, the long way round
+      const Y = 6.4,
+        globe = round(0, Y, 8.6),
+        loop = [];
+      for (let i = 0; i <= 16; i++) {
+        const a = -1.08 + (i * (Math.PI + 2.3)) / 16;
+        loop.push([Math.cos(a) * 12.8, 2 + Math.sin(a) * 15]);
+      }
+      cut(c, globe, '#4fa8e0', '#2f74ad', 0);
+      inside(c, globe, () => {
+        for (const p of [
+          [
+            [-7, -8],
+            [0, -8],
+            [-1, -3],
+            [-4, 0.6],
+            [-8, -3]
+          ],
+          [
+            [2.6, -3],
+            [7.6, -5],
+            [10, 2],
+            [5, 6.6],
+            [2.4, 2.6]
+          ],
+          [
+            [-6, 4],
+            [-3, 4.4],
+            [-3, 8],
+            [-6, 8]
+          ]
+        ])
+          fill(c, curve(p.map(q => [q[0], q[1] + Y])), '#6db54c');
+      });
+      ink(c, globe);
+      sideways(c, 0, -2.4, 1.18, YOU);
+      rod(c, loop, 2.3, TONGUE);
+    },
+    half(c) {
+      rod(
+        c,
+        [
+          [0, 14],
+          [0, -17]
+        ],
+        3,
+        '#8a5a36'
+      );
+      cut(
+        c,
+        edges([
+          [-11, 14.6],
+          [-5, 12],
+          [5, 12.4],
+          [11.6, 15],
+          [8.6, 18.6],
+          [-7.6, 18.6]
+        ]),
+        '#a4aca8',
+        '#6b7672',
+        2,
+        1.4,
+        -1.6
+      );
+      cut(
+        c,
+        edges([
+          [-9.6, -15],
+          [10, -15],
+          [17.6, -10.2],
+          [10, -5.4],
+          [-9.6, -5.4]
+        ]),
+        '#f3c680',
+        '#c98f45',
+        2,
+        1.6,
+        -1.6
+      );
+      cut(
+        c,
+        edges([
+          [9.6, -2.4],
+          [-10, -2.4],
+          [-17.6, 2.4],
+          [-10, 7.2],
+          [9.6, 7.2]
+        ]),
+        '#f3c680',
+        '#c98f45',
+        2,
+        1.6,
+        -1.6
+      );
+      bead(c, 5.6, -10.2, 2.3, '#fff6d2');
+      dot(c, 5, -9.6, 0.8, '#cdbd8a');
+      bead(c, -5.6, 2.4, 2.3, '#4fa8e0');
+      dot(c, -5, 1.6, 1.1, '#6db54c');
+    },
+    moon(c) {
+      // the same toad as in the sky; see moonSprite in backdrop.js
+      const disc = round(0, 0, 18.4),
+        k = 0.21,
+        sea = '#c3b483';
+      cut(c, disc, '#f9f1d2', '#d9cc9f', 0);
+      inside(c, disc, () => {
+        fill(
+          c,
+          curve(
+            [
+              [-52, 22],
+              [-56, -4],
+              [-40, -24],
+              [-30, -40],
+              [-16, -34],
+              [2, -36],
+              [14, -46],
+              [26, -36],
+              [36, -18],
+              [52, 0],
+              [50, 26],
+              [30, 42],
+              [0, 46],
+              [-32, 40]
+            ].map(p => [p[0] * k, p[1] * k])
+          ),
+          sea
+        );
+        for (const p of [
+          [-58, 40, 17, 9, 0.5],
+          [58, 38, 16, 9, -0.5],
+          [-30, 58, 12, 7, 0],
+          [26, 60, 13, 7, 0.1]
+        ])
+          dot(c, p[0] * k, p[1] * k, p[2] * k, sea, p[3] * k, p[4]);
+        dot(c, -5.6, -5.4, 1.7, '#fffbe6');
+        dot(c, 3, -6.2, 1.7, '#fffbe6');
+        line(
+          c,
+          [
+            [-6.6, 0.8],
+            [-3.6, 2.4],
+            [-0.2, 2.8],
+            [3.2, 2],
+            [6, 0.2]
+          ],
+          1.2,
+          '#efe4bd'
+        );
+        dot(c, 10, -11, 1.8, '#e2d6ab');
+        dot(c, -11.4, -9, 1.2, '#e2d6ab');
+      });
+      ink(c, disc);
+    },
+
+    /* ---------- after the Moon ---------- */
+    sun(c, t) {
+      const rays = c => {
+        for (let i = 0; i < 8; i++) {
+          const a = (i * TAU) / 8 + t * 0.1,
+            p = (r, b) => [Math.sin(a + b) * r, -Math.cos(a + b) * r];
+          edges([p(10.6, -0.385), p(18.2, 0), p(10.6, 0.385)])(c);
+        }
+      };
+      ink(c, rays, 3.4);
+      fill(c, rays, '#ff9d2e');
+      cut(c, round(0, 0, 11), '#ffd34a', '#f7a928', 1.8);
+      shine(c, 5, -6.4, 2.4, 1.3, 0.7, 0.6);
+      for (const d of [-1, 1]) {
+        arc(c, d * 4.4, -1.8, 2.2, 0.3, Math.PI - 0.3, 1.5);
+        dot(c, d * 6.8, 2.8, 1.7, 'rgba(240,110,60,.45)', 1.1);
+      }
+      arc(c, 0, 2.6, 2.6, 0.5, Math.PI - 0.5, 1.5);
+    },
+    pluto(c) {
+      const disc = round(0, 0, 15.6);
+      cut(c, disc, '#dcb48e', '#ab7f5f', 0);
+      inside(c, disc, () => {
+        fill(
+          c,
+          curve([
+            [-18, -1],
+            [-11, -1],
+            [-5, 2],
+            [-6, 6],
+            [-12, 7],
+            [-18, 6]
+          ]),
+          '#7d4f3c'
+        );
+        dot(c, 7, -10, 1.8, '#c79a74');
+        dot(c, -6, -9, 2.4, '#c79a74');
+        c.translate(3, 3);
+        c.rotate(-0.24);
+        fill(
+          c,
+          c => {
+            c.moveTo(0, 9.4);
+            c.bezierCurveTo(-12, 2, -9, -7.4, -4, -7);
+            c.bezierCurveTo(-1.6, -7, -0.4, -5.4, 0, -4);
+            c.bezierCurveTo(0.4, -5.4, 2, -7, 4.4, -7);
+            c.bezierCurveTo(9.4, -7, 11.6, 2, 0, 9.4);
+            c.closePath();
+          },
+          '#fff4e0'
+        );
+      });
+      ink(c, disc);
+    },
+    ly(c, t) {
+      // a beam with the distance marked on it
+      const beam = c => {
+        c.moveTo(-5, -5);
+        c.lineTo(18.2, -8);
+        c.quadraticCurveTo(20.6, 0, 18.2, 8);
+        c.lineTo(-5, 5);
+        c.closePath();
+      };
+      c.rotate(-0.785);
+      fill(c, beam, '#fff0a0');
+      inside(c, beam, () => {
+        fill(
+          c,
+          edges([
+            [-5, -1.6],
+            [24, -3.4],
+            [24, -12],
+            [-5, -9]
+          ]),
+          '#fffbd8'
+        );
+        if (t) {
+          c.fillStyle = 'rgba(255,255,255,.7)';
+          c.fillRect(-12 + ((t * 0.7) % 1) * 36, -10, 4, 20);
+        }
+        for (let i = 0; i < 8; i++) {
+          const x = -1.6 + i * 2.7,
+            y = 5.4 + x * 0.14;
+          line(
+            c,
+            [
+              [x, y],
+              [x, y - (i % 2 ? 2.4 : 4.2)]
+            ],
+            1.2,
+            INK
+          );
+        }
+      });
+      ink(c, beam, 1.7);
+      cut(c, box(-23.6, -3.6, 13.6, 7.2, 1.8), '#d8403c', '#9f2b31');
+      dot(c, -16.4, -0.6, 1.3, '#ffb92e');
+      cut(
+        c,
+        edges([
+          [-11.4, -3.6],
+          [-5, -6.4],
+          [-5, 6.4],
+          [-11.4, 3.6]
+        ]),
+        '#c9d6db',
+        '#8699a2'
+      );
+    },
+    proxima(c, t) {
+      // a red dwarf
+      const p = Array.from({ length: 11 }, (_, i) => {
+          const a = (i * TAU) / 10,
+            r = i % 2 ? 8.8 : 16.4;
+          return [Math.sin(a) * r, 1 - Math.cos(a) * r];
+        }),
+        mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const star = c => {
+        c.moveTo(...mid(p[0], p[9]));
+        for (let i = 0; i < 10; i++) {
+          const m = mid(p[i], p[i + 1]);
+          c.arcTo(p[i][0], p[i][1], m[0], m[1], i % 2 ? 1.6 : 3);
+          c.lineTo(m[0], m[1]);
+        }
+        c.closePath();
+      };
+      c.rotate(0.1 + Math.sin(t * 1.1) * 0.08);
+      cut(c, star, '#ee5b43', '#b8332f', 2, 1.8, -1.8);
+      for (const d of [-1, 1]) unmoved(c, d * 3.4, 0.4, 1.5);
+      line(
+        c,
+        [
+          [-1.8, 4.4],
+          [1.8, 4.4]
+        ],
+        1.3,
+        INK
+      );
+      shine(c, 2, -8.6, 1, 2.1, -0.12, 0.5);
+    },
+    galaxy(c, t) {
+      const disc = round(0, 0, 13),
+        arms = arm(3.9, 13.8, 1, t * 0.15);
+      ink(c, disc, 4);
+      ink(c, arms, 4);
+      fill(c, disc, '#3a2f6b');
+      fill(c, arms, '#8f7fe0');
+      fill(c, arm(1.6, 13.8, 0.92, t * 0.15), '#e2dbff');
+      dot(c, 0, 0, 4.6, '#ffe6a0');
+      dot(c, 1, -1, 2.4, '#fff6d6');
+    },
+    andromeda(c, t) {
+      const lay = path => c => {
+          c.save();
+          c.rotate(-0.5);
+          c.scale(1, 0.44);
+          path(c);
+          c.restore();
+        },
+        disc = lay(round(0, 0, 18.6));
+      cut(c, disc, '#2f68a8', '#1f4273', 0);
+      inside(c, disc, () => {
+        fill(c, lay(arm(4.4, 12, 1, t * 0.15, 3.7, 5)), '#4f9fd6');
+        fill(c, lay(arm(1.9, 12, 0.9, t * 0.15, 3.7, 5)), '#d2f0ff');
+      });
+      ink(c, disc);
+      dot(c, 0, -0.3, 5.6, '#ffb9cc', 4.2, -0.5);
+      dot(c, 0.8, -1, 3, '#ffe3ea', 2.2, -0.5);
+    },
+    edge(c, t) {
+      // there is a fly on it
+      const all = round(-2, 3, 15.4);
+      cut(c, all, '#4a4488', '#37306e', 0);
+      for (let i = 0; i < 18; i++) {
+        const a = (i * TAU) / 18 + t * 0.06;
+        dot(c, -2 + Math.cos(a) * 12.9, 3 + Math.sin(a) * 12.9, 1.05, WHITE);
+      }
+      ink(c, all);
+      arc(c, -2, 3, 9.8, 2.1, 2.8, 1.5, 'rgba(255,255,255,.35)');
+      for (const p of [
+        [-7, -1, 2.6],
+        [2.6, 7.4, 2],
+        [-2.4, 5, 1.3]
+      ])
+        fill(c, glint(p[0], p[1], p[2]), '#d9d0ff');
+      TE.flies.drawFly(c, 'fly', 8.4, -8.2, 19.4, t, 0.6, t ? undefined : 0.3);
+    }
+  };
+
+  // Two arms of a spiral, w thick, reaching R beyond the middle; to = how much of them to draw, turn = how far
+  // they have gone round. The arms trail behind, as they do up there.
+  function arm(w, R, to, turn, wind = 4, start = 4) {
+    return c => {
+      for (const s of [-0.5, Math.PI - 0.5]) {
+        const out = [],
+          back = [];
+        for (let i = 0; i <= 9; i++) {
+          const k = (i / 9) * to,
+            a = s + turn - k * wind,
+            r = start + R * k,
+            h = i === 9 ? 0 : w * (1 - k) ** 0.6;
+          out.push([Math.cos(a) * (r + h), Math.sin(a) * (r + h)]);
+          if (h) back.unshift([Math.cos(a) * (r - h), Math.sin(a) * (r - h)]);
+        }
+        smooth(c, out.concat(back));
+      }
+    };
+  }
+
+  /* ---------- painting once, stamping often ---------- */
+  // At t = 0 nothing moves, so a souvenir is painted once for each size it is wanted at and stamped on whole pixels after
+  // that. It costs the pond next to nothing, and a stamp can be faded with globalAlpha without its insides showing.
+  const stamps = new Map();
+  function stamp(id, px) {
+    const key = id + '@' + px;
+    let cv = stamps.get(key);
+    if (!cv) {
+      if (stamps.size > 240) stamps.clear();
+      cv = document.createElement('canvas');
+      cv.width = cv.height = Math.ceil(px * 0.54) * 2;
+      const c = cv.getContext('2d');
+      c.translate(cv.width / 2, cv.height / 2);
+      c.scale(px / 40, px / 40);
+      MARKS[id](c, 0);
+      stamps.set(key, cv);
+    }
+    return cv;
+  }
+  // (x,y) is the middle, size is how wide its 40 units come out, t is seconds; leave t out for one that keeps still.
+  function drawMark(c, id, x, y, size, t = 0) {
+    if (!MARKS[id]) return;
+    const m = c.getTransform(),
+      px = Math.round(size * m.a);
+    c.save();
+    if (!t && px > 0 && px < 400 && !m.b && !m.c && m.a === m.d) {
+      const cv = stamp(id, px),
+        h = cv.width / 2;
+      c.setTransform(1, 0, 0, 1, Math.round(m.a * x + m.e) - h, Math.round(m.d * y + m.f) - h);
+      c.drawImage(cv, 0, 0);
+    } else {
+      c.translate(x, y);
+      c.scale(size / 40, size / 40);
+      MARKS[id](c, t);
+    }
+    c.restore();
+  }
+  TE.props = { MARKS, drawMark };
+})(typeof window !== 'undefined' ? window : globalThis);

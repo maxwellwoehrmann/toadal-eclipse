@@ -1,0 +1,1054 @@
+/* Toadal Eclipse: the heartbeat. Loads and saves, runs the clock, tells the story, and introduces everybody to everybody. */
+(function (root) {
+  'use strict';
+  const TE = root.TE,
+    X = TE.data,
+    { SAY, BEATS, CARDS } = TE.text,
+    { fmt, dist, span } = TE,
+    A = TE.audio,
+    U = TE.ui,
+    V = TE.scene;
+  const KEY = 'toadal-eclipse',
+    $ = q => document.querySelector(q),
+    rnd = (a, b) => a + Math.random() * (b - a);
+  let g,
+    S,
+    D,
+    started = false,
+    lastFrame = 0,
+    uiT = 0,
+    storyT = 0,
+    saveT = 0,
+    slowT = 0,
+    fastT = 0,
+    backs = 0,
+    idleT = 0,
+    startT = 0,
+    cardAt = 0,
+    wallAt = 0,
+    doneAt = 0,
+    quietAt = 0,
+    wallFly = null,
+    bentOut = false,
+    quietSaid = [];
+
+  // Two tabs of the same pond would undo each other's work, so the newest one has it and the other one stops.
+  const TAB = KEY + '-tab',
+    me = Math.random().toString(36).slice(2);
+  function claim() {
+    store.set(TAB, me);
+    addEventListener('storage', e => {
+      if (e.key !== TAB || !e.newValue || e.newValue === me || dead) return;
+      dead = true;
+      ask();
+    });
+    const ask = () => {
+      document.querySelectorAll('dialog').forEach(d => d.close());
+      const d = U.sheet(
+        '<h2>The pond is open somewhere else</h2><p>It is in another tab. It can only be in one place at a time.</p>',
+        'Bring it here',
+        () => location.reload(),
+        'Leave it there'
+      );
+      d.addEventListener('close', () => {
+        V.only = true;
+        V.flies = [];
+        V.draw();
+        $('#game').inert = true;
+        setTimeout(() => addEventListener('pointerdown', ask, { once: true }), 50);
+      });
+    };
+  }
+
+  /* ---------- saving: this browser first, then the person's own cloud row if there is one ---------- */
+  const store = {
+    get(k) {
+      try {
+        return localStorage.getItem(k);
+      } catch (e) {
+        return null;
+      }
+    },
+    set(k, v) {
+      try {
+        localStorage.setItem(k, v);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    },
+    del(k) {
+      try {
+        localStorage.removeItem(k);
+      } catch (e) {}
+    }
+  };
+  function read() {
+    for (const k of [KEY, KEY + '-b', KEY + '-c']) {
+      const t = store.get(k);
+      if (t)
+        try {
+          return TE.loadText(t);
+        } catch (e) {}
+    }
+    return null;
+  }
+  let turn = 0,
+    dead = false;
+  function save() {
+    if (!S || dead) return;
+    S.last = Date.now();
+    const t = TE.saveText(S);
+    if (!store.set(KEY, t) && !cloud.doc && once('nosave')) voice('This browser will not keep the pond. Take a copy from Settings.', { p: 4 });
+    if (++turn % 8 === 0) store.set(KEY + (turn % 16 ? '-b' : '-c'), t);
+  }
+  const cloud = {
+    doc: null,
+    busy: false,
+    sent: '',
+    at: Date.now() - 110000,
+    open: false, // the first one after forty seconds, then every two and a half minutes
+    me: Math.random().toString(36).slice(2)
+  };
+  const parse = snap => {
+    try {
+      return snap.exists ? { save: TE.loadText(snap.data().text), who: snap.data().who } : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  const ahead = far => far.life.secs > S.life.secs + 30 && (far.life.made > S.life.made || far.life.metas > S.life.metas);
+  // Nothing is written until the store itself has answered. A copy from the cache may be older than what another device saved.
+  async function connect() {
+    try {
+      if (!root.claude || !root.claude.use) return;
+      const [db, user] = await Promise.all([root.claude.use('db'), root.claude.use('user')]);
+      if (!db || !user) return;
+      const id = await user.id();
+      if (!id) return;
+      const doc = db.doc('data/users/' + id + '/save');
+      let off = null,
+        done = false;
+      off = doc.onSnapshot(
+        snap => {
+          if (done || (snap.metadata && (snap.metadata.fromCache || snap.metadata.hasPendingWrites))) return;
+          done = true;
+          if (off) off();
+          cloud.doc = doc;
+          settle(parse(snap));
+        },
+        () => {}
+      );
+      if (done && off) off();
+    } catch (e) {}
+  }
+  // Two ponds, one toad. The one that is further on is never replaced without asking.
+  function settle(far) {
+    if (!far || !ahead(far.save)) {
+      cloud.open = true;
+      return;
+    }
+    if (S.life.caught < 40 && !S.life.metas) return adopt(far.save);
+    if (cloud.asking) return;
+    cloud.asking = true;
+    cloud.open = false;
+    const L = far.save.life,
+      M = S.life,
+      one = l => `${esc(span(l.secs))} of play, ${l.metas + 1} ${l.metas ? 'lives' : 'life'}, ${fmt(l.made)} flies`;
+    const d = U.sheet(
+      `<h2>There is another pond</h2><p>It is yours, from another device: ${one(L)}.</p><p>This one: ${one(M)}.</p>`,
+      'Go to that one',
+      () => adopt(far.save),
+      'Stay here'
+    );
+    // Only the button means stay. Closing it some other way leaves both ponds alone, and it asks again next time.
+    let chose = false;
+    d.querySelector('[data-no]').addEventListener(
+      'click',
+      () => {
+        chose = true;
+      },
+      true
+    );
+    d.onclick = null;
+    d.addEventListener('close', () => {
+      cloud.asking = false;
+      cloud.open = cloud.stay = chose;
+    });
+  }
+  const esc = t => U.esc(t);
+  async function push(quick) {
+    if (!cloud.doc || !cloud.open || cloud.busy || dead) return;
+    cloud.busy = true;
+    try {
+      if (!quick && !cloud.stay) {
+        const now = parse(await cloud.doc.get());
+        if (now && now.who !== cloud.me && ahead(now.save)) {
+          cloud.busy = false;
+          return settle(now);
+        }
+      }
+      const text = TE.saveText(S);
+      if (text !== cloud.sent) {
+        await cloud.doc.set({ text, secs: Math.round(S.life.secs), at: Date.now(), who: cloud.me });
+        cloud.sent = text;
+        cloud.stay = false;
+      }
+    } catch (e) {
+      if (e && (e.code === 'invalid_argument' || e.code === 'revoked')) cloud.doc = null;
+    }
+    cloud.busy = false;
+  }
+  function adopt(s) {
+    dead = true;
+    store.set(KEY, TE.saveText(s));
+    location.reload();
+  }
+  function wipe() {
+    dead = true;
+    for (const k of ['', '-b', '-c']) store.del(KEY + k);
+    if (cloud.doc)
+      cloud.doc
+        .delete()
+        .catch(() => {})
+        .finally(() => location.reload());
+    else location.reload();
+    setTimeout(() => location.reload(), 2500);
+  }
+
+  /* ---------- the calendar: some days are not like the others ---------- */
+  const today = (d = new Date()) => String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const season = (d = new Date()) => {
+    const k = today(d);
+    return k >= '12-24' ? d.getFullYear() : k <= '01-06' ? d.getFullYear() - 1 : 0;
+  }; // which year's parcel, if there is one
+  function calendar() {
+    if (S.life.caught < 60 || S.life.secs < 210 || S.flags.egg) return;
+    V.parcel = !!season() && S.flags.parcel !== season();
+    if (performance.now() - startT < 40000) return;
+    const d = new Date(),
+      key = d.getFullYear() + '-' + today(d);
+    if (S.flags.day === key) return;
+    S.flags.day = key;
+    const age = Math.floor((Date.now() - S.born) / 864e5),
+      t = TE.text.DAYS[today(d)] || TE.text.AGES[age];
+    if (t) voice(t, { p: 3 });
+  }
+  function openParcel() {
+    if (today() === '12-24') {
+      A.sfx('tick');
+      return voice('There is a label on it. It says not until tomorrow.', { p: 4 });
+    }
+    S.flags.parcel = season();
+    V.parcel = false;
+    const n = Math.max(25, Math.floor(g.seconds(120))),
+      h = V.hero;
+    g.gain(n);
+    A.sfx('gold');
+    V.burst(h.x + h.size * 0.68, h.y, 26, ['#8cc466', '#e2c069', '#fff6d6', '#6fae4f'], 1.3, 1.5);
+    V.pop(h.x + h.size * 0.68, h.y - h.size * 0.3, '+' + fmt(n), { size: V.U * 0.055, col: '#ffe27a', life: 1.5 });
+    voice('It was for you. It is a fly.', { p: 5 });
+    save();
+  }
+
+  /* ---------- the story ---------- */
+  const voice = (t, o) => !!t && !!U.voice(t, o),
+    once = id => {
+      if (S.flags['b_' + id]) return false;
+      S.flags['b_' + id] = 1;
+      return true;
+    };
+  const you = () => (S.body === 'you' ? 'a toad' : 'a ' + low(X.BODY[S.body].name));
+  // Every so often there are enough of one kind that they all try twice as hard.
+  let prideAt = 0;
+  const proud = () => TE.text.PRIDE[prideAt++ % TE.text.PRIDE.length];
+  const low = t => (/^Surinam/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
+  function story() {
+    if (S.flags.egg || (TE.finale && TE.finale.on) || (TE.guests && TE.guests.now)) return;
+    const L = S.life,
+      stage = L.caught >= 6 || L.metas ? 2 : L.caught >= 1 ? 1 : 0;
+    U.stage(stage);
+    calendar();
+    if (L.caught === 0) {
+      if (performance.now() - startT > 9000 && !S.flags.hint) {
+        S.flags.hint = 1;
+        voice(matchMedia('(pointer:coarse)').matches ? '(The fly. Tap the fly.)' : '(The fly. Click the fly.)', { p: 9 });
+      }
+      return;
+    }
+    for (const b of BEATS)
+      if (!S.flags['b_' + b.id] && b.when(S, D, g)) {
+        S.flags['b_' + b.id] = 1;
+        if (b.until && b.until(S, D)) continue;
+        voice(b.say, { p: b.p || 2, keep: 1 });
+        if (b.art === 'tadpole') U.tadpole && U.tadpole();
+        break;
+      }
+    if (!S.flags.bent && !bentOut && L.caught >= 20 && S.run.secs > 25) {
+      bentOut = true;
+      V.bringBent();
+      voice(SAY.bent, { p: 4 });
+    }
+    if (!S.flags.gold1 && S.run.secs > 105 && L.caught >= 30) {
+      S.flags.gold1 = 1;
+      if (!S.specials.length) g.spawnSpecial('gold');
+    }
+    if (!S.flags.rain && S.run.secs > 290 && L.metas === 0) g.rain(38);
+    if (L.metas && !S.run.broody && D.spawnNow >= S.laid * 0.5) {
+      S.run.broody = 1;
+      voice(TE.text.BROODY[(L.metas - 1) % TE.text.BROODY.length], { p: 2, keep: 1 });
+    }
+    // the fly writes to you from wherever it is now
+    const next = g.ladder[S.run.marks];
+    if (cardAt && performance.now() > cardAt && !document.querySelector('.back,.post')) {
+      cardAt = 0;
+      deliver();
+    }
+    // something on the wall
+    if (!wallFly && L.caught >= 250 && S.run.secs > 420 && stage === 2) {
+      if (!wallAt) wallAt = performance.now() + (L.wall ? rnd(300, 620) : 20) * 1000;
+      else if (performance.now() > wallAt && U.tab === 'pond' && !document.querySelector('dialog')) {
+        wallAt = 0;
+        landOnWall();
+      }
+    }
+    if (performance.now() > quietAt) {
+      if (quietAt) {
+        const ok = TE.text.QUIET.filter(q => !quietSaid.includes(q) && (!q[1] || q[1](S, D))),
+          q = ok[Math.floor(Math.random() * ok.length)];
+        if (q) {
+          voice(q[0], { p: 0 });
+          quietSaid.push(q);
+          if (quietSaid.length > 16) quietSaid.shift();
+        }
+      }
+      quietAt = performance.now() + rnd(95, 200) * 1000;
+    }
+    // nothing to do is allowed
+    if (performance.now() > doneAt && S.quiet > 20 && D.income > 0) {
+      doneAt = performance.now() + 30000;
+      const inc = D.income,
+        soon = Math.min(g.stretchCost(), ...X.TOADS.filter(q => g.toadShown(q.id)).map(q => g.toadCost(q.id)), ...g.upgradesOpen().map(g.upCost));
+      if ((soon - S.flies) / inc > 540) {
+        doneAt = performance.now() + 1500000;
+        voice('That is everything for now. They will be here.');
+      }
+    }
+  }
+  function deliver() {
+    const at = S.flags.card;
+    if (!at || S.cards.includes(at) || !CARDS.some(c => c.at === at)) return;
+    S.flags.card = 0;
+    S.cards.push(at);
+    arrive(at);
+  }
+  function arrive(at) {
+    const n = U.el('button', 'post', '<canvas width="96" height="72"></canvas>');
+    n.setAttribute('aria-label', 'A postcard');
+    const f = TE.icons && TE.icons.UI && TE.icons.UI.card;
+    U.icon(
+      n.firstChild,
+      56,
+      f ||
+        (c => {
+          c.fillStyle = '#fffdf4';
+          c.fillRect(-17, -11, 34, 22);
+          c.fillStyle = '#d6305d';
+          c.fillRect(8, -8, 6, 7);
+        })
+    );
+    n.onclick = () => {
+      n.remove();
+      const d = U.dialog('', 'plain');
+      d.prepend(U.postcard(at));
+      if (TE.letters) TE.letters.reply(d, at);
+    };
+    $('#pond').append(n);
+    setTimeout(() => {
+      if (!n.isConnected) return;
+      n.remove();
+      const b = $('#tabs [data-tab=guide]');
+      if (b && U.tab !== 'guide') b.classList.add('new');
+    }, 60000);
+    voice('There is a postcard for you.', { p: 2 });
+  }
+  function landOnWall() {
+    const box = $('#bank').getBoundingClientRect();
+    if (box.width < 100) return;
+    const n = U.el('button', 'wallfly', '<canvas></canvas>');
+    n.setAttribute('aria-label', 'A fly, on the wall');
+    U.odd(n.firstChild, 44, 'fly', 0.1);
+    n.style.left = rnd(0.25, 0.8) * box.width + 'px';
+    n.style.top = rnd(0.25, 0.7) * box.height + 'px';
+    $('#bank').append(n);
+    wallFly = n;
+    if (once('wall')) voice(SAY.wall, { p: 3 });
+    const gone = setTimeout(() => {
+      n.classList.add('off');
+      setTimeout(() => n.remove(), 500);
+      wallFly = null;
+    }, 26000);
+    n.onclick = () => {
+      clearTimeout(gone);
+      const r = n.getBoundingClientRect();
+      lickPage(r.left + r.width / 2, r.top + r.height / 2, () => {
+        const got = g.wall();
+        n.remove();
+        wallFly = null;
+        A.sfx('gold');
+        const p = U.el('span', 'wallpop', '+' + fmt(got));
+        p.style.left = r.left + 'px';
+        p.style.top = r.top + 'px';
+        document.body.append(p);
+        setTimeout(() => p.remove(), 1300);
+        if (once('wallGot')) voice(SAY.wallGot, { p: 3 });
+      });
+    };
+  }
+  // The tongue leaves the pond and crosses the page.
+  function lickPage(x, y, hit, host) {
+    const cv = U.el('canvas', 'over');
+    (host || document.body).append(cv);
+    const W = innerWidth,
+      H = innerHeight,
+      d = Math.min(2, devicePixelRatio || 1);
+    cv.width = W * d;
+    cv.height = H * d;
+    const c = cv.getContext('2d');
+    c.scale(d, d);
+    const r = V.cv.getBoundingClientRect(),
+      m = V.mouthOf(V.hero),
+      x0 = r.left + m.x,
+      y0 = r.top + m.y,
+      t0 = performance.now();
+    let done = false;
+    V.hero.busy = 0.6;
+    A.sfx('lick', { streak: 12 });
+    (function step(now) {
+      const t = (now - t0) / 1000,
+        k = t < 0.13 ? 1 - Math.pow(1 - t / 0.13, 3) : 1 - Math.pow(Math.min(1, (t - 0.16) / 0.26), 2);
+      if (t >= 0.13 && !done) {
+        done = true;
+        hit();
+      }
+      c.clearRect(0, 0, W, H);
+      if (t > 0.43) {
+        cv.remove();
+        V.hero.sqv = 6;
+        return;
+      }
+      const ex = x0 + (x - x0) * Math.max(0, k),
+        ey = y0 + (y - y0) * Math.max(0, k);
+      V.tonguePath(
+        c,
+        V.U * 0.016,
+        () => {
+          c.beginPath();
+          c.moveTo(x0, y0);
+          c.quadraticCurveTo((x0 + ex) / 2 + (ey - y0) * 0.12, (y0 + ey) / 2 - (ex - x0) * 0.12, ex, ey);
+        },
+        ex,
+        ey
+      );
+      requestAnimationFrame(step);
+    })(t0);
+  }
+
+  /* ---------- who gets told about what ---------- */
+  function wire() {
+    g.on('air', () => voice('That was air.'))
+      .on('lick', p => V.autoLick(p.id, p.n))
+      .on('toad', p => {
+        V.syncToads();
+        const list = V.toads.filter(q => q.id === p.id),
+          q = list[Math.floor(Math.random() * list.length)];
+        if (p.auto && !p.first) {
+          if (q && Math.random() < 0.3) V.hop(q, 0.6);
+          return;
+        }
+        if (q && !q.dropY) {
+          V.hop(q, 0.9);
+          V.pop(q.x, q.y - q.size, '+' + fmt(p.n), { size: V.U * 0.04, col: '#d6f7c0' });
+          A.sfx('plop', { size: TE.toads.LOOKS[p.id].scale, pan: q.u * 1.4 - 0.7 });
+        } else if (!q) A.sfx('plop');
+        if (p.first) voice(X.TOAD[p.id].hello, { p: 3 });
+      })
+      .on('passed', () => {
+        voice(once('passed') ? 'This is as far as your mother got.' : 'Past your mother. She is waving.', { p: 4 });
+        if (D.reach > S.life.best) voice('Nobody in the family has been here before.', { p: 3 });
+      })
+      .on('milestone', p => {
+        const k = p.id + p.n,
+          heard = S.told[k];
+        S.told[k] = 1;
+        if (heard && p.auto) return;
+        for (const q of V.toads)
+          if (q.id === p.id) {
+            V.burst(q.x, q.y - q.size * 0.5, 8, ['#ffe27a', '#fff6d6', '#8fd3b4'], 1, 1.3);
+            V.hop(q, 1);
+          }
+        A.sfx('upgrade');
+        const n = low(X.TOAD[p.id].many);
+        if (p.n >= 25 && !heard)
+          voice(p.id === 'surinam' ? `${fmt(p.n)} ${n}. It is best not to look at them all at once.` : `${fmt(p.n)} ${n}. ${proud()}`);
+      })
+      .on('stretch', p => {
+        if (!p.auto) A.sfx('stretch', { n: D.stretches });
+        V.hero.sqv = p.auto ? -3 : -7;
+      })
+      .on('upgrade', (u, auto) => {
+        if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1;
+        if (auto) return;
+        A.sfx('upgrade');
+        V.hero.sqv = 4;
+        for (const q of V.toads) if (q.id === u.who) V.hop(q, 0.8);
+      })
+      .on('gene', () => {
+        V.hero.hats = S.worn;
+      })
+      .on('mark', p => {
+        const L = g.ladder,
+          nx = L[S.run.marks];
+        A.sfx('land');
+        V.burst(V.W * 0.9, V.H * 0.5, 14, ['#ffe27a', '#fff6d6', '#ff8aa3']);
+        if (!p.first) return;
+        voice(p.mark.say, { p: 4 });
+        if (S.life.eclipses) return;
+        const to = nx && nx.m < g.moonM() ? nx : X.MARK.moon;
+        if (p.mark.id !== 'eyebrow') voice(to.fly, { p: 3, tag: 'fly' });
+        if (S.flags.card && S.flags.card !== to.id) deliver();
+        S.flags.card = to.id;
+        cardAt = performance.now() + rnd(35, 70) * 1000;
+      })
+      .on('odd', p => {
+        if (p.isNew && p.byHand) voice(`${X.SPECIAL[p.type].name}. ${X.SPECIAL[p.type].joke}`, { p: 3 });
+      })
+      .on('wrapped', p => {
+        if (p.first) voice('This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.', { p: 4 });
+      })
+      .on('croak', () => V.bigCroak())
+      .on('thaw', p => V.crackIce(p.n))
+      .on('born', () => V.birth())
+      .on('rain', p => {
+        V.flash = 1;
+        A.sfx('thunder');
+        if (p.first) voice(SAY.rain, { p: 3 });
+      })
+      .on('night', p => {
+        if (p.first) voice('It has been evening this whole time. Now it is night.', { p: 3 });
+      })
+      .on('stork', id => {
+        V.syncToads(true);
+        voice(`The king has eaten one of the ${low(X.TOAD[id].many)}.`);
+      })
+      .on('ach', a => {
+        V.hero.warts = D.warts + 1;
+        voice(`You have a new wart. ${a.name}.`, { p: 1 });
+        if (D.warts < 3) U.refresh();
+      })
+      .on('hat', h => {
+        voice(h.id === 'leaf' ? 'You have a leaf on your head. It is a hat now.' : `You have a new hat. ${h.name}.`, { p: 3 });
+      })
+      .on('wear', () => {
+        V.hero.hats = S.worn;
+      })
+      .on('star', p => voice(`A star, for ${p.pond.name.toLowerCase()}. ${p.pond.stars[p.i].does}.`, { p: 2 }))
+      .on('parcel', openParcel)
+      .on('moonTap', moonTap)
+      .on('cowTap', () => {
+        S.flags.moo = 1;
+        A.sfx('moo');
+        const k = V.cowAt[0];
+        V.say({ x: k[0], y: k[1], size: k[2], dropY: 0, hop: 0 }, Math.random() < 0.8 ? 'moo' : 'yes, dear', 'The cow');
+      })
+      .on('pet', q => {
+        S.life.pets++;
+        S.quiet = 0;
+        if (q.hero && S.flags.moonless) pickMoon();
+      })
+      .on('onCow', q => {
+        A.sfx('moo');
+        const k = V.cowAt[0];
+        V.say({ x: k[0] + k[2] * 0.5, y: k[1], size: k[2] * 0.8, dropY: 0, hop: 0 }, 'moo', 'The cow');
+        if (once('onCow')) voice('There is a toad on the cow. They have both decided not to make a thing of it.', { p: 3 });
+      })
+      .on('inWeb', () => {
+        if (once('inWeb')) voice('Susan has handed it back.', { p: 3 });
+      })
+      .on('stacked', () => voice('You have put one on top of the other. They seem to be all right with it.', { p: 3 }))
+      .on('bentGone', hit => {
+        S.flags.bent = 1;
+        if (S.life.caught < 400) {
+          voice(hit ? SAY.missed : SAY.bored, { p: 6, secs: 2.4 });
+          voice(SAY.daisy, { p: 5, secs: 7 });
+        }
+      })
+      .on('noTongue', () => {
+        if (performance.now() - idleT > 6000) {
+          idleT = performance.now();
+          voice(SAY.noTongue);
+        }
+      })
+      .on('act', p => {
+        V.moon.act = p.act.id;
+        if (p.act.id === 'rock')
+          setTimeout(() => {
+            V.flash = 0.6;
+            V.shake = V.calm ? 0 : 1;
+            V.splash(V.W * 0.62, V.waterY(0.4), V.U * 0.3);
+            A.sfx('thunder');
+          }, 700);
+        voice(p.act.say, { p: 3 });
+      })
+      .on('actEnd', () => {
+        V.moon.act = '';
+      })
+      .on('touch', () => {
+        voice('You are touching the Moon.', { p: 6 });
+        if (S.flags.card) {
+          cardAt = 0;
+          deliver();
+        }
+      })
+      .on('ready', () => {
+        voice(SAY.ready, { p: 8 });
+        if (!S.life.eclipses) TE.finale && TE.finale.gather();
+      });
+  }
+  function moonTap() {
+    S.quiet = 0;
+    if (g.isReady() && TE.finale) return TE.finale.play();
+    const n = S.life.moonTaps++,
+      k = 0.3 + (0.62 * Math.log(D.reach / 0.1)) / Math.log(g.moonM() / 0.1),
+      m = V.mouthOf(V.hero),
+      x = m.x + (V.moon.x * V.W - m.x) * k,
+      y = m.y + (V.moon.y * V.H - m.y) * k;
+    if (g.canLick()) V.shoot(V.hero, { x, y, dead: true });
+    A.sfx('miss');
+    const short = g.moonM() - D.reach;
+    if (short > 0)
+      V.pop(
+        x,
+        y - 10,
+        'short by ' + (short < 1e9 ? short.toLocaleString('en-US', { maximumFractionDigits: D.reach < 100 ? 1 : 0 }) + ' m' : dist(short)),
+        { size: V.U * 0.036, life: 2.2 }
+      );
+    else voice('You are not heavy enough yet. You would go up.', { p: 4 });
+    if (n < SAY.moon.length && !S.life.eclipses) voice(SAY.moon[n].replace('{reach}', dist(D.reach)), { p: 3 });
+  }
+  // The box with your name in it has heard some of them before.
+  const NAMED = {
+    gerald: 'There is already a Gerald. He says that there is room.',
+    susan: 'Susan has looked up.',
+    keith: 'There is a Keith already. He rules over the flies, and does not like to talk about it.',
+    fly: 'Everybody has gone very quiet.',
+    moon: 'No.',
+    cow: 'Moo.',
+    toad: 'Yes.',
+    frog: 'Nobody has said anything.',
+    nobody: 'Nobody has said anything.',
+    prince: 'Nobody has kissed you so far. It is early.'
+  };
+  function named(t) {
+    const k = t
+        .trim()
+        .toLowerCase()
+        .replace(/^(a|the) /, ''),
+      n = Object.values(TE.text.NAMES)
+        .flat()
+        .find(n => n.toLowerCase() === k);
+    voice(NAMED[k] || (n && `There is already a ${n}. There is always room for another ${n}.`), { p: 4 });
+  }
+  function pickMoon() {
+    if (document.querySelector('dialog')) return;
+    const d = U.dialog(
+      `<h2>Put the Moon back?</h2><p>It is a bit damp. It will stand further away this time, and weigh more. There is room for another ${golden(S.life.eclipses + 1)} afterwards.</p><div class="moons">${X.MOONS.map(m => `<button data-m="${m.id}"><b>${m.name}</b><small>${m.does}</small><em>${m.joke}</em></button>`).join('')}</div>`
+    );
+    d.querySelectorAll('[data-m]').forEach(
+      b =>
+        (b.onclick = () => {
+          d.close();
+          g.putBack(b.dataset.m);
+          V.moon.gone = false;
+          A.sfx('meta');
+          voice('You have put it back. It is standing further away.', { p: 4 });
+          save();
+        })
+    );
+  }
+  function golden(n) {
+    let a = 1,
+      b = 2;
+    for (let i = 1; i < n; i++) [a, b] = [b, a + b];
+    return a === 1 ? 'golden toad' : fmt(a) + ' golden toads';
+  }
+
+  /* ---------- between lives ---------- */
+  function askMeta() {
+    g.recalc();
+    if (!D.canMeta || (TE.finale && TE.finale.on)) return;
+    const first = !S.life.metas;
+    U.sheet(
+      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>Your flies, toads, upgrades and tongue all go. You keep your spawn and genes, ${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
+      first ? 'Lay the spawn' : `Lay ${fmt(D.spawnNow)} spawn`,
+      meta,
+      first ? 'Not yet' : 'Not yet'
+    );
+  }
+  function meta() {
+    if (!g.metamorphose()) return;
+    S.flags.egg = 1;
+    for (const n of document.querySelectorAll('.wallfly,.post,.back')) n.remove();
+    wallFly = null;
+    wallAt = 0;
+    A.sfx('meta');
+    V.moon.act = '';
+    V.toads = [];
+    V.flies = [];
+    V.owed = {};
+    V.enterEgg(S.body);
+    U.hush();
+    U.openEgg();
+    voice(S.life.metas === 1 ? 'You are an egg. There are a few thousand of you.' : 'You are an egg. There is no fly.', { p: 5, secs: 7 });
+    if (S.life.metas === 1) voice('One of you has a good feeling about this.', { p: 4 });
+    save();
+    push();
+  }
+  function hatch(body, pond) {
+    S.flags.egg = 0;
+    g.hatch(body, pond);
+    V.leaveEgg();
+    V.makeHero(S.body);
+    V.hero.hats = S.worn;
+    V.hero.warts = D.warts;
+    V.toads = [];
+    V.syncToads();
+    U.closeEgg();
+    A.sfx('land');
+    V.splash(V.hero.x, V.hero.y, V.hero.size);
+    V.burst(V.hero.x, V.hero.y - V.hero.size * 0.5, 26, ['#dff5ea', '#bfe9dc', '#ffffff'], 1.4, 1.6);
+    U.hush();
+    voice(`You are ${you()}. There is a fly. Gerald is here.`, { p: 5 });
+    if (S.mum)
+      voice(
+        S.life.metas === 1
+          ? `There is an old toad on the bank. That is your mother. She got to ${dist(S.mum.best)}. She says it was windy.`
+          : `Your mother got to ${dist(S.mum.best)}. ${TE.text.BANK[(S.life.metas - 2) % TE.text.BANK.length]}`,
+        { p: 4, secs: 7 }
+      );
+    const P = X.POND[S.pond],
+      Y = X.BODY[S.body];
+    if (Y.say && !S.bodies[S.body]) voice(Y.say, { p: 4 });
+    if (P.say && !S.stars[P.id]) voice(P.say, { p: 4 });
+    save();
+  }
+
+  /* ---------- settings ---------- */
+  function options() {
+    const o = S.set,
+      bar = (k, t) =>
+        `<label class="bar"><span>${t}</span><input type="range" min="0" max="100" value="${Math.round(A.vol[k] * 100)}" data-v="${k}" id="v-${k}"></label>`,
+      still = matchMedia('(prefers-reduced-motion:reduce)').matches,
+      tick = (k, t, h, on) =>
+        `<label class="tick"><input type="checkbox" data-o="${k}" id="o-${k}" ${on ? 'checked disabled' : o[k] ? 'checked' : ''}><span><b>${t}</b><small>${h}</small></span></label>`,
+      inst = ['toads', 'stretch', 'up', 'croak'].filter(k => D.add('auto.' + k)),
+      names = {
+        toads: ['Toads turn up', 'whenever one costs less than a fifth of your flies'],
+        stretch: ['Tongue stretches itself', 'whenever it costs less than a third'],
+        up: ['Improves itself', 'whenever it costs less than half'],
+        croak: ['Croaks by itself', 'whenever it can']
+      };
+    const d = U.dialog(
+      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick"><input type="checkbox" data-a="${k}" id="a-${k}" ${S.auto[k] !== 0 ? 'checked' : ''}><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped.</p><h3>Your pond, as text</h3><p class="soft">${cloud.doc ? 'It is saved in this browser and to your account.' : store.set(KEY, TE.saveText(S)) ? 'It is saved in this browser.' : 'This browser will not keep it, so take a copy.'} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Load what is in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
+    );
+    const box = d.querySelector('#saveText');
+    box.value = TE.saveText(S);
+    d.querySelectorAll('[data-v]').forEach(
+      i =>
+        (i.oninput = () => {
+          A.vol[i.dataset.v] = i.value / 100;
+          o.vol = { ...A.vol };
+          A.applyVolume();
+        })
+    );
+    d.querySelectorAll('[data-o]').forEach(
+      i =>
+        (i.onchange = () => {
+          o[i.dataset.o] = i.checked ? 1 : 0;
+          comfort();
+        })
+    );
+    d.querySelectorAll('[data-a]').forEach(
+      i =>
+        (i.onchange = () => {
+          S.auto[i.dataset.a] = i.checked ? 1 : 0;
+        })
+    );
+    d.querySelector('#bCopy').onclick = async e => {
+      box.value = TE.saveText(S);
+      box.select();
+      try {
+        await navigator.clipboard.writeText(box.value);
+        e.target.textContent = 'Copied';
+      } catch (_) {
+        e.target.textContent = 'Select it and copy';
+      }
+    };
+    d.querySelector('#bLoad').onclick = e => {
+      try {
+        adopt(TE.loadText(box.value));
+      } catch (_) {
+        e.target.textContent = 'That is not a toad';
+      }
+    };
+    d.querySelector('#bWipe').onclick = () => {
+      d.close();
+      U.sheet(
+        '<h2>Forget everything?</h2><p>The pond, the genes, the hats, the postcards, Gerald. This cannot be undone.</p>',
+        'Forget it all',
+        wipe,
+        'Keep it'
+      );
+    };
+  }
+  function comfort() {
+    const o = S.set;
+    V.calm = !!o.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;
+    V.hover = !!o.hover;
+    V.bigFlies = o.bigFlies ? 1.45 : 1;
+    if (o.vol) Object.assign(A.vol, o.vol);
+    A.muted = !!o.mute;
+    A.applyVolume();
+    setTimeout(() => A.pause(document.hidden), 250);
+    soundIcon();
+  }
+  function soundIcon() {
+    $('#btnSound').innerHTML =
+      `<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>${A.muted ? '<path d="M16 9.500l5 5m0-5l-5 5"/>' : '<path d="M15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11"/>'}</svg>`;
+    $('#btnSound').setAttribute('aria-pressed', !A.muted);
+    $('#btnMenu').innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+  }
+
+  /* ---------- the clock ---------- */
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const real = (Date.now() - S.last) / 1000,
+      dt = Math.min(0.1, (now - lastFrame) / 1000);
+    lastFrame = now;
+    if (document.hidden || dead) return;
+    const still = S.flags.egg || (TE.finale && TE.finale.on);
+    if (real > 8 && !still) back(real);
+    else if (!still) g.tick(Math.min(real > 0 ? real : dt, 8));
+    S.last = Date.now();
+    V.step(dt);
+    if (TE.guests) TE.guests.step(dt);
+    if (TE.letters) TE.letters.step(dt);
+    if (TE.sky) TE.sky.step(dt);
+    V.draw();
+    if (TE.finale && TE.finale.on) TE.finale.step(dt);
+    if ((uiT += dt) > 0.12) {
+      U.update(uiT);
+      uiT = 0;
+    }
+    if ((storyT += dt) > 0.25) {
+      storyT = 0;
+      story();
+      const c = {};
+      for (const q of X.TOADS) c[q.id] = D.toad[q.id].n;
+      Object.assign(A.state, { counts: S.flags.egg ? {} : c, night: D.night ? 1 : 0, rain: V.rainK, pond: S.pond });
+      if (!(TE.finale && TE.finale.on)) V.moon.gone = !!S.flags.moonless;
+    }
+    if ((saveT += dt) > 12) {
+      saveT = 0;
+      save();
+    }
+    if (Date.now() - cloud.at > 150000) {
+      push();
+      cloud.at = Date.now();
+    }
+    // A machine that is struggling gets a slightly softer picture, and gets the sharp one back when it has recovered.
+    if (dt > 0.045) {
+      if ((slowT += dt) > 3 && !V.slow) {
+        V.slow = true;
+        slowT = fastT = 0;
+        V.resize();
+      }
+    } else {
+      slowT = Math.max(0, slowT - dt * 0.5);
+      if (V.slow && backs < 2 && (fastT += dt) > 20) {
+        fastT = 0;
+        backs++;
+        V.slow = false;
+        V.resize();
+      }
+    }
+  }
+  // Coming back after some time: the pond did not stop.
+  function back(secs) {
+    S.last = Date.now();
+    const r = g.away(secs);
+    V.syncToads(true);
+    V.purpleUp = r.secs > 60 && D.toad.purple.n ? 3 : 0;
+    if (secs > 60 && r.flies > 0 && !S.flags.ending) {
+      r.note = TE.guests ? TE.guests.left(secs) : '';
+      U.sayAway(r);
+      if (S.flags.card) cardAt = performance.now() + 4000;
+      const h = new Date().getHours();
+      if (secs > 1800 && h >= 2 && h < 5)
+        voice(`It is ${h === 2 ? 'two' : h === 3 ? 'three' : 'four'} in the morning. The toads have an excuse.`, { p: 2 });
+      if (S.life.longest > 6 * 3600) g.giveHat('pot');
+    }
+  }
+
+  // A copy that is loaded where nobody can see it waits, so it never takes the pond away from the one being played.
+  let asleep = false;
+  function start(hot) {
+    if (!S && document.hidden) {
+      if (asleep) return;
+      asleep = true;
+      const wake = () => {
+        if (document.hidden) return;
+        document.removeEventListener('visibilitychange', wake);
+        start(hot);
+      };
+      document.addEventListener('visibilitychange', wake);
+      return;
+    }
+    if (started) return;
+    started = true;
+    let s = null;
+    try {
+      if (hot && hot.save) s = TE.loadText(hot.save);
+    } catch (e) {}
+    s = s || read();
+    g = TE.game = TE.createGame(s);
+    S = g.state;
+    D = g.derived;
+    root.TE.game = g;
+    claim();
+    V.init($('#scene'));
+    U.init(g);
+    wire();
+    comfort();
+    V.hero.hats = S.worn;
+    V.hero.warts = D.warts;
+    V.syncToads(true);
+    V.moon.gone = !!S.flags.moonless;
+    V.moon.act = S.act.left > 0 ? S.act.id : '';
+    startT = performance.now();
+    if (S.flags.card) cardAt = startT + 20000;
+    if (S.flags.egg) {
+      V.enterEgg(S.body);
+      U.stage(2);
+      U.openEgg();
+      const gap = (Date.now() - S.last) / 1000;
+      if (gap > 3600) voice(`You have been an egg for ${span(gap)}. Nobody knocked.`, { p: 5 });
+    } else if (S.life.caught === 0) voice(SAY.start, { p: 9, secs: 4 });
+    else {
+      if (S.flags.ending) U.stage(2);
+      else story();
+      const gap = (Date.now() - S.last) / 1000;
+      if (gap > 8) back(gap);
+    }
+    if (S.flags.ending && TE.finale) TE.finale.resume();
+    g.on('catch', () => {
+      if (S.life.caught === 1) {
+        U.hush();
+        voice(SAY.first, { p: 9, secs: 2.8 });
+      }
+    }).on('crack', () => {
+      if (S.flags.egg) $('#btnHatch').click();
+    });
+    $('#btnCroak').onclick = () => {
+      A.start();
+      g.croak();
+    };
+    $('#btnSound').onclick = () => {
+      A.start();
+      S.set.mute = A.muted ? 0 : 1;
+      comfort();
+    };
+    $('#btnMenu').onclick = options;
+    addEventListener('keydown', e => {
+      if (dead || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,textarea,select') || document.querySelector('dialog')) return;
+      const k = e.key.toLowerCase(),
+        end = TE.finale && TE.finale.on;
+      if (e.code === 'Space' && !e.target.matches('button')) {
+        e.preventDefault();
+        A.start();
+        if (!e.repeat) {
+          if (end) TE.finale.key();
+          else {
+            V.keyLick();
+            V.sweepIn = 0.3;
+          }
+        }
+        V.keyHeld = true;
+        return;
+      }
+      if (end) {
+        if (k === 'm') TE.finale.key();
+        return;
+      }
+      if (S.flags.egg) return;
+      if (k === 'c') g.croak();
+      else if (k === 's') {
+        if (S.flags.bent || S.life.metas) g.buyStretch();
+      } else if (k === 'm') {
+        if (S.flags.moonless) pickMoon();
+        else g.emit('moonTap');
+      } else if (k === 'w') {
+        const w = (V.webAt || [])[0];
+        if (w) V.openWeb(w);
+      }
+    });
+    document.addEventListener(
+      'pointerup',
+      e => {
+        const b = e.target.closest && e.target.closest('button');
+        if (b) b.blur();
+      },
+      true
+    );
+    addEventListener('keyup', e => {
+      if (e.code === 'Space') V.keyHeld = false;
+    });
+    addEventListener('blur', () => {
+      V.keyHeld = false;
+      V.letGo();
+      save();
+    });
+    for (const k of ['pointerup', 'touchend', 'click']) addEventListener(k, () => A.start(), { passive: true }); // iPhones only unlock sound on the way up
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        save();
+        push(cloud.sent !== '');
+        A.pause(true);
+      } else {
+        lastFrame = performance.now();
+        A.pause(false);
+      }
+    });
+    addEventListener('pagehide', save);
+    A.onCroak = (id, at) => {
+      const wait = Math.max(0, (at - A.ctx.currentTime) * 1000);
+      setTimeout(() => V.puffUp(id), wait);
+    };
+    if (document.fonts && document.fonts.load) {
+      document.fonts.load('20px "Bagel Fat One"');
+      document.fonts.load('700 16px "Baloo 2"');
+    }
+    try {
+      if (root.claude && root.claude.hot && root.claude.hot.snapshot) root.claude.hot.snapshot(() => ({ save: TE.saveText(S) }));
+    } catch (e) {}
+    connect();
+    lastFrame = performance.now();
+    requestAnimationFrame(frame);
+  }
+  TE.main = { named, you, push, askMeta, hatch, save, options, pickMoon, lickPage, deliver, arrive, landOnWall, voice, start };
+  const hot = root.claude && root.claude.hot;
+  if (hot && hot.ready) {
+    hot.ready(start);
+    setTimeout(() => start({}), 1500);
+  } else start((hot && hot.data) || {});
+})(window);

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toadal Eclipse</title>
+<meta name="claude:search" content="Toadal Eclipse is an idle clicker game about toads and frogs. You start as one toad with one fly, tap flies to catch them with your tongue, buy toads that catch for you, and stretch your tongue until it reaches the Moon. An illustrated cartoon pond with day, night, rain and a chorus that grows as you play. Like Cookie Clicker or Egg Inc, with frogs.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Baloo+2:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="game" data-stage="0">
+  <section id="pond" aria-label="The pond">
+    <canvas id="scene" tabindex="0" role="application" aria-label="Your pond. Tap a fly to catch it, or press or hold the space bar. C croaks, S stretches, M licks the Moon, W opens a parcel in the web."></canvas>
+    <div id="hud">
+      <p id="count"><b id="flies">0</b> <span id="unit">flies</span></p>
+      <p id="rate"></p>
+      <ul id="buffs" aria-label="Effects"></ul>
+    </div>
+    <div id="corner">
+      <button id="btnSound" class="round" aria-label="Sound"></button>
+      <button id="btnMenu" class="round" aria-label="Settings"></button>
+    </div>
+    <div id="climb" aria-label="How far your tongue reaches"></div>
+    <button id="btnCroak" aria-label="The Big Croak"><canvas width="144" height="144"></canvas><span></span></button>
+    <button id="btnStretch" class="buy" data-buy="stretch"><b>Stretch</b><span class="pay"><span class="price"><i></i><b></b></span><small></small></span></button>
+    <p id="voice" aria-live="polite"></p>
+  </section>
+  <section id="bank" aria-label="Your things">
+    <nav id="tabs" role="tablist"></nav>
+    <div id="panels"></div>
+  </section>
+</main>
+<script src="js/art.js"></script>
+<script src="js/toads.js"></script>
+<script src="js/flies.js"></script>
+<script src="js/backdrop.js"></script>
+<script src="js/format.js"></script>
+<script src="js/data.js"></script>
+<script src="js/text.js"></script>
+<script src="js/core.js"></script>
+<script src="js/hats.js"></script>
+<script src="js/props.js"></script>
+<script src="js/icons-genes.js"></script>
+<script src="js/icons-ups.js"></script>
+<script src="js/ponds-a.js"></script>
+<script src="js/ponds-b.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/finale.js"></script>
+<script src="js/callers.js"></script>
+<script src="js/guests.js"></script>
+<script src="js/letters.js"></script>
+<script src="js/sky.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

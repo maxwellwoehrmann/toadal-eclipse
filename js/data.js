@@ -1,0 +1,2049 @@
+/* Toadal Eclipse: everything in the game, as tables.
+   fx is a list of effects: x(key, n) multiplies, p(key, n) adds. The rules that read them are in core.js.
+   need says when a thing appears: ['toad', id, count], ['caught', n], ['metas', n] and so on; see met() in core.js.
+   The numbers were tuned with tools/bot.js, so run that after changing any of them.
+   The facts were checked against museums, journals and AmphibiaWeb. If you add one, make sure it is true. */
+(function (root) {
+  'use strict';
+  const TE = (root.TE = root.TE || {});
+  const x = (k, v) => [k, 'x', v],
+    p = (k, v) => [k, '+', v];
+  const K = 1e3,
+    M = 1e6,
+    B = 1e9,
+    T = 1e12,
+    Qa = 1e15,
+    Qi = 1e18,
+    Sx = 1e21,
+    Sp = 1e24;
+
+  const X = {
+    DAY: 420,
+    MILESTONES: [10, 25, 50, 100, 150, 200, 250, 300],
+    META_AT: 8e8,
+    SPAWN: { k: 10, pow: 0.15 },
+    SPAWN_EACH: 0.015,
+    MARK_BONUS: 1.26,
+    SETTLED: 3,
+    MOON_FLIES: 6.12e27,
+    STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032 }
+  };
+
+  /* ---------- the toads ---------- */
+  X.TOADS = [
+    {
+      id: 'common',
+      name: 'Common toad',
+      many: 'Common toads',
+      latin: 'Bufo bufo',
+      cost: 12,
+      grow: 1.15,
+      rate: 0.2,
+      rule: 'Sits. Waits. Eats. No tricks.',
+      hello: 'This is Gerald. He was already on his way.',
+      fact: 'A toad mostly sees food only when it moves. A fly sitting still right in front of it usually gets no reaction at all.',
+      more: 'Toads flick their tongues at over three and a half metres a second. A 2022 study in Britain found more than fifty of them up trees, one of them three metres up. Nobody is sure what they were doing there.'
+    },
+    {
+      id: 'peeper',
+      name: 'Spring peeper',
+      many: 'Spring peepers',
+      latin: 'Pseudacris crucifer',
+      cost: 110,
+      grow: 1.15,
+      rate: 1,
+      rule: 'Every peeper makes all the peepers 1% better. They will not stop telling you.',
+      hello: 'It is the size of a paper clip. It is very loud.',
+      fact: 'One male, about three centimetres long, is as loud from half a metre away as a motorcycle seven and a half metres off.',
+      more: 'A big chorus heard from a long way away sounds like sleigh bells. They are said to sing in trios, started by whoever has the deepest voice.'
+    },
+    {
+      id: 'redeye',
+      name: 'Red-eyed tree frog',
+      many: 'Red-eyed tree frogs',
+      latin: 'Agalychnis callidryas',
+      cost: 950,
+      grow: 1.15,
+      rate: 5,
+      rule: 'Catches three times as much at night.',
+      hello: 'She opens her eyes. You wish she had done it more slowly.',
+      fact: 'Its unhatched eggs can tell a snake from rain. Shaken by a snake, they hatch up to 30 per cent early and leave.',
+      more: 'Asleep it is a plain green lump. Disturbed, it shows red eyes, orange feet and blue sides all at once. Rival males settle things by shaking the branch.'
+    },
+    {
+      id: 'bullfrog',
+      name: 'Bullfrog',
+      many: 'Bullfrogs',
+      latin: 'Lithobates catesbeianus',
+      cost: 8500,
+      grow: 1.15,
+      rate: 24,
+      rule: 'Eats anything. 8% better for every kind of odd fly in your field guide.',
+      hello: 'He looks at you as if deciding something.',
+      fact: 'It eats almost anything that fits in its mouth: insects, mice, birds, snakes, turtles, other frogs, even small alligators.',
+      more: 'You can tell a male by his eardrums, which are bigger than his eyes. In 1970 NASA put two bullfrogs into orbit in a satellite of their own to find out about balance.'
+    },
+    {
+      id: 'dart',
+      name: 'Dart frog',
+      many: 'Dart frogs',
+      latin: 'Dendrobates tinctorius',
+      cost: 75 * K,
+      grow: 1.15,
+      rate: 112,
+      rule: 'You are what you eat. 4% better for every odd fly the pond has eaten in this life.',
+      hello: 'Very blue. Very calm. Taps one toe.',
+      fact: 'Raised on fruit flies, it has no poison at all. In the wild the poison comes from what it eats, such as ants and mites.',
+      more: 'It taps its toes when it hunts, faster when the food is in reach. The spots are different on every frog. Fathers carry the tadpoles on their backs to very small pools in plants.'
+    },
+    {
+      id: 'surinam',
+      name: 'Surinam toad',
+      many: 'Surinam toads',
+      latin: 'Pipa pipa',
+      cost: 800 * K,
+      grow: 1.16,
+      rate: 0,
+      rule: 'No tongue. Catches nothing. Once a minute a common toad climbs out of her back.',
+      hello: 'She floats in. There is something about her back.',
+      fact: 'Her eggs sink into the skin of her back. Three or four months later, finished toadlets push their way out.',
+      more: 'She lays sixty to a hundred. The parents somersault through the water together and the eggs land on her back at the top of each loop.'
+    },
+    {
+      id: 'wood',
+      name: 'Wood frog',
+      many: 'Wood frogs',
+      latin: 'Lithobates sylvaticus',
+      cost: 9 * M,
+      grow: 1.15,
+      rate: 2700,
+      rule: 'Keeps its catch in the ice, then thaws and pays double. Tap the ice to thaw it early.',
+      hello: 'He is frozen solid. He says it is fine.',
+      fact: 'In Alaska, wood frogs stayed frozen for 193 days on average, down to −18 °C, with no heartbeat. All eighteen of the frogs being followed survived.',
+      more: 'When it thaws, the heart starts first, then the brain, then the legs. Nobody yet understands what starts the heart.'
+    },
+    {
+      id: 'cane',
+      name: 'Cane toad',
+      many: 'Cane toads',
+      latin: 'Rhinella marina',
+      cost: 120 * M,
+      grow: 1.17,
+      rate: 4100,
+      rule: 'Multiplies by itself. You cannot stop it.',
+      hello: 'You only bought the one.',
+      fact: 'In 1935, 102 of them were taken to Australia to eat beetles. They hardly touched the beetles. They have never stopped spreading.',
+      more: 'The ones at the front have longer legs. They eat dog food. Small ones wave a toe to bring even smaller ones close enough to eat.'
+    },
+    {
+      id: 'spadefoot',
+      name: 'Spadefoot',
+      many: 'Spadefoots',
+      latin: 'Scaphiopus couchii',
+      cost: 3 * B,
+      grow: 1.15,
+      rate: 2e4,
+      rule: 'Asleep in the mud. Thunder wakes it: fourteen times as much for as long as the rain lasts.',
+      hello: 'There is a new lump of mud. The mud is snoring.',
+      fact: 'It spends most of the year underground. What calls it up seems to be not the wet but the low rumble of the storm.',
+      more: 'One enormous meal can last it a year. Its young go from egg to toad in as little as eight days, before the puddle dries. A cousin of his smells of peanut butter.'
+    },
+    {
+      id: 'glass',
+      name: 'Glass frog',
+      many: 'Glass frogs',
+      latin: 'Hyalinobatrachium',
+      cost: 200 * B,
+      grow: 1.15,
+      rate: 1.8e5,
+      rule: 'Fades while you leave things alone. After three minutes without a tap, six times as much.',
+      hello: 'You can see what it had for lunch. It was a fly.',
+      fact: 'Asleep, it packs about 89 per cent of its red blood cells into its liver and turns two to three times more see-through.',
+      more: 'Nobody knows how it avoids blood clots. Rival males do push-ups on all fours. Fathers sit up with the eggs.'
+    },
+    {
+      id: 'flying',
+      name: 'Flying frog',
+      many: 'Flying frogs',
+      latin: 'Rhacophorus nigropalmatus',
+      cost: 50 * T,
+      grow: 1.15,
+      rate: 1.4e6,
+      rule: 'Glides down from the tip of your tongue. 25% better for every landmark you have passed in this life.',
+      hello: 'It arrives from above, with a slap.',
+      fact: 'It jumps from a high branch, spreads four enormous webbed feet, and glides, sometimes fifteen metres or more.',
+      more: 'Alfred Russel Wallace was handed one in Sarawak in 1855 by a man who had watched it come down from a tall tree as if it flew.'
+    },
+    {
+      id: 'purple',
+      name: 'Purple frog',
+      many: 'Purple frogs',
+      latin: 'Nasikabatrachus sahyadrensis',
+      cost: 10 * Qa,
+      grow: 1.15,
+      rate: 4.7e6,
+      rule: 'Comes up when nobody is looking, and catches ten times as much. At night it will risk it for a bit less.',
+      hello: 'Something was here while you were out. It has left a hole.',
+      fact: 'It lives underground and comes up for about two weeks a year. Science only gave it a name in 2003.',
+      more: 'It clucks like a hen. Its closest living relatives are in the Seychelles, across an ocean from India.'
+    },
+    {
+      id: 'goliath',
+      name: 'Goliath frog',
+      many: 'Goliath frogs',
+      latin: 'Conraua goliath',
+      cost: 5 * Qi,
+      grow: 1.16,
+      rate: 8e6,
+      rule: 'Moves the rocks. Every one makes all the other toads 2% better.',
+      hello: 'You thought that was a hill.',
+      fact: 'The largest frog on Earth builds its own nursery ponds, shifting stones of up to two kilos: over half its own weight.',
+      more: 'It has no croak to speak of. It opens its mouth and sings one very high note, like a kettle, for up to a minute and a half.'
+    },
+    {
+      id: 'clawed',
+      name: 'Clawed frog',
+      many: 'Clawed frogs',
+      latin: 'Xenopus laevis',
+      cost: 3 * Sx,
+      grow: 1.18,
+      rate: 2.1e7,
+      rule: 'Has been cloned. Has been to space. Each one counts as one more of every other toad.',
+      hello: 'She takes off the helmet, looks around, and puts it back on.',
+      fact: 'John Gurdon was growing cloned tadpoles from its cells in 1962, more than thirty years before Dolly the sheep.',
+      more: 'It has no tongue and stuffs food in with both hands. In 1992 it flew on the space shuttle. For thirty years it was also the best pregnancy test there was.'
+    }
+  ];
+  // Not for sale in the ordinary way.
+  X.AXOLOTL = {
+    id: 'axolotl',
+    name: 'Axolotl',
+    many: 'Axolotls',
+    latin: 'Ambystoma mexicanum',
+    cost: 5 * M,
+    grow: 10,
+    bonus: 0.13,
+    rate: 40,
+    need: ['metas', 1],
+    rule: 'Not a frog. Never metamorphoses, so it stays with you from life to life. Each one makes all flies 13% better.',
+    hello: 'It smiles at you. You smile back. Neither of you mentions it.',
+    fact: 'It never metamorphoses. It keeps its gills, stays in the water, and grows old as an enormous tadpole.',
+    more: 'It can grow back a whole leg. In Aztec legend the god Xolotl turned himself into one to avoid something he did not want to do.'
+  };
+
+  /* ---------- upgrades ---------- */
+  X.UPGRADES = [];
+  const PRICE = [28, 120, 1800, 80000, 1.2e8, 1.8e11],
+    AT = [1, 10, 25, 50, 100, 150];
+  function line(id, list) {
+    const i = X.TOADS.findIndex(t => t.id === id),
+      c = X.TOADS[i].cost * (i > 6 ? 1.57 : 1);
+    list.forEach(([name, fx, does, joke], i) =>
+      X.UPGRADES.push({ id: id + '.' + (i + 1), who: id, tier: i + 1, name, need: ['toad', id, AT[i]], cost: c * PRICE[i], fx, does, joke })
+    );
+  }
+  const by = (id, n) => [x('toad.' + id, n)];
+
+  X.UPGRADES.push(
+    {
+      id: 'reflex1',
+      who: 'you',
+      tier: 1,
+      name: 'Reflex',
+      need: ['caught', 5],
+      cost: 10,
+      fx: [p('reflex', 1 / 3)],
+      does: 'Your tongue catches a fly by itself every 3 seconds.',
+      joke: 'Something in your neck has ideas.',
+      feel: 0.9
+    },
+    {
+      id: 'spit1',
+      who: 'you',
+      tier: 1,
+      name: 'Better spit',
+      need: ['caught', 15],
+      cost: 60,
+      fx: [x('click', 2)],
+      does: 'Your own catches are worth twice as much.',
+      joke: 'Runny when it lands. Thicker than honey when it leaves.'
+    },
+    {
+      id: 'aim1',
+      who: 'you',
+      tier: 1,
+      name: 'Close enough',
+      need: ['caught', 25],
+      cost: 140,
+      fx: [p('radius', 16), p('swarm', 3)],
+      does: 'You can tap further from a fly and still catch it, for good. More flies come.',
+      joke: 'It counts.',
+      keep: 1,
+      feel: 0.1
+    },
+    {
+      id: 'hold',
+      who: 'you',
+      tier: 2,
+      name: 'Hold and sweep',
+      need: ['caught', 40],
+      cost: 300,
+      fx: [p('sweep', 1)],
+      does: 'Hold down and drag to catch every fly you pass over. A toad does not forget: you keep this for good.',
+      keep: 1,
+      joke: 'Your wrist sends its regards.',
+      feel: 0.4
+    },
+    {
+      id: 'reflex2',
+      who: 'you',
+      tier: 2,
+      name: "Flies, Dan'l, flies",
+      need: [
+        ['up', 'reflex1'],
+        ['made', 400]
+      ],
+      cost: 1200,
+      fx: [p('reflex', 0.4)],
+      does: 'Your tongue catches by itself more than twice as often.',
+      joke: 'Somebody only has to say it and you are over the counter.'
+    },
+    {
+      id: 'eyes',
+      who: 'you',
+      tier: 2,
+      name: 'Swallow with your eyes',
+      need: ['made', 1500],
+      cost: 4000,
+      fx: [x('click', 2)],
+      does: 'Your own catches are worth twice as much.',
+      joke: 'You push the fly down with your eyeballs. This is normal.'
+    },
+    {
+      id: 'still',
+      who: 'you',
+      tier: 2,
+      name: 'Look again',
+      need: ['settled', 5],
+      cost: 9000,
+      fx: [p('settled', 3)],
+      does: 'Flies that are sitting still are worth twice as much.',
+      joke: 'You are the only toad in history to have thought of it.',
+      feel: 0.15
+    },
+    {
+      id: 'bounce1',
+      who: 'you',
+      tier: 2,
+      name: 'Off the wing',
+      need: ['made', 9000],
+      cost: 25 * K,
+      fx: [p('bounce', 1)],
+      does: 'Your tongue bounces on to one more fly.',
+      joke: 'The second fly had just started to relax.',
+      feel: 0.3
+    },
+    {
+      id: 'share1',
+      who: 'you',
+      tier: 3,
+      name: 'Eat with the family',
+      need: ['made', 30 * K],
+      cost: 80 * K,
+      fx: [p('share', 0.02)],
+      does: 'Each of your catches adds 2% of what the pond makes in a second. A bounce adds a fifth of that.',
+      joke: 'Everyone chews at once. It is a sound.'
+    },
+    {
+      id: 'streak1',
+      who: 'you',
+      tier: 3,
+      name: 'Finish your plate',
+      need: ['made', 120 * K],
+      cost: 300 * K,
+      fx: [p('streak.cap', 15)],
+      does: 'Streaks build 15 catches longer.',
+      joke: 'There are toads elsewhere with no flies at all.'
+    },
+    {
+      id: 'blink',
+      who: 'you',
+      tier: 3,
+      name: 'Quicker than a blink',
+      need: ['made', M],
+      cost: 3 * M,
+      fx: [x('hand', 1.5)],
+      does: 'Your own catches are worth half as much again.',
+      joke: 'Five times quicker. Somebody timed it.'
+    },
+    {
+      id: 'bounce2',
+      who: 'you',
+      tier: 3,
+      name: 'Two-cushion shot',
+      need: ['made', 15 * M],
+      cost: 45 * M,
+      fx: [p('bounce', 1)],
+      does: 'Your tongue bounces on to one more fly.',
+      joke: 'Off the wing, off the wing, down the hatch.'
+    },
+    {
+      id: 'reflex3',
+      who: 'you',
+      tier: 4,
+      name: 'Eating in your sleep',
+      need: ['made', 200 * M],
+      cost: 600 * M,
+      fx: [p('reflex', 1.3)],
+      does: 'Your tongue catches two flies a second by itself.',
+      joke: 'You wake up full.'
+    },
+    {
+      id: 'heart',
+      who: 'you',
+      tier: 4,
+      name: 'Swallow with feeling',
+      need: ['made', 5 * B],
+      cost: 15 * B,
+      fx: [p('crit', 0.08)],
+      does: '8% of your catches count five times.',
+      joke: 'It bumps your heart on the way past. That is a real thing that toads do.'
+    },
+    {
+      id: 'share2',
+      who: 'you',
+      tier: 4,
+      name: 'Head of the table',
+      need: ['made', 200 * B],
+      cost: 600 * B,
+      fx: [p('share', 0.02)],
+      does: 'Each of your catches adds 2% more of what the pond makes in a second.',
+      joke: 'You carve.'
+    },
+    {
+      id: 'bounce3',
+      who: 'you',
+      tier: 5,
+      name: 'Nobody saw it',
+      need: ['made', 40 * T],
+      cost: 120 * T,
+      fx: [p('bounce', 2)],
+      does: 'Your tongue bounces on to two more flies.',
+      joke: 'It still happened.'
+    },
+    {
+      id: 'aim2',
+      who: 'you',
+      tier: 5,
+      name: 'Look behind you',
+      need: ['made', 5 * Qa],
+      cost: 15 * Qa,
+      fx: [p('radius', 20), x('sweep.speed', 1.6)],
+      does: 'You catch flies from further off, and sweep faster.',
+      joke: 'You can see nearly all the way round. It has never helped socially.'
+    },
+    {
+      id: 'share3',
+      who: 'you',
+      tier: 5,
+      name: 'Eating for four hundred',
+      need: ['made', Qi],
+      cost: 3 * Qi,
+      fx: [p('share', 0.025)],
+      does: 'Each of your catches adds 2.5% more of what the pond makes in a second.',
+      joke: 'The doctor used the word clutch.'
+    },
+    {
+      id: 'tesla',
+      who: 'you',
+      tier: 6,
+      name: 'Sixteen tesla',
+      need: ['made', 5 * Sx],
+      cost: 15 * Sx,
+      fx: [x('all', 2)],
+      does: 'All flies doubled. Everybody floats a bit.',
+      joke: 'A man floated a frog in a magnet and won a silly prize. Ten years later he won the serious one.'
+    },
+
+    {
+      id: 'croak1',
+      who: 'croak',
+      tier: 1,
+      name: 'The Big Croak',
+      need: ['total', 12],
+      cost: 3500,
+      fx: [p('croak', 1)],
+      does: 'Everybody croaks and every tongue goes off at once. Tap the button on the water, or press C. You keep this for good.',
+      keep: 1,
+      joke: 'There are finally enough of you to be a nuisance.',
+      feel: 0.5
+    },
+    {
+      id: 'croak2',
+      who: 'croak',
+      tier: 2,
+      name: 'From the belly',
+      need: [
+        ['up', 'croak1'],
+        ['croaks', 4]
+      ],
+      cost: 700 * K,
+      fx: [x('croak.power', 1.6)],
+      does: 'The Big Croak catches 60% more.',
+      joke: 'You have been croaking from the throat like an amateur.'
+    },
+    {
+      id: 'croak3',
+      who: 'croak',
+      tier: 3,
+      name: 'Breathe through your skin',
+      need: [
+        ['up', 'croak2'],
+        ['croaks', 15]
+      ],
+      cost: 4 * B,
+      fx: [x('croak.speed', 1.3)],
+      does: 'The Big Croak comes back sooner.',
+      joke: 'You have always been able to. It is a bit damp.'
+    },
+    {
+      id: 'croak4',
+      who: 'croak',
+      tier: 4,
+      name: 'It sounds like thunder',
+      need: [
+        ['up', 'croak3'],
+        ['toad', 'spadefoot', 1]
+      ],
+      cost: 900 * B,
+      fx: [p('croak.thaw', 1), p('croak.wake', 12)],
+      does: 'The Big Croak thaws your wood frogs and wakes the spadefoots for 12 seconds.',
+      joke: 'They come up dressed for a storm. Nobody owns up.',
+      feel: 0.2
+    },
+
+    {
+      id: 'light',
+      who: 'pond',
+      tier: 1,
+      name: 'The porch light',
+      need: ['made', 2500],
+      cost: 7000,
+      fx: [p('swarm', 4), x('special.rate', 1.2)],
+      does: 'More flies about, and odd ones come by more often.',
+      joke: 'The people in the house never found out who left it on.'
+    },
+    {
+      id: 'cow',
+      who: 'cow',
+      tier: 1,
+      name: 'A cow',
+      need: ['made', 60 * K],
+      cost: 180 * K,
+      fx: [x('all', 1.25), p('swarm', 5)],
+      does: 'All flies +25%. She stands on the far bank.',
+      joke: 'She came with flies.',
+      feel: 0.3
+    },
+    {
+      id: 'pads',
+      who: 'pond',
+      tier: 2,
+      name: 'Bigger lily pads',
+      need: ['total', 80],
+      cost: 9 * M,
+      fx: [x('pond', 1.3)],
+      does: 'All your toads catch 30% more.',
+      joke: 'Elbow room. Not that you have elbows. You do have elbows.'
+    },
+    {
+      id: 'log',
+      who: 'pond',
+      tier: 3,
+      name: 'King Log',
+      need: ['total', 120],
+      rival: 'stork',
+      cost: 250 * M,
+      fx: [x('all', 1.3), p('off.rate', 0.5)],
+      does: 'The frogs want a king. A log: all flies +30%, and half as much again while you are away. You can have only one king.',
+      joke: 'He does nothing. He does it every day.',
+      feel: 0.3
+    },
+    {
+      id: 'stork',
+      who: 'pond',
+      tier: 3,
+      name: 'King Stork',
+      need: ['total', 120],
+      rival: 'log',
+      cost: 250 * M,
+      fx: [x('all', 1.75), p('stork', 1)],
+      does: 'The frogs want a king. A stork: all flies +75%, and every so often he eats somebody. You can have only one king.',
+      joke: 'Very decisive.',
+      feel: 0.5
+    },
+    {
+      id: 'cow2',
+      who: 'cow',
+      tier: 2,
+      name: 'Another cow',
+      need: [
+        ['up', 'cow'],
+        ['made', 2 * B]
+      ],
+      cost: 6 * B,
+      fx: [x('all', 1.35), p('swarm', 5)],
+      does: 'All flies +35%.',
+      joke: 'The first one was lonely. The flies were not.'
+    },
+    {
+      id: 'sandwich',
+      who: 'pond',
+      tier: 4,
+      name: 'A dropped sandwich',
+      need: [
+        ['kinds', 8],
+        ['made', 100 * B]
+      ],
+      cost: 300 * B,
+      fx: [x('special.rate', 1.2), x('special.stay', 1.3)],
+      does: 'Odd flies come more often and stay longer.',
+      joke: 'Egg.'
+    },
+    {
+      id: 'cow3',
+      who: 'cow',
+      tier: 3,
+      name: 'A herd',
+      need: [
+        ['up', 'cow2'],
+        ['made', 100 * T]
+      ],
+      cost: 300 * T,
+      fx: [x('all', 1.5), p('swarm', 6)],
+      does: 'All flies +50%.',
+      joke: 'You have lost control of the cow situation.'
+    }
+  );
+  line('common', [
+    ['Sit up straight', by('common', 2), 'Common toads catch twice as much.', 'They had been slouching.'],
+    ['Warts and all', by('common', 2), 'Common toads catch twice as much.', 'You cannot catch them from a toad. People ask.'],
+    ['A knot of toads', by('common', 2), 'Common toads catch twice as much.', 'That is the real word for a group of toads. Nobody tied it.'],
+    ['Up a tree', by('common', 2.5), 'Common toads catch two and a half times as much.', 'Three metres up. Would not say why.'],
+    ['Toad crossing', by('common', 3), 'Common toads catch three times as much.', 'There is a sign now. A volunteer holds a bucket.'],
+    ['Same pond every spring', by('common', 4), 'Common toads catch four times as much.', 'They walk past other ponds to get to it.']
+  ]);
+  line('peeper', [
+    ['Sing louder', by('peeper', 2), 'Peepers catch twice as much.', 'As loud as a motorcycle. Smaller than its key.'],
+    [
+      'Sing in threes',
+      [x('chorus.power', 2)],
+      'Peepers help each other twice as much.',
+      'The one with the deepest voice starts. They have discussed it.'
+    ],
+    ['Noise complaint', by('peeper', 2), 'Peepers catch twice as much.', 'Filed by another frog.'],
+    [
+      'Sleigh bells',
+      [x('chorus.power', 2)],
+      'Peepers help each other twice as much.',
+      'That is what it sounds like, if you are far enough away. You are not.'
+    ],
+    ['Wall of sound', by('peeper', 4), 'Peepers catch four times as much.', 'It has a door. The door is also sound.'],
+    ['Encore', [x('chorus.power', 3)], 'Peepers help each other three times as much.', 'Nobody asked.']
+  ]);
+  line('redeye', [
+    ['Eyes shut', by('redeye', 2), 'Tree frogs catch twice as much.', 'A leaf.'],
+    ['Eyes open', [x('redeye.night', 1.5)], 'Tree frogs catch half as much again at night.', 'Not a leaf.'],
+    ['Suction toes', by('redeye', 2), 'Tree frogs catch twice as much.', 'Can hang upside down. Does.'],
+    ['Hatch early', by('redeye', 2.5), 'Tree frogs catch two and a half times as much.', 'The eggs can feel a snake coming, and leave.'],
+    ['Shake the branch', [x('redeye.night', 2)], 'Tree frogs catch twice as much at night.', 'It is how they argue. It is all they do up there.'],
+    ['Red-eye flight', by('redeye', 4), 'Tree frogs catch four times as much.', 'Window seat.']
+  ]);
+  line('bullfrog', [
+    ['Open wide', by('bullfrog', 2), 'Bullfrogs catch twice as much.', 'Wider.'],
+    ['Jug-o-rum', by('bullfrog', 2), 'Bullfrogs catch twice as much.', 'It is the only thing they say. Nobody has brought them any.'],
+    ['Will eat that', [x('bull.power', 2)], 'Every kind of odd fly counts double for bullfrogs.', 'And that. And whatever that was.'],
+    ['Enormous ears', by('bullfrog', 2.5), 'Bullfrogs catch two and a half times as much.', 'Bigger than his eyes. He heard you say it.'],
+    ['An army of frogs', by('bullfrog', 3), 'Bullfrogs catch three times as much.', 'An army marches on its stomach. This one is mostly stomach.'],
+    ['Small alligator', by('bullfrog', 5), 'Bullfrogs catch five times as much.', 'Was one.']
+  ]);
+  line('dart', [
+    ['Please do not lick', by('dart', 2), 'Dart frogs catch twice as much.', 'Good advice in general.'],
+    [
+      'Varied diet',
+      [x('toxic.power', 1.75)],
+      'Every odd fly eaten makes dart frogs stronger still.',
+      'On fruit flies alone they are perfectly harmless. Do not tell them.'
+    ],
+    ['Blue means no', by('dart', 2), 'Dart frogs catch twice as much.', 'It is a clear and simple system.'],
+    ['Tap tap tap', by('dart', 2.5), 'Dart frogs catch two and a half times as much.', 'One toe, faster and faster. Lunch can hear it.'],
+    [
+      'Piggyback',
+      by('dart', 3),
+      'Dart frogs catch three times as much.',
+      'He carries the tadpoles to the pool on his back. They ask if they are nearly there.'
+    ],
+    ['Acquired taste', [x('toxic.power', 2.5)], 'Every odd fly eaten counts for far more.', 'Acquired once.']
+  ]);
+  line('surinam', [
+    ['Room for one more', [x('birth.rate', 2)], 'Young climb out twice as often.', 'On her back. In her back.'],
+    ['Do not think about it', [x('birth.rate', 2)], 'Young climb out twice as often.', 'You are thinking about it.'],
+    ['Family resemblance', by('common', 3), 'Common toads catch three times as much.', 'There is none. She has checked.'],
+    ['A hundred at a time', [x('birth.rate', 3)], 'Young climb out three times as often.', 'She has stopped using names.'],
+    ['They grow up so fast', by('common', 6), 'Common toads catch six times as much.', 'Out of her back.'],
+    ['Empty nest', [x('birth.rate', 4)], 'Young climb out four times as often.', 'She is keeping the holes.']
+  ]);
+  line('wood', [
+    ['Mostly sugar', by('wood', 2), 'Wood frogs catch twice as much.', 'It stops the ice getting anywhere important.'],
+    ['Frozen assets', [x('thaw.power', 1.5)], 'Every thaw pays half as much again.', 'The bank would not take them.'],
+    ['Heart, brain, legs', by('wood', 2), 'Wood frogs catch twice as much.', 'They come back on in that order. For a moment he is only love.'],
+    [
+      '193 days',
+      [x('ice.time', 2), x('thaw.power', 1.25)],
+      'The ice holds twice as long, and pays a little more.',
+      'He did not go once. All winter. He would like you to know that.'
+    ],
+    ['Spring forward', by('wood', 3.5), 'Wood frogs catch three and a half times as much.', 'First to the pond every year, still slightly crunchy.'],
+    ['Room temperature', [x('thaw.power', 2)], 'Every thaw pays twice as much.', 'Controversial.']
+  ]);
+  line('cane', [
+    ['Beetles, you said', by('cane', 2), 'Cane toads catch twice as much.', 'They looked at the beetles. They looked at everything else.'],
+    ['Longer legs', [x('cane.rate', 1.5)], 'Cane toads multiply half as fast again.', 'The ones at the front are better at being at the front.'],
+    ['Somebody left the dog food out', by('cane', 2), 'Cane toads catch twice as much.', 'The dog has decided to say nothing.'],
+    ['Come and look at my toe', by('cane', 2.5), 'Cane toads catch two and a half times as much.', 'It is a nice toe. Do not go and look at it.'],
+    [
+      '102',
+      [x('cane.cap', 2), x('cane.rate', 1.5)],
+      'Twice as many cane toads fit in the pond, and sooner.',
+      'That was all there were. A hundred and two.'
+    ],
+    ['It is their pond now', by('cane', 5), 'Cane toads catch five times as much.', 'You may stay.']
+  ]);
+  line('spadefoot', [
+    ['Dig down', by('spadefoot', 2), 'Spadefoots catch twice as much.', 'Backwards. Bottom first.'],
+    ['Ear to the ground', [x('rain.rate', 1.5)], 'It rains half as often again.', 'They hear thunder through the mud and get dressed.'],
+    ['His cousin smells of peanut butter', by('spadefoot', 2), 'Spadefoots catch twice as much.', 'It is true. It is not an invitation.'],
+    ['One big lunch a year', [x('spade.rain', 1.8)], 'Spadefoots catch even more in the rain.', 'He has been thinking about the menu since March.'],
+    ['Eight-day childhood', by('spadefoot', 3.5), 'Spadefoots catch three and a half times as much.', 'Egg on Monday. Mortgage by Tuesday week.'],
+    ['Wet season', [x('rain.len', 1.7)], 'Rain lasts much longer.', 'They have not slept in days. They are thrilled.']
+  ]);
+  line('glass', [
+    ['Nothing to hide', by('glass', 2), 'Glass frogs catch twice as much.', 'It is all just there.'],
+    [
+      'Hide the red bits',
+      [x('glass.power', 1.5)],
+      'Glass frogs gain half as much again from being left alone.',
+      'The blood goes in the liver. The rest of him goes away.'
+    ],
+    ['Push-ups', by('glass', 2), 'Glass frogs catch twice as much.', 'All four legs. You can see the muscles. You can see everything.'],
+    ['Heart on display', by('glass', 2.5), 'Glass frogs catch two and a half times as much.', 'It is going quite fast. He likes you.'],
+    ['Clear conscience', [x('glass.speed', 2)], 'Glass frogs fade twice as quickly.', 'You can see that too.'],
+    ['Double glazing', by('glass', 5), 'Glass frogs catch five times as much.', 'Warmer in winter.']
+  ]);
+  line('flying', [
+    ['Spread the toes', by('flying', 2), 'Flying frogs catch twice as much.', 'Every foot is a small umbrella.'],
+    [
+      'Fifteen metres, tree to tree',
+      [x('glide.power', 1.5)],
+      'Every landmark counts for half as much again.',
+      'Technically falling. Beautifully falling.'
+    ],
+    ['Soft landing', by('flying', 2), 'Flying frogs catch twice as much.', 'On the cow.'],
+    ['Frequent flyer', [x('glide.power', 1.75)], 'Every landmark counts for even more.', 'He has the card.'],
+    [
+      'Foam nest',
+      by('flying', 3.5),
+      'Flying frogs catch three and a half times as much.',
+      'She whips it up with her back legs. It is lighter than anything you have ever made.'
+    ],
+    ['Holding pattern', by('flying', 5), 'Flying frogs catch five times as much.', 'Over the cow.']
+  ]);
+  line('purple', [
+    ['Do not look', by('purple', 2), 'Purple frogs catch twice as much.', 'Seriously.'],
+    ['Two weeks a year', by('purple', 2), 'Purple frogs catch twice as much.', 'The rest is private.'],
+    ['Clucks like a hen', by('purple', 2), 'Purple frogs catch twice as much.', 'The hen has asked for this to stop.'],
+    [
+      'Relatives in the Seychelles',
+      by('purple', 2.5),
+      'Purple frogs catch two and a half times as much.',
+      'They used to be next door. Then the door was India.'
+    ],
+    ['Discovered in 2003', by('purple', 3.5), 'Purple frogs catch three and a half times as much.', 'By science. He had known for some time.'],
+    ['Bigger hole', by('purple', 5), 'Purple frogs catch five times as much.', 'No further questions.']
+  ]);
+  line('goliath', [
+    ['Move that rock', by('goliath', 2), 'Goliath frogs catch twice as much.', 'He builds the pond himself.'],
+    [
+      'Move the bigger rock',
+      [x('goliath.power', 1.5)],
+      'Goliath frogs help the others half as much again.',
+      'It was fine where it was. He knows that.'
+    ],
+    ['The weight of a small cat', by('goliath', 2), 'Goliath frogs catch twice as much.', 'The cat would like it known that she is big-boned.'],
+    [
+      'Sings like a kettle',
+      [x('goliath.power', 1.5)],
+      'Goliath frogs help the others even more.',
+      'A minute and a half on one note. Nobody has had the heart.'
+    ],
+    ['Landscape gardening', by('goliath', 3.5), 'Goliath frogs catch three and a half times as much.', 'He is not taking questions about the rocks.'],
+    ['Planning permission', [x('goliath.power', 2)], 'Goliath frogs help the others twice as much.', 'He stood in the office until they said yes.']
+  ]);
+  line('clawed', [
+    ['Hands are fine', by('clawed', 2), 'Clawed frogs catch twice as much.', 'No tongue. She uses both hands. She is doing better than you.'],
+    ['Before the sheep', by('clawed', 2), 'Clawed frogs catch twice as much.', 'Thirty years before. Nobody named her.'],
+    ['Copy of a copy', [x('clone.power', 2)], 'Each clawed frog counts as two more of every other toad.', 'The second one is a little blurry.'],
+    [
+      'Flew on the shuttle',
+      by('clawed', 3),
+      'Clawed frogs catch three times as much.',
+      'She has seen the Moon from up there. She says it looks filling.'
+    ],
+    [
+      'Copy of a copy of a copy',
+      [x('clone.power', 2)],
+      'Each clawed frog counts as four more of every other toad.',
+      'This one is mostly enthusiasm.'
+    ],
+    ['She can also tell if you are pregnant', by('clawed', 6), 'Clawed frogs catch six times as much.', 'Ask a chemist from 1950.']
+  ]);
+
+  /* ---------- the way up. fly: where the one with the bent wing is waiting. plaque: true, all of it ---------- */
+  X.MARKS = [
+    {
+      id: 'eyebrow',
+      m: 0.12,
+      name: 'Your own eyebrow',
+      fx: [],
+      does: 'You keep the feeling.',
+      say: 'You have licked your own eyebrow. You do not have eyebrows.',
+      fly: '',
+      plaque: 'You swallow with your eyes. They sink into your head and push. Every toad does it, and nobody mentions it.'
+    },
+    {
+      id: 'daisy',
+      m: 0.3,
+      name: 'A daisy',
+      fx: [p('click', 1)],
+      does: 'Every catch is worth 1 more, for good.',
+      say: 'You can lick the daisy. The fly has gone.',
+      fly: 'It is sitting on a daisy, 30 cm away. It is cleaning its face.',
+      plaque: "A real toad's tongue reaches about two centimetres past its lips. Yours was already unusual."
+    },
+    {
+      id: 'gnome',
+      m: 1,
+      name: 'The garden gnome',
+      fx: [x('special.rate', 1.1)],
+      does: 'Odd flies come 10% more often, for good.',
+      say: 'You have licked the gnome. He has seen worse.',
+      fly: "It is on the gnome's hat.",
+      plaque: "A frog's tongue is about ten times softer than yours."
+    },
+    {
+      id: 'cattail',
+      m: 2.5,
+      name: 'The tallest bulrush',
+      fx: [x('hand', 1.15)],
+      does: 'Your own catches are worth 15% more, for good.',
+      say: 'Taller than anyone who has ever trodden on you.',
+      fly: 'It is on the very top of the bulrush, going round and round.',
+      plaque: 'The highest a wild common toad has been found up a tree is three metres. Nobody had asked it to.'
+    },
+    {
+      id: 'giraffe',
+      m: 5.5,
+      name: 'A giraffe',
+      fx: [x('pond', 1.2)],
+      does: 'All your toads catch 20% more, for good.',
+      say: "You and the giraffe look at each other's tongues. The giraffe looks away first.",
+      fly: 'It is on a giraffe. You do not know where it found a giraffe.',
+      plaque: "A giraffe's tongue is about half a metre long, and it has been quite proud of that."
+    },
+    {
+      id: 'oak',
+      m: 25,
+      name: 'The old oak',
+      fx: [x('pond', 1.25)],
+      does: 'All your toads catch 25% more, for good.',
+      say: 'There is a squirrel up here. It is having a difficult morning.',
+      fly: 'It is at the top of the old oak, being looked at by a squirrel.',
+      plaque:
+        'In Yasothon, Thailand, there is a museum shaped like a toad, five storeys high, built for the Toad King who went to war with the sky and won.'
+    },
+    {
+      id: 'redwood',
+      m: 116,
+      name: 'The tallest tree in the world',
+      fx: [x('buff.time', 1.25)],
+      does: 'What odd flies do lasts 25% longer, for good.',
+      say: 'You have licked the tallest living thing. Its name is Hyperion. It did not notice.',
+      fly: 'It is on the tallest tree in the world. It went by the scenic route.',
+      plaque: 'The people who know where Hyperion stands have been asked not to say. You did not ask. You licked.'
+    },
+    {
+      id: 'eiffel',
+      m: 330,
+      name: 'The Eiffel Tower',
+      fx: [x('hand', 1.15)],
+      does: 'Your own catches are worth 15% more, for good.',
+      say: 'Nobody in the restaurant looks up. They have heard about Paris.',
+      fly: 'It is on the Eiffel Tower. It has sent a postcard.',
+      plaque: 'Aristophanes put a chorus of frogs on stage in 405 BC. They sang brekekekex koax koax. It won first prize.'
+    },
+    {
+      id: 'cloud',
+      m: 1000,
+      name: 'A cloud',
+      fx: [x('rain.rate', 1.25)],
+      does: 'It rains 25% more often, for good.',
+      say: 'Clouds are damp. You approve.',
+      fly: 'It is sitting on a cloud. You did not think that would work.',
+      plaque:
+        'People have reported frogs falling from the sky since ancient times. The Library of Congress says a tornado could do it. Nobody has asked the frogs.'
+    },
+    {
+      id: 'andes',
+      m: 5400,
+      name: 'The highest toad on Earth',
+      fx: [x('pond', 1.35)],
+      does: 'All your toads catch 35% more, for good.',
+      say: 'Somebody already lives here. She nods. You nod.',
+      fly: 'It is by a very cold pond in Peru, bothering a toad.',
+      plaque: 'The highest-living amphibians on Earth are in ponds beside melting glaciers in Peru, at 5,400 metres. One of the three is a toad.'
+    },
+    {
+      id: 'plane',
+      m: 10700,
+      name: 'An airliner',
+      fx: [x('special.stay', 1.25)],
+      does: 'Odd flies stay 25% longer, for good.',
+      say: 'The passenger in 14A has seen you. The passenger in 14A is not going to say anything.',
+      fly: 'It is on the window of an airliner. On the inside. It has an aisle seat.',
+      plaque: 'The highest insect ever caught by an aeroplane was a termite, at 5,790 metres. It was not a stowaway. It was just up there.'
+    },
+    {
+      id: 'jump',
+      m: 41400,
+      name: 'The highest anyone has ever jumped from',
+      fx: [x('all', 1.25)],
+      does: 'All flies +25%, for good.',
+      say: 'A man let go here on purpose, in 2014. You find that you respect it.',
+      fly: 'It is where the sky goes black, looking down.',
+      plaque: 'Alan Eustace jumped from 41.4 kilometres in October 2014. He had a parachute. Most frogs do not.'
+    },
+    {
+      id: 'space80',
+      m: 80000,
+      name: 'Space, says NASA',
+      fx: [x('all', 1.2)],
+      does: 'All flies +20%, for good.',
+      say: 'NASA says this is space.',
+      fly: 'It is in space, according to some people.',
+      plaque:
+        'In 2013 NASA launched a probe to the Moon, and a camera caught a frog thrown into the air by the blast. "The condition of the frog, however, is uncertain."'
+    },
+    {
+      id: 'space',
+      m: 1e5,
+      name: 'Space, says everybody else',
+      fx: [x('all', 1.3)],
+      does: 'All flies +30%, for good.',
+      say: 'Everybody else says this is. It looks about the same.',
+      fly: 'It has moved up twenty kilometres, to avoid an argument.',
+      plaque: 'The first animals ever to go to space and come back were flies. February 1947, on a captured rocket. They were fine.'
+    },
+    {
+      id: 'station',
+      m: 4e5,
+      name: 'The space station',
+      fx: [x('special.power', 1.2)],
+      does: 'Odd flies pay 20% more, for good.',
+      say: 'An astronaut has logged this as weather.',
+      fly: 'It is on the solar panel of the space station. It is warm there.',
+      plaque: 'In 1990 six tree frogs spent eight days on the Mir space station. Floating, they stretched out their arms and legs like parachutists.'
+    },
+    {
+      id: 'moonwide',
+      m: 3474800,
+      name: 'As long as the Moon is wide',
+      fx: [x('all', 1.35)],
+      does: 'All flies +35%, for good.',
+      say: 'You were only measuring. The Moon has noticed.',
+      fly: 'It is just hanging there, in the dark, waiting for you to catch up.',
+      plaque:
+        'In 1970 two bullfrogs went into orbit in a satellite built just for them. It was called the Orbiting Frog Otolith. They did not come home.'
+    },
+    {
+      id: 'earth',
+      m: 12742000,
+      name: 'As long as the Earth is wide',
+      fx: [x('pond', 1.5)],
+      does: 'All your toads catch 50% more, for good.',
+      say: 'You have to be careful where you yawn.',
+      fly: 'It had a rest on a mirror ball that somebody put in orbit. It looked at itself for a while, and went on.',
+      plaque:
+        'On the way up you passed a satellite that is just a ball covered in mirrors. It carries a plaque by Carl Sagan and should stay up for eight million years.'
+    },
+    {
+      id: 'geo',
+      m: 35786000,
+      name: 'The television satellites',
+      fx: [x('all', 1.5)],
+      does: 'All flies +50%, for good.',
+      say: 'Half a continent has lost the football.',
+      fly: 'It is walking across a television satellite. In four countries there is a fly on the news.',
+      plaque: 'Frogs have laid eggs in space. The space shuttle, 1992. They hatched, and the tadpoles were very nearly normal.'
+    },
+    {
+      id: 'round',
+      m: 40075000,
+      name: 'Once round the world',
+      fx: [x('croak.power', 1.25)],
+      does: 'The Big Croak catches 25% more, for good.',
+      say: 'You have licked the back of your own head. It was the long way round.',
+      fly: 'It went round the world once, to see if you would follow.',
+      plaque: "At the speed of a real toad's tongue, one lick of the Moon would take nearly seven years, there and back."
+    },
+    {
+      id: 'half',
+      m: 192200000,
+      name: 'Halfway',
+      fx: [x('all', 1.5)],
+      does: 'All flies +50%, for good.',
+      say: 'There is nothing here. You may keep it.',
+      fly: 'It is halfway. It has stopped to rest its bad wing.',
+      plaque: 'Flies went round the Moon before people did. September 1968, on a Soviet spacecraft, with two tortoises.'
+    },
+    {
+      id: 'moon',
+      m: 384400000,
+      name: 'The Moon',
+      fx: [],
+      does: '',
+      say: '',
+      fly: 'It is on the Moon. There is nowhere else to go.',
+      plaque:
+        "In January 2019 a spacecraft landed on the far side of the Moon with a small tin of living things. Cotton seeds. Potato seeds. Fly eggs. It was called Chang'e, after the goddess who flew to the Moon and became a toad."
+    }
+  ];
+  // After the Moon. No perks, only distance.
+  X.BEYOND = [
+    { id: 'sun', m: 1.496e11, name: 'The Sun', say: 'Hot.' },
+    { id: 'pluto', m: 5.9e12, name: 'Pluto', say: 'It says it is a planet. You have no strong feelings.' },
+    { id: 'ly', m: 9.4607e15, name: 'A light-year', say: 'Light took a year to get here. You took a stretch.' },
+    { id: 'proxima', m: 4.02e16, name: 'The next star', say: 'It is a red dwarf. It tastes of pennies.' },
+    { id: 'galaxy', m: 9.4607e20, name: 'As long as the galaxy is wide', say: 'There were a hundred billion stars in it. There are fewer now.' },
+    { id: 'andromeda', m: 2.4e22, name: 'Andromeda', say: 'It was coming here anyway.' },
+    { id: 'edge', m: 4.4e26, name: 'The edge of everything we can see', say: 'There is a fly on it.' }
+  ];
+
+  /* ---------- odd flies: real names, taken literally. Two words, a true fly. One word, an impostor. That is a real rule. ---------- */
+  X.SPECIALS = [
+    {
+      id: 'gold',
+      name: 'Golden fly',
+      weight: 10,
+      secs: 40,
+      catches: 15,
+      text: 'Forty seconds of everything, at once.',
+      joke: 'The Egyptians wore them as jewellery. Nobody is sure what for.'
+    },
+    {
+      id: 'fruit',
+      name: 'Fruit fly',
+      weight: 8,
+      catches: 40,
+      need: ['total', 1],
+      text: 'Forty catches in one.',
+      joke: 'Time flies like an arrow. This one flies like a strawberry.'
+    },
+    {
+      id: 'horse',
+      tag: 'toads ×2',
+      name: 'Horse fly',
+      weight: 8,
+      buff: 'horse',
+      time: 25,
+      need: ['total', 3],
+      text: 'Your toads catch twice as fast for 25 seconds.',
+      joke: 'One horsepower.'
+    },
+    {
+      id: 'house',
+      tag: 'a free toad',
+      name: 'House fly',
+      weight: 5,
+      does: 'toad',
+      need: ['total', 6],
+      text: 'Somebody was living in it. Your best kind of toad gets one more, free.',
+      joke: 'Two up, two down, six legs.'
+    },
+    {
+      id: 'butter',
+      tag: 'a quarter off',
+      name: 'Butterfly',
+      weight: 5,
+      buff: 'butter',
+      time: 25,
+      need: ['made', 5000],
+      text: 'Everything costs a quarter less for 25 seconds. It is all a bit slippery.',
+      joke: 'An impostor. Salted.'
+    },
+    {
+      id: 'fire',
+      tag: 'your tongue ×7',
+      name: 'Firefly',
+      weight: 7,
+      buff: 'fire',
+      time: 14,
+      need: ['made', 20 * K],
+      text: 'Your own catches are worth seven times as much for 14 seconds.',
+      joke: 'An impostor. It is a beetle. It has left its light on.'
+    },
+    {
+      id: 'dragon',
+      name: 'Dragonfly',
+      weight: 6,
+      does: 'hoard',
+      stay: 3.4,
+      need: ['made', 100 * K],
+      text: 'Hoards flies while it hovers, and pays back three times what it took. Wait as long as you dare.',
+      joke: 'An impostor. It catches 95 per cent of what it chases. Do not tell the others.'
+    },
+    {
+      id: 'robber',
+      name: 'Robber fly',
+      weight: 5,
+      secs: 55,
+      stay: 0.7,
+      need: ['made', 400 * K],
+      text: 'Nearly a minute of flies in a bag. In a hurry.',
+      joke: 'Some of them dress as bees. This one did not think it through.'
+    },
+    {
+      id: 'dance',
+      tag: 'toads ×1.5',
+      name: 'Dance fly',
+      weight: 5,
+      buff: 'dance',
+      time: 20,
+      need: ['toad', 'peeper', 10],
+      text: 'Streaks never run out and all toads catch half as much again, for 20 seconds.',
+      joke: 'The males bring a present wrapped in silk. Sometimes there is nothing in it.'
+    },
+    {
+      id: 'may',
+      name: 'Mayfly',
+      weight: 5,
+      does: 'maybe',
+      secs: 150,
+      stay: 0.42,
+      need: ['made', 2 * M],
+      text: 'Gone in five seconds. It may be worth a fortune. It may not.',
+      joke: 'An impostor. Some of them get less than five minutes. It is not wasting them on you.'
+    },
+    {
+      id: 'soldier',
+      name: 'Soldier fly',
+      weight: 5,
+      hp: 3,
+      secs: 75,
+      need: ['made', 8 * M],
+      text: 'Takes three licks. Worth it.',
+      joke: 'He will tell you about the war. It was with a window.'
+    },
+    {
+      id: 'bot',
+      tag: '8 a second',
+      name: 'Bot fly',
+      weight: 5,
+      buff: 'bot',
+      time: 20,
+      need: ['up', 'reflex2'],
+      text: 'Catches eight flies a second for you, for 20 seconds.',
+      joke: 'Do not look up the real one.'
+    },
+    {
+      id: 'time',
+      name: 'Time fly',
+      weight: 4,
+      does: 'warp',
+      secs: 150,
+      need: ['metas', 1],
+      text: 'Two and a half minutes go by at once.',
+      joke: 'Not a real insect. The field guide is standing firm.'
+    },
+    {
+      id: 'crane',
+      tag: 'a free stretch',
+      name: 'Crane fly',
+      weight: 3,
+      does: 'lift',
+      need: ['metas', 1],
+      text: 'Lifts your tongue by one whole stretch, free.',
+      joke: 'It will need to see a permit.'
+    },
+    {
+      id: 'stone',
+      name: 'Stonefly',
+      weight: 3,
+      hp: 8,
+      secs: 210,
+      stay: 1.7,
+      need: ['metas', 2],
+      text: 'Takes eight licks. Three and a half minutes of flies inside.',
+      joke: 'An impostor. It is not happy about flying either.'
+    },
+    {
+      id: 'lord',
+      name: 'Lord of the flies',
+      weight: 1.5,
+      hp: 20,
+      secs: 600,
+      stay: 2,
+      need: ['metas', 3],
+      text: 'Takes twenty licks. Rules over ten minutes of flies.',
+      joke: 'In the old books he is called Beelzebub. He prefers Keith.'
+    }
+  ];
+  X.BUFFS = [
+    { id: 'horse', name: 'Horsepower: toads ×2', fly: 'horse', fx: [x('pond', 2)] },
+    { id: 'butter', name: 'Slippery: a quarter off', fly: 'butter', fx: [x('cost', 0.75)] },
+    { id: 'fire', name: 'Hot tongue: ×7', fly: 'fire', fx: [x('hand', 7)] },
+    { id: 'dance', name: 'Dancing: toads ×1.5', fly: 'dance', fx: [x('pond', 1.5)] },
+    { id: 'bot', name: 'Robot help: 8 a second', fly: 'bot', fx: [p('reflex', 8)] },
+    { id: 'awake', name: 'False alarm', fly: 'fly', fx: [] }
+  ];
+
+  /* ---------- the Gene Pool ---------- */
+  // at: where the egg sits, from: which eggs it touches (any one of them opens it), love: how much the test bot wants it
+  X.GENES = [
+    {
+      id: 'memory',
+      name: 'You remember this',
+      cost: 1,
+      at: [0, 0],
+      fx: [p('start.common', 4), p('start.flies', 60)],
+      does: 'Begin each life with 4 more common toads and some flies.',
+      joke: 'You have been a tadpole before. It gets easier.',
+      love: 9
+    },
+    {
+      id: 'bones',
+      name: 'Good bones',
+      cost: 3,
+      max: 6,
+      grow: 3.2,
+      at: [-1, 1],
+      from: ['memory'],
+      fx: [x('pond', 1.5)],
+      does: 'All your toads catch 50% more.',
+      joke: 'Knees especially.',
+      love: 3
+    },
+    {
+      id: 'lunch',
+      name: 'A long memory for lunch',
+      cost: 3,
+      max: 6,
+      grow: 3.2,
+      at: [1, 1],
+      from: ['memory'],
+      fx: [x('hand', 1.2)],
+      does: 'Your own catches are worth 20% more.',
+      joke: 'You could draw every fly.',
+      love: 2
+    },
+    {
+      id: 'toadbuy',
+      name: 'Instinct: company',
+      cost: 9,
+      at: [0, 1],
+      from: ['memory'],
+      fx: [p('auto.toads', 1)],
+      does: 'Toads turn up without being asked. You can switch it off.',
+      joke: 'You did not invite them. You did not not invite them.',
+      love: 5
+    },
+    {
+      id: 'bodies',
+      name: 'Somebody else',
+      cost: 7,
+      at: [0, -1],
+      from: ['memory'],
+      fx: [p('bodies', 1)],
+      does: 'Choose what to be when you hatch.',
+      joke: 'You have always felt a bit peeper.',
+      love: 6
+    },
+    {
+      id: 'lily',
+      name: 'Hand-me-down lily pads',
+      cost: 12,
+      max: 3,
+      grow: 4,
+      at: [-2, 1],
+      from: ['bones'],
+      fx: [p('start.common', 8)],
+      does: 'Begin with 8 more common toads.',
+      joke: 'Gently used. One is mostly hole.',
+      love: 2
+    },
+    {
+      id: 'coldstone',
+      name: 'Cold stone',
+      cost: 9,
+      max: 4,
+      grow: 2.5,
+      at: [-2, 2],
+      from: ['bones'],
+      fx: [p('off.hours', 12)],
+      does: 'The pond keeps going 12 hours longer while you are away.',
+      joke: 'A toad slept under one for thirty-one days and nights. The witches were counting.',
+      love: 1.4
+    },
+    {
+      id: 'kaeru',
+      name: 'Kaeru',
+      cost: 18,
+      max: 4,
+      grow: 3,
+      at: [-3, 2],
+      from: ['coldstone', 'lily'],
+      fx: [p('off.rate', 0.25)],
+      does: 'The pond catches 25% more than usual while you are away.',
+      joke: 'In Japanese, frog and to return are the same word. You did. So did the flies.',
+      love: 1.2
+    },
+    {
+      id: 'born',
+      name: 'Big family',
+      cost: 44,
+      max: 3,
+      grow: 5,
+      at: [-3, 1],
+      from: ['lily'],
+      fx: [x('birth.rate', 2.5), x('cane.cap', 1.5)],
+      does: 'Surinam toads and cane toads both do whatever it is they do, more.',
+      joke: 'She is fine. She says she is fine.',
+      love: 1.2
+    },
+    {
+      id: 'rock',
+      name: 'Family discount',
+      cost: 29,
+      max: 4,
+      grow: 4,
+      at: [-1, 2],
+      from: ['bones'],
+      fx: [x('cost.toad', 0.5)],
+      does: 'Toads cost half as much.',
+      joke: 'They all say they know somebody.',
+      love: 2
+    },
+    {
+      id: 'wrist',
+      name: 'Born with the wrist',
+      cost: 6,
+      at: [2, 1],
+      from: ['lunch'],
+      fx: [p('sweep', 1), x('sweep.speed', 1.4), p('radius', 12), p('swarm', 4)],
+      does: 'You sweep faster and reach wider, from the start. More flies come.',
+      joke: 'Your mother swept.',
+      love: 3
+    },
+    {
+      id: 'fork',
+      name: 'Slightly forked',
+      cost: 21,
+      max: 4,
+      grow: 4.5,
+      at: [2, 2],
+      from: ['wrist', 'rhythm'],
+      fx: [p('bounce', 1), x('bounce.share', 1.5)],
+      does: 'Your tongue bounces on to one more fly, and what it bounces on to is worth half as much again.',
+      joke: 'There was a snake in the family. We do not discuss it.',
+      love: 2
+    },
+    {
+      id: 'rhythm',
+      name: 'Rhythm',
+      cost: 12,
+      max: 4,
+      grow: 3,
+      at: [1, 2],
+      from: ['lunch'],
+      fx: [p('streak.cap', 15), p('streak.time', 0.3)],
+      does: 'Streaks build 15 catches longer and forgive you a little more.',
+      joke: 'Lick on the two and the four.',
+      love: 1.5
+    },
+    {
+      id: 'table',
+      name: 'Good table manners',
+      cost: 59,
+      max: 5,
+      grow: 4,
+      at: [3, 2],
+      from: ['fork'],
+      fx: [p('share', 0.008)],
+      does: 'Each of your catches adds 0.8% more of what the pond makes in a second.',
+      joke: 'Elbows off the lily.',
+      love: 2
+    },
+    {
+      id: 'elastic',
+      name: 'Elastic',
+      cost: 22,
+      max: 5,
+      grow: 6,
+      at: [0, 2],
+      from: ['toadbuy', 'rock', 'rhythm'],
+      fx: [p('stretch.len', 0.008)],
+      does: 'Every stretch is a little longer.',
+      joke: 'Hold still.',
+      love: 3
+    },
+    {
+      id: 'stretchbuy',
+      name: 'Instinct: longing',
+      cost: 59,
+      at: [0, 4],
+      from: ['upbuy'],
+      fx: [p('auto.stretch', 1)],
+      does: 'Your tongue stretches by itself. You can switch it off.',
+      joke: 'It wakes you up sometimes. It is pointing at the sky.',
+      love: 4
+    },
+    {
+      id: 'upbuy',
+      name: 'Instinct: self-improvement',
+      cost: 21,
+      at: [0, 3],
+      from: ['elastic'],
+      fx: [p('auto.up', 1)],
+      does: 'Improves itself without being asked. You can switch it off.',
+      joke: 'You have been reading.',
+      love: 4
+    },
+    {
+      id: 'eggs',
+      name: 'More eggs',
+      cost: 37,
+      max: 6,
+      grow: 4,
+      at: [-1, 3],
+      from: ['elastic', 'rock'],
+      fx: [x('spawn', 1.25)],
+      does: 'Lay 25% more spawn.',
+      joke: 'Nobody has counted. There is a man who would like to.',
+      love: 3
+    },
+    {
+      id: 'springy',
+      name: 'Springy',
+      cost: 74,
+      max: 5,
+      grow: 5,
+      at: [1, 3],
+      from: ['elastic', 'rhythm'],
+      fx: [p('stretch.power', 0.006)],
+      does: 'Every stretch makes all your flies worth a little more.',
+      joke: 'Boing is not a word you use lightly.',
+      love: 3
+    },
+    {
+      id: 'hat1',
+      name: 'A hat',
+      cost: 9,
+      at: [-1, -1],
+      from: ['memory'],
+      fx: [p('hat.slots', 1)],
+      does: 'You may wear a hat. Here is a leaf.',
+      joke: 'It changes how you stand.',
+      love: 5,
+      hat: 'leaf'
+    },
+    {
+      id: 'ponds',
+      name: 'Itchy feet',
+      cost: 9,
+      at: [1, -1],
+      from: ['memory'],
+      fx: [p('ponds', 1)],
+      does: 'Choose where to hatch.',
+      joke: 'There are other ponds. They are all slightly wrong.',
+      love: 5
+    },
+    {
+      id: 'hat2',
+      name: 'A hat on a hat',
+      cost: 220,
+      at: [-2, -1],
+      from: ['hat1'],
+      fx: [p('hat.slots', 1)],
+      does: 'You may wear a hat on your hat.',
+      joke: 'People said it was too much. People were wrong.',
+      love: 4
+    },
+    {
+      id: 'hat3',
+      name: 'A hat on a hat on a hat',
+      cost: 5900,
+      at: [-3, -1],
+      from: ['hat2'],
+      fx: [p('hat.slots', 1)],
+      does: 'Three hats.',
+      joke: 'You have to look up to see how it is going.',
+      love: 3
+    },
+    {
+      id: 'hat4',
+      name: 'This is getting silly',
+      cost: 130000,
+      at: [-3, -2],
+      from: ['hat3'],
+      fx: [p('hat.slots', 1)],
+      does: 'Four hats.',
+      joke: 'Aircraft have been informed.',
+      love: 3
+    },
+    {
+      id: 'luck',
+      name: 'Interesting smell',
+      cost: 13,
+      max: 4,
+      grow: 3.2,
+      at: [2, -1],
+      from: ['ponds'],
+      fx: [x('special.rate', 1.12)],
+      does: 'Odd flies come by 12% more often.',
+      joke: 'It is you. You are the smell.',
+      love: 1.6
+    },
+    {
+      id: 'linger',
+      name: 'Pleasant company',
+      cost: 18,
+      max: 3,
+      grow: 4,
+      at: [3, -1],
+      from: ['luck'],
+      fx: [x('special.stay', 1.25), x('buff.time', 1.2)],
+      does: 'Odd flies stay longer, and so do their effects.',
+      joke: 'They came for the smell. They stayed for the smell.',
+      love: 1.3
+    },
+    {
+      id: 'sweet',
+      name: 'Sweet tooth',
+      cost: 88,
+      max: 4,
+      grow: 4,
+      at: [3, -2],
+      from: ['luck', 'linger'],
+      fx: [x('special.power', 1.15)],
+      does: 'Odd flies pay 15% more.',
+      joke: 'Toads have no teeth. It is a hunger of the soul.',
+      love: 1.5
+    },
+    {
+      id: 'night',
+      name: 'Night person',
+      cost: 26,
+      max: 3,
+      grow: 4,
+      at: [0, -2],
+      from: ['bodies'],
+      fx: [x('night.power', 1.4), x('night.len', 1.1)],
+      does: 'Nights are longer and worth more.',
+      joke: 'You are not a person either.',
+      love: 1.5
+    },
+    {
+      id: 'uncle',
+      name: "Heaven's uncle",
+      cost: 32,
+      max: 3,
+      grow: 4,
+      at: [1, -2],
+      from: ['bodies', 'ponds'],
+      fx: [x('rain.rate', 1.2), x('rain.power', 1.25)],
+      does: 'It rains more often and does you more good.',
+      joke: 'In Vietnam the toad is the uncle of Heaven. He went up there once and complained.',
+      love: 1.5
+    },
+    {
+      id: 'croakbuy',
+      name: 'Instinct: opinions',
+      cost: 51,
+      at: [-1, -2],
+      from: ['bodies', 'hat1'],
+      fx: [p('auto.croak', 1), p('croak', 1)],
+      does: 'The Big Croak goes off by itself, from the start.',
+      joke: 'You have a lot to say and most of it is one word.',
+      love: 3
+    },
+    {
+      id: 'loud',
+      name: 'Brekekekex',
+      cost: 66,
+      max: 4,
+      grow: 3.5,
+      at: [-2, -2],
+      from: ['croakbuy'],
+      fx: [x('croak.power', 1.15), x('croak.speed', 1.05)],
+      does: 'The Big Croak is bigger, and sooner.',
+      joke: 'Koax koax.',
+      love: 1.6
+    },
+    {
+      id: 'head',
+      name: 'Head start',
+      cost: 130,
+      max: 4,
+      grow: 6,
+      at: [1, 4],
+      from: ['springy', 'stretchbuy'],
+      fx: [p('start.stretch', 4), x('start.flies', 40)],
+      does: 'Begin with 4 free stretches and more flies.',
+      joke: 'You come out of the egg licking.',
+      love: 3
+    },
+    {
+      id: 'ancestors',
+      name: 'Ancestors',
+      cost: 220,
+      max: 5,
+      grow: 6,
+      at: [-1, 4],
+      from: ['eggs', 'upbuy'],
+      fx: [p('spawn.each', 0.006)],
+      does: 'Every spawn you have ever laid is worth more.',
+      joke: 'Two hundred million years of sitting very still.',
+      love: 4
+    },
+    {
+      id: 'gills',
+      name: 'Keep the gills',
+      cost: 88,
+      max: 3,
+      grow: 8,
+      at: [2, 3],
+      from: ['springy', 'fork'],
+      fx: [x('axolotl.power', 1.5)],
+      does: 'Your axolotls do half as much good again.',
+      joke: 'She says you can borrow them.',
+      love: 2
+    },
+    {
+      id: 'jewel',
+      name: 'A jewel in the head',
+      cost: 440,
+      max: 4,
+      grow: 7,
+      at: [2, 4],
+      from: ['head', 'gills'],
+      fx: [x('all', 1.7)],
+      does: 'All flies 70% better.',
+      joke: "Shakespeare said you had one. It turns out to be a fish's tooth. You are keeping it.",
+      love: 4
+    },
+    {
+      id: 'moonlust',
+      name: 'You keep looking at it',
+      cost: 2200,
+      max: 4,
+      grow: 8,
+      at: [0, 5],
+      from: ['ancestors', 'head', 'stretchbuy'],
+      fx: [x('all', 2)],
+      does: 'All flies doubled.',
+      joke: 'It keeps looking at you.',
+      love: 4
+    }
+  ];
+
+  /* ---------- bodies: what to be ---------- */
+  X.BODIES = [
+    { id: 'you', name: 'Yourself', rule: 'All flies +25%, for being comfortable.', fx: [x('all', 1.25)] },
+    {
+      id: 'peeper',
+      name: 'Spring peeper',
+      rule: 'Peepers catch 10× as much, and your streaks build 150 longer.',
+      say: 'You are three centimetres long. They can hear you in the next village.',
+      fx: [x('toad.peeper', 10), p('streak.cap', 150)]
+    },
+    {
+      id: 'redeye',
+      name: 'Red-eyed tree frog',
+      rule: 'For you it is always night, and night does three times as much good. Red-eyed tree frogs catch 4×.',
+      say: 'You open your eyes. Somebody drops something.',
+      fx: [x('always.night', 2), x('toad.redeye', 4), x('night.power', 3)]
+    },
+    {
+      id: 'bullfrog',
+      name: 'Bullfrog',
+      rule: 'Your own catches are worth 3×. Feeding you makes everything cost 25% more.',
+      say: 'Everything looks like food. You are right about most of it.',
+      fx: [x('hand', 3), x('cost', 1.25)]
+    },
+    {
+      id: 'dart',
+      name: 'Dart frog',
+      rule: 'Your reflex catches 6 more flies a second, and every odd fly counts double for the dart frogs.',
+      say: 'Everybody has moved over, to give you room. Quite a lot of room.',
+      fx: [p('reflex', 6), x('toxic.power', 2)]
+    },
+    {
+      id: 'surinam',
+      name: 'Surinam toad',
+      rule: 'No tongue, so no catching. Tap a toad to cheer it on instead: 3× for ten seconds. Young climb out three times as often.',
+      say: 'You have no tongue. The flies have heard, and have come to look.',
+      fx: [x('no.tongue', 0), p('cheer', 3), x('birth.rate', 3)]
+    },
+    {
+      id: 'wood',
+      name: 'Wood frog',
+      rule: 'Every thaw pays double, and the pond catches half as much again while you are away.',
+      say: 'You cannot feel your legs. You did not expect to.',
+      fx: [x('thaw.power', 2), p('off.rate', 0.5)]
+    },
+    {
+      id: 'cane',
+      name: 'Cane toad',
+      rule: 'Cane toads catch 8× as much, cost half as much, multiply twice as fast, and fill the pond three times as full.',
+      say: 'There is only one of you. Give it a minute.',
+      fx: [x('toad.cane', 8), x('cane.cap', 3), x('cane.rate', 2), x('cost.cane', 0.5)]
+    },
+    {
+      id: 'spadefoot',
+      name: 'Spadefoot',
+      rule: 'It rains twice as often, and does everybody two and a half times as much good.',
+      say: 'You were asleep for the first part.',
+      fx: [x('rain.rate', 2), x('rain.power', 2.5)]
+    },
+    {
+      id: 'glass',
+      name: 'Glass frog',
+      rule: 'Odd flies cannot see you. Twice as many, staying twice as long.',
+      say: 'You can see your own heart. It seems keen.',
+      fx: [x('special.rate', 2), x('special.stay', 2)]
+    },
+    {
+      id: 'flying',
+      name: 'Flying frog',
+      rule: 'Stretches cost a fifth as much. The one to be if you want to see further.',
+      say: 'You were aiming for the other lily pad.',
+      fx: [x('cost.stretch', 0.2)]
+    },
+    {
+      id: 'purple',
+      name: 'Purple frog',
+      rule: 'Purple frogs do not mind if you look, as long as you do not say anything.',
+      say: 'You would rather nobody looked.',
+      fx: [p('purple.shy', 1)]
+    },
+    {
+      id: 'goliath',
+      name: 'Goliath frog',
+      rule: 'Toads cost a tenth as much. You carry them in yourself.',
+      say: 'The lily pad has asked to be replaced.',
+      fx: [x('cost.toad', 0.1)]
+    },
+    {
+      id: 'clawed',
+      name: 'Clawed frog',
+      rule: 'Lay 50% more spawn. Some of it is copies. The tongue is borrowed.',
+      say: 'You have hands. You wave. Nobody knows what it means.',
+      fx: [x('spawn', 1.5)]
+    }
+  ];
+
+  /* ---------- hats ---------- */
+  X.HATS = [
+    {
+      id: 'leaf',
+      name: 'A leaf',
+      from: 'You had it on you.',
+      does: 'Odd flies stay a third longer.',
+      fx: [x('special.stay', 1.33)],
+      joke: 'Practically invisible, apart from the toad.'
+    },
+    {
+      id: 'party',
+      name: 'Party hat',
+      does: 'The Big Croak comes round half as often again.',
+      fx: [x('croak.speed', 1.5)],
+      joke: 'Happy birthday, again.'
+    },
+    {
+      id: 'cone',
+      name: 'Traffic cone',
+      does: 'Toads cost a quarter as much.',
+      fx: [x('cost.toad', 0.25)],
+      joke: 'Traffic now goes round you. This is respect.'
+    },
+    {
+      id: 'golf',
+      name: 'Golf ball',
+      does: 'Odd flies come by 40% more often.',
+      fx: [x('special.rate', 1.4)],
+      joke: 'It landed there. You have decided it was on purpose.'
+    },
+    { id: 'toucan', name: 'A toucan', does: 'It rains twice as often.', fx: [x('rain.rate', 2)], joke: 'It is not a hat. It has been told.' },
+    {
+      id: 'cowboy',
+      name: 'Ten-gallon hat',
+      does: 'Your own catches are worth twice as much.',
+      fx: [x('hand', 2)],
+      joke: 'Holds nothing like ten gallons. You checked.'
+    },
+    {
+      id: 'crown',
+      name: 'A crown',
+      does: 'Each of your catches adds 3% more of what the pond makes in a second.',
+      fx: [p('share', 0.03)],
+      joke: 'In the original she does not kiss the frog. She throws him at the wall. You kept the crown.'
+    },
+    {
+      id: 'bobble',
+      name: 'Bobble hat',
+      does: 'Thaws pay 50% more, and the pond catches 25% more while you are away.',
+      fx: [x('thaw.power', 1.5), p('off.rate', 0.25)],
+      joke: 'Knitted by someone who had only been told about heads.'
+    },
+    {
+      id: 'raincloud',
+      name: 'A very small cloud',
+      does: 'Stretches cost a fifth as much.',
+      fx: [x('cost.stretch', 0.2)],
+      joke: 'It followed you down.'
+    },
+    {
+      id: 'mushroom',
+      name: 'Fly agaric',
+      from: 'Build a streak of 500',
+      does: 'More flies about, and streaks climb faster.',
+      fx: [p('swarm', 8), p('streak.step', 0.005)],
+      joke: 'People used to put them in milk to kill flies. You are cutting out the milk.'
+    },
+    {
+      id: 'snail',
+      name: 'A snail',
+      from: 'Leave the pond alone for ten minutes',
+      does: 'All your toads catch 60% more. Your own catches are worth 60% less.',
+      fx: [x('pond', 1.6), x('hand', 0.4)],
+      joke: 'He is in no hurry. You are his bus.'
+    },
+    {
+      id: 'boot',
+      name: 'Wellington boot',
+      from: 'Find what is on the wall five times',
+      does: 'Lay 20% more spawn. It works just as well on the bank.',
+      fx: [x('spawn', 1.2)],
+      joke: 'Left. The search continues.'
+    },
+    {
+      id: 'toad',
+      name: 'A smaller toad',
+      from: 'Pet 100 toads',
+      does: 'All flies +30%.',
+      fx: [x('all', 1.3)],
+      joke: 'He is wearing a hat too, but you would need to get closer.'
+    },
+    {
+      id: 'pot',
+      name: 'Flowerpot',
+      from: 'Come back after a night away',
+      does: 'All flies +15%. No conditions.',
+      fx: [x('all', 1.15)],
+      joke: 'It is a flowerpot. It suits you.'
+    },
+    {
+      id: 'top',
+      name: 'Top hat',
+      from: 'Catch one of every kind of odd fly',
+      does: 'All flies +40%.',
+      fx: [x('all', 1.4)],
+      joke: 'Now you are a toad of means.'
+    },
+    {
+      id: 'bowl',
+      name: 'Goldfish bowl',
+      from: 'Lick the Moon',
+      does: 'All flies doubled.',
+      fx: [x('all', 2)],
+      joke: 'For the vacuum. The goldfish was very understanding.'
+    },
+    { id: 'fly', name: 'The fly', from: 'Do nothing', does: 'Nothing.', fx: [], joke: 'It is allowed.' }
+  ];
+
+  /* ---------- ponds ---------- */
+  X.PONDS = [
+    {
+      id: 'garden',
+      name: 'The garden pond',
+      rule: 'Home. Nothing odd about it apart from the cow.',
+      fx: [],
+      stars: [
+        { m: 25, does: 'All flies +10%', fx: [x('all', 1.1)] },
+        { m: 1000, hat: 'party', does: 'The party hat' },
+        { m: 4e5, does: 'All flies +40%', fx: [x('all', 1.4)] }
+      ]
+    },
+    {
+      id: 'drain',
+      name: 'The storm drain',
+      rule: 'It is always night. Your own catches are worth half.',
+      fx: [x('always.night', 2), x('hand', 0.5)],
+      say: 'You can see a circle of sky about this big.',
+      stars: [
+        { m: 25, hat: 'cone', does: 'The traffic cone' },
+        { m: 5400, does: 'Nights are worth half as much again', fx: [x('night.power', 1.5)] },
+        { m: 4e5, does: 'All flies +40%', fx: [x('all', 1.4)] }
+      ]
+    },
+    {
+      id: 'golf',
+      name: 'The seventh hole',
+      rule: 'Odd flies come twice as often. Stretches cost four times as much.',
+      fx: [x('special.rate', 2), x('cost.stretch', 4)],
+      say: 'It is a very quiet pond. Then somebody shouts fore.',
+      stars: [
+        { m: 25, hat: 'golf', does: 'The golf ball' },
+        { m: 5400, does: 'Odd flies pay 20% more', fx: [x('special.power', 1.2)] },
+        { m: 4e5, does: 'All flies +40%', fx: [x('all', 1.4)] }
+      ]
+    },
+    {
+      id: 'forest',
+      name: 'The rainforest',
+      rule: 'It never stops raining. Toads cost six times as much.',
+      fx: [x('always.rain', 2), x('cost.toad', 6)],
+      say: 'Everything here is somebody.',
+      stars: [
+        { m: 116, hat: 'toucan', does: 'The toucan' },
+        { m: 10700, does: 'Rain does half as much good again', fx: [x('rain.power', 1.5)] },
+        { m: 3474800, does: 'All flies +50%', fx: [x('all', 1.5)] }
+      ]
+    },
+    {
+      id: 'desert',
+      name: 'The desert',
+      rule: 'It never rains. Your own catches are worth 5×, and your toads catch a third.',
+      fx: [x('never.rain', 2), x('hand', 5), x('pond', 0.33)],
+      say: 'It is less a pond than a rumour of one.',
+      stars: [
+        { m: 116, hat: 'cowboy', does: 'The ten-gallon hat' },
+        { m: 10700, does: 'Your own catches are worth 30% more', fx: [x('hand', 1.3)] },
+        { m: 3474800, does: 'All flies +50%', fx: [x('all', 1.5)] }
+      ]
+    },
+    {
+      id: 'moat',
+      name: 'The castle moat',
+      rule: 'Streaks never run out and build 150 longer. All toads catch half.',
+      fx: [p('streak.time', 9999), p('streak.cap', 150), x('pond', 0.5)],
+      say: 'There is a princess. She is holding you slightly too tightly.',
+      stars: [
+        { m: 330, hat: 'crown', does: 'The crown' },
+        { m: 41400, does: 'Streaks build 30 longer', fx: [p('streak.cap', 30)] },
+        { m: 3474800, does: 'All flies +50%', fx: [x('all', 1.5)] }
+      ]
+    },
+    {
+      id: 'frozen',
+      name: 'The frozen lake',
+      rule: 'Everything freezes. Your toads catch 35% less and keep it in the ice, and it pays double at the thaw. Only wood frogs know how to get more out of it.',
+      fx: [x('all.ice', 2), x('pond', 0.65)],
+      say: 'It is so quiet you can hear somebody not having a heartbeat.',
+      stars: [
+        { m: 330, hat: 'bobble', does: 'The bobble hat' },
+        { m: 41400, does: 'The ice holds twice as long', fx: [x('ice.time', 2)] },
+        { m: 3474800, does: 'All flies +50%', fx: [x('all', 1.5)] }
+      ]
+    },
+    {
+      id: 'tarn',
+      name: 'The mountain',
+      rule: 'You start ten stretches up. The air is thin: all flies are worth a fifth.',
+      fx: [p('start.stretch', 10), x('all', 0.2)],
+      say: 'You can see your old pond from here. It is very small. There is a cow.',
+      stars: [
+        { m: 1000, hat: 'raincloud', does: 'A very small cloud' },
+        { m: 1e5, does: 'Stretches cost 25% less', fx: [x('cost.stretch', 0.75)] },
+        { m: 12742000, does: 'All flies +75%', fx: [x('all', 1.75)] }
+      ]
+    }
+  ];
+
+  /* ---------- the Moon takes measures, once your tongue is longer than it is wide. They all help. ---------- */
+  X.ACTS = [
+    { id: 'cloud', time: 30, does: 'rain', fx: [], say: 'The Moon has gone behind a cloud. The cloud has started to rain.' },
+    { id: 'rock', time: 12, does: 'rock', fx: [], say: 'The Moon has thrown a rock at you. It is our rock now.' },
+    {
+      id: 'off',
+      time: 45,
+      does: 'dark',
+      fx: [x('pond', 1.5)],
+      say: 'The Moon has switched itself off. It thinks you cannot see it. You can hear it thinking.'
+    },
+    {
+      id: 'back',
+      time: 30,
+      does: 'croak',
+      fx: [x('croak.speed', 3)],
+      say: 'The Moon has turned its back. There is a label on this side. It says DO NOT LICK.'
+    },
+    {
+      id: 'lamp',
+      time: 60,
+      does: '',
+      fx: [x('all', 2), p('swarm', 16)],
+      say: 'The Moon is a lamp now. It says it has always been a lamp. Flies love a lamp.'
+    }
+  ];
+  /* ---------- after the first one: which Moon to put back. It always goes a bit further away. ---------- */
+  X.MOONS = [
+    {
+      id: 'harvest',
+      name: 'Harvest Moon',
+      does: 'The pond catches three times as much while you are away.',
+      fx: [p('off.rate', 2)],
+      joke: 'It is always bigger than you remember.'
+    },
+    {
+      id: 'blue',
+      name: 'Blue Moon',
+      does: 'Odd flies come half as often and pay five times as much.',
+      fx: [x('special.rate', 0.5), x('special.power', 5)],
+      joke: 'Once in one of these.'
+    },
+    { id: 'honey', name: 'Honeymoon', does: 'Toads cost a third as much.', fx: [x('cost.toad', 0.33)], joke: 'They sit very close.' },
+    { id: 'paper', name: 'Paper Moon', does: 'Weighs a quarter as much.', fx: [x('moon.light', 0.25)], joke: 'There turn out to be several.' },
+    {
+      id: 'super',
+      name: 'Supermoon',
+      does: 'Your own catches are worth twice as much.',
+      fx: [x('hand', 2)],
+      joke: 'Fourteen per cent bigger, and it will not stop mentioning it.'
+    }
+  ];
+
+  const index = a => Object.fromEntries(a.map(q => [q.id, q]));
+  X.TOAD = index(X.TOADS);
+  X.TOAD.axolotl = X.AXOLOTL;
+  X.UP = index(X.UPGRADES);
+  X.GENE = index(X.GENES);
+  X.SPECIAL = index(X.SPECIALS);
+  X.BUFF = index(X.BUFFS);
+  X.HAT = index(X.HATS);
+  X.BODY = index(X.BODIES);
+  X.POND = index(X.PONDS);
+  X.MARK = index(X.MARKS.concat(X.BEYOND));
+  X.ACT = index(X.ACTS);
+  X.MOON = index(X.MOONS);
+  TE.data = X;
+})(typeof window !== 'undefined' ? window : globalThis);

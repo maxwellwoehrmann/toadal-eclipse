@@ -1,0 +1,1521 @@
+/* Toadal Eclipse: the near bank. Everything that is a page and not the pond.
+   Lists are rebuilt only when what is in them changes; numbers are patched in place eight times a second. */
+(function (root) {
+  'use strict';
+  const TE = (root.TE = root.TE || {}),
+    X = TE.data,
+    { fmt, words, dist, span } = TE,
+    { drawToad, LOOKS } = TE.toads,
+    { drawFly } = TE.flies;
+  const $ = q => document.querySelector(q),
+    clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  let g,
+    S,
+    D,
+    many = 1,
+    tab = 'pond',
+    page = 'toads',
+    picked = 'memory',
+    choice = {},
+    tick = 0,
+    sig = {},
+    talk = [],
+    talkT = 0,
+    talkP = 0;
+
+  /* ---------- small tools ---------- */
+  function el(tag, cls, inner) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (inner !== undefined) n.innerHTML = inner;
+    return n;
+  } // inner is only ever our own text
+  const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  function set(n, t) {
+    if (n && n._t !== t) {
+      n._t = t;
+      n.textContent = t;
+    }
+  }
+  function flag(n, c, on) {
+    if (n && n['_' + c] !== !!on) {
+      n['_' + c] = !!on;
+      n.classList.toggle(c, !!on);
+    }
+  }
+  function prop(n, k, v) {
+    if (n && n['_p' + k] !== v) {
+      n['_p' + k] = v;
+      n.style.setProperty(k, v);
+    }
+  }
+  function paint(cv, w, h, fn) {
+    const d = Math.min(2, root.devicePixelRatio || 1);
+    if (cv.width !== w * d || cv.height !== h * d) {
+      cv.width = w * d;
+      cv.height = h * d;
+      cv.style.width = w + 'px';
+      cv.style.height = h + 'px';
+    }
+    const c = cv.getContext('2d');
+    c.setTransform(d, 0, 0, d, 0, 0);
+    c.clearRect(0, 0, w, h);
+    fn(c, w, h);
+  }
+  // A 40-unit drawing, scaled to fill a square canvas.
+  const icon = (cv, size, fn) =>
+    paint(cv, size, size, c => {
+      c.translate(size / 2, size / 2);
+      c.scale(size / 44, size / 44);
+      try {
+        fn && fn(c, 0.6);
+      } catch (e) {}
+    });
+  const FIT = { goliath: 0.74, bullfrog: 0.82, cane: 0.86, flying: 0.78, surinam: 0.9, axolotl: 0.82, clawed: 0.8, purple: 0.86 };
+  function face(cv, id, w, h, pose = {}) {
+    paint(cv, w, h, c => {
+      const k = h * 0.74 * (FIT[id] || 1),
+        y = id === 'surinam' ? h * 0.62 : id === 'flying' ? h * 0.74 : h * 0.84;
+      TE.backdrop.pad(c, w / 2, h * 0.86, w * 0.46, null, { notch: -0.5 });
+      drawToad(c, id, w / 2, y, k, { look: { x: 0.2, y: -0.2 }, ...pose }, 2);
+    });
+  }
+  const shadow = (cv, w, h) => {
+    const c = cv.getContext('2d');
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = 'rgba(20,60,52,.55)';
+    c.fillRect(0, 0, cv.width, cv.height);
+    c.restore();
+  };
+  const odd = (cv, size, id, t = 0.3) =>
+    paint(cv, size, size, c => drawFly(c, id, size / 2, size * 0.5, size * (id === 'dragon' ? 0.62 : 0.8), t, 0, 0.4));
+  const I = () => TE.icons || {},
+    upIcon = (cv, size, u) => {
+      const f = I().UPS && I().UPS[u.id];
+      if (f) return icon(cv, size, f);
+      paint(cv, size, size, c => {
+        drawToad(
+          c,
+          X.TOAD[u.who] ? u.who : 'you',
+          size / 2,
+          u.who === 'surinam' ? size * 0.64 : size * 0.8,
+          size * 0.66 * (FIT[u.who] || 1),
+          { look: { x: 0, y: -0.3 } },
+          2
+        );
+        for (let i = 0; i < u.tier; i++) {
+          c.beginPath();
+          c.arc(size * 0.5 + (i - (u.tier - 1) / 2) * size * 0.13, size * 0.93, size * 0.05, 0, 7);
+          c.fillStyle = '#d6305d';
+          c.fill();
+        }
+      });
+    };
+  const say = n => words(n).filter(Boolean).join(' ');
+  const mark = (cv, size, id) =>
+    paint(cv, size, size, c => {
+      if (TE.props && TE.props.MARKS[id]) TE.props.drawMark(c, id, size / 2, size / 2, size * 0.92, 0.4);
+    });
+  const ALL = X.TOADS.concat(X.AXOLOTL);
+
+  /* ---------- the voice: one line at a time, never stacked ---------- */
+  function voice(text, o = {}) {
+    const p = o.p === undefined ? 1 : o.p;
+    if ((TE.finale && TE.finale.on && p < 9) || (TE.guests && TE.guests.now && p < 3)) return;
+    if (talk.some(q => q.full === text) || (p < 1 && talk.length) || (p === 0 && !document.querySelector('#voice').classList.contains('off'))) return;
+    if (o.tag) talk = talk.filter(q => q.tag !== o.tag); // only the latest news of the same thing
+    const bits = p < 9 && innerWidth < 640 ? breaths(text) : [text];
+    talk.push({
+      text: bits[0],
+      rest: bits.slice(1),
+      full: text,
+      p,
+      tag: o.tag,
+      keep: o.keep,
+      grand: !!o.grand,
+      at: performance.now(),
+      secs: (bits.length < 2 && o.secs) || clamp(bits[0].length * 0.062, 2.4, 7)
+    });
+    talk.sort((a, b) => b.p - a.p);
+    for (let i = talk.length - 1; talk.length > 6 && i >= 0; i--) if (!talk[i].keep) talk.splice(i, 1);
+    if (p >= 3) talkT = Math.min(talkT, p >= 8 ? 0.05 : Math.max(0.05, talkMin));
+    return true;
+  }
+  // On a phone there is room for about two lines between the buttons, so a long remark is made in two breaths.
+  function breaths(t) {
+    if (t.length <= 62) return [t];
+    const out = [];
+    for (const s of t.replace(/([.?]\)?)\s+/g, '$1\n').split('\n')) {
+      const k = out.length - 1;
+      if (k >= 0 && (out[k] + ' ' + s).length <= 62) out[k] += ' ' + s;
+      else out.push(s);
+    }
+    return out;
+  }
+  let talkMin = 0; // long enough to have been read
+  function speak(dt) {
+    talkT -= dt;
+    talkMin -= dt;
+    const v = $('#voice');
+    if (talkT > 0) return;
+    const now = performance.now();
+    talk = talk.filter(q => q.p >= 4 || q.keep || now - q.at < 18000); // a remark that has missed its moment is not made
+    if (talk.length) {
+      const q = talk.shift();
+      if (q.rest.length)
+        talk.unshift({
+          ...q,
+          text: q.rest[0],
+          rest: q.rest.slice(1),
+          p: Math.min(8.5, q.p + 1),
+          at: now,
+          secs: clamp(q.rest[0].length * 0.062, 2.4, 7)
+        }); // the second breath comes straight after the first
+      v.textContent = q.text;
+      v.classList.toggle('grand', q.grand);
+      v.classList.remove('off');
+      talkT = q.secs;
+      talkP = q.p;
+      talkMin = Math.min(q.secs, 0.8 + q.text.length * 0.042);
+    } else if (talkP < 9) v.classList.add('off');
+  }
+
+  // Change what is in a box without losing the place of somebody using the keyboard.
+  function swap(box, list) {
+    const a = document.activeElement,
+      i = [...box.children].indexOf(a);
+    if (list.length !== box.children.length || list.some((n, k) => n !== box.children[k])) box.replaceChildren(...list);
+    if (i >= 0 && document.activeElement !== a) {
+      const n = a.isConnected ? a : box.children[Math.min(i, box.children.length - 1)];
+      if (n) n.focus({ preventScroll: true });
+    }
+  }
+  function keep(root, fn) {
+    const a = document.activeElement,
+      q = a && root.contains(a) && ['b', 'p', 'h'].map(k => a.dataset[k] && `[data-${k}="${a.dataset[k]}"]`).find(Boolean);
+    fn();
+    if (q && !root.contains(document.activeElement)) {
+      const n = root.querySelector(q);
+      if (n) n.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------- the shop ---------- */
+  const price = (cls = '') => `<span class="price ${cls}"><i></i><b></b></span>`;
+  function buildPond() {
+    const p = el('div', 'panel');
+    p.id = 'p-pond';
+    p.innerHTML = `<div class="two"><div><div id="stretchBox" hidden><button class="stretch buy" data-buy="stretch"><span><b>Stretch</b><small id="stFrom"></small></span><span class="pay">${price()}<small></small></span><span class="lick"><span class="rail"></span><span class="tip"></span><canvas></canvas></span></button><p id="stSay"></p></div>
+      <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="10">10</button><button data-n="0">Most</button></span></h2><div id="toads"></div></div></div>`;
+    return p;
+  }
+  function income() {
+    return D.income + (S.streak.n > 2 ? D.click * 2 : 0);
+  }
+  const wait = c => {
+    const s = (c - S.flies) / Math.max(1e-9, income());
+    return s > 86400 * 30 ? 'a while yet' : 'in ' + span(Math.max(1, s));
+  };
+  function payment(box, cost, ok, extra) {
+    const pill = box.querySelector('.price');
+    set(pill.lastChild, fmt(cost));
+    flag(box, 'can', ok);
+    if (box._ok !== ok) {
+      box._ok = ok;
+      box.setAttribute('aria-disabled', !ok);
+    }
+    prop(pill, '--f', ok ? 1 : Math.round(clamp(S.flies / cost, 0, 1) * 200) / 200);
+    const sm = box.querySelector('.pay small');
+    if (sm) set(sm, ok ? extra || '' : wait(cost));
+  }
+
+  function liveLine(id, d) {
+    if (id === 'axolotl') return S.axo ? `All flies +${Math.round((D.axoBonus - 1) * 100)}%, in every life` : '';
+    if (!d.n) return '';
+    if (id === 'surinam') return D.births >= 1 ? `${fmt(D.births)} more toads a second` : `One more toad every ${span(1 / Math.max(1e-9, D.births))}`;
+    if (id === 'purple' && !d.total) return 'Underground. It comes up at night, or when you go';
+    if (id === 'wood' || D.x('all.ice') > 1) return `${fmt(d.total)} a second into the ice`;
+    const share = D.perSecAll ? d.total / D.perSecAll : 0;
+    return `${fmt(d.total)} a second` + (share > 0.005 ? `, ${Math.round(share * 100)}% of the pond` : '');
+  }
+  // The one rule of each toad, with the number it has now and not the number it started with.
+  const pc = v => +v.toFixed(1) + '%',
+    RULE = {
+      peeper: x => `Every peeper makes all the peepers ${pc(x('chorus.power'))} better. They will not stop telling you.`,
+      redeye: x => `Catches ${+(3 * x('redeye.night')).toFixed(1)}× as much at night.`,
+      bullfrog: x => `Eats anything. ${pc(8 * x('bull.power'))} better for every kind of odd fly in your field guide.`,
+      dart: x => `You are what you eat. ${pc(4 * x('toxic.power'))} better for every odd fly the pond has eaten in this life.`,
+      surinam: x =>
+        `No tongue. Catches nothing. ${x('birth.rate') > 1 ? `${fmt(x('birth.rate'))} common toads a minute climb` : 'Once a minute a common toad climbs'} out of her back.`,
+      wood: x => `Keeps its catch in the ice, then thaws and pays ${+(2 * x('thaw.power')).toFixed(1)}×. Tap the ice to thaw it early.`,
+      spadefoot: x => `Asleep in the mud. Thunder wakes it: ${Math.round((14 * x('spade.rain')) / 0.15)}× as much for as long as the rain lasts.`,
+      glass: x =>
+        `Fades while you leave things alone. After ${span(180 / x('glass.speed'))} without a tap, ${+(1 + 5 * x('glass.power')).toFixed(1)}× as much.`,
+      flying: x => `Glides down from the tip of your tongue. ${pc(25 * x('glide.power'))} better for every landmark you have passed in this life.`,
+      goliath: x => `Moves the rocks. Every one makes all the other toads ${pc(2 * x('goliath.power'))} better.`,
+      clawed: x =>
+        `Has been cloned. Has been to space. Each one counts as ${['no', 'one', 'two', 'three', 'four'][x('clone.power')] || fmt(x('clone.power'))} more of every other toad.`,
+      axolotl: x =>
+        `Not a frog. Never metamorphoses, so it stays with you from life to life. Each one makes all flies ${pc(13 * x('axolotl.power'))} better.`
+    };
+  function howMany(id) {
+    if (id === 'axolotl') return 1;
+    const n = many || Math.max(1, g.toadMax(id));
+    return n;
+  }
+  // The tongue: one card in the shop, and on a phone one button on the water. Kept up to date whichever tab is open.
+  function drawStretch() {
+    const open = !!(S.flags.bent || S.life.metas),
+      box = $('#stretchBox'),
+      onWater = $('#btnStretch');
+    if (box.hidden === open) box.hidden = !open;
+    flag(box, 'at', open && (D.touching || !!S.flags.moonless));
+    if (open) {
+      const b = $('.stretch'),
+        L = g.ladder,
+        nx = L[S.run.marks],
+        moonNext = !nx || nx.m > g.moonM(),
+        goal = moonNext ? g.moonM() : nx.m,
+        prev = S.run.marks ? L[S.run.marks - 1].m : X.STRETCH.start * 0.9,
+        c = g.stretchCost(),
+        at = D.touching;
+      set($('#stFrom'), at ? dist(D.reach) : `${dist(D.reach)}, then ${dist(D.reach * D.ratio)}`);
+      for (const b of [$('.stretch'), onWater])
+        if (at) {
+          flag(b, 'can', false);
+          set(b.querySelector('.price b'), 'long enough');
+          set(b.querySelector('.pay small'), '');
+          prop(b.querySelector('.price'), '--f', 0);
+        } else {
+          const pass = !moonNext && D.reach * D.ratio >= nx.m ? X.MARK_BONUS : 1;
+          payment(b, c, S.flies >= c, 'all flies +' + Math.round(((1 + X.STRETCH.bonus + D.add('stretch.power')) * pass - 1) * 100) + '%');
+        }
+      const k = clamp(Math.log(D.reach / prev) / Math.log(goal / prev), 0, 1);
+      prop(b.querySelector('.tip'), '--w', (4 + k * 94).toFixed(1) + '%');
+      const id = moonNext ? 'moon' : nx.id;
+      if (sig.goal !== id) {
+        sig.goal = id;
+        mark(b.querySelector('canvas'), 34, id);
+      }
+      const over = S.life.eclipses,
+        far = m => `${m.name}, ${dist(m.m)} away.`;
+      let line = moonNext
+        ? S.flags.moonless
+          ? 'The Moon is in your stomach. Press on your stomach when you want to put it back.'
+          : over
+            ? `The Moon, ${dist(goal)} away.`
+            : X.MARK.moon.fly
+        : over
+          ? far(nx) + ' There is nobody on it.'
+          : nx.fly || far(nx);
+      if (at)
+        line = g.isReady()
+          ? 'You can reach it.'
+          : `You are touching the Moon. It weighs ${say(g.moonW())} flies and you weigh ${say(S.run.made)}. If you pull now, you will go up.`;
+      set($('#stSay'), line);
+    }
+  }
+  function drawShop(force) {
+    const busy = !force && performance.now() - touched < 1500; // somebody is buying toads: nothing above their finger moves until they stop
+    // improvements
+    const room = allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6; // the toads underneath have to be on the screen as well
+    const ups = g.upgradesOpen().sort((a, b) => a.cost - b.cost),
+      shown = ups.slice(0, allIdeas ? 99 : room),
+      key = shown.map(u => u.id).join();
+    if (!busy) {
+      $('#ideaBox').hidden = !ups.length;
+      let left = S.flies,
+        n = 0;
+      for (const u of ups)
+        if (!u.rival) {
+          const c = g.upCost(u);
+          if (c > left) break;
+          left -= c;
+          n++;
+        }
+      $('#btnAll').hidden = n < 3;
+      set($('#ideaMore'), ups.length > shown.length ? `and ${ups.length - shown.length} more` : allIdeas && ups.length > 3 ? 'fewer' : '');
+      $('#ideaMore').hidden = !$('#ideaMore').textContent;
+    }
+    if (key !== sig.ups && !busy) {
+      sig.ups = key;
+      const box = $('#ideas'),
+        old = {};
+      for (const n of [...box.children]) old[n.dataset.id] = n;
+      const list = shown.map(u => {
+          let n = old[u.id];
+          if (!n) {
+            n = el(
+              'button',
+              'idea buy',
+              `<canvas></canvas><b>${esc(u.name)}</b><small>${esc(u.does)}</small><em>${esc(u.joke)}</em><span class="pay">${price()}<small></small></span>`
+            );
+            n.dataset.buy = 'up';
+            n.dataset.id = u.id;
+            n.title = u.joke;
+            upIcon(n.firstChild, 42, u);
+          }
+          return n;
+        }),
+        home = box.scrollLeft < 8;
+      swap(box, list);
+      if (home) box.scrollLeft = 0;
+    }
+    for (const n of $('#ideas').children) {
+      const u = X.UP[n.dataset.id],
+        c = g.upCost(u);
+      payment(n, c, S.flies >= c);
+    }
+    // toads, newest first, with the next one as a shape in the mist
+    const vis = ALL.filter(q => g.toadShown(q.id)),
+      next = X.TOADS.find(q => !g.toadShown(q.id) && !(q.id === 'common')),
+      rows = [...vis].sort((a, b) => (a.id === 'axolotl' ? 0.5 : X.TOADS.indexOf(a)) - (b.id === 'axolotl' ? 0.5 : X.TOADS.indexOf(b))).reverse(),
+      tk = rows.map(q => q.id).join() + '|' + (next && vis.length ? next.id : '');
+    if (tk !== sig.toads && !busy) {
+      sig.toads = tk;
+      const box = $('#toads'),
+        old = {};
+      for (const n of [...box.children]) old[n.dataset.id] = n;
+      const list = [];
+      const shy = () => {
+        const n = el('div', 'row shy', `<canvas></canvas><span><b>Somebody</b><small>You will hear them before you see them.</small></span>`);
+        n.dataset.id = '?' + next.id;
+        face(n.firstChild, next.id, 64, 56);
+        shadow(n.firstChild);
+        list.push(n);
+      };
+      for (const q of rows) {
+        let n = old[q.id];
+        if (!n) {
+          n = el(
+            'button',
+            'row buy',
+            `<canvas></canvas><span><b>${esc(q.name)}</b><span class="n"></span><small class="live"></small><small class="rule">${esc(q.rule)}</small><span class="pips"><i></i></span></span><span class="pay">${price()}<small></small></span>`
+          );
+          n.dataset.buy = 'toad';
+          n.dataset.id = q.id;
+          face(n.firstChild, q.id, 64, 56);
+        }
+        list.push(n);
+      }
+      if (next && vis.length) shy();
+      // Somebody new arrives at the top. Whatever your thumb is over must not move.
+      const P = $('#p-pond'),
+        top = P.getBoundingClientRect().top,
+        stay =
+          performance.now() - touched < 4000 && [...box.children].find(n => n.classList.contains('buy') && n.getBoundingClientRect().bottom > top),
+        y0 = stay && stay.getBoundingClientRect().top;
+      swap(box, list);
+      if (stay && stay.isConnected) P.scrollTop += stay.getBoundingClientRect().top - y0;
+      $('#many').hidden = vis.length < 2;
+      $('#many').parentNode.hidden = !vis.length;
+    }
+    for (const n of $('#toads').children) {
+      const id = n.dataset.id;
+      if (id[0] === '?') continue;
+      const d = id === 'axolotl' ? { n: S.axo, own: S.axo, next: S.axo + 1 } : D.toad[id],
+        k = howMany(id),
+        c = g.toadCost(id, k),
+        ok = S.flies >= c;
+      set(n.querySelector('.n'), d.n ? fmt(d.n) : '');
+      set(n.querySelector('.live'), liveLine(id, d));
+      if (RULE[id]) set(n.querySelector('.rule'), RULE[id](D.x));
+      let more = '';
+      if (ok && id !== 'axolotl' && D.income > 0) {
+        const pct = ((d.each * k) / D.income) * 100;
+        more = pct >= 0.1 && d.each ? '+' + (pct >= 10 ? Math.round(pct) : pct.toFixed(1)) + '%' : '';
+      }
+      payment(n, c, ok, k > 1 ? `for ${k}` : more);
+      const pip = n.querySelector('.pips'),
+        prev = Math.max(0, ...X.MILESTONES.filter(m => m <= d.own));
+      pip.hidden = id === 'axolotl' || id === 'surinam' || !d.own;
+      if (!pip.hidden) {
+        prop(pip.firstChild, '--w', Math.round(((d.own - prev) / (d.next - prev)) * 100) + '%');
+        pip.title = `${d.own} of ${d.next}, then double`;
+      }
+    }
+  }
+
+  /* ---------- the Gene Pool ---------- */
+  const poolBox = () => `<div class="pool" id="pool"><canvas></canvas><div id="eggs"></div></div><div id="gene"></div>`;
+  function buildGenes() {
+    const p = el('div', 'panel water');
+    p.id = 'p-genes';
+    p.innerHTML = `<div id="metaBox"></div><h2>The Gene Pool <span class="purse"><canvas></canvas><b id="spawnN"></b></span></h2>${poolBox()}`;
+    return p;
+  }
+  function drawGenes(force) {
+    const m = $('#metaBox'),
+      egg = !!S.flags.egg,
+      mk = [egg, D.canMeta, S.life.metas > 0].join();
+    if (!m) return;
+    if (sig.meta !== mk || force) {
+      sig.meta = mk;
+      m.innerHTML = egg
+        ? ''
+        : `<h2>Metamorphosis</h2><p>Lay your spawn and start again from an egg. You remember more each time.</p><button class="big" id="btnMeta"><span></span></button><p class="soft" id="metaNote"></p>`;
+      if (!egg) $('#btnMeta').onclick = () => TE.main.askMeta();
+    }
+    if (!egg) {
+      const n = D.spawnNow,
+        b = $('#btnMeta');
+      b.disabled = !n;
+      set(b.firstChild, n ? `Lay ${fmt(n)} spawn` : 'Not yet');
+      const need = g.madeFor(n + 1) - S.life.made;
+      set(
+        $('#metaNote'),
+        n
+          ? `That is ${S.laid ? '+' + Math.round((n / S.laid) * 100) + '%' : 'your first'}. All flies +${((X.SPAWN_EACH + D.add('spawn.each')) * 100).toFixed(1)}% for every one you have ever laid. The next is ${wait(need + S.flies)}.`
+          : `You are ${fmt(need)} flies away from feeling the urge${income() > 0 ? ', about ' + span(need / income()) : ''}.`
+      );
+    }
+    set($('#spawnN'), fmt(S.spawn));
+    if (!sig.purse) {
+      sig.purse = 1;
+      icon($('.purse canvas'), 26, I().UI && I().UI.spawn);
+    }
+    const has = id => S.genes[id] || 0,
+      vis = X.GENES.filter(q => has(q.id) || g.geneOpen(q) || (q.from || []).some(f => X.GENE[f] && g.geneOpen(X.GENE[f]) && S.laid > 0)),
+      key = vis.map(q => q.id + has(q.id)).join() + S.spawn + picked + S.laid;
+    if (key === sig.genes && !force) return;
+    sig.genes = key;
+    const pool = $('#pool'),
+      W = pool.clientWidth || 360,
+      cell = Math.min(92, W / 7),
+      y0 = Math.min(...vis.map(q => q.at[1])),
+      y1 = Math.max(...vis.map(q => q.at[1])),
+      H = (y1 - y0 + 1) * cell + 16,
+      px = q => W / 2 + q.at[0] * cell,
+      py = q => (q.at[1] - y0 + 0.5) * cell + 8;
+    pool.style.height = H + 'px';
+    paint(pool.firstChild, W, H, c => {
+      c.lineCap = 'round';
+      for (const q of vis)
+        for (const f of q.from || []) {
+          const o = X.GENE[f];
+          if (!vis.includes(o)) continue;
+          c.beginPath();
+          c.moveTo(px(o), py(o));
+          c.lineTo(px(q), py(q));
+          c.lineWidth = cell * (has(f) && has(q.id) ? 0.34 : 0.2);
+          c.strokeStyle = has(f) ? 'rgba(214,240,226,.26)' : 'rgba(214,240,226,.09)';
+          c.stroke();
+        }
+    });
+    const box = $('#eggs'),
+      old = {};
+    for (const n of [...box.children]) old[n.dataset.id] = n;
+    swap(
+      box,
+      vis.map(q => {
+        let n = old[q.id];
+        const lv = has(q.id),
+          open = g.geneOpen(q),
+          full = lv >= (q.max || 1),
+          can = open && !full && S.spawn >= g.geneCost(q);
+        if (!n) {
+          n = el('button', 'egg', '<canvas></canvas><i></i>');
+          n.dataset.id = q.id;
+          n.onclick = () => {
+            if (!g.geneOpen(q)) {
+              TE.audio.sfx('no');
+              return;
+            }
+            if (picked === q.id && matchMedia('(pointer:fine)').matches) buyGene(q.id);
+            picked = q.id;
+            drawGenes(true);
+          };
+        }
+        const z = Math.round(cell * 0.92);
+        n.style.cssText = `left:${px(q)}px;top:${py(q)}px;width:${z}px;height:${z}px`;
+        n.className = 'egg' + (lv ? ' got' : '') + (can ? ' can' : '') + (open ? '' : ' mist') + (picked === q.id && open ? ' on' : '');
+        n.setAttribute(
+          'aria-label',
+          open
+            ? `${q.name}. ${lv ? ((q.max || 1) > 1 ? `Level ${lv} of ${q.max}. ` : 'Yours. ') : ''}${full ? '' : fmt(g.geneCost(q)) + ' spawn. '}${q.does}`
+            : 'Something not yet clear'
+        );
+        n.setAttribute('aria-pressed', picked === q.id);
+        const st = open ? 1 : 0;
+        if (n._st !== st || n._z !== z) {
+          n._st = st;
+          n._z = z;
+          icon(n.firstChild, Math.round(z * 0.62), open ? I().GENES && I().GENES[q.id] : I().UI && I().UI.lock);
+        }
+        n.lastChild.textContent = lv && (q.max || 1) > 1 ? lv : '';
+        return n;
+      })
+    );
+    if (!X.GENE[picked] || !g.geneOpen(X.GENE[picked])) picked = 'memory';
+    const q = X.GENE[picked],
+      lv = has(q.id),
+      max = q.max || 1,
+      full = lv >= max,
+      c = g.geneCost(q),
+      G = $('#gene'),
+      had = G.contains(document.activeElement);
+    G.innerHTML = `<div><b>${esc(q.name)}</b>${max > 1 ? `<small class="lv">${lv} of ${max}</small>` : ''}<p>${esc(q.does)}</p><em>${esc(q.joke)}</em></div>${full ? '<span class="done">Yours</span>' : `<button class="pay ${S.spawn >= c ? 'can' : ''}">${price('spawn')}</button>`}`;
+    if (!full) {
+      const b = G.querySelector('.pay');
+      b.querySelector('b').textContent = fmt(c);
+      b.querySelector('.price').style.setProperty('--f', clamp(S.spawn / c, 0, 1));
+      b.onclick = () => buyGene(q.id);
+      if (had) b.focus({ preventScroll: true });
+    }
+  }
+  const spare = () => X.GENES.filter(q => g.geneOpen(q) && (S.genes[q.id] || 0) < (q.max || 1) && S.spawn >= g.geneCost(q));
+  function buyGene(id) {
+    if (g.buyGene(id)) {
+      TE.audio.sfx('upgrade');
+      if ((S.genes[id] || 0) >= (X.GENE[id].max || 1)) {
+        const nx = spare().sort((a, b) => (b.love || 0) - (a.love || 0))[0];
+        if (nx) picked = nx.id;
+      }
+      drawGenes(true);
+      if (S.flags.egg) drawEgg(true);
+    } else TE.audio.sfx('no');
+  }
+
+  /* ---------- between lives ---------- */
+  function buildEgg() {
+    const p = el('div', 'panel water');
+    p.id = 'p-egg';
+    p.innerHTML = `<p class="lead" id="eggSay"></p><div id="eggBody"></div><div id="eggPond"></div><div id="eggHats"></div><h2>The Gene Pool <span class="purse"><canvas></canvas><b></b></span></h2><div id="eggPool"></div><p class="soft"><button class="quiet" id="btnRefund">Put all the genes back</button></p><div class="foot"><button class="big" id="btnHatch">Hatch</button></div>`;
+    return p;
+  }
+  function openEgg() {
+    choice = { body: S.body, pond: S.pond };
+    picked = (spare().sort((a, b) => (b.love || 0) - (a.love || 0))[0] || { id: 'memory' }).id;
+    const host = $('#eggPool');
+    host.append($('#pool'), $('#gene'));
+    set(
+      $('#eggSay'),
+      S.life.metas === 1
+        ? `You laid ${fmt(S.laid)} spawn. It is quiet in here. Pick something to remember.`
+        : `Life number ${S.life.metas + 1}. It is quiet in here.`
+    );
+    $('#btnHatch').onclick = () => TE.main.hatch(choice.body, choice.pond);
+    $('#btnRefund').onclick = () => {
+      g.refund();
+      choice = { body: S.body, pond: S.pond };
+      TE.scene.eggKind = S.body;
+      drawEgg(true);
+      drawGenes(true);
+    };
+    $('#tabs').hidden = true;
+    show('egg');
+    $('#eggSay').tabIndex = -1;
+    $('#eggSay').focus({ preventScroll: true });
+    drawEgg(true);
+    drawGenes(true);
+  }
+  function closeEgg() {
+    $('#p-genes').append($('#pool'), $('#gene'));
+    $('#tabs').hidden = false;
+    sig = {};
+    show('pond');
+  }
+  const thumbs = {};
+  function pondView(cv, id, w, h) {
+    paint(cv, w, h, c => {
+      const key = id + w;
+      if (!thumbs[key]) {
+        const t = document.createElement('canvas');
+        t.width = w * 2;
+        t.height = h * 2;
+        const k = t.getContext('2d');
+        k.scale(2, 2);
+        const B = TE.backdrop.create(),
+          s = {
+            pond: id,
+            time: id === 'garden' ? 0.5 : id === 'drain' ? 0.77 : 0.3,
+            horizon: 0.6,
+            moon: { x: 0.8, y: 0.24, r: 0.1 },
+            t: 3,
+            dpr: 2,
+            rain: 0
+          };
+        B.back(k, w, h, s);
+        B.moon(k, w, h, s);
+        B.sky(k, w, h, s);
+        B.glints(k, w, h, s);
+        B.extra(k, w, h, s);
+        TE.backdrop.padFor(id)(k, w * 0.42, h * 0.84, h * 0.2, { notch: -0.5 });
+        drawToad(k, 'you', w * 0.42, h * 0.85, h * 0.32, {}, 2);
+        B.shade(k, w, h, s);
+        B.front(k, w, h, s);
+        thumbs[key] = t;
+      }
+      c.drawImage(thumbs[key], 0, 0, w, h);
+    });
+  }
+  const starRow = (id, big) =>
+    X.POND[id].stars
+      .map((q, i) => `<span class="${(S.stars[id] || 0) > i ? 'on' : ''}">${dist(q.m)}${big ? ': ' + esc(q.does) : ''}</span>`)
+      .join('');
+  const drawEgg = force => keep($('#p-egg'), () => eggPage(force)),
+    drawYou = force => keep($('#p-you'), () => youPage(force));
+  function eggPage(force) {
+    if (!S.flags.egg) return;
+    const key = [S.genes.bodies, S.genes.ponds, S.genes.hat1, D.hatSlots, choice.body, choice.pond, S.worn, S.spawn].join('|');
+    if (key === sig.egg && !force) return;
+    sig.egg = key;
+    set($('#btnHatch'), spare().length ? `Hatch, with ${fmt(S.spawn)} spawn to spare` : 'Hatch');
+    document.querySelectorAll('#p-egg .purse b').forEach(n => (n.textContent = fmt(S.spawn)));
+    icon($('#p-egg .purse canvas'), 26, I().UI && I().UI.spawn);
+    const B = $('#eggBody'),
+      P = $('#eggPond'),
+      H = $('#eggHats'),
+      was = [B, P].map(n => (n.firstChild ? n.querySelector('.picks').scrollLeft : -1));
+    if (S.genes.bodies) {
+      B.innerHTML = `<h2>What will you be?</h2><div class="picks">${X.BODIES.filter(b => b.id === 'you' || S.met[b.id])
+        .map(b => `<button data-b="${b.id}" aria-pressed="${choice.body === b.id}" aria-label="${esc(b.name)}"><canvas></canvas></button>`)
+        .join('')}</div><p class="chosen"><b>${esc(X.BODY[choice.body].name)}.</b> ${esc(X.BODY[choice.body].rule)}</p>`;
+      for (const n of B.querySelectorAll('[data-b]')) {
+        face(n.firstChild, n.dataset.b, 66, 58);
+        n.onclick = () => {
+          choice.body = n.dataset.b;
+          TE.audio.sfx('ribbit', { id: choice.body });
+          TE.scene.eggKind = choice.body;
+          drawEgg(true);
+        };
+      }
+    } else B.innerHTML = '';
+    if (S.genes.ponds) {
+      P.innerHTML = `<h2>Where?</h2><div class="picks wide">${X.PONDS.map(q => `<button data-p="${q.id}" aria-pressed="${choice.pond === q.id}" aria-label="${esc(q.name)}"><canvas></canvas><b>${esc(q.name)}</b><span class="stars">${starRow(q.id)}</span></button>`).join('')}</div><p class="chosen"><b>${esc(X.POND[choice.pond].name)}.</b> ${esc(X.POND[choice.pond].rule)}</p><p class="stars long">${starRow(choice.pond, true)}</p>`;
+      for (const n of P.querySelectorAll('[data-p]')) {
+        pondView(n.firstChild, n.dataset.p, 150, 92);
+        n.onclick = () => {
+          choice.pond = n.dataset.p;
+          S.pond = choice.pond;
+          g.recalc();
+          TE.audio.sfx('plop');
+          drawEgg(true);
+        };
+      }
+    } else P.innerHTML = '';
+    H.innerHTML = '';
+    if (D.hatSlots) {
+      H.append(el('h2', '', 'And on your head?'), hatPicker(true));
+    }
+    [B, P].forEach((n, i) => {
+      const r = n.querySelector('.picks');
+      if (!r) return;
+      if (was[i] >= 0) r.scrollLeft = was[i];
+      const a = r.getBoundingClientRect(),
+        b = r.querySelector('[aria-pressed=true]').getBoundingClientRect();
+      if (b.left < a.left || b.right > a.right) r.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
+    });
+  }
+
+  /* ---------- hats, warts, you ---------- */
+  const HAT_FROM = {};
+  for (const q of X.PONDS)
+    q.stars.forEach(s => {
+      if (s.hat) HAT_FROM[s.hat] = `${q.name}, ${dist(s.m)}`;
+    });
+  function hatPicker(small) {
+    const box = el('div', 'hats');
+    for (const h of X.HATS) {
+      const own = S.hats[h.id],
+        on = S.worn.includes(h.id);
+      if (small && !own) continue;
+      const n = el(
+        'button',
+        'hat' + (on ? ' on' : '') + (own ? '' : ' no'),
+        `<canvas></canvas><b>${own ? esc(h.name) : 'Not yet'}</b><small>${esc(own ? h.does : h.from || HAT_FROM[h.id] || '')}</small>${own && !small ? `<em>${esc(h.joke)}</em>` : ''}`
+      );
+      n.setAttribute('aria-pressed', on);
+      n.dataset.h = h.id;
+      paint(n.firstChild, 64, 54, c => {
+        const f = TE.toads.HATS[h.id];
+        if (!f) return;
+        if (h.id === 'bowl') {
+          c.translate(32, 18.5);
+          c.scale(0.46, 0.46);
+        } else {
+          c.translate(32, 48);
+          c.scale(0.72, 0.72);
+        }
+        f(c, 0.5);
+      });
+      if (!own) shadow(n.firstChild);
+      n.onclick = () => {
+        if (!own) return TE.audio.sfx('no');
+        g.wear(h.id, !on);
+        TE.audio.sfx('plop', { size: 0.7 });
+        sig.you = '';
+        sig.egg = '';
+        S.flags.egg ? drawEgg(true) : drawYou(true);
+      };
+      box.append(n);
+    }
+    return box;
+  }
+  function buildYou() {
+    const p = el('div', 'panel');
+    p.id = 'p-you';
+    p.innerHTML = `<div class="me"><canvas id="me"></canvas><div><input id="myName" maxlength="24" aria-label="Your name" placeholder="A toad" autocomplete="off" spellcheck="false"><p id="myBody"></p><p id="myPond"></p></div></div><div id="hatBox"></div><h2>Warts <small id="wartN"></small></h2><div class="warts" id="warts"></div><p class="chosen" id="wartSay"></p>`;
+    const i = p.querySelector('input');
+    i.oninput = () => {
+      S.name = i.value;
+    };
+    i.onchange = () => TE.main.named(i.value);
+    return p;
+  }
+  function youPage(force) {
+    const key = [D.warts, S.worn, D.hatSlots, Object.keys(S.hats).length, S.body, S.pond, S.life.eclipses].join('|');
+    if (key !== sig.you || force) {
+      sig.you = key;
+      if (document.activeElement !== $('#myName')) $('#myName').value = S.name;
+      $('#myBody').innerHTML = `<b>${esc(S.body === 'you' ? 'A toad.' : X.BODY[S.body].name + '.')}</b> ${esc(X.BODY[S.body].rule)}`;
+      $('#myPond').innerHTML = `<b>${esc(X.POND[S.pond].name)}.</b> ${esc(X.POND[S.pond].rule)}`;
+      const box = $('#hatBox');
+      box.innerHTML = '';
+      if (D.hatSlots || Object.keys(S.hats).length)
+        box.append(
+          el(
+            'h2',
+            '',
+            `Hats <small>${D.hatSlots ? 'you may wear ' + ['none', 'one', 'two', 'three', 'four'][D.hatSlots] : 'you have nowhere to put them yet'}</small>`
+          ),
+          hatPicker()
+        );
+      set($('#wartN'), D.warts ? `${D.warts} of ${X.ACH.length}, all flies +${D.warts}%` : 'none yet. You will be told.');
+      const W = $('#warts');
+      W.replaceChildren(
+        ...X.ACH.map(a => {
+          const on = S.ach[a.id],
+            n = el('button', on ? 'on' : '', '<canvas></canvas>');
+          icon(n.firstChild, 34, I().UI && I().UI.wart ? c => I().UI.wart(c, on) : null);
+          n.setAttribute('aria-label', on ? a.name : a.how);
+          n.onclick = () => {
+            $('#wartSay').innerHTML = on ? `<b>${esc(a.name)}.</b> ${esc(a.how)}. <em>${esc(a.joke)}</em>` : `<b>Not yet.</b> ${esc(a.how)}.`;
+          };
+          return n;
+        })
+      );
+    }
+    const cv = $('#me'),
+      w = Math.min(230, cv.parentNode.clientWidth * 0.42),
+      h = 176 + S.worn.length * 16,
+      t = performance.now() / 1000;
+    paint(cv, Math.round(w), h, c => {
+      TE.backdrop.pad(c, w / 2, h - 26, w * 0.46, null, { notch: -0.5 });
+      const id = S.body;
+      drawToad(
+        c,
+        id,
+        w / 2,
+        h - 24,
+        104 * (FIT[id] || 1) * (id === 'you' ? 1 : 0.95),
+        {
+          look: { x: Math.sin(t * 0.7) * 0.5, y: -0.2 },
+          blink: Math.sin(t * 1.3) > 0.985 ? 1 : 0,
+          squash: Math.sin(t * 1.9) * 0.05,
+          hats: S.worn,
+          warts: D.warts,
+          t
+        },
+        2
+      );
+    });
+  }
+
+  /* ---------- the field guide ---------- */
+  const PAGES = [
+    ['toads', 'Toads'],
+    ['odd', 'Odd flies'],
+    ['up', 'The way up'],
+    ['cards', 'Postcards'],
+    ['callers', 'Callers'],
+    ['sums', 'Numbers']
+  ];
+  function buildGuide() {
+    const p = el('div', 'panel');
+    p.id = 'p-guide';
+    p.innerHTML = `<div class="chips" id="chips">${PAGES.map(q => `<button data-g="${q[0]}">${q[1]}</button>`).join('')}</div><div id="leaf"></div>`;
+    p.querySelector('#chips').onclick = e => {
+      const b = e.target.closest('button');
+      if (b) {
+        page = b.dataset.g;
+        sig.guide = '';
+        drawGuide(true);
+        p.scrollTop = 0;
+      }
+    };
+    return p;
+  }
+  function drawGuide(force) {
+    const key =
+      page +
+      [
+        Object.keys(S.met).length,
+        g.kinds(),
+        Object.keys(S.marks).length,
+        S.cards.length,
+        S.golden,
+        TE.guests ? TE.guests.key() : '',
+        TE.letters ? TE.letters.key() : ''
+      ].join();
+    $('#chips [data-g=callers]').hidden = !(TE.guests && TE.guests.any());
+    if (page !== 'sums' && key === sig.guide && !force) return;
+    sig.guide = key;
+    for (const b of $('#chips').children) b.setAttribute('aria-pressed', b.dataset.g === page);
+    const L = $('#leaf');
+    if (page === 'sums' && L.firstChild && L.firstChild.tagName === 'DL' && !force) {
+      sums(L.firstChild);
+      return;
+    }
+    L.innerHTML = '';
+    if (page === 'toads') {
+      for (const q of ALL) {
+        const met = S.met[q.id],
+          n = el(
+            'article',
+            'leaf' + (met ? '' : ' blank'),
+            `<canvas></canvas><div><h3>${met ? esc(q.name) : 'Not met yet'}</h3>${met ? `<i>${esc(q.latin)}</i><p>${esc(q.fact)}</p><p class="soft">${esc(q.more)}</p>` : ''}</div>`
+          );
+        face(n.firstChild, q.id, 96, 84);
+        if (!met) shadow(n.firstChild);
+        L.append(n);
+      }
+      const n = el(
+        'article',
+        'leaf gold' + (S.golden ? '' : ' blank'),
+        `<canvas></canvas><div><h3>${S.golden ? 'Golden toad' : ''}</h3>${S.golden ? `<i>Incilius periglenes</i><p>In 1987 somebody counted about fifteen hundred of them, in a cloud forest in Costa Rica. On 15 May 1989 there was one, by himself. Nobody has seen one since.</p><p class="soft">There ${S.golden === 1 ? 'is one' : 'are ' + fmt(S.golden)} here.</p>` : '<p class="soft">This page has been left blank.</p>'}</div>`
+      );
+      if (S.golden) face(n.firstChild, 'golden', 96, 84);
+      else paint(n.firstChild, 96, 84, () => {});
+      L.append(n);
+    } else if (page === 'odd') {
+      L.append(el('p', 'soft', 'Nearly all of these are real names. Two words, and it is a true fly. One word, and it is an impostor.'));
+      for (const q of X.SPECIALS) {
+        const k = S.book[q.id],
+          n = el(
+            'article',
+            'leaf small' + (k ? '' : ' blank'),
+            `<canvas></canvas><div><h3>${k ? esc(q.name) + ` <small>${fmt(k)} caught</small>` : 'Not caught yet'}</h3>${k ? `<p>${esc(q.text)}</p><p class="soft">${esc(q.joke)}</p>` : ''}</div>`
+          );
+        odd(n.firstChild, 64, q.id);
+        if (!k) shadow(n.firstChild);
+        L.append(n);
+      }
+    } else if (page === 'up') {
+      const list = X.MARKS.concat(S.life.eclipses ? X.BEYOND : []),
+        past = list.filter(m => S.marks[m.id]);
+      L.append(
+        el(
+          'p',
+          'soft',
+          past.length ? 'What you have licked so far, and what is left there. The plaques are all true.' : 'You have not licked anything yet.'
+        )
+      );
+      for (const m of past.reverse()) {
+        const n = el(
+          'article',
+          'leaf small',
+          `<canvas></canvas><div><h3>${esc(m.name)} <small>${dist(m.m)}</small></h3>${m.does ? `<p>${esc(m.does)}</p>` : ''}${m.plaque ? `<p class="plaque">${esc(m.plaque)}</p>` : ''}</div>`
+        );
+        mark(n.firstChild, 64, m.id);
+        L.append(n);
+      }
+    } else if (page === 'cards') {
+      if (!S.cards.length) L.append(el('p', 'soft', 'Nobody has written to you. You are a toad.'));
+      else if (S.flags.flyEaten && !S.hats.fly) L.append(el('p', 'soft', 'Nobody has written for a while.'));
+      for (const id of S.cards.slice().reverse()) {
+        L.append(postcard(id));
+        const u = TE.letters && TE.letters.under(id);
+        if (u) L.append(u);
+      }
+    } else if (page === 'callers') {
+      TE.guests.page(L);
+    } else {
+      const d = el('dl', 'sums');
+      L.append(d);
+      sums(d);
+    }
+  }
+  function postcard(card) {
+    const id = TE.letters ? TE.letters.place(card) : card,
+      q = TE.text.CARDS.find(c => c.at === id),
+      n = el(
+        'article',
+        'card',
+        `<canvas></canvas><div><p>Dear ${esc(S.name || 'toad')},</p><p>${esc((TE.letters && TE.letters.text(card)) || (q ? q.text : ''))}</p><p>The fly</p></div>`
+      );
+    paint(n.firstChild, 150, 128, c => {
+      const s = c.createLinearGradient(0, 0, 0, 128),
+        sp = ['jump', 'space', 'station', 'moonwide', 'earth', 'geo', 'half', 'moon'].includes(id);
+      s.addColorStop(0, sp ? '#14323f' : '#7cc6cb');
+      s.addColorStop(1, sp ? '#2d6a72' : '#f6e8b8');
+      c.fillStyle = s;
+      c.fillRect(0, 0, 150, 128);
+      if (TE.props && TE.props.MARKS[id]) TE.props.drawMark(c, id, 72, 70, 92, 0.3);
+      if (id === 'nose') {
+        drawToad(c, S.body, 75, 176, 150 * (FIT[S.body] || 1), { look: { x: 0, y: 0.5 }, hats: S.worn }, 2);
+        TE.scene.drawBent(c, 78, 73, 30, 0.2, 0, true);
+      } else TE.scene.drawBent(c, 116, 34, 30, 0.2, 0.1, true);
+    });
+    return n;
+  }
+  function sums(d) {
+    const L = S.life,
+      rows = [
+        ['Flies eaten in this life', fmt(S.run.made)],
+        ['Flies ever eaten', fmt(L.made)],
+        ['Caught by your own tongue', fmt(L.caught)],
+        ['While they were sitting still', fmt(L.settled)],
+        ['Longest tongue', dist(Math.max(L.best, D.reach))],
+        ['Longest streak', fmt(L.bestStreak)],
+        ['Best second', fmt(L.peak)],
+        ['Lives', fmt(L.metas + 1)],
+        ['Quickest life', L.fastest ? span(L.fastest) : 'none finished'],
+        ['This life so far', span(S.run.secs)],
+        ['Spawn ever laid', fmt(S.laid)],
+        ['Odd flies', fmt(L.specials)],
+        ['Off the wall', fmt(L.wall)],
+        ['Big Croaks', fmt(L.croaks)],
+        ['Climbed out of her back', fmt(L.births)],
+        ['Toads petted', fmt(L.pets)],
+        ['Tries at the Moon', fmt(L.moonTaps)],
+        ['Time spent here', span(L.secs)],
+        ['Time spent elsewhere', span(L.away)]
+      ]; // Where the multiplier comes from, for those who like to know.
+    const by = v => '×' + (v < 100 ? +v.toFixed(2) : fmt(v)),
+      why = [
+        ['Stretches', D.stretchBonus],
+        ['Landmarks passed in this life', D.markBonus],
+        ['Spawn', D.spawnBonus],
+        ['Warts', D.wartBonus],
+        ['Axolotls', D.axoBonus],
+        ['Golden toads', D.goldenBonus],
+        ['Moons eaten', D.moonBonus],
+        ['Touching the Moon', D.touching ? 3 : 1],
+        ['Everything else', D.x('all')]
+      ]
+        .filter(r => r[1] > 1.004 || r[1] < 0.996)
+        .map(r => [r[0], by(r[1])]);
+    const now = [
+      [
+        D.night ? 'It is night, so toads catch' : 'It is day, so your own catches are worth',
+        '+' + (D.night ? Math.round(25 * D.x('night.power')) : 25) + '%'
+      ]
+    ];
+    if (D.raining) now.push(['It is raining, so toads catch', '+' + Math.round(50 * D.x('rain.power')) + '%']);
+    const put = l => l.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join(''),
+      h =
+        put(rows) +
+        (why.length ? '<dt class="head">What makes all flies worth more</dt><dd class="head"></dd>' + put(why) : '') +
+        '<dt class="head">Just now</dt><dd class="head"></dd>' +
+        put(now);
+    if (d._h !== h) {
+      d._h = h;
+      d.innerHTML = h;
+    }
+  }
+
+  /* ---------- the climb, up the side of the pond ---------- */
+  function drawClimb() {
+    const C = $('#climb'),
+      on = !!(S.flags.bent || S.life.metas) && !S.flags.egg;
+    flag(C, 'on', on);
+    if (TE.scene.lane !== on) {
+      TE.scene.lane = on;
+      TE.scene.resize();
+    }
+    if (!on) return;
+    const L = g.ladder.filter(m => m.m < g.moonM()),
+      i = S.run.marks,
+      list = [];
+    if (i > 0 && L[i - 1]) list.push([L[i - 1], 0.86]);
+    const slots = C.clientHeight < 190 ? [0.3] : C.clientHeight < 330 ? [0.3, 0.1] : [0.36, 0.22, 0.1];
+    slots.forEach((y, k) => {
+      if (L[i + k]) list.push([L[i + k], y]);
+    });
+    const key = list.map(q => q[0].id).join() + C.clientHeight;
+    if (key !== sig.climb) {
+      sig.climb = key;
+      const old = {};
+      for (const n of [...C.querySelectorAll('.stop')]) old[n.dataset.id] = n;
+      const keep = new Set();
+      if (!C.firstChild) {
+        C.append(el('span', 'rope'), el('span', 'lickup'));
+      }
+      list.forEach(([m, y], k) => {
+        let n = old[m.id];
+        if (!n) {
+          n = el('span', 'stop', '<canvas></canvas><b></b>');
+          n.dataset.id = m.id;
+          n.style.top = '-12%';
+          mark(n.firstChild, 34, m.id);
+          C.append(n);
+          n.offsetTop;
+        }
+        keep.add(m.id);
+        n.style.top = y * 100 + '%';
+        const next = m === L[i];
+        n.className = 'stop' + (next ? ' next' : '');
+        n.lastChild.textContent = next ? `${m.name}, ${dist(m.m)}` : '';
+        mark(n.firstChild, 34, m.id);
+        if (next && m.fly && !S.life.eclipses) {
+          const c = n.firstChild.getContext('2d');
+          TE.scene.drawBent(c, 25, 9, 19, 0.1, 0.2, true);
+        }
+      });
+      for (const id in old)
+        if (!keep.has(id)) {
+          const n = old[id];
+          n.style.top = '112%';
+          setTimeout(() => n.remove(), 700);
+        }
+    }
+    const nx = L[i] ? L[i].m : g.moonM(),
+      pv = i > 0 && L[i - 1] ? L[i - 1].m : X.STRETCH.start * 0.9,
+      k = clamp(Math.log(D.reach / pv) / Math.log(nx / pv), 0, 1),
+      from = i > 0 ? 0.86 : 1,
+      to = L[i] ? slots[0] : 0.06;
+    prop(C.querySelector('.lickup'), '--h', ((1 - (from + (to - from) * k)) * 100).toFixed(1) + '%');
+  }
+
+  /* ---------- over the water ---------- */
+  let buffKey = '';
+  function drawHud() {
+    const w = words(S.flies),
+      N = $('#flies');
+    if (N._t !== w[0]) {
+      N._t = w[0];
+      N.innerHTML = w[0].replace(/\d/g, '<i>$&</i>');
+    }
+    set($('#unit'), (w[1] ? w[1] + ' ' : '') + (S.flies === 1 ? 'fly' : 'flies'));
+    set($('#rate'), D.income >= 0.05 && S.life.caught > 5 && !S.flags.egg ? `${fmt(D.income)} a second` : '');
+    const list = Object.keys(S.buffs)
+      .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
+      .filter(b => b.q);
+    if (D.raining) list.push({ id: 'rain', q: { name: `Rain: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: S.rain.left });
+    if (S.act.left > 0) list.push({ id: 'act', q: { name: 'The Moon', fly: '' }, left: S.act.left });
+    const k = list.map(b => b.id).join();
+    if (k !== buffKey) {
+      buffKey = k;
+      $('#buffs').replaceChildren(
+        ...list.map(b => {
+          const n = el('li', '', `${b.q.fly ? '<canvas></canvas>' : ''}<span>${esc(b.q.name)}</span> <b></b>`);
+          if (b.q.fly) odd(n.firstChild, 28, b.q.fly);
+          return n;
+        })
+      );
+    }
+    list.forEach((b, i) => set($('#buffs').children[i].lastChild, b.left > 0 && b.left < 1e4 ? Math.ceil(b.left) + ' s' : ''));
+    flag($('#btnStretch'), 'on', !!(S.flags.bent || S.life.metas) && !S.flags.egg && !D.touching);
+    const cb = $('#btnCroak'),
+      on = D.canCroak && !S.flags.egg;
+    flag(cb, 'on', on);
+    if (on) {
+      const r = S.croak > 0 ? 1 - S.croak / D.croakCool : 1,
+        q = Math.round(r * 40);
+      if (cb._q !== q || (r === 1 && tick % 4 === 0)) {
+        cb._q = q;
+        paint(cb.firstChild, 72, 72, c => {
+          c.translate(36, 36);
+          c.beginPath();
+          c.arc(0, 0, 34, 0, 7);
+          c.fillStyle = r === 1 ? '#fff6d6' : 'rgba(13,58,53,.8)';
+          c.fill();
+          c.save();
+          c.beginPath();
+          c.arc(0, 0, 31, 0, 7);
+          c.clip();
+          c.fillStyle = r === 1 ? '#8fd3b4' : '#2b6a5d';
+          c.fillRect(-36, -36, 72, 72);
+          if (I().UI && I().UI.croak) I().UI.croak(c, r === 1 ? 0.82 + Math.sin(performance.now() / 260) * 0.18 : r * 0.5, 0);
+          else drawToad(c, S.body, 0, 26, 44, { puff: r === 1 ? 1 : 0 }, 2);
+          c.restore();
+          if (r < 1) {
+            c.beginPath();
+            c.arc(0, 0, 32.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * r);
+            c.lineWidth = 4;
+            c.strokeStyle = '#ff6d8a';
+            c.stroke();
+          }
+        });
+      }
+    }
+  }
+
+  // In ancient Egypt the sign for a hundred thousand was one tadpole.
+  function tadpole() {
+    const n = $('#count'),
+      cv = el('canvas', 'tad');
+    n.prepend(cv);
+    paint(cv, 64, 46, c => {
+      c.translate(24, 23);
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(6, 2);
+      c.quadraticCurveTo(22, -12, 36, 4);
+      c.lineWidth = 9;
+      c.strokeStyle = '#33401a';
+      c.stroke();
+      c.lineWidth = 5;
+      c.strokeStyle = '#93a544';
+      c.stroke();
+      c.beginPath();
+      c.ellipse(0, 1, 18, 14, 0, 0, 7);
+      c.fillStyle = '#93a544';
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = '#33401a';
+      c.stroke();
+      for (const y of [-6, 5]) {
+        c.beginPath();
+        c.arc(-8, y, 3, 0, 7);
+        c.fillStyle = '#33401a';
+        c.fill();
+      }
+    });
+    n.classList.add('tadpole');
+    setTimeout(() => {
+      cv.remove();
+      n.classList.remove('tadpole');
+    }, 6500);
+  }
+
+  /* ---------- tabs ---------- */
+  const TABS = [
+    ['pond', 'Pond', () => true],
+    ['genes', 'Genes', () => S.life.metas > 0 || S.run.made >= X.META_AT * 0.04],
+    ['you', 'You', () => D.warts > 0 || S.life.metas > 0],
+    ['guide', 'Guide', () => g.kinds() > 0 || S.life.metas > 0 || Object.keys(S.marks).length > 0]
+  ];
+  function tabs() {
+    const vis = TABS.filter(t => t[2]()),
+      key = vis.map(t => t[0]).join();
+    if (key !== sig.tabs) {
+      const had = sig.tabs;
+      sig.tabs = key;
+      const T = $('#tabs');
+      T.replaceChildren(
+        ...vis.map(t => {
+          const n = el('button', had && !had.includes(t[0]) ? 'new' : '', t[1]);
+          n.dataset.tab = t[0];
+          n.setAttribute('role', 'tab');
+          n.setAttribute('aria-selected', tab === t[0]);
+          return n;
+        })
+      );
+      T.classList.toggle('one', vis.length < 2);
+    }
+    const b = $('#tabs [data-tab=genes]');
+    if (b) {
+      if (!b.lastElementChild) b.append(el('i'));
+      set(b.lastElementChild, D.canMeta ? '+' + fmt(D.spawnNow) : '');
+    }
+    if (b)
+      flag(
+        b,
+        'new',
+        tab !== 'genes' &&
+          (S.life.metas === 0
+            ? D.canMeta
+            : D.spawnNow >= S.laid * 0.5 || X.GENES.some(q => (S.genes[q.id] || 0) < (q.max || 1) && g.geneOpen(q) && S.spawn >= g.geneCost(q)))
+      );
+  }
+  function show(id) {
+    tab = id;
+    for (const p of $('#panels').children) p.hidden = p.id !== 'p-' + id;
+    for (const b of $('#tabs').children) {
+      b.setAttribute('aria-selected', b.dataset.tab === id);
+      if (b.dataset.tab === id) b.classList.remove('new');
+    }
+    sig.genes = sig.you = sig.guide = '';
+    $('#bank').dataset.tab = id;
+    refresh(true);
+  }
+  const DRAW = {
+    pond: drawShop,
+    genes: drawGenes,
+    you: drawYou,
+    guide: drawGuide,
+    egg: () => {
+      drawEgg();
+      drawGenes();
+    }
+  };
+  function refresh(force) {
+    if (!g || $('#game').dataset.stage !== '2') return;
+    if (!S.flags.egg) {
+      tabs();
+      drawStretch();
+    }
+    DRAW[tab](force);
+  }
+
+  /* ---------- buying: tap for one, hold for more ---------- */
+  // Every improvement you can afford, cheapest first, one after another so that you can hear them. Never a king: you have to choose your own king.
+  let taking = 0,
+    allIdeas = false;
+  function takeAll() {
+    touched = -1e9;
+    const u =
+      !S.flags.egg &&
+      g
+        .upgradesOpen()
+        .filter(q => !q.rival)
+        .sort((a, b) => a.cost - b.cost)[0];
+    if (!u || !g.buyUp(u.id)) {
+      taking = 0;
+      return refresh();
+    }
+    taking = setTimeout(takeAll, 85);
+    refresh();
+  }
+  function purchase(n) {
+    const b = n.dataset.buy,
+      id = n.dataset.id;
+    let ok = false;
+    touched = b === 'toad' ? performance.now() : -1e9;
+    if (b === 'stretch') {
+      ok = g.buyStretch();
+      const t = $('#climb .next b');
+      if (t) {
+        t.style.animation = 'none';
+        t.offsetWidth;
+        t.style.animation = '';
+      }
+    } else if (b === 'up') ok = g.buyUp(id);
+    else if (b === 'toad') {
+      const k = howMany(id);
+      ok = g.buyToad(id, k);
+      if (!ok && many !== 1) {
+        const m = g.toadMax(id);
+        ok = m > 0 && g.buyToad(id, m);
+      }
+    }
+    if (ok) refresh();
+    return ok;
+  }
+  let touched = -1e9;
+  function buying(host) {
+    host.addEventListener(
+      'pointerdown',
+      e => {
+        if (e.target.closest('#toads')) touched = performance.now();
+      },
+      true
+    );
+    let t = 0,
+      held = false,
+      x = 0,
+      y = 0;
+    const stop = () => {
+      clearTimeout(t);
+      t = 0;
+    };
+    host.addEventListener('pointerdown', e => {
+      const n = e.target.closest('.buy');
+      held = false;
+      if (!n || e.button > 0) return;
+      x = e.clientX;
+      y = e.clientY;
+      stop();
+      let gap = 130;
+      const go = () => {
+        held = true;
+        if (!purchase(n)) return stop();
+        gap = Math.max(45, gap * 0.93);
+        t = setTimeout(go, gap);
+      };
+      if (n.dataset.buy !== 'up') t = setTimeout(go, 420);
+    });
+    host.addEventListener('pointermove', e => {
+      if (t && Math.hypot(e.clientX - x, e.clientY - y) > 12) stop();
+    });
+    for (const k of ['pointerup', 'pointercancel', 'pointerleave']) host.addEventListener(k, stop);
+    host.addEventListener('contextmenu', e => {
+      if (e.target.closest('.buy')) e.preventDefault();
+    });
+    host.addEventListener('click', e => {
+      const n = e.target.closest('.buy');
+      if (!n) return;
+      if (held) held = false;
+      else if (!purchase(n)) {
+        TE.audio.sfx('no');
+        n.classList.remove('shake');
+        n.offsetWidth;
+        n.classList.add('shake');
+      }
+      if (e.detail) n.blur();
+    }); // so that the space bar goes back to catching flies
+  }
+
+  /* ---------- dialogs ---------- */
+  function dialog(html, cls = '') {
+    const d = el('dialog', 'sheet ' + cls, html + '<button class="x" aria-label="Close">×</button>');
+    document.body.append(d);
+    d.querySelector('.x').onclick = () => d.close();
+    let out = false;
+    d.onpointerdown = e => {
+      const r = d.getBoundingClientRect();
+      out = e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+    };
+    d.onclick = e => {
+      if (e.target === d && out) d.close();
+    };
+    d.onclose = () => d.remove();
+    d.showModal();
+    return d;
+  }
+  function sheet(text, yes, fn, no = 'Not now') {
+    const d = dialog(`${text}<p class="ask"><button class="quiet" data-no>${no}</button><button class="big" data-yes>${yes}</button></p>`);
+    d.querySelector('[data-no]').onclick = () => d.close();
+    d.querySelector('[data-yes]').onclick = () => {
+      d.close();
+      fn();
+    };
+    return d;
+  }
+
+  function sayAway(r) {
+    const h = r.secs / 3600,
+      who =
+        h > 60
+          ? 'Nobody made a fuss. Somebody made a card.'
+          : h > 20
+            ? 'Gerald has been telling people you were coming.'
+            : h > 6
+              ? 'Gerald stayed up.'
+              : h > 1
+                ? 'Gerald kept your place.'
+                : 'Gerald did not notice.';
+    const n = el(
+      'button',
+      'back',
+      `<b>You were gone ${esc(span(r.secs))}.</b> ${who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
+    );
+    $('#pond').append(n);
+    const off = () => {
+      n.classList.add('off');
+      setTimeout(() => n.remove(), 500);
+    };
+    n.onclick = off;
+    setTimeout(off, 14000);
+  }
+
+  /* ---------- start ---------- */
+  function init(game) {
+    g = game;
+    S = g.state;
+    D = g.derived;
+    $('#panels').append(buildPond(), buildGenes(), buildYou(), buildGuide(), buildEgg());
+    buying($('#panels'));
+    buying($('#pond'));
+    $('#tabs').onclick = e => {
+      const b = e.target.closest('button');
+      if (b) {
+        TE.audio.sfx('tick');
+        show(b.dataset.tab);
+      }
+    };
+    $('#many').onclick = e => {
+      const b = e.target.closest('button');
+      if (b) {
+        many = +b.dataset.n;
+        for (const n of $('#many').children) n.setAttribute('aria-pressed', n === b);
+        refresh();
+      }
+    };
+    $('#many').children[0].setAttribute('aria-pressed', true);
+    $('#ideaMore').onclick = () => {
+      allIdeas = !allIdeas;
+      refresh(true);
+    };
+    $('#btnAll').onclick = () => {
+      if (!taking) takeAll();
+    };
+    show('pond');
+    new ResizeObserver(() => {
+      sig.genes = sig.climb = '';
+    }).observe($('#bank'));
+  }
+  // On a phone, something you can afford is often scrolled out of sight. Say so at the edge.
+  function edges() {
+    const P = $('#p-pond');
+    if (!$('#edgeUp'))
+      for (const [id, s] of [
+        ['edgeUp', -1],
+        ['edgeDown', 1]
+      ]) {
+        const n = el('button', 'edge');
+        n.id = id;
+        n.onclick = () => P.scrollBy({ top: s * P.clientHeight * 0.8, behavior: 'smooth' });
+        $('#panels').append(n);
+      }
+    let a = 0,
+      b = 0;
+    if (!P.hidden && innerWidth < 640) {
+      const r = P.getBoundingClientRect();
+      for (const n of P.querySelectorAll('.buy.can')) {
+        const q = n.querySelector('.price').getBoundingClientRect();
+        if (!q.width || q.left > r.right || q.right < r.left) continue;
+        if (q.bottom < r.top + 10) a++;
+        else if (q.top > r.bottom - 10) b++;
+      }
+    }
+    $('#edgeUp').hidden = !a;
+    $('#edgeDown').hidden = !b;
+    set($('#edgeUp'), a + ' above you can afford');
+    set($('#edgeDown'), b + ' below you can afford');
+  }
+  function update(dt) {
+    if (tick % 4 === 0) edges();
+    speak(dt);
+    tick++;
+    drawHud();
+    drawClimb();
+    refresh();
+  }
+  TE.ui = {
+    tadpole,
+    init,
+    update,
+    voice,
+    show,
+    refresh,
+    openEgg,
+    closeEgg,
+    dialog,
+    sheet,
+    sayAway,
+    postcard,
+    el,
+    esc,
+    paint,
+    face,
+    odd,
+    icon,
+    mark,
+    set,
+    stage: n => {
+      const e = $('#game');
+      if (+e.dataset.stage < n) {
+        e.dataset.stage = n;
+        if (n === 2) {
+          sig = {};
+          refresh(true);
+          setTimeout(() => refresh(true), 750);
+        }
+      }
+    },
+    get tab() {
+      return tab;
+    },
+    hush: () => {
+      talk = [];
+      talkT = 0;
+      talkP = 0;
+      talkMin = 0;
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

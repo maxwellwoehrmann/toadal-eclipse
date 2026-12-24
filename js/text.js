@@ -1,0 +1,430 @@
+/* Toadal Eclipse: the words.
+   The voice is dry, warm and short. It never explains the joke and never raises its voice.
+   Beats are said once each, when their moment comes. Warts are the achievements; each one shows on your toad. */
+(function (root) {
+  'use strict';
+  const TE = (root.TE = root.TE || {}),
+    X = TE.data;
+
+  const BEATS = [
+    { id: 'more', when: S => S.life.caught >= 2, until: S => S.life.caught > 14, say: 'There are more flies.' },
+    { id: 'twitch', when: S => S.life.caught >= 6, until: S => S.life.caught > 40, say: 'Something in your neck has started to twitch.' },
+    { id: 'reflex', when: S => S.up.reflex1, until: S => S.life.caught > 80, say: 'You did not do that. Your tongue did that.' },
+    {
+      id: 'still',
+      when: S => S.flags.bent && S.life.settled >= 1,
+      say: 'It was sitting still. Your other toads cannot see a fly unless it moves. You can.'
+    },
+    {
+      id: 'eleven',
+      when: S => S.run.stretch >= 1,
+      until: S => S.run.stretch > 5,
+      say: 'Your tongue is longer than it was. This is not how tongues work.'
+    },
+    { id: 'ten', when: (S, D) => D.total >= 10, until: (S, D) => D.total > 30, say: 'There are ten of you now. The real word for that is a knot.' },
+    { id: 'croak', when: S => S.up.croak1, say: 'There is a button on the water. You feel you should press it.' },
+    {
+      id: 'tadpole',
+      when: S => S.life.made >= 1e5,
+      until: S => S.life.made >= 1e6,
+      p: 3,
+      say: 'A hundred thousand flies. In ancient Egypt they wrote that number as one tadpole.',
+      art: 'tadpole'
+    },
+    { id: 'cow', when: S => S.up.cow, say: 'A cow has arrived on the far bank. She does not say who sent her.' },
+    { id: 'million', when: S => S.life.made >= 1e6, p: 3, say: 'A million flies. You remember the first one. It was a good one.' },
+    {
+      id: 'strange1',
+      when: S => S.life.metas === 0 && S.run.made >= X.META_AT * 0.04,
+      say: 'You have been feeling strange. You keep remembering having a tail.'
+    },
+    {
+      id: 'strange2',
+      when: S => S.life.metas === 0 && S.run.made >= X.META_AT * 0.35,
+      say: 'Something is about to happen to you. It has happened before.'
+    },
+    { id: 'meta', when: (S, D) => S.life.metas === 0 && D.canMeta, say: 'You could go on. You could also be an egg.' },
+    { id: 'thousand', when: (S, D) => D.flyTier >= 1, say: 'That one counted as a thousand flies. It was a very good fly.' },
+    { id: 'log', when: S => S.up.log, say: 'A log floats into the middle of the pond. It is a very calm coronation.' },
+    { id: 'stork', when: S => S.up.stork, say: 'He is tall, and very well dressed. Everyone is thrilled.' },
+    { id: 'second', when: S => S.life.metas >= 1 && S.run.secs > 22, say: 'The fly has noticed. It has gone back to the daisy, to be fair to you.' },
+    {
+      id: 'axo',
+      when: (S, D, g) => S.life.metas >= 1 && g.toadShown('axolotl') && S.run.secs > 25,
+      say: 'Somebody has turned up who is not a frog. Nobody has said anything.'
+    },
+    { id: 'third', when: S => S.life.metas >= 2 && S.run.secs > 5, say: 'You are getting quite good at hatching.' },
+    { id: 'hats', when: S => S.worn.length >= 3, say: 'Three hats. A heron saw you, and left.' },
+    {
+      id: 'halfway',
+      when: (S, D) => D.reach > 3.4e8 && !S.life.eclipses,
+      say: 'The Moon is pulling harder than the Earth now. Your tongue is falling upwards.'
+    }
+  ];
+
+  const SAY = {
+    start: 'You are a toad. There is a fly.',
+    first: 'You are a toad. There was a fly.',
+    bent: 'This one has a bent wing.',
+    missed: 'It got away.',
+    bored: 'It had a look at you, and left.',
+    daisy: 'It is sitting on a daisy, 30 cm away. Your tongue is 10.',
+    night: 'It gets dark. The flies do not mind. Neither do the tree frogs.',
+    rain: 'Rain. Everybody looks up.',
+    wall: 'There is a fly on the wall. Not in the pond. On the wall.',
+    wallGot: 'You did not know you could do that either.',
+    moon: [
+      'That is the Moon. It is 384,400 kilometres away. You have {reach}.',
+      'Still the Moon.',
+      'It does look like a fly, from here.',
+      'It has not moved. That is probably why you keep forgetting it is there.',
+      'No.',
+      'There is a face in it. The old stories say it is a toad.',
+      'You would need a much longer tongue.',
+      'One day.'
+    ],
+    noTongue: 'You have no tongue. You wave at it.',
+    ready: 'You can reach it.'
+  };
+
+  // What toads say when you touch them. Mostly they do not want to talk about it.
+  const PET = [
+    'what',
+    'ribbit',
+    'no',
+    'hm',
+    'flies?',
+    'again',
+    'ok',
+    'damp',
+    'who',
+    'yes',
+    'that is my head',
+    'I was asleep',
+    'busy',
+    'nice',
+    'is it Tuesday',
+    'you again',
+    'careful',
+    'mm',
+    'I am a rock',
+    'warm hands',
+    'one more',
+    'I know what I did',
+    'say nothing',
+    'lunch',
+    'hello',
+    'not in front of the cow'
+  ];
+  const PETS = {
+    peeper: ['PEEP', 'PEEP', 'PEEP PEEP', 'peep (quietly)', 'WHAT', 'PEEP. SORRY. PEEP'],
+    redeye: ['!', 'boo', 'I am a leaf', 'I was a leaf'],
+    bullfrog: ['jug-o-rum', 'are you food', 'hm. no', 'I could, though'],
+    dart: ['do not', 'wash your hands', 'tap tap tap'],
+    surinam: ['mind the children', 'click', 'please, not the back'],
+    wood: ['...', 'brrr', 'quack', 'is it spring', 'one moment, my heart'],
+    cane: ['more of us are coming', 'got any dog food', 'look at my toe'],
+    spadefoot: ['is it raining', 'five more months', 'zzz'],
+    glass: ['you can see that?', 'I have nothing to hide', 'stop looking at my lunch'],
+    flying: ['wheee', 'I meant to do that', 'which way is up'],
+    purple: ['cluck', 'do not look', 'this is private'],
+    goliath: ['eeeeeeeee', 'have you seen a bigger rock', 'mind the pond'],
+    clawed: ['the other me said you would come', 'I have been to space', 'no tongue. still fine'],
+    axolotl: ['I am a frog', 'definitely a frog', 'glub', 'nobody knows', 'ribbit?'],
+    golden: ['']
+  };
+  // Some days are not like the others. Said once, on the day.
+  const DAYS = {
+    '01-01': 'It is a new year. It is the same pond.',
+    '02-02': 'Somewhere they are asking a groundhog about the weather. You are sitting in it.',
+    '02-14': 'Somebody has left a card on the lily pad. It says ribbit.',
+    '02-29': 'It is the extra day. They call it a leap year. You feel seen.',
+    '03-20': 'It is World Frog Day. That is a real day. Toads may come.',
+    '04-01': 'A butterfly has told you it is a fly. It says that every year.',
+    '06-21': 'It is the longest day, or the shortest. It depends which way up you are.',
+    '07-20': 'On this day in 1969 two people stood on the Moon. Neither of them licked it.',
+    '10-31': 'Children are going round dressed as frogs. None of them has eaten a fly.',
+    '11-05': 'There are fireworks behind the hill. Nobody asked the pond.',
+    '12-21': 'In some places you would be under a log by now. You have too much on.',
+    '12-24': 'Gerald has wrapped something. It is the shape of a fly.',
+    '12-25': 'It is the day for opening things.',
+    '12-31': 'Everybody is counting backwards tonight. You are still counting flies.'
+  };
+  // How long you have had the pond, in days. It is not a birthday. Nobody has made a cake.
+  const AGES = {
+    7: 'You have had this pond for a week. You have hardly moved.',
+    30: 'You have had this pond for a month. The reeds have started leaning towards you.',
+    100: 'You have had this pond for a hundred days. Gerald counted. He got ninety-six.',
+    365: 'You have had this pond for a year. Somebody ought to say something.'
+  };
+  // Everybody has their own name, and the first toad you ever buy is Gerald.
+  const NAMES = {
+    common: ['Gerald', 'Brenda', 'Keith', 'Janet', 'Big Dave'],
+    peeper: ['Little Dave', 'Maureen', 'Colin', 'Pauline', 'Trevor'],
+    redeye: ['Linda', 'Nigel', 'Doreen', 'Barry'],
+    bullfrog: ['Roger', 'Moira', 'Clive'],
+    dart: ['Malcolm', 'Beryl', 'Yvonne', 'Derek'],
+    surinam: ['Glenda', 'Hilary', 'Mavis'],
+    wood: ['Norman', 'Terence', 'Kevin'],
+    cane: ['Lorraine', 'Desmond', 'Gail', 'Howard', 'Wendy'],
+    spadefoot: ['Stuart', 'Noreen', 'Graham'],
+    glass: ['Alan', 'Marjorie', 'Sandra'],
+    goliath: ['Bernard', 'Cheryl'],
+    clawed: ['Eileen', 'Agnes'],
+    axolotl: ['Ray', 'Tina', 'Ian'],
+    purple: ['Leonard']
+  };
+
+  // From the fly. at: which landmark it was sitting on when it wrote.
+  // What a crowd of the same toad says for itself. Always that they catch twice as much, and then why.
+  const PRIDE = [
+    'They all catch twice as much, out of pride.',
+    'Twice as much each. They have a handshake.',
+    'Twice as much each. There is a newsletter.',
+    'They all catch twice as much, and hum.',
+    "Twice as much each. They have started finishing each other's flies.",
+    'They all catch twice as much. Nobody wants to be the one who does not.',
+    'Twice as much each. They have voted, and it was close.',
+    'Twice as much each. They now refer to themselves as we.',
+    'They all catch twice as much. There is a chart.',
+    'Twice as much each. They have agreed on a song.'
+  ];
+  const MUM = [
+    ['sit up straight'],
+    ['have you eaten'],
+    ['it was windy'],
+    ['nice hat', S => S.worn.length],
+    ['I had that hat', S => S.worn.length],
+    ['you were an egg this morning'],
+    ['not so high'],
+    ['mind the giraffe', S => S.marks.giraffe],
+    ['your tongue, honestly'],
+    ['I got further than that', (S, D) => D.reach < S.mum.best],
+    ['go on, then'],
+    ['say hello to the cow', S => S.up.cow],
+    ['I am not cold'],
+    ['you have my warts', (S, D) => D.warts]
+  ];
+  // When there is a good deal of spawn in you. Once in each life, after the first.
+  const BROODY = [
+    'You keep thinking about being an egg. You remember it as roomy.',
+    'You have started sitting in a round way.',
+    'Your mother has asked whether you are eating for a few thousand.',
+    'You feel like an egg. Not eating one.',
+    'Somebody has said you are glowing. It was a firefly.',
+    'It is about time to be small again.'
+  ];
+  const BANK = [
+    'She is on the bank, in case you need anything.',
+    'She has brought a chair.',
+    'She says there is no hurry. She has said it twice.',
+    'She has not mentioned it. She has just mentioned it.',
+    'She thinks you look thin.',
+    'She has kept your egg.'
+  ];
+  // For when nothing in particular is happening.
+  const QUIET = [
+    ['Local fly missing. Other flies not looking.'],
+    ['A leaf has landed on the water. Everybody watched.'],
+    ['Somebody has moved over. Somebody else has moved over.'],
+    ['The cow is thinking about grass. She is standing on some.', S => S.up.cow],
+    ['You can breathe through your skin. You forget, and then you remember.'],
+    ['It is good weather for sitting.'],
+    ['Gerald has been looking at the same reed for an hour. He says it is a good one.', S => S.toads.common],
+    ['A peeper has asked for quiet. It was very loud.', S => S.toads.peeper],
+    ['The house has turned a light off. The flies have taken it personally.', (S, D) => S.pond === 'garden' && D.night],
+    ['There is a ring on the water. Nobody knows who started it.'],
+    ['You think about lunch. You are having lunch.'],
+    ['Somewhere a frog has jumped in. You heard the sound of water.'],
+    ['Nobody has said anything for a while. It is going well.'],
+    ['Susan has redone the top left corner. You say it looks nice.', S => S.flags.susan],
+    ['One of the lily pads is a bit nicer than the others. You are on it.'],
+    ['The Moon has moved slightly. You have not mentioned it.', S => !S.flags.moonless],
+    ['You blink. You were not going to, but you do.'],
+    ['Two of the toads are not speaking. They were not speaking before, either.', (S, D) => D.total >= 2],
+    ['The gnome is still there.', S => S.marks.gnome],
+    ['Your tongue is folded up in your mouth. You try not to think about how.'],
+    ['It smells of rain, or cow.'],
+    ['The reeds are doing the thing where they all lean.'],
+    ['A duck went over. You both pretended not to see.'],
+    ['You have been sitting here for some time now. You think you have the hang of it.'],
+    ['The water is exactly as wet as it was yesterday.'],
+    ['Somebody hummed. It may have been a fly. It was a fly.'],
+    ['Somebody came down to the water. They saw you moving about, and thought better of it.', S => S.life.metas && !Object.keys(S.guests).length]
+  ];
+  const CARDS = [
+    { at: 'gnome', text: 'Nice try. The gnome says hello. He has not said it out loud, but you can tell.' },
+    { at: 'cattail', text: 'You can see the whole pond from up here. You are smaller than you think.' },
+    { at: 'giraffe', text: 'Have met a giraffe. Its tongue is half a metre long. It did not catch me either.' },
+    { at: 'oak', text: 'There is a squirrel. We have nothing in common. Weather fine.' },
+    { at: 'redwood', text: 'This is the tallest tree in the world and where it stands is a secret. I am not telling you either.' },
+    { at: 'eiffel', text: 'Paris. Everybody here is in twos. I have been in a great deal of soup.' },
+    { at: 'cloud', text: 'I am sitting on a cloud. People have the wrong idea about clouds. It is like sitting on a cold bath.' },
+    { at: 'andes', text: 'Met one of yours. She lives next to a glacier. I told her about you. I think she laughed.' },
+    { at: 'plane', text: 'I am on an aeroplane. Yes, I could have flown. Nobody ever brings me a small meal when I fly.' },
+    {
+      at: 'jump',
+      text: 'It is black at the top here and blue at the bottom. My wing aches in the cold. That was you, by the way, a long time ago. I am not cross.'
+    },
+    { at: 'space', text: 'It is so quiet. I had not realised that I was the one making the noise.' },
+    { at: 'station', text: 'There are people up here, floating about. They are all very clever, and not one of them can land on anything.' },
+    { at: 'moonwide', text: 'There is nothing here to sit on. I have been thinking. Nobody else ever came after me. Not this far.' },
+    { at: 'earth', text: 'I found a ball made of mirrors. For a moment I thought there were others.' },
+    { at: 'geo', text: 'I was on the television in four countries. You will have missed it. You do not have a television.' },
+    { at: 'half', text: 'Halfway. I can see your tongue from here. It is a good tongue. I should have said so before.' },
+    {
+      at: 'moon',
+      text: 'There is nowhere to go after this. You can see everybody from here, very small, moving about. I have worked something out about you. You only see things that move. So I am going to sit very still.'
+    }
+  ];
+
+  const has = (S, id, n) => (S.toads[id] || 0) >= n,
+    stars = S => {
+      let n = 0;
+      for (const k in S.stars) n += S.stars[k];
+      return n;
+    },
+    ups = S => {
+      let n = 0;
+      for (const k in S.up) n++;
+      return n;
+    },
+    own = o => {
+      let n = 0;
+      for (const k in o) n++;
+      return n;
+    };
+  X.ACH = [
+    ['c1', 'Peckish', 'Catch 100 flies yourself', S => S.life.caught >= 100, 'The first hundred are the hardest. That is not true. They were easy.'],
+    ['c2', 'Second helpings', 'Catch 1,000 flies yourself', S => S.life.caught >= 1e3, 'Your tongue has its own opinions now.'],
+    [
+      'c3',
+      'A proper appetite',
+      'Catch 10,000 flies yourself',
+      S => S.life.caught >= 1e4,
+      'Somebody, somewhere, is wondering where all the flies went.'
+    ],
+    ['c4', 'This is who you are now', 'Catch 50,000 flies yourself', S => S.life.caught >= 5e4, 'It always was.'],
+    ['s1', 'In the zone', 'Build a streak of 50', S => S.life.bestStreak >= 50, 'You were somewhere else. It was peaceful. There were flies.'],
+    ['s2', 'Do not blink', 'Build a streak of 250', S => S.life.bestStreak >= 250, 'You blinked. Flies cannot blink, so they all saw.'],
+    ['s3', 'Untouchable', 'Build a streak of 1,000', S => S.life.bestStreak >= 1000, 'They have started telling their children about you.'],
+    ['q1', 'It thought it was safe', 'Catch 10 flies that were sitting still', S => S.life.settled >= 10, 'It had read about toads.'],
+    ['q2', 'Nowhere to sit', 'Catch 200 flies that were sitting still', S => S.life.settled >= 200, 'Word has got round. They are standing.'],
+    ['w1', 'Fly on the wall', 'Catch a fly that is not in the pond', S => S.life.wall >= 1, 'It heard everything.'],
+    ['n1', 'One tadpole', 'Eat 100,000 flies', S => S.life.made >= 1e5, 'It does not look like much, written down.'],
+    [
+      'n2',
+      'Your share',
+      'Eat 17 million flies',
+      S => S.life.made >= 1.7e7,
+      'A museum curator once guessed that there are 17 million flies for every person on Earth. Those were yours.'
+    ],
+    ['n3', 'A billion', 'Eat a billion flies', S => S.life.made >= 1e9, 'You still remember the first one.'],
+    ['n4', 'Somebody will notice', 'Eat a trillion flies', S => S.life.made >= 1e12, 'The spiders have sent a letter.'],
+    [
+      'n5',
+      'Every fly on Earth',
+      'Eat 140 quadrillion flies',
+      S => S.life.made >= 1.4e17,
+      'As far as anyone can tell, that is all of them. More keep coming.'
+    ],
+    ['n6', 'Every insect alive', 'Eat 10 quintillion flies', S => S.life.made >= 1e19, 'It would be rude to stop now.'],
+    [
+      'n7',
+      'What two flies could do in a summer',
+      'Eat 191 quintillion flies',
+      S => S.life.made >= 1.9101e20,
+      'That is how many there would be by August, from one pair, if nobody ate any. You are welcome.'
+    ],
+    ['n8', 'More flies than stars', 'Eat a septillion flies', S => S.life.made >= 1e24, 'You looked up, to check.'],
+    ['t1', 'Double figures', 'Have 10 toads', (S, D) => D.total >= 10, 'You cannot remember all the names. You have been saying Gerald, to be safe.'],
+    ['t2', 'An army', 'Have 100 toads', (S, D) => D.total >= 100, 'The real word for a group of frogs. No demands so far.'],
+    [
+      't3',
+      'A plague',
+      'Have 500 toads',
+      (S, D) => D.total >= 500,
+      'In the Bible the frogs are the second plague and the flies are the fourth. Two plagues too early to be any use.'
+    ],
+    ['t4', 'It has got out of hand', 'Have 2,000 toads', (S, D) => D.total >= 2000, 'Nobody can remember it being in hand.'],
+    ['t5', 'Everybody', 'Meet every kind of toad and frog', S => X.TOADS.every(q => S.met[q.id]), 'You have shaken a great many feet.'],
+    ['t6', 'A hundred and two', 'Have 102 cane toads', (S, D) => D.toad.cane && D.toad.cane.n >= 102, 'That was how many it took, last time.'],
+    ['t7', 'A large family', 'Watch 1,000 toads climb out of her back', S => S.life.births >= 1e3, 'Christmas has become complicated.'],
+    ['t8', 'Warm-hearted', 'Thaw the ice 25 times', S => S.life.thaws >= 25, 'The heart always goes first. You find that encouraging.'],
+    ['t9', 'Nobody has said anything', 'Have an axolotl', S => S.axo >= 1, 'It is going to come up eventually.'],
+    ['t10', 'Still not frogs', 'Have 10 axolotls', S => S.axo >= 10, 'There are ten of them now. They have started a club. It is for frogs.'],
+    ['t11', 'Long live the king', 'Lose 10 toads to the stork', S => S.life.eaten >= 10, 'He has your interests at heart. And in his neck.'],
+    ['m1', 'Above the reeds', 'Lick the tallest bulrush', S => S.marks.cattail, 'Dragonflies are pretending not to be impressed.'],
+    ['m2', 'Weather', 'Lick a cloud', S => S.marks.cloud, 'Somebody in the village has cancelled a picnic because of you.'],
+    ['m3', 'The condition of the frog is uncertain', 'Get to space, according to NASA', S => S.marks.space80, 'It usually is.'],
+    ['m4', 'Low Earth toad', 'Lick the space station', S => S.marks.station, 'They have moved the space station slightly.'],
+    [
+      'm5',
+      'Mind where you yawn',
+      'Grow a tongue as long as the Earth is wide',
+      S => S.marks.earth,
+      'You could lick the far side of the world. You would not have to go round.'
+    ],
+    [
+      'm6',
+      'Point of no return',
+      'Get halfway to the Moon',
+      S => S.marks.half,
+      'You could turn back. You have thought about it. That was it, just then.'
+    ],
+    ['l1', 'Again', 'Metamorphose', S => S.life.metas >= 1, 'You knew what the tail was for this time.'],
+    ['l2', 'Five lives', 'Metamorphose 5 times', S => S.life.metas >= 5, 'Cats get nine and never do anything with them.'],
+    ['l3', 'Old soul', 'Metamorphose 15 times', S => S.life.metas >= 15, 'You have been here before. You have been here before.'],
+    ['l4', 'In a hurry', 'Finish a life in under 10 minutes', S => S.life.metas && S.life.fastest <= 600, 'You did not stop to smell anything.'],
+    ['l5', 'Somebody else', 'Live as 5 different animals', S => own(S.bodies) >= 5, 'It turns out they are all just hungry.'],
+    ['h1', 'Something on your head', 'Wear a hat', S => S.worn.length >= 1, 'Taller, mainly.'],
+    ['h2', 'Too much', 'Wear three hats', S => S.worn.length >= 3, 'The top one has its own weather.'],
+    ['h3', 'Hat stand', 'Own 10 hats', S => own(S.hats) >= 10, 'You only have the one head. For now.'],
+    ['p1', 'Well travelled', 'Earn a star in 4 ponds', S => own(S.stars) >= 4, 'They were all slightly wrong. You miss them all.'],
+    ['p2', 'Pond life', 'Earn a star in every pond', S => own(S.stars) >= X.PONDS.length, 'You have opinions about water now.'],
+    ['p3', 'Star of the show', 'Earn 16 pond stars', S => stars(S) >= 16, 'You keep them in a jar.'],
+    ['f1', 'Odd', 'Fill in 5 pages about odd flies', (S, D, g) => g.kinds() >= 5, 'The field guide is getting heavy.'],
+    ['f2', 'Very odd', 'Fill in 10 pages about odd flies', (S, D, g) => g.kinds() >= 10, 'You have started correcting other people.'],
+    [
+      'f3',
+      'Entomologist',
+      'Catch one of every odd fly',
+      (S, D, g) => g.kinds() >= X.SPECIALS.length,
+      'Two words, a true fly. One word, an impostor. You could teach this.'
+    ],
+    ['f4', 'Regicide', 'Catch the Lord of the flies', S => S.book.lord, 'There is a vacancy.'],
+    ['e1', 'Singing in the rain', 'See it rain 10 times', S => S.life.rains >= 10, 'You were not singing. You were shouting one word.'],
+    [
+      'e2',
+      'Brekekekex koax koax',
+      'Do the Big Croak 50 times',
+      S => S.life.croaks >= 50,
+      'They liked it so much in Athens that they put the play on twice.'
+    ],
+    ['e3', 'An old pond', 'Leave it alone for three minutes at night', (S, D) => D.night && S.quiet >= 180, 'A frog jumps in. The sound of water.'],
+    ['e4', 'Kaeru', 'Come back after 8 hours away', S => S.life.longest >= 28800, 'Gerald says he was not worried. Nobody had asked.'],
+    ['e5', 'It is all right to touch the toads', 'Pet 20 of them', S => S.life.pets >= 20, 'They will not give you warts. These are not that kind.'],
+    ['e8', 'Because you can', 'Put a toad on top of another toad', S => S.flags.stack, 'They let you.'],
+    ['e6', 'Not yet', 'Try to lick the Moon 8 times', S => S.life.moonTaps >= 8, 'You will know when.'],
+    ['e7', 'Moo', 'Touch the cow', S => S.flags.moo, 'She said it first.'],
+    ['u1', 'Self-improvement', 'Own 40 upgrades in one life', S => ups(S) >= 40, 'You sit in a pond, in forty different ways.'],
+    [
+      'v1',
+      'Nobody move',
+      'Sit still until somebody has come and gone',
+      S => own(S.guests) >= 1,
+      'They thought that you were a rock. It is the nicest thing anybody has ever thought about you.'
+    ],
+    ['v2', 'A good place to sit', 'Be called on by 8 different people', S => own(S.guests) >= 8, 'It has got round that nothing happens here.'],
+    [
+      'z1',
+      'Eaten by the toad',
+      'Lick the Moon',
+      S => S.life.eclipses >= 1,
+      'The Moon lights the whole world, and is eaten by the toad. Somebody wrote that down two thousand years ago.'
+    ],
+    ['z2', 'It is allowed', 'Do nothing', S => S.hats.fly, 'It is still there.']
+  ].map(([id, name, how, when, joke]) => ({ id, name, how, when, joke }));
+
+  TE.text = { BROODY, BANK, BEATS, SAY, PET, PETS, NAMES, CARDS, MUM, QUIET, PRIDE, DAYS, AGES };
+})(typeof window !== 'undefined' ? window : globalThis);

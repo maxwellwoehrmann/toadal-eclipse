@@ -1,0 +1,1035 @@
+/* Toadal Eclipse: the rules.
+   No drawing and no page here, so the whole game can also run in Node, where a bot plays it to check the pacing.
+   Every upgrade, gene, hat, body, pond and landmark is a row in data.js with a list of effects, fx: [key, op, value].
+   op is 'x' to multiply or '+' to add. x(key) and add(key) give the running totals.
+   state is what gets saved. derived is worked out from it by recalc() and never saved. */
+(function (root) {
+  'use strict';
+  const TE = (root.TE = root.TE || {});
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  function freshRun() {
+    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0 };
+  }
+  function freshState(now) {
+    return {
+      v: 1,
+      born: now,
+      last: now,
+      name: '',
+      flies: 0,
+      based: 0,
+      run: freshRun(),
+      life: {
+        made: 0,
+        caught: 0,
+        settled: 0,
+        secs: 0,
+        metas: 0,
+        best: 0,
+        specials: 0,
+        croaks: 0,
+        births: 0,
+        eclipses: 0,
+        away: 0,
+        longest: 0,
+        bestStreak: 0,
+        pets: 0,
+        thaws: 0,
+        peak: 0,
+        fastest: 0,
+        wall: 0,
+        eaten: 0,
+        rains: 0,
+        nights: 0,
+        moonTaps: 0
+      },
+      toads: {},
+      free: {},
+      axo: 0,
+      up: {},
+      genes: {},
+      spawn: 0,
+      laid: 0,
+      pond: 'garden',
+      body: 'you',
+      bodies: {},
+      stars: {},
+      hats: {},
+      worn: [],
+      book: {},
+      met: {},
+      marks: {},
+      ach: {},
+      cards: [],
+      time: 0.42,
+      rain: { left: 0, next: 900 },
+      buffs: {},
+      specials: [],
+      nextSpecial: 70,
+      web: [],
+      act: { id: '', left: 0, next: 300 },
+      moonType: '',
+      golden: 0,
+      mum: null,
+      uid: 1,
+      streak: { n: 0, left: 0 },
+      croak: 0,
+      quiet: 0,
+      cheer: { id: '', left: 0 },
+      stork: 150,
+      acc: {},
+      ice: 0,
+      iceT: 0,
+      flags: {},
+      auto: {},
+      set: {},
+      told: {}, // jokes and head counts it has already said once
+      wrote: {},
+      post: null, // what you said to the fly, card by card, and what is on its way back
+      guests: {},
+      prints: {},
+      guestIn: 18 // who has called, whose prints there are, and how long until the next one
+    };
+  }
+
+  function createGame(saved, now = Date.now()) {
+    const X = TE.data,
+      S = saved ? merge(freshState(now), saved) : freshState(now),
+      D = {},
+      ears = {};
+    let dirty = true,
+      since = 0,
+      autoT = 0,
+      achT = 0,
+      unseen = false,
+      auto = false;
+    const g = { state: S, derived: D, data: X, on, emit };
+
+    function on(name, fn) {
+      (ears[name] = ears[name] || []).push(fn);
+      return g;
+    }
+    const HUSH = { croak: 1, rain: 1, milestone: 1, stretch: 1, upgrade: 1 }; // things that happen a hundred times a night, and need not all be heard in the morning
+    function emit(name, p, q) {
+      if (unseen && HUSH[name]) return;
+      for (const fn of ears[name] || []) fn(p, q);
+      for (const fn of ears['*'] || []) fn(name, p);
+    }
+    const touch = () => {
+      dirty = true;
+    };
+
+    /* ---------- adding up effects ---------- */
+    let mul = {},
+      sum = {};
+    const x = k => (mul[k] === undefined ? 1 : mul[k]),
+      add = k => sum[k] || 0;
+    function apply(fx, times = 1) {
+      if (fx)
+        for (const [k, op, v] of fx)
+          if (op === 'x') mul[k] = (mul[k] === undefined ? 1 : mul[k]) * (times === 1 ? v : Math.pow(v, times));
+          else sum[k] = (sum[k] || 0) + v * times;
+    }
+    const isNight = () => S.time > 0.56 && S.time < 0.96;
+    const bought = id => (id === 'axolotl' ? S.axo : S.toads[id] || 0);
+    const count = id => bought(id) + (S.free[id] || 0) + (id !== 'clawed' ? D.clones || 0 : 0);
+    const kinds = () => {
+      let n = 0;
+      for (const k in S.book) n++;
+      return n;
+    };
+    function steps(n) {
+      let k = 0;
+      for (const m of X.MILESTONES) if (n >= m) k++;
+      if (n > 300) k += Math.floor((n - 300) / 100);
+      return k;
+    }
+    function nextStep(n) {
+      for (const m of X.MILESTONES) if (n < m) return m;
+      return 300 + (Math.floor((n - 300) / 100) + 1) * 100;
+    }
+
+    const owned = u => !!S.up[u.id] || (!!u.keep && !!S.flags['k_' + u.id]); // a toad does not forget how to do things
+    function recalc() {
+      dirty = false;
+      mul = {};
+      sum = {};
+      for (const u of X.UPGRADES) if (owned(u)) apply(u.fx);
+      for (const q of X.GENES) if (S.genes[q.id]) apply(q.fx, S.genes[q.id]);
+      for (const h of S.worn) if (X.HAT[h] && h !== 'boot') apply(X.HAT[h].fx);
+      if (S.hats.boot) apply(X.HAT.boot.fx); // a boot is no use on your head, so it does not have to be there
+      if (X.BODY[S.body]) apply(X.BODY[S.body].fx);
+      if (X.POND[S.pond]) apply(X.POND[S.pond].fx);
+      for (const q of X.PONDS) for (let i = 0; i < (S.stars[q.id] || 0); i++) if (q.stars[i] && q.stars[i].fx) apply(q.stars[i].fx);
+      for (const m of X.MARKS) if (S.marks[m.id]) apply(m.fx);
+      for (const b in S.buffs) if (X.BUFF[b]) apply(X.BUFF[b].fx);
+      if (S.moonType && X.MOON[S.moonType]) apply(X.MOON[S.moonType].fx);
+      if (S.act.left > 0 && X.ACT[S.act.id]) apply(X.ACT[S.act.id].fx);
+      D.night = isNight() || x('always.night') > 1;
+      D.raining = x('never.rain') === 1 && (S.rain.left > 0 || x('always.rain') > 1);
+      D.thunder = D.raining || S.buffs.awake > 0;
+      if (D.night) apply([['pond', 'x', 1 + 0.25 * x('night.power')]]);
+      else apply([['hand', 'x', 1.25]]);
+      if (D.raining) apply([['pond', 'x', 1 + 0.5 * x('rain.power')]]);
+
+      D.warts = 0;
+      for (const a in S.ach) D.warts++;
+      D.wartBonus = 1 + D.warts * 0.01;
+      D.spawnBonus = 1 + S.laid * (X.SPAWN_EACH + add('spawn.each'));
+      D.axoBonus = Math.pow(1 + X.AXOLOTL.bonus * x('axolotl.power'), S.axo);
+      D.stretches = S.run.stretch + S.run.lift;
+      D.ratio = X.STRETCH.ratio + add('stretch.len');
+      D.reach = X.STRETCH.start * Math.pow(D.ratio, D.stretches);
+      D.stretchBonus = Math.pow(1 + X.STRETCH.bonus + add('stretch.power'), D.stretches);
+      D.markBonus = Math.pow(X.MARK_BONUS, S.run.marks);
+      D.goldenBonus = 1 + S.golden * 0.02;
+      D.moonBonus = Math.pow(1.5, S.life.eclipses);
+      D.touching = D.reach >= moonM() && !S.flags.moonless;
+      const all =
+        x('all') * D.wartBonus * D.spawnBonus * D.axoBonus * D.stretchBonus * D.markBonus * D.goldenBonus * D.moonBonus * (D.touching ? 3 : 1);
+      D.all = all;
+
+      // each species, with the one rule that makes it itself
+      D.clones = Math.floor((S.toads.clawed || 0) * x('clone.power'));
+      D.goliath = 1 + count('goliath') * 0.02 * x('goliath.power');
+      D.toad = {};
+      let per = 0,
+        store = 0,
+        total = 0;
+      const allIce = x('all.ice') > 1;
+      for (const T of X.TOADS) {
+        const id = T.id,
+          own = bought(id),
+          n = own || S.free[id] ? count(id) : 0,
+          one = n || 1;
+        let rule = 1;
+        if (id === 'peeper') rule = 1 + Math.max(0, one - 1) * 0.01 * x('chorus.power');
+        else if (id === 'redeye') rule = D.night ? 3 * x('redeye.night') : 1;
+        else if (id === 'bullfrog') rule = 1 + kinds() * 0.08 * x('bull.power');
+        else if (id === 'dart') rule = 1 + S.run.odd * 0.04 * x('toxic.power');
+        else if (id === 'spadefoot') rule = D.thunder ? 14 * x('spade.rain') : 0.15;
+        else if (id === 'glass') rule = 1 + 5 * x('glass.power') * clamp(S.quiet / (180 / x('glass.speed')), 0, 1);
+        else if (id === 'flying') rule = 1 + S.run.marks * 0.25 * x('glide.power');
+        else if (id === 'purple') rule = unseen || (add('purple.shy') && S.quiet > 10) ? 10 : D.night ? 3 : 0;
+        if (S.cheer.left > 0 && S.cheer.id === id) rule *= add('cheer') || 1;
+        const each = T.rate * x('toad.' + id) * Math.pow(2, steps(own)) * rule * x('pond') * (id === 'goliath' ? 1 : D.goliath) * all,
+          tot = each * n;
+        D.toad[id] = { n, own, free: n - own, each, total: tot, next: nextStep(own), rule };
+        total += n;
+        if (id === 'wood') store += tot * 2 * x('thaw.power');
+        else if (allIce) store += tot * 2;
+        else per += tot;
+      }
+      D.total = total + S.axo;
+      D.births = ((count('surinam') * (bought('surinam') ? 1 : 0)) / 60) * x('birth.rate');
+      D.iceRate = store;
+      D.iceMax = (allIce ? 25 : 60) * x('ice.time');
+      D.perSec = per;
+      D.perSecAll = per + store;
+      const ownCane = S.toads.cane || 0;
+      D.caneCap = ownCane * 5 * x('cane.cap');
+      D.caneRate = ownCane
+        ? (0.03 / 60) * x('cane.rate') * (ownCane + (S.free.cane || 0)) * Math.max(0, 1 - (S.free.cane || 0) / (D.caneCap || 1))
+        : 0;
+
+      const own = (1 + add('click')) * x('click') * all,
+        cut = D.perSecAll * add('share');
+      D.click = (own + cut) * x('hand');
+      D.clickOn = (own + cut * Math.min(1, 0.2 * x('bounce.share'))) * x('hand');
+      D.reflex = add('reflex');
+      D.reflexRate = x('no.tongue') === 1 ? D.reflex * D.click : 0;
+      D.income = D.perSecAll + D.reflexRate;
+      D.settled = X.SETTLED + add('settled');
+      D.radius = 34 + add('radius');
+      D.bounce = Math.floor(add('bounce'));
+      D.sweep = add('sweep') > 0;
+      D.sweepEvery = 0.24 / x('sweep.speed');
+      D.streakCap = 20 + add('streak.cap');
+      D.streakStep = 0.01 + add('streak.step');
+      D.streakTime = 1.8 + add('streak.time');
+      D.crit = add('crit');
+      D.swarm = S.life.caught < 1 ? 1 : S.life.caught < 6 ? 4 : Math.min(44, 10 + add('swarm'));
+      D.canCroak = add('croak') > 0;
+      D.croakCool = 75 / x('croak.speed');
+      D.croakSecs = 12 * x('croak.power');
+      D.offRate = 1 + add('off.rate');
+      D.offHours = 12 + add('off.hours');
+      D.hatSlots = add('hat.slots');
+      D.specialEvery = 95 / x('special.rate');
+      D.specialStay = 13 * x('special.stay');
+      D.webSlots = 3 + add('web');
+      D.flyTier = clamp(Math.floor(Math.log10(Math.max(1, D.click)) / 3), 0, 8);
+      D.toadMul = x('cost.toad') * x('cost');
+      D.stretchMul = x('cost.stretch') * x('cost');
+      D.upMul = x('cost');
+      D.spawnNow = spawnFor(S.life.made);
+      D.canMeta = D.spawnNow >= 1;
+      D.x = x;
+      D.add = add;
+      if (D.income > S.life.peak) S.life.peak = D.income;
+      return D;
+    }
+
+    /* ---------- prices ---------- */
+    const row = id => X.TOAD[id],
+      base = id =>
+        id === 'axolotl'
+          ? X.AXOLOTL.cost * D.upMul * Math.pow(X.AXOLOTL.grow, S.axo)
+          : row(id).cost * D.toadMul * x('cost.' + id) * Math.pow(row(id).grow, bought(id));
+    function toadCost(id, n = 1) {
+      const q = row(id),
+        a = base(id);
+      return Math.ceil(n === 1 ? a : (a * (Math.pow(q.grow, n) - 1)) / (q.grow - 1));
+    }
+    function toadMax(id) {
+      const q = row(id);
+      return Math.max(0, Math.floor(Math.log((S.flies * (q.grow - 1)) / base(id) + 1) / Math.log(q.grow) + 1e-9));
+    }
+    function stretchCost(n = 1) {
+      let t = 0;
+      for (let i = 0; i < n; i++) {
+        const k = S.run.stretch + i;
+        t += X.STRETCH.cost * D.stretchMul * Math.pow(X.STRETCH.grow, k);
+      }
+      return Math.ceil(t);
+    }
+    const upCost = u => Math.ceil(u.cost * D.upMul),
+      geneCost = q => Math.ceil(q.cost * Math.pow(q.grow || 1, S.genes[q.id] || 0));
+    const pay = c => {
+      if (!(S.flies >= c)) return false;
+      S.flies -= c;
+      return true;
+    };
+    function gain(n) {
+      S.flies += n;
+      S.run.made += n;
+      S.life.made += n;
+    }
+
+    function buyToad(id, n = 1) {
+      if (!row(id) || n < 1 || !toadShown(id)) return false;
+      const before = bought(id);
+      if (!pay(toadCost(id, n))) return false;
+      if (id === 'axolotl') S.axo += n;
+      else S.toads[id] = before + n;
+      const first = !S.met[id];
+      S.met[id] = 1;
+      recalc();
+      emit('toad', { id, n, first, before, auto });
+      if (id !== 'axolotl' && steps(before + n) > steps(before)) emit('milestone', { id, n: before + n, auto });
+      return true;
+    }
+    function buyStretch(n = 1) {
+      let ok = 0;
+      for (let i = 0; i < n; i++) {
+        if (D.reach >= topMark() || !pay(stretchCost())) break;
+        S.run.stretch++;
+        ok++;
+        recalc();
+      }
+      if (ok) {
+        emit('stretch', { n: ok, auto });
+        checkMarks();
+      }
+      return ok > 0;
+    }
+    const upOpen = u => !owned(u) && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(u.rival && S.up[u.rival]) && met(u.need);
+    function buyUp(id) {
+      const u = X.UP[id];
+      if (!u || !upOpen(u) || !pay(upCost(u))) return false;
+      S.up[id] = 1;
+      if (u.keep) S.flags['k_' + id] = 1;
+      recalc();
+      emit('upgrade', u, auto);
+      return true;
+    }
+    const geneOpen = q => !q.from || !q.from.length || q.from.some(f => S.genes[f]);
+    function buyGene(id) {
+      const q = X.GENE[id];
+      if (!q || (S.genes[id] || 0) >= (q.max || 1) || !geneOpen(q)) return false;
+      const c = geneCost(q);
+      if (S.spawn < c) return false;
+      S.spawn -= c;
+      S.genes[id] = (S.genes[id] || 0) + 1;
+      if (q.hat) {
+        giveHat(q.hat);
+        S.worn = [q.hat];
+      }
+      recalc();
+      emit('gene', q);
+      return true;
+    }
+    // Genes can always be taken back in full between lives.
+    function refund() {
+      S.genes = {};
+      S.spawn = S.laid;
+      S.worn = [];
+      S.body = 'you';
+      S.pond = 'garden';
+      recalc();
+      emit('refund');
+    }
+
+    // Is a condition met? need: [kind, ...]; a list of lists means all of them.
+    function met(n) {
+      if (!n) return true;
+      if (Array.isArray(n[0])) return n.every(met);
+      const [k, a, b] = n;
+      switch (k) {
+        case 'toad':
+          return bought(a) >= b;
+        case 'total':
+          return D.total >= a;
+        case 'made':
+          return S.run.made >= a;
+        case 'caught':
+          return S.run.caught >= a;
+        case 'settled':
+          return S.run.settled >= a;
+        case 'metas':
+          return S.life.metas >= a;
+        case 'up':
+          return !!X.UP[a] && owned(X.UP[a]);
+        case 'gene':
+          return !!S.genes[a];
+        case 'kinds':
+          return kinds() >= a;
+        case 'croaks':
+          return S.run.croaks >= a;
+        case 'eclipse':
+          return S.life.eclipses >= a;
+      }
+      return false;
+    }
+    function toadShown(id) {
+      const q = row(id);
+      if (q.need && !met(q.need)) return false;
+      if (bought(id) > 0) return true;
+      return id === 'common' ? S.run.caught >= 3 || S.life.metas > 0 : S.run.made >= q.cost * D.toadMul * 0.4;
+    }
+    const upgradesOpen = () => X.UPGRADES.filter(upOpen);
+
+    /* ---------- catching by hand ---------- */
+    const canLick = () => x('no.tongue') === 1,
+      streakMult = () => 1 + Math.min(S.streak.n, D.streakCap) * D.streakStep;
+    function catchFly(type, uid, still, bounced) {
+      if (!canLick()) return null;
+      S.quiet = 0;
+      if (type !== 'fly' && uid !== undefined) return catchSpecial(uid, true);
+      const st = S.streak;
+      st.n++;
+      st.left = D.streakTime;
+      if (st.n > S.run.bestStreak) S.run.bestStreak = st.n;
+      if (st.n > S.life.bestStreak) S.life.bestStreak = st.n;
+      const crit = Math.random() < D.crit,
+        n = Math.max(1, Math.floor((bounced ? D.clickOn : D.click) * streakMult() * (crit ? 5 : 1) * (still ? D.settled : 1)));
+      gain(n);
+      S.run.hand += n;
+      S.run.caught++;
+      S.life.caught++;
+      if (still) {
+        S.run.settled++;
+        S.life.settled++;
+      }
+      if (S.life.caught <= 6) touch();
+      const r = { n, streak: st.n, crit, still: !!still };
+      emit('catch', r);
+      return r;
+    }
+    function cheer(id) {
+      const k = add('cheer');
+      if (!k || !D.toad[id] || !D.toad[id].n) return false;
+      S.quiet = 0;
+      S.cheer = { id, left: 10 };
+      touch();
+      emit('cheer', id);
+      return true;
+    }
+
+    /* ---------- odd flies ---------- */
+    function spawnSpecial(type) {
+      if (!type) {
+        const pool = X.SPECIALS.filter(q => met(q.need)),
+          w = pool.map(q => q.weight * (S.book[q.id] ? 1 : 2.2));
+        let r = Math.random() * w.reduce((a, b) => a + b, 0);
+        for (let i = 0; i < pool.length; i++) {
+          type = pool[i].id;
+          if ((r -= w[i]) <= 0) break;
+        }
+      }
+      const q = X.SPECIAL[type];
+      if (!q) return null;
+      const stay = (q.stay || 1) * D.specialStay,
+        s = { uid: S.uid++, type, left: stay, stay, hp: q.hp || 1, ate: 0 };
+      S.specials.push(s);
+      emit('special', s);
+      return s;
+    }
+    const seconds = s => Math.max(D.income, D.click * 1.2) * s;
+    function buff(id, secs, plain) {
+      S.buffs[id] = Math.max(S.buffs[id] || 0, secs * (plain ? 1 : x('buff.time')));
+      touch();
+      emit('buff', id);
+    }
+    function catchSpecial(uid, byHand) {
+      const i = S.specials.findIndex(s => s.uid === uid);
+      if (i < 0) return null;
+      const s = S.specials[i],
+        q = X.SPECIAL[s.type];
+      if (byHand) {
+        S.streak.n++;
+        S.streak.left = D.streakTime;
+        if (--s.hp > 0) {
+          s.left = Math.max(s.left, 4);
+          emit('hit', s);
+          return null;
+        }
+      }
+      S.specials.splice(i, 1);
+      const isNew = !S.book[s.type];
+      S.book[s.type] = (S.book[s.type] || 0) + 1;
+      S.run.odd++;
+      S.life.specials++;
+      let n = 0;
+      const k = x('special.power') * (byHand ? 1 : 0.5);
+      let luck = true;
+      if (q.does === 'maybe') luck = Math.random() < 0.5;
+      if (q.secs && luck) n += seconds(q.secs) * k;
+      if (q.catches) n += D.click * streakMult() * q.catches * k;
+      if (q.buff) buff(q.buff, q.time * (byHand ? 1 : 0.5));
+      if (s.ate) n += s.ate * 3 * k;
+      if (q.does === 'toad') {
+        const best = X.TOADS.filter(t => bought(t.id) > 0 && (t.id !== 'purple' || D.toad.purple.total > 0)).pop();
+        if (best) {
+          S.free[best.id] = (S.free[best.id] || 0) + 1;
+          emit('toad', { id: best.id, n: 1, gift: true, before: bought(best.id) });
+        }
+      }
+      if (q.does === 'lift' && D.reach < topMark()) {
+        S.run.lift++;
+        recalc();
+        checkMarks();
+      }
+      if (q.does === 'warp') S.time = (S.time + 0.12) % 1;
+      n = luck ? Math.max(1, Math.floor(n)) : 0;
+      if (n) gain(n);
+      if (byHand) S.run.hand += n;
+      touch();
+      if (kinds() === X.SPECIALS.length) giveHat('top');
+      const r = { type: s.type, n, isNew, byHand, luck, streak: S.streak.n };
+      emit('odd', r);
+      return r;
+    }
+    // Susan keeps any odd fly you miss, wrapped, until you want it.
+    function wrap(s) {
+      if (S.web.length >= D.webSlots) return false;
+      const first = !S.flags.susan;
+      S.flags.susan = 1;
+      S.web.push({ type: s.type, ate: s.ate || 0 });
+      emit('wrapped', { type: s.type, first });
+      return true;
+    }
+    function unwrap(i) {
+      const w = S.web[i];
+      if (!w) return null;
+      S.web.splice(i, 1);
+      const s = { uid: S.uid++, type: w.type, left: 1, stay: 1, hp: 1, ate: w.ate };
+      S.specials.push(s);
+      S.quiet = 0;
+      return catchSpecial(s.uid, true);
+    }
+    // A fly has landed on the wrong side of the glass.
+    function wall() {
+      const n = Math.max(20, Math.floor(seconds(45)));
+      gain(n);
+      S.life.wall++;
+      S.quiet = 0;
+      if (S.life.wall >= 5) giveHat('boot');
+      emit('wall', n);
+      return n;
+    }
+
+    /* ---------- the croak, the thaw, the rain ---------- */
+    function croak() {
+      if (!D.canCroak || S.croak > 0) return false;
+      const n = Math.max(1, Math.floor(seconds(D.croakSecs) + D.click * D.swarm));
+      gain(n);
+      S.croak = D.croakCool;
+      S.run.croaks++;
+      S.life.croaks++;
+      if (add('croak.thaw')) thaw();
+      if (add('croak.wake')) buff('awake', add('croak.wake'), true);
+      emit('croak', { n });
+      return true;
+    }
+    function thaw(quietly) {
+      const n = Math.floor(S.ice);
+      S.iceT = 0;
+      if (n < 1) return 0;
+      S.ice = 0;
+      gain(n);
+      S.life.thaws++;
+      if (!quietly) emit('thaw', { n });
+      return n;
+    }
+    function rain(secs) {
+      S.rain.left = secs || 40 * x('rain.len');
+      S.life.rains++;
+      const first = !S.flags.rain;
+      S.flags.rain = 1;
+      touch();
+      emit('rain', { first });
+    }
+
+    /* ---------- height ---------- */
+    const moonM = () => X.MARK.moon.m * Math.pow(2, S.life.eclipses) * x('moon.near'),
+      moonW = () => X.MOON_FLIES * Math.pow(60, S.life.eclipses) * x('moon.light'),
+      topMark = moonM; // you cannot stretch past the Moon until you have dealt with it
+    const LADDER = X.MARKS.filter(m => m.id !== 'moon').concat(X.BEYOND);
+    function checkMarks() {
+      while (S.run.marks < LADDER.length) {
+        const m = LADDER[S.run.marks];
+        if (D.reach < m.m) break;
+        S.run.marks++;
+        const first = !S.marks[m.id];
+        S.marks[m.id] = 1;
+        recalc();
+        emit('mark', { mark: m, first });
+      }
+      if (S.mum && !S.flags.passed && D.reach > S.mum.best && D.reach > 0.2) {
+        S.flags.passed = 1;
+        emit('passed', S.mum.best);
+      }
+      if (D.reach > S.life.best) S.life.best = D.reach;
+      const P = X.POND[S.pond];
+      for (let i = S.stars[P.id] || 0; i < P.stars.length; i++) {
+        if (D.reach < P.stars[i].m) break;
+        S.stars[P.id] = i + 1;
+        if (P.stars[i].hat) giveHat(P.stars[i].hat);
+        recalc();
+        emit('star', { pond: P, i });
+      }
+      if (!S.flags.moonless && D.reach >= moonM() && S.flags.touch !== S.life.eclipses + 1) {
+        S.flags.touch = S.life.eclipses + 1;
+        recalc();
+        emit('touch');
+      }
+      if (!S.flags.moonless && D.reach >= moonM() && S.run.made >= moonW() && S.flags.ready !== S.life.eclipses + 1) {
+        S.flags.ready = S.life.eclipses + 1;
+        emit('ready');
+      }
+    }
+    const isReady = () => D.reach >= moonM() && S.run.made >= moonW(); // long enough, and heavier than the Moon, or pulling would only lift you up
+    function eatMoon() {
+      if (!isReady()) return false;
+      S.life.eclipses++;
+      let a = 1,
+        b = 2;
+      for (let i = 1; i < S.life.eclipses; i++) [a, b] = [b, a + b];
+      S.golden += a;
+      S.moonType = '';
+      S.flags.moonless = 1;
+      S.marks.moon = 1;
+      giveHat('bowl');
+      recalc();
+      emit('eclipse', { golden: a });
+      return a;
+    }
+    function putBack(type) {
+      S.flags.moonless = 0;
+      S.moonType = X.MOON[type] ? type : '';
+      recalc();
+      checkMarks();
+      emit('moonBack', type);
+    }
+    function giveHat(id) {
+      if (S.hats[id]) return false;
+      S.hats[id] = 1;
+      emit('hat', X.HAT[id]);
+      return true;
+    }
+    function wear(id, onHead) {
+      S.worn = S.worn.filter(h => h !== id);
+      if (onHead && S.hats[id]) {
+        S.worn.push(id);
+        while (S.worn.length > D.hatSlots) S.worn.shift();
+      }
+      recalc();
+      emit('wear');
+    }
+
+    /* ---------- metamorphosis ---------- */
+    // Spawn is paid on every fly you have ever eaten, less what has been paid already, so only going further than before is worth anything.
+    const worth = made => (made < X.META_AT ? 0 : X.SPAWN.k * Math.pow(made / X.META_AT, X.SPAWN.pow));
+    const spawnFor = made => Math.max(0, Math.floor((worth(made) - S.based) * x('spawn')));
+    const madeFor = spawn => X.META_AT * Math.pow((spawn / x('spawn') + S.based) / X.SPAWN.k, 1 / X.SPAWN.pow); // flies ever eaten to get that much
+    function metamorphose() {
+      recalc();
+      if (!D.canMeta) return false;
+      const got = D.spawnNow,
+        secs = S.run.secs;
+      S.based = worth(S.life.made);
+      S.spawn += got;
+      S.laid += got;
+      S.life.metas++;
+      S.bodies[S.body] = 1;
+      S.mum = { body: S.body, hats: S.worn.slice(), best: D.reach };
+      S.flags.passed = 0;
+      if (!S.life.fastest || secs < S.life.fastest) S.life.fastest = secs;
+      S.run = freshRun();
+      S.flies = 0;
+      S.toads = {};
+      S.free = {};
+      S.up = {};
+      S.buffs = {};
+      S.specials = [];
+      S.acc = {};
+      S.ice = 0;
+      S.iceT = 0;
+      S.croak = 0;
+      S.streak = { n: 0, left: 0 };
+      S.cheer = { id: '', left: 0 };
+      S.act = { id: '', left: 0, next: 300 };
+      S.stork = 150;
+      S.nextSpecial = 40;
+      S.time = 0.33;
+      S.rain = { left: 0, next: 200 };
+      recalc();
+      emit('meta', { got, secs });
+      return got;
+    }
+    // Hatch: choose what to be and where, then start with whatever the Gene Pool gives you.
+    function hatch(body, pond) {
+      if (body && X.BODY[body]) S.body = body;
+      if (pond && X.POND[pond]) S.pond = pond;
+      recalc();
+      S.worn = S.worn.slice(-D.hatSlots || S.worn.length);
+      S.toads.common = 1 + Math.floor(add('start.common'));
+      S.met.common = 1;
+      const f = add('start.flies') * x('start.flies');
+      if (f) S.flies += f;
+      S.run.lift += Math.floor(add('start.stretch'));
+      recalc();
+      checkMarks();
+      emit('hatch');
+    }
+
+    /* ---------- time ---------- */
+    function tick(dt, off = 1) {
+      S.run.secs += dt;
+      S.life.secs += dt;
+      S.quiet += dt;
+      since += dt;
+      if (dirty || since > 0.25) {
+        since = 0;
+        recalc();
+      }
+      const loud = off === 1 && !unseen;
+      const was = isNight();
+      S.time = (S.time + (dt / X.DAY) * (was ? 1 / x('night.len') : S.flags.night ? 1 : 0.26)) % 1;
+      if (isNight() !== was) {
+        const first = !S.flags.night;
+        if (!was) {
+          S.flags.night = 1;
+          S.life.nights++;
+        }
+        recalc();
+        if (x('always.night') === 1) emit(was ? 'day' : 'night', { first });
+      }
+      if (S.rain.left > 0) {
+        if ((S.rain.left -= dt) <= 0) {
+          S.rain.left = 0;
+          S.rain.next = (240 / x('rain.rate')) * (0.7 + Math.random() * 0.6);
+          touch();
+          emit('dry');
+        }
+      } else if (D.total > 0 && x('never.rain') === 1 && x('always.rain') === 1 && (S.rain.next -= dt) <= 0) rain();
+      for (const b in S.buffs)
+        if ((S.buffs[b] -= dt) <= 0) {
+          delete S.buffs[b];
+          touch();
+          emit('buffEnd', b);
+        }
+      if (S.cheer.left > 0 && (S.cheer.left -= dt) <= 0) {
+        S.cheer.left = 0;
+        touch();
+      }
+      if (S.streak.left > 0 && !(S.buffs.dance > 0) && (S.streak.left -= dt) <= 0) {
+        const n = S.streak.n;
+        S.streak.n = 0;
+        emit('streakEnd', n);
+      }
+      if (S.croak > 0 && (S.croak = Math.max(0, S.croak - dt)) === 0) emit('croakReady');
+      // production, in whole flies
+      const allIce = x('all.ice') > 1;
+      let cold = 0;
+      for (const q of X.TOADS) {
+        const d = D.toad[q.id];
+        if (!d.total) continue;
+        if (q.id === 'wood' || allIce) {
+          cold = D.iceRate;
+          continue;
+        }
+        const a = (S.acc[q.id] || 0) + d.total * dt * off,
+          w = Math.floor(a);
+        S.acc[q.id] = a - w;
+        if (w) {
+          gain(w);
+          if (loud) emit('lick', { id: q.id, n: w });
+        }
+      }
+      if (cold) {
+        S.ice = Math.min(cold * D.iceMax * off, S.ice + cold * dt * off);
+        if ((S.iceT += dt) >= D.iceMax) thaw(!loud);
+      }
+      if (D.reflex && canLick()) {
+        const a = (S.acc.you || 0) + D.reflex * dt * off,
+          k = Math.floor(a);
+        S.acc.you = a - k;
+        if (k) {
+          const n = Math.max(k, Math.floor(k * D.click));
+          gain(n);
+          if (loud) emit('lick', { id: 'you', n });
+        }
+      }
+      if (D.births) {
+        const a = (S.acc.born || 0) + D.births * dt,
+          w = Math.floor(a);
+        S.acc.born = a - w;
+        if (w) {
+          S.free.common = (S.free.common || 0) + w;
+          S.run.births += w;
+          S.life.births += w;
+          touch();
+          if (loud) emit('born', w);
+        }
+      }
+      if (D.caneRate) {
+        const a = (S.acc.cane || 0) + D.caneRate * dt,
+          w = Math.floor(a);
+        S.acc.cane = a - w;
+        if (w) {
+          S.free.cane = Math.min(D.caneCap, (S.free.cane || 0) + w);
+          touch();
+        }
+      }
+      if (add('stork') && (S.stork -= dt) <= 0) {
+        S.stork = 120 + Math.random() * 80;
+        const list = X.TOADS.filter(q => {
+          const n = bought(q.id);
+          return n > 3 && steps(n - 1) === steps(n);
+        });
+        if (list.length) {
+          const q = list[Math.floor(Math.random() * list.length)];
+          S.toads[q.id]--;
+          S.run.eaten++;
+          S.life.eaten++;
+          touch();
+          if (loud) emit('stork', q.id);
+        }
+      }
+      // odd flies come and go
+      if (off === 1 && (S.nextSpecial -= dt) <= 0) {
+        S.nextSpecial = D.specialEvery * (0.6 + Math.random() * 0.8);
+        if (S.life.caught >= 30 && S.specials.length < 4) spawnSpecial();
+      }
+      for (let i = S.specials.length - 1; i >= 0; i--) {
+        const s = S.specials[i];
+        if (X.SPECIAL[s.type].does === 'hoard') s.ate += D.income * 0.12 * dt;
+        if ((s.left -= dt) <= 0) {
+          S.specials.splice(i, 1);
+          if (!wrap(s)) emit('gone', s);
+        }
+      }
+      const act = S.act;
+      if (act.left > 0) {
+        if ((act.left -= dt) <= 0) {
+          act.left = 0;
+          act.next = 700 + Math.random() * 500;
+          touch();
+          emit('actEnd', act.id);
+        }
+      } else if (off === 1 && !S.flags.moonless && D.reach >= X.MARK.moonwide.m && !D.touching && (act.next -= dt) <= 0) {
+        const n = (S.flags.acts = (S.flags.acts || 0) + 1),
+          q = X.ACTS[(n - 1) % X.ACTS.length];
+        act.id = q.id;
+        act.left = q.time;
+        if (q.does === 'rain') rain(30);
+        if (q.does === 'croak') S.croak = 0;
+        if (q.does === 'rock') {
+          gain(Math.floor(seconds(120)));
+          buff('awake', 20, true);
+        }
+        if (q.does === 'dark') for (let i = 0; i < 3; i++) spawnSpecial('fire');
+        touch();
+        emit('act', { act: q, first: n <= X.ACTS.length });
+      }
+      if ((autoT += dt) > 0.5) {
+        autoT = 0;
+        autobuy();
+      }
+      if ((achT += dt) > 1) {
+        achT = 0;
+        checkMarks();
+        checkAch(loud);
+        if (S.life.bestStreak >= 500) giveHat('mushroom');
+        if (loud && S.quiet >= 600) giveHat('snail');
+        if (S.life.pets >= 100) giveHat('toad');
+      }
+    }
+    // The instincts. Each has one rule: toads that cost under a fifth of your flies, stretches under a third, upgrades under a half.
+    function autobuy() {
+      const on = k => add('auto.' + k) && S.auto[k] !== 0;
+      auto = true;
+      if (on('up')) for (const u of upgradesOpen()) if (!u.rival && upCost(u) <= S.flies * 0.5) buyUp(u.id);
+      if (on('stretch')) for (let i = 0; i < 20 && stretchCost() <= S.flies * 0.34; i++) if (!buyStretch()) break;
+      if (on('toads'))
+        for (let i = X.TOADS.length - 1; i >= 0; i--) {
+          const id = X.TOADS[i].id;
+          if (!toadShown(id)) continue;
+          for (let k = 0; k < 12 && toadCost(id) <= S.flies * 0.2; k++) buyToad(id);
+        }
+      auto = false;
+      if (on('croak') && !S.croak) croak();
+    }
+    function checkAch(loud) {
+      for (const a of X.ACH || [])
+        if (!S.ach[a.id] && a.when(S, D, g)) {
+          S.ach[a.id] = 1;
+          touch();
+          emit('ach', a, loud);
+        }
+    }
+
+    // Time nobody was watching: the same rules in bigger steps, up to a limit. Purple frogs come out.
+    function away(secs) {
+      const t = clamp(secs, 0, D.offHours * 3600),
+        made = S.run.made,
+        born = S.run.births,
+        eaten = S.run.eaten || 0,
+        n = clamp(Math.ceil(t / 5), 1, 3000),
+        dt = t / n;
+      for (const s of S.specials.splice(0)) wrap(s);
+      const left = {};
+      for (const b in S.buffs) if (S.buffs[b] > secs) left[b] = S.buffs[b] - secs;
+      unseen = true;
+      S.buffs = {};
+      recalc();
+      const rate = D.offRate;
+      for (let i = 0; i < n; i++) tick(dt, rate);
+      unseen = false;
+      for (let i = 0; i < Math.floor(t / 900) && S.life.caught >= 30; i++) {
+        const s = spawnSpecial();
+        S.specials = [];
+        if (!s || !wrap(s)) break;
+      }
+      S.life.away += secs;
+      if (secs > S.life.longest) S.life.longest = secs;
+      S.specials = [];
+      S.buffs = left;
+      recalc();
+      return { secs, counted: t, flies: S.run.made - made, born: S.run.births - born, eaten: (S.run.eaten || 0) - eaten };
+    }
+
+    Object.assign(g, {
+      recalc,
+      tick,
+      away,
+      met,
+      count,
+      bought,
+      steps,
+      nextStep,
+      toadCost,
+      toadMax,
+      stretchCost,
+      upCost,
+      geneCost,
+      geneOpen,
+      toadShown,
+      upgradesOpen,
+      buyToad,
+      buyStretch,
+      buyUp,
+      buyGene,
+      refund,
+      catchFly,
+      catchSpecial,
+      canLick,
+      cheer,
+      streakMult,
+      spawnSpecial,
+      buff,
+      wall,
+      croak,
+      thaw,
+      rain,
+      giveHat,
+      wear,
+      spawnFor,
+      madeFor,
+      worth,
+      wrap,
+      unwrap,
+      moonM,
+      moonW,
+      isReady,
+      putBack,
+      ladder: LADDER,
+      metamorphose,
+      hatch,
+      eatMoon,
+      seconds,
+      gain,
+      checkMarks,
+      checkAch,
+      isNight,
+      kinds,
+      touch
+    });
+    recalc();
+    return g;
+  }
+
+  function merge(base, saved) {
+    for (const k in saved) {
+      const v = saved[k];
+      if (v && typeof v === 'object' && !Array.isArray(v) && base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) merge(base[k], v);
+      else if (v !== undefined && v !== null) base[k] = v;
+    }
+    return base;
+  }
+
+  /* ---------- saves as text ---------- */
+  function toText(s) {
+    const b = new TextEncoder().encode(JSON.stringify(s));
+    let t = '';
+    for (const n of b) t += String.fromCharCode(n);
+    return 'TOAD1.' + btoa(t);
+  }
+  function fromText(t) {
+    t = String(t).replace(/\s+/g, '');
+    if (!t.startsWith('TOAD1.')) throw new Error('not a save');
+    const s = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.slice(6)), c => c.charCodeAt(0))));
+    if (!sound(s)) throw new Error('not a save');
+    return s;
+  }
+  // Is this a save we can trust? Anything damaged is refused, never half-loaded.
+  function sound(s) {
+    return !!(
+      s &&
+      s.v === 1 &&
+      s.life &&
+      s.run &&
+      s.toads &&
+      typeof s.flies === 'number' &&
+      isFinite(s.flies) &&
+      s.flies >= 0 &&
+      isFinite(s.life.made) &&
+      typeof s.last === 'number'
+    );
+  }
+
+  Object.assign(TE, { createGame, freshState, saveText: toText, loadText: fromText, soundSave: sound });
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,74 @@
+/* Toadal Eclipse: turning numbers into words. */
+(function (root) {
+  'use strict';
+  const TE = (root.TE = root.TE || {});
+  const SHORT = ['', 'K', 'M', 'bn', 'T', 'Qa', 'Qi', 'Sx', 'Sp', '\u202foc', 'No', 'Dc', 'Ud', 'Dd', 'Td'];
+  const LONG = [
+    '',
+    'thousand',
+    'million',
+    'billion',
+    'trillion',
+    'quadrillion',
+    'quintillion',
+    'sextillion',
+    'septillion',
+    'octillion',
+    'nonillion',
+    'decillion',
+    'undecillion',
+    'duodecillion',
+    'tredecillion'
+  ];
+  const cut = v => (v >= 100 ? Math.floor(v).toString() : v >= 10 ? (Math.floor(v * 10) / 10).toString() : (Math.floor(v * 100) / 100).toString());
+  function split(n) {
+    let i = Math.floor(Math.log10(n) / 3 + 1e-12);
+    let v = n / Math.pow(1000, i);
+    if (v >= 999.999999) {
+      v /= 1000;
+      i++;
+    }
+    return [v, i];
+  }
+  // 950, 12,400, 3.21M. A capital B looks like an 8 in this lettering, and Oc like a nought, so those two are written small.
+  function fmt(n) {
+    if (!isFinite(n)) return 'every fly';
+    if (n < 0) return '-' + fmt(-n);
+    if (n < 10 && n % 1) return (Math.floor(n * 10) / 10).toString();
+    if (n < 100000) return Math.floor(n).toLocaleString('en-US');
+    const [v, i] = split(n);
+    return i < SHORT.length ? cut(v) + SHORT[i] : n.toExponential(2).replace('e+', 'e');
+  }
+  // [ '3.21', 'million' ] for the big counter
+  function words(n) {
+    if (n < 1e6) return [Math.floor(n).toLocaleString('en-US'), ''];
+    const [v, i] = split(n);
+    return i < LONG.length ? [v >= 100 ? v.toFixed(1) : v.toFixed(2), LONG[i]] : [n.toExponential(2).replace('e+', 'e'), ''];
+  }
+  function dist(m) {
+    if (m < 1) return Math.round(m * 100) + ' cm';
+    if (m < 10) return Math.round(m * 10) / 10 + ' m';
+    if (m < 1000) return Math.round(m) + ' m';
+    if (m < 1e4) return Math.round(m / 100) / 10 + ' km';
+    const km = m / 1000;
+    if (km < 1e6) return Math.round(km).toLocaleString('en-US') + ' km';
+    if (km < 9.4607e11) {
+      const [v, i] = split(km);
+      return +v.toPrecision(3) + ' ' + LONG[i] + ' km';
+    }
+    const ly = km / 9.4607e12,
+      n = ly < 100 ? Math.round(ly * 10) / 10 : fmt(ly);
+    return n + (n === 1 ? ' light-year' : ' light-years');
+  }
+  function span(s) {
+    s = Math.max(0, Math.round(s));
+    if (s < 60) return s + ' s';
+    if (s < 3600) return Math.round(s / 60) + ' min';
+    const h = Math.floor(s / 3600),
+      m = Math.round((s % 3600) / 60);
+    if (h < 48) return h + ' h' + (m && h < 10 ? ' ' + m + ' min' : '');
+    if (s < 86400 * 400) return Math.round(s / 86400) + ' days';
+    return Math.round(s / 31557600).toLocaleString('en-US') + ' years';
+  }
+  Object.assign(TE, { fmt, words, dist, span });
+})(typeof window !== 'undefined' ? window : globalThis);
