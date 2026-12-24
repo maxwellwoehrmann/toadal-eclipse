@@ -264,7 +264,7 @@
   const proud = () => TE.text.PRIDE[prideAt++ % TE.text.PRIDE.length];
   const low = t => (/^Surinam/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
   function story() {
-    if (S.flags.egg || (TE.finale && TE.finale.on) || (TE.guests && TE.guests.now)) return;
+    if (S.flags.egg || TE.lives.on || (TE.finale && TE.finale.on) || (TE.guests && TE.guests.now)) return;
     const L = S.life,
       stage = L.caught >= 6 || L.metas ? 2 : L.caught >= 1 ? 1 : 0;
     U.stage(stage);
@@ -716,13 +716,12 @@
   }
   // The rules only change once it is dark, so nothing is lost if you walk away in the middle.
   function meta() {
-    if (!D.canMeta || TE.moments.wipe) return;
-    TE.moments.farewell(D.spawnNow, becomeEgg, S.life.metas);
+    if (D.canMeta) TE.lives.farewell(D.spawnNow, becomeEgg);
   }
   function becomeEgg() {
     if (!g.metamorphose()) return;
     S.flags.egg = 1;
-    for (const n of document.querySelectorAll('.wallfly,.post,.back')) n.remove();
+    for (const n of document.querySelectorAll('.wallfly,.post,.back,#climb > *')) n.remove();
     wallFly = null;
     wallAt = 0;
     V.moon.act = '';
@@ -737,7 +736,11 @@
     save();
     push();
   }
+  // And they only change again when you have landed.
   function hatch(body, pond) {
+    if (S.flags.egg) TE.lives.hatch(() => land(body, pond));
+  }
+  function land(body, pond) {
     S.flags.egg = 0;
     g.hatch(body, pond);
     V.leaveEgg();
@@ -745,11 +748,7 @@
     V.hero.hats = S.worn;
     V.hero.warts = D.warts;
     V.toads = [];
-    V.syncToads();
     U.closeEgg();
-    A.sfx('land');
-    V.splash(V.hero.x, V.hero.y, V.hero.size);
-    V.burst(V.hero.x, V.hero.y - V.hero.size * 0.5, 26, ['#dff5ea', '#bfe9dc', '#ffffff'], 1.4, 1.6);
     U.hush();
     voice(`You are ${you()}. There is a fly. Gerald is here.`, { p: 5 });
     if (S.mum)
@@ -859,7 +858,7 @@
       dt = Math.min(0.1, (now - lastFrame) / 1000);
     lastFrame = now;
     if (document.hidden || dead) return;
-    const still = S.flags.egg || (TE.finale && TE.finale.on);
+    const still = S.flags.egg || TE.lives.on || (TE.finale && TE.finale.on);
     if (real > 8 && !still) back(real);
     else if (!still) g.tick(Math.min(real > 0 ? real : dt, 8));
     S.last = Date.now();

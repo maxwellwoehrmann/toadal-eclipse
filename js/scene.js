@@ -75,7 +75,8 @@
     bent: null,
     hover: false,
     bigFlies: 1,
-    busyUI: false
+    busyUI: false,
+    seen: 1 // how much there is to see of what stays from life to life: the far bank, Susan, the flower. It comes back a little after you do.
   };
   // Other files join in here. Each layer is a list of functions (c, W, H, U), painted in this order:
   //   sky: behind the far bank. water: on the water, under the lily pads. middle: over the toads, under the flies and tongues.
@@ -830,7 +831,7 @@
   const reach = () => G().derived.radius * clamp(S.U / 520, 0.74, 1.35) * (S.ptr.mouse ? 1 : 1.15) * S.bigFlies;
   function tap(x, y, sweeping) {
     const g = G();
-    if (S.egg) return sweeping ? false : tapEgg(x, y);
+    if (S.egg) return sweeping ? false : S.tapEgg(x, y); // the egg lives in lives.js
     if (!sweeping) {
       const w = (S.webAt || []).find(q => Math.hypot(q.x - x, q.y - y) < Math.max(22, q.r * 1.5));
       if (w) {
@@ -1272,95 +1273,6 @@
     pop(w.x + S.U * 0.05, w.y, r.n ? tagOf(r.type, r.n) || '+' + TE.fmt(r.n) : 'it did not', { size: S.U * 0.055, col: '#ffe27a', life: 1.3 });
     TE.audio.sfx('gold');
   }
-  // Between lives there is only an egg, and it needs a bit of help.
-  function enterEgg(kind) {
-    S.egg = { n: 0, wob: 0, t: 0 };
-    S.eggKind = kind;
-    S.only = true;
-    S.tongues = [];
-    S.gliders = [];
-    S.says = [];
-  }
-  function leaveEgg() {
-    S.egg = null;
-    S.only = false;
-  }
-  function tapEgg(x, y) {
-    const e = S.egg,
-      q = S.hero;
-    if (Math.hypot(x - q.x, y - (q.y - S.U * 0.1)) > S.U * 0.2) {
-      ripple(x, y, S.U * 0.04);
-      return false;
-    }
-    e.n++;
-    e.wob = 1;
-    TE.audio.sfx('plop', { size: 0.8 + e.n * 0.2 });
-    burst(q.x, q.y - S.U * 0.12, 7, ['#dff5ea', '#ffffff', '#bfe9dc'], 0.9, 1.2);
-    if (e.n >= 3) setTimeout(() => G().emit('crack'), 220);
-    return true;
-  }
-  function drawEgg(c, U) {
-    const e = S.egg,
-      q = S.hero,
-      r = U * 0.125,
-      x = q.x,
-      y = q.y - r * 0.86,
-      w = Math.sin(S.t * 34) * e.wob * 0.12,
-      L = LOOKS[S.eggKind] || LOOKS.you,
-      k = 1 + Math.sin(S.t * 1.7) * 0.02 + e.wob * 0.06;
-    c.save();
-    c.translate(x, y);
-    c.rotate(w);
-    c.scale(k, 2 - k);
-    oval(c, 0, 0, r, r);
-    c.fillStyle = 'rgba(222,244,232,.5)';
-    c.fill();
-    c.lineWidth = r * 0.05;
-    c.strokeStyle = 'rgba(245,255,250,.85)';
-    c.stroke();
-    c.rotate(S.t * 0.5 + e.n * 1.2);
-    const wag = Math.sin(S.t * 6) * r * 0.1;
-    c.lineCap = 'round';
-    c.beginPath();
-    c.moveTo(-r * 0.1, r * 0.12);
-    c.quadraticCurveTo(r * 0.5, r * 0.5 + wag, r * 0.56, -r * 0.12 + wag);
-    c.lineWidth = r * 0.26;
-    c.strokeStyle = L.dark;
-    c.stroke();
-    oval(c, -r * 0.2, -r * 0.04, r * 0.4, r * 0.33, 0.3);
-    c.fillStyle = L.skin;
-    c.fill();
-    c.lineWidth = r * 0.05;
-    c.strokeStyle = L.ink;
-    c.stroke();
-    for (const d of [-1, 1]) {
-      oval(c, -r * 0.34 + d * r * 0.1, -r * 0.12 - d * r * 0.08, r * 0.085, r * 0.085);
-      c.fillStyle = L.ink;
-      c.fill();
-      oval(c, -r * 0.32 + d * r * 0.1, -r * 0.15 - d * r * 0.08, r * 0.03, r * 0.03);
-      c.fillStyle = '#fff';
-      c.fill();
-    }
-    c.rotate(-S.t * 0.5 - e.n * 1.2);
-    c.beginPath();
-    c.ellipse(r * 0.38, -r * 0.5, r * 0.26, r * 0.13, 0.7, 0, TAU);
-    c.fillStyle = 'rgba(255,255,255,.75)';
-    c.fill();
-    if (e.n)
-      for (let i = 0; i < e.n * 2; i++)
-        line(
-          c,
-          [
-            [Math.cos(i * 2.4) * r * 0.96, Math.sin(i * 2.4) * r * 0.96],
-            [Math.cos(i * 2.4 + 0.2) * r * 0.7, Math.sin(i * 2.4 + 0.2) * r * 0.7],
-            [Math.cos(i * 2.4) * r * 0.5, Math.sin(i * 2.4) * r * 0.5]
-          ],
-          r * 0.03,
-          'rgba(255,255,255,.9)'
-        );
-    c.restore();
-  }
-
   // Susan. She came with the pond. She keeps the odd flies you miss.
   function susan(c, W, H, U) {
     const s = G().state;
@@ -2430,7 +2342,9 @@
       B.extra(c, W, H, env);
       R.veil(c, W, H, U);
       paint('sky', c);
+      c.globalAlpha = S.seen;
       if (!S.only) farBank(c, W, H, U);
+      c.globalAlpha = 1;
       if (TE.sky && !S.only) TE.sky.draw(c, W, H, U);
       if (TE.guests) TE.guests.back(c, W, H, U);
       R.far(c, W, H, U);
@@ -2451,8 +2365,7 @@
       paint('water', c);
       if (S.egg) {
         pad(c, S.hero.x, S.hero.y, S.hero.size * 1.06, { notch: -0.5 });
-        drawEgg(c, U);
-        S.egg.wob = Math.max(0, S.egg.wob - 0.03);
+        S.drawEgg(c, U);
         all.length = 0;
       }
       if (S.noHero) all.splice(all.indexOf(S.hero), 1);
@@ -2475,7 +2388,9 @@
         } else if (!q.away) pad(c, q.x, q.y - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) });
         if (q.hero && st.pond === 'garden') {
           const open = Math.round(10 * (1 - 0.62 * B.light().night)) / 10; // it shuts at night
+          c.globalAlpha = S.seen;
           thing(c, 'lotus' + open, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), { z: 'hero' });
+          c.globalAlpha = 1;
         }
         put(c, q);
         if (q.hero && lamp) TE.light.belly(c, q, where(q), lamp.k);
@@ -2511,7 +2426,9 @@
         );
       }
       if (S.overWater) S.overWater(c, W, H, U);
+      c.globalAlpha = S.seen;
       susan(c, W, H, U);
+      c.globalAlpha = 1;
       paint('middle', c);
       for (const q of S.gliders) drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
       const mist = B.light().sky[1];
@@ -2788,7 +2705,7 @@
     cv.addEventListener('contextmenu', e => e.preventDefault());
   }
   function keyLick() {
-    if (S.egg) return tapEgg(S.hero.x, S.hero.y - S.U * 0.1);
+    if (S.egg) return S.tapEgg(S.hero.x, S.hero.y - S.U * 0.1);
     if (!G().canLick()) return false;
     let best = null,
       bd = 1e9;
@@ -2822,8 +2739,6 @@
     strike,
     reel,
     plain,
-    enterEgg,
-    leaveEgg,
     init,
     resize,
     step,
