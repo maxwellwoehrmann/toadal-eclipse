@@ -392,13 +392,14 @@
     const x = hz * (l + 0.5),
       y = y1 + hz / 2,
       g = c.createRadialGradient(x, y, 0, x, y, hz / 2);
-    g.addColorStop(0, alpha(col, l ? 0.42 : 0.46));
-    g.addColorStop(0.45, alpha(col, 0.17));
+    g.addColorStop(0, alpha(col, l ? 0.56 : 0.5));
+    g.addColorStop(0.45, alpha(col, l ? 0.25 : 0.2));
     g.addColorStop(1, alpha(col, 0));
     c.fillStyle = g;
     c.fillRect(hz * l, y1, hz, hz);
   }
-  const slice = v => 1 - Math.pow(1 - v, 1.4); // thinner towards the top, where they fade
+  const BARE = 0.09, // there is next to nothing at the edges of the dust, so they are left out
+    slice = v => 1 - Math.pow(1 - v, 1.4); // thinner towards the top, where they fade
   // A column is drawn in strips, each leaning the way the column leans just there, and the dust slides up through all of them.
   function drawSmoke(c, s, out) {
     const t = Math.max(0, M.t),
@@ -419,13 +420,13 @@
         h0 = (V.H - M.base) * 0.62;
       c.globalAlpha = 0.5 * out * reach * lerp(0.1, 1, dense(q, 0.5));
       c.drawImage(s.cv, s.hz, s.y1, s.hz, s.hz, q.x * V.W - w0 + Math.sin(t * 1.3) * U * 0.006, M.base - h0 * 0.42, w0 * 2, h0 * 1.4);
-      for (let i = 0; i < 8; i++) {
-        const u = (i / 8 + q.s + t * 0.07) % 1,
-          w = width(q, u, t) * 1.55 + U * 0.018,
-          h = Math.max(w * 1.25, tall * 0.11),
-          sun = clamp(lit(u) * 2 - 0.5, 0, 1);
+      for (let i = 0; i < 5; i++) {
+        const u = (i / 5 + q.s + t * 0.07) % 1,
+          w = width(q, u, t) * 1.6 + U * 0.022,
+          h = tall * 0.18,
+          sun = clamp(lit(u) * 3 - 1, 0, 1);
         for (let l = 0; l < 2; l++) {
-          c.globalAlpha = 0.9 * seen(q, u) * (l ? sun : 1 - sun);
+          c.globalAlpha = seen(q, u) * (l ? sun : 1 - sun);
           if (c.globalAlpha > 0.03) c.drawImage(s.cv, l * s.hz, s.y1, s.hz, s.hz, middle(q, u, t) - w, high(u) - h, w * 2, h * 2);
         }
       }
@@ -439,16 +440,17 @@
         x2 = middle(q, slice((i + 1) / n), t);
         if (a < 0.02) continue;
         const lean = (x2 - x1) / (y2 - y1),
-          w = width(q, u, t) * (2.5 + up * 0.35);
+          w = width(q, u, t) * (2.5 + up * 0.35) * (1 - 2 * BARE);
         c.setTransform(B.a, 0, B.a * lean, B.d, B.e + B.a * (x1 - lean * y1), B.f);
-        for (let k = 0; k < 2; k++) {
+        for (let k = V.slow ? 1 : 2; k--; ) {
           // two of them, one sliding faster than the other, so it is never the same smoke twice
           const sy = s.y0 + ((((y2 + t * U * (k ? 0.13 : 0.075) + q.s * 90 * (k + 1)) * V.dpr) % s.th) + s.th) % s.th,
             wide = w * (k ? 0.72 : 1),
             sun = clamp((lit(u) - (k ? 0.4 : 0.15)) / 0.45, 0, 1);
           for (let l = 0; l < 2; l++) {
             c.globalAlpha = a * (k ? 0.8 : 1) * (l ? sun : 1 - sun);
-            if (c.globalAlpha > 0.03) c.drawImage(s.cv, l * s.tw, sy, s.tw, (y1 - y2) * V.dpr, -wide, y2, wide * 2, y1 - y2);
+            if (c.globalAlpha < 0.04) continue;
+            c.drawImage(s.cv, (l + BARE) * s.tw, sy, s.tw * (1 - 2 * BARE), (y1 - y2) * V.dpr, -wide, y2, wide * 2, y1 - y2);
           }
         }
       }
