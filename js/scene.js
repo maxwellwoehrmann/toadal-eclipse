@@ -1732,7 +1732,7 @@
         q.sqv = -6;
       }
     const q = S.toads.find(q => q.id === 'wood') || S.hero;
-    pop(q.x, q.y - q.size, '+' + TE.fmt(n), { size: S.U * 0.056, col: '#d8f4ff', life: 1.3 });
+    if (n) pop(q.x, q.y - q.size, '+' + TE.fmt(n), { size: S.U * 0.056, col: '#d8f4ff', life: 1.3 });
     TE.audio.sfx('thaw');
   }
   function birth() {
