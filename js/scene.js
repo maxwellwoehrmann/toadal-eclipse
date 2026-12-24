@@ -951,7 +951,7 @@
       let best = null,
         bd = S.U * 0.32;
       for (const f of S.flies) {
-        if (!plain(f)) continue;
+        if (first.past ? !f.past || f.dead || f.held : !plain(f)) continue; // from one of a formation to the next
         const d = Math.hypot(f.x - from.x, f.y - from.y);
         if (d < bd) {
           bd = d;

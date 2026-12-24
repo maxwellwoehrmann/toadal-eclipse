@@ -24,30 +24,8 @@
 
   /* ---------- when ---------- */
   // Neither of them ever starts on top of the other, or of anything else that is going on.
-  const quiet = () => {
-    const F = TE.moments;
-    return !(
-      M ||
-      P ||
-      V.only ||
-      V.egg ||
-      V.leaving ||
-      V.noFlies ||
-      V.noHero ||
-      V.bent ||
-      V.carry ||
-      V.big > 0 ||
-      S.flags.egg ||
-      S.specials.length ||
-      F.now ||
-      F.next.length ||
-      F.bye ||
-      F.wipe ||
-      (TE.finale && TE.finale.on) ||
-      (TE.guests && TE.guests.now) ||
-      document.querySelector('dialog')
-    );
-  };
+  const quiet = () => !(M || P || V.noFlies || V.bent || V.carry || S.flags.egg || S.specials.length || TE.moments.next.length || V.taken('sky'));
+  V.stage.sky = () => !!(M || P);
   // Is it about to get dark? The very first evening takes four times as long over it.
   const nearly = () => S.time < 0.5 && ((0.5 - S.time) * X.DAY) / (S.flags.night ? 1 : 0.26) < 10;
   const PATIENCE = 40; // how long the midges wait for whoever is there to go. It is dark after that
@@ -154,9 +132,9 @@
     const of = M;
     V.after(1.2, () => {
       if (M !== of) return;
-      if (!S.flags.b_midges) say('The midges are up.', 3, 'midges');
+      if (!S.flags.b_midges) return say('The midges are up.', 3, 'midges');
       // It was. (Kirby and Spence, 1815; and John Swinton told the Royal Society in 1767, while there were still people about who had seen it.)
-      else say('In 1736 people thought Salisbury Cathedral was on fire. It was gnats.', 3, 'midges2');
+      M.steeple = say('In 1736 people thought Salisbury Cathedral was on fire. It was gnats.', 3, 'midges2');
     });
   }
   // The columns are shares of the pond, so they are worked out afresh every frame: it can change size at any moment.
@@ -186,9 +164,14 @@
     const lean = 0.055 * Math.sin(0.62 * t + q.s * 4 - 3.1 * u) + 0.03 * Math.sin(1.13 * t + q.s * 7 - 6.4 * u),
       over = 0.05 * q.side * Math.pow(clamp((u - 0.66) / 0.34, 0, 1), 2), // and right at the top it lies down
       gust = 0.09 * Math.exp(-Math.pow((t - 6.4 - q.x * 1.5) / 0.75, 2)); // somebody has opened a door somewhere
-    return q.x * V.W + (lean + over + gust) * V.U * Math.pow(u, 1.5);
+    return q.x * V.W + (lean + over + gust) * V.U * Math.pow(u, 1.5) * (1 - spire(q));
   }
-  const width = (q, u, t) => V.U * (0.011 + 0.058 * Math.pow(u, 0.75)) * (1 + 0.26 * Math.sin(8.2 * u - 1.7 * t + q.s * 5)),
+  // The second evening, while somebody is telling you about Salisbury, the one in the middle stands up straight and comes to a point.
+  const spire = q => (M.steeple && q === M.cols[1] ? soft(1.6, 3.4, M.t) * (1 - soft(7.6, 9.4, M.t)) : 0),
+    width = (q, u, t) => {
+      const loose = (0.011 + 0.058 * Math.pow(u, 0.75)) * (1 + 0.26 * Math.sin(8.2 * u - 1.7 * t + q.s * 5));
+      return V.U * lerp(loose, u < 0.45 ? 0.036 : 0.052 * (1.02 - u), spire(q));
+    },
     tri = v => (2 / Math.PI) * Math.asin(Math.sin(v)); // there and back again, with a corner at each end
 
   function stepMidges(dt) {
@@ -388,13 +371,14 @@
     const x = hz * (l + 0.5),
       y = y1 + hz / 2,
       g = c.createRadialGradient(x, y, 0, x, y, hz / 2);
-    g.addColorStop(0, alpha(col, l ? 0.42 : 0.46));
-    g.addColorStop(0.45, alpha(col, 0.17));
+    g.addColorStop(0, alpha(col, l ? 0.56 : 0.5));
+    g.addColorStop(0.45, alpha(col, l ? 0.25 : 0.2));
     g.addColorStop(1, alpha(col, 0));
     c.fillStyle = g;
     c.fillRect(hz * l, y1, hz, hz);
   }
-  const slice = v => 1 - Math.pow(1 - v, 1.4); // thinner towards the top, where they fade
+  const BARE = 0.09, // there is next to nothing at the edges of the dust, so they are left out
+    slice = v => 1 - Math.pow(1 - v, 1.4); // thinner towards the top, where they fade
   // A column is drawn in strips, each leaning the way the column leans just there, and the dust slides up through all of them.
   function drawSmoke(c, s, out) {
     const t = Math.max(0, M.t),
@@ -415,13 +399,13 @@
         h0 = (V.H - M.base) * 0.62;
       c.globalAlpha = 0.5 * out * reach * lerp(0.1, 1, dense(q, 0.5));
       c.drawImage(s.cv, s.hz, s.y1, s.hz, s.hz, q.x * V.W - w0 + Math.sin(t * 1.3) * U * 0.006, M.base - h0 * 0.42, w0 * 2, h0 * 1.4);
-      for (let i = 0; i < 8; i++) {
-        const u = (i / 8 + q.s + t * 0.07) % 1,
-          w = width(q, u, t) * 1.55 + U * 0.018,
-          h = Math.max(w * 1.25, tall * 0.11),
-          sun = clamp(lit(u) * 2 - 0.5, 0, 1);
+      for (let i = 0; i < 5; i++) {
+        const u = (i / 5 + q.s + t * 0.07) % 1,
+          w = width(q, u, t) * 1.6 + U * 0.022,
+          h = tall * 0.18,
+          sun = clamp(lit(u) * 3 - 1, 0, 1);
         for (let l = 0; l < 2; l++) {
-          c.globalAlpha = 0.9 * seen(q, u) * (l ? sun : 1 - sun);
+          c.globalAlpha = seen(q, u) * (l ? sun : 1 - sun);
           if (c.globalAlpha > 0.03) c.drawImage(s.cv, l * s.hz, s.y1, s.hz, s.hz, middle(q, u, t) - w, high(u) - h, w * 2, h * 2);
         }
       }
@@ -435,16 +419,17 @@
         x2 = middle(q, slice((i + 1) / n), t);
         if (a < 0.02) continue;
         const lean = (x2 - x1) / (y2 - y1),
-          w = width(q, u, t) * (2.5 + up * 0.35);
+          w = width(q, u, t) * (2.5 + up * 0.35) * (1 - 2 * BARE);
         c.setTransform(B.a, 0, B.a * lean, B.d, B.e + B.a * (x1 - lean * y1), B.f);
-        for (let k = 0; k < 2; k++) {
+        for (let k = V.slow ? 1 : 2; k--; ) {
           // two of them, one sliding faster than the other, so it is never the same smoke twice
           const sy = s.y0 + ((((y2 + t * U * (k ? 0.13 : 0.075) + q.s * 90 * (k + 1)) * V.dpr) % s.th) + s.th) % s.th,
             wide = w * (k ? 0.72 : 1),
             sun = clamp((lit(u) - (k ? 0.4 : 0.15)) / 0.45, 0, 1);
           for (let l = 0; l < 2; l++) {
             c.globalAlpha = a * (k ? 0.8 : 1) * (l ? sun : 1 - sun);
-            if (c.globalAlpha > 0.03) c.drawImage(s.cv, l * s.tw, sy, s.tw, (y1 - y2) * V.dpr, -wide, y2, wide * 2, y1 - y2);
+            if (c.globalAlpha < 0.04) continue;
+            c.drawImage(s.cv, (l + BARE) * s.tw, sy, s.tw * (1 - 2 * BARE), (y1 - y2) * V.dpr, -wide, y2, wide * 2, y1 - y2);
           }
         }
       }
@@ -651,7 +636,7 @@
   }
   // For Space, and for sweeping without holding: where the nearest of them is.
   function nearest(x, y, far) {
-    let best = null;
+    let best = V.keyHeld || joined(V.whip) ? ofNine(x, y, 1e9) : null; // anybody would
     if (M && !M.done && TE.game.canLick())
       for (const m of M.all) {
         if (m.got || m.held || m.k < 0.6) continue;
@@ -766,8 +751,8 @@
     P = { t: -0.9, name, d, list: [], smoke: [], key: '', road: [], eye: { x: 0, y: 0, t: 0 }, taken: 0, won: 0, once: false };
     const at = spots(0);
     for (let i = 0; i < at.length; i++) {
-      // daze: they are worth two each. past, spoken: nobody else's
-      const f = V.newFly('fly', { past: i + 1, spoken: 1, daze: 1, held: true, look: d > 0 ? 'ace' : 'ace2', x: -99, y: -99, grow: 1, wait: 1e9 });
+      // daze: worth two each, though nobody has knocked them over, which would be more than 0. past, spoken: nobody else's
+      const f = V.newFly('fly', { past: i + 1, spoken: 1, daze: -1, held: true, look: d > 0 ? 'ace' : 'ace2', x: -99, y: -99, grow: 1, wait: 1e9 });
       P.list.push(f);
     }
     V.few = 0.5;
@@ -932,6 +917,33 @@
       if (!V.calm) q.sqv -= 4;
     }
     return TE.game.bonus(X.PAST[P.once ? 1 : 0]);
+  }
+  // The nearest of them that can be had.
+  function ofNine(x, y, far) {
+    let best = null;
+    for (const f of P ? P.list : []) {
+      const d = Math.hypot(f.x - x, f.y - y) - f.size * 0.45;
+      if (!f.dead && !f.held && d < far) [far, best] = [d, f];
+    }
+    return best;
+  }
+  // If it is the nine you are pointing at, it is the nine you get: nobody else sticks to the long tongue on the way there, or
+  // once it has one of them on it. And it does not come home while you go on finding them.
+  const joined = w => P && w && w.on.some(b => b.past);
+  function formed(x, y, r, w) {
+    const f = w.home < 0 && ofNine(x, y, r);
+    if (!f) {
+      const them = joined(w) || ofNine(V.ptr.x, V.ptr.y, V.keyHeld ? 1e9 : V.U * 0.16);
+      // an odd one, or the one with the bent wing, is another matter
+      return them && !V.flies.some(o => (o.special || o.bent) && !o.dead && Math.hypot(o.x - x, o.y - y) < o.size + r);
+    }
+    f.dead = true;
+    w.on.push({ id: f.look, x: f.x, y: f.y, size: f.size * f.grow, t: 0, seed: f.t, still: 2, past: f.past });
+    w.first = clamp(w.first, 0, 0.7);
+    w.stuckAt = 0.032;
+    TE.game.holdStreak();
+    A.sfx('bead', { i: w.on.length - 1, pan: (x / V.W) * 1.2 - 0.6 });
+    return true;
   }
   // They have been given goggles, and scarves. You cannot have a display team without scarves.
   function ace(d) {
@@ -1172,7 +1184,7 @@
     for (const f of V.flies) if (f.off && (f.x < -24 || f.x > V.W + 24)) f.dead = true;
   }
   V.join('step', step);
-  V.join('touch', (x, y, r, how, w) => (how === 'hold' ? held(x, y, r, w) : tapped(x, y, r)));
+  V.join('touch', (x, y, r, how, w) => (how === 'hold' ? held(x, y, r, w) || formed(x, y, r, w) : tapped(x, y, r)));
   V.join('worth', worth);
   V.join('lure', nearest);
   // They come up on the far side of everybody, except through the hole in the ice, which is nearer.
