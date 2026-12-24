@@ -1679,8 +1679,34 @@
 
   /* ---------- live parts ---------- */
 
-  // No clipping here: the lid is cut along the eye's own circle. There can be a hundred of these on the screen.
-  function eye(c, L, d, look, lid) {
+  // An eye is twenty strokes of the pen, and there can be a hundred of them on the screen. So each one is painted once for every
+  // way it can look, and stamped after that. px is how many real pixels there are in one drawing unit; big eyes are painted live.
+  const eyes = new Map();
+  function eye(c, L, d, look, lid, px) {
+    if (!px || px > 2.6) return paintEye(c, L, d, look, lid);
+    const e = L.eye,
+      q = Math.max(3, Math.ceil(e.r * px)),
+      lx = Math.round(look.x * 7),
+      ly = Math.round(look.y * 7),
+      n = Math.round(Math.min(1, lid) * 12),
+      key = (L.eyeKey || (L.eyeKey = [e.iris, e.pupil, e.r, L.skin, L.light, L.ink, L.moon].join())) + d + '|' + q + '|' + lx + '|' + ly + '|' + n,
+      R = e.r + 3;
+    let s = eyes.get(key);
+    if (!s) {
+      if (eyes.size > 700) eyes.clear();
+      const k = q / e.r;
+      s = document.createElement('canvas');
+      s.width = s.height = Math.ceil(R * 2 * k);
+      const c2 = s.getContext('2d');
+      c2.scale(k, k);
+      c2.translate(R - d * e.x, R - e.y);
+      paintEye(c2, L, d, { x: lx / 7, y: ly / 7 }, n / 12);
+      eyes.set(key, s);
+    }
+    c.drawImage(s, d * e.x - R, e.y - R, s.width / (q / e.r), s.height / (q / e.r));
+  }
+  // No clipping here: the lid is cut along the eye's own circle.
+  function paintEye(c, L, d, look, lid) {
     const e = L.eye,
       x = d * e.x,
       y = e.y,
@@ -1797,9 +1823,10 @@
     towers = new Map(),
     MOVES = new Set(['raincloud', 'toucan', 'toad', 'snail', 'bowl']);
   const BOX = { x: -110, y: -125, w: 220, h: 170 };
-  function bodySprite(id, px, full = 0) {
+  // shut: with its mouth closed, which is how most of them are most of the time.
+  function bodySprite(id, px, full = 0, shut = false) {
     const step = Math.max(24, Math.ceil(px / 24) * 24),
-      key = id + (full ? 'f' + full : '') + '@' + step;
+      key = id + (full ? 'f' + full : '') + (shut ? 'm' : '') + '@' + step;
     let s = cache.get(key);
     if (!s) {
       const k = step / 100,
@@ -1811,6 +1838,7 @@
       c.translate(-BOX.x, -BOX.y);
       const L = LOOKS[id];
       PAINT[L.custom || 'front'](c, L.custom ? L : fat(L, full));
+      if (shut) mouth(c, L, 0);
       s = cv;
       cache.set(key, s);
     }
@@ -1895,26 +1923,28 @@
         );
         foot(c, d * 28 + sw * 1.6, 34, d, 13, 3, L.pads ? 3.6 : 4.6, L.hand || L.dark, L.ink, L.pads ? L.pads * 0.8 : 0);
       }
-    const full = L.custom ? 0 : pose.full || 0,
-      body = bodySprite(id, size * dpr, full);
-    c.drawImage(z ? TE.light.lit(id + full, body, z, side, body.width / BOX.w, L.custom ? null : L.eye) : body, BOX.x, BOX.y, BOX.w, BOX.h);
+    const gulp = pose.gulp || 0,
+      open = Math.max(pose.open || 0, L.sac === false && !gulp ? (pose.puff || 0) * 0.55 : 0),
+      puff = Math.max(pose.puff || 0, gulp * 0.3),
+      shut = open <= 0.05 && puff < 0.03 && !!L.mouth,
+      full = L.custom ? 0 : pose.full || 0,
+      body = bodySprite(id, size * dpr, full, shut);
+    c.drawImage(z ? TE.light.lit(id + full + (shut ? 'm' : ''), body, z, side, body.width / BOX.w, L.custom ? null : L.eye) : body, BOX.x, BOX.y, BOX.w, BOX.h);
     if (pose.warts) {
       const w = wartSprite(id, pose.warts, size * dpr);
       if (w) c.drawImage(z ? TE.light.lit(id + 'w' + pose.warts, w, z, side, 0.01) : w, BOX.x, BOX.y, BOX.w, BOX.h);
     }
-    const gulp = pose.gulp || 0,
-      open = Math.max(pose.open || 0, L.sac === false && !gulp ? (pose.puff || 0) * 0.55 : 0);
-    throat(c, L, Math.max(pose.puff || 0, gulp * 0.3));
+    if (!shut) throat(c, L, puff);
     // Toads swallow with their eyes: they sink into the head and push. side: one of them (-1, 1) or both (0).
     const look = pose.look || { x: 0, y: 0 },
       sink = Math.min(12, L.eye.r * 0.85);
     for (const d of [-1, 1]) {
       const g = !gulp || (pose.side && pose.side !== d) ? 0 : gulp;
       if (g) c.translate(0, g * sink);
-      eye(c, L, d, look, Math.max(L.eye.lid * (pose.awake ? 0.25 : 1), pose.blink || 0, g * 0.95));
+      eye(c, L, d, look, Math.max(L.eye.lid * (pose.awake ? 0.25 : 1), pose.blink || 0, g * 0.95), k * dpr);
       if (g) c.translate(0, -g * sink);
     }
-    mouth(c, L, open);
+    if (!shut) mouth(c, L, open);
     // the last of it, on its way in
     if (pose.wings > 0 && L.mouth && open < 0.3) {
       const w = pose.wings,
