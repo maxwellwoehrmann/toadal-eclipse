@@ -1217,7 +1217,7 @@
   function toadAt(x, y) {
     const list = [...S.toads, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
     for (const q of list)
-      if (q) {
+      if (q && !(sunk(q) && y < q.y - q.size + sunk(q))) { // the water above somebody asleep in the mud is only water
         const p = place(q),
           low = q.id === 'surinam' ? 0.28 : 0.1; // she lies flat
         if (Math.abs(x - p.x) < q.size * 0.55 && y > p.y - q.size && y < p.y + q.size * low) return q;

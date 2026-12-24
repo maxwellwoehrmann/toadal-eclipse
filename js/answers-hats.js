@@ -50,6 +50,7 @@
   /* ---------- what each of them does ---------- */
   // time: how long it takes. at(t, h): where it is by then, in the toad's own units; y goes up when it is negative. cue: things
   // that happen on the way. let: where it goes on from when somebody has pulled it and let go, which is mostly the landing.
+  // calm: how it goes when nothing is to jump about; without it, they keep whatever they do that is not jumping.
   const jump = (t, T, high) => (t < 0 || t > T ? 0 : -4 * high * (t / T) * (1 - t / T));
   const HAT = {
     // As a leaf would.
@@ -66,6 +67,7 @@
           mid: -6
         };
       },
+      calm: (t, h) => ({ turn: h.d * 0.24 * Math.sin(t * Math.PI), mid: -6 }),
       cue: [[0, () => A.sfx('rustle', {})]]
     },
     // Up on its elastic, and back.
@@ -82,6 +84,7 @@
           sx: 1 - (t < 0.32 ? 0.1 * k : -0.3 * ringing(t - 0.38, 24, 9))
         };
       },
+      calm: t => ({ y: -15 * Math.pow(Math.sin((t / 0.75) * Math.PI), 2), elastic: true }),
       cue: [
         [0, () => A.sfx('elastic', {})],
         [0.38, h => (land(h, 1), A.sfx('toot', {}))]
@@ -108,11 +111,16 @@
         turn: h.d * soft(t / 0.7) * TAU,
         mid: -13
       }),
+      calm: (t, h) => ({
+        x: h.d * 7 * Math.pow(Math.sin((t / 0.86) * Math.PI), 2),
+        turn: h.d * 0.55 * Math.pow(Math.sin((t / 0.86) * Math.PI), 2),
+        mid: -13
+      }),
       cue: [
         [0, () => A.sfx('tock', { level: 0.6 })],
-        [0.4, h => (land(h, 0.8), A.sfx('tock', {}))],
-        [0.66, h => (land(h, 0.4), A.sfx('tock', { level: 0.6 }))],
-        [0.8, () => A.sfx('tock', { level: 0.35 })]
+        [0.4, h => V.calm || (land(h, 0.8), A.sfx('tock', {}))],
+        [0.66, h => V.calm || (land(h, 0.4), A.sfx('tock', { level: 0.6 }))],
+        [0.8, () => V.calm || A.sfx('tock', { level: 0.35 })]
       ]
     },
     // Once round your head, and sits down again, as if nothing had happened.
@@ -150,6 +158,10 @@
           sy: 1 - 0.06 * k,
           dark: k > 0.5
         };
+      },
+      calm(t, h) {
+        const k = ramp(t, 0, 0.45) * (1 - ramp(t, 0.85, 1.25));
+        return { y: 27 * k, turn: h.d * -0.1 * k, sx: 1 + 0.16 * k, dark: k > 0.6 };
       },
       cue: [
         [0.08, () => A.sfx('flump', {})],
@@ -249,6 +261,7 @@
         turn: 0.06 * Math.sin(t * 9) * soft(t / 0.2) * (1 - ramp(t, 0.8, 1)),
         under: t > 0.1 && t < 1.05
       }),
+      calm: t => ({ y: -40 * ramp(t, 0, 0.5) * (1 - ramp(t, 0.8, 1.3)), under: t > 0.1 && t < 1.2 }),
       cue: [
         [0, () => A.sfx('voila', {})],
         [0.3, h => trick(h)],
@@ -260,6 +273,7 @@
   };
   // Something comes down on your head.
   function land(h, k) {
+    if (V.calm) return;
     h.flat = 0.22 * k;
     V.hero.sqv += 5 * k;
   }
@@ -332,8 +346,9 @@
       if (h.back && (h.back.t += dt) > 0.11) {
         h.back = null;
         land(h, 1);
-        h.t = P.let || 0;
-        h.done = P.cue.filter(q => q[0] < h.t).length;
+        const from = P.let || 0;
+        h.done = P.cue.filter(q => q[0] < from).length;
+        h.t = V.calm && from ? P.time : from; // in Calm it has landed, and that is that
       }
       let y = 0,
         m = {};
@@ -348,9 +363,8 @@
         for (; h.done < P.cue.length && P.cue[h.done][0] <= h.t; h.done++) P.cue[h.done][1](h);
         if (h.t >= P.time) h.t = -1;
         else {
-          m = P.at(h.t, h);
-          // without the jumping about, each keeps its own small thing
-          if (V.calm)
+          m = V.calm && P.calm ? P.calm(h.t, h) : P.at(h.t, h);
+          if (V.calm && !P.calm)
             m = {
               o: m.o,
               rain: m.rain,
@@ -381,10 +395,12 @@
       h.x += (aside - h.x) * Math.min(1, dt * 16);
       m.y = (m.y || 0) + h.y;
       h.m = m;
-      const top = P.gone && h.t > 0.1 ? Math.min(floor + tall(h.id) * ramp(h.t, 0.1, 0.3) * (1 - ramp(h.t, 1.1, 1.3)), tall(h.id)) : h.y + y,
+      // where the next one can sit: on top of this one, or lower, if this one has gone for a turn
+      const gone = P.gone && !V.calm && h.t > 0.1,
+        top = gone ? Math.min(floor + tall(h.id) * ramp(h.t, 0.1, 0.3) * (1 - ramp(h.t, 1.1, 1.3)), tall(h.id)) : h.y + y,
         speed = (top - (h.top || 0)) / Math.max(dt, 0.001);
       h.top = floor = top;
-      if (!P.gone) aside = h.x + (m.x || 0);
+      if (!gone) aside = h.x + (m.x || 0);
       fast = clamp(speed, -900, 900);
       if (h.t >= 0 || h.pull) {
         still = false;
