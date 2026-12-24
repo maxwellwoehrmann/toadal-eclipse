@@ -18,7 +18,12 @@
   // A fly that nobody else will touch for the moment.
   const loose = () => V.flies.filter(f => V.plain(f) && !f.still && !f.perch && f.grow > 0.9 && f.y > V.H * 0.12);
   const sitOn = (now, q, dx, dy) => {
-    const f = pick(loose());
+    const far = f => Math.hypot(f.x - q.x, f.y - q.y),
+      f = pick(
+        loose()
+          .sort((a, b) => far(a) - far(b))
+          .slice(0, 3)
+      ); // one that is not far from there, or it takes all day
     if (!f) return false;
     f.past = f.bet = true;
     f.wait = 0;
