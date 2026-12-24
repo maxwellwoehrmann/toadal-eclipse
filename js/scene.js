@@ -1211,16 +1211,19 @@
   }
   // The circle that counts as touching yourself. Inside it, a press is a poke, a tickle or a stroke. Dragged out of it, it is your tongue.
   const onSelf = (x, y) => !!S.hero && Math.hypot(x - S.hero.x, y - (S.hero.y - S.hero.size * 0.45)) < S.hero.size * 0.62;
-  const tallOf = q => (q.hats || []).reduce((n, h) => n + (TE.toads.HAT_TALL[h] || 24), 0); // how high the hats go, in its own units
+  const feetOf = q => 0.33 + 0.0082 * Math.max(...(LOOKS[q.id].torso || [[50]]).map(p => p[0])), // how far out they go
+    tallOf = q => (q.hats || []).reduce((n, h) => n + (TE.toads.HAT_TALL[h] || 24), 0); // how high the hats go, in its own units
   function toadAt(x, y) {
     const list = [...S.toads, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
     for (const q of list)
       if (q) {
-        const p = place(q);
-        if (Math.abs(x - p.x) < q.size * 0.55 && y > p.y - q.size && y < p.y + q.size * 0.1) return q;
+        const p = place(q),
+          low = q.id === 'surinam' ? 0.28 : 0.1; // she lies flat
+        if (Math.abs(x - p.x) < q.size * 0.55 && y > p.y - q.size && y < p.y + q.size * low) return q;
+        if (!q.hero) continue;
         // your hats are part of you, and so are your feet
-        if (q.hero && Math.abs(x - p.x) < q.size * 0.42 && y <= p.y - q.size && y > p.y - q.size * (1.06 + tallOf(q) / 100)) return q;
-        if (q.hero && Math.abs(x - p.x) < q.size * 0.76 && Math.abs(y - p.y + q.size * 0.05) < q.size * 0.15) return q;
+        if (Math.abs(x - p.x) < q.size * 0.42 && y <= p.y - q.size && y > p.y - q.size * (1.06 + tallOf(q) / 100)) return q;
+        if (Math.abs(x - p.x) < q.size * feetOf(q) && y > p.y - q.size * 0.2 && y < p.y + q.size * low) return q;
       }
     return null;
   }

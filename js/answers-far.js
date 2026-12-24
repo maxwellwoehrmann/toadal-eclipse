@@ -10,13 +10,8 @@
     T = TE.backdrop.touched,
     { oval, smooth, line, mix, TAU } = TE.draw,
     { tone, hiss, rattle, hz, degree, VOICES } = A.kit,
-    { THINGS, INK, lv } = M;
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
-    lerp = (a, b, t) => a + (b - a) * t,
-    rnd = (a, b) => a + Math.random() * (b - a),
-    pick = a => a[Math.floor(Math.random() * a.length)],
-    soft = k => ((k = clamp(k, 0, 1)), k * k * (3 - 2 * k)),
-    ringing = (t, fast, fade) => (t < 0 ? 0 : Math.exp(-fade * t) * Math.sin(fast * t)); // a knock, dying away
+    { THINGS, lv, sfx } = M,
+    { clamp, lerp, rnd, pick, soft, ramp, ringing } = M.sums;
   const st = () => TE.game.state,
     bank = () => V.hz * V.H, // where the water starts
     light = () => V.bg.light(),
@@ -74,7 +69,7 @@
   function moo(i, shy, t = 0) {
     const old = moos.findIndex(m => m.i === i);
     if (old >= 0) moos.splice(old, 1);
-    moos.push({ i, t, shy, second: t < 0 });
+    moos.push({ i, t, shy, second: t < 0, mute: M.muted() });
   }
   const MOO = 0.9;
   function stepCows(dt) {
@@ -92,7 +87,7 @@
       if (fresh) {
         m.said = true;
         const [x, y, z] = cowMouth(m.i);
-        A.sfx('cow', { f: (98 * 0.15 * V.U) / z, level: m.shy ? 0.4 : m.second ? 0.6 : 1, short: m.shy, pan: M.pan(x) });
+        if (!m.mute) A.sfx('cow', { f: (98 * 0.15 * V.U) / z, level: m.shy ? 0.4 : m.second ? 0.6 : 1, short: m.shy, pan: M.pan(x) });
         if (!m.shy)
           V.say(
             { x, y: y + z * 0.46, size: z, dropY: 0, hop: 0, cow: m.i },
@@ -136,7 +131,7 @@
       q.sqv = 10;
       if (!V.calm) V.stop = 0.05;
       V.smack(q.x - d * q.size * 0.1, q.y - q.size * 0.9, q.size * 0.13, true);
-      if (M.hatsHop) M.hatsHop(0.7, d);
+      if (M.hats) M.hats.hop(0.7);
       for (const o of V.toads) o.aimAt = { x: q.x, y: q.y - q.size * 0.6, t: V.t + 1.4 };
     }
     if (hit(LICK[1] + 0.04)) A.sfx('lap', { pan: 0 });
@@ -251,7 +246,7 @@
         id = m.id,
         d = i % 2 ? 1 : -1;
       if (id === 'gnome' && !shy) return away();
-      A.sfx('knock2', { deg: i % 5, level: shy ? 0.5 : 1, pan: M.pan(x) });
+      sfx('knock2', { deg: i % 5, level: shy ? 0.5 : 1, pan: M.pan(x) });
       go('mark' + id, 0.62, (k, t) => {
         const up = t < 0.3 ? 4 * (t / 0.3) * (1 - t / 0.3) : t < 0.44 ? ((t - 0.3) / 0.14) * (1 - (t - 0.3) / 0.14) : 0;
         V.play[id] = V.calm ? { turn: d * 0.1 * ringing(t, 15, 6) } : { hop: 0.34 * up, turn: d * 0.25 * Math.sin(clamp(t / 0.4, 0, 1) * TAU) * (1 - k), sq: -0.16 * ringing(t - 0.3, 24, 9) };
@@ -266,7 +261,7 @@
   function away() {
     const back = going.get('gnome'),
       from = back ? clamp(back.t, 0, 0.28) : 0; // still turned round from the last time
-    A.sfx('harrumph', { pan: M.pan(standing(2)[0]) });
+    sfx('harrumph', { pan: M.pan(standing(2)[0]) });
     go('gnome', 10.6, (k, t) => {
       t += from;
       const turned = t < 0.28 ? soft(t / 0.28) : t > 10.2 ? 1 - soft((t - 10.2) / 0.3) : 1,
@@ -335,7 +330,7 @@
       if (q.log) {
         // He does nothing. He does it in the water, so it shows.
         const x = V.W * 0.47;
-        A.sfx('log', { level: shy ? 0.5 : 1 });
+        sfx('log', { level: shy ? 0.5 : 1 });
         V.ripple(x - V.U * 0.05, V.waterY(0) + 2, V.U * 0.1);
         if (!shy) V.after(0.16, () => V.ripple(x + V.U * 0.04, V.waterY(0) + 3, V.U * 0.13));
         return go('log', 1.5, (k, t) => {
@@ -346,7 +341,7 @@
         });
       }
       // He throws his head back and rattles his beak, and everybody is a rock.
-      A.sfx('clatter', { level: shy ? 0.5 : 1 });
+      sfx('clatter', { level: shy ? 0.5 : 1 });
       go('stork', 1.1, (k, t) => {
         const up = soft(t / 0.14) * (1 - soft((t - 0.8) / 0.25));
         V.play.stork = { up: 0.95 * up, beak: up * (0.5 + 0.5 * Math.sin(t * 74)) };
@@ -377,7 +372,7 @@
     },
     say({ i }, shy) {
       const id = 'golden' + i;
-      A.sfx('gilt', { deg: i % 5, level: shy ? 0.5 : 1, pan: M.pan(goldenAt(i)[0]) });
+      sfx('gilt', { deg: i % 5, level: shy ? 0.5 : 1, pan: M.pan(goldenAt(i)[0]) });
       go(id, 1.2, (k, t) => {
         V.play[id] = { glow: 0.75 * (t < 0.3 ? soft(t / 0.3) : 1 - soft((t - 0.3) / 0.9)) };
         lively();
@@ -392,7 +387,7 @@
     id: 'glider',
     at: (x, y) => V.gliders.find(q => Math.hypot(x - q.x, y - (q.y - q.size * 0.4)) < Math.max(q.size * 0.62, 24)),
     say(q, shy) {
-      A.sfx('whee', { level: shy ? 0.5 : 1, pan: M.pan(q.x) });
+      sfx('whee', { level: shy ? 0.5 : 1, pan: M.pan(q.x) });
       if (!shy) V.after(0.58, () => V.gliders.includes(q) && V.say(q, pick(TE.text.PETS.flying), '', 1.4)); // once it is the right way up
       const R = V.U * 0.055;
       go(q, 0.62, (k, t) => {
@@ -420,7 +415,7 @@
           return within(x, y, V.W * (0.5 + Math.sin(p) * 0.36), bank() + V.U * 0.036, -0.045, 0.045, -0.045, 0.028);
         },
         say(x, y, shy) {
-          A.sfx('squeak', { level: shy ? 0.5 : 1, pan: M.pan(x) });
+          sfx('squeak', { level: shy ? 0.5 : 1, pan: M.pan(x) });
           V.ripple(x, bank() + V.U * 0.05, V.U * 0.04);
           go('duck', 0.7, (k, t) => (T.duck = t < 0.1 ? 0.42 * soft(t / 0.1) : 0.42 * Math.exp(-(t - 0.1) * 8) * Math.cos((t - 0.1) * 24)), () => (T.duck = 0));
         }
@@ -430,7 +425,7 @@
         at: (x, y) => Math.hypot(x - V.U * 0.085, y - (V.H - V.U * 0.1)) < V.U * 0.185,
         say(x, y, shy) {
           spin = Math.min(24, spin + (shy ? 7 : 15));
-          A.sfx('freewheel', { v: spin, level: shy ? 0.5 : 1 });
+          sfx('freewheel', { v: spin, level: shy ? 0.5 : 1 });
         }
       }
     ],
@@ -438,7 +433,7 @@
       {
         at: (x, y) => within(x, y, V.W * 0.56, bank() - V.U * 0.055, -0.02, 0.105, -0.215, 0.012),
         say(x, y, shy) {
-          A.sfx('flagged', { level: shy ? 0.5 : 1 });
+          sfx('flagged', { level: shy ? 0.5 : 1 });
           go('flag', 1, (k, t) => (T.flag = [Math.cos(TAU * soft(t / 0.5)), 1 + 3.2 * (1 - k)]), () => (T.flag = null));
           if (!shy && !putts.length) putts.push({ t: 0 });
         }
@@ -452,9 +447,9 @@
           if (!shy && M.times('tower', 7) >= 3 && !prince) {
             const [x1, y1] = M.open(V.W * 0.345 - V.U * 0.03, 0.12, 0.24);
             prince = { t: 0, x1, y1 };
-            return A.sfx('whee', { level: 0.8 });
+            return sfx('whee', { level: 0.8 });
           }
-          A.sfx('hanky', { level: shy ? 0.5 : 1 });
+          sfx('hanky', { level: shy ? 0.5 : 1 });
           go('wave', 1.5, (k, t) => (waving = { t, k: soft(t / 0.12) * (1 - soft((t - 1.3) / 0.2)) }), () => (waving = null));
         }
       }
@@ -481,7 +476,7 @@
       {
         at: (x, y) => y < bank() && M.under(x, y, pines(), 0.34),
         say(x, y, shy) {
-          A.sfx('fump', { level: shy ? 0.5 : 1, pan: M.pan(x) });
+          sfx('fump', { level: shy ? 0.5 : 1, pan: M.pan(x) });
           for (let i = 0; i < (shy ? 6 : 13); i++)
             M.specks.push({ x: x + rnd(-0.03, 0.03) * V.U, y: y + rnd(-0.015, 0.01) * V.U, vx: rnd(-0.03, 0.03) * V.U, vy: 0, g: 0.62, t: -i * 0.022, life: 3, land: bank() + rnd(0, 0.02) * V.U, r: V.U * rnd(0.003, 0.0085), col: '#ffffff', edge: 'rgba(70,110,150,.45)', flat: 0.8 });
         }
@@ -495,7 +490,7 @@
           const X = V.W * 0.625,
             Y = bank() - V.U * 0.247;
           if (!shy) V.say({ x: X + V.U * 0.03, y: Y, size: V.U * 0.075, dropY: 0, hop: 0, goat: 1 }, 'no', 'The goat', 1.4);
-          A.sfx('goat', { level: shy ? 0.4 : 1, pan: 0.3 });
+          sfx('goat', { level: shy ? 0.4 : 1, pan: 0.3 });
           for (let i = 0; i < 3; i++)
             M.specks.push({ x: X + rnd(-0.01, 0.012) * V.U, y: Y + V.U * 0.006, vx: rnd(-0.05, 0.07) * V.U, vy: -V.U * 0.03, g: 1.5, t: -0.12 - i * 0.11, life: 3, land: bank() + V.U * rnd(0.008, 0.03), wet: true, plink: true, r: V.U * rnd(0.0028, 0.0046), col: '#8d9ab0', edge: 'rgba(20,30,50,.8)' });
         }
@@ -506,7 +501,7 @@
       {
         at: (x, y) => within(x, y, V.W * 0.3, bank(), -0.055, 0.055, -0.2, 0) || within(x, y, V.W * 0.635, bank(), -0.03, 0.03, -0.1, -0.01) || within(x, y, V.W - V.U * 0.045, V.H, -0.12, 0.06, -0.28, 0.02),
         say(x, y, shy) {
-          A.sfx('ouch', { id: V.hero.id, level: shy ? 0.5 : 1 });
+          sfx('ouch', { id: V.hero.id, level: shy ? 0.5 : 1 });
           if (!shy && TE.game.canLick() && !V.calm) V.stop = 0.06;
           if (M.face) M.face.do('ow');
           V.hero.sqv -= 6;
@@ -526,7 +521,7 @@
       {
         at: (x, y) => within(x, y, V.W * 0.43, bank(), -0.05, 0.05, -0.39, 0),
         say(x, y, shy) {
-          A.sfx('cough', { level: shy ? 0.5 : 1 });
+          sfx('cough', { level: shy ? 0.5 : 1 });
           for (const a of shy ? [0] : [0, 0.26])
             V.after(a, () => {
               cough = { t: 0 };
@@ -539,7 +534,7 @@
         at: (x, y) => within(x, y, V.U * 0.032, V.H - V.U * 0.34, -0.05, 0.05, -0.05, 0.05),
         say(x, y, shy) {
           T.shy = V.t + (shy ? 1.5 : 7);
-          A.sfx('hush', { level: shy ? 0.5 : 1 });
+          sfx('hush', { level: shy ? 0.5 : 1 });
         }
       },
       // Everything here is somebody.
@@ -548,7 +543,7 @@
         say(x, y, shy) {
           if (eyes.length > 5) eyes.shift();
           eyes.push({ x, y, t: 0, r: V.U * rnd(0.0075, 0.0115), gap: rnd(1.25, 1.6), life: shy ? 0.9 : rnd(1.7, 2.3), col: pick(['#f6e27a', '#f2a85a', '#d8f08a']) });
-          A.sfx('hoot', { deg: Math.floor(rnd(5, 10)), level: shy ? 0.5 : 1, pan: M.pan(x) });
+          sfx('hoot', { deg: Math.floor(rnd(5, 10)), level: shy ? 0.5 : 1, pan: M.pan(x) });
         }
       }
     ]

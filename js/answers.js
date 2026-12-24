@@ -16,7 +16,9 @@
     lerp = (a, b, t) => a + (b - a) * t,
     rnd = (a, b) => a + Math.random() * (b - a),
     pick = a => a[Math.floor(Math.random() * a.length)],
-    soft = k => k * k * (3 - 2 * k),
+    soft = k => ((k = clamp(k, 0, 1)), k * k * (3 - 2 * k)),
+    ramp = (t, a, b) => soft((t - a) / (b - a)),
+    ringing = (t, fast, fade) => (t < 0 ? 0 : Math.exp(-fade * t) * Math.sin(fast * t)), // a knock, dying away
     INK = '#0d3a35';
   const G = () => TE.game,
     st = () => TE.game.state,
@@ -31,19 +33,29 @@
   // Everything that can answer, nearest first. at(x, y): what is there, if anything. say(what, shy, x, y): it answers.
   const THINGS = [];
   const busy = () => V.only || V.leaving || V.noHero || (TE.finale && TE.finale.on);
+  // Somebody catching flies in front of the cow means the flies. She moves every time, but she is not heard every time.
+  const heardAt = {};
+  let mute = false;
+  const sfx = (name, o) => mute || A.sfx(name, o);
+  function shyly(id, gap, fn) {
+    mute = V.t - (heardAt[id] === undefined ? -9 : heardAt[id]) < gap;
+    if (!mute) heardAt[id] = V.t;
+    fn();
+    mute = false;
+  }
   function poke(x, y, caught) {
     if (busy()) return false;
     if (caught) {
       const q = V.toadAt(x, y);
       if (q) {
-        V.after(0.06, () => feel(q, x, y));
+        V.after(0.06, () => shyly('toad', 0.3, () => feel(q, x, y)));
         return true;
       }
     }
     for (const T of THINGS) {
       const what = T.at(x, y);
       if (!what) continue;
-      if (caught) V.after(0.06, () => T.say(what, true, x, y));
+      if (caught) V.after(0.06, () => shyly(T.id, 1.4, () => T.say(what, true, x, y)));
       else touch(x, y, () => T.say(what, false, x, y));
       return true;
     }
@@ -70,7 +82,7 @@
     q.happy = Math.max(q.happy || 0, 0.26);
     q.sqv += 5;
     note(q, 'voice', true);
-    A.sfx('sing', { id: q.id, deg: q.deg, level: 0.5, pan: q.u * 1.4 - 0.7 });
+    sfx('sing', { id: q.id, deg: q.deg, level: 0.5, pan: q.u * 1.4 - 0.7 });
   }
   // How often the same thing has been poked in the last few seconds.
   const pokes = {};
@@ -221,7 +233,7 @@
   function lamp(i, on) {
     T.lamps[i] = on ? 1 : 0;
     T.still++;
-    A.sfx('switch', { on, pan: -0.4 });
+    sfx('switch', { on, pan: -0.4 });
   }
   THINGS.push({
     id: 'house',
@@ -239,7 +251,7 @@
       if (w.smoke) {
         rings.length = Math.min(rings.length, 6);
         for (let i = 0; i < 3; i++) rings.push({ x: x + s * 0.29, y: y - s * 1.1, t: -i * 0.3 });
-        return A.sfx('puff', { level: shy ? 0.5 : 1, pan: -0.4 });
+        return sfx('puff', { level: shy ? 0.5 : 1, pan: -0.4 });
       }
       lamp(w.win, !lampOn(w.win));
       face = null;
@@ -309,7 +321,7 @@
         snow = pond() === 'frozen',
         n = shy ? 4 : pond() === 'desert' ? 1 : V.calm ? 5 : 9;
       press[i] = { t: 0, dry: wrung ? V.t + 25 : 0 };
-      A.sfx('squash', { level: shy ? 0.5 : 1, pan: pan(cx) });
+      sfx('squash', { level: shy ? 0.5 : 1, pan: pan(cx) });
       for (let j = 0; j < n; j++) {
         const x = cx + rnd(-0.72, 0.72) * cw,
           land = V.waterY(rnd(-0.03, 0.17)),
@@ -355,7 +367,7 @@
       const [x, y] = starAt(q),
         d = x > V.W * 0.5 ? -1 : 1;
       q[4] = V.t + 12;
-      A.sfx('starfall', { deg: Math.round(9 - 5 * q[1]), level: shy ? 0.5 : 1, pan: pan(x) });
+      sfx('starfall', { deg: Math.round(9 - 5 * q[1]), level: shy ? 0.5 : 1, pan: pan(x) });
       streaks.push({ t: 0, x, y, d, calm: V.calm });
       if (!shy) once('star', 'You have knocked one down. There are more.');
     }
@@ -449,7 +461,7 @@
     if (air.length > 2) leaves.splice(leaves.indexOf(air[0]), 1);
     if (leaves.length > 7) leaves.shift();
     leaves.push(f);
-    A.sfx('rustle', { level: said ? 1 : 0.5, pan: pan(x) });
+    sfx('rustle', { level: said ? 1 : 0.5, pan: pan(x) });
     watch(f, 2.5);
   }
 
@@ -472,7 +484,7 @@
         return A.sfx('thread', { pan: -0.7 });
       }
       sue = { t: 0, down: !shy, a: 0, v: 0, stay: 0, U };
-      A.sfx('wipe', { level: shy ? 0.5 : 1, pan: -0.7 });
+      sfx('wipe', { level: shy ? 0.5 : 1, pan: -0.7 });
       if (!shy) once('susan', 'That was Susan. She has gone to wash.');
     }
   });
@@ -735,7 +747,35 @@
     while (notes.length && notes[0].t > 1.25) notes.shift();
     for (const fn of M.steps) fn(dt);
   }
-  const M = (TE.answers = { THINGS, inOrder, steps: [], skies: [], times, touch, drip, specks, watch, spark, note, playing, puffNote, sing, hum, once, lv, pan, busy, drop, open, under, INK });
+  const M = (TE.answers = {
+    THINGS,
+    steps: [], // more to do every frame, with the time gone by
+    skies: [], // more to paint in front of the scenery and behind the bank
+    sums: { clamp, lerp, rnd, pick, soft, ramp, ringing },
+    INK,
+    inOrder,
+    busy,
+    sfx,
+    muted: () => mute,
+    lv,
+    pan,
+    times,
+    once,
+    touch,
+    watch,
+    open,
+    under,
+    drop,
+    drip,
+    specks,
+    spark,
+    note,
+    noteOf,
+    playing,
+    puffNote,
+    sing,
+    hum
+  });
   V.join('poke', poke);
   // Any touch at all, and they stop singing. It is only polite.
   V.join(
