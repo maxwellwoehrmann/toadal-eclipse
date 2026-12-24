@@ -522,7 +522,7 @@
           k = ramp(t, e.first ? 0 : 0.6, 1.9),
           w = Math.pow(1 - k, 1.5),
           j = ramp(t, 3.7, 4.2);
-        q.away.x = lerp(x, q.x, j) + (V.W * 0.62 - x) * w * 0.8 + Math.sin(t * 3.4) * V.U * 0.05 * w;
+        q.away.x = lerp(x, q.x, j) + (V.W * 0.62 - x) * Math.pow(1 - k, e.first ? 4 : 1.5) * 0.8 + Math.sin(t * 3.4) * V.U * 0.05 * w; // round your face, and not across it
         q.away.y = lerp(-q.size * 0.5, lerp(y, q.y, j), k * (1.3 - 0.3 * k)) - Math.sin(j * Math.PI) * V.U * 0.16;
         q.away.size = q.size * lerp(z, 1, j);
       },
@@ -794,6 +794,7 @@
       if (q.pad) spread(q, 0.001);
       return finish(e); // gone: it has not come by itself, and whoever is bringing it will put it down
     }
+    if (!e.on && V.welcome) e.wait = Math.max(e.wait, 0.3 + dt); // not behind the card
     if ((e.wait -= dt) > 0) {
       q.busy = 0.05; // nobody catches anything before they are here
       return e.falling && hold(q);
@@ -976,6 +977,7 @@
     return [h.x, y];
   }
   function stepFlyer(dt) {
+    if (flyer && !flyer.t && V.welcome) return;
     const f = flyer,
       h = V.hero;
     if (!f) return;

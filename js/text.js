@@ -21,7 +21,7 @@
       until: S => S.run.stretch > 5,
       say: 'Your tongue is longer than it was. This is not how tongues work.'
     },
-    { id: 'ten', when: (S, D) => D.total >= 10, until: (S, D) => D.total > 30, say: 'There are ten of you now. The real word for that is a knot.' },
+    { id: 'ten', when: (S, D) => D.total >= 10, until: (S, D) => D.total > 30, say: 'There are ten of you now. Somebody has suggested a rota.' },
     { id: 'croak', when: S => S.up.croak1, say: 'There is a button on the water. You feel you should press it.' },
     {
       id: 'tadpole',
@@ -51,7 +51,7 @@
     {
       id: 'axo',
       when: (S, D, g) => S.life.metas >= 1 && g.toadShown('axolotl') && S.run.secs > 25,
-      say: 'Somebody has turned up who is not a frog. Nobody has said anything.'
+      say: 'Somebody has turned up who is not a frog. Everybody is being very polite.'
     },
     { id: 'third', when: S => S.life.metas >= 2 && S.run.secs > 5, say: 'You are getting quite good at hatching.' },
     { id: 'hats', when: S => S.worn.length >= 3, say: 'Three hats. A heron saw you, and left.' },
@@ -115,11 +115,11 @@
     'say nothing',
     'lunch',
     'hello',
-    'not in front of the cow'
+    'not in front of the others'
   ];
   const PETS = {
     peeper: ['PEEP', 'PEEP', 'PEEP PEEP', 'peep (quietly)', 'WHAT', 'PEEP. SORRY. PEEP'],
-    redeye: ['!', 'boo', 'I am a leaf', 'I was a leaf'],
+    redeye: ['oh', 'boo', 'I am a leaf', 'I was a leaf'],
     bullfrog: ['jug-o-rum', 'are you food', 'hm. no', 'I could, though'],
     dart: ['do not', 'wash your hands', 'tap tap tap'],
     surinam: ['mind the children', 'click', 'please, not the back'],
@@ -235,7 +235,6 @@
   // For when nothing in particular is happening.
   const QUIET = [
     ['Local fly missing. Other flies not looking.'],
-    ['A leaf has landed on the water. Everybody watched.'],
     ['Somebody has moved over. Somebody else has moved over.'],
     ['The cow is thinking about grass. She is standing on some.', S => S.up.cow],
     ['You can breathe through your skin. You forget, and then you remember.'],
@@ -243,7 +242,7 @@
     ['Gerald has been looking at the same reed for an hour. He says it is a good one.', S => S.toads.common],
     ['A peeper has asked for quiet. It was very loud.', S => S.toads.peeper],
     ['The house has turned a light off. The flies have taken it personally.', (S, D) => S.pond === 'garden' && D.night],
-    ['There is a ring on the water. Nobody knows who started it.'],
+    ['There is a ring on the water. It was not you.'],
     ['You think about lunch. You are having lunch.'],
     ['Somewhere a frog has jumped in. You heard the sound of water.'],
     ['Nobody has said anything for a while. It is going well.'],
@@ -454,7 +453,7 @@
   ].map(([id, name, how, when, joke]) => ({ id, name, how, when, joke }));
 
 // What the others say when you have had enough.
-  const BURPED = ['pardon', 'charming', 'better?', 'I felt that', 'seven out of ten', 'not in front of the cow', 'was that the drains', 'bless you', 'my hat has moved', 'eight. a strong eight'];
+  const BURPED = ['pardon', 'charming', 'better?', 'I felt that', 'seven out of ten', 'not at the table', 'was that the drains', 'bless you', 'my hat has moved', 'eight. a strong eight'];
     TE.text = {
     BURPED, MOVED, BROODY, BANK, BEATS, SAY, PET, PETS, NAMES, CARDS, MUM, QUIET, PRIDE, DAYS, AGES };
 })(typeof window !== 'undefined' ? window : globalThis);

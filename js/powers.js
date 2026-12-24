@@ -321,6 +321,7 @@
     V.lickBank = -8; // nobody helps themselves just now
     V.spawnIn = C.out + FRONT + (self ? 0.1 : 0.55);
     if (self) return;
+    V.pops = V.pops.filter(p => !p.prize); // one large thing to read at a time
     $('#pond').classList.add('croaking');
     V.due = C.n + C.cold;
     V.hushed = V.t + OUT + FRONT;
@@ -1305,7 +1306,7 @@
       // The others give it a mark. Nobody has ever been given a ten for anything under five hundred.
       const list = V.toads.filter(o => here(o) && !V.NO_PAD[o.id]),
         mark = b.n >= 500 ? 9 : clamp(Math.round(1 + b.k * 8 + rnd(-1, 0.6)), 0, 8);
-      if (list.length) V.say(pick(list), ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][mark], '', 1.3);
+      if (list.length) V.say(pick(list), ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][mark] + ' out of ten', '', 1.5);
     }
     if (b.t > WIND + b.len + 1) B = null;
   }

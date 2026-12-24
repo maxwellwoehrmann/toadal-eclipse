@@ -50,7 +50,7 @@
       rule: 'Sits. Waits. Eats. No tricks.',
       hello: 'This is Gerald. He was already on his way.',
       fact: 'A toad mostly sees food only when it moves. A fly sitting still right in front of it usually gets no reaction at all.',
-      more: 'Toads flick their tongues at over three and a half metres a second. A 2022 study in Britain found more than fifty of them up trees, one of them three metres up. Nobody is sure what they were doing there.'
+      more: 'Toads flick their tongues at over three and a half metres a second. A 2022 study in Britain found more than fifty of them up trees, one of them three metres up. They have not said what they were doing there.'
     },
     {
       id: 'peeper',
@@ -89,7 +89,7 @@
       rule: 'Eats anything. 8% better for every kind of odd fly in your field guide.',
       hello: 'He looks at you as if deciding something.',
       fact: 'It eats almost anything that fits in its mouth: insects, mice, birds, snakes, turtles, other frogs, even small alligators.',
-      more: 'You can tell a male by his eardrums, which are bigger than his eyes. In 1970 NASA put two bullfrogs into orbit in a satellite of their own to find out about balance.'
+      more: 'You can tell a male by his eardrums, which are bigger than his eyes. Hers are the same size as her eyes.'
     },
     {
       id: 'dart',
@@ -167,7 +167,7 @@
       rule: 'Fades while you leave things alone. After three minutes without a tap, six times as much.',
       hello: 'You can see what it had for lunch. It was a fly.',
       fact: 'Asleep, it packs about 89 per cent of its red blood cells into its liver and turns two to three times more see-through.',
-      more: 'Nobody knows how it avoids blood clots. Rival males do push-ups on all fours. Fathers sit up with the eggs.'
+      more: 'How it avoids blood clots is not known. Rival males do push-ups on all fours. Fathers sit up with the eggs.'
     },
     {
       id: 'flying',
@@ -846,7 +846,7 @@
       does: 'Odd flies come 10% more often, for good.',
       say: 'You have licked the gnome. He has seen worse.',
       fly: "It is on the gnome's hat.",
-      plaque: "A frog's tongue is about ten times softer than yours."
+      plaque: "A frog's tongue is about ten times softer than a person's."
     },
     {
       id: 'cattail',
@@ -856,7 +856,7 @@
       does: 'Your own catches are worth 15% more, for good.',
       say: 'Taller than anyone who has ever trodden on you.',
       fly: 'It is on the very top of the bulrush, going round and round.',
-      plaque: 'The highest a wild common toad has been found up a tree is three metres. Nobody had asked it to.'
+      plaque: 'In the war they stuffed life jackets with bulrush fluff. A bulrush never mentions it.'
     },
     {
       id: 'giraffe',
@@ -1055,7 +1055,7 @@
       secs: 40,
       catches: 15,
       text: 'Forty seconds of everything, at once.',
-      joke: 'The Egyptians wore them as jewellery. Nobody is sure what for.'
+      joke: 'The Egyptians wore them as jewellery. Not this one.'
     },
     {
       id: 'fruit',
@@ -1064,7 +1064,7 @@
       catches: 40,
       need: ['total', 1],
       text: 'Forty catches in one.',
-      joke: 'Time flies like an arrow. This one flies like a strawberry.'
+      joke: 'It came with the peach. You do not remember a peach.'
     },
     {
       id: 'horse',
@@ -1148,7 +1148,7 @@
       secs: 150,
       stay: 0.42,
       need: ['made', 2 * M],
-      text: 'Gone in five seconds. It may be worth a fortune. It may not.',
+      text: 'Gone almost at once. It may be worth a fortune. It may not.',
       joke: 'An impostor. Some of them get less than five minutes. It is not wasting them on you.'
     },
     {
@@ -1788,7 +1788,7 @@
       id: 'clawed',
       name: 'Clawed frog',
       rule: 'Lay 50% more spawn. Some of it is copies. The tongue is borrowed.',
-      say: 'You have hands. You wave. Nobody knows what it means.',
+      say: 'You have hands. You wave. Everybody looks behind them.',
       fx: [x('spawn', 1.5)]
     }
   ];
@@ -1837,7 +1837,7 @@
       name: 'A crown',
       does: 'Each of your catches adds 3% more of what the pond makes in a second.',
       fx: [p('share', 0.03)],
-      joke: 'In the original she does not kiss the frog. She throws him at the wall. You kept the crown.'
+      joke: 'It was on the bank one morning. You have not asked whose.'
     },
     {
       id: 'bobble',

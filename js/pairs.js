@@ -815,7 +815,7 @@
     }
     if (!L) {
       const q = P.next[0];
-      if (!q || (q.wait -= dt) > 0 || TE.moments.now || V.big > 0) return;
+      if (!q || (q.wait -= dt) > 0 || V.stage.glass() || V.big > 0) return;
       P.next.shift();
       L = P.now = { r: q.r, p: q.r.pair, t: 0, stay: q.r.first ? 1.7 : 1.2 };
       makeWay(true);

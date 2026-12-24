@@ -404,13 +404,23 @@
     const L = M.now;
     if (!L) {
       // a croak, a burp, a caller at the water, a letter or two flies who have just met go first
-      if (M.next.length && !quiet() && !M.face && !M.up && !V.stage.pond() && !(TE.guests && TE.guests.now) && !(TE.pairs && TE.pairs.now)) begin(M.next.shift());
+      if (M.next.length && !quiet() && !M.face && !M.up && !V.stage.pond() && !V.stage.powers() && !(TE.guests && TE.guests.now) && !(TE.pairs && TE.pairs.now)) begin(M.next.shift());
       return;
     }
     if (quiet() || V.leaving) return end();
     const was = L.t,
       q = V.hero;
-    if (V.hushed > V.t) L.fast = 2.6; // you are about to say something, and it is loud
+    if (V.hushed > V.t) {
+      // You are about to say something, and it is loud. If nothing has been licked yet, all of this can wait.
+      if (was < T.hit && !L.said) {
+        L.said = true;
+        end();
+        V.coming[L.mark.id] = 1;
+        M.next.unshift({ mark: L.mark, say: L.say });
+        return;
+      }
+      L.fast = 2.6;
+    }
     L.t += dt * Math.max(L.fast, M.next.length ? 2 : 1);
     lay(L);
     if (crossed(L, was, T.tongue) && !V.whip) {
@@ -448,13 +458,13 @@
     if (crossed(L, was, T.off)) TE.audio.sfx('unstick');
     if (crossed(L, was, T.shut)) TE.audio.sfx('tick');
     if (crossed(L, was, T.fall) && !L.star && !V.calm) TE.audio.sfx('tumble');
-    V.lookAt = L.t < T.fall ? { x: L.x, y: L.y } : { x: L.home[0], y: L.home[1] };
+    V.lookAt = L.look = L.t < T.fall ? { x: L.x, y: L.y } : { x: L.home[0], y: L.home[1] };
     if (crossed(L, was, T.land)) {
       const [x, y, z] = L.home;
       delete V.coming[L.mark.id];
-      V.pop(x, L.star ? y + z * 2 + V.U * 0.05 : y - z * 1.1 - V.U * 0.055, bonus(), { size: V.U * 0.052, col: '#ffe27a', life: 2.6, rise: 0.02 });
-      if (L.mark.does) V.pop(x, y - z * 1.1, L.mark.does, { size: clamp(V.U * 0.031, 14, 21), col: '#d6f7c0', life: 2.8, rise: 0.02, weight: 700 });
-      if (L.star) TE.audio.sfx('appear');
+      V.pop(x, L.star ? y + z * 2 + V.U * 0.05 : y - z * 1.1 - V.U * 0.055, bonus(), { size: V.U * 0.052, col: '#ffe27a', life: 2.6, rise: 0.02, prize: 1 });
+      if (L.mark.does) V.pop(x, y - z * 1.1, L.mark.does, { size: clamp(V.U * 0.031, 14, 21), col: '#d6f7c0', life: 2.8, rise: 0.02, weight: 700, prize: 1 });
+      if (L.star || V.aloft(TE.data.MARKS.indexOf(L.mark))) TE.audio.sfx('appear'); // it stays up there
       else {
         TE.audio.sfx('plop', { size: 1.5, pan: (x / V.W) * 1.4 - 0.7 });
         V.burst(x, y + z * 0.4, 9, ['#e8fbf2', '#ffe27a', '#8fd0c0'], 0.7, 1.1);
@@ -470,7 +480,7 @@
     delete V.coming[L.mark.id];
     if (!L.said) L.say(false);
     M.now = null;
-    V.lookAt = null;
+    if (V.lookAt === L.look) V.lookAt = null; // somebody else may have pointed at something meanwhile
     // where you are going next is not said on top of what you have just got
     const P = $('#pond').classList;
     P.remove('reaching');
@@ -1003,7 +1013,7 @@
   }
   V.join('step', step);
   V.join('top', front);
-  V.stage.glass = () => !!(M.now || M.face);
+  V.stage.glass = () => !!(M.now || M.face || V.pops.some(p => p.prize)); // and what it was worth has been read
   Object.assign(M, { stretch, reach, stream, tip });
   TE.moments = M;
 })(typeof window !== 'undefined' ? window : globalThis);

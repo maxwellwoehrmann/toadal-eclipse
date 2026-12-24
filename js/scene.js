@@ -29,18 +29,21 @@
     axolotl: [[0.777, 0.991], [0.878, 1.03], [0.711, 1.03]],
     purple: [[0.242, 0.761]]
   };
-  // Where the things you have licked stand on the far bank, in the order of data.js: [across, row]. The toads on the log sit in front
-  // of them, so they are arranged like people in a photograph: in the gaps, and behind, a little higher up.
+  // Where the things you have licked are kept, in the order of data.js: [across, row]. The toads on the log sit in front of them, so
+  // the ones on the far bank are arranged like people in a photograph: in the gaps, and behind, a little higher up. Whatever flies
+  // hangs in the air over the cows, [across, 2, how high], and moves about a little.
   const SPOTS = [
-    [0.03, 0], [0.322, 0], [0.448, 1], [0.222, 0], [0.672, 1], [0.272, 0], [0.784, 1], [0.56, 1], [0.126, 0], [0.902, 0],
-    [0.616, 2], [0.392, 2], [0.728, 2], [0.078, 0], [0.84, 2], [0.955, 0], [0.504, 2], [0.335, 2], [0.175, 1], [0.255, 2]
+    [0.03, 0], [0.322, 0], [0.448, 1], [0.222, 0], [0.672, 1], [0.272, 0], [0.784, 1], [0.56, 1], [0.165, 2, 0.17], [0.902, 0],
+    [0.612, 2, 0.19], [0.232, 2, 0.145], [0.688, 2, 0.15], [0.078, 0], [0.765, 2, 0.195], [0.955, 0], [0.84, 2, 0.15], [0.35, 2, 0.155], [0.126, 1], [0.296, 2, 0.195]
   ];
   // The middle of one of them, and its size.
   const spot = i => {
-    const [x, row] = SPOTS[i],
-      z = S.U * [0.052, 0.05, 0.046][row];
-    return [x * (S.W - (S.lane ? 40 : 0)), S.hz * S.H + S.U * [0.006, -0.024, -0.049][row] - z * 0.475, z];
+    const [x, row, up = 0] = SPOTS[i],
+      z = S.U * [0.052, 0.05, 0.044][row],
+      drift = up && !S.calm ? Math.sin(S.t * 0.7 + i * 2.1) * S.U * 0.0035 : 0;
+    return [x * (S.W - (S.lane ? 40 : 0)), S.hz * S.H - S.U * (up || [-0.006, 0.024][row]) - z * 0.475 + drift, z];
   };
+  const aloft = i => !!SPOTS[i] && SPOTS[i][1] === 2;
   const PLUMP = { goliath: 0.6, bullfrog: 0.72, cane: 0.74, axolotl: 0.86, surinam: 0.86, spadefoot: 0.86 };
   const NO_PAD = { surinam: 1, spadefoot: 1, goliath: 1, axolotl: 1, purple: 1 },
     NO_TONGUE = { surinam: 1, clawed: 1, axolotl: 1, purple: 1 };
@@ -135,7 +138,7 @@
   // What is on. Every file that sometimes has something large going on says so in here, under a name of its own, and whoever was only
   // thinking of starting something by themselves asks first. V.taken('bets'): is there anything on that is not a bet?
   const stage = {
-    pond: () => S.only || S.egg || S.leaving || S.noHero || S.big > 0 || !!S.belch || !!(TE.finale && TE.finale.on) || !!document.querySelector('dialog')
+    pond: () => S.only || S.egg || S.leaving || S.noHero || S.big > 0 || !!S.belch || !!(TE.finale && TE.finale.on) || S.welcome || !!document.querySelector('dialog') // welcome: there is a card up that says how long you were gone
   };
   const taken = but => Object.keys(stage).some(k => k !== but && stage[k]());
   const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
@@ -577,7 +580,7 @@
     }
     const d = from ? Math.hypot(target.x - from.x, target.y - from.y) : Math.hypot(target.x - m.x, target.y - m.y),
       out = o.out ? clamp(o.out, 0.045, 0.16) : from ? clamp(0.03 + (d / S.U) * 0.06, 0.03, 0.09) : flight(d);
-    if (q.hero && !o.quiet) TE.audio.sfx('flick', { out, v: from ? 0.6 : 1 });
+    if (q.hero && !o.quiet) TE.audio.sfx('flick', { out, v: from ? 0.6 : 1 }); // quiet: it was not your idea
     const g = {
       from,
       riders,
@@ -608,7 +611,6 @@
       q.leanTo = clamp((target.x - m.x) / S.U, -1, 1) * 0.17;
       q.sqv -= 5;
     }
-    if (q.hero && !o.quiet) TE.audio.sfx('flick', { out: S.tongues[S.tongues.length - 1].out }); // quiet: it was not your idea
     q.aimAt = { x: target.x, y: target.y, t: S.t + 0.25 };
     aimEyes(q);
     return g;
@@ -811,7 +813,7 @@
   function pop(x, y, text, o = {}) {
     if (S.pops.length > 34) S.pops.shift();
     const half = Math.min(S.W / 2 - 4, Math.max(26, String(text).length * (o.size || S.U * 0.042) * 0.27 + 6));
-    x = clamp(x, half, S.W - half);
+    x = clamp(x, half, S.W - half - (S.lane ? 40 : 0)); // nor behind the ruler
     const top = x - half < S.hudW ? S.hudH + (o.size || S.U * 0.042) : 20; // numbers in the air stay out from behind the count
     S.pops.push({
       x,
@@ -823,9 +825,11 @@
       size: o.size || S.U * 0.042,
       col: o.col || '#fff6d6',
       weight: o.weight || 0, // 0: the fat letters. For whole sentences: 700
+      prize: o.prize || 0, // what a landmark is worth. Nobody else says a number until it has been read
       vy: -S.U * (o.rise || 0.12)
     });
   }
+  const prized = () => S.pops.some(p => p.prize);
   function burst(x, y, n, cols, sp = 1, sz = 1) {
     if (S.calm) n = Math.ceil(n / 3);
     for (let i = 0; i < n && S.bits.length < 260; i++) {
@@ -854,9 +858,13 @@
   function ripple(x, y, r) {
     if (S.rings.length < 40 && wetAt(x, y)) S.rings.push({ x, y, t: 0, r });
   }
+  const under = q => {
+    for (let n = 0; q && q.on && n < 12; n++) q = q.on;
+    return q;
+  };
   function say(q, text, name, dur = 1.5) {
     if (!text) return;
-    S.says = S.says.filter(s => s.q !== q);
+    S.says = S.says.filter(s => under(s.q) !== under(q)); // one at a time for everybody in a pile, or none of it can be read
     S.says.push({ q, text, name, t: 0, dur });
   }
 
@@ -877,7 +885,8 @@
     if (S.egg) return sweeping ? false : S.tapEgg(x, y); // the egg lives in lives.js
     if (!sweeping) {
       const w = (S.webAt || []).find(q => Math.hypot(q.x - x, q.y - y) < Math.max(22, q.r * 1.5));
-      if (w) {
+      const [f] = w ? near(x, y, reach()) : []; // a fly under the finger always wins
+      if (w && !(f && g.canLick() && Math.hypot(f.x - x, f.y - y) < Math.hypot(w.x - x, w.y - y))) {
         openWeb(w);
         return true;
       }
@@ -1808,7 +1817,7 @@
       onHit(tongue) {
         stick(tongue, best);
         // a few numbers that can be read, and not a great many that cannot
-        if (S.earned && S.t - (S.toldAt || 0) > 0.34) {
+        if (S.earned && S.t - (S.toldAt || 0) > 0.34 && !prized()) {
           S.toldAt = S.t;
           pop(best.x, best.y - best.size * 0.4, '+' + TE.fmt(S.earned), { size: S.U * 0.031, col: '#dff2d8', life: 0.75 });
           S.earned = 0;
@@ -2019,12 +2028,12 @@
     const fl = count('flying');
     if (fl && !S.only && !S.noFlies && S.gliders.length < Math.min(3, showCount(fl)) && Math.random() < dt * 0.5) {
       const d = Math.random() < 0.5 ? 1 : -1;
-      S.gliders.push(Object.assign(blank(), { id: 'flying', d, t: 0, y0: rnd(0.04, 0.14), size: S.U * rnd(0.075, 0.1), life: rnd(5, 7) }));
+      S.gliders.push(Object.assign(blank(), { id: 'flying', d, t: 0, y0: (S.hudH + S.U * 0.12) / S.H + rnd(0, 0.06), size: S.U * rnd(0.075, 0.1), life: rnd(5, 7) }));
     }
     for (const q of S.gliders) {
       q.t += dt / q.life;
       q.x = S.W * (q.d > 0 ? lerp(-0.12, 1.12, q.t) : lerp(1.12, -0.12, q.t));
-      q.y = S.H * (q.y0 + q.t * q.t * S.hz * 0.72) + Math.sin(q.t * 14) * S.U * 0.012;
+      q.y = S.H * lerp(q.y0, Math.max(q.y0, S.hz * 0.72 + 0.09), q.t * q.t) + Math.sin(q.t * 14) * S.U * 0.012;
       q.aim.x = q.d * 0.7;
       q.aim.y = 0.2;
       q.look = q.aim;
@@ -2356,6 +2365,7 @@
         drawFly(c, 'fly', x + s * [0.55, -0.56, 0.02][i], y - s * [0.3, 0.52, 0.94][i], s * 0.34, 0, [0.9, -0.7, 2.6][i], 0.2);
       c.globalAlpha = 1;
     }
+    const glint = alpha(TE.light.col('#ffffff'), 0.8 - 0.55 * n);
     line(
       c,
       [
@@ -2363,7 +2373,7 @@
         [x + s * 0.56, y - s * 0.5]
       ],
       s * 0.06,
-      'rgba(255,255,255,.8)'
+      glint
     );
     if (fill > 0.5)
       line(
@@ -2374,7 +2384,7 @@
           [x - s * 0.3, y - s * 0.8]
         ],
         s * 0.02,
-        'rgba(255,255,255,.8)'
+        glint
       );
     if (since >= 0 && since < FROST.hold) {
       // three cracks, all at once
@@ -2454,9 +2464,11 @@
         TE.data.MARKS.forEach((m, i) => {
           if (!s.marks[m.id] || m.id === 'moon' || S.coming[m.id] || SPOTS[i][1] !== row) return;
           const [x, y, z] = spot(i);
-          oval(c, x, y + z * 0.47, z * 0.44, z * 0.08);
-          c.fillStyle = 'rgba(16,58,46,.3)';
-          c.fill();
+          if (row < 2) {
+            oval(c, x, y + z * 0.47, z * 0.44, z * 0.08);
+            c.fillStyle = 'rgba(16,58,46,.3)';
+            c.fill();
+          }
           stand(c, m.id, x, y + z * 0.47, z, c => TE.props.drawMark(c, m.id, x, y, z, 0));
         });
     if (s.up.log && I.drawLog) {
@@ -2844,7 +2856,17 @@
   function listen() {
     const cv = S.cv;
     cv.addEventListener('pointerdown', e => {
-      if (e.button > 0 || (S.carry && S.ptr.down)) return;
+      if (e.button > 0) return;
+      if (S.carry && S.ptr.down) {
+        // One hand is full, and the other one can still catch.
+        const [x, y] = at(e),
+          [f] = e.pointerId === S.finger ? [] : near(x, y, reach());
+        if (f && !f.bent && G().canLick()) {
+          e.preventDefault();
+          snap(f);
+        }
+        return;
+      }
       S.finger = e.pointerId;
       e.preventDefault();
       const was = document.activeElement;
@@ -2984,6 +3006,7 @@
     where,
     bank,
     spot,
+    aloft,
     SEATS,
     NO_PAD,
     // a tap that found nothing, for whoever wants it

@@ -139,6 +139,7 @@
       p,
       tag: o.tag,
       keep: o.keep,
+      on: o.on, // something that belongs to it, and happens when it is said
       grand: !!o.grand,
       at: performance.now(),
       secs: (bits.length < 2 && o.secs) || clamp(bits[0].length * 0.062, 2.4, 7)
@@ -159,14 +160,15 @@
     }
     return out;
   }
-  let talkMin = 0; // long enough to have been read
+  let talkMin = 0, // long enough to have been read
+    spokeAt = 0; // when he stopped, or is going to
   function speak(dt) {
     talkT -= dt;
     talkMin -= dt;
     const v = $('#voice');
     if (talkT > 0) return;
     const now = performance.now();
-    talk = talk.filter(q => q.p >= 4 || q.keep || now - q.at < 18000); // a remark that has missed its moment is not made
+    talk = talk.filter(q => q.p >= 4 || q.keep || now - q.at < (q.p < 3 ? 7000 : 18000)); // a remark that has missed its moment is not made
     if (talk.length) {
       const q = talk.shift();
       if (q.rest.length)
@@ -174,11 +176,14 @@
           ...q,
           text: q.rest[0],
           rest: q.rest.slice(1),
+          on: null,
           p: Math.min(8.5, q.p + 1),
           at: now,
           secs: clamp(q.rest[0].length * 0.062, 2.4, 7)
         }); // the second breath comes straight after the first
+      if (q.on) q.on();
       v.textContent = q.text;
+      spokeAt = now + q.secs * 1000;
       v.classList.toggle('grand', q.grand);
       v.classList.remove('off');
       talkT = q.secs;
@@ -477,7 +482,11 @@
         y0 = stay && stay.getBoundingClientRect().top;
       slide([...box.children], () => {
         swap(box, list);
-        if (stay && stay.isConnected) P.scrollTop += stay.getBoundingClientRect().top - y0;
+        if (stay && stay.isConnected) {
+          const by = stay.getBoundingClientRect().top - y0;
+          P.scrollTop += by;
+          owed += by;
+        }
       });
       $('#many').hidden = vis.length < 2;
       $('#many').parentNode.hidden = !vis.length;
@@ -737,6 +746,7 @@
     const key = [S.genes.bodies, S.genes.ponds, S.genes.hat1, D.hatSlots, choice.body, choice.pond, S.worn, S.spawn].join('|');
     if (key === sig.egg && !force) return;
     sig.egg = key;
+    $('#btnRefund').hidden = !Object.values(S.genes).some(Boolean); // there is nothing to put back yet
     set($('#btnHatch'), spare().length ? `Hatch, with ${fmt(S.spawn)} spawn to spare` : 'Hatch');
     document.querySelectorAll('#p-egg .purse b').forEach(n => (n.textContent = fmt(S.spawn)));
     icon($('#p-egg .purse canvas'), 26, I().UI && I().UI.spawn);
@@ -1193,7 +1203,8 @@
       if ((q.t -= dt) < 0) arrive(q, q.n);
       else wait += q.n;
     }
-    const to = Math.max(0, S.flies - wait),
+    // What is still on its way holds the count back, but nothing ever takes it down except paying for something.
+    const to = Math.max(Math.min(shown, S.flies), S.flies - wait),
       gap = to - shown;
     if (Math.abs(gap) < 0.6 || S.flies < 100 || Math.abs(gap) < to * 1e-9) shown = to;
     else shown += gap * (1 - Math.exp(-dt * (gap < 0 ? DRAIN : pace)));
@@ -1320,6 +1331,7 @@
       TE.scene.hudW = Math.min(a.right - z.left, z.width * 0.8);
       TE.scene.hudH = low - z.top;
     }
+    flag($('#pond'), 'handful', !!TE.scene.carry || TE.scene.says.length > 0);
     const list = Object.keys(S.buffs)
       .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
       .filter(b => b.q);
@@ -1375,7 +1387,7 @@
             c.beginPath();
             c.arc(0, 0, 32.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * r);
             c.lineWidth = 4;
-            c.strokeStyle = '#ff6d8a';
+            c.strokeStyle = '#a9dc7c'; // pink is for tongues
             c.stroke();
           }
         });
@@ -1803,7 +1815,16 @@
     if (!still()) $('#count').animate({ translate: ['0', '-5px', '4px', '-2px', '0'] }, { duration: 230 });
   }
   let touched = -1e9,
+    owed = 0, // how far the shop has been moved from under you, to keep the same toad under your thumb
     boughtUp = -1e9;
+  // And when your thumb has gone, it goes back to where it was. Otherwise it walks off down the page, one newcomer at a time.
+  function giveBack() {
+    const P = $('#p-pond');
+    if (!owed || P.hidden || performance.now() - touched < 4000) return;
+    if (matchMedia('(hover: hover)').matches && $('#toads').matches(':hover')) return;
+    P.scrollBy({ top: -owed, behavior: still() ? 'auto' : 'smooth' });
+    owed = 0;
+  }
   function buying(host) {
     host.addEventListener(
       'pointerdown',
@@ -1892,20 +1913,32 @@
                 ? 'Gerald kept your place.'
                 : 'Gerald did not notice.';
     const n = el(
-      'button',
+      'div',
       'back',
-      `<b>You were gone ${esc(span(r.secs))}.</b> ${who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
+      `<b>You were gone ${esc(span(r.secs))}.</b> ${who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.spent > r.flies * 0.1 ? (r.more ? ` They have spent ${say(r.spent)} on each other.` : ' They have spent it on each other.') : ''}${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
     );
     $('#pond').append(n);
-    const more = r.more === undefined ? r.flies : r.more;
+    n.setAttribute('role', 'status');
+    const more = r.more === undefined ? r.flies : r.more; // some of it has been spent: they go shopping without you
     if (more) road.add({ n: more, t: 0.8, pace: 2 }); // and then it is all counted in, while you look
-    const off = () => {
-      n.classList.add('off');
-      setTimeout(() => n.remove(), 500);
-    };
-    n.onclick = off;
-    setTimeout(off, 14000);
+    // It is only words: whatever is behind it can be caught through it. And once you are at work again it goes.
+    if (welcome) welcome.off();
+    TE.scene.welcome = true;
+    const w = (welcome = {
+      at: performance.now(),
+      off() {
+        if (welcome === w) {
+          welcome = null;
+          TE.scene.welcome = false;
+        }
+        n.classList.add('off');
+        setTimeout(() => n.remove(), 500);
+      }
+    });
+    setTimeout(() => welcome === w && w.off(), 9000);
   }
+  let welcome = null;
+  const atWork = () => welcome && performance.now() - welcome.at > 2600 && welcome.off();
 
   /* ---------- start ---------- */
   function init(game) {
@@ -1919,7 +1952,9 @@
     g.on('catch', r => {
       mouth += r.n;
       mouthT = 0;
+      atWork();
     })
+      .on('croak', p => p.auto || atWork())
       .on('swallow', () => {
         if (mouth) bump(1);
         mouth = 0;
@@ -1947,6 +1982,7 @@
       }
     };
     $('#many').children[0].setAttribute('aria-pressed', true);
+    for (const how of ['wheel', 'touchmove']) $('#p-pond').addEventListener(how, () => (owed = 0), { passive: true }); // you have been somewhere yourself
     $('#ideaMore').onclick = () => {
       allIdeas = !allIdeas;
       refresh(true);
@@ -1972,7 +2008,8 @@
         $('#panels').append(n);
       }
     let a = 0,
-      b = 0;
+      b = 0,
+      here = 0; // as long as there is something in sight that can be bought, nobody needs to be sent anywhere
     if (!P.hidden && innerWidth < 640) {
       const r = P.getBoundingClientRect();
       for (const n of P.querySelectorAll('.buy.can')) {
@@ -1980,15 +2017,19 @@
         if (!q.width || q.left > r.right || q.right < r.left) continue;
         if (q.bottom < r.top + 10) a++;
         else if (q.top > r.bottom - 10) b++;
+        else here++;
       }
     }
-    $('#edgeUp').hidden = !a;
-    $('#edgeDown').hidden = !b;
+    $('#edgeUp').hidden = !a || !!here;
+    $('#edgeDown').hidden = !b || !!here;
     set($('#edgeUp'), a + ' above you can afford');
     set($('#edgeDown'), b + ' below you can afford');
   }
   function update(dt) {
-    if (tick % 4 === 0) edges();
+    if (tick % 4 === 0) {
+      edges();
+      giveBack();
+    }
     speak(dt);
     tick++;
     drawHud();
@@ -2006,6 +2047,8 @@
     init,
     update,
     voice,
+    spoke: () => spokeAt,
+    roomy: () => matchMedia('(min-width: 640px) and (max-width: 979px) and (min-height: 431px), (min-width: 980px) and (min-height: 1000px)').matches, // as in style.css, .idea em
     show,
     refresh,
     openEgg,

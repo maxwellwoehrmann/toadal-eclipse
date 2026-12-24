@@ -280,8 +280,7 @@
       if (!S.flags['b_' + b.id] && b.when(S, D, g) && !TE.deliveries.coming(b.id)) {
         S.flags['b_' + b.id] = 1;
         if (b.until && b.until(S, D)) continue;
-        voice(b.say, { p: b.p || 2, keep: 1 });
-        if (b.art === 'tadpole') U.tadpole && U.tadpole();
+        voice(b.say, { p: b.p || 2, keep: 1, on: b.art === 'tadpole' ? U.tadpole : null });
         break;
       }
     if (!S.flags.bent && !bentOut && L.caught >= 20 && S.run.secs > 25) {
@@ -312,7 +311,8 @@
         landOnWall();
       }
     }
-    if (performance.now() > quietAt) {
+    if (performance.now() > quietAt && quietAt && performance.now() - U.spoke() < 20000) quietAt = performance.now() + 8000; // it is not quiet yet
+    else if (performance.now() > quietAt) {
       if (quietAt) {
         const ok = TE.text.QUIET.filter(q => !quietSaid.includes(q) && (!q[1] || q[1](S, D))),
           q = ok[Math.floor(Math.random() * ok.length)];
@@ -444,7 +444,8 @@
         if (!p.auto) TE.moments.stretch(p.n);
       })
       .on('upgrade', u => {
-        if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1; // what it looks like is up to the shop: see serve() in ui.js
+        // The joke is told by him where there is no room for it on the card. What it looks like is up to the shop: see serve() in ui.js
+        if (!S.told[u.id] && u.id !== 'reflex1' && !U.roomy() && voice(`${u.name}. ${u.joke}`, { p: 0.5 })) S.told[u.id] = 1;
         TE.deliveries.bought(u); // and if it is something that stands in the pond, it comes there by itself
       })
       .on('gene', () => {
@@ -492,7 +493,7 @@
       })
       .on('ach', a => {
         V.hero.warts = D.warts + 1;
-        voice(`You have a new wart. ${a.name}.`, { p: 1 });
+        voice(`You have a new wart. ${a.name}.`, { p: D.warts > 3 ? 0.5 : 1 }); // after a few of them, only if nobody else is waiting to speak
         if (D.warts < 3) U.refresh();
       })
       .on('hat', h => {
@@ -504,7 +505,7 @@
       .on('star', p => voice(`A star, for ${p.pond.name.toLowerCase()}. ${p.pond.stars[p.i].does}.`, { p: 2 }))
       .on('parcel', openParcel)
       .on('moonTap', moonTap)
-      .on('streakEnd', p => p.n >= X.BURP_AT && V.burp(p.n, p.pay))
+      .on('streakEnd', p => p.pay && V.burp(p.n, p.pay))
       .on('full', p => {
         // It keeps for a moment, if your tongue is somewhere else.
         const go = left => (left > 0 && (V.big > 0 || V.stage.glass() || V.stage.pairs()) ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true));
@@ -514,6 +515,7 @@
         if (!b.great) return once('burp') && voice(`You have burped. It was worth ${fmt(b.pay)} ${b.pay === 1 ? 'fly' : 'flies'}.`, { p: 2 });
         const n = S.life.burps,
           first = once('bigburp');
+        if (first) once('burp'); // the small ones need no introduction after that
         if (first) voice('That was you.', { p: 4 });
         else if (n >= 3 && once('bigburp3')) voice('They stay like that for a few seconds. They are worth double.', { p: 3 });
         else if (n >= 10 && once('bigburp10')) voice('Everybody has agreed not to mention it.', { p: 3 });
@@ -609,7 +611,7 @@
     moon: 'No.',
     cow: 'Moo.',
     toad: 'Yes.',
-    frog: 'Nobody has said anything.',
+    frog: 'There has been a short silence.',
     nobody: 'Nobody has said anything.',
     prince: 'Nobody has kissed you so far. It is early.'
   };
@@ -863,9 +865,7 @@
   // Coming back after some time: the pond did not stop.
   function back(secs) {
     S.last = Date.now();
-    const had = S.flies,
-      r = g.away(secs);
-    r.more = Math.max(0, S.flies - had); // some of it has been spent: they go shopping without you
+    const r = g.away(secs);
     V.syncToads(true);
     V.purpleUp = r.secs > 60 && D.toad.purple.n ? 3 : 0;
     if (secs > 60 && r.flies > 0 && !S.flags.ending) {

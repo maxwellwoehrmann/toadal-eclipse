@@ -215,6 +215,10 @@
     if (elsewhere() && !(n.b.id === 'croak' && V.stage.powers())) return over('off'); // a croak that was not enough may be followed by one that is
     n.t += dt;
     if (n.t > 1.4) n.left -= dt; // he has to finish speaking first
+    if (n.t > 14 && !n.again && n.left > 5) {
+      n.again = true; // perhaps you were busy
+      V.say(n.q, n.b.say(n), n.q.name, 2.8);
+    }
     const w = n.b.watch && n.b.watch(n, dt);
     if (n.b.patient && n.t <= 0.2) n.left = n.b.secs;
     if (w === 'won' || w === 'lost') return over(w);

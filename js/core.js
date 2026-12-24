@@ -500,7 +500,7 @@
     function endStreak(loud) {
       const st = S.streak,
         n = st.n,
-        pay = n >= X.BURP_AT ? Math.floor((st.sum || 0) * 0.06 * (n / (n + 60))) : 0;
+        pay = n >= X.BURP_AT && (S.flags.bent || S.life.metas) ? Math.max(1, Math.floor((st.sum || 0) * 0.06 * (n / (n + 60)))) : 0; // not on the very first evening: there is a fly to be followed
       st.n = st.left = st.sum = 0;
       if (pay) gain(pay);
       if (loud) emit('streakEnd', { n, pay });
@@ -674,7 +674,7 @@
     // self: nobody pressed anything. It just came out.
     function croak(self) {
       if (!D.canCroak || S.croak > 0) return false;
-      const n = Math.max(1, Math.floor(seconds(D.croakSecs) + D.click * D.swarm));
+      const n = Math.max(1, Math.floor(seconds(D.croakSecs) + D.click * D.swarm * x('croak.power')));
       gain(n);
       S.croak = D.croakCool;
       S.run.croaks++;
@@ -1027,6 +1027,7 @@
     // Time nobody was watching: the same rules in bigger steps, up to a limit. Purple frogs come out.
     function away(secs) {
       const t = clamp(secs, 0, D.offHours * 3600),
+        had = S.flies,
         made = S.run.made,
         born = S.run.births,
         eaten = S.run.eaten || 0,
@@ -1051,7 +1052,7 @@
       S.specials = [];
       S.buffs = left;
       recalc();
-      return { secs, counted: t, flies: S.run.made - made, born: S.run.births - born, eaten: (S.run.eaten || 0) - eaten };
+      return { secs, counted: t, flies: S.run.made - made, spent: Math.max(0, had + S.run.made - made - S.flies), more: Math.max(0, S.flies - had), born: S.run.births - born, eaten: (S.run.eaten || 0) - eaten };
     }
 
     Object.assign(g, {

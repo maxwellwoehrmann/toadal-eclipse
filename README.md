@@ -61,7 +61,7 @@ Each row in `data.js` has a list of effects, `fx`. An effect is a name, `x` (mul
 After a change, run these two. They need Node, and nothing else.
 
 ```
-node tools/check.js              # about five thousand checks: every promise is kept, no save is lost
+node tools/check.js              # about fourteen thousand checks: every promise is kept, no save is lost
 node tools/bot.js active 1 7     # a bot plays for an hour and prints when each new thing happens
 ```
 

@@ -874,6 +874,9 @@ h2 .all:active {
     translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1),
     box-shadow 0.16s;
 }
+#btnMeta {
+  margin: 10px 0 12px;
+}
 .big:active {
   translate: 0 4px;
   box-shadow: 0 0 0 var(--tongue-deep);
@@ -967,7 +970,8 @@ em {
 #toads .n {
   display: inline-block;
 }
-/* the thing itself is here, so its label can wait */
+/* the thing itself is here, so its label can wait. So it can while somebody is speaking, or being carried */
+.handful .stop b,
 .reaching .stop b,
 .croaking .stop b,
 .paired .stop b,
@@ -1620,6 +1624,7 @@ textarea {
     opacity 0.4s,
     scale 0.4s;
   animation: rise 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+  pointer-events: none;
 }
 .back span {
   display: block;
@@ -1917,6 +1922,13 @@ dialog.roll .big {
 @media (max-height: 430px) and (min-width: 600px) {
   #bank::after {
     scale: 0.62;
+  }
+  #tabs {
+    padding: 6px 4px 0;
+  }
+  #tabs button {
+    padding: 0 8px;
+    font-size: 16px;
   }
 }
 /* there the shop already says what is next, so the name on the water only shows when it is news, or when it is asked */

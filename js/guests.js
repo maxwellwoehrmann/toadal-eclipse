@@ -94,7 +94,7 @@
       say: 'Everybody has stopped talking.',
       done: 'She looked at you the way you look at flies.',
       again: 'She nodded this time. You did not.',
-      text: 'When a fox jumps on a mouse it cannot see, it likes to jump north-east, and that is mostly when it gets the mouse. Nobody is sure why. You have worked out which way you are facing.'
+      text: 'When a fox jumps on a mouse it cannot see, it likes to jump north-east, and that is mostly when it gets the mouse. It is not known why. You have worked out which way you are facing.'
     },
     {
       id: 'heron',
@@ -248,7 +248,7 @@
       w = n.w;
     F.now = null;
     $('#game').classList.remove('shy');
-    if (!(TE.finale && TE.finale.on)) V.lookAt = null;
+    if (!(TE.finale && TE.finale.on) && !(TE.lives && TE.lives.on)) V.lookAt = null;
     for (const q of V.toads)
       if (q.pushed) {
         q.x = q.u * (V.W - (V.lane ? 40 : 0));

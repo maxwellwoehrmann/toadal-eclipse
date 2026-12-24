@@ -98,7 +98,7 @@
     V.moon.up = { t: 0, x: m.x, y: m.y };
     q.busy = 0.45;
     q.sqv = 9;
-    V.lookAt = {
+    rising = V.lookAt = {
       get x() {
         return moonAt()[0];
       },
@@ -108,6 +108,7 @@
     };
     V.stir(0.8);
   };
+  let rising = null;
   function moonAt() {
     const M = V.moon,
       x = M.x * V.W,
@@ -122,7 +123,8 @@
   V.join('step', dt => {
     const up = V.moon.up;
     if (!up || (up.t += dt) < RISE) return;
-    V.moon.up = V.lookAt = null;
+    V.moon.up = null;
+    if (V.lookAt === rising) V.lookAt = null;
     for (const q of V.toads) if (Math.random() < 0.4) V.hop(q, 0.4);
   });
   V.join('front', (c, W, H) => {

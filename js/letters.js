@@ -22,7 +22,7 @@
       say: 'Do you have a name?',
       back: 'Nobody has ever asked me that. I thought about it for two days, which is quite a lot of me. No. But thank you.'
     },
-    { id: 'gerald', say: 'Gerald says hello.', back: 'Is Gerald the one who looks at the reed. I have sat on that reed. It is a good reed.' },
+    { id: 'gerald', say: 'Gerald says hello.', back: 'Is Gerald the one who looks at the reed? I have sat on that reed. It is a good reed.' },
     {
       id: 'looking',
       say: 'What are you looking for?',

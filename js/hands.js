@@ -1029,6 +1029,15 @@
 
   /* ---------- the ones who are too heavy ---------- */
   // They come up a little, out of politeness, and go back.
+  // Back he goes.
+  function rest(q, h) {
+    hand.tug = null;
+    q.paint = null;
+    if (h.e < 0.05) return;
+    q.sqv = 11;
+    V.splash(q.x, q.y, q.size * 0.8);
+    A.sfx('plop', { size: LOOKS[q.id].scale * 1.3, pan: panOf(q.x) });
+  }
   function tugging(dt) {
     const h = hand.tug;
     if (!h) return;
@@ -1038,18 +1047,15 @@
       on = p.down && !nobody() && V.toads.includes(q);
     h.t += dt;
     TE.game.state.quiet = 0;
-    if (!on) {
-      hand.tug = null;
-      q.paint = null;
-      if (h.e < 0.05) return;
-      q.sqv = 11;
-      V.splash(q.x, q.y, q.size * 0.8);
-      A.sfx('plop', { size: LOOKS[q.id].scale * 1.3, pan: panOf(q.x) });
-      return;
-    }
+    if (!on) return rest(q, h);
     const dx = (p.x - h.x) / U,
       dy = (h.y - p.y) / U,
       d = Math.hypot(dx, dy);
+    if (d > 0.22 || (d > 0.05 && V.near(p.x, p.y, V.reach()).length)) {
+      // That was a no. The finger goes on without him, and your tongue goes with it.
+      V.grab = null;
+      return rest(q, h);
+    }
     h.e += ((1 - Math.exp(-d / 0.12)) * clamp(0.35 + (dy / (d || 1)) * 0.75, 0, 1) - h.e) * Math.min(1, dt * 14);
     h.lean += (clamp(dx / 0.3, -1, 1) * 0.16 - h.lean) * Math.min(1, dt * 12);
     q.aimAt = { x: p.x, y: p.y, t: V.t + 0.2 };

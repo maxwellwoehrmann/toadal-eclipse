@@ -20,7 +20,7 @@ const ok = (c, m) => {
 // 1. Every effect key in the tables is read somewhere, and every key the engine reads exists or has a default.
 const src = ['core.js', 'scene.js', 'ui.js', 'main.js', 'finale.js'].map(f => fs.readFileSync(J(f), 'utf8')).join('\n'),
   uses = k =>
-    src.includes(`'${k}'`) ||
+    new RegExp(`\\b(?:x|add)\\('${k.replace('.', '\\.')}'`).test(src) || // read, and not only mentioned
     src.includes(`genes.${k})`) ||
     src.includes(`genes.${k} `) ||
     (/^toad\.|^cost\.|^auto\./.test(k) && (X.TOAD[k.split('.')[1]] || ['toad', 'stretch', 'up', 'toads', 'croak'].includes(k.split('.')[1])));
@@ -89,6 +89,30 @@ for (const r of rows.concat(X.TOADS, X.SPECIALS, X.PAIRS, X.ACH))
       ok(!/[!]/.test(r[k]), `${r.id}.${k} raises its voice: ${r[k]}`);
       ok(!/—/.test(r[k]), `${r.id}.${k} has a long dash`);
     }
+
+// Nobody anywhere raises their voice. Every string in every file, without the comments.
+for (const f of fs.readdirSync(J(''))) {
+  const t = fs.readFileSync(J(f), 'utf8'),
+    said = [];
+  for (let i = 0; i < t.length; i++) {
+    if (t.startsWith('//', i)) i = t.indexOf('\n', i);
+    else if (t.startsWith('/*', i)) i = t.indexOf('*/', i) + 1;
+    else if (/[(,=:[!&|?{};+]\s*$/.test(t.slice(Math.max(0, i - 12), i)) && t[i] === '/') {
+      // a pattern, which may hold anything
+      for (let set = false; ++i < t.length && (set || t[i] !== '/') && t[i] !== '\n'; ) {
+        if (t[i] === '\\') i++;
+        else if (t[i] === '[') set = true;
+        else if (t[i] === ']') set = false;
+      }
+    } else if (`'"\``.includes(t[i])) {
+      const q = t[i],
+        from = i;
+      while (++i < t.length && t[i] !== q) if (t[i] === '\\') i++;
+      said.push(t.slice(from + 1, i).replace(/\$\{[^}]*\}/g, ''));
+    }
+  }
+  for (const s of said) ok(!/[a-z]!(?!=)|^!+$/i.test(s) && !/\w ?— ?\w/.test(s), `${f} raises its voice: ${s.slice(0, 90)}`);
+}
 
 // Whatever you tap answers: every hat but one, in the right order, with sounds that exist, and without raising its voice.
 {
@@ -552,6 +576,13 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     S = g.state;
   let end = null;
   g.on('streakEnd', p => (end = p));
+  S.streak = { n: 100, left: 0.05, sum: 1e6 };
+  g.tick(0.1);
+  ok(end && end.n === 100 && !end.pay, 'nobody burps before the one with the bent wing has been');
+  S.flags.bent = 1;
+  S.streak = { n: X.BURP_AT, left: 0.05, sum: X.BURP_AT };
+  g.tick(0.1);
+  ok(end.pay === 1, 'and a burp is never worth nothing');
   S.streak = { n: 100, left: 0.05, sum: 1e6 };
   const f0 = S.flies;
   g.tick(0.1);
