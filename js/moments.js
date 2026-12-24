@@ -367,8 +367,8 @@
       m = V.mouthOf(q),
       top = L.y - L.r - 1,
       K = [
-        [0, (m.y - q.y) / s],
-        [30, (m.y - q.y) / s + 5],
+        [0, (m.y - q.y) / s + 9],
+        [27, (m.y - q.y) / s + 9],
         [L.x + L.r * 1.9, L.y + L.r * 0.9],
         [L.x + L.r * 1.55, top + L.r * 0.3],
         [L.x + L.r * 0.5, top - 2],
@@ -389,7 +389,7 @@
           : L.t < 0.42
             ? 0.76 + 0.23 * ((L.t - 0.2) / 0.22)
             : 0.99 * (1 - eIn((L.t - 0.42) / 0.18));
-    if (k > 0.02) ribbon(c, brow(k), V.U * 0.0135, 1);
+    if (k > 0.02) ribbon(c, brow(k), V.U * 0.0135);
   }
   // Something that has just been hit: a wobble that dies away. An exact curve, so a slow frame cannot make it explode.
   const ring = (t, size, fast, fade) => (t < 0 ? 0 : size * Math.exp(-fade * t) * Math.sin(fast * t));
@@ -475,14 +475,22 @@
   }
 
   // A tongue with a near end and a far end. P: [x, y, how wide it is there, 0 to 1], w: how wide that is.
-  function ribbon(c, P, w, size) {
+  const PINK = { edge: '#a82a4c', mid: '#ff6d8a', core: 'rgba(255,214,222,.75)', wet: 'rgba(255,230,235,.9)', k: 1 };
+  function ribbon(c, P, w) {
     if (P.length < 2) return;
-    const n = P.length;
+    const n = P.length,
+      ink = (V.ink && V.ink(V.hero)) || PINK; // it is not always pink (powers.js)
+    w *= ink.k;
     for (const [k, col] of [
-      [0.875, '#a82a4c'],
-      [0.56, '#ff6d8a'],
-      [0.15, 'rgba(255,214,222,.75)']
+      [0.875, ink.edge],
+      [0.56, ink.mid],
+      [0.15, ink.core]
     ]) {
+      c.fillStyle = col;
+      if (P[0][2] > 0.5 && k > 0.2) {
+        oval(c, P[0][0], P[0][1], w * k, w * k); // the root of it is round
+        c.fill();
+      }
       c.beginPath();
       for (const d of [1, -1])
         for (let j = 0; j < n; j++) {
@@ -494,15 +502,14 @@
           c.lineTo(P[i][0] - (b[1] - a[1]) * z, P[i][1] + (b[0] - a[0]) * z);
         }
       c.closePath();
-      c.fillStyle = col;
       c.fill();
     }
     const [x, y, s] = P[n - 1],
-      r = w * s * size;
+      r = w * s;
     for (const [dx, dy, rx, col] of [
-      [0, 0, 1.35, '#a82a4c'],
-      [0, 0, 1.02, '#ff6d8a'],
-      [0.3, -0.35, 0.32, 'rgba(255,230,235,.9)']
+      [0, 0, 1.35, ink.edge],
+      [0, 0, 1.02, ink.mid],
+      [0.3, -0.35, 0.32, ink.wet]
     ]) {
       oval(c, x + dx * r, y + dy * r, r * rx, r * rx);
       c.fillStyle = col;
@@ -707,7 +714,7 @@
       const P = part(L, way).map(p => [p[0] * r, p[1] * r, lerp(L.thin, 1, Math.pow(Math.min(1, p[2] / L.touch), 1.5))]),
         pat = t > T.top && t < T.off ? Math.sin(((t - T.top) / (T.off - T.top)) * Math.PI) * r * 0.05 : 0; // it was sitting just here
       P[P.length - 1][1] -= pat;
-      ribbon(c, P, r * 0.15, 1);
+      ribbon(c, P, r * 0.15);
     }
     // the slap
     const p = (t - T.hit) / 0.17;
