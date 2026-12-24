@@ -819,11 +819,17 @@
       makeWay(true);
       sfx('meet');
     }
+    lay(L);
+    if (L.hold > 0) {
+      L.hold -= dt;
+      return;
+    }
     const was = L.t;
     L.t += dt;
-    lay(L);
     if (was < IN && L.t >= IN) {
-      if (!V.calm) V.stop = 0.05;
+      // The two of them stick for a moment, squashed. The pond does not: somebody may be in the middle of a lick.
+      L.t = IN;
+      L.hold = V.calm ? 0 : 0.055;
       V.smack(L.x, L.y, L.z * 0.34, true);
       V.burst(L.x, L.y, 8, ['#ffe27a', '#fff6d6', '#ffffff'], 1.1, 1.2);
       for (const q of V.toads) {
@@ -833,7 +839,7 @@
       V.hero.aimAt = { x: L.x, y: L.y, t: V.t + L.stay };
       const f = WORLD[L.p.id];
       if (f && f.start) f.start(L);
-      for (const [at, name, o] of FOLEY[L.p.id] || []) V.after(at, () => P.now === L && sfx(name, o));
+      for (const [at, name, o] of FOLEY[L.p.id] || []) V.after(at + L.hold, () => P.now === L && sfx(name, o));
       if (L.r.first) V.after(0.5, () => TE.main.voice(L.p.joke, { p: 4 })); // the name is up there already
     }
     const f = WORLD[L.p.id];
@@ -855,7 +861,7 @@
       t = L.t - IN,
       out = L.go ? clamp((L.t - L.go) / OUT, 0, 1) : 0,
       hush = 1 - out * out;
-    if (t > 0) web(c, L.x, L.y, z, t, hush);
+    if (t >= 0) web(c, L.x, L.y, z, t, hush);
     c.save();
     c.translate(L.x, L.y);
     if (out) {
