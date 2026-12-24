@@ -298,6 +298,8 @@
       c.fillStyle = g;
       c.fillRect(0, 0, w, w);
     });
+  // One round puff of something. Speeds and sizes are shares of the pond.
+  const puff = (x, y, vx, up, r, o) => V.puffs.push({ x, y, vx: vx * V.U, vy: -up * V.U, r: r * V.U, t: 0, life: 1, ...o });
   const shine = (c, rgb, x, y, rx, ry, a) => {
     c.globalAlpha = a;
     c.drawImage(glow(rgb), x - rx, y - ry, rx * 2, ry * 2);
@@ -501,7 +503,8 @@
         }
       }
     // the flies would like to know what that was going to be
-    if (!c.self && c.t < OUT) for (const f of V.flies) if (V.plain(f) && !f.still) f.rot += (clamp((q.x - f.x) / V.U, -1, 1) * 0.6 - f.rot) * towards(26, dt);
+    if (!c.self && c.t < OUT)
+      for (const f of V.flies) if (V.plain(f) && !f.still) f.rot += (clamp((q.x - f.x) / V.U, -1, 1) * 0.6 - f.rot) * towards(26, dt);
     if (c.self ? was === 0 : over(OUT)) {
       q.sqv = c.self ? 6 : 15;
       q.busy = 0.3;
@@ -720,6 +723,7 @@
 
   const STRIDE = 0.5,
     embers = [],
+    ember = (x, y, vx, up, life) => embers.push({ x, y, vx, vy: -up, t: 0, life, c: embers.length & 1 }),
     prints = [];
   const SHOW = {
     // It has left its light on. You can see it through your skin, and it has got into your tongue.
@@ -731,8 +735,7 @@
           const m = V.mouthOf(V.hero);
           A.sfx('whoomp');
           V.hero.sqv = 8;
-          for (let i = 0; i < (V.calm ? 4 : 12); i++)
-            embers.push({ x: m.x + rnd(-0.02, 0.02) * V.U, y: m.y, vx: rnd(-0.12, 0.12), vy: -rnd(0.1, 0.42), t: 0, life: rnd(0.4, 0.8), c: i & 1 });
+          for (let i = 0; i < (V.calm ? 4 : 12); i++) ember(m.x + rnd(-0.02, 0.02) * V.U, m.y, rnd(-0.12, 0.12), rnd(0.1, 0.42), rnd(0.4, 0.8));
         });
       },
       step(dt, p) {
@@ -740,7 +743,7 @@
         if (!g || (p.next = (p.next || 0) - dt) > 0 || embers.length > 11) return;
         p.next = 0.06;
         const k = Math.random();
-        embers.push({ x: lerp(g.m.x, g.x, k), y: lerp(g.m.y, g.y, k), vx: rnd(-0.03, 0.03), vy: -0.15, t: 0, life: 0.45, c: p.t % 0.12 > 0.06 ? 1 : 0 });
+        ember(lerp(g.m.x, g.x, k), lerp(g.m.y, g.y, k), rnd(-0.03, 0.03), 0.15, 0.45);
       },
       off(p, cut) {
         if (cut) return;
@@ -748,7 +751,7 @@
         A.sfx('tsss');
         V.hero.busy = Math.max(V.hero.busy, 0.35);
         for (let i = 0; i < 5; i++)
-          V.puffs.push({ x: m.x + rnd(-0.01, 0.01) * V.U, y: m.y, vx: rnd(-0.03, 0.05) * V.U, vy: -rnd(0.1, 0.16) * V.U, r: V.U * rnd(0.012, 0.02), t: -i * 0.09, life: 1.1, col: '236,244,240' });
+          puff(m.x, m.y, rnd(-0.03, 0.05), rnd(0.1, 0.16), rnd(0.012, 0.02), { t: -i * 0.09, life: 1.1, col: '236,244,240' });
       }
     },
     // One horsepower. You cannot see the horse, but everybody is on it.
@@ -799,9 +802,11 @@
         if (!V.whip && !V.tongues.some(g => g.q.hero)) V.hero.leanTo = s;
         // a foot goes down exactly when the chorus does
         const next = Math.floor((b + 0.7) / 2);
+        if (Math.abs(next - p.beat) > 4) p.beat = next; // somebody has switched the sound on, and that is another clock
         if (next > p.beat) {
           p.beat = next;
-          if (A.on && !A.muted && A.ctx.state === 'running') A.SFX.beat(A._bus().sfx, A.ctx.currentTime + Math.max(0.005, (next * 2 - b) * A.BEAT), { k: next & 1 });
+          if (A.on && !A.muted && A.ctx.state === 'running')
+            A.SFX.beat(A._bus().sfx, A.ctx.currentTime + Math.max(0.005, (next * 2 - b) * A.BEAT), { k: next & 1 });
           if (!(next & 1) && !V.calm) for (const q of all()) if (!(q.busy > 0)) q.sqv += 5;
         }
       }
@@ -809,7 +814,7 @@
     // It did not agree with being swallowed, so it has come out again to help.
     bot: {
       on(p) {
-        Object.assign(p, { owed: 0, go: 0, next: 0, k: 0, side: 1, rods: [], x: 0, y: 0, size: 0, a: 0 });
+        Object.assign(p, { owed: 0, go: 0, next: 0, k: 0, rods: [], x: 0, y: 0, size: 0, a: 0 });
       },
       step: stepBot,
       off: dropBot
@@ -839,18 +844,21 @@
     },
     // It was only you. They have dressed for it now.
     awake: {
-      on(p) {
-        p.dressed = dressed = true;
+      on() {
+        dressed = true;
       },
       step(dt, p) {
-        for (const q of V.toads) if (q.id === 'spadefoot') q.aimAt = { ...(p.left > 2.4 ? { x: q.x + V.U * 0.1, y: 0 } : face(V.hero)), t: V.t + 0.2 };
+        for (const q of V.toads)
+          if (q.id === 'spadefoot') q.aimAt = { ...(p.left > 2.4 ? { x: q.x + V.U * 0.1, y: 0 } : face(V.hero)), t: V.t + 0.2 };
       },
       off(p, cut) {
-        if (!cut && V.toads.some(q => q.id === 'spadefoot') && TE.main.once('noRain')) TE.main.voice('There was no rain. They have gone back down without a word.', { p: 3 });
+        if (cut || TE.game.derived.raining || !V.toads.some(q => q.id === 'spadefoot')) return;
+        if (TE.main.once('noRain')) TE.main.voice('There was no rain. They have gone back down without a word.', { p: 3 });
       }
     }
   };
-  let dressed = false;
+  let dressed = false, // the ones in the mud
+    warmth = 0; // how many of these there are at once
   function stepPowers(dt) {
     const B = TE.game.state.buffs,
       off = quiet();
@@ -885,9 +893,8 @@
     while (prints.length && prints[0].t > 1.1) prints.shift();
     stepWreck(dt);
     const many = Object.keys(live).filter(id => id !== 'awake').length;
-    warmth += ((many > 1 ? 0.2 + 0.09 * many : 0) - warmth) * towards(3, dt);
+    warmth += ((many > 1 ? 0.22 + 0.06 * many : 0) - warmth) * towards(3, dt);
   }
-  let warmth = 0;
 
   /* ---------- the robot ---------- */
   // Eight a second, dead straight, and it has never once missed.
@@ -992,6 +999,7 @@
     c.restore();
   }
   function dropBot(p, cut) {
+    for (const r of p.rods) if (!r.hit) r.f.held = false; // it lets go of whatever it was about to have
     if (!p.out || cut) return;
     A.sfx('unplug');
     wreck = { x: p.x, y: p.y, size: p.size, a: p.a, vy: V.calm ? 0.1 : -0.14, to: V.waterY(0.62), t: 0 };
@@ -1008,7 +1016,7 @@
     V.splash(w.x, w.to, w.size * 0.8);
     A.sfx('plop', { size: 0.9, pan: (w.x / V.W) * 1.4 - 0.7 });
     for (let i = 0; i < 4; i++)
-      V.puffs.push({ x: w.x + rnd(-0.01, 0.01) * V.U, y: w.to, vx: rnd(-0.01, 0.01) * V.U, vy: -rnd(0.02, 0.05) * V.U, r: V.U * rnd(0.004, 0.008), t: -0.35 - i * 0.16, life: 0.6, col: '232,251,242' });
+      puff(w.x, w.to, rnd(-0.03, 0.03), rnd(0.02, 0.05), rnd(0.004, 0.008), { t: -0.35 - i * 0.16, life: 0.6, col: '232,251,242' });
   }
   const lick = V.autoLick;
   V.autoLick = (id, n) => {
@@ -1042,22 +1050,19 @@
     art('pat' + V.dpr, 200 * V.dpr, 80 * V.dpr, c => {
       c.scale(V.dpr, V.dpr);
       c.translate(100, 36);
-      const puddle = k => {
-        c.beginPath();
-        smooth(c, [
-          [-84 * k, 2],
-          [-62 * k, -13 * k],
-          [-10, -19 * k],
-          [48 * k, -15 * k],
-          [82 * k, 0],
-          [66 * k, 15 * k],
-          [30 * k, 18 * k],
-          [8, 25 * k],
-          [-20 * k, 19 * k],
-          [-60 * k, 17 * k]
-        ]);
-      };
-      puddle(1);
+      c.beginPath();
+      smooth(c, [
+        [-84, 2],
+        [-62, -13],
+        [-10, -19],
+        [48, -15],
+        [82, 0],
+        [66, 15],
+        [30, 18],
+        [8, 25],
+        [-20, 19],
+        [-60, 17]
+      ]);
       c.fillStyle = '#ffd658';
       c.fill();
       c.lineWidth = 3;
@@ -1313,7 +1318,7 @@
           q.dipv = V.U * 0.09;
           V.ripple(q.x, q.y, q.size * 1.05);
           const m = V.mouthOf(q);
-          V.puffs.push({ x: m.x + rnd(-0.03, 0.03) * V.U, y: m.y, vx: rnd(-0.02, 0.02) * V.U, vy: -0.07 * V.U, r: V.U * rnd(0.006, 0.011), t: 0, life: 0.7 });
+          puff(m.x + rnd(-0.03, 0.03) * V.U, m.y, rnd(-0.02, 0.02), 0.07, rnd(0.006, 0.011), { life: 0.7 });
         }
       }
     }
@@ -1335,7 +1340,7 @@
       wave({ to: b.great ? 1.5 : 0.35 + k * 0.6, life: b.great ? 0.8 : 0.5, a: 0.3 + 0.25 * k, w: 0.012 + 0.02 * k, col: '222,246,206' });
       V.stir(k);
       for (let i = 0; i < 2 + Math.round(k * 6); i++)
-        V.puffs.push({ x: m.x + rnd(-0.02, 0.02) * V.U, y: m.y, vx: rnd(-0.07, 0.07) * V.U, vy: -rnd(0.09, 0.2) * V.U, r: V.U * rnd(0.012, 0.02) * (1 + k), t: -i * 0.05, life: rnd(0.8, 1.3) });
+        puff(m.x + rnd(-0.02, 0.02) * V.U, m.y, rnd(-0.07, 0.07), rnd(0.09, 0.2), rnd(0.012, 0.02) * (1 + k), { t: -i * 0.05, life: rnd(0.8, 1.3) });
       if (b.pay) V.pop(m.x, crown(), '+' + TE.fmt(b.pay), { size: V.U * (0.044 + 0.03 * k), col: MINT, life: 1.4 });
       // everybody gets some of it
       for (const o of V.toads) {
@@ -1433,7 +1438,8 @@
     c.fillStyle = `rgba(6,44,50,${0.34 * k})`;
     c.fillRect(-20, -20, W + 40, H + 40);
     const late = rush.secs - rush.t < 1 && !V.calm ? 0.65 + 0.35 * Math.sin(V.t * 26) : 1;
-    for (const f of V.flies) if (f.daze > 0 && !f.dead) shine(c, '255,226,122', f.x, f.y, f.size * 1.5, f.size * 1.5, 0.85 * late * Math.min(1, f.daze * 5));
+    for (const f of V.flies)
+      if (f.daze > 0 && !f.dead) shine(c, '255,226,122', f.x, f.y, f.size * 1.5, f.size * 1.5, 0.85 * late * Math.min(1, f.daze * 5));
   }
   // They are seeing double. So are you.
   function drawDouble(c, W, H, U) {
@@ -1569,7 +1575,7 @@
       if (live.awake && live.awake.left < 2.4) p.blink = Math.max(p.blink, 0.45); // and there it is
     }
     if (live.horse && live.horse.caps.has(q) && !p.hats) p.hats = CAP;
-    if (live.butter && !(q.v < 0.2 && q.id === 'common')) p.awake = true;
+    if (live.butter) p.awake = true;
     if (!q.hero) return;
     if (live.fire && !cooling(live.fire)) p.tongue = HOT.mid;
     const w = near(),
