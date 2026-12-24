@@ -794,7 +794,7 @@
       if (q.pad) spread(q, 0.001);
       return finish(e); // gone: it has not come by itself, and whoever is bringing it will put it down
     }
-    if (!e.on && V.welcome) e.wait = Math.max(e.wait, 0.3 + dt); // not behind the card
+    if (!e.on && V.welcome()) e.wait = Math.max(e.wait, 0.3 + dt); // not behind the card
     if ((e.wait -= dt) > 0) {
       q.busy = 0.05; // nobody catches anything before they are here
       return e.falling && hold(q);
@@ -977,7 +977,7 @@
     return [h.x, y];
   }
   function stepFlyer(dt) {
-    if (flyer && !flyer.t && V.welcome) return;
+    if (flyer && !flyer.t && V.welcome()) return;
     const f = flyer,
       h = V.hero;
     if (!f) return;

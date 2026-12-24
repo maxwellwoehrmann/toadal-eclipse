@@ -1923,14 +1923,11 @@
     if (more) road.add({ n: more, t: 0.8, pace: 2 }); // and then it is all counted in, while you look
     // It is only words: whatever is behind it can be caught through it. And once you are at work again it goes.
     if (welcome) welcome.off();
-    TE.scene.welcome = true;
     const w = (welcome = {
+      n,
       at: performance.now(),
       off() {
-        if (welcome === w) {
-          welcome = null;
-          TE.scene.welcome = false;
-        }
+        if (welcome === w) welcome = null;
         n.classList.add('off');
         setTimeout(() => n.remove(), 500);
       }
@@ -1938,6 +1935,7 @@
     setTimeout(() => welcome === w && w.off(), 9000);
   }
   let welcome = null;
+  TE.scene.welcome = () => !!welcome && welcome.n.isConnected; // is it up?
   const atWork = () => welcome && performance.now() - welcome.at > 2600 && welcome.off();
 
   /* ---------- start ---------- */

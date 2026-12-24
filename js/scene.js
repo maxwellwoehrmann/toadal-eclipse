@@ -58,6 +58,7 @@
     t: 0,
     hz: 0.55,
     bg: null,
+    welcome: () => false, // see ui.js
     flies: [],
     toads: [],
     tongues: [],
@@ -138,7 +139,7 @@
   // What is on. Every file that sometimes has something large going on says so in here, under a name of its own, and whoever was only
   // thinking of starting something by themselves asks first. V.taken('bets'): is there anything on that is not a bet?
   const stage = {
-    pond: () => S.only || S.egg || S.leaving || S.noHero || S.big > 0 || !!S.belch || !!(TE.finale && TE.finale.on) || S.welcome || !!document.querySelector('dialog') // welcome: there is a card up that says how long you were gone
+    pond: () => S.only || S.egg || S.leaving || S.noHero || S.big > 0 || !!S.belch || !!(TE.finale && TE.finale.on) || S.welcome() || !!document.querySelector('dialog') // welcome: there is a card up that says how long you were gone
   };
   const taken = but => Object.keys(stage).some(k => k !== but && stage[k]());
   const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
