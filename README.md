@@ -21,6 +21,7 @@ well as on the web. Your pond is saved in the browser. On claude.ai it is also s
 | `js/finale.js` | The ending. Do not read this one before you have seen it. |
 | `js/main.js` | The story, saving, settings, the clock. |
 | `js/guests.js`, `callers.js` | Who comes down to the water when you sit still: the rules and words, and the drawings. |
+| `js/powers.js` | The Big Croak, what an odd fly does to the pond once you have eaten it, and a full stomach with what comes of it. |
 | `js/letters.js` | Writing back to the fly. |
 | `js/sky.js` | Tonight's real Moon, its phases and eclipses. |
 | `js/views.js` | What is behind each landmark when your tongue first gets there and you see it through the glass. |
