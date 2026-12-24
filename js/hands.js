@@ -19,6 +19,15 @@
     soft = t => t * t * (3 - 2 * t),
     round = a => Math.atan2(Math.sin(a), Math.cos(a)), // the short way round
     panOf = x => (x / V.W) * 1.4 - 0.7;
+  // A spring, in steps so small that a slow machine cannot make it explode. o[at] is where it is, o[v] how fast it is going.
+  function spring(o, at, v, to, hard, drag, push, dt) {
+    const n = Math.max(1, Math.ceil(dt / 0.012)),
+      h = dt / n;
+    for (let i = 0; i < n; i++) {
+      o[v] += ((to - o[at]) * hard - o[v] * drag + push) * h;
+      o[at] += o[v] * h;
+    }
+  }
   // Between lives, and at the end, there is nobody to play with.
   const nobody = () => V.only || V.egg || V.leaving || V.noHero || !!(TE.finale && TE.finale.on),
     first = id => TE.main.once(id),
@@ -79,7 +88,14 @@
     if (d > 16) {
       // scene.js picks it up now. This is what it was standing on, in case the others would rather stay.
       const p = V.place(q);
-      hand.base = { q, x: p.x, y: p.y, v: p.v === undefined ? q.v : p.v, firm: !q.on && !q.home && (!q.away || q.away.kind === 'sit'), wet: !!q.away && !!WET[q.away.kind] };
+      hand.base = {
+        q,
+        x: p.x,
+        y: p.y,
+        v: p.v === undefined ? q.v : p.v,
+        firm: !q.on && !q.home && (!q.away || q.away.kind === 'sit'),
+        wet: !!q.away && !!WET[q.away.kind]
+      };
     }
     return false;
   });
@@ -108,9 +124,23 @@
       q = V.hero;
     V.grab = { q, x, y }; // so that a held finger does not go sweeping as well
     if (!g.canLick()) return g.emit('noTongue');
+    if (V.lent) return; // it is out of the pond, on business
     V.says = V.says.filter(s => s.q !== q);
     if (V.whip) V.haul(V.whip);
-    T = Object.assign(V.uncoil(), { by: pull, tip: pad, back: V.calm ? 0.16 : 0.11, next: 0, len: 0, creak: 0, still: 0, come: 0, out: 0, sit: [], seen: { wow: true } });
+    T = Object.assign(V.uncoil(), {
+      by: pull,
+      tip: pad,
+      t: -1e6, // it has not been left out. It is being held.
+      back: V.calm ? 0.16 : 0.11,
+      next: 0,
+      len: 0,
+      creak: 0,
+      still: 0,
+      come: 0,
+      out: 0,
+      sit: [],
+      seen: { wow: true }
+    });
     for (const b of T.on) b.u = 0.9;
     slap = null;
     A.sfx('schlup');
@@ -172,7 +202,7 @@
     w.fat = 1.5 - 0.62 * Math.min(1, w.len / U / 0.6); // the same amount of tongue, however long it is
     if (w.len > w.creak + U * 0.05) {
       w.creak = w.len;
-      A.sfx('creak', { k: w.len / U / 0.7, pan: panOf(w.x) });
+      A.sfx('creak', { k: Math.min(1, w.len / U / 0.7), pan: panOf(w.x) });
     } else w.creak = Math.min(w.creak, w.len + U * 0.02);
     // the rest of you comes with it, as far as it can
     q.sq += (-0.62 * k - q.sq) * Math.min(1, dt * 14);
@@ -284,12 +314,12 @@
     }
     if (w.far < V.U * 0.12) return;
     slap = { t: 0, side: dx > 0 ? -1 : 1, k };
-    q.happy = 0.3;
-    q.busy = 0.3;
+    q.happy = q.busy = 0.3;
+    q.blink = q.open = 1; // this instant, and not when it is ready
     q.sqv = V.calm ? 4 : 8 + 5 * k;
     const e = LOOKS[q.id].eye;
     V.smack(q.x + (slap.side * e.x * q.size) / 100, q.y + (e.y * q.size) / 100, q.size * 0.15);
-    A.sfx('splat', { k });
+    A.sfx('thwap', { k });
   }
   const OVER = 0.035,
     FLAT = 0.15,
@@ -363,7 +393,10 @@
     THROW = 0.9, // faster than this and it is not putting down
     FAST = 2.6, // nobody goes faster than this, however cross you are
     MANY = 4; // this many out at once; the rest hop home
+  // Where somebody is, once he has left your hand: q.away.kind. Others may have a q.away of their own, on their way here; that is not ours.
   const WET = { under: 1, up: 1, look: 1, swim: 1 },
+    OURS = { air: 1, sit: 1, ice: 1, ...WET },
+    ours = q => !!q.away && !!OURS[q.away.kind],
     DEEP = 1.3; // out of sight
   // How far somebody sinks, so that there is only a forehead and two eyes. His mouth is under, which is why he has not said much.
   const sunkTo = q => clamp((-LOOKS[q.id].eye.y - LOOKS[q.id].eye.r - 4) / 100, 0.42, 0.65);
@@ -375,10 +408,10 @@
   const icy = () => TE.game.state.pond === 'frozen';
   const sizeAt = (q, v) => (q.size * (0.4 + 0.5 * v)) / (0.4 + 0.5 * q.v), // how big it would look from here
     depth = y => ((y / V.H - V.hz) / (1 - V.hz) - 0.05) / 0.9,
-    out = () => V.toads.filter(q => q.away && q.away.kind !== 'sit'),
+    out = () => V.toads.filter(q => ours(q) && q.away.kind !== 'sit'),
     pile = q => {
       const L = [q];
-      for (let r = q; L.length < 9 && (r = V.toads.find(t => t.on === r)); ) L.push(r);
+      for (let r = q; L.length < 9 && (r = V.toads.find(t => t.on === r));) L.push(r);
       return L;
     };
   const spin = (c, x, y, a) => {
@@ -390,7 +423,17 @@
   function drip(x, y, n, k = 1) {
     const U = V.U;
     for (let i = 0; i < n && V.bits.length < 240; i++)
-      V.bits.push({ x, y, vx: rnd(-0.16, 0.16) * U * k, vy: -rnd(0, 0.24) * U * k, t: 0, life: rnd(0.3, 0.5), s: U * rnd(0.003, 0.005), col: pick(['#e8fbf2', '#bfe9dc']), spin: 0 });
+      V.bits.push({
+        x,
+        y,
+        vx: rnd(-0.16, 0.16) * U * k,
+        vy: -rnd(0, 0.24) * U * k,
+        t: 0,
+        life: rnd(0.3, 0.5),
+        s: U * rnd(0.003, 0.005),
+        col: pick(['#e8fbf2', '#bfe9dc']),
+        spin: 0
+      });
   }
 
   /* ---------- by the scruff ---------- */
@@ -403,7 +446,7 @@
     if (!u.held) {
       Object.assign(u, { held: true, t: 0, hang: 0, hangv: 0, was: 0, v: undefined });
       q.settle = null;
-      q.gap = q.sway = 0;
+      q.gap = q.sway = q.stays = 0;
       q.wet = hand.base && hand.base.q === q && hand.base.wet ? 2 : 0;
       q.paint = (c, draw) => {
         c.save();
@@ -419,8 +462,8 @@
     const v = clamp(u.vx / U, -4, 4),
       a = clamp((v - u.was) / Math.max(dt, 0.008), -45, 45);
     u.was = v;
-    u.hangv += ((clamp(v * 0.17, -0.45, 0.45) - u.hang) * 90 - u.hangv * (V.calm ? 16 : 4.6) + a * (V.calm ? 0.8 : 2.6)) * dt;
-    u.hang = clamp(u.hang + u.hangv * dt, -1, 1);
+    spring(u, 'hang', 'hangv', clamp(v * 0.17, -0.45, 0.45), 90, V.calm ? 16 : 4.6, a * (V.calm ? 0.8 : 2.6), dt);
+    u.hang = clamp(u.hang, -1, 1);
     if (q.wet > 0) {
       q.wet -= dt;
       if (Math.random() < dt * 11) drip(u.x + rnd(-0.2, 0.2) * u.size, u.y, 1, 0.3);
@@ -492,7 +535,8 @@
         a.down++;
         o.sqv = 8;
         A.sfx('down', { i, pan: panOf(a.x) });
-        if (i === a.L.length - 1 && first('whisk')) V.after(0.5, () => tell('You have taken out the one at the bottom. The others have agreed not to look down.'));
+        if (i === a.L.length - 1 && first('whisk'))
+          V.after(0.5, () => tell('You have taken out the one at the bottom. The others have agreed not to look down.'));
       }
     });
     const p = a.of,
@@ -548,7 +592,25 @@
     q.sq = -0.4;
     q.sqv = 0;
     V.says = V.says.filter(s => s.q !== q || s.t < 0.5);
-    q.away = { kind: 'air', cx, cy, x: cx, y: cy + size * MID, vx: vx * k, vy: vy * k, turn, spin: V.calm ? 0 : clamp(vx * k * 5 + rnd(-1, 1), -9, 9), size, from: size, t: 0, v: 9, ate: 0, hit: [], thrown, seen: { wow: thrown } };
+    q.away = {
+      kind: 'air',
+      cx,
+      cy,
+      x: cx,
+      y: cy + size * MID,
+      vx: vx * k,
+      vy: vy * k,
+      turn,
+      spin: V.calm ? 0 : clamp(vx * k * 5 + rnd(-1, 1), -9, 9),
+      size,
+      from: size,
+      t: 0,
+      v: 9,
+      ate: 0,
+      hit: [],
+      thrown,
+      seen: { wow: thrown }
+    };
     q.paint = (c, draw) => {
       const a = q.away;
       c.save();
@@ -585,10 +647,10 @@
   }
   // There are reeds at the sides, and on a phone there are buttons in the corners. Nobody comes up behind those.
   function inSight(x, v) {
-    const phone = V.W < 640 && v > 0.5;
+    const phone = V.W < 640 && v > 0.36;
     return clamp(x, V.U * (phone ? 0.28 : 0.21), V.W - V.U * (phone ? 0.34 : 0.21));
   }
-  // Where he would come down at this height, how long that takes, and how often he hits the sides on the way.
+  // Where he would come down at this height, how long that takes, and how much of it is left after he has hit the sides.
   function lands(a, y, r) {
     const U = V.U,
       g = FALL * U,
@@ -596,8 +658,7 @@
       T = (-vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * Math.max(0, y - a.cy)))) / g;
     let x = a.cx,
       vx = a.vx * U,
-      t = T,
-      hits = 0;
+      t = T;
     for (let i = 0; i < 6 && Math.abs(vx) > 1; i++) {
       const wall = vx > 0 ? V.W - r : r,
         d = (wall - x) / vx;
@@ -605,9 +666,8 @@
       x = wall;
       vx *= -0.55;
       t -= d;
-      hits++;
     }
-    return [clamp(x + vx * t, r, V.W - r), T, hits];
+    return [clamp(x + vx * t, r, V.W - r), T, t];
   }
   // How bad a place that is to come down: on somebody's lily pad, under their nose, or behind them.
   function hidden(q, x, y, v, s) {
@@ -659,9 +719,9 @@
     }
     a.x = a.cx;
     a.y = a.cy + a.size * MID;
-    // a little help with the last part of it
-    const [x, t, hits] = lands(a, floor, a.size * 0.4);
-    if (!hits && t > 0.12) a.vx += clamp((a.lx - x) / U / t, -1, 1) * Math.min(1, dt * 5);
+    // a little help with getting there, if he is not going to bounce, or would only bounce at the very end
+    const [, t, left] = lands(a, floor, a.size * 0.4);
+    if (t > 0.12 && (left === t || left < 0.45)) a.vx += clamp((a.lx - a.cx) / U / t - a.vx, -1, 1) * Math.min(1, dt * 5);
     // everybody watches him go over
     Object.assign(a.seen, { x: a.cx, y: a.cy, t: V.t + 0.25 });
     if (a.thrown)
@@ -709,6 +769,7 @@
         q.away = null;
         settle(q, a.size, a.turn);
         V.sit(q, o);
+        q.stays = o.cow || o.hero || o.on ? 0 : V.t + rnd(18, 30); // he did not choose this, and gets down again after a while
         q.sway = clamp(d, -o.size * 0.3, o.size * 0.3);
         q.swayv = a.vx * V.U * 0.12;
         o.sqv = 11;
@@ -887,7 +948,7 @@
   }
   // Somebody may be sitting there. It is his pad.
   function ashore(q, a, dt) {
-    const r = V.toads.find(o => o.away && o.away.kind === 'sit' && o.away.of === q);
+    const r = V.toads.find(o => o.away && o.away.kind === 'sit' && Math.hypot(o.away.x - q.x, o.away.y - q.y) < q.size * 0.6);
     if (r) {
       if (!a.asked) {
         a.asked = V.t;
@@ -1041,13 +1102,20 @@
       if (q.gap && q.gapAt !== V.t) q.gap = Math.max(0, q.gap - U * 1.5 * dt);
       const idle = V.calm ? 0 : U * 0.0045 * n * Math.sin(V.t * 1.7 - n * 0.6 + q.on.v * 9),
         most = Math.min(V.place(q).size, V.place(q.on).size || q.on.size) * 0.34;
-      q.swayv += ((idle - q.sway) * 120 - q.swayv * (V.calm ? 18 : 5.5) - a * U * 0.2) * dt;
-      q.sway += q.swayv * dt;
+      spring(q, 'sway', 'swayv', idle, 120, V.calm ? 18 : 5.5, -a * U * 0.2, dt);
       if (Math.abs(q.sway) > most) {
         q.sway = clamp(q.sway, -most, most);
         q.swayv *= 0.5;
       }
       if (!q.paint) q.paint = stood(q);
+      if (q.stays && V.t > q.stays && !V.riders(q) && !V.carry) {
+        const { x, y, size } = V.place(q);
+        q.on.sqv -= 4;
+        q.on = null;
+        q.stays = q.sway = 0;
+        q.away = { x, y, size };
+        hopHome(q, 0.45);
+      }
     }
   }
   // You can carry a tower anywhere, but it does not like being shaken.
@@ -1085,7 +1153,7 @@
   // Everybody back where they live. Nobody is asked to swim while there is a visitor.
   function allHome(slowly) {
     for (const q of V.toads) {
-      if (q.away) {
+      if (ours(q)) {
         if (slowly) hopHome(q, 0.25);
         else q.away = q.home = null;
       }
@@ -1142,7 +1210,7 @@
     }
     away = false;
     for (const q of [...V.toads]) {
-      const a = q.away;
+      const a = ours(q) && q.away;
       if (a) {
         away = true;
         if (a.kind !== 'sit' || a.down < a.L.length) q.busy = Math.max(q.busy, 0.12); // whatever it catches in the meantime can wait
@@ -1205,7 +1273,7 @@
       pose.wide = Math.abs(q.up.hangv || 0) > 3;
       return;
     }
-    if (!a || a.kind === 'sit') return;
+    if (!ours(q) || a.kind === 'sit') return;
     if (a.kind === 'air' || a.kind === 'ice') {
       const v = Math.hypot(a.vx, a.vy) || 1;
       pose.dangle = a.kind === 'air' ? 1 : 0;
@@ -1323,7 +1391,8 @@
         [0.28, 0]
       ]);
     },
-    splat(d, t, o) {
+    // and in the face
+    thwap(d, t, o) {
       const k = 0.55 + 0.45 * (o.k || 0);
       hiss(d, t, 0.035, 0.6 * k, 3400, 1300, 0.7);
       hiss(d, t + 0.01, 0.13, 0.42 * k, 1200, 380, 1.1);

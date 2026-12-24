@@ -1846,6 +1846,11 @@
   }
 
   /* ---------- one frame of life ---------- */
+  // On a slow machine a frame can be a tenth of a second long, and a spring that is stepped that far at once throws people at the Moon.
+  function steps(dt) {
+    const n = Math.max(1, Math.ceil(dt / 0.034 - 0.01));
+    for (let i = 0; i < n; i++) step(dt / n);
+  }
   function step(dt) {
     const g = G(),
       D = g.derived;
@@ -1989,7 +1994,7 @@
         k = Math.min(1, dt * 16),
         x0 = u.x;
       u.x += (clamp(S.ptr.x, 20, S.W - 20) - u.x) * k;
-      u.y += (clamp(S.ptr.y + u.size * 0.55, 40, S.H) - u.y) * k;
+      u.y += (clamp(S.ptr.y + u.size * 0.55 - (S.ptr.mouse ? 0 : S.U * 0.07), 40, S.H) - u.y) * k; // above a finger, so that there is a face to see
       u.vx = (u.x - x0) / Math.max(0.001, dt);
       S.carry.sq = -0.35 + Math.sin(S.t * 9) * 0.08;
     } else if (!D.sweep && S.sweepIn <= 0 && ((S.hover && S.ptr.in && S.ptr.mouse) || (S.keyHeld && !S.egg))) {
@@ -2927,7 +2932,7 @@
     plain,
     init,
     resize,
-    step,
+    step: steps,
     draw,
     syncToads,
     makeHero,
