@@ -1979,7 +1979,6 @@
     climb: drawClimb,
     bump,
     travel,
-    LARGE,
     tadpole,
     init,
     update,
@@ -1999,6 +1998,7 @@
     odd,
     icon,
     mark,
+    LARGE,
     set,
     stage: n => {
       const e = $('#game');
