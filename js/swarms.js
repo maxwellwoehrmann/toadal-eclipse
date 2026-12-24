@@ -91,7 +91,16 @@
 
   function rise() {
     const many = V.W < 500 || V.slow ? 96 : 150,
-      cols = (S.pond === 'frozen' ? ICE : COLUMNS).map((x, i) => ({ x, x0: x, s: i * 2.1 + rnd(0, 1.2), side: i === 1 ? -1 : 1, roof: 1, had: [], thick: [], eye: { x: 0, y: 0, t: 0 } }));
+      cols = (S.pond === 'frozen' ? ICE : COLUMNS).map((x, i) => ({
+        x,
+        x0: x,
+        s: i * 2.1 + rnd(0, 1.2),
+        side: i === 1 ? -1 : 1,
+        roof: 1,
+        had: [],
+        thick: [],
+        eye: { x: 0, y: 0, t: 0 }
+      }));
     due = -1;
     M = { t: -1.1, born: V.t, go: STAY - 3, end: STAY, many, bite: Math.round(many / 9.4), cols, all: [], line: 0, left: many, done: 0, flown: [] };
     lay();
@@ -126,7 +135,7 @@
         });
       }
       for (let k = 0; k < BINS; k++) {
-        q.had.push(Math.max(1, M.all.filter(m => m.q === q && bin(m.u) === k).length));
+        q.had.push(M.all.filter(m => m.q === q && bin(m.u) === k).length);
         q.thick.push(1);
       }
     });
@@ -142,8 +151,12 @@
       f.wx = f.x < V.W / 2 ? -90 : V.W + 90;
       f.wy = f.y + rnd(-0.1, 0.05) * V.H;
     }
+    const of = M;
     V.after(1.2, () => {
-      say('The midges are up.', 3, 'midges') || say('In 1736 people thought Salisbury Cathedral was on fire. It was gnats.', 3, 'midges2');
+      if (M !== of) return;
+      if (!S.flags.b_midges) say('The midges are up.', 3, 'midges');
+      // It was. (Kirby and Spence, 1815; and John Swinton told the Royal Society in 1767, while there were still people about who had seen it.)
+      else say('In 1736 people thought Salisbury Cathedral was on fire. It was gnats.', 3, 'midges2');
     });
   }
   // The columns are shares of the pond, so they are worked out afresh every frame: it can change size at any moment.
@@ -160,6 +173,11 @@
     }
   }
   const bin = u => clamp(Math.floor(u * BINS), 0, BINS - 1),
+    dense = (q, u) => {
+      const p = clamp(u * BINS - 0.5, 0, BINS - 1.001),
+        i = Math.floor(p);
+      return lerp(q.thick[i], q.thick[i + 1], p - i);
+    },
     high = u => M.base - u * (M.base - M.top);
   // How a column stands at height u: where its middle is, and how far they stray from it.
   function middle(q, u, t) {
@@ -228,7 +246,12 @@
       m.dx += m.vx * dt;
       m.dy += m.vy * dt;
     }
-    for (const q of M.cols) for (let k = 0; k < BINS; k++) q.thick[k] += (Math.min(1, q.now[k] / q.had[k]) - q.thick[k]) * (1 - Math.exp(-dt * 6));
+    // How much of the smoke is left at each height. Where there was nobody to begin with, it is as thick as it is just below.
+    for (const q of M.cols)
+      for (let k = 0; k < BINS; k++) {
+        const left = q.had[k] > 2 || !k ? Math.min(1, q.now[k] / Math.max(1, q.had[k])) : q.thick[k - 1];
+        q.thick[k] += (left - q.thick[k]) * (1 - Math.exp(-dt * 6));
+      }
     for (const f of M.flown) f.t += dt;
     M.flown = M.flown.filter(f => f.t < f.d);
     const w = V.whip;
@@ -381,7 +404,8 @@
       tall = M.base - M.top,
       n = Math.max(9, Math.round(tall / Math.max(13, U * 0.034))),
       lit = u => clamp((u - M.line) / 0.4 + 0.5 + up * 0.5 + wave(u, 5) * 0.4, 0, 1),
-      seen = (q, u) => out * clamp((reach - u) * 7, 0, 1) * clamp((1 - u) * 3.2, 0, 1) * clamp(u * 12, 0, 1) * lerp(0.1, 1, q.thick[bin(u)]) * lerp(0.35, 1, clamp((q.roof - u) * 3 + 0.8, 0, 1)),
+      ends = u => clamp((reach - u) * 7, 0, 1) * clamp((1 - u) * 3.2, 0, 1) * clamp(u * 12, 0, 1),
+      seen = (q, u) => out * ends(u) * lerp(0.1, 1, dense(q, u)) * lerp(0.35, 1, clamp((q.roof - u) * 3 + 0.8, 0, 1)),
       B = c.getTransform(),
       edge = [];
     for (let i = 0; i <= n; i++) edge.push(Math.round((M.base - slice(i / n) * tall) * V.dpr) / V.dpr);
@@ -389,7 +413,7 @@
       // the water has seen it too
       const w0 = U * 0.075,
         h0 = (V.H - M.base) * 0.62;
-      c.globalAlpha = 0.5 * out * reach * lerp(0.1, 1, q.thick[4]);
+      c.globalAlpha = 0.5 * out * reach * lerp(0.1, 1, dense(q, 0.5));
       c.drawImage(s.cv, s.hz, s.y1, s.hz, s.hz, q.x * V.W - w0 + Math.sin(t * 1.3) * U * 0.006, M.base - h0 * 0.42, w0 * 2, h0 * 1.4);
       for (let i = 0; i < 8; i++) {
         const u = (i / 8 + q.s + t * 0.07) % 1,
@@ -437,44 +461,44 @@
       up = Math.max(0, t - M.go),
       beat = Math.floor(t * (V.calm ? 5 : 22));
     if (!front) drawSmoke(c, s, out);
-    const put = (m, i, x, y, k, l) => {
-      const z = s.Z * 1.5 * k * (V.bigFlies > 1 ? 1.3 : 1);
-      c.drawImage(s.cv, (m.face * 2 + ((beat + i) & 1)) * s.cell, l * s.cell, s.cell, s.cell, x - z / 2, y - z / 2, z, z);
-    };
+    const big = s.Z * 1.5 * (V.bigFlies > 1 ? 1.3 : 1);
     M.all.forEach((m, i) => {
       if (m.k <= 0 || m.got || (m.near === 2) !== front) return;
       const turn = Math.sin(t * (1.4 + m.r) + m.b * 5),
         side = clamp((V.moon.x - m.q.x) * 7, -1, 1) * clamp(m.off, -1, 1),
         lit = clamp((m.h - M.line) / 0.3 + 0.5 + up * 0.6, 0, 1) * 1.5 + 0.55 * side + (V.calm ? 0 : 0.45 * turn) + 1.5 * wave(m.h + m.b * 0.02);
       c.globalAlpha = Math.min(1, m.k * 7) * out;
-      put(m, i, m.x, m.y, SIZES[m.near], clamp(Math.round(lit), 0, 3));
+      stamp(c, m, beat + i, clamp(Math.round(lit), 0, 3), m.x, m.y, big * SIZES[m.near]);
     });
     c.globalAlpha = 1;
     // the ones that have just been caught, on their way to the end of the tongue
     if (front)
       for (const f of M.flown) {
         const k = Math.pow(clamp(f.t / f.d, 0, 1), 1.6);
-        f.list.forEach((m, i) => put(m, i, lerp(m.x, f.at.x, k), lerp(m.y, f.at.y, k), SIZES[m.near] * lerp(1, f.small || 0.9, k), 3 - (i & 1)));
+        f.list.forEach((m, i) =>
+          stamp(c, m, beat + i, 3 - (i & 1), lerp(m.x, f.at.x, k), lerp(m.y, f.at.y, k), big * SIZES[m.near] * lerp(1, f.small, k))
+        );
       }
   }
-  const SIZES = [0.5, 0.74, 1.05]; // far away, not far, and quite near
+  const SIZES = [0.5, 0.74, 1.05], // far away, not far, and quite near
+    stamp = (c, m, beat, lit, x, y, z) =>
+      c.drawImage(sheet.cv, (m.face * 2 + (beat & 1)) * sheet.cell, lit * sheet.cell, sheet.cell, sheet.cell, x - z / 2, y - z / 2, z, z);
 
   /* ---------- licking them ---------- */
   // They are too small to be caught one at a time. A lick takes whatever is in the ring, up to a mouthful: sixteen, or ten on a phone.
   function ring(x, y, r, most) {
     const a = [];
-    if (M)
-      for (const m of M.all) {
-        const d = m.got || m.held || m.k < 0.2 ? r : Math.hypot(m.x - x, m.y - y);
-        if (d < r) a.push([d, m]);
-      }
+    for (const m of M.all) {
+      const d = m.got || m.held || m.k < 0.2 ? r : Math.hypot(m.x - x, m.y - y);
+      if (d < r) a.push([d, m]);
+    }
     return a
       .sort((p, q) => p[0] - q[0])
       .slice(0, most)
       .map(p => p[1]);
   }
   // They are yours now. at: where the tongue is going, d: how long that will take it.
-  function pull(list, at, d, small) {
+  function pull(list, at, d, small = 0.9) {
     for (const m of list) {
       if (!m.held) M.left--;
       m.got = true;
@@ -482,26 +506,31 @@
     M.flown.push({ t: 0, d, at, list, small });
   }
   const lump = (k, x, y) => ({ id: 'midges', x, y, size: V.U * (0.046 + 0.052 * k), rot: rnd(-0.6, 0.6), t: rnd(0, 9) }),
-    // the last number of the evening, over your head, where nothing is in front of it
-    crown = n => V.pop(V.hero.x, Math.max(V.hero.y - V.hero.size * 1.25, V.hudH + V.U * 0.1), '+' + TE.fmt(n), { size: V.U * 0.075, col: '#ffe27a', life: 1.7 });
-  // n of them have been eaten, all on one lick, which is told as one number.
-  function eaten(n, of, r) {
-    const all = !of.done && of.left <= of.many * 0.05; // the last few would rather not be left behind
-    if (all) n += of.left;
-    r.n += TE.game.mouthful((X.MIDGES * n) / of.many + (all ? X.MIDGES_ALL : 0));
-    r.count += n;
-    if (all) {
-      r.gold = true;
-      finish(of);
-    }
-    return r;
+    middleOf = list => ({ x: list.reduce((a, m) => a + m.x, 0) / list.length, y: list.reduce((a, m) => a + m.y, 0) / list.length, dead: true });
+  // Over your own head, where nothing is in front of it.
+  function above(h) {
+    const q = V.hero;
+    let tall = 0;
+    for (const id of q.hats) tall += TE.toads.HAT_TALL[id] || 24;
+    return [q.x, Math.max(q.y - q.size * (1.05 + tall / 100) - h, V.hudH + V.U * 0.1)];
+  }
+  const crown = n => V.pop(...above(0), '+' + TE.fmt(n), { size: V.U * 0.075, col: '#ffe27a', life: 1.7 });
+  // n of them have gone down, on one lick. Says what that was worth, and what comes on top of it if they were nearly the last.
+  function eaten(n, of) {
+    const each = X.MIDGES / of.many,
+      all = !of.done && of.left <= of.many * 0.07, // the last few would rather not be left behind
+      got = TE.game.mouthful(each * n),
+      more = all ? TE.game.bonus(each * of.left + X.MIDGES_ALL) : 0;
+    if (all) finish(of);
+    return [got, more];
   }
   const rides = []; // midges on the same lick as a fly, one lot for each lick that is on its way
   function tapped(x, y, r) {
     if (!M || M.done) return false;
     const got = ring(x, y, r, M.bite),
-      fly = got.length && V.near(x, y, r)[0],
-      n = got.length;
+      n = got.length,
+      fly = n && V.near(x, y, r)[0],
+      of = M;
     if (!n || (fly && !V.plain(fly))) return false;
     if (!TE.game.canLick()) {
       if (!fly) TE.game.emit('noTongue');
@@ -511,31 +540,47 @@
     if (fly) {
       // the fly comes first, and they come along with it
       pull(got, fly, 0.09);
-      rides.push({ n, of: M, t: V.t });
+      rides.push({ n, of, t: V.t });
       return false;
     }
-    const of = M,
-      at = { x: got.reduce((a, m) => a + m.x, 0) / n, y: got.reduce((a, m) => a + m.y, 0) / n, dead: true };
+    const at = middleOf(got),
+      k = n / M.bite;
     at.x = lerp(x, at.x, 0.6);
     at.y = lerp(y, at.y, 0.6);
     V.shoot(V.hero, at, {
-      w: 1 + n * 0.02,
+      w: 1 + k * 0.3,
       hold: 0.05,
       onHit(g) {
-        const q = eaten(n, of, { n: 0, count: 0 }),
-          z = V.U * (0.038 + (0.029 * n) / of.bite);
-        g.load.push(lump(n / of.bite, at.x, at.y));
-        V.smack(at.x, at.y, V.U * (0.016 + (0.016 * n) / of.bite), q.gold);
-        if (q.gold) V.after(0.4, () => crown(q.n));
-        else V.pop(at.x, Math.max(at.y - V.U * 0.03, V.hudH + z), '+' + TE.fmt(q.n), { size: z, life: 0.95 });
-        A.sfx('lick', { streak: S.streak.n, pan: (at.x / V.W) * 1.2 - 0.6 });
-        A.sfx('mites', { n, pan: (at.x / V.W) * 1.2 - 0.6 });
+        const [worth, more] = eaten(n, of),
+          z = V.U * (0.038 + 0.029 * k),
+          pan = (at.x / V.W) * 1.2 - 0.6;
+        g.load.push(lump(k, at.x, at.y));
+        V.smack(at.x, at.y, V.U * (0.016 + 0.016 * k));
+        V.pop(at.x, Math.max(at.y - V.U * 0.03, V.hudH + z), '+' + TE.fmt(worth), { size: z, life: 0.95 });
+        if (more) V.after(0.42, () => crown(more));
+        A.sfx('lick', { streak: S.streak.n, pan });
+        A.sfx('midges', { n, pan });
         if (M === of) stir(at.x, at.y, V.U * 0.15, V.U * 0.42);
       }
     });
-    const tongue = V.tongues[V.tongues.length - 1];
-    pull(got, at, tongue.out);
+    pull(got, at, V.tongues[V.tongues.length - 1].out);
     return true;
+  }
+  // The fly has been licked, and is about to be told as one number. This is what came along with it.
+  function came() {
+    const a = rides.shift(),
+      g = V.tongues.find(o => o.q === V.hero && o.hit && !o.over && !o.solo);
+    let n = 0;
+    if (a) {
+      const [worth, more] = eaten(a.n, a.of);
+      n = worth;
+      if (g) g.load.push(lump(a.n / a.of.bite, g.tx, g.ty));
+      if (more) V.after(0.42, () => crown(more));
+      A.sfx('midges', { n: a.n });
+    }
+    const p = nine();
+    if (p) V.after(0.3, () => crown(p));
+    return n;
   }
   // On the long tongue three of them take up the room of one fly.
   function held(x, y, r, w) {
@@ -547,14 +592,17 @@
     for (const m of got) {
       let b = w.on[w.on.length - 1];
       if (b && b.mites < 3 && b.of === M) b.mites++;
-      else w.on.push((b = { id: 'midges', x: m.x, y: m.y, size: 0, t: 0, seed: 0, paid: true, mites: 1, of: M })); // drawn below, and not as a fly
+      else {
+        b = { id: 'midges', x: m.x, y: m.y, size: 0, t: 0, seed: 0, paid: true, mites: 1, of: M }; // drawn below, and not as a fly
+        w.on.push(b);
+      }
       w.mites.unshift({ x: m.x, y: m.y, t: 0, at: 0, face: m.face, side: rnd(-1, 1) });
       m.got = true;
       M.left--;
     }
     if (w.first < 0) w.first = 0;
     TE.game.holdStreak();
-    A.sfx('mite', { i: w.on.length, n: got.length, pan: (x / V.W) * 1.2 - 0.6 });
+    A.sfx('midge', { i: w.on.length, n: got.length, pan: (x / V.W) * 1.2 - 0.6 });
     if (w.on.length < TE.game.derived.room) return false;
     V.reel(w);
     return true;
@@ -576,23 +624,30 @@
         z = s.Z * 1.5 * (0.92 + 0.26 * Math.abs(m.side)) * clamp(t * 4, 0.5, 1),
         x = u * u * w.m.x + 2 * u * t * w.cx + t * t * w.x + m.side * V.U * 0.013,
         y = u * u * w.m.y + 2 * u * t * w.cy + t * t * w.y + Math.sin(m.side * 9) * V.U * 0.009;
-      c.drawImage(s.cv, (m.face * 2 + ((beat + i) & 1)) * s.cell, (i % 3 ? 2 : 3) * s.cell, s.cell, s.cell, lerp(m.x, x, k) - z / 2, lerp(m.y, y, k) - z / 2, z, z);
+      stamp(c, m, beat + i, i % 3 ? 2 : 3, lerp(m.x, x, k), lerp(m.y, y, k), z);
     }
   }
+  // The same, whichever tongue it was. w: the long one, and then they went down with everything else that was on it, as one number.
   function worth(r, w) {
-    if (w) {
-      const on = w.on.filter(b => b.mites);
-      if (on.length) eaten(on.reduce((a, b) => a + b.mites, 0), on[0].of, r);
-      return team(r, w);
-    }
-    const a = rides.shift(),
-      g = V.tongues.find(o => o.q === V.hero && o.hit && !o.over && !o.solo);
-    if (a) {
-      eaten(a.n, a.of, r);
-      if (g) g.load.push(lump(a.n / a.of.bite, g.tx, g.ty));
-      A.sfx('mites', { n: a.n, pan: 0 });
-    }
-    team(r);
+    if (!w) return void (r.n += came());
+    const on = w.on.filter(b => b.mites),
+      n = on.reduce((a, b) => a + b.mites, 0),
+      [got, more] = n ? eaten(n, on[0].of) : [0, 0],
+      // the first of the nine may have been there since before the tongue was long
+      p = nine(w.on.filter(b => b.past || /^ace/.test(b.id)).length);
+    r.n += got + more + p;
+    r.count += n;
+    if (more || p) r.gold = true;
+    if (p && P.once) r.words = `all ${P.list.length === 9 ? 'nine' : 'eight'} at once`;
+  }
+  function stepLick(dt) {
+    while (rides.length && V.t - rides[0].t > 0.5) rides.shift();
+    const w = V.whip;
+    if (w && w.mites)
+      w.mites.forEach((m, i) => {
+        m.t += dt;
+        m.at += (i - m.at) * (1 - Math.exp(-dt * 16));
+      });
   }
   // For Space, and for sweeping without holding: where the nearest of them is.
   function nearest(x, y, far) {
@@ -620,11 +675,10 @@
     M.left -= n;
     for (let i = 0; i * 8 < n; i++)
       V.after(0.1 + i * 0.028, () => {
-        const some = rest.slice(i * 8, i * 8 + 8),
-          at = { x: some.reduce((a, m) => a + m.x, 0) / some.length, y: some.reduce((a, m) => a + m.y, 0) / some.length, dead: true },
-          q = who[Math.floor(Math.random() * who.length)];
         if (M !== of) return;
-        V.shoot(q, at, {
+        const some = rest.slice(i * 8, i * 8 + 8),
+          at = middleOf(some);
+        V.shoot(who[Math.floor(Math.random() * who.length)], at, {
           onHit(g) {
             g.load.push(lump(some.length / 16, at.x, at.y));
             V.smack(at.x, at.y, V.U * 0.016);
@@ -642,43 +696,55 @@
     of.done = of.t;
     of.end = Math.min(of.end, of.t + 2.2);
     of.go = of.end;
-    const m = V.mouthOf(V.hero),
-      last = of.all.filter(q => !q.got && !q.held);
-    if (last.length && M === of) {
-      const list = V.toads.length;
-      pull(last, m, list ? 0.42 : 0.3, 0.6);
-      of.left = 0;
-    }
+    V.few = 1;
+    const last = of.all.filter(m => !m.got && !m.held);
+    if (last.length && M === of) pull(last, V.mouthOf(V.hero), 0.42, 0.6);
     const list = [...V.toads, V.hero].filter(q => !q.dropY && !q.up && !q.away).sort((a, b) => a.x - b.x),
-      gap = clamp(1.4 / list.length, 0.024, 0.1);
+      gap = clamp(1.4 / list.length, 0.024, 0.1),
+      note = i => Math.floor((i * 12) / list.length);
     list.forEach((q, i) =>
       V.after(wait + i * gap, () => {
         q.puffTo = 0.85;
         q.puffT = 0.16;
         if (!V.calm) {
           V.hop(q, 0.95);
-          if (!q.hop && !q.hopv) q.sqv -= 6; // not everybody can jump
+          if (!q.hopv) q.sqv -= 6; // not everybody can jump
         }
-        if (Math.floor((i * 12) / list.length) !== Math.floor(((i - 1) * 12) / list.length)) A.sfx('hop', { n: Math.floor((i * 12) / list.length), pan: (q.x / V.W) * 1.4 - 0.7 });
+        if (note(i) !== note(i - 1)) A.sfx('midgesGone', { n: note(i), pan: (q.x / V.W) * 1.4 - 0.7 });
       })
     );
-    V.few = 1;
     V.after(wait + 0.9, () => say('That was all of them.', 4, 'midges3'));
   }
 
   /* ---------- the fly-past ---------- */
   // Nine of them, in step. They come out from among the trees a long way off, so you hear them first, and they never dodge.
-  // [forwards, down], in lengths of a fly. Each shape can be drawn in one stroke, if you are quick.
-  const V9 = k => [0, 1, 2, 3, 4].flatMap(i => (i ? [[2 - i, -i * k], [2 - i, i * k]] : [[2, 0]])),
+  // [forwards, down], in lengths of a fly. Each shape can be drawn in one stroke, if you are quick. smoke: the three that trail it.
+  const nineOf = fn => [...Array(9)].map((_, i) => fn(i)),
+    vee = [0, 1, 2, 3, 4].flatMap(i => (i ? [[2 - i, -i * 0.56], [2 - i, i * 0.56]] : [[2, 0]])),
     SHAPES = {
-      arrow: { at: V9(0.56), smoke: [0, 7, 8] },
-      astern: { at: t => [...Array(9)].map((_, i) => [4 - i, 0.85 * Math.sin(t * 2.6 - i * 0.8)]), smoke: [0, 4, 8] },
-      diamond: { at: [[2.3, 0], [1.15, -0.85], [1.15, 0.85], [0, -1.7], [0, 0], [0, 1.7], [-1.15, -0.85], [-1.15, 0.85], [-2.3, 0]], smoke: [3, 5, 8] },
-      wheel: { at: t => [...Array(9)].map((_, i) => [1.75 * Math.cos(i * (TAU / 9) + t * 3.77), 1.75 * Math.sin(i * (TAU / 9) + t * 3.77)]), smoke: [0, 3, 6] },
-      slant: { at: [...Array(9)].map((_, i) => [(4 - i) * 0.78, (i - 4) * 0.52]), smoke: [0, 4, 8] },
+      arrow: { at: vee, smoke: [0, 7, 8] },
+      astern: { at: t => nineOf(i => [4 - i, 0.85 * Math.sin(t * 2.6 - i * 0.8)]), smoke: [0, 4, 8] },
+      diamond: {
+        at: [[2.3, 0], [1.15, -0.85], [1.15, 0.85], [0, -1.7], [0, 0], [0, 1.7], [-1.15, -0.85], [-1.15, 0.85], [-2.3, 0]],
+        smoke: [3, 5, 8]
+      },
+      wheel: {
+        at: t =>
+          nineOf(i => {
+            const a = (i * TAU) / 9 + t * 3.77;
+            return [1.75 * Math.cos(a), 1.75 * Math.sin(a)];
+          }),
+        smoke: [0, 3, 6]
+      },
+      slant: { at: nineOf(i => [(4 - i) * 0.78, (i - 4) * 0.52]), smoke: [0, 4, 8] },
       heart: { still: 1, at: heart, smoke: [0, 1, 2] },
-      ask: { still: 1, at: [[-1.2, -1.2], [-0.75, -1.95], [0.05, -2.2], [0.85, -1.9], [1.2, -1.15], [0.85, -0.42], [0.18, 0.08], [0, 0.85], [0, 2.05]], smoke: [0, 4, 8] },
-      gap: { at: V9(0.56).filter((_, i) => i !== 4), smoke: [0, 6, 7] }
+      // nobody has said what for
+      ask: {
+        still: 1,
+        at: [[-1.2, -1.2], [-0.75, -1.95], [0.05, -2.2], [0.85, -1.9], [1.2, -1.15], [0.85, -0.42], [0.18, 0.08], [0, 0.85], [0, 2.05]],
+        smoke: [0, 4, 8]
+      },
+      gap: { at: vee.filter((_, i) => i !== 4), smoke: [0, 6, 7] }
     },
     TURN = ['arrow', 'astern', 'diamond', 'wheel', 'slant', 'heart', 'ask'],
     SMOKE = ['255,246,214', '191,228,234', '207,227,180'],
@@ -686,7 +752,8 @@
   // It comes apart down the middle, and then it thinks better of it.
   function heart(t) {
     const apart = 1.3 * Math.pow(Math.sin(Math.PI * clamp((t - 3) / 1.7, 0, 1)), 2);
-    return [[0, -0.75], [-0.42, 1.95], [0.42, 1.95], [-1.4, 0.95], [1.4, 0.95], [-2.05, -0.25], [2.05, -0.25], [-1.2, -1.5], [1.2, -1.5]].map(([x, y]) => [x + Math.sign(x) * apart, y]);
+    const half = [[0.42, 1.95], [1.4, 0.95], [2.05, -0.25], [1.2, -1.5]];
+    return [[0, -0.75], ...half.flatMap(([x, y]) => [[-x - apart, y], [x + apart, y]])];
   }
   let busy = 0, // how long somebody has been catching since the last time
     rest = 100;
@@ -696,15 +763,18 @@
     name = name || (lost ? 'gap' : TURN[n % TURN.length]);
     S.life.pasts = n + 1;
     const d = Math.random() < 0.5 ? 1 : -1;
-    P = { t: -0.9, name, d, list: [], smoke: [], key: '', road: [], eye: { x: 0, y: 0, t: 0 }, taken: 0, won: false };
+    P = { t: -0.9, name, d, list: [], smoke: [], key: '', road: [], eye: { x: 0, y: 0, t: 0 }, taken: 0, won: 0, once: false };
     const at = spots(0);
     for (let i = 0; i < at.length; i++) {
-      const f = V.newFly('fly', { past: i + 1, daze: 1, held: true, look: d > 0 ? 'ace' : 'ace2', x: -99, y: -99, grow: 1, wait: 1e9 });
+      // daze: they are worth two each. past, spoken: nobody else's
+      const f = V.newFly('fly', { past: i + 1, spoken: 1, daze: 1, held: true, look: d > 0 ? 'ace' : 'ace2', x: -99, y: -99, grow: 1, wait: 1e9 });
       P.list.push(f);
     }
     V.few = 0.5;
     P.smoke = SHAPES[name].smoke.map((i, k) => ({ f: P.list[i], col: SMOKE[k], at: [] }));
+    const p = P;
     V.after(1.6, () => {
+      if (P !== p) return;
       if (name === 'gap') say('There is a gap in it. It is about the size of a fly.', 3, 'gap');
       else say('There is a fly-past. Nobody has said what for.', 3, 'past');
     });
@@ -780,10 +850,8 @@
     spots(t).forEach(([a, b], i) => {
       const f = P.list[i];
       if (f.dead) return;
-      if (shape.still) f.x = x + a * gap;
-      else f.x = x + P.d * (a * ca - b * sa) * gap;
+      f.x = x + (shape.still ? a : P.d * (a * ca - b * sa)) * gap; // a question mark only works one way round
       f.y = y + (a * sa + b * ca) * gap + Math.sin(V.t * 3.1 + i * 1.9) * U * 0.0022;
-      if (shape.still) f.y = y + b * gap + Math.sin(V.t * 3.1 + i * 1.9) * U * 0.0022;
       f.size = U * 0.07 * k * V.bigFlies;
       f.rot = P.d * (0.14 + slope * 0.6);
       f.t = V.t; // all in step
@@ -808,11 +876,12 @@
       }
     }
     P.taken = P.list.filter(f => f.dead).length;
-    if (t > CROSS) over();
+    // If some of them are still on the tongue it is not over until they are home.
+    if ((t > CROSS || (P.won && t > P.won + 1.5)) && !(V.whip && V.whip.on.some(b => b.past))) over();
   }
   function over() {
     for (const f of P.list) {
-      if (V.noFlies || V.leaving) Object.assign(f, { past: 0, daze: 0, held: false, wait: 0 });
+      if (V.noFlies || V.leaving) Object.assign(f, { past: 0, spoken: 0, daze: 0, held: false, wait: 0 });
       else f.dead = true;
     }
     drone(P, 99);
@@ -851,21 +920,18 @@
       c.fill();
     }
   }
-  // Was that the last of them? r is what the lick was worth; w is the long tongue, if it was that one.
-  function team(r, w) {
-    if (!P || P.won || P.list.some(f => !f.dead)) return;
-    P.won = true;
-    const n = P.list.length,
-      once = w && w.on.filter(b => b.past || /^ace/.test(b.id)).length === n; // the first may have been there since before the tongue was long
-    r.n += TE.game.bonus(X.PAST[once ? 1 : 0]);
-    r.gold = true;
-    if (once) r.words = `all ${n === 9 ? 'nine' : 'eight'} at once`;
-    A.sfx('salute');
+  // Was that the last of them? Then there is something for it, and more if they were all on the one lick. on: how many of them that was.
+  function nine(on = 1) {
+    if (!P || P.won || P.list.some(f => !f.dead)) return 0;
+    P.won = P.t;
+    P.once = on === P.list.length;
+    A.sfx('nine');
     for (const q of [...V.toads, V.hero]) {
       q.puffTo = 1;
       q.puffT = 0.55;
       if (!V.calm) q.sqv -= 4;
     }
+    return TE.game.bonus(X.PAST[P.once ? 1 : 0]);
   }
   // They have been given goggles, and scarves. You cannot have a display team without scarves.
   function ace(d) {
@@ -880,7 +946,7 @@
         c.stroke();
       };
     return (c, f) => {
-      TE.flies.FLIES.fly1(c, f);
+      TE.flies.FLIES.fly3(c, f);
       c.beginPath();
       c.ellipse(0, 7, 5.6, 8.4, 0, 0, TAU);
       shut(c, '#d2402f');
@@ -939,7 +1005,7 @@
     deg = d => degree(d, A.state.night > 0.5);
   Object.assign(A.SFX, {
     // A mouthful: as many small notes as there is room for.
-    mites(d, t, o) {
+    midges(d, t, o) {
       const n = Math.min(8, Math.ceil((o.n || 1) / 2));
       hiss(d, t, 0.05, 0.1, 1200, 3600, 1.4);
       for (let i = 0; i < n; i++) {
@@ -948,26 +1014,29 @@
       }
     },
     // Three more on the long tongue. They climb, like the flies do, but further up.
-    mite(d, t, o) {
+    midge(d, t, o) {
       for (let i = 0; i < (o.n || 1); i++) {
         const f = hz(deg(7 + (o.i || 0) + i) + 24);
         tone(d, t + i * 0.02, 'sine', [[0, f * 1.25], [0.014, f]], [[0.003, 0.075], [0.055, 0]]);
       }
     },
     // Somebody jumps, and then the one next to him.
-    hop(d, t, o) {
+    midgesGone(d, t, o) {
       const f = hz(deg(5 + (o.n || 0)) + 24);
       tone(d, t, 'triangle', [[0, f * 0.7], [0.03, f]], [[0.004, 0.13], [0.26, 0]]);
       tone(d, t, 'sine', [[0, f * 2]], [[0.004, 0.035], [0.12, 0]]);
     },
     // Everybody at once, once.
-    salute(d, t) {
+    nine(d, t) {
       const C = A.state.counts,
         ids = Object.keys(A.VOICES)
           .filter(id => id !== 'moon' && C[id] > 0)
           .slice(0, 6);
       if (!ids.length) ids.push('you');
-      ids.forEach((id, i) => A.VOICES[id](panned(d, Math.sin(i * 2.4) * 0.7, t), t + 0.05 + i * 0.012, [0, 4, 7, 12, 16, 19][i] - (A.state.night > 0.5 && i % 3 === 1 ? 1 : 0), 0.85));
+      ids.forEach((id, i) => {
+        const third = A.state.night > 0.5 ? 3 : 4;
+        A.VOICES[id](panned(d, Math.sin(i * 2.4) * 0.7, t), t + 0.05 + i * 0.012, [0, third, 7, 12, 12 + third, 19][i], 0.85);
+      });
       [5, 7, 8, 10].forEach((g, i) => tone(d, t + 0.05 + i * 0.05, 'triangle', [[0, hz(deg(g) + 24)]], [[0.006, 0.12], [0.9, 0]]));
     }
   });
@@ -1097,12 +1166,7 @@
   function step(dt) {
     if (game !== TE.game) meet();
     when(dt);
-    while (rides.length && V.t - rides[0].t > 0.5) rides.shift();
-    if (V.whip && V.whip.mites)
-      V.whip.mites.forEach((m, i) => {
-        m.t += dt;
-        m.at += (i - m.at) * (1 - Math.exp(-dt * 16));
-      });
+    stepLick(dt);
     stepMidges(dt);
     stepPast(dt);
     for (const f of V.flies) if (f.off && (f.x < -24 || f.x > V.W + 24)) f.dead = true;
@@ -1127,9 +1191,6 @@
     },
     get past() {
       return P;
-    },
-    get sheet() {
-      return sheet;
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
