@@ -7,27 +7,46 @@ well as on the web. Your pond is saved in the browser. On claude.ai it is also s
 
 ## What is where
 
+The game itself:
+
 | File | What is in it |
 | --- | --- |
 | `js/data.js` | Everything you can buy, catch, lick, wear or be, with its price and effect. Change the game here. |
 | `js/text.js` | The narrator, the toads' names and small talk, the fly's letters, the warts (achievements). |
 | `js/core.js` | The rules. No drawing, so it also runs without a screen. |
-| `js/scene.js` | The pond: flies, tongues, the long lick, and what is drawn in which order. The top of the file says how to join in from another file. |
-| `js/light.js` | One light for the whole pond, so that everybody sits in the same evening. |
-| `js/moments.js` | What it looks like when your tongue gets longer, when it reaches something, and when somebody new drops in. |
-| `js/pairs.js` | Two odd flies that belong together: Susan's silk, and what the two of them make. |
-| `js/ui.js` | The shop, the Gene Pool, hats, the field guide. |
-| `js/lives.js` | Between two lives: the farewell, the egg and the hatch. |
-| `js/finale.js` | The ending. Do not read this one before you have seen it. |
 | `js/main.js` | The story, saving, settings, the clock. |
-| `js/guests.js`, `callers.js` | Who comes down to the water when you sit still: the rules and words, and the drawings. |
-| `js/powers.js` | The Big Croak, what an odd fly does to the pond once you have eaten it, and a full stomach with what comes of it. |
-| `js/letters.js` | Writing back to the fly. |
-| `js/sky.js` | Tonight's real Moon, its phases and eclipses. |
-| `js/views.js` | What is behind each landmark when your tongue first gets there and you see it through the glass. |
+| `js/ui.js`, `page.js` | The shop, the count, the Gene Pool, hats, the field guide; and what crosses from the pond to the page: your tongue, and the evening. |
+| `js/scene.js` | The pond: flies, tongues, the long lick, and what is drawn in which order. The top of the file says how to join in from another file. |
+| `js/finale.js` | The ending. Do not read this one before you have seen it. |
+
+What it feels like. None of these change a number, and each can be read by itself:
+
+| File | What is in it |
+| --- | --- |
+| `js/hands.js` | What you can take hold of: your own tongue, and everybody else. Carrying, throwing, towers. |
+| `js/powers.js` | The Big Croak, what an odd fly does to the pond once you have eaten it, and a full stomach. |
+| `js/moments.js`, `views.js` | Your tongue getting longer, and what it is like when it reaches something for the first time. |
 | `js/prizes.js` | What was in it: Susan's parcels, toads out of house flies, the heartbeat, the thaw. |
+| `js/pairs.js` | Two odd flies that belong together, and what the two of them make. |
+| `js/swarms.js` | What happens in the sky: the midges in the evening, and the fly-past. |
+| `js/arrivals.js`, `deliveries.js`, `crowd.js` | Everybody who moves in, everything you have delivered, and what they all do when nothing is happening. |
+| `js/answers.js`, `answers-far.js`, `answers-you.js`, `answers-hats.js` | What everything does when you tap it: the rule, the sky, the house and the tune; the far bank and the other ponds; your own face; your hats. |
+| `js/water.js` | What the pond does under a finger: drops, wakes, lily pads that rock, tadpoles, reeds, the strings of the web. |
+| `js/bets.js` | Somebody says that you cannot do something. |
+| `js/lives.js` | Between two lives: the farewell, the egg and the hatch. |
+| `js/guests.js`, `callers.js` | Who comes down to the water when you sit still: the rules and words, and the drawings. |
+| `js/letters.js` | Writing back to the fly. |
+
+What it looks and sounds like:
+
+| File | What is in it |
+| --- | --- |
+| `js/light.js` | One light for the whole pond, so that everybody sits in the same evening. |
+| `js/mirror.js` | What the water shows: everybody, upside down, and the Moon in slices. |
+| `js/weather.js` | Rain, lightning, snow, and what comes afterwards. |
+| `js/sky.js` | Tonight's real Moon, its phases and eclipses. |
 | `js/audio.js` | The instrument: the mixer, the clock, the voices, the chorus, and what each of the eight ponds sounds like. Nothing is recorded. |
-| `js/sounds.js` | Every single sound, your own catch first among them. |
+| `js/sounds.js` | Every single sound, your own catch first among them. Files with noises of their own keep them at the bottom. |
 | `js/band.js` | What the pond tells the sound, and what the toads do in time with it. |
 | `js/toads.js`, `flies.js`, `hats.js`, `props.js`, `icons-*.js`, `ponds-*.js`, `backdrop.js`, `art.js` | The drawings. |
 
@@ -42,14 +61,17 @@ Each row in `data.js` has a list of effects, `fx`. An effect is a name, `x` (mul
 After a change, run these two. They need Node, and nothing else.
 
 ```
-node tools/check.js              # about three thousand checks: every promise is kept, no save is lost
+node tools/check.js              # about five thousand checks: every promise is kept, no save is lost
 node tools/bot.js active 1 7     # a bot plays for an hour and prints when each new thing happens
 ```
 
 The bot styles are `active`, `mixed` and `idle`. As it stands, an attentive player needs roughly three to five hours to
 reach the Moon, and someone who mostly leaves it running needs a few days of looking in.
 
-## Keys
+## Hands and keys
 
-Space catches the nearest fly, and goes on catching while you hold it. C croaks, S stretches, M licks the Moon,
-W opens what Susan has wrapped.
+Tap a fly to lick it. Once you have learned to, hold instead, and your tongue stays out and goes wherever your finger does until it is
+full. You can also take hold of your own tongue, or of somebody else, and most things in the pond have an opinion about being tapped.
+
+Space does the same as a finger, for the nearest fly: tap it, or hold it. C croaks, S stretches, M licks the Moon, W opens what Susan
+has wrapped, and F asks her for the other half of a pair. All of it can be played without a mouse, and Calm in the settings turns off the shaking, the falling and the flashing.
