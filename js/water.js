@@ -21,7 +21,8 @@
 
   // What somebody says who has been splashed. They live in a pond.
   const WET = ['wet', 'yes, I live here', 'thank you', 'I had just got dry', 'that went in my ear', 'refreshing', 'one more'],
-    COLD = ['cold', 'that is very cold', 'no', 'brr'];
+    COLD = ['cold', 'that is very cold', 'no', 'brr'],
+    ROCKED = ['steady', 'careful', 'a bit pondsick'];
 
   /* ---------- where the finger is ---------- */
   const depth = y => clamp((y / V.H - V.hz) / (1 - V.hz), 0, 1), // 0 at the far bank, 1 at your feet
@@ -34,16 +35,11 @@
     return pond() === 'frozen' ? 'ice' : 'mud';
   }
   // You and all the others. Asked for every drop that falls, so it is only written out again when somebody has come or gone.
-  let crowd = [],
-    census = '';
+  let crowd = [];
   function all() {
-    const n = V.noHero || !V.hero ? '' : V.hero.id;
-    if (census !== n + V.toads.length || crowd.last !== V.toads[V.toads.length - 1] || crowd.first !== V.hero) {
-      census = n + V.toads.length;
-      crowd = n ? [V.hero, ...V.toads] : [...V.toads];
-      crowd.first = V.hero;
-      crowd.last = V.toads[V.toads.length - 1];
-    }
+    const T = V.toads,
+      you = V.noHero ? null : V.hero;
+    if (crowd.of !== T || crowd.n !== T.length || crowd.you !== you) crowd = Object.assign(you ? [you, ...T] : [...T], { of: T, n: T.length, you });
     return crowd;
   }
   // The lily pad here, if there is one, the nearest to us first. It is there whether anybody is on it or not.
@@ -346,6 +342,10 @@
         for (let i = 0; i < n; i++) {
           r.v += (-95 * r.a - 4.6 * r.v) * h;
           r.a = clamp(r.a + r.v * h, -most, most);
+          if (Math.abs(r.a) === most && V.t - (r.told || -9) > 1.5) {
+            r.told = V.t;
+            if (!q.hero && Math.random() < 0.2) mutter(q, pick(ROCKED));
+          }
           r.w += (-190 * r.y - 11 * r.w) * h;
           r.y = clamp(r.y + r.w * h, -V.U * 0.02, V.U * 0.02);
         }
@@ -382,11 +382,16 @@
     q.happy = 0.3 + SHAKE;
     q.sqv -= 3;
     q.shiver = { t: -0.3 };
-    if (q.hero || Math.random() > 0.25 || V.t - spoke < 2.5) return;
-    spoke = V.t;
+    if (q.hero || Math.random() > 0.25) return;
     // the ones who sleep under the mud have been waiting for exactly this
     if (q.id === 'spadefoot') V.mudK = 0.6;
-    V.say(q, q.id === 'spadefoot' ? 'is it raining' : pick(pond() === 'tarn' ? COLD : WET), q.name, 1.4);
+    mutter(q, q.id === 'spadefoot' ? 'is it raining' : pick(pond() === 'tarn' ? COLD : WET));
+  }
+  // Not all of them at once.
+  function mutter(q, text) {
+    if (V.t - spoke < 2.5 || frozenStiff(q)) return;
+    spoke = V.t;
+    V.say(q, text, q.name, 1.4);
   }
   function stepShiver(q, dt) {
     const s = q.shiver,
@@ -1463,6 +1468,7 @@
     const g = ground(x, y) || 'water',
       k = clamp(size / (V.U * 0.15), 0.4, 2),
       q = padAt(x, y);
+    if (g === 'ice' && !q && size > V.U * 0.09) return !dig(x, y, g); // the ice was not made for this
     crown(x, y, k, q ? size * 0.96 : size * 0.3, g, !!q);
     if (g === 'mud') dust(x, y, 5, 1 + k * 0.4);
     if (g === 'water') wave(x, y, k * 0.8, 0, 0.2);
