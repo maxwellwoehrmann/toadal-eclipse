@@ -410,6 +410,7 @@
     if (quiet() || V.leaving) return end();
     const was = L.t,
       q = V.hero;
+    if (V.hushed > V.t) L.fast = 2.6; // you are about to say something, and it is loud
     L.t += dt * Math.max(L.fast, M.next.length ? 2 : 1);
     lay(L);
     if (crossed(L, was, T.tongue) && !V.whip) {
