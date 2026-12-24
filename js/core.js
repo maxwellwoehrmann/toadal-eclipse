@@ -622,7 +622,7 @@
     function friend() {
       const list = X.SPECIALS.filter(q => met(q.need) && S.web.some(w => pairOf(w.type, q.id)));
       let r = Math.random() * list.reduce((a, q) => a + q.weight, 0);
-      return Math.random() < 0.6 ? (list.find(q => (r -= q.weight) <= 0) || {}).id : undefined;
+      return Math.random() < 0.6 && list.length ? (list.find(q => (r -= q.weight) <= 0) || list[0]).id : '';
     }
     // You can also ask her to get you one that is still about, if she has the room.
     function fetch(uid) {
@@ -934,7 +934,7 @@
       // odd flies come and go
       if (off === 1 && (S.nextSpecial -= dt) <= 0) {
         S.nextSpecial = D.specialEvery * (0.6 + Math.random() * 0.8);
-        if (S.life.caught >= 30 && S.specials.length < 4) spawnSpecial();
+        if (S.life.caught >= 30 && S.specials.length < 4) spawnSpecial(unseen ? friend() : '');
       }
       for (let i = S.specials.length - 1; i >= 0; i--) {
         const s = S.specials[i];

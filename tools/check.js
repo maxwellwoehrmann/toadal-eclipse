@@ -552,6 +552,7 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
       full = 0;
     for (let i = 0; i < 200; i++) {
       const [g, S] = calm();
+      S.nextSpecial = 70;
       S.life.metas = 3;
       S.life.made = S.run.made = 1e9;
       S.toads.peeper = 12;
