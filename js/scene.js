@@ -85,6 +85,7 @@
   //                                      say true if it was yours, and nobody else gets it
   // join('hand', (what, x, y, e) => ...) sees the pointer itself: 'down', 'move' (pressed or not: S.ptr.down) and 'up'; say true to keep it
   // join('pose', (q, pose) => ...)       may change how a toad is drawn this frame (see drawToad)
+  // stir(k, y): the water shakes (water.js), from 0 to 1, near y or everywhere.
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
   const layers = { sky: [], water: [], middle: [], flies: [], front: [], top: [] },
     hooks = { step: [], touch: [], hand: [], pose: [] };
