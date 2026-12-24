@@ -1196,20 +1196,20 @@
       for (let i = 0, b; i < 5 && !first; i++) {
         b = taken.find(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h) * 0.5);
         if (!b) break;
-        y = b.y + (b.y > H * 0.3 ? -1 : 1) * (b.h + h) * 0.52;
+        y = b.y + (b.y > H * 0.3 ? -1 : 1) * (b.h + h) * 0.58;
       }
       taken.push({ x, y, w, h });
       return [x, y];
     }
     signs.sort((a, b) => (a.small || 0) - (b.small || 0));
     for (const s of signs) {
-      if (s.t < 0) continue;
       // it lands, it is said a second time, and it goes
       const t = s.t,
         z = U * (s.small ? 0.056 : 0.088),
         again = s.small ? 0 : 0.3 * Math.max(0, 1 - Math.abs(t - 0.44) / 0.09),
         k = V.calm ? 1 : t < 0.11 ? lerp(1.7, 1, eOut(t / 0.11)) : 1 + again,
         [x, y] = room(s.at[0], s.at[1] - z * 0.5, z * 0.75 * s.word.length, z, !s.small);
+      if (t < 0) continue; // but the others are out of the way by the time it comes
       c.globalAlpha = Math.min(1, t / (V.calm ? 0.2 : 0.05)) * (1 - ramp(t, 1.25, 1.5));
       V.text(c, x, y + z * 0.3 * (k - 1), s.word, z * k, '#ffe27a');
       if (!s.rung && !s.small && !V.calm) V.smack(x, y - z * 0.34, z * 0.62, true);
@@ -1220,7 +1220,8 @@
         k = V.calm ? 1 : 1 + 0.32 * Math.max(0, 1 - w.t / 0.13),
         text = '+' + TE.fmt(w.n),
         [x, y] = room(w.at[0], w.at[1] - U * 0.012, z * 0.56 * text.length, z);
-      w.y = w.y === undefined ? y : lerp(w.y, y, 0.3); // it moves over, but it does not jump
+      w.y = w.y === undefined ? y : lerp(y, w.y, Math.exp((w.seen - V.t) * 22)); // it moves over, but it does not jump
+      w.seen = V.t;
       c.globalAlpha = 1 - ramp(w.t, LINGER - 0.25, LINGER);
       V.text(c, x, w.y, text, z * k, '#d6f7c0');
     }
