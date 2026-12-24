@@ -44,12 +44,12 @@
     worn = key;
     hats = list.map(id => ({ id, t: -1, d: 1, y: 0, v: 0, x: 0, turn: 0, flat: 0, m: {} }));
   }
-  const moving = () => hats.some(h => h.t >= 0 || h.pull || h.back || Math.abs(h.y) > 0.2 || Math.abs(h.x) > 0.3 || Math.abs(h.v) > 1 || h.flat > 0.01);
+  const moving = () =>
+    hats.some(h => h.t >= 0 || h.pull || h.back || Math.abs(h.y) > 0.2 || Math.abs(h.x) > 0.3 || Math.abs(h.v) > 1 || h.flat > 0.01);
 
   /* ---------- what each of them does ---------- */
-  // time: how long it takes. at(t, h): where it is by then, in the toad's own units; y goes up when it is
-  // negative. cue: things that happen on the way. let: where it goes on from
-  // when somebody has pulled it and let go, which is mostly the landing.
+  // time: how long it takes. at(t, h): where it is by then, in the toad's own units; y goes up when it is negative. cue: things
+  // that happen on the way. let: where it goes on from when somebody has pulled it and let go, which is mostly the landing.
   const jump = (t, T, high) => (t < 0 || t > T ? 0 : -4 * high * (t / T) * (1 - t / T));
   const HAT = {
     // As a leaf would.
@@ -58,7 +58,13 @@
       let: 0.95,
       at: (t, h) => {
         const over = Math.cos(soft(t) * TAU);
-        return { y: -30 * Math.sin(t * Math.PI), x: h.d * 13 * Math.sin(t * TAU), turn: h.d * 0.4 * Math.sin(t * TAU), sy: over < 0 ? Math.min(over, -0.14) : Math.max(over, 0.14), mid: -6 };
+        return {
+          y: -30 * Math.sin(t * Math.PI),
+          x: h.d * 13 * Math.sin(t * TAU),
+          turn: h.d * 0.4 * Math.sin(t * TAU),
+          sy: over < 0 ? Math.min(over, -0.14) : Math.max(over, 0.14),
+          mid: -6
+        };
       },
       cue: [[0, () => A.sfx('rustle', {})]]
     },
@@ -69,7 +75,12 @@
       at: t => {
         const k = t < 0.24 ? 1 - Math.pow(1 - t / 0.24, 3) : t < 0.32 ? 1 : 1 - Math.pow((t - 0.32) / 0.06, 2),
           y = t < 0.38 ? -52 * k : 0;
-        return { y, elastic: y < -2, sy: 1 + (t < 0.32 ? 0.14 * k : -0.4 * ringing(t - 0.38, 24, 9)), sx: 1 - (t < 0.32 ? 0.1 * k : -0.3 * ringing(t - 0.38, 24, 9)) };
+        return {
+          y,
+          elastic: y < -2,
+          sy: 1 + (t < 0.32 ? 0.14 * k : -0.4 * ringing(t - 0.38, 24, 9)),
+          sx: 1 - (t < 0.32 ? 0.1 * k : -0.3 * ringing(t - 0.38, 24, 9))
+        };
       },
       cue: [
         [0, () => A.sfx('elastic', {})],
@@ -92,7 +103,11 @@
     golf: {
       time: 0.86,
       let: 0.4,
-      at: (t, h) => ({ y: t < 0.4 ? jump(t, 0.4, 62) : t < 0.66 ? jump(t - 0.4, 0.26, 26) : jump(t - 0.66, 0.14, 8), turn: h.d * soft(t / 0.7) * TAU, mid: -13 }),
+      at: (t, h) => ({
+        y: t < 0.4 ? jump(t, 0.4, 62) : t < 0.66 ? jump(t - 0.4, 0.26, 26) : jump(t - 0.66, 0.14, 8),
+        turn: h.d * soft(t / 0.7) * TAU,
+        mid: -13
+      }),
       cue: [
         [0, () => A.sfx('tock', { level: 0.6 })],
         [0.4, h => (land(h, 0.8), A.sfx('tock', {}))],
@@ -108,7 +123,14 @@
         const k = soft(t / 1.35),
           a = k * TAU,
           lift = Math.sin(k * Math.PI);
-        return { x: h.d * 88 * Math.sin(a), y: 27 * (1 - Math.cos(a)) - 26 * Math.sin(clamp(k * 3, 0, 1) * Math.PI * 0.5) * (1 - ramp(k, 0.8, 1)), sx: (h.d * Math.cos(a) >= 0 ? 1 : -1) * (1 + 0.14 * lift), sy: 1 + 0.14 * lift, turn: -0.12 * h.d * Math.sin(a * 2), fly: lift > 0.04 ? t : 0 };
+        return {
+          x: h.d * 88 * Math.sin(a),
+          y: 27 * (1 - Math.cos(a)) - 26 * Math.sin(clamp(k * 3, 0, 1) * Math.PI * 0.5) * (1 - ramp(k, 0.8, 1)),
+          sx: (h.d * Math.cos(a) >= 0 ? 1 : -1) * (1 + 0.14 * lift),
+          sy: 1 + 0.14 * lift,
+          turn: -0.12 * h.d * Math.sin(a * 2),
+          fly: lift > 0.04 ? t : 0
+        };
       },
       cue: [
         [0, () => A.sfx('flap', {})],
@@ -121,7 +143,13 @@
       let: 1.2,
       at: (t, h) => {
         const k = t < 0.94 ? ramp(t, 0, 0.13) : 1 - ramp(t, 0.94, 1.08);
-        return { y: 27 * k - 9 * Math.sin(clamp((t - 0.94) / 0.28, 0, 1) * Math.PI), turn: h.d * -0.1 * k, sx: 1 + 0.16 * k, sy: 1 - 0.06 * k, dark: k > 0.5 };
+        return {
+          y: 27 * k - 9 * Math.sin(clamp((t - 0.94) / 0.28, 0, 1) * Math.PI),
+          turn: h.d * -0.1 * k,
+          sx: 1 + 0.16 * k,
+          sy: 1 - 0.06 * k,
+          dark: k > 0.5
+        };
       },
       cue: [
         [0.08, () => A.sfx('flump', {})],
@@ -147,7 +175,12 @@
     // Properly, for once.
     raincloud: {
       time: 1.5,
-      at: t => ({ y: -7 * soft(t / 0.15) * (1 - ramp(t, 1.2, 1.5)), sy: 1 - 0.2 * ringing(t, 16, 5), sx: 1 + 0.12 * ringing(t, 16, 5), rain: t > 0.12 && t < 1.15 }),
+      at: t => ({
+        y: -7 * soft(t / 0.15) * (1 - ramp(t, 1.2, 1.5)),
+        sy: 1 - 0.2 * ringing(t, 16, 5),
+        sx: 1 + 0.12 * ringing(t, 16, 5),
+        rain: t > 0.12 && t < 1.15
+      }),
       cue: [[0.1, () => A.sfx('shower', {})]]
     },
     mushroom: {
@@ -162,7 +195,13 @@
     // In. And after a while, one eye. And after another while, the other.
     snail: {
       time: 3.9,
-      at: t => ({ o: { hide: soft(t / 0.14) * (1 - ramp(t, 2.5, 3.1)), eyes: [ramp(t, 3.35, 3.6), ramp(t, 2.95, 3.2)].map(k => Math.max(k, 1 - soft(t / 0.1))) }, sq: 0.1 * ringing(t, 20, 6) }),
+      at: t => ({
+        o: {
+          hide: soft(t / 0.14) * (1 - ramp(t, 2.5, 3.1)),
+          eyes: [ramp(t, 3.35, 3.6), ramp(t, 2.95, 3.2)].map(k => Math.max(k, 1 - soft(t / 0.1)))
+        },
+        sq: 0.1 * ringing(t, 20, 6)
+      }),
       cue: [
         [0, () => A.sfx('hide', {})],
         [2.95, () => A.sfx('pop', { n: 0, level: 0.6 })],
@@ -172,7 +211,11 @@
     // There was still some in it.
     boot: {
       time: 0.95,
-      at: (t, h) => ({ y: -20 * soft(t / 0.14) * (1 - ramp(t, 0.62, 0.76)), turn: h.d * 0.24 * soft(t / 0.16) * (1 - ramp(t, 0.58, 0.76)), pour: t > 0.12 && t < 0.56 }),
+      at: (t, h) => ({
+        y: -20 * soft(t / 0.14) * (1 - ramp(t, 0.62, 0.76)),
+        turn: h.d * 0.24 * soft(t / 0.16) * (1 - ramp(t, 0.58, 0.76)),
+        pour: t > 0.12 && t < 0.56
+      }),
       cue: [
         [0.08, () => A.sfx('glug', {})],
         [0.76, h => land(h, 0.8)]
@@ -201,7 +244,11 @@
     top: {
       time: 1.35,
       let: 1.12,
-      at: t => ({ y: -46 * soft(t / 0.26) * (1 - ramp(t, 1, 1.12)), turn: 0.06 * Math.sin(t * 9) * soft(t / 0.2) * (1 - ramp(t, 0.8, 1)), under: t > 0.1 && t < 1.05 }),
+      at: t => ({
+        y: -46 * soft(t / 0.26) * (1 - ramp(t, 1, 1.12)),
+        turn: 0.06 * Math.sin(t * 9) * soft(t / 0.2) * (1 - ramp(t, 0.8, 1)),
+        under: t > 0.1 && t < 1.05
+      }),
       cue: [
         [0, () => A.sfx('voila', {})],
         [0.3, h => trick(h)],
@@ -223,7 +270,8 @@
     if (!h || !HAT[h.id]) return; // the seventeenth
     if ((h.t >= 0 && h.t < Math.min(0.42, HAT[h.id].time)) || h.pull) return; // it is in the air
     if (!shy) TE.game.emit('pet', q, 'hat');
-    if (h.id === 'snail' && h.t >= 0) h.t = Math.min(h.t, 0.14); // he stays in for a bit longer
+    if (h.id === 'snail' && h.t >= 0)
+      h.t = Math.min(h.t, 0.14); // he stays in for a bit longer
     else h.t = 0;
     h.d = d;
     h.done = 0;
@@ -302,7 +350,16 @@
         else {
           m = P.at(h.t, h);
           // without the jumping about, each keeps its own small thing
-          if (V.calm) m = { o: m.o, rain: m.rain, pour: m.pour, glint: m.glint, fly: h.t < 0.5 ? m.fly : 0, turn: h.id === 'cone' ? m.turn * 0.4 : 0, foot: m.foot };
+          if (V.calm)
+            m = {
+              o: m.o,
+              rain: m.rain,
+              pour: m.pour,
+              glint: m.glint,
+              fly: h.t < 0.5 ? m.fly : 0,
+              turn: h.id === 'cone' ? m.turn * 0.4 : 0,
+              foot: m.foot
+            };
           y = m.y || 0;
           effects(q, h, m, was);
         }
@@ -331,13 +388,14 @@
       fast = clamp(speed, -900, 900);
       if (h.t >= 0 || h.pull) {
         still = false;
-        eye = eye || { x: (m.x || 0) * 1, y: crownOf(q.id) - 40 + (m.y || 0), h };
+        eye = eye || { x: m.x || 0, y: crownOf(q.id) - 40 + m.y, h };
       }
     });
     // you watch, and it is hard to see what is on your own head
     if (F.act === 'watch') {
       if (still) F.act = '';
-      else if (eye) F.at = eye.h.id === 'toucan' || eye.h.id === 'crown' || eye.h.pull ? { x: eye.x, y: eye.y } : { x: eye.x * 0.5, y: crownOf(q.id) - 60 };
+      else if (eye)
+        F.at = eye.h.id === 'toucan' || eye.h.id === 'crown' || eye.h.pull ? { x: eye.x, y: eye.y } : { x: eye.x * 0.5, y: crownOf(q.id) - 60 };
     }
   }
   // Where something at height y above the ground in your own units is on the screen.
@@ -370,15 +428,38 @@
     }
     if (m.dark) bear('dark');
   }
-  function spores() {
-    const h = hats.find(o => o.id === 'mushroom'),
-      [x, y] = onScreen(V.hero, 0, seat(h) - 20),
+  function spores(h) {
+    const [x, y] = onScreen(V.hero, 0, seat(h) - 20),
       U = V.U;
     for (let i = 0; i < 10; i++)
-      M.specks.push({ x: x + (i - 4.5) * 0.008 * U, y, vx: (i - 4.5) * 0.05 * U, vy: -rnd(0.09, 0.2) * U, g: 0.13, sway: U * 0.04, seed: i, t: -i * 0.008, life: rnd(1.2, 1.9), r: U * rnd(0.003, 0.0052), col: '#fff3cf', edge: 'rgba(86,18,23,.7)' });
+      M.specks.push({
+        x: x + (i - 4.5) * 0.008 * U,
+        y,
+        vx: (i - 4.5) * 0.05 * U,
+        vy: -rnd(0.09, 0.2) * U,
+        g: 0.13,
+        sway: U * 0.04,
+        seed: i,
+        t: -i * 0.008,
+        life: rnd(1.2, 1.9),
+        r: U * rnd(0.003, 0.0052),
+        col: '#fff3cf',
+        edge: 'rgba(86,18,23,.7)'
+      });
   }
   function higher(h) {
-    const at = { id: 'common', get x() { return V.hero.x; }, get y() { return onScreen(V.hero, 0, seat(h))[1]; }, size: unit(V.hero) * 62, dropY: 0, hop: 0 };
+    const at = {
+      id: 'common',
+      get x() {
+        return V.hero.x;
+      },
+      get y() {
+        return onScreen(V.hero, 0, seat(h))[1];
+      },
+      size: unit(V.hero) * 62,
+      dropY: 0,
+      hop: 0
+    };
     V.says = V.says.filter(s => !s.small);
     V.say(at, 'higher', '', 1.1);
     V.says[V.says.length - 1].small = true;
@@ -402,8 +483,9 @@
   }
 
   /* ---------- drawing ---------- */
-  // Each hat by itself while they are apart, in the same light as the tower they came out of.
-  const stamps = new Map();
+  // Each hat by itself while they are apart, in the same light as the tower they came out of: lit(), if it takes hats, or else wash().
+  const stamps = new Map(),
+    takesHats = TE.light.lit.length < 6; // it does if what is special about them can be said in the last word
   let frame = 0;
   function stamp(h, q, size, z, side) {
     const step = Math.max(24, Math.ceil((size * V.dpr) / 24) * 24),
@@ -430,9 +512,9 @@
       c.scale(k, k);
       c.translate(95, high);
       HATS[h.id](c, V.t, h.m.o);
-      if (TE.light.wash) TE.light.wash(c, s.cv.width, s.cv.height, z);
+      if (!takesHats) TE.light.wash(c, s.cv.width, s.cv.height, z);
     }
-    const pic = TE.light.wash ? s.cv : TE.light.lit('play' + key, s.cv, z, side, k, { fresh: s.n, tall: true });
+    const pic = takesHats ? TE.light.lit('play' + key, s.cv, z, side, k, { fresh: s.n, tall: true }) : s.cv;
     return [pic, high, s.cv.width / k, s.cv.height / k];
   }
   function drawHats(c, q, pose, at, z) {
@@ -451,17 +533,19 @@
     for (const h of hats) {
       const m = h.m,
         t = tall(h.id),
-        mid = m.mid || 0;
+        mid = m.mid || 0,
+        X = (m.x || 0) + h.x + off,
+        Y = y + (m.y === undefined ? h.y : m.y);
       c.save();
-      c.translate((m.x || 0) + h.x + off, y + (m.y === undefined ? h.y : m.y));
-      if (m.elastic) elastic(c, id, y + m.y, m);
+      c.translate(X, Y);
+      if (m.elastic) elastic(c, id, X, Y);
       if (lean) c.rotate(lean);
       if (m.turn) {
         c.translate(m.foot || 0, mid);
         c.rotate(m.turn);
         c.translate(-(m.foot || 0), -mid);
       }
-      if (m.under) under(c, m);
+      if (m.under) inside(c);
       const sx = (m.sx === undefined ? 1 : m.sx) * (1 + h.flat * 0.7),
         sy = (m.sy === undefined ? 1 : m.sy) * (1 - h.flat);
       if (sx !== 1 || sy !== 1) {
@@ -494,9 +578,10 @@
     }
     c.restore();
   }
-  function elastic(c, id, y, m) {
+  // From the hat, which is at X, Y, to where your cheeks are.
+  function elastic(c, id, X, Y) {
     const L = LOOKS[id],
-      a = (L.mouth ? L.mouth.y : -50) - y,
+      y = (L.mouth ? L.mouth.y : -50) + 2 - Y,
       x = Math.min(48, (L.head ? Math.max(...L.head.map(p => p[0])) : 50) * 0.92);
     for (const [w, col] of [
       [3.4, INK],
@@ -505,7 +590,7 @@
       c.beginPath();
       for (const d of [-1, 1]) {
         c.moveTo(d * 21, -2);
-        c.lineTo(d * x - (m.x || 0), a - (m.y || 0) * 0 + 2);
+        c.lineTo(d * x - X, y);
       }
       c.lineWidth = w;
       c.lineCap = 'round';
@@ -514,7 +599,7 @@
     }
   }
   // The dark inside of a hat, seen from below.
-  function under(c) {
+  function inside(c) {
     oval(c, 0, 3, 24, 5);
     c.fillStyle = '#0d1a1c';
     c.fill();

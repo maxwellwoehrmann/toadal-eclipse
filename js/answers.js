@@ -3,7 +3,8 @@
    finger feels it as well. If a fly was had, it only moves, without words and at half the noise. Otherwise the tongue goes and
    touches it, and it answers when it is touched. Nothing here is worth anything, nothing waits in a queue, and all of it can be
    done again at once. And the toads have a note each, and remember what you play on them.
-   Your own face and your hats are in answers-you.js, which joins in here. */
+   Here are the rule, the sky, the house, the trees, Susan and the tune. The far bank and the other ponds are in answers-far.js, your
+   own face is in answers-you.js, and your hats are in answers-hats.js. */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {}),
@@ -52,11 +53,11 @@
         return true;
       }
     }
-    for (const T of THINGS) {
-      const what = T.at(x, y);
+    for (const thing of THINGS) {
+      const what = thing.at(x, y);
       if (!what) continue;
-      if (caught) V.after(0.06, () => shyly(T.id, 1.4, () => T.say(what, true, x, y)));
-      else touch(x, y, () => T.say(what, false, x, y));
+      if (caught) V.after(0.06, () => shyly(thing.id, 1.4, () => thing.say(what, true, x, y)));
+      else touch(x, y, () => thing.say(what, false, x, y));
       return true;
     }
     return false;
@@ -238,7 +239,8 @@
     lampOn = i => (T.lamps[i] === undefined ? light().night > 0.3 || light().dusk > 0.4 : !!T.lamps[i]),
     house = () => ({ x: V.W * 0.2, y: bank() - V.U * 0.02, s: V.U * 0.14 });
   let back = null, // somebody is on their way to put a light back on
-    face = null; // and has a look out
+    face = null, // and has a look out
+    dark = null; // whether it was night the last time we looked
   function lamp(i, on) {
     T.lamps[i] = on ? 1 : 0;
     T.still++;
@@ -268,11 +270,11 @@
     }
   });
   function stepHouse(dt) {
-    if (T.lamps.length && T.hour !== undefined && T.hour !== G().derived.night) {
+    if (dark !== G().derived.night) {
+      dark = G().derived.night;
+      if (T.lamps.length) T.still++;
       T.lamps.length = 0; // another time of day, and they see to it themselves
-      T.still++;
     }
-    T.hour = G().derived.night;
     if (back && (back.t += dt) > 3) {
       lamp(back.i, true);
       face = { i: back.i, t: 0 };
@@ -302,15 +304,14 @@
   }
 
   /* ---------- the sky ---------- */
-  // In the storm drain there is only as much of it as the end of the tunnel lets in.
+  // In the storm drain there is only as much of it as the end of the tunnel lets in: mouth() in ponds-a.js.
   const skyAt = (x, y) => {
     if (y > bank()) return false;
     if (pond() !== 'drain') return true;
-    const u = V.U,
-      R = Math.max(u * 0.3, V.moon.r * u * 1.5);
-    return Math.hypot(x - V.moon.x * V.W, y - bank()) < R * 1.35;
+    const up = bank() - V.H * clamp(0.115 + (0.1 * V.U) / V.H, 0.17, 0.2);
+    return Math.hypot(x - V.W * 0.54, y - bank()) < Math.hypot(V.W * 0.25, up) + V.U * 0.135;
   };
-  const press = []; // the clouds that are being pressed: { t, shy } by number
+  const press = []; // the clouds that are being pressed, by number: { t, dry (until when), k (how much of it is left) }
   THINGS.push({
     id: 'cloud',
     at(x, y) {
@@ -335,7 +336,22 @@
         const x = cx + rnd(-0.72, 0.72) * cw,
           land = V.waterY(rnd(-0.03, 0.17)),
           wait = -0.06 - (j / n) * 0.44;
-        if (snow) specks.length < 90 && specks.push({ x, y: cy, vx: 0, vy: V.U * rnd(0.13, 0.19), sway: V.U * 0.03, seed: j, t: wait, life: 4, land, r: V.U * rnd(0.0024, 0.004), col: '#ffffff' });
+        if (!skyAt(x, cy)) continue;
+        if (snow)
+          specks.length < 90 &&
+            specks.push({
+              x,
+              y: cy,
+              vx: 0,
+              vy: V.U * rnd(0.13, 0.19),
+              sway: V.U * 0.03,
+              seed: j,
+              t: wait,
+              life: 4,
+              land,
+              r: V.U * rnd(0.0024, 0.004),
+              col: '#ffffff'
+            });
         else drip(x, cy + cw * 0.02, land, { t: wait, s: V.U * rnd(0.003, 0.0044), plink: j % 3 === 0 });
       }
     }
@@ -470,17 +486,25 @@
       if (y > bank() + 2 || pond() !== 'garden') return null;
       const u = V.U,
         X = V.W * 0.2;
-      return under(x, y, wood(u * 0.13, 21, 15, q => (Math.abs(q - X) < u * 0.0868 ? 0.42 : 1))) || under(x, y, wood(u * 0.17, 3, 13)) ? {} : null;
+      return under(
+        x,
+        y,
+        wood(u * 0.13, 21, 15, q => (Math.abs(q - X) < u * 0.0868 ? 0.42 : 1))
+      ) || under(x, y, wood(u * 0.17, 3, 13))
+        ? {}
+        : null;
     },
     say(_, shy, x, y) {
-      drop(x, y, !shy);
+      leaf(x, y, !shy);
     }
   });
   // Somewhere near x there is water, and nobody. a and b: how far down the pond to begin looking.
   function open(x, a, b) {
     let X = x,
       Y = V.waterY(a);
-    const taken = q => Math.hypot((X - q.x) / (q.size * 1.25), (Y - q.y) / (q.size * 0.5)) < 1 || (Math.abs(X - q.x) < q.size * 0.68 && Y > q.y - q.size * 1.05 && Y < q.y); // pads and all
+    const taken = q =>
+      Math.hypot((X - q.x) / (q.size * 1.25), (Y - q.y) / (q.size * 0.5)) < 1 ||
+      (Math.abs(X - q.x) < q.size * 0.68 && Y > q.y - q.size * 1.05 && Y < q.y); // pads and all
     for (let i = 0; i < 40; i++) {
       X = clamp(x + rnd(-0.03, 0.03) * V.U * (1 + i), V.W * 0.06, V.W * 0.94);
       Y = V.waterY(rnd(a, Math.min(0.96, b + i * 0.02)));
@@ -489,12 +513,27 @@
     return [X, Y];
   }
   // One leaf lets go, and there is nothing else to look at until it is down.
-  function drop(x, y, said) {
+  function leaf(x, y, said) {
     const L = light(),
       warm = mix(mix(L.mid, L.glow, 0.3), '#f0a53c', 0.62 - 0.25 * L.night),
       air = leaves.filter(f => !f.down),
       [lx, land] = open(x, 0.03, 0.12),
-      f = { t: 0, x0: x, y0: y, x, y, land, side: lx < x ? -1 : 1, go: lx - x, seed: rnd(0, 6), show: 1, turn: 0, col: warm, back: mix(warm, L.near, 0.35), said };
+      f = {
+        t: 0,
+        x0: x,
+        y0: y,
+        x,
+        y,
+        land,
+        side: lx < x ? -1 : 1,
+        go: lx - x,
+        seed: rnd(0, 6),
+        show: 1,
+        turn: 0,
+        col: warm,
+        back: mix(warm, L.near, 0.35),
+        said
+      };
     if (air.length > 2) leaves.splice(leaves.indexOf(air[0]), 1);
     if (leaves.length > 7) leaves.shift();
     leaves.push(f);
@@ -512,15 +551,14 @@
       return s && st().flags.susan && Math.hypot(x - s[0], y - s[1]) < Math.max(24, s[2] * 1.15) ? s : null;
     },
     say(_, shy) {
-      const U = V.U;
       if (sue && sue.down && sue.t > 0.72 && sue.t < 1.5 && !V.calm) {
         // she is hanging there, so she swings
         const d = V.ptr.x > V.susanAt[0] ? -1 : 1;
-        sue.v = (sue.v || 0) + d * 5.2;
+        sue.v += d * 5.2;
         sue.stay = V.t + 1.7;
         return A.sfx('thread', { pan: -0.7 });
       }
-      sue = { t: 0, down: !shy, a: 0, v: 0, stay: 0, U };
+      sue = { t: 0, down: !shy, a: 0, v: 0, stay: 0 }; // a: how far she is swinging
       sfx('wipe', { level: shy ? 0.5 : 1, pan: -0.7 });
       if (!shy) once('susan', 'That was Susan. She has gone to wash.');
     }
@@ -591,9 +629,10 @@
     song.push({ who: nameOf(q), how, deg: deg === undefined ? q.deg : deg, at: now, shy });
     if (song.length > 8) song.shift();
   }
-  // From the third one on it is music, and nobody talks through music.
+  // From the third one on it is music, if there is more than one of them in it, and nobody talks through music.
+  const players = list => new Set(list.map(n => n.who)).size;
   function playing() {
-    if (song.length < 3) return false;
+    if (song.length < 3 || players(song) < 2) return false;
     for (const s of V.says) if (song.some(n => singer(n.who) === s.q)) s.dur = Math.min(s.dur, s.t + 0.2);
     return true;
   }
@@ -607,7 +646,8 @@
       others = list.filter(n => n.who !== 'you'),
       flags = st().flags;
     song = [];
-    if (others.length < 2 || list.filter(n => n.shy).length > list.length / 2) return; // you cannot answer yourself, and catching flies is not a tune
+    // you cannot answer yourself, three on the same head are not a tune, and neither is catching flies
+    if (others.length < 2 || (players(list) < 2 && list.length < 4) || list.filter(n => n.shy).length > list.length / 2) return;
     let t = 0;
     const out = list.map((n, i) => ({ ...n, t: i ? (t += clamp((n.at - list[i - 1].at) / 1000, 0.11, 0.7)) : 0 })),
       long = list.length > 3,
@@ -650,7 +690,7 @@
       A.state.hush = Math.max(A.state.hush || 0, 0.5); // the others drop to half behind them. guests.js gives it back
       while (C.i < C.list.length && C.list[C.i].t <= C.t + 0.03) {
         const n = C.list[C.i++];
-        voice(n, Math.max(0, n.t - C.t), C);
+        oneNote(n, Math.max(0, n.t - C.t), C);
       }
       if (C.i >= C.list.length && C.t > C.list[C.list.length - 1].t + 0.6) choir = null;
       return;
@@ -667,7 +707,7 @@
     }
   }
   // One note from one of them, with a throat you can see it in.
-  function voice(n, wait, C) {
+  function oneNote(n, wait, C) {
     const q = singer(n.who);
     if (!q || q.up || q.dropY || q.away || q.gone) return;
     if (q.hero && n.how !== 'voice' && M.again) M.again(n, C.level);
@@ -700,7 +740,14 @@
   function puffNote(q, deg, gold) {
     const p = V.place(q);
     if (notes.length > 20) notes.shift();
-    notes.push({ x: p.x + q.size * 0.34, y: p.y - q.size * 0.92, t: 0, z: V.U * (0.021 - 0.0011 * clamp(deg, -4, 5)), d: Math.random() < 0.5 ? -1 : 1, gold });
+    notes.push({
+      x: p.x + q.size * 0.34,
+      y: p.y - q.size * 0.92,
+      t: 0,
+      z: V.U * (0.021 - 0.0011 * clamp(deg, -4, 5)),
+      d: Math.random() < 0.5 ? -1 : 1,
+      gold
+    });
   }
   function drawNotes(c, W, H, U) {
     for (const n of notes) {
@@ -787,7 +834,17 @@
   const ORDER = ['susan', 'glider', 'golden', 'mark', 'king', 'cow', 'house', 'place', 'tree', 'cloud', 'star']; // nearest first
   const inOrder = () => THINGS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   inOrder();
+  // Nothing that was going on in one pond goes on in the next.
+  let where = '';
+  function elsewhere() {
+    where = pond();
+    for (const list of [drops, leaves, rings, streaks, sunk, specks, notes, press, T.clouds, T.lamps, song]) list.length = 0;
+    T.still++;
+    choir = back = face = null;
+    for (const fn of M.clears) fn();
+  }
   function step(dt) {
+    if (where !== pond()) elsewhere();
     stepSmall(dt);
     stepHouse(dt);
     stepClouds(dt);
@@ -801,6 +858,7 @@
     THINGS,
     steps: [], // more to do every frame, with the time gone by
     skies: [], // more to paint in front of the scenery and behind the bank
+    clears: [], // more to forget when you move to another pond
     sums: { clamp, lerp, rnd, pick, soft, ramp, ringing },
     INK,
     inOrder,
@@ -815,7 +873,7 @@
     watch,
     open,
     under,
-    drop,
+    leaf,
     drip,
     specks,
     spark,
