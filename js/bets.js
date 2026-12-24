@@ -34,7 +34,25 @@
 
   /* ---------- what they say you cannot do ---------- */
   // when: may it be said now. say: how he puts it. ears: events that count towards it, each saying how much. watch: every frame, 'won' or 'lost'.
+  // soon: before any of the others, because nobody finds these by themselves.
   const BETS = [
+    {
+      id: 'tongue',
+      soon: true,
+      secs: 40,
+      when: () => !S().flags.b_tongue && g().canLick(),
+      say: () => 'bet you cannot pull your own tongue',
+      watch: () => (V.whip && V.whip.by && V.whip.len > V.U * 0.2 ? 'won' : '')
+    },
+    {
+      id: 'throw',
+      soon: true,
+      secs: 40,
+      when: () => !S().flags.b_thrown,
+      say: () => 'bet you cannot throw me in',
+      watch: n => (n.q.away && n.q.away.kind && n.q.away.kind !== 'air' && n.q.away.kind !== 'sit' ? 'won' : ''),
+      pays: 'I did say that'
+    },
     {
       id: 'head',
       secs: 14,
@@ -137,7 +155,7 @@
   /* ---------- one at a time ---------- */
   const M = { now: null, busy: 0, next: rnd(...GAP), toss: [] };
   const elsewhere = () =>
-    V.egg || V.only || V.leaving || V.belch || V.big > 0 || (TE.finale && TE.finale.on) || (TE.guests && TE.guests.now) || (TE.moments && TE.moments.now) || document.querySelector('dialog');
+    V.egg || V.only || V.leaving || V.belch || V.big > 0 || (TE.finale && TE.finale.on) || (TE.guests && TE.guests.now) || (TE.moments && TE.moments.now) || (TE.pairs && TE.pairs.now) || document.querySelector('dialog');
   const calm = () => S().specials.length === 0 && !Object.keys(S().buffs).length;
   function offer(id) {
     const who = V.toads.filter(q => !q.dropY && !q.up && !q.on && !q.home && !q.away && V.hasPad(q));
@@ -151,7 +169,7 @@
       S().flags.bets = '';
       list = can;
     }
-    const b = pick(list);
+    const b = list.find(b => b.soon) || pick(list);
     n.b = b;
     n.need = b.n ? b.n() : 1;
     n.left = b.secs;
