@@ -629,17 +629,24 @@
     if (told > 0) {
       const z = clamp(U * 0.056, 20, 46),
         ty = L.y + r * 1.08 + z * 0.7,
-        fit = Math.min(1, (W - 26) / width(c, L.mark.name, z)),
-        s = V.calm ? 1 : 0.7 + 0.3 * spring(told);
+        room = W - (W > 640 ? 26 : ty + z * 1.4 > H - 100 ? 190 : 100), // on a phone there are buttons on both sides further down
+        words = sentence(c, L.mark.name, z, room),
+        s = (V.calm ? 1 : 0.7 + 0.3 * spring(told)) * Math.min(1, ...words.map(q => room / width(c, q, z)));
       c.globalAlpha = told;
-      V.text(c, L.x, ty, L.mark.name, z * fit * s, '#fff6d6');
-      V.text(c, L.x, ty + z * 0.76, TE.dist(L.mark.m), z * 0.62 * s, '#fff6d6');
+      words.forEach((q, i) => V.text(c, L.x, ty + i * z * s, q, z * s, '#fff6d6'));
+      V.text(c, L.x, ty + (words.length - 1) * z * s + z * 0.76, TE.dist(L.mark.m), z * 0.62, '#fff6d6');
     }
     c.restore();
   }
   function width(c, text, z) {
     c.font = `${z}px "Bagel Fat One","Baloo 2",sans-serif`;
     return c.measureText(text).width;
+  }
+  // On one line if there is room, and otherwise on two that are about as long as each other.
+  function sentence(c, text, z, room) {
+    if (width(c, text, z) <= room) return [text];
+    const at = [...text.matchAll(/ /g)].map(m => m.index).sort((a, b) => Math.abs(a - text.length / 2) - Math.abs(b - text.length / 2))[0];
+    return at ? [text.slice(0, at), text.slice(at + 1)] : [text];
   }
   // The thing at the moment, rocking on whatever it rocks on.
   function thing(c, L, x, y) {
