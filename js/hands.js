@@ -19,6 +19,15 @@
     soft = t => t * t * (3 - 2 * t),
     round = a => Math.atan2(Math.sin(a), Math.cos(a)), // the short way round
     panOf = x => (x / V.W) * 1.4 - 0.7;
+  // A spring, in steps so small that a slow machine cannot make it explode. o[at] is where it is, o[v] how fast it is going.
+  function spring(o, at, v, to, hard, drag, push, dt) {
+    const n = Math.max(1, Math.ceil(dt / 0.012)),
+      h = dt / n;
+    for (let i = 0; i < n; i++) {
+      o[v] += ((to - o[at]) * hard - o[v] * drag + push) * h;
+      o[at] += o[v] * h;
+    }
+  }
   // Between lives, and at the end, there is nobody to play with.
   const nobody = () => V.only || V.egg || V.leaving || V.noHero || !!(TE.finale && TE.finale.on),
     first = id => TE.main.once(id),
@@ -193,7 +202,7 @@
     w.fat = 1.5 - 0.62 * Math.min(1, w.len / U / 0.6); // the same amount of tongue, however long it is
     if (w.len > w.creak + U * 0.05) {
       w.creak = w.len;
-      A.sfx('creak', { k: w.len / U / 0.7, pan: panOf(w.x) });
+      A.sfx('creak', { k: Math.min(1, w.len / U / 0.7), pan: panOf(w.x) });
     } else w.creak = Math.min(w.creak, w.len + U * 0.02);
     // the rest of you comes with it, as far as it can
     q.sq += (-0.62 * k - q.sq) * Math.min(1, dt * 14);
@@ -453,8 +462,8 @@
     const v = clamp(u.vx / U, -4, 4),
       a = clamp((v - u.was) / Math.max(dt, 0.008), -45, 45);
     u.was = v;
-    u.hangv += ((clamp(v * 0.17, -0.45, 0.45) - u.hang) * 90 - u.hangv * (V.calm ? 16 : 4.6) + a * (V.calm ? 0.8 : 2.6)) * dt;
-    u.hang = clamp(u.hang + u.hangv * dt, -1, 1);
+    spring(u, 'hang', 'hangv', clamp(v * 0.17, -0.45, 0.45), 90, V.calm ? 16 : 4.6, a * (V.calm ? 0.8 : 2.6), dt);
+    u.hang = clamp(u.hang, -1, 1);
     if (q.wet > 0) {
       q.wet -= dt;
       if (Math.random() < dt * 11) drip(u.x + rnd(-0.2, 0.2) * u.size, u.y, 1, 0.3);
@@ -1093,8 +1102,7 @@
       if (q.gap && q.gapAt !== V.t) q.gap = Math.max(0, q.gap - U * 1.5 * dt);
       const idle = V.calm ? 0 : U * 0.0045 * n * Math.sin(V.t * 1.7 - n * 0.6 + q.on.v * 9),
         most = Math.min(V.place(q).size, V.place(q.on).size || q.on.size) * 0.34;
-      q.swayv += ((idle - q.sway) * 120 - q.swayv * (V.calm ? 18 : 5.5) - a * U * 0.2) * dt;
-      q.sway += q.swayv * dt;
+      spring(q, 'sway', 'swayv', idle, 120, V.calm ? 18 : 5.5, -a * U * 0.2, dt);
       if (Math.abs(q.sway) > most) {
         q.sway = clamp(q.sway, -most, most);
         q.swayv *= 0.5;
