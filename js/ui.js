@@ -1516,12 +1516,12 @@
   }
   // hit: something has just been taken off it, so it gives first. A number: how quickly it goes.
   function leave(c, hit) {
-    const box = c.parentNode,
+    const box = $('#ideas'),
       off = () => {
         c.remove();
         if (!box.querySelector('.going')) box.style.minHeight = '';
       };
-    if (!c.animate) return off();
+    if (!c.animate || !c.isConnected) return off();
     const out = { opacity: 0, transform: still() ? 'none' : 'scale(.96,.7)' };
     c.animate(hit === true ? [{ transform: 'none' }, { transform: 'scale(1.03,.86)', offset: 0.14 }, { opacity: 1, transform: 'none', offset: 0.36 }, out] : [{ opacity: 1, transform: 'none' }, out], {
       duration: hit === true ? 300 : hit || 140,
@@ -1649,7 +1649,8 @@
   function bite(u, cut) {
     if (cut) return rest();
     eat(u);
-    TE.audio.sfx('bead', { i: sweep.got.length - 1 });
+    const k = sweep.got.length - 1;
+    TE.audio.sfx('bead', { i: k < 12 ? k : 10 + (k % 2) });
     for (let i = 1; i < sweep.each; i++) {
       const v = affordable()[0]; // a very long list goes down several at a time
       if (v) eat(v);
