@@ -115,6 +115,7 @@
       q = V.hero;
     V.grab = { q, x, y }; // so that a held finger does not go sweeping as well
     if (!g.canLick()) return g.emit('noTongue');
+    if (V.lent) return; // it is out of the pond, on business
     V.says = V.says.filter(s => s.q !== q);
     if (V.whip) V.haul(V.whip);
     T = Object.assign(V.uncoil(), {
@@ -309,7 +310,7 @@
     q.sqv = V.calm ? 4 : 8 + 5 * k;
     const e = LOOKS[q.id].eye;
     V.smack(q.x + (slap.side * e.x * q.size) / 100, q.y + (e.y * q.size) / 100, q.size * 0.15);
-    A.sfx('splat', { k });
+    A.sfx('thwap', { k });
   }
   const OVER = 0.035,
     FLAT = 0.15,
@@ -383,7 +384,10 @@
     THROW = 0.9, // faster than this and it is not putting down
     FAST = 2.6, // nobody goes faster than this, however cross you are
     MANY = 4; // this many out at once; the rest hop home
+  // Where somebody is, once he has left your hand: q.away.kind. Others may have a q.away of their own, on their way here; that is not ours.
   const WET = { under: 1, up: 1, look: 1, swim: 1 },
+    OURS = { air: 1, sit: 1, ice: 1, ...WET },
+    ours = q => !!q.away && !!OURS[q.away.kind],
     DEEP = 1.3; // out of sight
   // How far somebody sinks, so that there is only a forehead and two eyes. His mouth is under, which is why he has not said much.
   const sunkTo = q => clamp((-LOOKS[q.id].eye.y - LOOKS[q.id].eye.r - 4) / 100, 0.42, 0.65);
@@ -395,7 +399,7 @@
   const icy = () => TE.game.state.pond === 'frozen';
   const sizeAt = (q, v) => (q.size * (0.4 + 0.5 * v)) / (0.4 + 0.5 * q.v), // how big it would look from here
     depth = y => ((y / V.H - V.hz) / (1 - V.hz) - 0.05) / 0.9,
-    out = () => V.toads.filter(q => q.away && q.away.kind !== 'sit'),
+    out = () => V.toads.filter(q => ours(q) && q.away.kind !== 'sit'),
     pile = q => {
       const L = [q];
       for (let r = q; L.length < 9 && (r = V.toads.find(t => t.on === r));) L.push(r);
@@ -1141,7 +1145,7 @@
   // Everybody back where they live. Nobody is asked to swim while there is a visitor.
   function allHome(slowly) {
     for (const q of V.toads) {
-      if (q.away) {
+      if (ours(q)) {
         if (slowly) hopHome(q, 0.25);
         else q.away = q.home = null;
       }
@@ -1198,7 +1202,7 @@
     }
     away = false;
     for (const q of [...V.toads]) {
-      const a = q.away;
+      const a = ours(q) && q.away;
       if (a) {
         away = true;
         if (a.kind !== 'sit' || a.down < a.L.length) q.busy = Math.max(q.busy, 0.12); // whatever it catches in the meantime can wait
@@ -1261,7 +1265,7 @@
       pose.wide = Math.abs(q.up.hangv || 0) > 3;
       return;
     }
-    if (!a || a.kind === 'sit') return;
+    if (!ours(q) || a.kind === 'sit') return;
     if (a.kind === 'air' || a.kind === 'ice') {
       const v = Math.hypot(a.vx, a.vy) || 1;
       pose.dangle = a.kind === 'air' ? 1 : 0;
@@ -1379,7 +1383,8 @@
         [0.28, 0]
       ]);
     },
-    splat(d, t, o) {
+    // and in the face
+    thwap(d, t, o) {
       const k = 0.55 + 0.45 * (o.k || 0);
       hiss(d, t, 0.035, 0.6 * k, 3400, 1300, 0.7);
       hiss(d, t + 0.01, 0.13, 0.42 * k, 1200, 380, 1.1);
