@@ -787,6 +787,8 @@
     const b = document.querySelector('#tabs [data-tab=guide]');
     if (b && TE.ui.tab !== 'guide' && TE.main.once('twos')) b.classList.add('new');
   }
+  // How long the narrator had better wait before he starts on something else.
+  P.busy = () => (P.next.some(q => q.r.first) || (P.now && P.now.r.first && !P.now.go) ? 3 : 0);
   // What it was good for, in as few words as possible.
   const paid = r => (r.lift ? 'one more stretch' : r.longer ? `${r.longer} seconds longer` : '+' + TE.fmt(r.n));
   function lay(L) {
@@ -844,8 +846,14 @@
     }
     const f = WORLD[L.p.id];
     if (f && f.step && L.t > IN && L.t < IN + L.stay) f.step(L.t - IN, dt, L);
+    // The first time, the picture stays up until the joke has been told, even if the narrator was in the middle of something.
+    if (L.r.first && !L.told && document.querySelector('#voice').textContent === L.p.joke) {
+      L.told = true;
+      L.stay = Math.max(L.stay, L.t - IN + 1.1);
+    }
+    const over = L.t > IN + L.stay + (L.r.first && !L.told ? 1.8 : 0);
     // somebody else is waiting, or something larger has turned up
-    if (!L.go && (L.t > IN + L.stay || (L.t > IN + 0.75 && (P.next.length || TE.moments.now)) || V.big > 0)) {
+    if (!L.go && (over || (L.t > IN + 0.75 && (TE.moments.now || (P.next.length && !L.r.first))) || V.big > 0)) {
       L.go = L.t;
       if (L.r.n) TE.moments.stream(L.x, L.y, 12);
     }
