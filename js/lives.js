@@ -267,15 +267,16 @@
     return list;
   }
   // k: how much of it there is. Only the new part is painted in each frame.
+  const head = () => V.waterY(0) - V.U * 0.06; // nothing of it is higher up than this
   function lay(k) {
     const Z = strings,
-      top = V.waterY(0) - V.U * 0.06,
+      top = head(),
       key = [V.W, V.H, V.dpr, TE.game.state.pond, which()].join();
     if (!Z.cv) Z.cv = document.createElement('canvas');
     if (Z.key !== key || k < Z.done) {
       Z.key = key;
       Z.done = 0;
-      Z.top = top;
+      Object.assign(Z, { top, h: V.H, dpr: V.dpr });
       Z.cv.width = Math.ceil(V.W * V.dpr);
       Z.cv.height = Math.ceil((V.H - top) * V.dpr);
       Z.beads = WAY.map(thread);
@@ -314,22 +315,22 @@
     Z.done = k;
     return Z;
   }
-  // It lies on the water, so it goes where the water goes (the same strips as in backdrop.js).
+  // It lies on the water, so it goes where the water goes (the same strips as in backdrop.js). If the pond has changed size since it
+  // was painted, it is stretched with the pond.
   function drawStrings(c, W, H, a) {
     const Z = strings;
     if (!Z.cv || a <= 0) return;
-    const hz = V.hz * H,
-      D = H - hz,
-      N = 24,
-      A = V.calm ? 0.3 : 1;
+    const N = 24,
+      A = V.calm ? 0.3 : 1,
+      edge = (h, top) => i => (i ? h * V.hz + 3 + h * (1 - V.hz) * Math.pow(i / N, 1.5) : top),
+      to = edge(H, head()),
+      from = edge(Z.h, Z.top);
     c.globalAlpha = a;
     for (let i = 0; i < N; i++) {
-      const y0 = i ? hz + 3 + D * Math.pow(i / N, 1.5) : Z.top,
-        y1 = hz + 3 + D * Math.pow((i + 1) / N, 1.5),
-        m = (0.6 + (i / N) * 4.4) * A,
-        sy = (y0 - Z.top) * V.dpr,
-        sh = Math.min((y1 - y0) * V.dpr + 1, Z.cv.height - sy);
-      if (sh > 0) c.drawImage(Z.cv, 0, sy, Z.cv.width, sh, Math.sin(V.t * 1.1 + i * 1.7) * m - m, y0, W + m * 2, sh / V.dpr);
+      const m = (0.6 + (i / N) * 4.4) * A,
+        sy = (from(i) - Z.top) * Z.dpr,
+        sh = Math.min((from(i + 1) - from(i)) * Z.dpr + 1, Z.cv.height - sy);
+      if (sh > 0) c.drawImage(Z.cv, 0, sy, Z.cv.width, sh, Math.sin(V.t * 1.1 + i * 1.7) * m - m, to(i), W + m * 2, to(i + 1) - to(i) + 1);
     }
     c.globalAlpha = 1;
   }
@@ -461,13 +462,13 @@
   // A few of the few thousand. Each is painted once, and they lie on the water round your pad, touching.
   function brood(U) {
     const key = U + ':' + V.dpr;
-    if (raft && raft.key === key) return raft;
+    if (raft && (raft.key === key || out)) return raft;
     const w = Math.ceil(U * 0.98),
       h = Math.ceil(U * 0.38),
       r = seeded(29),
       R = V.hero.size * 1.06,
       all = [];
-    raft = { key, w, h, cv: [0, 1].map(() => document.createElement('canvas')) };
+    raft = { key, w, h, U, cv: [0, 1].map(() => document.createElement('canvas')) };
     for (let i = 0; i < 74; i++) {
       const a = i * 2.39996 + r() * 0.35,
         d = R * (1.12 + 0.62 * Math.pow(r(), 1.5) * (0.75 + 0.45 * Math.abs(Math.cos(a)))),
@@ -522,7 +523,7 @@
     const R = brood(U),
       o = out ? ramp(out.t, 0, 0.9) : 0,
       k = ramp(e.t, 0.15, 0.9) * (1 - o),
-      s = 1 + o * 0.25;
+      s = (1 + o * 0.25) * (U / R.U); // the pond may be larger than it was when they were painted
     if (k <= 0) return;
     c.globalAlpha = k * 0.72;
     c.drawImage(R.cv[front], q.x - (R.w / 2) * s, q.y - q.size * 0.03 - (R.h / 2) * s + Math.sin(V.t * 1.3 + front * 1.4) * U * (0.0022 + 0.005 * e.wob), R.w * s, R.h * s);
@@ -1004,7 +1005,7 @@
     if (!e) return;
     const q = V.hero;
     if (TE.game.state.life.metas > 1) {
-      lay(1);
+      if (!out || !strings.cv) lay(1);
       drawStrings(c, W, H, 0.33 * ramp(e.t, 0, 0.6) * (out ? 1 - ramp(out.t, 0, 1.1) : 1));
     }
     c.globalCompositeOperation = 'lighter';

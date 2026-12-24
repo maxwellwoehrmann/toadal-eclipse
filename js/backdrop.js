@@ -366,7 +366,9 @@
       goal = L, // what the still picture is painted in, which on a journey is where it is going
       hour = null,
       trip = null,
-      last = null;
+      last = null,
+      size = '',
+      slid = -9; // when it last changed size
     const melt = document.createElement('canvas');
     // The picture can keep other hours than the rules do: between two lives it is night, whatever the clock says.
     // travel(time, ms) goes there, by fading one still picture into the next. travel(null, ms) goes back to the real time.
@@ -488,8 +490,14 @@
           melt.getContext('2d').drawImage(still, 0, 0);
         }
       }
-      if (trip && (melt.width !== Math.ceil(w * s.dpr) || melt.height !== Math.ceil(h * s.dpr))) {
-        // The pond has changed size on the way, and a stretched picture is no use to anybody: paint what there was again.
+      // If the pond changes size on the way (a panel sliding open), the picture there is gets stretched until it has come to rest,
+      // and then what there was is painted again, because a stretched picture is no use to anybody for long.
+      if (size !== k.split(',', 3).join()) {
+        size = k.split(',', 3).join();
+        slid = s.t;
+      }
+      const sliding = !!key && trip && s.t - slid < 0.06;
+      if (trip && !sliding && (melt.width !== Math.ceil(w * s.dpr) || melt.height !== Math.ceil(h * s.dpr))) {
         L = trip.now = between(trip.from, goal, trip.k);
         paintStill(w, h, s.dpr, s);
         melt.width = still.width;
@@ -497,7 +505,7 @@
         melt.getContext('2d').drawImage(still, 0, 0);
         key = '';
       }
-      if (k !== key || Math.abs(s.t - stamp) > 1) {
+      if (!sliding && (k !== key || Math.abs(s.t - stamp) > 1)) {
         const n = lightAt(s.pond, hour === null ? s.time : hour),
           sig = JSON.stringify(n);
         stamp = s.t;
@@ -508,7 +516,7 @@
           key = k;
         }
       } // only when the light has really changed
-      const pic = under(s),
+      const pic = sliding ? melt : under(s),
         px = pic.width / w,
         py = pic.height / h;
       c.drawImage(pic, 0, 0, w, h);
