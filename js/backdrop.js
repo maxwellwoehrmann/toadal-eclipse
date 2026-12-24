@@ -73,6 +73,7 @@
       B = set[ORDER[(i + 1) % 4]],
       m = (a, b) => mix(a, b, k);
     return {
+      pond,
       sky: A.sky.map((v, j) => m(v, B.sky[j])),
       far: m(A.far, B.far),
       mid: m(A.mid, B.mid),

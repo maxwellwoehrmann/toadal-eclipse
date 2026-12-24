@@ -53,6 +53,14 @@
     zones = null;
   const M = { night: 0, gone: false, rain: 0, after: 0, bank: null };
 
+  // The sky changes once a second while the day is turning. Everybody else can do it in about twenty steps, and be exactly right at the end.
+  const HOURS = ['dawn', 'noon', 'dusk', 'night'];
+  const near = (A, B) => {
+    if (!A || A.pond !== B.pond) return false;
+    let d = 0;
+    for (const h of HOURS) d += Math.abs(A[h] - B[h]);
+    return d < 0.1 && (d === 0 || HOURS.every(h => B[h] < 1));
+  };
   // Once a frame, with the light from the backdrop. gone: the Moon is inside you, and you are the lamp.
   // rain: 0 to 1, and after: 1 when it has just stopped, when everything is wet and the Sun comes in underneath.
   function set(L, gone, rain = 0, after = 0) {
@@ -61,7 +69,7 @@
     frame++;
     rain = Math.round(rain * 4) / 4;
     after = Math.round(after * 4) / 4;
-    if (lamp === L && M.gone === gone && M.rain === rain && M.after === after) return;
+    if (M.gone === gone && M.rain === rain && M.after === after && (lamp === L || near(lamp, L))) return;
     if (!lamp) left = 999;
     lamp = L;
     M.gone = gone;
@@ -124,7 +132,7 @@
     key += '|' + z + side + base.width;
     let s = kept.get(key);
     if (s) s.used = frame;
-    if (s && s.fresh === o.fresh && (s.now === now || left <= 0)) return s.cv;
+    if (s && s.base === base && s.fresh === o.fresh && (s.now === now || left <= 0)) return s.cv;
     if (!s && left <= -14) return base; // a great many at once: the rest get theirs in the next frame
     left--;
     const w = base.width,
@@ -136,6 +144,7 @@
       kept.set(key, (s = { cv: make(w, h), used: frame }));
     }
     s.now = now;
+    s.base = base;
     s.fresh = o.fresh;
     const c = s.cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0);
