@@ -2190,7 +2190,7 @@
           f = q.size / 100,
           L = LOOKS[q.id];
         k.setTransform(k0 * f, 0, 0, -k0 * f * 0.8, q.x * k0, (q.y - hz + q.hop - q.dropY) * k0);
-        k.drawImage(M.lit(q.id + full, B, z, sideOf(q), B.width / 220, L.custom ? null : L.eye), -110, -125, 220, 170);
+        k.drawImage(M.lit(q.id + full, B, z, sideOf(q), B.width / 220, { eye: L.custom ? null : L.eye }), -110, -125, 220, 170);
         if (L.custom) continue;
         for (const d of [-1, 1]) {
           k.beginPath();
