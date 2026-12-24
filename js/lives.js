@@ -525,7 +525,7 @@
       s = 1 + o * 0.25;
     if (k <= 0) return;
     c.globalAlpha = k * 0.72;
-    c.drawImage(R.cv[front], q.x - (R.w / 2) * s, q.y - q.size * 0.03 - (R.h / 2) * s + Math.sin(V.t * 1.3 + front * 1.4) * U * 0.0022, R.w * s, R.h * s);
+    c.drawImage(R.cv[front], q.x - (R.w / 2) * s, q.y - q.size * 0.03 - (R.h / 2) * s + Math.sin(V.t * 1.3 + front * 1.4) * U * (0.0022 + 0.005 * e.wob), R.w * s, R.h * s);
     c.globalAlpha = 1;
   }
   const lamp = (c, x, y, w, h, a) => {
@@ -683,6 +683,7 @@
     hold(true);
     if (q.id !== V.eggKind) V.makeHero(V.eggKind);
     V.hero.hats = S.worn;
+    V.hero.warts = TE.game.derived.warts;
     out = { t: ROCK, land, deaf: S.life.metas > 2 ? 0.1 : 9, rate: S.life.metas > 2 ? 1.2 : 1, end: LAND, swish: 0 };
     V.egg.n = 3;
     V.egg.wob = 1;
