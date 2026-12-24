@@ -294,58 +294,74 @@
   }
   // All of them on one sheet, painted once for the light of the evening: turned five ways, wings up and wings out, in four lights.
   // Under them a tall piece of dust, once in the dusk and once in the sun: the ones too far away to be anything else. And the haze.
+  // It is painted a little in each frame, while there are still only rings on the water.
   function sheetFor() {
-    const Z = clamp(V.U * 0.028, 12, 22),
-      key = [V.U, V.dpr, M.born].join();
-    if (key === sheetKey) return sheet;
-    sheetKey = key;
-    const T = tones(),
-      cv = (sheet && sheet.cv) || document.createElement('canvas'),
-      cell = Math.ceil(Z * 1.5 * V.dpr),
-      tw = Math.ceil(V.U * 0.36 * V.dpr),
-      th = Math.ceil(V.U * 0.4 * V.dpr),
-      more = Math.ceil(V.U * 0.09 * V.dpr), // the dust starts again at the bottom, so that a strip is never cut in two
-      hz = Math.ceil(V.U * 0.12 * V.dpr),
-      y0 = cell * LITS,
-      fine = V.dpr * clamp(V.U / 520, 0.74, 1.4);
-    cv.width = Math.max(cell * FACES * 2, tw * 2);
-    cv.height = y0 + th + more + 12 + hz;
-    const c = cv.getContext('2d');
-    for (let l = 0; l < LITS; l++)
-      for (let i = 0; i < FACES * 2; i++) {
-        c.save();
-        c.translate((i + 0.5) * cell, (l + 0.5) * cell);
-        c.rotate(((i >> 1) - 2) * 0.42);
-        c.scale((Z * V.dpr) / 20, (Z * V.dpr) / 20);
-        midge(c, i & 1, l, T);
-        c.restore();
+    const key = [V.U, V.dpr, M.born].join();
+    if (key !== sheetKey) {
+      sheetKey = key;
+      const T = tones(),
+        Z = clamp(V.U * 0.028, 12, 22),
+        cv = (sheet && sheet.cv) || document.createElement('canvas'),
+        cell = Math.ceil(Z * 1.5 * V.dpr),
+        tw = Math.ceil(V.U * 0.36 * V.dpr),
+        th = Math.ceil(V.U * 0.4 * V.dpr),
+        more = Math.ceil(V.U * 0.09 * V.dpr), // the dust starts again at the bottom, so that a strip is never cut in two
+        hz = Math.ceil(V.U * 0.12 * V.dpr),
+        y0 = cell * LITS,
+        dots = 1500 * clamp(Math.pow(V.U / 420, 1.4), 1, 2.4);
+      cv.width = Math.max(cell * FACES * 2, tw * 2);
+      cv.height = y0 + th + more + 12 + hz;
+      const c = cv.getContext('2d'),
+        jobs = [];
+      sheet = { cv, cell, Z, tw, th, y0, hz, y1: cv.height - hz, jobs };
+      for (let l = 0; l < LITS; l++) jobs.push(() => faces(c, l, T, sheet));
+      for (let l = 0; l < 2; l++) {
+        const r = seeded(77 + l * 5);
+        for (let k = 0; k < dots; k += 150) jobs.push(() => dust(c, l, T, sheet, r, more));
+        jobs.push(() => haze(c, l, l ? T.sun : T.dusk, sheet));
       }
-    for (let l = 0; l < 2; l++) {
-      const r = seeded(77 + l * 5),
-        gold = [mix(T.sun, '#ffffff', 0.25), '#fffbe0'];
-      for (let k = 1500 * clamp(Math.pow(V.U / 420, 1.4), 1, 2.4); k > 0; k--) {
-        const y = r() * th,
-          puff = 0.31 + 0.11 * Math.sin((y / th) * TAU * 3) + 0.05 * Math.sin((y / th) * TAU * 7 + 2),
-          e = r() + r() + r() - 1.5, // most of them in the middle
-          x = tw * (l + clamp(0.5 + e * puff, 0.01, 0.99)),
-          s = (0.42 + 1.1 * Math.pow(r(), 3)) * fine,
-          lit = e * 0.9 + r() - 0.5 > (l ? -0.42 : 0.5); // the side towards the Moon
-        c.fillStyle = lit ? alpha(gold[r() < 0.25 ? 1 : 0], 0.55 + r() * 0.45) : alpha(T.dusk, 0.4 + r() * 0.4);
-        for (const yy of y < more ? [y, y + th] : [y]) {
+    }
+    for (let n = M.t < -0.1 ? 1 : 99; n > 0 && sheet.jobs.length; n--) sheet.jobs.shift()();
+    return sheet;
+  }
+  function faces(c, l, T, { cell, Z }) {
+    for (let i = 0; i < FACES * 2; i++) {
+      c.save();
+      c.translate((i + 0.5) * cell, (l + 0.5) * cell);
+      c.rotate(((i >> 1) - 2) * 0.42);
+      c.scale((Z * V.dpr) / 20, (Z * V.dpr) / 20);
+      midge(c, i & 1, l, T);
+      c.restore();
+    }
+  }
+  function dust(c, l, T, { tw, th, y0 }, r, more) {
+    const fine = V.dpr * clamp(V.U / 520, 0.74, 1.4),
+      gold = [mix(T.sun, '#ffffff', 0.25), '#fffbe0'];
+    for (let k = 0; k < 150; k++) {
+      const y = r() * th,
+        puff = 0.31 + 0.11 * Math.sin((y / th) * TAU * 3) + 0.05 * Math.sin((y / th) * TAU * 7 + 2),
+        e = r() + r() + r() - 1.5, // most of them in the middle
+        x = tw * (l + clamp(0.5 + e * puff, 0.01, 0.99)),
+        s = (0.42 + 1.1 * Math.pow(r(), 3)) * fine,
+        lit = e * 0.9 + r() - 0.5 > (l ? -0.42 : 0.5); // the side towards the Moon
+      c.fillStyle = lit ? alpha(gold[r() < 0.25 ? 1 : 0], 0.55 + r() * 0.45) : alpha(T.dusk, 0.4 + r() * 0.4);
+      for (const yy of y < more ? [y, y + th] : [y])
+        if (s < 1) c.fillRect(x - s * 0.9, y0 + yy - s * 0.9, s * 1.8, s * 1.8);
+        else {
           oval(c, x, y0 + yy, s, s);
           c.fill();
         }
-      }
-      const x = hz * (l + 0.5),
-        y = cv.height - hz / 2,
-        g = c.createRadialGradient(x, y, 0, x, y, hz / 2);
-      g.addColorStop(0, alpha(l ? T.sun : T.dusk, l ? 0.42 : 0.46));
-      g.addColorStop(0.45, alpha(l ? T.sun : T.dusk, 0.17));
-      g.addColorStop(1, alpha(l ? T.sun : T.dusk, 0));
-      c.fillStyle = g;
-      c.fillRect(hz * l, cv.height - hz, hz, hz);
     }
-    return (sheet = { cv, cell, Z, tw, th, y0, hz, y1: cv.height - hz });
+  }
+  function haze(c, l, col, { hz, y1 }) {
+    const x = hz * (l + 0.5),
+      y = y1 + hz / 2,
+      g = c.createRadialGradient(x, y, 0, x, y, hz / 2);
+    g.addColorStop(0, alpha(col, l ? 0.42 : 0.46));
+    g.addColorStop(0.45, alpha(col, 0.17));
+    g.addColorStop(1, alpha(col, 0));
+    c.fillStyle = g;
+    c.fillRect(hz * l, y1, hz, hz);
   }
   const slice = v => 1 - Math.pow(1 - v, 1.3); // thinner towards the top, where they fade
   // A column is drawn in strips, each of them where the column is at that height, and the dust slides up through all of them.
@@ -492,6 +508,7 @@
         V.smack(at.x, at.y, V.U * (0.016 + (0.016 * n) / of.bite), q.gold);
         if (q.gold) V.after(0.4, () => crown(q.n));
         else V.pop(at.x, Math.max(at.y - V.U * 0.03, V.hudH + z), '+' + TE.fmt(q.n), { size: z, life: 0.95 });
+        A.sfx('lick', { streak: S.streak.n, pan: (at.x / V.W) * 1.2 - 0.6 });
         A.sfx('mites', { n, pan: (at.x / V.W) * 1.2 - 0.6 });
         if (M === of) stir(at.x, at.y, V.U * 0.15, V.U * 0.42);
       }
@@ -717,7 +734,7 @@
       if (S.quiet < 5 && TE.game.derived.sweep && TE.game.canLick() && S.life.caught > 150) busy += dt;
       if (busy > rest && !(S.time > 0.475 && S.time < 0.5) && due < 0 && quiet()) {
         busy = 0;
-        rest = rnd(130, 190);
+        rest = rnd(170, 260);
         flypast();
       }
       return;
@@ -900,7 +917,7 @@
       hiss(d, t, 0.05, 0.1, 1200, 3600, 1.4);
       for (let i = 0; i < n; i++) {
         const f = hz(deg(10 + ((i * 2) % 5) + (i >> 1)) + 24);
-        tone(d, t + 0.012 + i * 0.022, 'sine', [[0, f * 1.2], [0.015, f], [0.07, f * 0.92]], [[0.003, 0.085], [0.08, 0]]);
+        tone(d, t + 0.012 + i * 0.022, 'sine', [[0, f * 1.2], [0.015, f], [0.07, f * 0.92]], [[0.003, 0.1], [0.08, 0]]);
       }
     },
     // Three more on the long tongue. They climb, like the flies do, but further up.
@@ -981,7 +998,7 @@
     }
     const share = m.left / m.many,
       now = A.ctx.currentTime;
-    m.hum.set(0.032 * soft(0, 2.6, t) * (1 - soft(m.end - 2, m.end - 0.3, t)));
+    m.hum.set(0.016 * soft(0, 2.6, t) * (1 - soft(m.end - 2, m.end - 0.3, t)));
     m.hum.parts.forEach((v, i) => v.gain.setTargetAtTime(clamp(share * 5 - i, 0, 1) * (1 - i * 0.12), now, 0.15));
   }
   function hush(m) {
@@ -1027,7 +1044,7 @@
       now = A.ctx.currentTime,
       near = 0.1 + 0.9 * Math.exp(-Math.pow((s - 0.55) / 0.26, 2)),
       left = 1 - p.taken / Math.max(1, p.list.length);
-    p.snd.set(0.1 * near * soft(-0.9, 0.4, t) * (1 - soft(CROSS - 0.6, CROSS, t)) * left, 0.08);
+    p.snd.set(0.2 * near * soft(-0.9, 0.4, t) * (1 - soft(CROSS - 0.6, CROSS, t)) * left, 0.08);
     // it drops as they go by
     for (const [o, k] of p.snd.os) o.frequency.setTargetAtTime(hz(lerp(12, 7, soft(0.42, 0.72, s))) * k, now, 0.05);
     if (p.snd.pan.pan) p.snd.pan.pan.setTargetAtTime(p.d * lerp(-0.85, 0.85, s), now, 0.05);
@@ -1083,6 +1100,9 @@
     },
     get past() {
       return P;
+    },
+    get sheet() {
+      return sheet;
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
