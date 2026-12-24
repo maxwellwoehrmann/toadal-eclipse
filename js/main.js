@@ -493,7 +493,7 @@
       })
       .on('stretch', p => {
         V.hero.sqv = p.auto ? -3 : -7;
-        if (!p.auto) TE.moments.stretch();
+        if (!p.auto) TE.moments.stretch(p.n);
       })
       .on('upgrade', (u, auto) => {
         if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1;

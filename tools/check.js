@@ -358,6 +358,23 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
   ok(all.every(Boolean) && new Set(all).size === all.length, 'everybody in the pond has a name of their own');
   ok(T.NAMES.common[0] === 'Gerald', 'and the first is Gerald');
 }
+// Everything you can lick has something behind it in the glass, a way up it, and a place of its own on the bank.
+{
+  require(J('art.js'));
+  require(J('views.js'));
+  const text = fs.readFileSync(J('scene.js'), 'utf8'),
+    from = text.indexOf('const SPOTS = '),
+    spots = eval(text.slice(from + 14, text.indexOf(';', from))),
+    on = (p, r = 20) => p.length === 2 && p.every(v => isFinite(v) && Math.abs(v) <= r);
+  ok(spots.length >= X.MARKS.filter(m => m.id !== 'moon').length, 'there is room on the far bank for all of it');
+  ok(new Set(spots.map(p => p[0])).size === spots.length && spots.every(p => p[0] > 0 && p[0] < 1 && [0, 1, 2].includes(p[1])), 'and nothing stands in the same place');
+  for (const m of X.MARKS.concat(X.BEYOND)) {
+    if (m.id === 'eyebrow' || m.id === 'moon') continue; // your own face, and the ending
+    const v = TE.views.V[m.id];
+    ok(v && typeof v.back === 'function' && v.at.length === 3 && v.lick.length === 3 && v.lick.every(p => on(p)), 'can be licked: ' + m.id);
+    ok(v && (X.BEYOND.includes(m) ? !v.fly : on(v.fly)), 'the fly has been there, or has not: ' + m.id);
+  }
+}
 {
   const T = TE.text;
   for (const c of T.CARDS) ok(X.MARK[c.at], 'the fly writes from somewhere real: ' + c.at);

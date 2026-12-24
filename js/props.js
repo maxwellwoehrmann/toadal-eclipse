@@ -2063,7 +2063,8 @@
       fill(c, disc, '#3a2f6b');
       fill(c, arms, '#8f7fe0');
       fill(c, arm(1.6, 13.8, 0.92, t * 0.15 + feel.secs * 0.6), '#e2dbff');
-      if (near) for (let i = 0; i < 22; i++) dot(c, Math.sin(i * 2.4) * (4 + i * 0.4), Math.cos(i * 2.4) * (4 + i * 0.4), 0.3 + (i % 3) * 0.14, '#fffbe6');
+      if (near)
+        for (let i = 0; i < 22; i++) dot(c, Math.sin(i * 2.4) * (4 + i * 0.4), Math.cos(i * 2.4) * (4 + i * 0.4), 0.3 + (i % 3) * 0.14, '#fffbe6');
       dot(c, 0, 0, 4.6, '#ffe6a0');
       dot(c, 1, -1, 2.4, '#fff6d6');
     },
@@ -2080,7 +2081,9 @@
       inside(c, disc, () => {
         fill(c, lay(arm(4.4, 12, 1, t * 0.15 + feel.secs * 0.6, 3.7, 5)), '#4f9fd6');
         fill(c, lay(arm(1.9, 12, 0.9, t * 0.15 + feel.secs * 0.6, 3.7, 5)), '#d2f0ff');
-        if (near) for (let i = 0; i < 22; i++) fill(c, lay(round(Math.sin(i * 2.4) * (6 + i * 0.5), Math.cos(i * 2.4) * (6 + i * 0.5), 0.35 + (i % 3) * 0.16)), '#fffbe6');
+        if (near)
+          for (let i = 0; i < 22; i++)
+            fill(c, lay(round(Math.sin(i * 2.4) * (6 + i * 0.5), Math.cos(i * 2.4) * (6 + i * 0.5), 0.35 + (i % 3) * 0.16)), '#fffbe6');
       });
       ink(c, disc);
       dot(c, 0, -0.3, 5.6, '#ffb9cc', 4.2, -0.5);

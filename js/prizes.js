@@ -187,7 +187,8 @@
     const q = TE.data.SPECIAL[type];
     return !!q && !!(q.buff || q.does === 'toad' || q.does === 'lift');
   };
-  const told = (type, y) => V.pop(V.hero.x, Math.max(y, V.hudH + V.U * 0.09), TE.data.SPECIAL[type].tag, { size: V.U * 0.062, col: '#ffe27a', life: 1.5 });
+  const told = (type, y) =>
+    V.pop(V.hero.x, Math.max(y, V.hudH + V.U * 0.09), TE.data.SPECIAL[type].tag, { size: V.U * 0.062, col: '#ffe27a', life: 1.5 });
   // Somebody was living in it. They have been swallowed along with the house, and would like to be put down on their own pad.
   let thrown = [];
   const THROW = 0.46;
@@ -267,7 +268,17 @@
   function drawThrown(c) {
     for (const p of thrown)
       if (p.at)
-        TE.toads.drawToad(c, p.id, p.at.x, p.at.y, p.at.size, { squash: -0.45, dangle: 1, open: 0.55, look: { x: 0.4, y: 0.4 }, t: V.t }, V.dpr, TE.light.zone({ v: 0.7 }), 1);
+        TE.toads.drawToad(
+          c,
+          p.id,
+          p.at.x,
+          p.at.y,
+          p.at.size,
+          { squash: -0.45, dangle: 1, open: 0.55, look: { x: 0.4, y: 0.4 }, t: V.t },
+          V.dpr,
+          TE.light.zone({ v: 0.7 }),
+          1
+        );
   }
 
   // An effect: the picture of the fly goes from your mouth to its place under the counter, and from then on it is there.
@@ -303,7 +314,8 @@
         delete waiting[p.id];
         shown(p.id, true);
         const n = pill(p.id);
-        if (n && n.animate && !V.calm) n.animate([{ scale: 1 }, { scale: 1.28 }, { scale: 0.96 }, { scale: 1 }], { duration: 240, easing: 'ease-out' });
+        if (n && n.animate && !V.calm)
+          n.animate([{ scale: 1 }, { scale: 1.28 }, { scale: 0.96 }, { scale: 1 }], { duration: 240, easing: 'ease-out' });
         say('note', { n: 7 });
       }
     sent = sent.filter(p => !p.done);
