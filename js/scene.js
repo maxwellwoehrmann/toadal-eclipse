@@ -2738,8 +2738,8 @@
   function bubble(c, s) {
     const q0 = s.q,
       at = place(q0),
-      under = S.toads.some(t => t.on === q0) ? (at.x < S.W / 2 ? 0.8 : -0.8) : 0, // not in front of whoever is sitting on its head
-      q = at !== q0 || under ? { ...q0, x: at.x + under * q0.size, y: at.y, dropY: 0, size: (at.size || q0.size) * (at.tall || 1) } : q0,
+      q = at !== q0 ? { ...q0, x: at.x, y: at.y, dropY: 0, size: (at.size || q0.size) * (at.tall || 1) } : q0,
+      rider = S.toads.find(t => t.on === q0), // whoever is sitting on its head is not to be covered up
       z = Math.max(13, S.U * 0.03),
       k = clamp(s.t / 0.1, 0, 1) * (s.t > s.dur - 0.2 ? (s.dur - s.t) / 0.2 : 1);
     c.font = `700 ${z}px "Baloo 2",sans-serif`;
@@ -2748,8 +2748,10 @@
     if (s.name) w = Math.max(w, c.measureText(s.name).width);
     w += z * 1.3;
     const h = z * (s.name ? 2.5 : 1.8),
-      x = clamp(q.x, w / 2 + 6, S.W - w / 2 - 6),
-      y = Math.max(h + 6, q.y + q.dropY - q.hop - q.size * 1.12);
+      aside = rider ? (q.x < S.W / 2 ? 1 : -1) * (place(rider).size * 0.42 + w / 2) : 0,
+      x = clamp(q.x + aside, w / 2 + 6, S.W - w / 2 - 6),
+      y = Math.max(h + 6, q.y + q.dropY - q.hop - q.size * 1.12),
+      tail = clamp(q.x - x, z * 0.9 - w / 2, w / 2 - z * 0.9);
     c.save();
     c.globalAlpha = Math.max(0, k);
     c.translate(x, y);
@@ -2759,9 +2761,9 @@
     c.fillStyle = '#fff8df';
     c.fill();
     c.beginPath();
-    c.moveTo(-z * 0.4, -1);
-    c.lineTo(0, z * 0.55);
-    c.lineTo(z * 0.5, -1);
+    c.moveTo(tail - z * 0.4, -1);
+    c.lineTo(tail, z * 0.55);
+    c.lineTo(tail + z * 0.5, -1);
     c.fill();
     c.textAlign = 'center';
     if (s.name) {
