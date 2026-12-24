@@ -411,7 +411,8 @@
   function stepMagnet(L, t) {
     everybody().forEach((q, i) => {
       const s = t - (q.x / V.W) * 0.5;
-      if (s <= 0 || L.down.has(q) || q.dropY || q.up || q.on || q.show || q.id === 'spadefoot' || q.id === 'purple') return;
+      if (s <= 0 || L.down.has(q)) return;
+      if (q.dropY || q.up || q.on || q.show || q.id === 'spadefoot' || q.id === 'purple') return void (q.drift = 0); // held on to, one way or another
       const k = soft(ramp(s, 0, 0.9));
       q.hopv = 0;
       if (s < UP) {
@@ -429,6 +430,7 @@
     return t > UP + 0.6;
   }
   V.join('pose', (q, P) => {
+    if (q.drift && !due.magnet) q.drift = 0;
     if (q.drift) {
       P.lean = (P.lean || 0) + q.drift;
       P.dangle = 1;
