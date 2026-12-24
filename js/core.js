@@ -259,7 +259,7 @@
       D.offRate = 1 + add('off.rate');
       D.offHours = 12 + add('off.hours');
       D.hatSlots = add('hat.slots');
-      D.specialEvery = 105 / x('special.rate');
+      D.specialEvery = 100 / x('special.rate'); // it was 95 before two of them could make something, so that the way to the Moon stays as long
       D.specialStay = 13 * x('special.stay');
       D.webSlots = 3 + add('web');
       D.flyTier = clamp(Math.floor(Math.log10(Math.max(1, D.click)) / 3), 0, 8);
