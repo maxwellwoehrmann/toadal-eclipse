@@ -483,9 +483,9 @@
       slide([...box.children], () => {
         swap(box, list);
         if (stay && stay.isConnected) {
-          const by = stay.getBoundingClientRect().top - y0;
-          P.scrollTop += by;
-          owed += by;
+          const was = P.scrollTop;
+          P.scrollTop += stay.getBoundingClientRect().top - y0;
+          owed = Math.max(0, owed + P.scrollTop - was);
         }
       });
       $('#many').hidden = vis.length < 2;
