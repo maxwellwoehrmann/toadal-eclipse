@@ -23,9 +23,18 @@
       hiss(d, t, 0.09, 0.07, 700, 300, 1.2);
     }
   });
-  // When there is something worth looking up at, you do it with both eyes open.
+  // When there is something worth looking up at, you do it with both eyes open, and for once you do not blink.
   V.join('pose', (q, pose) => {
-    if (q.hero && V.t < (q.awe || 0)) pose.awake = true;
+    const a = q.hero && q.awe;
+    if (!a || V.t > a.until) return;
+    const dx = a.x - q.x,
+      dy = a.y - q.y + q.size * 0.85,
+      far = Math.hypot(dx, dy) || 1,
+      k = Math.min(1, (V.t - a.from) / 0.14),
+      to = (v, w) => v + (w - v) * k;
+    pose.awake = true;
+    pose.blink = pose.gulp = 0;
+    pose.look = { x: to(q.look.x, dx / far), y: to(q.look.y, dy / far) };
   });
 
   /* ---------- the tongue that leaves the pond ---------- */

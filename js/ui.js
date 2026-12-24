@@ -1254,11 +1254,8 @@
     S.life.word = r;
     const V = TE.scene,
       a = $('#flies').getBoundingClientRect(),
-      z = V.cv.getBoundingClientRect(),
-      up = { x: a.left - z.left + a.width / 2, y: a.top - z.top + a.height / 2, t: V.t + 1.9 };
-    V.hero.aimAt = up;
-    V.hero.awe = up.t;
-    V.hero.thinkIn = 0;
+      z = V.cv.getBoundingClientRect();
+    V.hero.awe = { x: a.left - z.left + a.width / 2, y: a.top - z.top + a.height / 2, from: V.t, until: V.t + 1.9 };
     if (!still()) V.hero.sqv = -6;
     shine(1.9);
     TE.audio.sfx('arrive');
