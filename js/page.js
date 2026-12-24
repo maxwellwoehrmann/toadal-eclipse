@@ -6,7 +6,8 @@
   const TE = (root.TE = root.TE || {});
   const V = TE.scene,
     A = TE.audio,
-    { tone, hiss, hz, degree } = A.kit;
+    { tone, hiss, hz, degree } = A.kit,
+    { hexToRgb } = TE.draw;
 
   Object.assign(A.SFX, {
     // A large number arriving where the numbers are kept.
@@ -244,5 +245,45 @@
     paint(g, L, x, y);
   });
 
-  TE.page = { lick, cut: () => L && cut() };
+  /* ---------- the hour, on the bank ---------- */
+  // The light that falls on the pond falls on the shop as well: how much of which colour, in hundredths. At noon it is just the shop.
+  const HOURS = [
+      ['dawn', '#ffd89a', 12],
+      ['dusk', '#f6a878', 20],
+      ['night', '#1d5257', 28]
+    ],
+    air = { k: -1, c: [0, 0, 0], key: '' };
+  function hour(first) {
+    const l = V.bg.light(),
+      c = [0, 0, 0];
+    let k = 0;
+    for (const [id, col, most] of HOURS) {
+      const w = (l[id] || 0) * most;
+      k += w;
+      hexToRgb(col).forEach((v, i) => (c[i] += v * w));
+    }
+    const near = first || air.k < 0 ? 1 : 0.3; // after a jump it follows in its own time
+    air.k = Math.max(0, air.k) + (k - Math.max(0, air.k)) * near;
+    if (k > 0.05) air.c = air.c.map((v, i) => v + (c[i] / k - v) * near);
+    const much = Math.round(air.k * 2) / 2,
+      tint = `rgb(${air.c.map(Math.round)})`,
+      key = much + (much ? tint : '') + l.frame;
+    if (key === air.key) return; // three hours out of four nothing changes
+    air.key = key;
+    const R = document.documentElement.style;
+    R.setProperty('--tint', tint);
+    R.setProperty('--k', much + '%');
+    R.setProperty('--kd', much / 2 + '%');
+    R.setProperty('--ks', Math.min(90, much * 2) + '%');
+    R.setProperty('--ksd', much + '%');
+    R.setProperty('--frame', l.frame);
+  }
+  let hourIn = 0;
+  V.join('step', dt => {
+    if ((hourIn -= dt) > 0) return;
+    hour(!air.key);
+    hourIn = 0.4;
+  });
+
+  TE.page = { lick, cut: () => L && cut(), hour };
 })(typeof window !== 'undefined' ? window : globalThis);

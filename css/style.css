@@ -15,22 +15,35 @@
   --cream: #fff6d6;
   --deep: #0d3a35;
   --gold: #a86a00;
+  --plaque: #e6d5a0;
+  --news: #a32049;
+  --frame: #0b3033;
   --fat: 'Bagel Fat One', 'Baloo 2', ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
   --text: 'Baloo 2', ui-rounded, 'Nunito', system-ui, sans-serif;
 }
-/* the same colours by day and by night, where the browser knows how (older ones stay in the light) */
+/* The same colours on a light device and on a dark one, where the browser knows how (older ones stay in the light).
+   The bank also keeps the same hours as the pond. --tint is the colour of the air just now and --k is how much of it there is:
+   page.js sets them, half as much on a dark device. Whatever is written on the bank moves towards the ink by --ks at the same
+   time, so that it can still be read at midnight. */
 @supports (color: light-dark(red, red)) {
   :root {
-    --bank: light-dark(#ece3b8, #0f2e29);
-    --card: light-dark(#faf5dc, #17423a);
-    --lift: light-dark(#fffdf0, #1f5248);
+    --tint: #1d5257;
+    --k: 0%;
+    --kd: 0%;
+    --ks: 0%;
+    --ksd: 0%;
+    --bank: light-dark(color-mix(in srgb, #ece3b8, var(--tint) var(--k)), color-mix(in srgb, #0f2e29, var(--tint) var(--kd)));
+    --card: light-dark(color-mix(in srgb, #faf5dc, var(--tint) var(--k)), color-mix(in srgb, #17423a, var(--tint) var(--kd)));
+    --lift: light-dark(color-mix(in srgb, #fffdf0, var(--tint) var(--k)), color-mix(in srgb, #1f5248, var(--tint) var(--kd)));
+    --line: light-dark(color-mix(in srgb, #d3c893, var(--tint) var(--k)), color-mix(in srgb, #2b5f54, var(--tint) var(--kd)));
+    --mud: light-dark(color-mix(in srgb, #b9a46a, var(--tint) var(--k)), color-mix(in srgb, #0a211e, var(--tint) var(--kd)));
+    --tongue-pale: light-dark(color-mix(in srgb, #f3c6cd, var(--tint) var(--kd)), color-mix(in srgb, #5d2a3c, var(--tint) var(--kd)));
+    --plaque: light-dark(color-mix(in srgb, #e6d5a0, var(--tint) var(--k)), color-mix(in srgb, #2a5a4e, var(--tint) var(--kd)));
     --ink: light-dark(#1b3a33, #f8f1d3);
-    --soft: light-dark(#4f6659, #b5cbb6);
-    --line: light-dark(#d3c893, #2b5f54);
-    --leaf: light-dark(#2f7a45, #7cc46a);
-    --mud: light-dark(#b9a46a, #0a211e);
-    --tongue-pale: light-dark(#f3c6cd, #5d2a3c);
-    --gold: light-dark(#a86a00, #ffd35a);
+    --soft: light-dark(color-mix(in srgb, #4f6659, #1b3a33 var(--ks)), color-mix(in srgb, #b5cbb6, #f8f1d3 var(--ksd)));
+    --leaf: light-dark(color-mix(in srgb, #2f7a45, #123524 var(--ks)), color-mix(in srgb, #7cc46a, #f8f1d3 var(--ksd)));
+    --news: light-dark(color-mix(in srgb, #a32049, #560d24 var(--ks)), color-mix(in srgb, #ff8aa3, #f8f1d3 var(--ksd)));
+    --gold: light-dark(color-mix(in srgb, #a86a00, #5a3800 var(--ks)), #ffd35a);
   }
 }
 :root[data-theme='light'] {
@@ -355,7 +368,7 @@ button {
 }
 #tabs button i {
   font: 700 14px/1 var(--text);
-  color: light-dark(#a32049, #ff8aa3);
+  color: var(--news);
   margin-left: 5px;
 }
 #tabs button i:empty {
@@ -756,7 +769,7 @@ h2 .all:active {
 /* and that is twice as many, for good */
 .twice {
   position: absolute;
-  margin: -3px 0 0 8px;
+  margin: -1px 0 0 8px;
   padding: 3px 9px;
   border-radius: 99px;
   background: #ffd35a;
@@ -883,6 +896,11 @@ em {
   z-index: 40;
   pointer-events: none;
   will-change: transform;
+  border-radius: 50%;
+  background: #fffdf0;
+  box-shadow:
+    0 0 0 4px #fffdf0,
+    0 0 0 6.5px #0d3a35;
 }
 #toads .n {
   display: inline-block;
@@ -1301,8 +1319,7 @@ em {
 .plaque {
   padding: 9px 13px;
   border-radius: 12px;
-  background: #e6d5a0;
-  background: light-dark(#e6d5a0, #2a5a4e);
+  background: var(--plaque);
   font-weight: 600;
 }
 .card {
