@@ -938,7 +938,7 @@
         continue;
       }
       const said = tagOf(f.type, res.n);
-      if (said) TE.ui.keep(said, f.x, f.y - f.size * 0.5, f.type);
+      if (said) TE.ui.stow(said, f.x, f.y - f.size * 0.5, f.type);
       else if (res.n > 0) TE.ui.travel(res.n, f.x, f.y - f.size * 0.5);
       else pop(f.x, f.y, 'it did not', { size: S.U * 0.04 });
       burst(f.x, f.y, 18, ['#ffe27a', '#fff6d6', '#9be7d2'], 1.5, 1.5);
@@ -1249,7 +1249,7 @@
     if (!r) return;
     burst(w.x, w.y, 20, ['#ffffff', '#ffe27a', '#ff8aa3'], 1.3, 1.4);
     const said = r.n ? tagOf(r.type, r.n) : 'it did not';
-    if (said) TE.ui.keep(said, w.x + S.U * 0.05, w.y, r.type);
+    if (said) TE.ui.stow(said, w.x + S.U * 0.05, w.y, r.type);
     else TE.ui.travel(r.n, w.x + S.U * 0.05, w.y, { size: S.U * 0.062 });
     TE.audio.sfx('gold');
   }

@@ -1301,7 +1301,7 @@
     if (q.n < 0.5 + (q.all || 0) * 1e-6 || q.t < 0) road.delete(q);
   }
   // Some prizes are not flies. They go to where they are kept, which is a pill under the count, and it gives a little when they get there.
-  function keep(text, x, y, type) {
+  function stow(text, x, y, type) {
     const V = TE.scene,
       buff = X.SPECIAL[type] && X.SPECIAL[type].buff,
       size = V.U * 0.074;
@@ -2004,7 +2004,7 @@
     climb: drawClimb,
     bump,
     travel,
-    keep,
+    stow,
     tadpole,
     init,
     update,

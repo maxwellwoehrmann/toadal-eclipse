@@ -442,5 +442,12 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
       }
   }
 }
+
+// 9. No file has two functions of the same name side by side. The second would win, and nobody would say a word.
+for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
+  const names = [...fs.readFileSync(J(f), 'utf8').matchAll(/^ {2}(?:async )?function (\w+)\(/gm)].map(m => m[1]),
+    twice = names.filter((q, i) => names.indexOf(q) !== i);
+  ok(!twice.length, `${f} has two of these: ${twice.join(', ')}`);
+}
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);
