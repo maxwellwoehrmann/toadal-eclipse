@@ -2151,7 +2151,7 @@
       fn(k, Z);
       things.set(key, s);
     }
-    const art = TE.light.lit(key, s, o.z || 'near', o.side || 1, (S.dpr * Z) / 100, { tall: true });
+    const art = TE.light.lit(key, s, o.z || 'near', o.side || 1, (S.dpr * Z) / 100, { tall: true, own: o.own, plain: o.plain });
     if (!o.rot) return c.drawImage(art, x + l * size, y + t * size, w * size, h * size);
     c.save();
     c.translate(x, y);
@@ -2472,7 +2472,7 @@
         } else if (!q.away) pad(c, q.x, q.y - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) });
         if (q.hero && st.pond === 'garden') {
           const open = Math.round(10 * (1 - 0.62 * B.light().night)) / 10; // it shuts at night
-          thing(c, 'lotus' + open, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), { z: 'hero' });
+          thing(c, 'lotus' + open, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), { z: 'hero', own: 0.7, plain: 0.7 });
         }
         put(c, q);
         if (q.hero && lamp) TE.light.belly(c, q, where(q), lamp.k);
