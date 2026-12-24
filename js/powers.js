@@ -1422,7 +1422,7 @@
     const g = TE.game,
       st = g.state.streak,
       n = st.n;
-    if (n < 3 || V.only) return;
+    if (n < (g.state.life.caught < 60 ? 8 : 3) || V.only) return; // to begin with there is a toad, and a fly, and nothing else
     const D = g.derived,
       q = V.hero,
       small = H < 460,
@@ -1457,8 +1457,9 @@
     }
     const text = n > 99999 ? TE.fmt(n) : String(n),
       z = R * 0.8 * Math.min(1, 3.1 / text.length);
-    V.text(c, x, y + z * 0.2, text, z, CREAM, 0);
-    V.text(c, x, y + R * 0.66, '×' + times.toFixed(1), Math.max(11, R * 0.43), top ? GOLD : '#dff2d8', 0);
+    const worth = times < 1.05 ? '' : '×' + times.toFixed(1); // it is not worth mentioning yet
+    V.text(c, x, y + z * (worth ? 0.2 : 0.36), text, z, CREAM, 0);
+    if (worth) V.text(c, x, y + R * 0.66, worth, Math.max(11, R * 0.43), top ? GOLD : '#dff2d8', 0);
   }
 
   /* ---------- hooks ---------- */
