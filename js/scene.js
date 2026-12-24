@@ -111,6 +111,7 @@
     says: [],
     smacks: [],
     puffs: [],
+    later: [],
     gliders: [],
     babies: [],
     ptr: { x: 0, y: 0, in: false, down: false, mouse: false },
@@ -206,6 +207,7 @@
   const showCount = n => (n <= 0 ? 0 : n < 3 ? n : n < 10 ? 3 : n < 30 ? 4 : 5);
   // Match the toads on screen to the toads owned.
   function syncToads(quiet) {
+    if (S.leaving) return;
     for (const id in SEATS) {
       const want = Math.min(SEATS[id].length, showCount(count(id))),
         have = S.toads.filter(q => q.id === id).length;
@@ -1562,6 +1564,7 @@
 
   // A toad you own catches something by itself. n is how many flies it was worth.
   function autoLick(id, n) {
+    if (S.leaving) return;
     const O = S.owed;
     O[id] = (O[id] || 0) + n;
     if (id === 'you' && S.whip) return;
@@ -1644,6 +1647,58 @@
           90 + i * 16
         );
       });
+  }
+  // A few things happen a moment later. Counted in the pond's own time.
+  const after = (secs, fn) => S.later.push({ t: S.t + secs, fn });
+  // From now on they all catch twice as much. So they do it twice, all together.
+  function volley(id) {
+    const list = S.toads.filter(q => q.id === id && !q.dropY && !q.up && !q.home).sort((a, b) => a.x - b.x);
+    if (!list.length || S.big > 0 || S.leaving) return false;
+    const wait = Math.max(0, (S.volleyAt || 0) - S.t);
+    if (wait > 1.4) return true; // two are waiting already, and that is enough
+    S.volleyAt = S.t + wait + 1.15;
+    after(wait, () => {
+      const x = list.reduce((a, q) => a + q.x, 0) / list.length,
+        y = Math.min(...list.map(q => place(q).y - q.size));
+      pop(x, Math.max(y, S.hudH + S.U * 0.07), '×2', { size: S.U * 0.085, col: '#ffe27a', life: 1.5 });
+    });
+    for (let r = 0; r < (S.calm ? 1 : 2); r++) {
+      list.forEach((q, i) =>
+        after(wait + r * 0.42 + i * 0.035, () => {
+          q.sqv = -8;
+          q.puffTo = 0.8;
+          q.puffT = 0.15;
+          TE.audio.sfx('voice', { id, up: r, i, pan: q.u * 1.4 - 0.7 });
+        })
+      );
+      after(wait + 0.26 + r * 0.42, () => {
+        for (const q of list) strike(q);
+      });
+    }
+    return true;
+  }
+  // One toad, one fly, now. If there is no fly to be had, there is one after all.
+  function strike(q) {
+    if (NO_TONGUE[q.id]) return hop(q, 0.8);
+    let best = null,
+      bd = S.U * 0.7;
+    for (const f of S.flies) {
+      if (f.dead || f.held || f.special || f.bent || f.leaving || f.still || f.grow < 0.6) continue;
+      const d = Math.hypot(f.x - q.x, f.y - q.y);
+      if (d < bd) {
+        bd = d;
+        best = f;
+      }
+    }
+    if (!best) S.flies.push((best = newFly('fly', { x: q.x + rnd(-0.13, 0.13) * S.U, y: Math.max(q.y - rnd(0.27, 0.4) * S.U, S.H * 0.12), grow: 0.8 })));
+    best.held = true;
+    shoot(q, best, {
+      w: 0.95,
+      onHit(tongue) {
+        stick(tongue, best);
+        smack(best.x, best.y, best.size * 0.5);
+      }
+    });
   }
   function crackIce(n) {
     for (const q of S.toads)
@@ -1762,6 +1817,13 @@
     S.rings = S.rings.filter(r => r.t < 1.1);
     for (const w of S.waves) w.t += dt;
     S.waves = S.waves.filter(w => w.t < 1);
+    if (S.later.length) {
+      const due = S.later.filter(q => S.t >= q.t);
+      if (due.length) {
+        S.later = S.later.filter(q => S.t < q.t);
+        for (const q of due) q.fn();
+      }
+    }
     stepBurp(dt);
     for (const p of S.puffs) {
       p.t += dt;
@@ -2037,7 +2099,7 @@
       if (bank.cv) k.drawImage(bank.cv, 0, top - hz, W, tall);
       k.restore();
       for (const q of [...S.toads, S.hero].sort((a, b) => a.v - b.v)) {
-        if ((NO_PAD[q.id] && !q.hero) || q.up || q.on || q.home || (q.hero && S.noHero)) continue;
+        if (q.gone || (NO_PAD[q.id] && !q.hero) || q.up || q.on || q.home || (q.hero && S.noHero)) continue;
         const z = M.zone(q),
           full = LOOKS[q.id].custom ? 0 : q.full,
           B = TE.toads.bodySprite(q.id, q.size * S.dpr, full),
@@ -2066,6 +2128,16 @@
     c.globalAlpha = 1;
   }
   function put(c, q, sink = 0) {
+    if (q.gone) return;
+    if (q.dive > 0 && !sink) {
+      // through its own lily pad and under
+      c.save();
+      c.beginPath();
+      c.rect(q.x - q.size * 1.5, q.y - q.size * 2.6, q.size * 3, q.size * 2.66);
+      c.clip();
+      put(c, q, q.dive * q.size * 1.3);
+      return c.restore();
+    }
     const id = q.id;
     let a = 1;
     if (id === 'glass' && !q.hero) a = lerp(1, 0.38, clamp(G().state.quiet / (180 / G().derived.x('glass.speed')), 0, 1));
@@ -2298,6 +2370,7 @@
       const pad = (k, x, y, r, o) => padStamp(k, x, y, r, o.notch, o.z, o.s),
         allIce = g.derived.x('all.ice') > 1,
         all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), S.hero].sort((a, b) => a.v - b.v);
+      TE.moments.water(c, W, H, U);
       if (S.egg) {
         pad(c, S.hero.x, S.hero.y, S.hero.size * 1.06, { notch: -0.5 });
         drawEgg(c, U);
@@ -2678,6 +2751,8 @@
     makeHero,
     autoLick,
     bigCroak,
+    volley,
+    after,
     burp,
     crackIce,
     birth,

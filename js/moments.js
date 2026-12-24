@@ -327,6 +327,119 @@
     }
   }
 
+  /* ---------- goodbye ---------- */
+  // Everybody leaves, the ones at the back first. Then you lay it: two long strings, the way toads do. Then the light goes.
+  // Nobody has to sit through it: a tap hurries it along, and later lives are quicker.
+  function farewell(n, dark, lives) {
+    if (M.bye || M.wipe) return;
+    const V0 = [...V.toads].sort((a, b) => a.v - b.v);
+    M.bye = { t: 0, n, dark, fast: lives > 3 ? 1.8 : 1, list: V0, out: V0.length ? 1.1 : 0.1, lay: 0, said: 0, gone: 0 };
+    V.leaving = V.noFlies = true;
+    V.hero.aimAt = null;
+    $('#game').classList.add('between');
+    if (V.calm) M.bye.fast = 3;
+    for (const f of V.flies) f.held = false;
+  }
+  function stepBye(dt) {
+    const B = M.bye;
+    if (!B) return;
+    B.t += dt * B.fast;
+    const gap = B.list.length > 1 ? B.out / B.list.length : 0;
+    B.list.forEach((q, i) => {
+      const t = B.t - 0.25 - i * gap;
+      if (t < 0 || q.gone) return;
+      if (!q.left) {
+        q.left = true;
+        q.on = null;
+        q.hopv = V.U * 0.72;
+        q.sqv = -5;
+      }
+      if (t > 0.3) {
+        q.hop = 0;
+        q.hopv = 0;
+        q.dive = Math.min(1, (t - 0.3) / 0.16);
+        if (q.dive >= 1) {
+          q.gone = true;
+          V.ripple(q.x, q.y, q.size * 0.5);
+          if (i % 3 === 0) TE.audio.sfx('plop', { size: TE.toads.LOOKS[q.id].scale, pan: q.u * 1.4 - 0.7 });
+        }
+      }
+    });
+    const start = B.out + 0.75;
+    if (B.t > start) {
+      if (!B.laying) {
+        B.laying = true;
+        V.hero.sqv = 8;
+        V.hero.happy = 2;
+        TE.audio.sfx('meta');
+      }
+      B.lay = clamp((B.t - start) / 1.15, 0, 1);
+      const k = Math.ceil(eOut(B.lay) * 12);
+      if (k > B.said) {
+        B.said = k;
+        V.hero.sqv += 2.4;
+      }
+    }
+    if (B.t > start + 0.95 && !M.wipe)
+      iris(
+        () => {
+          const f = B.dark;
+          V.leaving = V.noFlies = false;
+          M.bye = null;
+          V.hero.happy = 0;
+          f();
+        },
+        { shut: 0.95, open: 0.6, wait: 0.2 }
+      );
+  }
+  addEventListener(
+    'pointerdown',
+    () => {
+      if (M.bye && M.bye.t > 0.5) M.bye.fast = 5;
+      if (M.wipe) M.wipe.fast = 3;
+    },
+    true
+  );
+  function water(c, W, H, U) {
+    const B = M.bye;
+    if (!B || !B.lay) return;
+    const q = V.hero,
+      y0 = q.y + q.size * 0.1,
+      at = (d, s) => {
+        const x = s * U * 0.03;
+        return [q.x + d * (q.size * 0.3 + x), y0 + Math.sin(x / (U * 0.075) + d + V.t * 1.4) * U * 0.02 * Math.min(1, s / 5) + Math.min(1, s / 12) * (d < 0 ? -0.05 : 0.04) * U];
+      };
+    for (const d of [-1, 1]) {
+      const n = Math.ceil((((d < 0 ? q.x : W - q.x) / (U * 0.03)) + 2) * eOut(B.lay));
+      if (n < 2) continue;
+      c.beginPath();
+      for (let i = 0; i < n; i++) c[i ? 'lineTo' : 'moveTo'](...at(d, i));
+      c.lineCap = c.lineJoin = 'round';
+      c.lineWidth = U * 0.036;
+      c.strokeStyle = 'rgba(222,244,232,.5)';
+      c.stroke();
+      c.lineWidth = U * 0.024;
+      c.strokeStyle = 'rgba(240,252,246,.35)';
+      c.stroke();
+      c.beginPath();
+      for (let i = 0; i < n; i++) {
+        const [x, y] = at(d, i);
+        c.moveTo(x + U * 0.0085, y);
+        c.arc(x, y, U * 0.0085, 0, TAU);
+      }
+      c.fillStyle = '#1b2417';
+      c.fill();
+    }
+  }
+  function drawBye(c, W, H, U) {
+    const B = M.bye;
+    if (!B || !B.said) return;
+    const q = V.hero;
+    let tall = 0;
+    for (const h of q.hats) tall += TE.toads.HAT_TALL[h] || 24;
+    V.text(c, q.x, q.y - q.size * (1.12 + tall / 100), `${TE.fmt(Math.ceil((B.n * B.said) / 12))} spawn`, U * 0.066, '#fff6d6');
+  }
+
   /* ---------- the lights go down on one life and up on the next ---------- */
   // A circle closes on you, whatever happens in the dark happens, and it opens again.
   function iris(dark, o = {}) {
@@ -337,7 +450,7 @@
   function stepWipe(dt) {
     const w = M.wipe;
     if (!w) return;
-    w.t += dt;
+    w.t += dt * (w.fast || 1);
     if (!w.done && w.t >= w.shut) {
       w.done = true;
       w.t = w.shut;
@@ -380,6 +493,7 @@
     stepMark(dt);
     stepFlies(dt);
     stepDrops(dt);
+    stepBye(dt);
     stepWipe(dt);
   }
   // In front of the toads, behind the flies and the tongues.
@@ -393,8 +507,9 @@
         const [x, y] = flyAt(f);
         TE.flies.drawFly(c, 'fly', x, y, f.z * 1.6, V.t + f.i, 0);
       }
+    drawBye(c, W, H, U);
     drawWipe(c, W, H, U);
   }
-  Object.assign(M, { step, middle, front, stretch, reach, stream, drop, iris, tip });
+  Object.assign(M, { step, water, middle, front, stretch, reach, stream, drop, iris, farewell, tip });
   TE.moments = M;
 })(typeof window !== 'undefined' ? window : globalThis);

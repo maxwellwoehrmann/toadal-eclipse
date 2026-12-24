@@ -646,6 +646,29 @@
         ]
       );
     },
+    // One toad of a kind, on its own.
+    voice(d, t, o) {
+      const n = degree([0, 2, 4, 5, 7][(o.i || 0) % 5], A.state.night > 0.5) + (o.up ? 5 : 0);
+      (VOICES[o.id] || VOICES.you)(d, t, n, 0.62);
+    },
+    // Twice as much, said twice.
+    double(d, t) {
+      [0, 1].forEach(r =>
+        [0, 4, 7].forEach((s, i) => {
+          const f = hz(s + 36 + r * 12);
+          tone(
+            d,
+            t + 0.26 + r * 0.42 + i * 0.012,
+            'triangle',
+            [[0, f]],
+            [
+              [0.005, 0.11],
+              [0.34, 0]
+            ]
+          );
+        })
+      );
+    },
     // It did not stick. There is more of it than that.
     knock(d, t) {
       tone(

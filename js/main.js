@@ -484,12 +484,8 @@
           heard = S.told[k];
         S.told[k] = 1;
         if (heard && p.auto) return;
-        for (const q of V.toads)
-          if (q.id === p.id) {
-            V.burst(q.x, q.y - q.size * 0.5, 8, ['#ffe27a', '#fff6d6', '#8fd3b4'], 1, 1.3);
-            V.hop(q, 1);
-          }
-        A.sfx('upgrade');
+        V.volley(p.id);
+        A.sfx('double');
         const n = low(X.TOAD[p.id].many);
         if (p.n >= 25 && !heard)
           voice(p.id === 'surinam' ? `${fmt(p.n)} ${n}. It is best not to look at them all at once.` : `${fmt(p.n)} ${n}. ${proud()}`);
@@ -708,10 +704,7 @@
   // The rules only change once it is dark, so nothing is lost if you walk away in the middle.
   function meta() {
     if (!D.canMeta || TE.moments.wipe) return;
-    A.sfx('meta');
-    V.hero.happy = 1.4;
-    for (const q of V.toads) setTimeout(() => V.hop(q, 0.9), Math.random() * 420);
-    TE.moments.iris(becomeEgg, { shut: V.calm ? 0.35 : 1.05, open: 0.6, wait: 0.2 });
+    TE.moments.farewell(D.spawnNow, becomeEgg, S.life.metas);
   }
   function becomeEgg() {
     if (!g.metamorphose()) return;
