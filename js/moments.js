@@ -854,14 +854,15 @@
   /* ---------- somebody new ---------- */
   // There is no more room on the pads, so they land on somebody, apologise, and get into the water.
   const STAY = { surinam: 1, spadefoot: 1, goliath: 1, axolotl: 1, purple: 1, clawed: 1, flying: 1 }; // these do not arrive from above
-  function drop(id, n = 1) {
-    if (quiet() || STAY[id]) return false;
-    const on = V.toads.filter(q => q.id === id && !q.dropY && !q.up && !q.on && !q.home);
+  // onto: it has been thrown there, and has come down already
+  function drop(id, n = 1, onto) {
+    if (quiet() || (STAY[id] && !onto)) return false;
+    const on = onto ? [onto] : V.toads.filter(q => q.id === id && !q.dropY && !q.up && !q.on && !q.home && !q.away);
     if (!on.length) return false;
     const many = Math.min(n, V.calm ? 1 : 5);
     for (let i = 0; i < many && M.drops.length < 9; i++) {
       const q = on[Math.floor(Math.random() * on.length)];
-      M.drops.push({ id, q, t: -i * 0.075, d: Math.random() < 0.5 ? -1 : 1, spin: rnd(-0.5, 0.5), size: q.size * 0.86, fresh: true });
+      M.drops.push({ id, q, t: onto ? FALL - 0.001 : -i * 0.075, d: Math.random() < 0.5 ? -1 : 1, spin: rnd(-0.5, 0.5), size: q.size * 0.86, fresh: true });
     }
     return true;
   }

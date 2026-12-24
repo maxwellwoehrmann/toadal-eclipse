@@ -459,6 +459,7 @@
     g.on('air', () => voice('That was air.'))
       .on('lick', p => V.autoLick(p.id, p.n))
       .on('toad', p => {
+        if (p.gift && TE.prizes.gift(p)) return;
         V.syncToads();
         const list = V.toads.filter(q => q.id === p.id),
           q = list[Math.floor(Math.random() * list.length)];
@@ -525,7 +526,7 @@
         if (p.first) voice('This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.', { p: 4 });
       })
       .on('croak', () => V.bigCroak())
-      .on('thaw', p => V.crackIce(p.n))
+      .on('thaw', p => TE.prizes.thaw(p.n))
       .on('born', () => V.birth())
       .on('rain', p => {
         V.flash = 1;
