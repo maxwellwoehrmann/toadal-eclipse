@@ -141,17 +141,18 @@
   let stems = null,
     nth = 0;
   const ALONE = { push: 0, bare: 0 };
-  // x, y: its foot. h: how long. tip: how far to one side it ends. turn: 0 if it stands, PI if it hangs. wide: half its width. head: a cattail.
-  function stem(x, y, h, tip, turn = 0, wide = 0, head = false) {
+  // x, y: its foot. h: how long. tip: how far to one side it ends. turn: 0 if it stands, PI if it hangs. wide: half its width.
+  // is: what it is, if it is not a leaf (cattail, rose, wheel, steel, rubber, stones).
+  function stem(x, y, h, tip, turn = 0, wide = 0, is = '') {
     if (!stems) return (stem.last = ALONE);
     const q = (stem.last = stems[nth] || (stems[nth] = { push: 0, v: 0, bare: 0 }));
     nth++;
-    return Object.assign(q, { x, y, h, tip, turn, wide, head });
+    return Object.assign(q, { x, y, h, tip, turn, wide, is });
   }
   // What is bent over is not as tall.
   const stoop = (push, h) => (push * push * 0.45) / h;
   function cattail(c, x, y, h, lean, sway, col, head) {
-    const q = stem(x, y, h, lean + sway, 0, 0, !!head),
+    const q = stem(x, y, h, lean + sway, 0, 0, head ? 'cattail' : ''),
       tip = lean + sway + q.push,
       tx = x + tip,
       ty = y - h + stoop(q.push, h);

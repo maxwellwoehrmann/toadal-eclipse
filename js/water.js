@@ -86,13 +86,14 @@
   function drop(x, y, vx, vy, vz, s, o) {
     if (drops.length < MOST) drops.push(Object.assign({ x, y, vx, vy, z: 0, vz, s, of: 'water' }, o));
   }
-  // Something goes into the water. k: how hard. r: how wide it is itself, if it is not a finger.
-  function crown(x, y, k, r = 0, of = 'water') {
+  // Something goes into the water. k: how hard. r: how wide it is itself, if it is not a finger. rim: it has come down on a lily pad,
+  // so the water jumps up all round the edge of that, and not in the middle.
+  function crown(x, y, k, r = 0, of = 'water', rim = false) {
     const U = V.U,
       d = size(y),
       e = Math.sqrt(k) * d,
       busy = !r && jet && jet.h > U * 0.04, // the fountain is doing that already
-      n = V.calm ? 2 : Math.round((V.slow || busy ? 4 : 7) * clamp(k, 0.6, 1.5)),
+      n = V.calm ? 2 : Math.round((V.slow || busy ? 4 : rim ? 10 : 7) * clamp(k, 0.6, 1.5)),
       from = r || U * 0.011 * e,
       big = Math.min(1.15, Math.sqrt(k)) * d; // large ones look like beads
     for (let i = 0; i < n; i++) {
@@ -100,7 +101,7 @@
         v = U * rnd(0.1, 0.19) * e;
       drop(x + Math.cos(a) * from, y + Math.sin(a) * from * 0.34, Math.cos(a) * v, Math.sin(a) * v * 0.32, U * rnd(0.34, 0.52) * e, U * rnd(0.0032, 0.0056) * big, { of });
     }
-    if (V.calm || of !== 'water') return;
+    if (V.calm || of !== 'water' || rim) return;
     if (!r && !busy) drop(x, y, 0, 0, U * 0.6 * e, U * 0.0066 * big); // and one taller one in the middle
     if (crowns.length < 8) crowns.push({ x, y, t: V.t, r: r || U * 0.017 * e, h: U * (r ? 0.05 : 0.026) * e, a: rnd(0, 1) });
   }
@@ -430,7 +431,7 @@
   const OPEN = 0.9,
     HEAL = 4;
   function press(x, y) {
-    Object.assign(F, { on: true, mine: !V.onSelf(x, y) && !V.toadAt(x, y), inn: y > V.hz * V.H, x, y, t: performance.now(), v: 0, vx: 0, vy: 0, mx: x, my: y, sx: x, sy: y, still: 0, legs: false, gulped: false, cut: true, path: [] });
+    Object.assign(F, { on: true, dt: 0.016, mine: !V.onSelf(x, y) && !V.toadAt(x, y), inn: y > V.hz * V.H, x, y, t: performance.now(), v: 0, vx: 0, vy: 0, mx: x, my: y, sx: x, sy: y, still: 0, legs: false, gulped: false, cut: true, path: [] });
     comb(x, y, x, y);
   }
   function drag(x, y) {
@@ -441,6 +442,7 @@
     F.vx = lerp(F.vx, dt > 0.15 ? 0 : (x - F.x) / dt / V.U, k);
     F.vy = lerp(F.vy, dt > 0.15 ? 0 : (y - F.y) / dt / V.U, k);
     F.v = hypot(F.vx, F.vy);
+    F.dt = dt;
     comb(F.x, F.y, x, y);
     strum(F.x, F.y, x, y);
     if (F.mine && !V.carry) stir(x, y);
@@ -867,10 +869,17 @@
     return [(dx * s - dy * k) / q.h, dx * k + dy * s]; // how far up it, and how far to one side
   }
   const standing = (q, k) => 0.5 * q.tip * k * (1 + k); // where it is at that height, when nobody is touching it
+  // How quickly it swings, and how soon it stops, next to a reed. Steel rings. Stones only just stay where they are.
+  const SWING = { steel: [14, 0.2], rubber: [2.4, 0.3], stones: [3, 0.45] };
   function comb(x0, y0, x1, y1) {
     const r = V.U * (V.ptr.mouse ? 0.006 : 0.014),
       moved = hypot(x1 - x0, y1 - y0);
     for (const q of V.stems) {
+      if (q.is === 'rose') continue;
+      if (q.is === 'wheel') {
+        spin(q, x0, y0, x1, y1);
+        continue;
+      }
       const [k0, a0] = local(q, x0, y0),
         [k, a] = local(q, x1, y1);
       if (k < 0.07 || k > 1.05) {
@@ -881,7 +890,7 @@
         g0 = a0 - standing(q, clamp(k0, 0, 1)) - q.push * k0 * k0,
         g = a - at,
         w = r + q.wide * Math.sin(Math.min(1, k) * 2.6),
-        most = q.h * (q.wide ? 0.22 : 0.36);
+        most = q.h * (q.is === 'steel' ? 0.08 : q.wide ? 0.22 : 0.36);
       if (!q.held && (Math.abs(g) < w || g * g0 < 0)) {
         q.held = 1;
         q.grip = clamp(moved ? g0 : g, -w, w);
@@ -907,7 +916,29 @@
   function gust(k) {
     for (const q of V.stems) q.v += (k(q) || 0) * q.h * rnd(0.7, 1.2) * (q.turn > 3 ? -0.5 : 1);
   }
+  // It is a bicycle, and it has been in there for years, and the wheel still goes round.
+  function spin(q, x0, y0, x1, y1) {
+    const dx = x1 - q.x,
+      dy = y1 - q.y,
+      m = (dx * dx + dy * dy) / (q.h * q.h);
+    if (m > 1.3 || m < 0.02) return;
+    const by = (dx * (y1 - y0) - dy * (x1 - x0)) / (m * q.h * q.h);
+    q.spun = (q.spun || 0) + by;
+    q.held = V.t;
+    q.v = clamp(lerp(q.v, by / F.dt, 0.5), -16, 16);
+  }
+  function stepWheel(q, dt) {
+    if (!q.v) return;
+    const was = q.spun;
+    if (V.t - q.held > 0.05) q.spun += q.v * dt;
+    if (Math.floor(was * 2.86) !== Math.floor(q.spun * 2.86)) noise('tock', 0.04, { pan: pan(q.x) });
+    q.v *= Math.exp(-dt * 0.6);
+    if (Math.abs(q.v) < 0.12) q.v = 0;
+  }
   function rustle(q) {
+    if (q.is === 'steel') return noise('pat', 0.12, { of: 'lid', n: 9, pan: pan(q.x) });
+    if (q.is === 'rubber') return noise('pat', 0.12, { n: 6, pan: pan(q.x) });
+    if (q.is === 'stones') return noise('tok', 0.12, { n: 4, pan: pan(q.x) });
     noise('rustle', 0.045, { v: clamp(0.35 + F.v * 0.5, 0.35, 1), long: q.h / V.U, pan: pan(q.x) });
     // dry grass, and it has been ripe for some time
     if (pond() === 'desert' && F.v > 0.5 && !V.calm) drop(q.x + q.tip, q.y + 4, rnd(-0.03, 0.06) * V.U, 0, 0, V.U * 0.0026, { of: 'mud', z: q.h * rnd(0.7, 1) });
@@ -922,6 +953,10 @@
     const n = Math.ceil(dt / 0.012),
       h = dt / n;
     for (const q of V.stems) {
+      if (q.is === 'wheel') {
+        stepWheel(q, dt);
+        continue;
+      }
       if (q.bare) q.bare = Math.max(0, q.bare - dt / GROW);
       if (q.held) {
         const was = q.push;
@@ -931,8 +966,9 @@
       }
       q.want = undefined;
       if (!q.push && !q.v) continue;
-      const w2 = 60 * Math.pow((V.U * 0.4) / q.h, 0.8),
-        c = Math.sqrt(w2) * (V.calm ? 2 : q.wide ? 0.9 : 0.62);
+      const [quick, soon] = SWING[q.is] || [1, q.wide ? 0.45 : 0.31],
+        w2 = 60 * quick * Math.pow((V.U * 0.4) / q.h, 0.8),
+        c = Math.sqrt(w2) * 2 * (V.calm ? 1 : soon);
       for (let i = 0; i < n; i++) {
         q.v += (-w2 * q.push - c * q.v) * h;
         q.push = clamp(q.push + q.v * h, -q.h * 0.42, q.h * 0.42);
@@ -946,11 +982,8 @@
   // The brown head under the finger, and its two ends.
   function headAt(x, y) {
     for (const q of V.stems) {
-      if (!q.head || q.bare > 0.05) continue;
-      if (q.head === 'rose') {
-        if (hypot(x - q.x, y - q.y) < Math.max(q.wide, 14)) return q;
-        continue;
-      }
+      if (q.is === 'rose' && hypot(x - q.x, y - q.y) < Math.max(q.h * 0.95, 14)) return q;
+      if (q.is !== 'cattail' || q.bare > 0.05) continue;
       const tx = q.x + q.tip + q.push,
         ty = q.y - q.h,
         bx = tx - (q.tip + q.push) * 0.24,
@@ -962,15 +995,15 @@
   }
   function pop(q, x) {
     const U = V.U,
-      rose = q.head === 'rose',
+      rose = q.is === 'rose',
       X = rose ? q.x : q.x + q.tip + q.push,
       Y = rose ? q.y : q.y - q.h * 0.92,
       side = X < V.W / 2 ? 1 : -1,
-      n = V.calm ? 5 : rose ? 6 : 14;
+      n = V.calm ? 5 : rose ? 7 : 14;
     for (let i = 0; i < n && seeds.length < 60; i++) {
       const a = rnd(0, TAU),
         v = U * rnd(0.1, 0.36);
-      seeds.push({ x: X + rnd(-1, 1) * U * 0.008, y: Y + (rose ? 0 : rnd(-0.07, 0.07) * q.h), vx: Math.cos(a) * v, vy: Math.sin(a) * v - U * 0.05, wx: side * U * rnd(0.03, 0.1), wy: U * (rose ? rnd(0.05, 0.09) : -rnd(0.02, 0.07)), t: V.t, a: rnd(0, TAU), rose, life: rnd(3.2, 4.4) });
+      seeds.push({ x: X + (rose ? Math.cos(a) * q.h * 0.8 : rnd(-1, 1) * U * 0.008), y: Y + (rose ? Math.sin(a) * q.h * 0.8 : rnd(-0.07, 0.07) * q.h), vx: Math.cos(a) * v, vy: Math.sin(a) * v - U * 0.05, wx: side * U * rnd(0.03, 0.1), wy: U * (rose ? rnd(0.05, 0.09) : -rnd(0.02, 0.07)), t: V.t, a: rnd(0, TAU), rose, life: rnd(3.2, 4.4) });
     }
     if (rose) return noise('rustle', 0.05, { v: 0.6, long: 0.2, pan: pan(X) });
     q.bare = 1;
@@ -979,15 +1012,16 @@
       V.puffs.push({ x: X, y: Y + rnd(-0.05, 0.05) * q.h, vx: rnd(-0.05, 0.05) * U, vy: -rnd(0.01, 0.06) * U, r: U * rnd(0.012, 0.02), t: -i * 0.02, life: rnd(0.5, 0.8), col: '244,234,206' });
     if (pond() === 'frozen') for (let i = 0; i < 5; i++) drop(X, q.y - q.h * 0.2, rnd(-0.08, 0.08) * U, 0, U * 0.05, U * rnd(0.004, 0.007), { of: 'ice', z: q.h * 0.8 });
     A.sfx('poof', { pan: pan(X) });
-    // Somebody was asleep in there.
-    const S = G().state;
-    if (Math.random() < 1 / 3 && S.life.caught > 14 && !V.noFlies && !V.only) {
-      const f = V.newFly('fly', { x: X, y: Math.min(Y, V.hz * V.H - U * 0.02), grow: 0.2 });
-      f.vx = side * U * 0.3;
-      f.vy = -U * 0.3;
-      V.flies.push(f);
-      if (TE.main.once('cattail')) TE.main.voice('There was one in there.', { p: 3 });
-    }
+    // Somebody was asleep in there. It comes out a moment later, so it is yours if you are quick.
+    if (Math.random() < 1 / 3 && G().state.life.caught > 14)
+      V.after(0.14, () => {
+        if (V.noFlies || V.only || V.egg) return;
+        const f = V.newFly('fly', { x: X, y: Math.min(Y, V.hz * V.H - U * 0.02), grow: 0.3 });
+        f.vx = side * U * 0.35;
+        f.vy = -U * 0.35;
+        V.flies.push(f);
+        if (TE.main.once('cattail')) TE.main.voice('There was one in there.', { p: 3 });
+      });
   }
   function stepSeeds(dt) {
     for (const s of seeds) {
@@ -1034,7 +1068,7 @@
         for (const s of petals) {
           const a = s.a + V.t * 1.4;
           c.moveTo(s.x, s.y);
-          c.ellipse(s.x, s.y, U * 0.0085, U * 0.0085 * (0.35 + 0.3 * Math.abs(Math.sin(a * 1.3))), a, 0, TAU);
+          c.ellipse(s.x, s.y, U * 0.0115, U * 0.0115 * (0.35 + 0.35 * Math.abs(Math.sin(a * 1.3))), a, 0, TAU);
         }
         c.fillStyle = '#f7cfa0';
         c.fill();
@@ -1055,13 +1089,13 @@
     looked = { t: -9, x: 0, y: 0 };
   function bow(i) {
     const t = V.t - plucked[i];
-    return t > 0.75 || V.calm ? 0 : way[i] * V.U * 0.012 * Math.exp(-5 * t) * Math.cos(t * TAU * 9);
+    return t > 0.75 || V.calm ? 0 : way[i] * V.U * 0.016 * Math.exp(-5 * t) * Math.cos(t * TAU * 9);
   }
   V.strings = {
     bow,
     nod: 0,
     look: [0, 0],
-    // all six in one go, and she keeps time with four of her feet
+    // a proper strum, and she keeps time with four of her feet
     foot: (d, i) => {
       const t = V.t - pleased;
       if (t > 1.2 || (i !== 0 && i !== 3)) return 0;
@@ -1074,12 +1108,12 @@
     way[i] = side || 1;
     looked = { t: V.t, x, y };
     A.sfx('pluck', { n: 5 - i, pan: -0.55 });
-    tune = tune.filter(q => V.t - q.t < 0.9 && q.i !== i);
-    tune.push({ i, t: V.t });
-    if (tune.length > 5) {
-      pleased = V.t;
-      tune = [];
-    }
+    // Four or more of them one after the other, up or down. The outer two stand nearly upright, so nobody has to get all six.
+    const p = tune[tune.length - 1],
+      up = p ? Math.sign(i - p.i) : 0;
+    if (!p || V.t - tune[0].t > 0.9 || Math.abs(i - p.i) !== 1 || (tune.length > 1 && up !== p.up)) tune = [];
+    tune.push({ i, t: V.t, up });
+    if (tune.length > 3) pleased = V.t;
   }
   function strum(x0, y0, x1, y1) {
     const w = V.web6;
@@ -1267,6 +1301,22 @@
     drag(d, t, o) {
       hiss(d, t, 0.2, 0.02 + 0.05 * (o.v || 0.5), 1300, 700, 0.6);
     },
+    // A freewheel.
+    tock(d, t) {
+      tone(
+        d,
+        t,
+        'triangle',
+        [
+          [0, 2300],
+          [0.012, 1500]
+        ],
+        [
+          [0.001, 0.07],
+          [0.018, 0]
+        ]
+      );
+    },
     // Reeds are dry at the top. Each of them says it a little differently.
     rustle(d, t, o) {
       const f = (3100 + Math.random() * 2600) * (1.15 - Math.min(0.5, o.long || 0.3));
@@ -1368,11 +1418,12 @@
   // Whoever lands in it. Their own lily pad goes down and comes up again.
   V.join('land', (x, y, size) => {
     const g = ground(x, y) || 'water',
-      k = clamp(size / (V.U * 0.15), 0.4, 2);
-    crown(x, y, k, size * 0.42, g);
+      k = clamp(size / (V.U * 0.15), 0.4, 2),
+      q = padAt(x, y);
+    crown(x, y, k, q ? size * 0.96 : size * 0.3, g, !!q);
     if (g === 'mud') dust(x, y, 5, 1 + k * 0.4);
     if (g === 'water') wave(x, y, k * 0.8, 0, 0.2);
-    if (!V.calm) for (const q of all()) if (Math.abs(q.x - x) < 2 && Math.abs(q.y - y) < 2 && !rock(q).firm) q.rock.w += V.U * 0.3;
+    if (q && !V.calm && !rock(q).firm) q.rock.w += V.U * 0.3;
     return true;
   });
   V.join('step', dt => {
