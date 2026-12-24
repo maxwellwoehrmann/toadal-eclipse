@@ -416,8 +416,8 @@
     /* ---------- catching by hand ---------- */
     const canLick = () => x('no.tongue') === 1,
       streakMult = () => 1 + Math.min(S.streak.n, D.streakCap) * D.streakStep;
-    // One fly, eaten by hand. still: 1 if it was sitting down, 2 if it was upside down after a burp. k: what its place on the tongue is worth.
-    function eat(still, bounced, k) {
+    // Something has gone down: that is one more in a row, and you are a little fuller.
+    function chew() {
       const st = S.streak;
       st.n++;
       st.left = D.streakTime;
@@ -426,7 +426,12 @@
       // You fill up by the time you spend eating and not by the fly, so a slow thumb and a fast mouse get there together.
       if (S.flags.bent || S.life.metas) st.full = (st.full || 0) + Math.min(0.6, st.idle === undefined ? 0.6 : st.idle) / (S.life.burps ? X.FILL : 12);
       st.idle = 0;
-      const crit = Math.random() < D.crit,
+      return st;
+    }
+    // One fly, eaten by hand. still: 1 if it was sitting down, 2 if it was upside down after a burp. k: what its place on the tongue is worth.
+    function eat(still, bounced, k) {
+      const st = chew(),
+        crit = Math.random() < D.crit,
         v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + (k === 1 ? 0 : st.rest || 0),
         n = Math.max(1, Math.floor(v));
       if (k !== 1) st.rest = Math.max(0, Math.min(1, v - n)); // half a fly is kept for the next one
@@ -468,6 +473,16 @@
       emit('catch', r);
       fill();
       return r;
+    }
+    // A mouthful of something too small to be counted. It is worth so many seconds of what the pond makes.
+    function mouthful(secs) {
+      const n = Math.max(1, Math.round(seconds(secs)));
+      chew();
+      gain(n);
+      S.run.hand += n;
+      S.quiet = 0;
+      fill();
+      return n;
     }
     // While something is still stuck to the tongue, the streak is not over.
     const holdStreak = () => {
@@ -564,7 +579,11 @@
         recalc();
         checkMarks();
       }
-      if (q.does === 'warp') S.time = (S.time + 0.12) % 1;
+      if (q.does === 'warp') {
+        const was = S.time;
+        S.time = (was + 0.12) % 1;
+        if (was < 0.5 && S.time >= 0.5) emit('dusk'); // nobody should miss an evening because they were eating
+      }
       n = luck ? Math.max(1, Math.floor(n)) : 0;
       if (n) gain(n);
       if (byHand) S.run.hand += n;
@@ -1059,6 +1078,7 @@
         return n;
       },
       catchString,
+      mouthful,
       holdStreak,
       catchSpecial,
       canLick,

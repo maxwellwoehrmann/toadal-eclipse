@@ -26,6 +26,9 @@
     ROOM: 5, // how many flies fit on one long lick
     LICK1: 0.6, // what the first of them is worth, next to a tap; each one after it is worth a tenth more than the last
     LICKUP: 1.1,
+    MIDGES: 14, // what all the midges of one evening are worth between them, in seconds of flies
+    MIDGES_ALL: 6, // and a little more if you get nearly all of them
+    PAST: [6, 12], // all nine of a fly-past, and all nine on one lick
     SPAWN: { k: 10, pow: 0.15 },
     SPAWN_EACH: 0.015,
     MARK_BONUS: 1.26,
