@@ -340,7 +340,7 @@
     land(d, t) {
       if (A.state.egg) {
         A.lid();
-        SFX.plop(d, t, { size: 1.8 });
+        hit(d, t, { f: [[0, 170], [60, 80]], a: 2, h: 20, d: 260, l: 0.34 });
         return grit(d, t, { f: 2400, f1: 700, q: 0.6, a: 4, d: 420, l: 0.4 });
       }
       if (t - stretched < 0.05) t += 0.3;

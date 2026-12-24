@@ -15,6 +15,7 @@
     taps = 0,
     hatched = false,
     fresh = null, // somebody new, who has not said anything yet
+    greet = null, // somebody else, who would like to say hello
     met = -9,
     looked = null;
   const ending = () => TE.finale && TE.finale.on;
@@ -88,16 +89,22 @@
   /* ---------- in time ---------- */
   // The sound is planned a quarter of a second ahead, so whatever goes with it waits until it can be heard.
   const when = (at, fn) => V.after(A.until(at), fn);
-  // Everybody's feet at once. Four of them make a ring.
+  // Everybody's feet at once: up a little, and down. The longer the streak the harder. Four of them make a ring.
   function stamp(at, v) {
+    const how = (6 + 2 * A.state.heat) * v,
+      all = k => {
+        if (V.calm || V.only) return;
+        for (const q of V.toads) if (!q.dropY && !q.hop && !(q.busy > 0)) q.sqv += how * k;
+        if (!(V.hero.busy > 0)) V.hero.sqv += how * k * 0.5;
+      };
+    when(at - 0.09, () => all(-0.6));
     when(at, () => {
+      all(1);
       if (V.calm || V.only) return;
-      for (const q of V.toads) if (!q.dropY && !q.hop) q.sqv += 2.6 * v;
-      if (!(V.hero.busy > 0)) V.hero.sqv += 1.6 * v;
       const list = V.toads.filter(q => !q.on && !q.up && !q.away);
       for (let i = 0; i < 4 && list.length; i++) {
         const q = list[Math.floor(Math.random() * list.length)];
-        V.ripple(q.x, q.y, q.size * 0.3);
+        V.ripple(q.x, q.y, q.size * 0.55);
       }
     });
   }
@@ -136,8 +143,8 @@
     if (fresh.t < 0.3 || (q && (q.dropY || q.away || q.up || q.show || q.hidden))) return;
     const s = A.solo(fresh.id);
     fresh = null;
-    if (!s || !q || V.lookAt) return;
-    looked = { at: { x: q.x, y: q.y - q.size * 0.6 }, till: V.t + A.until(s.till) };
+    if (!q || V.lookAt) return;
+    looked = { at: { x: q.x, y: q.y - q.size * 0.6 }, till: V.t + (s ? A.until(s.till) : 2.5) };
     V.lookAt = looked.at;
   }
 
@@ -162,7 +169,12 @@
         if (p.byHand) A.sfx('got', { type: p.type, luck: p.luck, pan: f ? (f.x / V.W) * 1.2 - 0.6 : -0.5 });
       })
       .on('toad', p => {
-        if (!p.gift && !meet(p) && !p.auto) A.sfx('hello', { id: p.id, n: p.n });
+        if (!p.gift && !meet(p) && !p.auto) greet = { id: p.id, n: p.n };
+      })
+      .on('milestone', p => {
+        // twice as much is sung by the same people, so that will do for hello, and a newcomer waits for the end of it
+        if (greet && greet.id === p.id) greet = null;
+        if (fresh && fresh.id === p.id) fresh.t = -1.1;
       })
       .on('hat', () => ending() || A.sfx('hat'))
       .on('ach', (a, loud) => loud === false || ending() || A.sfx('wart'));
@@ -174,6 +186,8 @@
       wait = 0.2;
       listen();
     }
+    if (greet) A.sfx('hello', greet);
+    greet = null;
     stepNew(dt);
   });
   TE.band = { listen, meet };
