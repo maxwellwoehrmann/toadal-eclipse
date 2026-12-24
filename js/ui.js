@@ -1318,7 +1318,7 @@
     const list = Object.keys(S.buffs)
       .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
       .filter(b => b.q);
-    if (D.raining) list.push({ id: 'rain', q: { name: `Rain: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: S.rain.left });
+    if (D.raining) list.push({ id: 'rain', q: { name: `${S.pond === 'frozen' ? 'Snow' : 'Rain'}: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: S.rain.left });
     if (S.act.left > 0) list.push({ id: 'act', q: { name: 'The Moon', fly: '' }, left: S.act.left });
     const k = list.map(b => b.id).join();
     if (k !== buffKey) {

@@ -1085,6 +1085,8 @@
       return n;
     };
     for (const [n, q] of up.map(q => [high(q), q]).sort((a, b) => a[0] - b[0])) {
+      const top = V.place(q); // which finds out whether there is still somebody underneath
+      if (!q.on) continue;
       const x = V.place(q.on).x,
         U = V.U;
       let a = 0;
@@ -1101,7 +1103,7 @@
       q.sx = x;
       if (q.gap && q.gapAt !== V.t) q.gap = Math.max(0, q.gap - U * 1.5 * dt);
       const idle = V.calm ? 0 : U * 0.0045 * n * Math.sin(V.t * 1.7 - n * 0.6 + q.on.v * 9),
-        most = Math.min(V.place(q).size, V.place(q.on).size || q.on.size) * 0.34;
+        most = Math.min(top.size, V.place(q.on).size || q.on.size) * 0.34;
       spring(q, 'sway', 'swayv', idle, 120, V.calm ? 18 : 5.5, -a * U * 0.2, dt);
       if (Math.abs(q.sway) > most) {
         q.sway = clamp(q.sway, -most, most);
@@ -1287,7 +1289,7 @@
     }
     pose.open = pose.puff = 0;
     pose.blink = Math.max(a.blink || 0, a.duck > 0 ? 1 : 0);
-    pose.look = a.kind === 'swim' ? { x: a.dx * 0.8, y: a.dy * 0.6 } : { x: 0, y: 0.05 };
+    pose.look = a.kind === 'swim' && a.dx !== undefined ? { x: a.dx * 0.8, y: a.dy * 0.6 } : { x: 0, y: 0.05 };
   });
   // A soft shadow where he will come down, which is all there is to see of him while he is over the top.
   V.join('water', c => {

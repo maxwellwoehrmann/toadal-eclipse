@@ -111,7 +111,7 @@
     for (const q of V.toads) q.thinkIn = q.wake;
     V.bg.travel(NIGHT, 1150 / rate);
     if (M.now && !M.now.go) M.now.go = M.now.t; // something large was being licked. It can go home first
-    M.next.length = 0;
+    for (const q of M.next.splice(0)) delete V.coming[q.mark.id]; // it is a souvenir already, only nobody has seen it fall
     TE.ui.hush();
     count(true);
   }
