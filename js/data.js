@@ -22,7 +22,7 @@
     MILESTONES: [10, 25, 50, 100, 150, 200, 250, 300],
     META_AT: 8e8,
     BURP_AT: 15,
-    FILL: 45, // seconds of eating until you are full
+    FILL: 65, // seconds of eating until you are full
     ROOM: 5, // how many flies fit on one long lick
     LICK1: 0.6, // what the first of them is worth, next to a tap; each one after it is worth a tenth more than the last
     LICKUP: 1.1,

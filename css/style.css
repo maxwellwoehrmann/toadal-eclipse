@@ -982,6 +982,7 @@ em {
   transition: opacity 0.2s;
 }
 .paired #buffs,
+.croaking #buffs,
 .reaching #buffs {
   opacity: 0;
 }
