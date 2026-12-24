@@ -1,0 +1,372 @@
+/* Toadal Eclipse: the weather.
+   When it rains the light goes first, then there is rain behind everybody and rain in front of them, and it lands on things: the water,
+   the lily pads, people's hats. Everybody looks up. When it stops, the light comes back in underneath the cloud, and is very pleased with
+   itself for about twelve seconds. Nothing here is worth anything. The rules of rain are in core.js. */
+(function (root) {
+  'use strict';
+  const TE = (root.TE = root.TE || {});
+  const V = TE.scene,
+    { mix, alpha, seeded, TAU } = TE.draw;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
+    lerp = (a, b, t) => a + (b - a) * t,
+    rnd = (a, b) => a + Math.random() * (b - a),
+    soft = t => ((t = clamp(t, 0, 1)), t * t * (3 - 2 * t));
+  const make = (w, h) => {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(w));
+    c.height = Math.max(1, Math.ceil(h));
+    return c;
+  };
+  const SLANT = Math.tan((9 * Math.PI) / 180),
+    LOOK = 0.9, // how long everybody looks up for
+    AFTER = 12,
+    MOST = 24; // drops landing at any one time
+  const S = {
+    r: 0, // how hard it is raining, 0 to 1
+    age: 99, // how long for
+    after: 0, // how much is left of the light that comes afterwards
+    wet: false,
+    drops: [],
+    bolt: null,
+    was: 0
+  };
+
+  /* ---------- what is going on up there ---------- */
+  function step(dt) {
+    const g = TE.game;
+    if (!g) return;
+    const D = g.derived,
+      always = D.x('always.rain') > 1, // in the rainforest nobody looks up
+      on = D.raining && !V.only;
+    S.snow = g.state.pond === 'frozen';
+    S.pipe = g.state.pond === 'drain';
+    S.r = V.only ? 0 : V.rainK * (always ? 0.5 : 1);
+    if (on && !S.wet) S.age = always ? 99 : 0;
+    if (!on && S.wet && S.age > 5 && S.age < 98 && !V.only) S.after = AFTER;
+    S.wet = on;
+    if (on && !always) S.after = 0;
+    S.age += dt;
+    S.after = Math.max(0, S.after - dt);
+    S.glow = soft((AFTER - S.after) / 1.5) * soft(S.after / 4);
+    V.air.rain = S.r;
+    V.air.after = S.after > 0 ? S.glow : 0;
+    if (S.after > 0 && AFTER - S.after > 1.6 && !S.snow && TE.main.once('rainbow')) TE.main.voice('A rainbow. Everybody has decided that it is not food.', { p: 3 });
+    // lightning: V.flash is how bright, and whoever wants some sets it
+    if (V.flash > S.was && V.flash > 0.3 && !V.calm) strike(V.flash);
+    S.was = Math.max(0, V.flash);
+    if (S.bolt && (S.bolt.t += dt) > 0.4) S.bolt = null;
+    for (const d of S.drops) d.t += dt;
+    S.drops = S.drops.filter(d => d.t < d.life);
+    if (S.r > 0.12 && !S.snow) {
+      let n = 80 * S.r * dt * (V.calm ? 0.4 : S.pipe ? 0.3 : 1);
+      while (Math.random() < n-- && S.drops.length < MOST) land();
+    }
+  }
+  // Seven in ten land on the water. The others land on somebody.
+  function land() {
+    const list = V.toads.filter(q => !q.dropY && !q.gone && q.id !== 'spadefoot'),
+      q = Math.random() < 0.3 ? (Math.random() < 0.2 || !list.length ? V.hero : list[Math.floor(Math.random() * list.length)]) : null;
+    if (!q) {
+      const v = Math.random();
+      return S.drops.push({ x: rnd(0, V.W), y: V.waterY(v), t: 0, life: 0.27, s: 0.5 + 0.7 * v });
+    }
+    const p = V.where(q);
+    let tall = 0;
+    for (const h of q.hats || []) tall += TE.toads.HAT_TALL[h] || 24;
+    const d = rnd(-1, 1),
+      pad = Math.random() < 0.35 && !V.NO_PAD[q.id];
+    S.drops.push({
+      x: p.x + d * q.size * (pad ? 0.86 : tall ? 0.16 : 0.34),
+      y: pad ? q.y + rnd(-0.1, 0.12) * q.size : p.y - q.size * (0.86 - (tall ? 0 : Math.abs(d) * 0.08) + tall / 100),
+      t: 0,
+      life: 0.12,
+      s: 0.7 + 0.5 * q.v,
+      on: true
+    });
+  }
+
+  /* ---------- everybody looks up ---------- */
+  V.join('pose', (q, pose) => {
+    if (!(S.r > 0.02) || S.age > 98) return;
+    const up = soft(S.age / 0.14) * (1 - soft((S.age - LOOK) / 0.35)),
+      calm = soft((S.age - LOOK - 0.3) / 1.4) * S.r;
+    if (up > 0) {
+      pose.look = { x: lerp(pose.look.x, 0.12, up), y: lerp(pose.look.y, -1, up) };
+      pose.wide = up;
+      pose.blink = pose.blink * (1 - up);
+      if (!(pose.open > 0.25)) pose.open = Math.max(pose.open, 0.25 * up);
+    }
+    // and then they shut their eyes a little, because it is nice. The spadefoots have waited all year and are not going to miss any
+    if (calm > 0 && q.id !== 'spadefoot' && !(q.busy > 0) && !pose.gulp) pose.blink = Math.max(pose.blink, (0.5 + 0.1 * Math.sin(q.seed * 5)) * calm);
+  });
+
+  /* ---------- things that are painted once ---------- */
+  const kept = {};
+  const once = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].cv : (kept[id] = { key, cv: fn() }).cv);
+  // One square of rain. It is the same on both sides, so it can be laid like tiles.
+  function sheet(id, n, len, wide, col, snow) {
+    const k = V.dpr * clamp(V.U / 520, 0.8, 1.5);
+    return once(id, k + snow, () => {
+      const T = Math.round(256 * k),
+        cv = make(T, T),
+        c = cv.getContext('2d'),
+        r = seeded(n * 7 + 3);
+      c.lineCap = 'round';
+      c.lineWidth = wide * k;
+      c.strokeStyle = c.fillStyle = col;
+      c.beginPath();
+      for (let i = 0; i < n; i++) {
+        // spread out, and not only at random, so that there are no gaps
+        const x = ((i + r() * 0.8) / n) * T,
+          y = ((i * 0.618 + r() * 0.12) % 1) * T,
+          l = len * (0.7 + r() * 0.6) * k,
+          z = wide * (0.7 + r() * 0.7) * k * 0.9;
+        for (const a of [-T, 0, T])
+          for (const b of [-T, 0, T]) {
+            if (snow) {
+              c.moveTo(x + a + z, y + b);
+              c.arc(x + a, y + b, z, 0, TAU);
+            } else {
+              c.moveTo(x + a, y + b);
+              c.lineTo(x + a - l * SLANT, y + b + l);
+            }
+          }
+      }
+      snow ? c.fill() : c.stroke();
+      return cv;
+    });
+  }
+  // speed: screens a second. low: where it stops, if that is not the bottom.
+  function fall(c, W, H, cv, speed, a, low = H) {
+    const T = cv.width,
+      d = V.t * speed * H * V.dpr,
+      x = S.snow ? (Math.sin(V.t * 0.7) * 14 - V.t * 9) * V.dpr : -d * SLANT,
+      ox = ((x % T) + T) % T,
+      oy = ((d % T) + T) % T,
+      w = V.cv.width,
+      h = Math.round(low * V.dpr);
+    c.save();
+    c.setTransform(1, 0, 0, 1, ox - T, oy - T);
+    c.globalAlpha = a;
+    c.fillStyle = c.createPattern(cv, 'repeat');
+    c.fillRect(T - ox, T - oy, w, h);
+    c.restore();
+  }
+  // Landing: a ring on the water in three goes, or on something solid five drops in two.
+  function stamps() {
+    const z = V.U * 0.035 * V.dpr;
+    return once('land', z, () => {
+      const cv = make(z * 6, z * 2.4),
+        c = cv.getContext('2d');
+      c.lineWidth = Math.max(1.2, z * 0.045);
+      for (let i = 0; i < 3; i++) {
+        c.beginPath();
+        c.ellipse(z * (0.6 + i * 1.2), z * 0.5, z * [0.2, 0.38, 0.52][i], z * [0.07, 0.13, 0.18][i], 0, 0, TAU);
+        c.strokeStyle = `rgba(236,252,250,${[0.95, 0.7, 0.4][i]})`;
+        c.stroke();
+      }
+      c.fillStyle = '#e8fbf2';
+      for (let i = 0; i < 2; i++)
+        for (let j = -2; j <= 2; j++) {
+          const a = j * 0.52,
+            d = z * (i ? 0.42 : 0.24);
+          c.beginPath();
+          c.ellipse(z * (0.6 + i * 1.2) + Math.sin(a) * d * 1.15, z * 1.75 - Math.cos(a) * d, z * (i ? 0.045 : 0.06), z * (i ? 0.075 : 0.1), a, 0, TAU);
+          c.fill();
+        }
+      return cv;
+    });
+  }
+  function landed(c, on) {
+    const cv = stamps(),
+      z = V.U * 0.035,
+      q = z * V.dpr;
+    for (const d of S.drops) {
+      if (!!d.on !== on) continue;
+      const i = Math.min(on ? 1 : 2, Math.floor(d.t / (on ? 0.06 : 0.09)));
+      c.drawImage(cv, i * q * 1.2, on ? q : 0, q * 1.2, q, d.x - z * 0.6 * d.s, d.y - z * (on ? 0.75 : 0.5) * d.s, z * 1.2 * d.s, z * d.s);
+    }
+  }
+
+  /* ---------- behind everything ---------- */
+  function strike(k) {
+    const x = rnd(0.2, 0.62) * V.W,
+      hz = V.hz * V.H,
+      pts = [],
+      twig = [];
+    let a = x + rnd(-0.1, 0.1) * V.U;
+    for (let i = 0; i <= 8; i++) {
+      pts.push([a, hz * (0.08 + (i / 8) * 0.88)]);
+      a += rnd(-0.055, 0.055) * V.U + (x - a) * 0.3;
+      if (i === 3) {
+        let b = a;
+        for (let j = 0; j < 4; j++) {
+          twig.push([b, hz * (0.41 + j * 0.09)]);
+          b += rnd(0.02, 0.07) * V.U;
+        }
+      }
+    }
+    S.bolt = { t: 0, k: Math.min(1, k), pts, twig, art: null };
+  }
+  const zig = (c, pts, w, col) => {
+    c.beginPath();
+    pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.lineWidth = w;
+    c.lineJoin = 'miter';
+    c.lineCap = 'round';
+    c.strokeStyle = col;
+    c.stroke();
+  };
+  function behind(c, W, H, U) {
+    const hz = V.hz * H,
+      B = S.bolt;
+    if (S.after > 0) {
+      // the Sun, or whatever there is of it, coming in underneath
+      const L = V.bg.light(),
+        g = c.createLinearGradient(0, hz - U * 0.42, 0, hz);
+      g.addColorStop(0, 'rgba(255,226,158,0)');
+      g.addColorStop(1, `rgba(255,226,158,${0.34 * S.glow * (1 - 0.65 * L.night)})`);
+      c.fillStyle = g;
+      c.fillRect(0, hz - U * 0.42, W, U * 0.42 + 3);
+      if (!S.snow) bow(c, W, H, U, hz);
+    }
+    if (!B) return;
+    // Two frames up and a fifth of a second down, and only behind things, so for a moment the trees are cut out of paper.
+    const k = (B.t < 0.033 ? 0.6 + (B.t / 0.033) * 0.4 : B.t < 0.22 ? 1 - (B.t - 0.033) / 0.187 : 0) * B.k;
+    if (k <= 0) return;
+    if (!B.art) {
+      B.art = V.bg.shapes(W, H, V.env);
+      const s = B.art.getContext('2d');
+      s.setTransform(1, 0, 0, 1, 0, 0);
+      s.globalCompositeOperation = 'source-atop';
+      s.fillStyle = alpha(mix(V.bg.light().near, '#0d2a33', 0.7), 0.8);
+      s.fillRect(0, 0, B.art.width, B.art.height);
+    }
+    c.fillStyle = `rgba(233,246,248,${0.8 * k})`;
+    c.fillRect(0, 0, W, hz + 3);
+    c.fillStyle = `rgba(233,246,248,${0.4 * k})`;
+    c.fillRect(0, hz + 3, W, H - hz);
+    if (B.k > 0.8) {
+      c.globalAlpha = Math.min(1, k * 1.6);
+      zig(c, B.pts, U * 0.016, 'rgba(176,226,240,.7)');
+      zig(c, B.twig, U * 0.009, 'rgba(176,226,240,.7)');
+      zig(c, B.pts, U * 0.006, '#ffffff');
+      zig(c, B.twig, U * 0.0032, '#ffffff');
+    }
+    c.globalAlpha = Math.min(1, k * 1.4);
+    c.drawImage(B.art, 0, 0, W, hz + 3);
+    c.globalAlpha = 1;
+  }
+  // Five flat bands, and no feet. They stop before they get to the trees.
+  function bow(c, W, H, U, hz) {
+    const k = soft((AFTER - S.after) / 1.5) * soft(S.after / 2),
+      R = Math.min(U * 0.62, hz * 0.94 + U * 0.1),
+      w = U * 0.016,
+      cv = once('bow', [U, R].join(), () => {
+        const s = Math.min(1.5, V.dpr),
+          cv = make(R * 2 * s, R * s),
+          q = cv.getContext('2d');
+        q.scale(s, s);
+        ['#e98a6a', '#f2c46a', '#a9cf7a', '#6fb7b0', '#7f8fc4'].forEach((col, i) => {
+          q.beginPath();
+          q.arc(R, R, R - w * (i + 0.5), Math.PI, TAU);
+          q.lineWidth = w + 0.6;
+          q.strokeStyle = col;
+          q.stroke();
+        });
+        const g = q.createLinearGradient(0, R - U * 0.42, 0, R - U * 0.2);
+        g.addColorStop(0, '#000');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        q.globalCompositeOperation = 'destination-in';
+        q.fillStyle = g;
+        q.fillRect(0, 0, R * 2, R);
+        return cv;
+      }),
+      x = W * 0.3 - R,
+      y = hz + U * 0.1 - R;
+    if (k <= 0) return;
+    c.globalAlpha = 0.42 * k * (1 - 0.55 * V.bg.light().night);
+    c.drawImage(cv, x, y, R * 2, R);
+    c.globalAlpha = 1;
+  }
+
+  /* ---------- the cloud ---------- */
+  // It comes down from the top of the picture, in two layers, and goes back up when it has finished.
+  function over(c, W, H, U) {
+    if (S.r < 0.02 || S.age > 98) return;
+    const L = V.bg.light(),
+      P = W * 1.3,
+      h = Math.min(H * 0.2, U * 0.24),
+      cv = once('roof', [W, H, V.dpr, L.sky[0]].join(), () => {
+        const cv = make(P * V.dpr, h * V.dpr * 2),
+          q = cv.getContext('2d'),
+          r = seeded(23),
+          tone = mix(mix(L.sky[0], '#5c737c', 0.72), '#0d2430', 0.5 * L.night);
+        q.scale(V.dpr, V.dpr);
+        for (const [y, n, z, col] of [
+          [0, 9, 0.4, mix(tone, L.sky[1], 0.3)],
+          [h, 8, 0.44, mix(tone, '#14303a', 0.22)]
+        ]) {
+          q.save();
+          q.beginPath();
+          q.rect(0, y, P, h);
+          q.clip();
+          q.beginPath();
+          q.rect(0, y - 9, P, 9 + h * 0.34);
+          for (let i = 0; i < n * 2; i++) {
+            const x = ((i + r() * 0.7) / (n * 2)) * P,
+              a = h * z * (0.6 + r() * 0.75),
+              b = y + h * (0.24 + r() * 0.12);
+            for (const d of [-P, 0, P]) {
+              q.moveTo(x + d + a * 1.35, b);
+              q.ellipse(x + d, b, a * 1.35, a, 0, 0, TAU);
+            }
+          }
+          q.fillStyle = col;
+          q.fill();
+          q.restore();
+        }
+        return cv;
+      });
+    for (const i of [0, 1]) {
+      const x = ((V.t * (i ? 9 : 5)) % P) - P,
+        y = -h * (1 - soft(S.r)) * (1.05 + i * 0.4) - (i ? h * 0.16 : 0);
+      // two pixels short, or the bottom of one cloud has the top of the other in it
+      for (const d of [0, P]) if (x + d < W && x + d + P > 0) c.drawImage(cv, 0, (i * cv.height) / 2, cv.width, cv.height / 2 - 2, x + d, y, P, h - 2 / V.dpr);
+    }
+    if (S.pipe) fall(c, W, H, sheet('far', 26, 14, 1.1, 'rgba(222,244,248,.34)', false), V.calm ? 0.7 : 1, S.r, V.hz * H);
+  }
+  // Less light, most of all from above.
+  function veil(c, W, H) {
+    if (S.r < 0.02) return;
+    const n = 1 - 0.55 * V.bg.light().night,
+      hz = V.hz * H,
+      g = c.createLinearGradient(0, 0, 0, H),
+      a = S.r * n;
+    if (S.snow) {
+      c.fillStyle = `rgba(214,230,240,${0.2 * a})`;
+      return c.fillRect(0, 0, W, H);
+    }
+    g.addColorStop(0, `rgba(58,84,94,${0.6 * a})`);
+    g.addColorStop(hz / H, `rgba(66,98,104,${0.34 * a})`);
+    g.addColorStop(1, `rgba(20,56,64,${0.3 * a})`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+  }
+  // In the storm drain you can see it raining, and it is not raining on you. It drips.
+  function far(c, W, H) {
+    if (S.r < 0.02 || S.pipe) return;
+    if (S.snow) fall(c, W, H, sheet('far', 34, 0, 1.5, 'rgba(244,250,255,.75)', true), 0.12, S.r);
+    else fall(c, W, H, sheet('far', 26, 14, 1.1, 'rgba(222,244,248,.34)', false), V.calm ? 0.7 : 1, S.r);
+  }
+  function near(c, W, H) {
+    if (S.r < 0.02 || V.calm || S.pipe) return;
+    if (S.snow) fall(c, W, H, sheet('near', 9, 0, 3.2, 'rgba(250,253,255,.85)', true), 0.2, S.r);
+    else fall(c, W, H, sheet('near', 12, 52, 2.2, 'rgba(232,250,252,.42)', false), 1.9, S.r);
+  }
+
+  V.join('step', step);
+  V.join('water', c => landed(c, false));
+  V.join('middle', c => landed(c, true));
+  TE.weather = Object.assign(S, { behind, over, veil, far, near });
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -259,7 +259,11 @@
     }
     c.globalAlpha = 1;
   }
+  // As it gets lighter these turn into everybody's own eyes, which are open just as wide.
   function eyes(c) {
+    const a = clamp((F.v.dark - 0.3) / 0.35, 0, 1);
+    if (a <= 0) return;
+    c.globalAlpha = a;
     let i = 0;
     for (const q of [...V.toads, V.hero]) {
       const open = clamp((F.v.eyes || 0) * (V.toads.length + 4) - i++, 0, 1);
@@ -279,7 +283,15 @@
         c.fill();
       }
     }
+    c.globalAlpha = 1;
   }
+  V.join('pose', (q, pose) => {
+    if (F.on && F.v.eyes > 0) pose.wide = Math.max(pose.wide || 0, F.v.eyes);
+  });
+  // From the gulp onwards it is the middle of the night, and the only light is inside you.
+  const night = () => {
+    V.held = F.long ? 0.75 : V.env.time;
+  };
 
   function hooks() {
     V.overSky = null;
@@ -308,13 +320,9 @@
         c.fillStyle = `rgba(3,17,22,${F.v.dark})`;
         c.fillRect(-20, -20, W + 40, H + 40);
       }
-      if (F.v.eyes > 0 && F.v.dark > 0.3) eyes(c);
-      if (F.v.glow > 0) {
-        const h = V.hero,
-          x = h.x,
-          y = h.y - h.size * 0.28;
-        halo(c, x, y, Un * 0.62, '#ffe9b0', 0.34 * F.v.glow);
-      }
+      // your stomach, on top of the dark by as much as there is dark
+      if (F.v.glow > 0 && F.v.dark > 0.02) TE.light.belly(c, V.hero, V.where(V.hero), F.v.glow * Math.min(1, F.v.dark * 1.05), 'bare');
+      if (F.v.eyes > 0) eyes(c);
       if (F.v.hic > 0) {
         const m = V.mouthOf(V.hero);
         halo(c, m.x, m.y, Un * 0.5, '#fff3c4', F.v.hic * 0.8);
@@ -438,6 +446,7 @@
     S.flags.ending = 1;
     g.eatMoon();
     V.moon.gone = true;
+    night();
     V.syncToads(true);
     yield 2.8;
     A.sfx('hic');
@@ -452,7 +461,7 @@
       A.sfx('tiny');
       yield 0.42;
     }
-    go('dark', 0.62, 2.4);
+    go('dark', 0.25, 2.4);
     grand(`You are ${TE.main.you()}. There was a moon.`, 6.5);
     yield 6;
     yield* last();
@@ -483,7 +492,7 @@
   function* nose(dark) {
     if (dark) {
       go('eyes', 0, 1);
-      go('dark', 0.4, 3);
+      go('dark', 0.15, 3);
     }
     const h = V.hero,
       end = () => ({ x: h.x + h.size * 0.02, y: h.y - h.size * 0.68 });
@@ -599,6 +608,7 @@
     V.hero.gulp = 1;
     A.sfx('gulp');
     const n = g.eatMoon();
+    night();
     V.syncToads(true);
     yield 1;
     A.sfx('hic');
@@ -660,7 +670,8 @@
       V.moon.gone = true;
       V.syncToads(true);
       S.flags.ending = 2;
-      F.v = { dark: 0.4, glow: 1, gold: 1 };
+      night();
+      F.v = { dark: 0.15, glow: 1, gold: 1 };
       F.tw = [];
       F.fly = null;
       F.it = (function* () {
@@ -688,7 +699,7 @@
     S = g.state;
     F.on = F.long = true;
     const read = S.flags.ending === 2;
-    F.v = { dark: 0.4, glow: 1, gold: read ? 1 : 0 };
+    F.v = { dark: 0.15, glow: 1, gold: read ? 1 : 0 };
     F.tw = [];
     F.wait = 0;
     F.fly = null;
@@ -697,6 +708,7 @@
     tapped = null;
     V.noFlies = true;
     V.moon.gone = true;
+    night();
     hooks();
     away(true);
     $('#game').classList.add('hushed');
@@ -717,6 +729,8 @@
     away(false);
     V.noFlies = false;
     V.moon.gone = !!S.flags.moonless;
+    if (F.long) S.time = V.held || S.time; // it is still night afterwards, so nothing jumps
+    V.held = 0;
     A.state.hush = 0;
     if (F.btn) F.btn.remove();
     $('#game').classList.remove('hushed');

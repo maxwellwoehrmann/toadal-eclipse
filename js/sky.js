@@ -160,7 +160,9 @@
         V0(H) + (i % 3) * U * 0.012 - h * z * 0.55,
         z,
         { look: { x: 0.7, y: -0.3 }, squash: h > 0.1 ? -0.2 : 0.2 },
-        TE.scene.dpr
+        TE.scene.dpr,
+        'far',
+        x < TE.scene.moon.x * W ? 1 : -1
       );
     }
   }

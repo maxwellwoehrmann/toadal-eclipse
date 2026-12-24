@@ -581,7 +581,9 @@
       .on('pet', q => {
         S.life.pets++;
         S.quiet = 0;
-        if (q.hero && S.flags.moonless) pickMoon();
+        if (!q.hero || !S.flags.moonless) return;
+        V.pressed = V.t; // it swells a little when it is pressed, and then you are asked
+        V.after(0.26, pickMoon);
       })
       .on('onCow', q => {
         A.sfx('moo');

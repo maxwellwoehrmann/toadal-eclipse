@@ -1890,7 +1890,25 @@
       }
   }
 
+  const HOLE = [
+    [0.31, 0.27],
+    [0.35, 0.15],
+    [0.44, 0.125],
+    [0.53, 0.09],
+    [0.62, 0.14],
+    [0.69, 0.23],
+    [0.675, 0.36],
+    [0.6, 0.42],
+    [0.52, 0.47],
+    [0.42, 0.435],
+    [0.345, 0.39]
+  ];
   ART.frozen = {
+    // Drawn a little smaller than the hole, because the water is lower than the ice.
+    pool(c, w, h, hz, u) {
+      const at = k => HOLE.map(p => [(0.5 + (p[0] - 0.5) * k) * w, hz + (0.28 + (p[1] - 0.28) * k) * (h - hz) + u * 0.012]);
+      smooth(c, at(0.95));
+    },
     light: {
       dawn: {
         sky: ['#97bee3', '#d8ddf0', '#ffe7d8'],
@@ -2017,19 +2035,7 @@
         c.stroke();
       }
       // the hole: the cut edge of the ice, then the water a little lower down
-      const hole = P([
-        [0.31, 0.27],
-        [0.35, 0.15],
-        [0.44, 0.125],
-        [0.53, 0.09],
-        [0.62, 0.14],
-        [0.69, 0.23],
-        [0.675, 0.36],
-        [0.6, 0.42],
-        [0.52, 0.47],
-        [0.42, 0.435],
-        [0.345, 0.39]
-      ]);
+      const hole = P(HOLE);
       c.beginPath();
       smooth(c, hole);
       c.fillStyle = tone(L, '#a5d8ea', '#b7bbe6', '#4a86ad');
