@@ -6,7 +6,7 @@
   'use strict';
   const TE = (root.TE = root.TE || {});
   const { smooth, mirrored, oval, line, mix, alpha, seeded, TAU } = TE.draw;
-  const { ART, ridge, blade, cattail, stem } = TE.backdrop;
+  const { ART, ridge, blade, cattail, stem, touched } = TE.backdrop;
   let waving = false,
     clock = 0; // set by extra(): somebody is there to wave the flags, and what time it is
 
@@ -824,7 +824,7 @@
       };
       big(BANANA, -u * 0.02, h + u * 0.04, u * 0.53, 0.1 + sw(1), f2, rib2, 0.1);
       const e = t % 13,
-        open = e > 10.4 || moved > 0.07 ? 0 : e % 4.3 < 0.16 ? 0.15 : 1,
+        open = e > 10.4 || moved > 0.07 || touched.shy > t ? 0 : e % 4.3 < 0.16 ? 0.15 : 1,
         lx = Math.sin(t * 0.37) * u * 0.003;
       curve(
         c,
@@ -1790,7 +1790,7 @@
     box(-0.038, -0.054, -0.016, -0.008, dark);
     dot(c, -0.0195, -0.03, 0.0016, 0.0016, glow);
     box(-0.01, -0.066, 0.044, -0.02, dark);
-    box(-0.0055, -0.0615, 0.0395, -0.0245, glow);
+    box(-0.0055, -0.0615, 0.0395, -0.0245, touched.hut === 0 ? mix(dark, '#0a1626', 0.45) : glow);
     curve(
       c,
       [
@@ -2216,7 +2216,7 @@
         dot(c, x * w - u * 0.006, hz + y * D + u * 0.006, k * u, k * u * 0.13, blue);
         dot(c, x * w, hz + y * D, k * u, k * u * 0.12, snow);
       }
-      if (L.dusk + L.night > 0.1)
+      if (L.dusk + L.night > 0.1 && touched.hut !== 0)
         poly(
           c,
           [

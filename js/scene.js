@@ -91,7 +91,10 @@
     busyUI: false,
     seen: 1, // how much there is to see of what stays from life to life: the far bank, Susan, the flower. It comes back a little after you do.
     tied: false,
-    coming: {} // landmarks that have been licked, but have not got here yet
+    coming: {}, // landmarks that have been licked, but have not got here yet
+    play: {}, // what is being played with on the far bank, by name: { hop, turn, sq, draw, ... } (answers.js)
+    lively: 0, // until when the far bank is painted more often than it need be
+    spider: null // what Susan is doing, if she is doing something: { x, y, wipe, rub, shut }
   };
   // Other files join in here. Each layer is a list of functions (c, W, H, U), painted in this order:
   //   sky: behind the far bank. water: on the water, under the lily pads. middle: over the toads, under the flies and tongues.
@@ -102,7 +105,11 @@
   //                                      say true if it was yours, and nobody else gets it
   // join('hand', (what, x, y, e) => ...) sees the pointer itself: 'down', 'move' (pressed or not: S.ptr.down) and 'up'; say true to keep it
   // join('pose', (q, pose) => ...)       may change how a toad is drawn this frame (see drawToad); pose.x, pose.y move it a little
-  // join('miss', (x, y) => ...)          a tap that touched no fly and nobody; say true if it was yours
+  // join('worn', (c, q, pose, at, z) => ...)  paints on a toad the moment it has been drawn (a hat that is in the air)
+  // join('toad', (q, x, y) => ...)       a toad has been touched, just there. Say true if you have seen to it
+  // join('poke', (x, y, caught) => ...)  a real tap, once the flies, the Moon and the toads have had their chance. caught: a fly was had
+  //                                      by the same tap, so keep it short. Say true if there was something there and it has answered
+  // join('miss', (x, y) => ...)          a tap that none of those wanted; say true if it was yours
   // join('land', (x, y, size) => ...)    something has come down in the water; say true if you have shown the drops
   // join('drop', (q, x, y, on) => ...)   a toad has been let go of here, over somebody's head or not; say true if you have seen to it
   // join('swallow', (load, lucky) => ...) your own mouth has just shut on all of this; lucky: one of them went down with a bump
@@ -111,6 +118,7 @@
   // join('worth', (r, w) => ...)         a lick of yours is about to be told: r = { n, count, words?, gold? }. Add to it what else was on the tongue.
   //                                      w is the long tongue, if it was that one, and w.on is what was stuck to it
   // join('lure', (x, y, far) => ...)     something nearer than far that is not a fly but wants licking: { x, y }, for whoever is not pointing
+  // A third argument of true puts you first in the line.
   // Smaller things: q.dx is how far a toad has slid on its pad, q.dip how far it has sunk with it. S.stare: until when everybody looks at you.
   // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
   // S.few: how much of the usual crowd of flies is about, if something else has the sky for a while.
@@ -121,8 +129,8 @@
   // S.whip.by = (whip, dt) => ...        somebody else has hold of the long tongue, and says where it goes until they reel() it in
   // q.pad = { a, k } is how its lily pad is lying just now: tilted by a, and k times its size. q.hidden: nobody is there yet.
   const layers = { sky: [], bank: [], water: [], middle: [], flies: [], front: [], top: [] },
-    hooks = { step: [], touch: [], hand: [], pose: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [] };
-  const join = (where, fn) => (hooks[where] || layers[where]).push(fn);
+    hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [] };
+  const join = (where, fn, first) => (hooks[where] || layers[where])[first ? 'unshift' : 'push'](fn);
   const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
   const lured = (x, y, far) => hooks.lure.map(fn => fn(x, y, far)).find(Boolean);
   const paint = (where, c) => {
@@ -838,11 +846,12 @@
     const hits = near(x, y, reach());
     if (hits.length) {
       if (hits[0].bent) return dodge(hits[0]);
-      if (!g.canLick()) {
-        if (!sweeping) g.emit('noTongue');
-        return false;
+      if (g.canLick()) {
+        // whatever was behind it feels it as well
+        if (!sweeping) for (const fn of hooks.poke) fn(x, y, true);
+        return snap(hits[0]);
       }
-      return snap(hits[0]);
+      if (!sweeping) g.emit('noTongue'); // nothing to catch it with, so whoever is behind it has the tap
     }
     if (sweeping) return false;
     // Somebody got there half a second before you. Nobody could have aimed at that, so there was another one behind it.
@@ -874,13 +883,10 @@
     }
     const q = toadAt(x, y);
     if (q) {
-      touchToad(q);
+      touchToad(q, x, y);
       return true;
     }
-    if (S.cowAt && S.cowAt.some(k => Math.abs(x - k[0]) < k[2] * 0.6 && y > k[1] - k[2] && y < k[1] + 4)) {
-      g.emit('cowTap');
-      return true;
-    }
+    for (const fn of hooks.poke) if (fn(x, y, false)) return true;
     if (hooks.miss.some(fn => fn(x, y))) return false;
     if (y < S.H * (S.hz + 0.1) && g.canLick()) {
       shoot(S.hero, { x, y, dead: true, air: true });
@@ -1245,6 +1251,7 @@
   }
   // The circle that counts as touching yourself. Inside it, a press is a poke, a tickle or a stroke. Dragged out of it, it is your tongue.
   const onSelf = (x, y) => !!S.hero && Math.hypot(x - S.hero.x, y - (S.hero.y - S.hero.size * 0.45)) < S.hero.size * 0.62;
+  const tallOf = q => (q.hats || []).reduce((n, h) => n + (TE.toads.HAT_TALL[h] || 24), 0); // how high the hats go, in its own units
   function toadAt(x, y) {
     const list = [...S.toads, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
     for (const q of list)
@@ -1252,16 +1259,21 @@
         const p = place(q),
           z = p.size || q.size;
         if (Math.abs(x - p.x) < z * 0.55 && y > p.y - z && y < p.y + z * 0.1) return q;
+        // your hats are part of you, and so are your feet
+        if (q.hero && Math.abs(x - p.x) < z * 0.42 && y <= p.y - z && y > p.y - z * (1.06 + tallOf(q) / 100)) return q;
+        if (q.hero && Math.abs(x - p.x) < z * 0.76 && Math.abs(y - p.y + z * 0.05) < z * 0.15) return q;
       }
     return null;
   }
-  function touchToad(q) {
+  function touchToad(q, x, y) {
     const g = G(),
       id = q.id;
     if (id === 'wood' && !q.hero && g.state.ice >= 1) {
       if (g.thaw()) return;
     }
+    for (const fn of hooks.toad) if (fn(q, x, y)) return;
     if (!g.canLick() && !q.hero && g.cheer(id)) {
+      TE.audio.sfx('ribbit', { id, deg: q.deg, pan: q.u * 1.4 - 0.7 });
       hop(q, 1);
       say(q, 'oh, thank you', q.name);
       return;
@@ -1271,13 +1283,9 @@
     q.happy = 0.5;
     q.puffTo = 1;
     q.puffT = 0.25;
-    TE.audio.sfx('ribbit', { id, pan: q.u * 1.4 - 0.7 });
+    TE.audio.sfx('ribbit', { id, deg: q.deg, pan: q.u * 1.4 - 0.7 }); // deg: everybody has a note of their own (answers.js)
     const T = TE.text;
-    say(
-      q,
-      q.hero ? pick(['ribbit', 'that is me', 'yes?', 'still ' + TE.main.you()]) : pick((Math.random() < 0.55 && T.PETS[id]) || T.PET),
-      q.hero ? '' : q.name
-    );
+    say(q, pick((Math.random() < 0.55 && T.PETS[id]) || T.PET), q.name);
     g.emit('pet', q);
   }
 
@@ -1387,24 +1395,36 @@
       silk(c, x, y, r);
     }
     const j = S.jig,
-      x = cx + U * (0.062 + j.x) + Math.sin(S.t * 0.6) * U * 0.008,
-      y = cy + U * (j.y - 0.012) + Math.sin(S.t * 1.1) * U * 0.006 - (shiver ? Math.abs(Math.sin(since * 26)) * Math.exp(-since * 5) * U * 0.022 : 0) +
+      P = S.spider || {}, // she may be busy (answers.js)
+      x0 = cx + U * (0.062 + j.x) + Math.sin(S.t * 0.6) * U * 0.008,
+      y0 = cy + U * (j.y - 0.012) + Math.sin(S.t * 1.1) * U * 0.006 - (shiver ? Math.abs(Math.sin(since * 26)) * Math.exp(-since * 5) * U * 0.022 : 0) +
         T.nod,
-      r = U * 0.02;
-    for (const d of [-1, 1])
-      for (let i = 0; i < 4; i++) {
+      x = x0 + (P.x || 0),
+      y = y0 + (P.y || 0),
+      r = U * 0.02,
+      leg = (d, i, w = 0) => {
+        // w: how far this one is up to her face
         const a = -0.7 + i * 0.46;
         line(
           c,
           [
             [x, y],
             [x + d * Math.cos(a) * r * 1.7, y + Math.sin(a) * r * 1.5 - r * 0.7],
-            [x + d * Math.cos(a) * r * 2.5, y + Math.sin(a) * r * 2.3 + r * 0.3 - T.foot(d, i) * r]
+            [x + d * lerp(Math.cos(a) * r * 2.5, r * 0.28, w), y + lerp(Math.sin(a) * r * 2.3 + r * 0.3 - T.foot(d, i) * r, -r * (1 - 0.8 * (P.rub || 0)), w)]
           ],
           r * 0.2,
           '#2a2230'
         );
-      }
+      };
+    if (P.y > 1) {
+      c.beginPath();
+      c.moveTo(x0, y0);
+      c.lineTo(x, y);
+      c.lineWidth = Math.max(1, U * 0.0022);
+      c.strokeStyle = 'rgba(245,252,250,.8)';
+      c.stroke();
+    }
+    for (const d of [-1, 1]) for (let i = P.wipe ? 1 : 0; i < 4; i++) leg(d, i);
     oval(c, x, y + r * 0.5, r * 1.05, r * 1.1);
     c.fillStyle = '#4b3b57';
     c.fill();
@@ -1415,13 +1435,15 @@
     c.fillStyle = '#5d4a6b';
     c.fill();
     for (const d of [-1, 1]) {
-      oval(c, x + d * r * 0.3, y - r * 0.55, r * 0.25, r * 0.27);
-      c.fillStyle = '#fff';
+      oval(c, x + d * r * 0.3, y - r * 0.55, r * 0.25, r * (P.shut ? 0.05 : 0.27));
+      c.fillStyle = P.shut ? '#1a141f' : '#fff';
       c.fill();
+      if (P.shut) continue;
       oval(c, x + d * r * 0.26 + r * (0.05 + j.lx * 0.11 + T.look[0] * 0.1), y - r * (0.53 - j.ly * 0.11 - T.look[1] * 0.1), r * 0.12, r * 0.14);
       c.fillStyle = '#1a141f';
       c.fill();
     }
+    if (P.wipe) for (const d of [-1, 1]) leg(d, 0, P.wipe);
     S.susanAt = [x, y, r * 2.4];
   }
 
@@ -2095,8 +2117,8 @@
       tall = (bank.tall = Math.min(H - top, U * 0.42 + (H - S.hz * H) * 0.5)),
       key = [W, H, S.dpr, G().state.pond].join();
     if (!bank.cv) bank.cv = document.createElement('canvas');
-    // every frame while somebody is walking on it (S.busyBank says until when)
-    if (key !== bank.key || S.t - bank.at > (S.t < S.busyBank ? 0 : S.calm || S.slow ? 0.25 : 0.11) || S.t < bank.at) {
+    // every frame while somebody is walking on it (S.busyBank says until when), and nearly so while somebody is playing with it (S.lively)
+    if (key !== bank.key || S.t - bank.at > (S.t < S.busyBank ? 0 : S.lively > S.t && !S.slow ? 0.03 : S.calm || S.slow ? 0.25 : 0.11) || S.t < bank.at) {
       bank.key = key;
       bank.at = S.t;
       const w = Math.ceil(W * S.dpr),
@@ -2171,17 +2193,10 @@
     for (const fn of hooks.pose) fn(q, pose);
     if (pose.fade !== undefined) c.globalAlpha = a * pose.fade;
     for (const fn of hooks.under) fn(c, q, at);
-    drawToad(
-      c,
-      id,
-      at.x + q.dx + (pose.x || 0),
-      at.y + q.dip + q.dropY - q.hop + sink + (pose.y || 0),
-      at.size || q.size,
-      pose,
-      S.dpr,
-      TE.light.zone(at.v === undefined ? q : at),
-      sideOf(at)
-    );
+    const foot = { x: at.x + q.dx + (pose.x || 0), y: at.y + q.dip + q.dropY - q.hop + sink + (pose.y || 0), size: at.size || q.size },
+      z = TE.light.zone(at.v === undefined ? q : at);
+    drawToad(c, id, foot.x, foot.y, foot.size, pose, S.dpr, z, sideOf(at));
+    for (const fn of hooks.worn) fn(c, q, pose, foot, z);
     c.globalAlpha = 1;
   }
   function mud(c, q, up, sleepy) {
@@ -2302,6 +2317,19 @@
     }
     return HERE;
   }
+  // Something standing on the bank, and it may be hopping. All in its own size and about its own foot.
+  function stand(c, id, x, y, z, draw) {
+    const p = S.play[id];
+    if (!p) return draw(c, 0);
+    c.save();
+    c.translate(x, y - (p.hop || 0) * z);
+    c.rotate(p.turn || 0);
+    c.scale(1 + (p.sq || 0), 1 - (p.sq || 0));
+    c.translate(-x, -y);
+    if (p.draw) p.draw(c, x, y, z);
+    else draw(c, p);
+    c.restore();
+  }
   function scenery(c, W, H, U) {
     // cows, kings and souvenirs on the far bank
     const s = G().state,
@@ -2320,9 +2348,10 @@
         ][i];
         const p = way('cow', i),
           x = k[0] * W + p.x,
-          y = hz + U * 0.012 + p.y;
+          y = hz + U * 0.012 + p.y,
+          play = S.play['cow' + i];
         if (p.gone) continue;
-        I.drawCow(c, x, y, U * k[1], S.t + i * 2.3, i % 2 === 1, p);
+        I.drawCow(c, x, y, U * k[1], S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p);
         S.cowAt.push([x, y, U * k[1]]);
       }
     if (!S.cowAt.length) S.cowSeat = null;
@@ -2335,13 +2364,17 @@
     if (TE.props)
       for (let row = 2; row >= 0; row--)
         TE.data.MARKS.forEach((m, i) => {
-          if (s.marks[m.id] && m.id !== 'moon' && !S.coming[m.id] && SPOTS[i][1] === row) TE.props.drawMark(c, m.id, ...spot(i), 0);
+          if (!s.marks[m.id] || m.id === 'moon' || S.coming[m.id] || SPOTS[i][1] !== row) return;
+          const [x, y, z] = spot(i);
+          stand(c, m.id, x, y + z * 0.47, z, c => TE.props.drawMark(c, m.id, x, y, z, 0));
         });
     if (s.up.log && I.drawLog) {
-      const p = way('log');
-      if (!p.gone) I.drawLog(c, W * 0.47 + p.x, waterY(0) + p.y, U * 0.2, S.t, p);
+      const p = way('log'),
+        x = W * 0.47 + p.x,
+        y = waterY(0) + p.y;
+      if (!p.gone) stand(c, 'log', x, y, U * 0.2, c => I.drawLog(c, x, y, U * 0.2, S.t, p));
     }
-    if (s.up.stork && I.drawStork && !way('stork').gone) I.drawStork(c, W * 0.47, waterY(0.2), U * 0.3, S.t);
+    if (s.up.stork && I.drawStork && !way('stork').gone) stand(c, 'stork', W * 0.47, waterY(0.2), U * 0.3, (c, p) => I.drawStork(c, W * 0.47, waterY(0.2), U * 0.3, S.t, p || {}));
     paint('bank', c);
     if (s.mum && !S.only) {
       const x = W * 0.175,
@@ -2366,10 +2399,11 @@
     for (let i = Math.min(s.golden, 34) - 1; i >= 0; i--) {
       const x = W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885),
         y = waterY(i ? -0.05 + (i % 4) * 0.035 : -0.02) - H * 0.012,
-        z = U * (i ? 0.058 : 0.08);
+        z = U * (i ? 0.058 : 0.08),
+        lamp = S.play['golden' + i] ? 1 + S.play['golden' + i].glow : 1;
       c.beginPath();
-      c.arc(x, y - z * 0.4, z * 1.3, 0, TAU);
-      c.fillStyle = 'rgba(255,190,90,.14)';
+      c.arc(x, y - z * 0.4, z * 1.3 * lamp, 0, TAU);
+      c.fillStyle = `rgba(255,190,90,${0.14 * lamp})`;
       c.fill();
       drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0 }, S.dpr);
     }
@@ -2519,7 +2553,17 @@
       susan(c, W, H, U);
       c.restore();
       paint('middle', c);
-      for (const q of S.gliders) drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
+      for (const q of S.gliders) {
+        const L = q.loop; // { x, y, turn }: showing off (answers.js)
+        if (L) {
+          c.save();
+          c.translate(q.x + L.x, q.y - q.size * 0.4 + L.y);
+          c.rotate(L.turn);
+          c.translate(-q.x, q.size * 0.4 - q.y);
+        }
+        drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
+        if (L) c.restore();
+      }
       const mist = B.light().sky[1];
       for (const f of S.flies.length > 1 ? [...S.flies].sort((a, b) => (a.deep || 0) - (b.deep || 0)) : S.flies)
         if (!f.special) {

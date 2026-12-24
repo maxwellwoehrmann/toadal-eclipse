@@ -61,6 +61,10 @@
       }
     }
   };
+  // What somebody has been playing with (answers.js). The painters ask here: which lights are on (1), off (0), or as the hour has
+  // it (undefined); how flat a cloud is, [across, up]; and anything else a pond has that moves when it is touched.
+  // still: change it, and the still picture is painted again.
+  const touched = { still: 0, lamps: [], clouds: [] };
   const ORDER = ['dawn', 'noon', 'dusk', 'night'];
   function lightAt(pond, time) {
     const set = (ART[pond] || ART.garden).light,
@@ -111,10 +115,12 @@
     c.fill();
   }
   // A line of round-topped trees. Lit from the upper right: each crown is a clump of rounds with a lighter shoulder.
-  function trees(c, w, base, size, seed, col, light, n) {
+  // tall(x): how high they may grow there, if somebody would like to see out.
+  function trees(c, w, base, size, seed, col, light, n, tall) {
     const r = seeded(seed),
       set = [];
     for (let i = 0; i < n; i++) set.push([((i + r() * 0.9) / n) * w * 1.1 - w * 0.05, size * (0.6 + r() * 0.75), r()]);
+    if (tall) for (const q of set) q[1] *= tall(q[0]);
     for (const [x, s, k] of set) {
       const lumps = [
         [-0.32, -0.46, 0.24],
@@ -364,10 +370,13 @@
     c.fillStyle = L.near;
     c.fill();
     c.fillRect(x + s * 0.22, y - s * 1.06, s * 0.14, s * 0.3);
-    c.fillStyle = L.night > 0.3 || L.dusk > 0.4 ? '#ffd779' : mix(L.far, L.glow, 0.5);
-    c.fillRect(x - s * 0.28, y - s * 0.42, s * 0.2, s * 0.2);
-    c.fillRect(x + s * 0.1, y - s * 0.42, s * 0.2, s * 0.2);
-    trees(c, w, hz + 2, u * 0.13, 21, L.mid, mix(L.mid, L.glow, 0.28), 15);
+    for (const i of [0, 1]) {
+      const lamp = touched.lamps[i],
+        on = lamp === undefined ? L.night > 0.3 || L.dusk > 0.4 : lamp;
+      c.fillStyle = on ? '#ffd779' : lamp === 0 ? mix(L.near, L.mid, 0.12) : mix(L.far, L.glow, 0.5);
+      c.fillRect(x + s * (i ? 0.1 : -0.28), y - s * 0.42, s * 0.2, s * 0.2);
+    }
+    trees(c, w, hz + 2, u * 0.13, 21, L.mid, mix(L.mid, L.glow, 0.28), 15, q => (Math.abs(q - x) < s * 0.62 ? 0.42 : 1));
   };
 
   /* ---------- the painter ---------- */
@@ -505,7 +514,7 @@
     // water: somebody else paints everything below the horizon (mirror.js), because it moves. It is given this picture to do it with.
     let made = 0;
     function back(c, w, h, s) {
-      const k = [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y, !!s.moon.gone, !!s.water].join();
+      const k = [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y, !!s.moon.gone, !!s.water, touched.still].join();
       // a fly can move the clock on by a few hours, and somebody choosing a pond can go to the other side of the world
       const jump = last ? Math.abs(s.time - last.time) : 0;
       if (last && !trip && (last.pond !== s.pond || (hour === null && jump > 0.03 && jump < 0.97))) travel(hour, last.pond !== s.pond ? 450 : 900);
@@ -545,8 +554,9 @@
       if (dark > 0.02) {
         c.fillStyle = '#fffbe6';
         for (let i = 0; i < (s.moon.gone ? stars.length : 90); i++) {
-          const q = stars[i],
-            y = q[1] * hz * (i < 90 ? 0.8 : 0.6),
+          const q = stars[i];
+          if (q[4] > s.t) continue; // that one has been knocked down
+          const y = q[1] * hz * (i < 90 ? 0.8 : 0.6),
             z = q[2] * (s.moon.gone ? (i % 23 ? 1.3 : 2) : 1);
           c.globalAlpha = dark * (0.55 + 0.45 * Math.sin(s.t * 1.7 + q[3])) * (1 - q[1] * 0.7);
           c.fillRect(q[0] * w, y, z, z);
@@ -584,20 +594,31 @@
         }
       c.globalAlpha = 1; // art: how it looks tonight, full: how far it has filled up
     }
+    // Where a cloud is just now, and half its width.
+    function cloudAt(i, w, h, s) {
+      const q = clouds[i],
+        cw = q[2] * Math.min(w, h * 1.15);
+      return [((q[0] * w + s.t * (1.6 + i * 0.7)) % (w + cw * 3)) - cw * 1.5, q[1] * s.horizon * h, cw];
+    }
     function sky(c, w, h, s) {
       const hz = s.horizon * h,
         u = Math.min(w, h * 1.15),
         col = mix(mix(L.sky[1], L.glow, 0.62), mix(L.sky[0], '#6d858c', 0.7), 0.8 * (s.rain || 0));
       clouds.forEach((q, i) => {
-        const cw = q[2] * u,
-          x = ((q[0] * w + s.t * (1.6 + i * 0.7)) % (w + cw * 3)) - cw * 1.5,
-          y = q[1] * hz;
+        const [x, y, cw] = cloudAt(i, w, h, s),
+          flat = touched.clouds[i];
         // one of them has a shadow, at noon, and it crosses the water when the cloud does
         if (i === 1 && L.noon > 0.05) {
           c.beginPath();
           c.ellipse(x, hz + (h - hz) * 0.3, u * 0.18, u * 0.0225, 0, 0, TAU);
           c.fillStyle = `rgba(9,58,70,${0.12 * L.noon})`;
           c.fill();
+        }
+        if (flat) {
+          c.save();
+          c.translate(x, y);
+          c.scale(...flat);
+          c.translate(-x, -y);
         }
         c.beginPath();
         smooth(c, [
@@ -612,6 +633,7 @@
         ]);
         c.fillStyle = alpha(col, 0.5 - L.night * 0.22);
         c.fill();
+        if (flat) c.restore();
       });
     }
     // The Moon's road: it starts under the Moon and comes all the way to you. When the Moon is inside you it starts at your pad.
@@ -691,7 +713,7 @@
       const A = ART[s.pond];
       if (A && A.extra) A.extra(c, w, h, s.horizon * h, Math.min(w, h * 1.15), L, s.t);
     }
-    return { back, moon, sky, glints, front, shade, extra, shapes, travel, light: () => L };
+    return { back, moon, sky, glints, front, shade, extra, shapes, travel, light: () => L, stars, clouds, cloudAt };
   }
 
   // Is there water at this place, across the pond and down it (0 to 1)? Most ponds are nothing else. The ones where the water does not
@@ -711,6 +733,7 @@
   TE.backdrop = {
     create,
     ART,
+    touched,
     wetAt,
     stem,
     pad,

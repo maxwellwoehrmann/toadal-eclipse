@@ -1686,8 +1686,15 @@
   // An eye is twenty strokes of the pen, and there can be a hundred of them on the screen. So each one is painted once for every
   // way it can look, and stamped after that. px is how many real pixels there are in one drawing unit; big eyes are painted live.
   const eyes = new Map();
+  // look.each: [left, right], for an eye with ideas of its own: { x, y, lid, wide (lid up), sink (into the head, as toads can) }
   function eye(c, L, d, look, lid, px) {
-    if (!px || px > 2.6) return paintEye(c, L, d, look, lid);
+    const own = look.each && look.each[d > 0 ? 1 : 0],
+      sink = (own && own.sink) || 0;
+    if (own) {
+      if (own.x !== undefined) look = own;
+      lid = Math.max(lid * (1 - (own.wide || 0)), own.lid || 0);
+    }
+    if (!px || px > 2.6 || sink) return paintEye(c, L, d, look, lid, sink);
     const e = L.eye,
       q = Math.max(3, Math.ceil(e.r * px)),
       lx = Math.round(look.x * 7),
@@ -1710,10 +1717,10 @@
     c.drawImage(s, d * e.x - R, e.y - R, s.width / (q / e.r), s.height / (q / e.r));
   }
   // No clipping here: the lid is cut along the eye's own circle.
-  function paintEye(c, L, d, look, lid) {
+  function paintEye(c, L, d, look, lid, sink = 0) {
     const e = L.eye,
       x = d * e.x,
-      y = e.y,
+      y = e.y + sink,
       r = e.r,
       R = r - 1.7;
     oval(c, x, y, r, r);

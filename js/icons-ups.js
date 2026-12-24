@@ -96,10 +96,10 @@
     spot(c, x, y, r * 0.38, r * 0.38, GOLD);
   }
   // Her face, with (0,0) between the eyes. The jaw never stops. Mostly there is a daisy in it.
-  function cowHead(c, t, [coat, patch], w, flower = 1) {
+  function cowHead(c, t, [coat, patch], w, flower = 1, { moo = 0, shut = 0 } = {}) {
     const pink = '#f2b0a4',
-      chew = Math.sin(t * 5.2),
-      lid = -5.2 + 9 * now(t, 4.7, 0.22);
+      chew = moo ? 0 : Math.sin(t * 5.2),
+      lid = -5.2 + 9 * Math.max(shut, now(t, 4.7, 0.22));
     for (const d of [-1, 1]) {
       c.save();
       c.translate(d * 13, -11);
@@ -132,7 +132,7 @@
         w
       );
     }
-    disc(c, chew * 2.4, 24.5, 10.5, 6 + Math.abs(chew) * 0.8, pink, () => spot(c, 0, 24, 14, 12, SHADE), w);
+    disc(c, chew * 2.4, 24.5 + moo * 6, 10.5, 6 + Math.abs(chew) * 0.8 + moo * 4, pink, () => spot(c, 0, 24, 14, 12 + moo * 5, moo ? '#7d1f35' : SHADE), w);
     if (flower)
       put(c, 9 + chew * 2, 25, 1, chew * 0.16, () => {
         rod(
@@ -378,7 +378,7 @@
         }
       };
     buzz(false);
-    put(c, 51, -68, 1, Math.sin(t * 0.9) * 0.035 + 0.04, () => cowHead(c, t, fur, w));
+    put(c, 51, -68, 1, Math.sin(t * 0.9) * 0.035 + 0.04 - (o.head || 0), () => cowHead(c, t, fur, w, 1, o));
     buzz(true);
     c.restore();
   }
@@ -631,7 +631,22 @@
     );
     c.save();
     c.translate(hx, hy);
-    c.rotate(0.1 + Math.sin(t * 0.5) * 0.07);
+    c.rotate(0.1 + Math.sin(t * 0.5) * 0.07 - (o.up || 0)); // up: he throws his head back, to clatter
+    if (o.beak)
+      put(c, 5, 2, 1, o.beak * 0.24, () =>
+        poly(
+          c,
+          [
+            [-1, -1],
+            [35, 15],
+            [34, 17],
+            [-1, 4]
+          ],
+          deep,
+          null,
+          w * 0.8
+        )
+      );
     poly(
       c,
       [

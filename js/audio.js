@@ -1012,8 +1012,10 @@
         )
       );
     },
+    // deg: everybody has a note of their own, and the tune in answers.js relies on it.
     ribbit(d, t, o) {
-      (VOICES[o.id] || VOICES.you)(d, t, degree(Math.floor(Math.random() * 5), 0), 1.1);
+      const own = o.deg !== undefined;
+      (VOICES[o.id] || VOICES.you)(d, t, degree(own ? o.deg : Math.floor(Math.random() * 5), own && A.state.night > 0.5), 1.1);
     },
     land(d, t) {
       [0, 4, 7, 12].forEach((s, i) =>
