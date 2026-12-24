@@ -84,7 +84,7 @@
   // join('under', (c, q, at) => ...)     between a toad and whatever it is sitting on
   // join('number', o => ...)             may change the number over your own catch: o is what pop() gets, and o.lick what it was for
   // Smaller things: q.dx is how far a toad has slid on its pad, q.dip how far it has sunk with it. S.stare: until when everybody looks at you.
-  // S.hushed: until when every fly hangs where it is. S.stir: 0 to 1, how shaken the water is. S.ink(q): what its tongue is made of today.
+  // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
   const layers = { sky: [], water: [], middle: [], flies: [], front: [], top: [] },
     hooks = { step: [], touch: [], hand: [], pose: [], under: [], number: [] };
@@ -1732,7 +1732,7 @@
         q.sqv = -6;
       }
     const q = S.toads.find(q => q.id === 'wood') || S.hero;
-    if (n) pop(q.x, q.y - q.size, '+' + TE.fmt(n), { size: S.U * 0.056, col: '#d8f4ff', life: 1.3 });
+    pop(q.x, q.y - q.size, '+' + TE.fmt(n), { size: S.U * 0.056, col: '#d8f4ff', life: 1.3 });
     TE.audio.sfx('thaw');
   }
   function birth() {
@@ -2077,6 +2077,9 @@
     }
     c.drawImage(bank.cv, 0, top, W, tall);
   }
+  // Somebody has shaken the water. k: how hard, 0 to 1. It is still again in about a second.
+  const shook = { t: -9, k: 0 };
+  S.stir = k => Object.assign(shook, { t: S.t, k });
   // Everybody again, upside down in the water: painted a few times a second at half size, and stamped in strips that slide.
   const glass = { cv: null, at: -9 };
   function mirror(c, W, H, U) {
@@ -2127,7 +2130,7 @@
       }
     }
     const N = 20,
-      A = S.calm ? 0.3 : 1 + 3 * (S.stir || 0);
+      A = S.calm ? 0.3 : 1 + 3 * shook.k * Math.exp((shook.t - S.t) * 2.4);
     c.globalAlpha = 0.44 + 0.1 * M.night;
     for (let i = 0; i < N; i++) {
       const a = D * Math.pow(i / N, 1.3),

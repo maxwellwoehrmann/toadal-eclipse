@@ -357,8 +357,8 @@
       t: 0,
       out: self ? 0 : OUT,
       self,
-      n: (p.n || 0) + (p.cold || 0),
-      cold: !!p.cold, // there is some ice to crack on the way, and what was in it is part of the sum
+      n: p.n || 0,
+      cold: p.cold || 0,
       all: flies.length,
       got: 0,
       shown: 0,
@@ -378,7 +378,7 @@
     V.spawnIn = C.out + FRONT + (self ? 0.1 : 0.55);
     if (self) return;
     $('#pond').classList.add('croaking');
-    V.due = C.n;
+    V.due = C.n + C.cold;
     V.hushed = V.t + OUT + FRONT;
     V.stare = V.t + OUT;
     for (const q of all()) q.thinkIn = 0;
@@ -391,7 +391,7 @@
   // Who takes which. The nearest mouth gets it, unless that one has enough to do already. Several close together go on one tongue.
   function share(flies) {
     const asleep = q => q.id === 'spadefoot' && !q.hero && !(V.mudK > 0.5),
-      able = q => here(q) && !V.NO_TONGUE[q.id] && !asleep(q) && !(q.hero && (V.whip || !TE.game.canLick())),
+      able = q => here(q) && !V.NO_TONGUE[q.id] && !asleep(q) && !(q.hero && (V.whip || V.tied || !TE.game.canLick())),
       mouths = all()
         .filter(able)
         .map(q => ({ q, m: V.mouthOf(q), at: C.hear.get(q) + (q.hero ? 0.5 : 0.03), list: [] }));
@@ -465,19 +465,16 @@
     q.puffTo = 1;
     q.puffT = C.self ? 0.2 : 0.34;
     q.sqv = C.self ? 4 : 8;
-    if (q.id === 'wood' && C.cold) {
-      V.crackIce(0);
-      C.cold = false;
-    }
     if (V.calm) return;
     V.hop(q, (C.self ? 0.4 : 0.6) + 0.35 * near);
     if (V.NO_PAD[q.id]) return;
     q.dipv = V.U * (C.self ? 0.1 : 0.2);
     V.ripple(q.x, q.y, q.size * 0.85);
   }
-  // Whatever is still owed is paid, and that is that.
+  // Whatever is still owed is paid, and that is that. If there was any ice about, this is when it gives way: it has been quiet for
+  // just long enough.
   function settle() {
-    if (C && C.cold) V.crackIce(0);
+    if (C && C.cold) V.crackIce(C.cold);
     V.due = 0;
     C = null;
     $('#pond').classList.remove('croaking');
@@ -508,7 +505,7 @@
     if (c.self ? was === 0 : over(OUT)) {
       q.sqv = c.self ? 6 : 15;
       q.busy = 0.3;
-      V.stir = c.self ? 0.35 : 1;
+      V.stir(c.self ? 0.35 : 1);
       A.sfx('brekekekex', { v: c.self ? 0.4 : 1 });
       wave({ to: c.span * 1.08, life: FRONT, a: c.self ? 0.42 : 0.6 });
       if (c.self) wave({ to: c.span * 0.8, life: FRONT, a: 0.3, t: -0.16 });
@@ -528,7 +525,7 @@
       if (over(OUT + SAID[i][0])) {
         wave({ to: c.span * (i === 4 ? 0.95 : 0.8), life: FRONT, a: 0.5 });
         if (!V.calm) V.shake = Math.max(V.shake, 0.4);
-        V.stir = 1;
+        V.stir(1);
       }
     for (const i of [5, 7])
       if (over(OUT + SAID[i][0]))
@@ -541,21 +538,25 @@
     if (c.full < 0 && (c.got >= c.all ? c.t > OUT + 0.75 : c.t > OUT + 1.4)) {
       c.full = c.kick = c.t;
       A.sfx('tallied');
-      V.stare = V.t + 1.2;
-      for (const o of all()) o.thinkIn = Math.random() * 0.12;
+      // and now they are all looking at you. They lose interest one at a time.
+      V.stare = V.t + 1.35;
+      for (const o of V.toads) {
+        o.thinkIn = Math.random() * 0.12;
+        o.awake = V.t + 0.8 + Math.random() * 0.7;
+      }
     }
     c.shown += ((c.full > 0 ? 1 : c.got / Math.max(1, c.all)) - c.shown) * towards(26, dt);
     if (c.full < 0) return;
     if (c.t > c.full + 0.25) c.shown = 1;
     const home = c.full + HOLD + CARRY;
     if (over(home)) {
-      V.due = 0;
+      V.due = c.cold;
       TE.ui.bump();
       for (let i = 0; i < 5; i++) V.after(i * 0.055, () => A.sfx('count', { n: 2 + i * 2 }));
     }
     if (over(home + 0.35)) {
       settle();
-      if (TE.game.state.life.croaks === 2 || Math.random() < 0.25) straggler();
+      if (!c.cold && (TE.game.state.life.croaks === 2 || Math.random() < 0.25)) straggler();
     }
   }
   // Somebody small at the back has only just got to the end of it.
@@ -724,10 +725,15 @@
     // It has left its light on. You can see it through your skin, and it has got into your tongue.
     fire: {
       on() {
-        const m = V.mouthOf(V.hero);
-        A.sfx('whoomp');
-        V.hero.sqv = 8;
-        for (let i = 0; i < (V.calm ? 4 : 12); i++) embers.push({ x: m.x + rnd(-0.02, 0.02) * V.U, y: m.y, vx: rnd(-0.12, 0.12), vy: -rnd(0.1, 0.42), t: 0, life: rnd(0.4, 0.8), c: i & 1 });
+        // once it is down
+        V.after(0.26, () => {
+          if (!live.fire) return;
+          const m = V.mouthOf(V.hero);
+          A.sfx('whoomp');
+          V.hero.sqv = 8;
+          for (let i = 0; i < (V.calm ? 4 : 12); i++)
+            embers.push({ x: m.x + rnd(-0.02, 0.02) * V.U, y: m.y, vx: rnd(-0.12, 0.12), vy: -rnd(0.1, 0.42), t: 0, life: rnd(0.4, 0.8), c: i & 1 });
+        });
       },
       step(dt, p) {
         const g = V.whip || V.tongues.find(g => g.q.hero && !g.over);
@@ -750,9 +756,17 @@
       on(p) {
         p.n = 0;
         p.next = 0;
+        p.caps = new Set();
       },
       step(dt, p) {
         V.lickBank += dt * (V.W < 500 ? 5 : 8); // twice as fast, so twice as many tongues
+        // the caps go on from left to right, and come off the same way
+        for (const q of V.toads) {
+          const on = p.t > q.u * 0.6 && p.left > (1 - q.u) * 0.4;
+          if (on === p.caps.has(q)) continue;
+          p.caps[on ? 'add' : 'delete'](q);
+          q.sqv += on ? 7 : -4;
+        }
         const ease = Math.min(1, p.t * 3) * Math.min(1, p.left * 2);
         if (!V.calm && !live.dance) for (const q of V.toads) if (here(q)) lean(q, Math.sin((p.t / STRIDE - q.x / V.W) * TAU) * 0.11 * ease, 22, dt);
         if ((p.next -= dt) > 0) return;
@@ -780,7 +794,7 @@
       step(dt, p) {
         const b = A.beat(),
           sway = Math.sin((b / 4) * Math.PI),
-          s = Math.sign(sway) * Math.pow(Math.abs(sway), 0.6) * (V.calm ? 0.035 : 0.13) * Math.min(1, p.t * 2) * Math.min(1, p.left);
+          s = Math.sign(sway) * Math.pow(Math.abs(sway), 0.6) * (V.calm ? 0.035 : 0.16) * Math.min(1, p.t * 2) * Math.min(1, p.left);
         for (const q of V.toads) if (here(q)) lean(q, s * (Math.floor(q.v * 6) & 1 ? -1 : 1), 16, dt);
         if (!V.whip && !V.tongues.some(g => g.q.hero)) V.hero.leanTo = s;
         // a foot goes down exactly when the chorus does
@@ -788,7 +802,7 @@
         if (next > p.beat) {
           p.beat = next;
           if (A.on && !A.muted && A.ctx.state === 'running') A.SFX.beat(A._bus().sfx, A.ctx.currentTime + Math.max(0.005, (next * 2 - b) * A.BEAT), { k: next & 1 });
-          if (!(next & 1) && !V.calm) for (const q of all()) if (!(q.busy > 0)) q.sqv += 2.6;
+          if (!(next & 1) && !V.calm) for (const q of all()) if (!(q.busy > 0)) q.sqv += 5;
         }
       }
     },
@@ -919,7 +933,7 @@
       }
     }
     p.rods = p.rods.filter(r => r.t < 0.13);
-    if (k < 1 || p.go < 1 || (p.next -= dt) > 0) return;
+    if (k < 1 || p.go < 1 || V.hushed > V.t || (p.next -= dt) > 0) return;
     p.next = 0.115;
     // It leaves a few for you. It was asked to help, and not to take over.
     const free = V.flies.filter(f => V.plain(f) && !f.still && f.grow > 0.7),
@@ -1319,7 +1333,7 @@
       A.sfx('burp', { k });
       smoke.push({ x: m.x, y: m.y, t: 0, k, great: b.great });
       wave({ to: b.great ? 1.5 : 0.35 + k * 0.6, life: b.great ? 0.8 : 0.5, a: 0.3 + 0.25 * k, w: 0.012 + 0.02 * k, col: '222,246,206' });
-      V.stir = Math.max(V.stir || 0, k);
+      V.stir(k);
       for (let i = 0; i < 2 + Math.round(k * 6); i++)
         V.puffs.push({ x: m.x + rnd(-0.02, 0.02) * V.U, y: m.y, vx: rnd(-0.07, 0.07) * V.U, vy: -rnd(0.09, 0.2) * V.U, r: V.U * rnd(0.012, 0.02) * (1 + k), t: -i * 0.05, life: rnd(0.8, 1.3) });
       if (b.pay) V.pop(m.x, crown(), '+' + TE.fmt(b.pay), { size: V.U * (0.044 + 0.03 * k), col: MINT, life: 1.4 });
@@ -1330,6 +1344,7 @@
         if (b.great && !V.calm) {
           o.blown = 0.34 * Math.sign(o.x - q.x || 1) * (0.35 + d);
           o.happy = 0.45;
+          o.awake = V.t + 1.3 + Math.random() * 0.6;
         }
       }
       if (b.great) {
@@ -1515,7 +1530,6 @@
     if (!wired) wire(TE.game);
     for (const r of rings) r.t += dt;
     for (let i = rings.length; i--; ) if (rings[i].t >= rings[i].life) rings.splice(i, 1);
-    if (V.stir > 0) V.stir = Math.max(0, V.stir - dt * (0.4 + V.stir * 1.2));
     stepPowers(dt);
     stepBurp(dt);
     stepSmoke(dt);
@@ -1554,7 +1568,7 @@
       p.hats = SOUWESTER;
       if (live.awake && live.awake.left < 2.4) p.blink = Math.max(p.blink, 0.45); // and there it is
     }
-    if (live.horse && !q.hero && !p.hats) p.hats = CAP;
+    if (live.horse && live.horse.caps.has(q) && !p.hats) p.hats = CAP;
     if (live.butter && !(q.v < 0.2 && q.id === 'common')) p.awake = true;
     if (!q.hero) return;
     if (live.fire && !cooling(live.fire)) p.tongue = HOT.mid;
@@ -1568,14 +1582,12 @@
       p.lean += Math.sin(V.t * 57) * 0.008 * (0.4 + w);
       p.squash = clamp(p.squash + 0.12 * w + Math.sin(V.t * 44) * 0.06 * (0.3 + w), -1, 1);
     }
-    if (B && B.great) {
-      if (B.t < WIND) {
-        p.awake = true;
-        p.blink = 0;
-        p.full = 7;
-        p.cheeks = 1;
-      } else if (B.t < WIND + B.len) p.blink = 1;
-    }
+    if (B && B.t < WIND) {
+      p.cheeks = Math.min(1, B.t / 0.1) * (B.great ? 1 : 0.5 + 0.5 * B.k);
+      p.awake = true;
+      p.blink = 0;
+      if (B.great) p.full = 7;
+    } else if (B && B.great && B.t < WIND + B.len) p.blink = 1;
   }
   const SOUWESTER = ['souwester'],
     CAP = ['jockey'];
