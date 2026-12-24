@@ -310,5 +310,5 @@
     hourIn = 0.4;
   });
 
-  TE.page = { lick, cut: () => L && cut(), hour };
+  TE.page = { lick, hour };
 })(typeof window !== 'undefined' ? window : globalThis);

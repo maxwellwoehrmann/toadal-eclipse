@@ -271,7 +271,7 @@
       { duration: 760 }
     );
     const t = el('b', 'twice', '×2');
-    n.querySelector('.n').after(t);
+    bar.parentNode.after(t); // at the end of it, where you are looking
     setTimeout(() => t.remove(), 1500);
   }
 

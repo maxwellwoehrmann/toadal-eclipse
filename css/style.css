@@ -805,9 +805,14 @@ h2 .all:active {
   transition: width 0.18s ease-out;
 }
 /* and that is twice as many, for good */
+.row > span:not(.pay) {
+  position: relative;
+}
 .twice {
   position: absolute;
-  margin: -1px 0 0 8px;
+  left: min(100%, 220px);
+  bottom: -9px;
+  margin-left: -30px;
   padding: 3px 9px;
   border-radius: 99px;
   background: #ffd35a;
@@ -825,12 +830,12 @@ h2 .all:active {
     opacity: 1;
   }
   24%,
-  80% {
+  84% {
     scale: 1;
     opacity: 1;
   }
   to {
-    translate: 0 -8px;
+    scale: 0.8;
     opacity: 0;
   }
 }
