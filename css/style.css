@@ -777,6 +777,29 @@ h2 .all:active {
   color: var(--ink);
   font-weight: 600;
 }
+/* a shape in the mist turns out to be somebody */
+.row.seen {
+  animation: come 0.4s ease-out;
+}
+.row.seen > canvas {
+  animation: seen 1.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes seen {
+  0%,
+  40% {
+    filter: brightness(0) opacity(0.45);
+    scale: 0.9;
+  }
+  62% {
+    filter: none;
+    scale: 1.16;
+  }
+}
 .row.shy {
   pointer-events: none;
 }
@@ -801,9 +824,14 @@ h2 .all:active {
   transition: width 0.18s ease-out;
 }
 /* and that is twice as many, for good */
+.row > span:not(.pay) {
+  position: relative;
+}
 .twice {
   position: absolute;
-  margin: -1px 0 0 8px;
+  left: min(100%, 220px);
+  bottom: -9px;
+  margin-left: -30px;
   padding: 3px 9px;
   border-radius: 99px;
   background: #ffd35a;
@@ -821,12 +849,12 @@ h2 .all:active {
     opacity: 1;
   }
   24%,
-  80% {
+  84% {
     scale: 1;
     opacity: 1;
   }
   to {
-    translate: 0 -8px;
+    scale: 0.8;
     opacity: 0;
   }
 }

@@ -16,16 +16,38 @@
       hiss(d, t, 0.03, 0.08, 1500, 700, 0.9);
       tone(d, t, 'triangle', [[0, hz(degree(7, 0) + 24)]], [[0.004, 0.09], [0.24, 0]]);
     },
+    // A tongue with a long way to go.
+    reach(d, t) {
+      hiss(d, t, 0.17, 0.9, 700, 3400, 1.1);
+      tone(d, t, 'sine', [[0, 210], [0.1, 820]], [[0.012, 0.13], [0.07, 0.1], [0.11, 0]]);
+    },
+    // Something coming off its card. They climb, one after another, all the way down the list.
+    bite(d, t, o) {
+      const f = hz(degree(3 + (o.i || 0), A.state.night > 0.5) + 24);
+      tone(d, t, 'sine', [[0, f * 1.35], [0.02, f], [0.09, f * 0.8]], [[0.003, 0.25], [0.04, 0.14], [0.1, 0]]);
+      tone(d, t, 'triangle', [[0, f * 2], [0.05, f * 1.7]], [[0.003, 0.05], [0.06, 0]]);
+      hiss(d, t, 0.03, 0.12, 2400, 1300, 1.3);
+    },
     // Rather more than a mouthful, going down in one.
     bolt(d, t) {
-      tone(d, t, 'sine', [[0, 260], [0.09, 92], [0.2, 58]], [[0.008, 0.42], [0.1, 0.34], [0.25, 0]]);
-      tone(d, t + 0.19, 'sine', [[0, 84], [0.07, 168]], [[0.008, 0.2], [0.1, 0]]);
+      tone(d, t, 'sine', [[0, 260], [0.09, 92], [0.2, 58]], [[0.008, 0.33], [0.1, 0.27], [0.25, 0]]);
+      tone(d, t + 0.19, 'sine', [[0, 84], [0.07, 168]], [[0.008, 0.17], [0.1, 0]]);
       hiss(d, t, 0.09, 0.07, 700, 300, 1.2);
     }
   });
-  // When there is something worth looking up at, you do it with both eyes open.
+
+  // When there is something worth looking up at, you do it with both eyes open, and for once you do not blink.
   V.join('pose', (q, pose) => {
-    if (q.hero && V.t < (q.awe || 0)) pose.awake = true;
+    const a = q.hero && q.awe;
+    if (!a || V.t > a.until) return;
+    const dx = a.x - q.x,
+      dy = a.y - q.y + q.size * 0.85,
+      far = Math.hypot(dx, dy) || 1,
+      k = Math.min(1, (V.t - a.from) / 0.14),
+      to = (v, w) => v + (w - v) * k;
+    pose.awake = true;
+    pose.blink = pose.gulp = 0;
+    pose.look = { x: to(q.look.x, dx / far), y: to(q.look.y, dy / far) };
   });
 
   /* ---------- the tongue that leaves the pond ---------- */
@@ -68,7 +90,7 @@
     V.lent = true;
     glass(L);
     go(L, place);
-    A.sfx('miss');
+    A.sfx('reach');
     return true;
   }
   function go(l, place) {
@@ -82,8 +104,8 @@
   function glass(l) {
     const d = Math.min(innerWidth < 640 ? 2 : 1.5, root.devicePixelRatio || 1),
       a = document.querySelector('#bank').getBoundingClientRect(),
-      side = a.left > 40,
-      b = l.host ? [0, 0, innerWidth, innerHeight] : [a.left - (side ? 5 : 0), a.top - (side ? 0 : 21), a.width + (side ? 5 : 0), a.height + (side ? 0 : 21)],
+      [dx, dy] = a.left > 40 ? [5, 0] : [0, 21],
+      b = l.host ? [0, 0, innerWidth, innerHeight] : [a.left - dx, a.top - dy, a.width + dx, a.height + dy],
       cv = (l.cv = TE.ui.el('canvas', 'over'));
     Object.assign(cv.style, { left: b[0] + 'px', top: b[1] + 'px', width: b[2] + 'px', height: b[3] + 'px' });
     cv.width = Math.ceil(b[2] * d);
@@ -288,5 +310,5 @@
     hourIn = 0.4;
   });
 
-  TE.page = { lick, cut: () => L && cut(), hour };
+  TE.page = { lick, hour };
 })(typeof window !== 'undefined' ? window : globalThis);

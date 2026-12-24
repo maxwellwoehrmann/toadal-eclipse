@@ -1935,7 +1935,7 @@
     else if (!S.whip) S.hero.leanTo = 0;
     for (const p of S.pops) {
       p.t += dt;
-      p.y = Math.max(p.top, p.y + p.vy * dt * (1 - (p.t / p.life) * 0.7));
+      p.y = Math.max(p.top || 0, p.y + p.vy * dt * (1 - (p.t / p.life) * 0.7));
     }
     S.pops = S.pops.filter(p => p.t < p.life);
     for (const b of S.bits) {

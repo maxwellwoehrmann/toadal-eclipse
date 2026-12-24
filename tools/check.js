@@ -318,6 +318,12 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
   for (const m of all.matchAll(/(?:audio|A)\.sfx\('([a-z]+)'/g)) ok(A.SFX[m[1]] || all.includes(m[1] + '(d, t') || all.includes(m[1] + ': (d, t') || all.includes('SFX.' + m[1] + ' ='), 'there is a sound called ' + m[1]);
 }
 // 6. Things that were once wrong, and are not to be wrong again.
+// No file has two functions of the same name side by side. The second would win, and nobody would say a word.
+for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
+  const names = [...fs.readFileSync(J(f), 'utf8').matchAll(/^ {2}(?:async )?function (\w+)\(/gm)].map(m => m[1]),
+    twice = names.filter((q, i) => names.indexOf(q) !== i);
+  ok(!twice.length, `${f} has two of these: ${twice.join(', ')}`);
+}
 {
   const g = fresh(),
     S = g.state;
@@ -723,7 +729,8 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
     page = fs.readFileSync(J('page.js'), 'utf8'),
     rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)),
     mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
-    lum = c => c.map(v => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0),
+    lin = v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)),
+    lum = c => c.reduce((a, v, i) => a + lin(v / 255) * [0.2126, 0.7152, 0.0722][i], 0),
     ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
   // [light, dark] for each colour, as the stylesheet mixes them; all: the amounts page.js would set
   const colour = (name, dark, tint, all) => {
