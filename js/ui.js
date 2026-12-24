@@ -1568,6 +1568,7 @@
   TE.ui = {
     roll,
     climb: drawClimb,
+    strip: h => prop($('#climb .lickup'), '--h', h.toFixed(1) + '%'), // your tongue is holding the other end of it
     bump,
     tadpole,
     init,

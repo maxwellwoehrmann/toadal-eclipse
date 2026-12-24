@@ -74,7 +74,7 @@
     M.up = null;
     if (!L.g.over) L.g.hold = Math.min(L.g.hold, Math.max(0, L.g.t - L.g.out));
     if (pinch()) {
-      pinch().style.setProperty('--h', C.tall.toFixed(1) + '%');
+      TE.ui.strip(C.tall);
       C.offsetWidth; // so that it does not go the last bit twice
     }
     C.classList.remove('led');
@@ -101,7 +101,7 @@
         L.v += ((to - L.h) * (V.calm ? 420 : 640) - L.v * (V.calm ? 41 : 27)) * h;
         L.h += L.v * h;
       }
-      pinch().style.setProperty('--h', L.h.toFixed(2) + '%');
+      TE.ui.strip(L.h);
       if (L.idle > 0.19 && L.t - L.on > 0.27) return letUp();
     }
     const pull = Math.min(1, Math.abs(L.v) / 90),
