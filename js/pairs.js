@@ -1295,5 +1295,6 @@
   });
   // show(id) is for looking at one without having to catch it.
   const show = (id, r) => met({ id, pair: X.PAIR[id], first: false, n: 1234567, longer: 0, lift: false, ...r });
+  V.stage.pairs = () => !!P.now;
   TE.pairs = Object.assign(P, { ask, play, show, PLAYS, STILL, NOISES, FOLEY });
 })(typeof window !== 'undefined' ? window : globalThis);

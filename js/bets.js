@@ -154,8 +154,7 @@
 
   /* ---------- one at a time ---------- */
   const M = { now: null, busy: 0, next: rnd(...GAP), toss: [] };
-  const elsewhere = () =>
-    V.egg || V.only || V.leaving || V.belch || V.big > 0 || (TE.finale && TE.finale.on) || (TE.guests && TE.guests.now) || (TE.moments && TE.moments.now) || (TE.pairs && TE.pairs.now) || document.querySelector('dialog');
+  const elsewhere = () => V.taken('bets');
   const calm = () => S().specials.length === 0 && !Object.keys(S().buffs).length;
   function offer(id) {
     const who = V.toads.filter(q => !q.dropY && !q.up && !q.on && !q.home && !q.away && V.hasPad(q));
@@ -208,7 +207,7 @@
       if (!offer()) M.busy -= 6; // nobody could think of anything
       return;
     }
-    if (elsewhere() && !(n.b.id === 'croak' && V.big > 0) && !(n.b.id === 'again' && V.belch)) return over('off');
+    if (elsewhere() && !(n.b.id === 'croak' && V.stage.powers())) return over('off'); // a croak that was not enough may be followed by one that is
     n.t += dt;
     if (n.t > 1.4) n.left -= dt; // he has to finish speaking first
     const w = n.b.watch && n.b.watch(n, dt);
@@ -309,6 +308,7 @@
     step(dt);
   });
   V.join('flies', draw);
+  V.stage.bets = () => !!(M.now || M.toss.length);
   Object.assign(M, { BETS, offer });
   TE.bets = M;
 })(typeof window !== 'undefined' ? window : globalThis);

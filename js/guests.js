@@ -309,13 +309,14 @@
       S = g.state;
       D = g.derived;
       V = TE.scene;
+      V.stage.guests = () => !!F.now;
     }
     if (!listening) listen();
     const n = F.now,
       A = TE.audio.state;
     if (!n) {
       if (A.hush && !(TE.finale && TE.finale.on)) A.hush = Math.max(0, A.hush - dt * 0.6);
-      if (S.quiet > 40 && !busy() && (S.guestIn -= dt) <= 0) call();
+      if (S.quiet > 40 && !busy() && (S.guestIn -= dt) <= 0 && !V.taken('guests')) call();
       return;
     }
     if (busy()) return end('early');

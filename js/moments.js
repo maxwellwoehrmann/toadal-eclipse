@@ -403,9 +403,8 @@
   function stepGlass(dt) {
     const L = M.now;
     if (!L) {
-      // a caller at the water, a burp or a letter goes first
-      if (M.next.length && !quiet() && !M.face && !M.up && !V.belch && !(TE.guests && TE.guests.now) && !document.querySelector('dialog'))
-        begin(M.next.shift());
+      // a croak, a burp, a caller at the water, a letter or two flies who have just met go first
+      if (M.next.length && !quiet() && !M.face && !M.up && !V.stage.pond() && !(TE.guests && TE.guests.now) && !(TE.pairs && TE.pairs.now)) begin(M.next.shift());
       return;
     }
     if (quiet() || V.leaving) return end();
@@ -985,6 +984,7 @@
   }
   V.join('step', step);
   V.join('top', front);
+  V.stage.glass = () => !!(M.now || M.face);
   Object.assign(M, { stretch, reach, stream, tip });
   TE.moments = M;
 })(typeof window !== 'undefined' ? window : globalThis);

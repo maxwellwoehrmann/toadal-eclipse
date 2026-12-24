@@ -500,7 +500,11 @@
       .on('parcel', openParcel)
       .on('moonTap', moonTap)
       .on('streakEnd', p => p.n >= X.BURP_AT && V.burp(p.n, p.pay))
-      .on('full', p => V.burp(p.n, 0, true))
+      .on('full', p => {
+        // It keeps for a moment, if your tongue is somewhere else.
+        const go = left => (left > 0 && (V.big > 0 || V.stage.glass() || V.stage.pairs()) ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true));
+        go(5);
+      })
       .on('burp', b => {
         if (!b.great) return once('burp') && voice(`You have burped. It was worth ${fmt(b.pay)} ${b.pay === 1 ? 'fly' : 'flies'}.`, { p: 2 });
         const n = S.life.burps,
