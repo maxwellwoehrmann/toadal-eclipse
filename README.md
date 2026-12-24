@@ -12,7 +12,9 @@ well as on the web. Your pond is saved in the browser. On claude.ai it is also s
 | `js/data.js` | Everything you can buy, catch, lick, wear or be, with its price and effect. Change the game here. |
 | `js/text.js` | The narrator, the toads' names and small talk, the fly's letters, the warts (achievements). |
 | `js/core.js` | The rules. No drawing, so it also runs without a screen. |
-| `js/scene.js` | The pond: flies, tongues, toads, weather. |
+| `js/scene.js` | The pond: flies, tongues, the long lick, and what is drawn in which order. The top of the file says how to join in from another file. |
+| `js/light.js` | One light for the whole pond, so that everybody sits in the same evening. |
+| `js/moments.js` | What it looks like when your tongue gets longer, when it reaches something, and when somebody new drops in. |
 | `js/ui.js` | The shop, the Gene Pool, hats, the field guide. |
 | `js/finale.js` | The ending. Do not read this one before you have seen it. |
 | `js/main.js` | The story, saving, settings, the clock. |
