@@ -2008,7 +2008,7 @@
     !V.carry &&
     !V.lookAt &&
     !S().buffs.dance &&
-    !(TE.moments && (TE.moments.now || TE.moments.bye || TE.moments.wipe)) &&
+    !(TE.moments && TE.moments.now) &&
     !(TE.guests && TE.guests.now);
   const nearest = (q, list) => list.reduce((a, o) => (Math.hypot(o.x - q.x, o.y - q.y) < (a ? Math.hypot(a.x - q.x, a.y - q.y) : V.U * 0.42) ? o : a), null);
   const mood = (q, kind, o) => {
