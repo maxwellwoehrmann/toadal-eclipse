@@ -81,7 +81,7 @@
   // join('touch', (x, y, r, how) => ...) sees every tap ('tap') and every place the long tongue goes ('hold') before the flies do;
   //                                      say true if it was yours, and nobody else gets it
   // join('hand', (what, x, y, e) => ...) sees the pointer itself: 'down', 'move' (pressed or not: S.ptr.down) and 'up'; say true to keep it
-  // join('pose', (q, pose) => ...)       may change how a toad is drawn this frame (see drawToad); pose.x, pose.y move it a little
+  // join('pose', (q, pose) => ...)       may change how a toad is drawn this frame (see drawToad)
   // join('miss', (x, y) => ...)          a tap that touched no fly and nobody; say true if it was yours
   // join('land', (x, y, size) => ...)    something has come down in the water; say true if you have shown the drops
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
@@ -2276,7 +2276,7 @@
         t: S.t
       };
     for (const fn of hooks.pose) fn(q, pose);
-    drawToad(c, id, at.x + (pose.x || 0), at.y + q.dropY - q.hop + sink + (pose.y || 0), at.size || q.size, pose, S.dpr, TE.light.zone(at.v === undefined ? q : at), sideOf(at));
+    drawToad(c, id, at.x, at.y + q.dropY - q.hop + sink, at.size || q.size, pose, S.dpr, TE.light.zone(at.v === undefined ? q : at), sideOf(at));
     c.globalAlpha = 1;
   }
   function mud(c, q, up, sleepy) {

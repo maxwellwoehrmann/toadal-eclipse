@@ -1883,7 +1883,6 @@
       blue
     );
   }
-  // Curtains of light: each is one long wave, brightest along its lower edge.
   // The hole in the ice, in shares of the width and of the depth of the lake.
   const GAP = [
     [0.31, 0.27],
@@ -1898,6 +1897,7 @@
     [0.42, 0.435],
     [0.345, 0.39]
   ];
+  // Curtains of light: each is one long wave, brightest along its lower edge.
   function aurora(c, w, hz, u, a) {
     if (a > 0.02)
       for (const [y, ht, col, p, q] of [
