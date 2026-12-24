@@ -185,7 +185,7 @@
     w.out = w.len > U * 0.16 ? w.out + dt : 0;
     Object.assign(w.seen, { x: w.x, y: w.y, t: w.out > 0.5 ? V.t + 0.3 : 0 });
     if (w.out > 0.5) for (const o of V.toads) if (!o.aimAt || o.aimAt.t < V.t) o.aimAt = w.seen;
-    if (w.out > 1.1 && !w.told) {
+    if (w.out > 1.1 && !w.told && TE.game.state.life.caught > 5) {
       w.told = true;
       if (first('tongue')) tell('You have hold of your own tongue. It is still attached.');
     }
@@ -200,10 +200,8 @@
     // The end of it is the end of any tongue: it knows about the odd ones, and the one with the bent wing.
     const n = w.on.length;
     if (n < room) V.stickTo(w, dt, U * 0.026);
-    if (w.home >= 0) {
-      w.by = null;
-      return;
-    }
+    if (w.home >= 0) w.by = null;
+    if (w.home >= 0 || V.whip !== w) return;
     if (w.on.length > n) {
       w.on.forEach((b, i) => (b.u = b.u || Math.max(0.6, 0.97 - 0.05 * i))); // they make room
       w.next = GAP;
@@ -364,9 +362,11 @@
   const FALL = 3, // how fast they come down, in pond units
     THROW = 0.9, // faster than this and it is not putting down
     FAST = 2.6, // nobody goes faster than this, however cross you are
-    SUNK = 0.6, // eyes and a forehead
     MANY = 4; // this many out at once; the rest hop home
-  const WET = { under: 1, up: 1, look: 1, swim: 1 };
+  const WET = { under: 1, up: 1, look: 1, swim: 1 },
+    DEEP = 1.3; // out of sight
+  // How far somebody sinks, so that there is only a forehead and two eyes. His mouth is under, which is why he has not said much.
+  const sunkTo = q => clamp((-LOOKS[q.id].eye.y - LOOKS[q.id].eye.r - 4) / 100, 0.42, 0.65);
   const AGAIN = ['again', 'higher', 'I meant that', 'warm, actually', 'I can swim, you know'],
     HIGH = ['there is a lot of up', 'I could see my pad from there', 'it is cold up there', 'again'],
     MINE = ['excuse me', 'that is my pad', 'was it comfortable'],
@@ -403,6 +403,7 @@
     if (!u.held) {
       Object.assign(u, { held: true, t: 0, hang: 0, hangv: 0, was: 0, v: undefined });
       q.settle = null;
+      q.gap = q.sway = 0;
       q.wet = hand.base && hand.base.q === q && hand.base.wet ? 2 : 0;
       q.paint = (c, draw) => {
         c.save();
@@ -482,8 +483,10 @@
     a.L.forEach((o, i) => {
       const t = Math.max(0, a.t - 0.13 - i * 0.07),
         h = Math.max(0, a.h - V.U * 3.4 * t * t);
-      if (i) o.gap = h - was;
-      else a.y = a.y0 - h;
+      if (i) {
+        o.gap = h - was;
+        o.gapAt = V.t;
+      } else a.y = a.y0 - h;
       was = h;
       if (h === 0 && a.down === i) {
         a.down++;
@@ -533,10 +536,7 @@
       launch(r, cx, cy, vx * 0.92 + (i ? rnd(-0.2, 0.2) : 0), vy * 0.92 - i * 0.16, s, a, fast);
     });
     TE.game.state.quiet = 0;
-    if (fast) {
-      A.sfx('fling', { k: clamp(Math.hypot(vx, vy) / FAST, 0, 1), pan: panOf(x) });
-      A.sfx('voice', { id: q.id, i: 4, up: 1, pan: panOf(x) });
-    }
+    if (fast) A.sfx('fling', { id: q.id, k: clamp(Math.hypot(vx, vy) / FAST, 0, 1), pan: panOf(x) });
     return true;
   });
   const MID = 0.45;
@@ -545,7 +545,8 @@
       k = v > FAST ? FAST / v : 1;
     q.up = q.on = q.home = q.settle = null;
     q.hop = q.hopv = q.sway = q.gap = 0;
-    q.sq = q.sqv = 0;
+    q.sq = -0.4;
+    q.sqv = 0;
     V.says = V.says.filter(s => s.q !== q || s.t < 0.5);
     q.away = { kind: 'air', cx, cy, x: cx, y: cy + size * MID, vx: vx * k, vy: vy * k, turn, spin: V.calm ? 0 : clamp(vx * k * 5 + rnd(-1, 1), -9, 9), size, from: size, t: 0, v: 9, ate: 0, hit: [], thrown, seen: {} };
     q.paint = (c, draw) => {
@@ -561,14 +562,19 @@
   // Where it is going to come down: near where it was let go, and where you can see it.
   function aim(q) {
     const a = q.away,
-      want = clamp(depth(a.cy) + 0.25, 0.35, 0.92);
+      want = icy() ? 1 : clamp(depth(a.cy) + 0.25, 0.35, 0.92); // on the ice he needs room to slide
     let best = 1e9;
     for (let v = 0.35; v < 0.98; v += 0.1) {
       const y = V.waterY(v),
         [x0, t] = lands(a, y, q.size * 0.4),
         x = inSight(x0, v),
         high = a.vy < 0 ? (a.vy * a.vy * V.U) / FALL / 2 : 0,
-        cost = Math.abs(v - want) + hidden(q, x, y, v, sizeAt(q, v)) + Math.abs(x - x0) / V.U + (a.cy - high > y - a.size * 0.5 ? 9 : 0);
+        cost =
+          Math.abs(v - want) +
+          hidden(q, x, y, v, sizeAt(q, v)) +
+          Math.abs(x - x0) / V.U +
+          (V.W < 640 && v > 0.6 ? 0.5 : 0) + // on a phone the bottom of the pond is full of words and buttons
+          (a.cy - high > y - a.size * 0.5 ? 9 : 0);
       if (cost < best) {
         best = cost;
         a.to = v;
@@ -580,7 +586,7 @@
   // There are reeds at the sides, and on a phone there are buttons in the corners. Nobody comes up behind those.
   function inSight(x, v) {
     const phone = V.W < 640 && v > 0.5;
-    return clamp(x, V.U * (phone ? 0.27 : 0.16), V.W - V.U * (phone ? 0.34 : 0.17));
+    return clamp(x, V.U * (phone ? 0.28 : 0.21), V.W - V.U * (phone ? 0.34 : 0.21));
   }
   // Where he would come down at this height, how long that takes, and how often he hits the sides on the way.
   function lands(a, y, r) {
@@ -628,6 +634,7 @@
       h = dt / n,
       floor = V.waterY(a.to);
     if (a.web) return caught(q, a, dt);
+    const heads = a.vy + FALL * dt > 0 ? V.seats(q).filter(o => !V.riders(o)) : [];
     for (let i = 0; i < n; i++) {
       const was = a.cy,
         r = a.size * 0.4;
@@ -636,9 +643,9 @@
       a.cx += a.vx * U * h;
       a.cy += a.vy * U * h;
       a.turn += a.spin * h;
-      a.size = lerp(a.from, sizeAt(q, a.to), soft(ramp(a.t, a.T)));
+      a.size += (lerp(a.from, sizeAt(q, a.to), soft(ramp(a.t, a.T))) - a.size) * Math.min(1, h * 12);
       if (a.cy < -a.size) a.high = true;
-      if (a.vx < 0 && web(a)) return;
+      if ((a.vx < 0 || a.t < 0.05) && web(q, a)) return;
       if ((a.cx < r && a.vx < 0) || (a.cx > V.W - r && a.vx > 0)) {
         a.cx = clamp(a.cx, r, V.W - r);
         a.vx *= -0.55;
@@ -648,7 +655,7 @@
         const far = (a.lx - a.cx) / U / Math.max(0.2, a.T - a.t); // far enough back to be seen
         if (Math.abs(far) > Math.abs(a.vx)) a.vx = clamp(far, -1.2, 1.2);
       }
-      if (a.vy > 0 && (onHead(q, a, was) || (a.cy + a.size * 0.3 > floor && down(q, a, floor)))) return;
+      if (a.vy > 0 && (onHead(q, a, was, heads) || (a.cy + a.size * 0.3 > floor && down(q, a, floor)))) return;
     }
     a.x = a.cx;
     a.y = a.cy + a.size * MID;
@@ -669,7 +676,7 @@
   function eating(q, a) {
     if (a.ate > 4 || !LOOKS[q.id].mouth) return;
     const m = LOOKS[q.id].mouth,
-      up = ((m.y / 100 + MID) * a.size),
+      up = (m.y / 100 + MID) * a.size,
       x = a.cx - Math.sin(a.turn) * up,
       y = a.cy + Math.cos(a.turn) * up;
     for (const f of V.flies) {
@@ -691,10 +698,9 @@
   };
   // Coming down on somebody. In the middle of the head, he stays; on the side of it, he does not. Those who are nearer or
   // further away than where he is going are only in the way if it is a very good shot.
-  function onHead(q, a, was) {
+  function onHead(q, a, was, heads) {
     const feet = a.size * 0.4;
-    for (const o of V.seats(q)) {
-      if (V.riders(o)) continue;
+    for (const o of heads) {
       const t = headOf(o);
       if (was + feet > t.y || a.cy + feet < t.y) continue;
       const d = a.cx - t.x,
@@ -730,15 +736,14 @@
   }
 
   /* ---------- in the web ---------- */
-  function web(a) {
-    const s = V.susanAt;
-    if (!s || !TE.game.state.flags.susan || (a.freed && a.t - a.freed < 0.5)) return false;
+  function web(q, a) {
+    if (!V.susanAt || !TE.game.state.flags.susan || (a.freed && a.t - a.freed < 0.5)) return false;
     const x = a.cx - a.size * 0.25,
       y = a.cy - V.hz * V.H * 0.7;
     if (Math.hypot(x, y) > V.U * 0.15) return false;
     a.web = { t: 0, x: a.cx, y: a.cy, v: Math.max(0.7, Math.hypot(a.vx, a.vy)) };
     A.sfx('boing', { pan: -0.7 });
-    TE.game.emit('inWeb');
+    TE.game.emit('inWeb', q);
     return true;
   }
   let shiver = null;
@@ -771,11 +776,11 @@
     Object.assign(a, { t: 0, x: a.cx, y, v: a.to, size: sizeAt(q, a.to), hard });
     if (icy()) return slides(q, a);
     a.kind = 'under';
-    a.sunk = 1.25;
+    a.sunk = DEEP;
     a.tall = 0.52;
     q.paint = swimmer(q);
     V.splash(a.x, y, a.size * (0.9 + hard * (0.9 + a.ate * 0.08)));
-    drip(a.x, y, Math.round(5 + hard * 9), 1.3 + hard);
+    drip(a.x, y, Math.round(3 + hard * 5), 1.3 + hard);
     A.sfx('plop', { size: LOOKS[q.id].scale * (1 + hard * 0.5), pan: panOf(a.x) });
     A.sfx('sploosh', { k: hard * clamp(0.6 + LOOKS[q.id].scale * 0.4, 0.7, 1.2), pan: panOf(a.x) });
     // whoever is sitting next to it gets some
@@ -811,10 +816,12 @@
     purse -= s;
     V.pop(x, y, '+' + TE.fmt(TE.game.bonus(s)), { size: V.U * 0.042, col: '#fff6d6', life: 1 });
   }
+  // Poke him and he goes under, and comes up again when he thinks you have gone.
+  const ducking = (q, a) => lerp(sunkTo(q), DEEP, a.duck > 0 ? Math.sin(ramp(a.duck, 0.5) * Math.PI) : 0);
   function wet(q, a, dt) {
     const U = V.U;
     a.t += dt;
-    if (a.duck > 0) a.duck -= dt; // somebody has poked him
+    if (a.duck > 0) a.duck -= dt;
     if (a.kind === 'under') {
       if (a.t < 0.26) return;
       if (a.t < 1.3 && covered(q, a.x, a.y)) {
@@ -829,7 +836,7 @@
       V.ripple(a.x, a.y, a.size * 0.4);
     } else if (a.kind === 'up') {
       const k = ramp(a.t, 0.3);
-      a.sunk = lerp(1.25, SUNK, V.calm ? soft(k) : 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2));
+      a.sunk = lerp(DEEP, sunkTo(q), V.calm ? soft(k) : 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2));
       if (k < 1) return;
       a.kind = 'look';
       a.t = 0;
@@ -843,7 +850,7 @@
       }
     } else if (a.kind === 'look') {
       a.blink = Math.max(Math.sin(ramp(a.t - 0.42, 0.18) * Math.PI), 0);
-      a.sunk = a.duck > 0 ? SUNK + (1.3 - SUNK) * Math.sin(ramp(a.duck, 0.5) * Math.PI) : SUNK;
+      a.sunk = ducking(q, a);
       if (a.t > a.wait) {
         a.kind = 'swim';
         a.t = 0;
@@ -867,8 +874,8 @@
       const o = covered(q, a.x, a.y);
       if (o && o !== a.over && !V.calm && !o.away && !o.up) o.sqv += 5;
       a.over = o;
-      a.sunk += ((o ? 1.3 : SUNK) - a.sunk) * (1 - Math.exp(-dt * 13));
-      if (a.duck > 0) a.sunk = Math.max(a.sunk, SUNK + (1.3 - SUNK) * Math.sin(ramp(a.duck, 0.5) * Math.PI));
+      a.sunk += ((o ? DEEP : sunkTo(q)) - a.sunk) * (1 - Math.exp(-dt * 13));
+      a.sunk = Math.max(a.sunk, ducking(q, a));
       a.tick = (a.tick || 0) - dt;
       if (a.tick < 0) {
         a.tick = 0.055;
@@ -887,7 +894,7 @@
         V.say(q, pick(MINE), q.name, 1.3);
       }
       if (V.t - a.asked > 0.9) r.away.off = true;
-      a.sunk += (SUNK - a.sunk) * (1 - Math.exp(-dt * 13));
+      a.sunk += (sunkTo(q) - a.sunk) * (1 - Math.exp(-dt * 13));
       return;
     }
     const { x, y, size, sunk } = a;
@@ -1031,8 +1038,9 @@
         q.sway = q.sway || 0;
       }
       q.sx = x;
+      if (q.gap && q.gapAt !== V.t) q.gap = Math.max(0, q.gap - U * 1.5 * dt);
       const idle = V.calm ? 0 : U * 0.0045 * n * Math.sin(V.t * 1.7 - n * 0.6 + q.on.v * 9),
-        most = Math.min(q.size, q.on.size) * 0.34;
+        most = Math.min(V.place(q).size, V.place(q.on).size || q.on.size) * 0.34;
       q.swayv += ((idle - q.sway) * 120 - q.swayv * (V.calm ? 18 : 5.5) - a * U * 0.2) * dt;
       q.sway += q.swayv * dt;
       if (Math.abs(q.sway) > most) {
@@ -1063,7 +1071,7 @@
     if (!q.on && !s) return draw();
     const k = s ? eOut(ramp(s.t, 0.2)) : 1,
       z = s ? lerp(s.z / (p.size || q.size), 1, k) : 1,
-      a = (s ? s.turn * (1 - k) : 0) + (q.on ? clamp((q.sway || 0) / q.size, -0.4, 0.4) * 0.7 : 0);
+      a = (s ? s.turn * (1 - k) : 0) + (q.on ? clamp((q.sway || 0) / (p.size || q.size), -0.4, 0.4) * 0.7 : 0);
     c.save();
     spin(c, p.x, p.y - (p.size || q.size) * MID * (1 - k), a);
     c.translate(p.x, p.y);
@@ -1107,7 +1115,8 @@
       HH = V.H;
     }
     const guest = TE.guests && TE.guests.now;
-    if (away && (guest || nobody() || document.hidden)) allHome(guest && !nobody());
+    if (away && (guest || nobody())) allHome(guest && !nobody());
+    if (V.carry && nobody()) V.letGo();
     purse = Math.min(1, purse + dt * 0.07);
     if (T) {
       TE.game.state.quiet = 0;
@@ -1265,7 +1274,7 @@
   Object.assign(A.SFX, {
     // out it comes
     schlup(d, t) {
-      hiss(d, t, 0.09, 0.13, 500, 1700, 2.2);
+      hiss(d, t, 0.09, 0.2, 500, 1700, 2.2);
       tone(
         d,
         t,
@@ -1275,7 +1284,7 @@
           [0.08, 420]
         ],
         [
-          [0.02, 0.14],
+          [0.02, 0.2],
           [0.09, 0]
         ]
       );
@@ -1293,11 +1302,11 @@
           [0.07, f * 1.12]
         ],
         [
-          [0.012, 0.075],
-          [0.045, 0.05],
+          [0.012, 0.3],
+          [0.045, 0.2],
           [0.075, 0]
         ],
-        { type: 'bandpass', q: 5, f: f * 6 }
+        { type: 'bandpass', q: 4, f: f * 5 }
       );
     },
     // and home again
@@ -1307,15 +1316,15 @@
       for (let i = 1; i < 9; i++) path.push([i * 0.032, f * (1.12 - i * 0.055) * (i % 2 ? 0.86 : 1.16)]);
       hiss(d, t, 0.05, 0.16, 900, 3400, 1.3);
       tone(d, t, 'triangle', path, [
-        [0.003, 0.24],
-        [0.08, 0.16],
+        [0.003, 0.3],
+        [0.08, 0.2],
         [0.28, 0]
       ]);
     },
     splat(d, t, o) {
       const k = 0.55 + 0.45 * (o.k || 0);
-      hiss(d, t, 0.03, 0.42 * k, 3400, 1300, 0.7);
-      hiss(d, t + 0.01, 0.11, 0.22 * k, 1200, 380, 1.1);
+      hiss(d, t, 0.035, 0.6 * k, 3400, 1300, 0.7);
+      hiss(d, t + 0.01, 0.13, 0.42 * k, 1200, 380, 1.1);
       tone(
         d,
         t,
@@ -1325,14 +1334,19 @@
           [0.07, 84]
         ],
         [
-          [0.003, 0.36 * k],
-          [0.1, 0]
+          [0.003, 0.6 * k],
+          [0.05, 0.34 * k],
+          [0.13, 0]
         ]
       );
     },
-    // somebody leaves your hand
+    // somebody leaves your hand, and has something to say about it
     fling(d, t, o) {
-      hiss(d, t, 0.22, 0.2 * (0.4 + 0.6 * o.k), 420, 1900, 1.1);
+      const night = A.state.night > 0.5,
+        voice = A.VOICES[o.id] || A.VOICES.you;
+      hiss(d, t, 0.26, 0.7 * (0.4 + 0.6 * (o.k || 0.5)), 420, 1900, 1.1);
+      voice(d, t, degree(5, night), 0.7);
+      voice(d, t + 0.09, degree(8, night), 0.9);
     },
     bonk(d, t, o) {
       const f = o.low ? 150 : 300;
@@ -1345,8 +1359,8 @@
           [0.07, f * 0.6]
         ],
         [
-          [0.002, 0.24],
-          [0.09, 0]
+          [0.002, 0.36],
+          [0.1, 0]
         ]
       );
     },
@@ -1362,8 +1376,8 @@
           [0.03, f]
         ],
         [
-          [0.002, 0.22],
-          [0.11, 0]
+          [0.002, 0.32],
+          [0.12, 0]
         ]
       );
     },
@@ -1396,8 +1410,11 @@
       );
     },
     shake(d, t) {
-      for (let i = 0; i < 5; i++) hiss(d, t + i * 0.07, 0.045, 0.1 * (1 - i * 0.15), 1700, 3000, 1.4);
+      for (let i = 0; i < 5; i++) hiss(d, t + i * 0.07, 0.05, 0.42 * (1 - i * 0.15), 1500, 2800, 1.2);
     }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) allHome();
   });
   TE.hands = {
     allHome,
