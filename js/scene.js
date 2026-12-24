@@ -109,6 +109,7 @@
     rings: [],
     waves: [],
     says: [],
+    smacks: [],
     gliders: [],
     babies: [],
     ptr: { x: 0, y: 0, in: false, down: false, mouse: false },
@@ -464,6 +465,7 @@
   }
 
   /* ---------- tongues ---------- */
+  // Out, stuck, home again with the fly on the end of it, and down. Whatever a tongue has caught rides back on it.
   function shoot(q, target, o = {}) {
     const m = mouthOf(q),
       d = Math.hypot(target.x - m.x, target.y - m.y);
@@ -478,11 +480,14 @@
       x: m.x,
       y: m.y,
       out: clamp(0.045 + (d / S.U) * 0.05, 0.05, 0.11),
+      hold: o.hold || 0.02,
       back: clamp(0.09 + (d / S.U) * 0.1, 0.1, 0.24),
+      load: [],
       w: S.U * 0.0125 * (o.w || 1) * clamp(q.size / (S.U * 0.23), 0.42, 1.2),
       bend: rnd(-0.16, 0.16),
       hit: false,
       onHit: o.onHit,
+      onHome: o.onHome,
       chain: o.chain || null
     });
     q.busy = 0.3;
@@ -504,14 +509,31 @@
         if (g.onHit) g.onHit(g);
       }
     }
-    g.k = g.t < g.out ? eOut(g.t / g.out) : 1 - eIn(clamp((g.t - g.out - 0.02) / g.back, 0, 1));
+    const home = g.out + g.hold;
+    g.k = g.t < g.out ? eOut(g.t / g.out) : 1 - eIn(clamp((g.t - home) / g.back, 0, 1));
     g.x = lerp(m.x, g.tx, g.k);
     g.y = lerp(m.y, g.ty, g.k);
-    if (g.t > g.out + g.back + 0.02) {
+    if (g.t > home + g.back) {
       g.over = true;
-      g.q.sqv += 5;
-      if (g.q.hero && !g.target.air) g.q.gulp = 1;
+      swallow(g);
     }
+  }
+  // A caught fly stops being a fly and becomes something on a tongue.
+  function stick(g, f) {
+    f.dead = true;
+    g.load.push({ id: f.look || f.type, x: f.x, y: f.y, size: f.size * f.grow * (f.special ? 1.12 : 1), rot: f.rot || 0, t: f.t, big: f.special });
+  }
+  // Toads shut their eyes to swallow, because it is the eyes that push it down.
+  function swallow(g) {
+    const q = g.q;
+    q.sqv += g.load.length ? 7 : 4;
+    if (!g.load.length) return;
+    if (!(q.gulp > 0.45)) q.gulp = 1;
+    if (!S.tongues.some(o => o !== g && o.q === q && !o.over)) {
+      q.busy = 0;
+      q.open = Math.min(q.open, 0.35);
+    }
+    if (g.onHome) g.onHome(g);
   }
   function tonguePath(c, w, path, ex, ey) {
     c.lineCap = c.lineJoin = 'round';
@@ -560,9 +582,67 @@
       end[0],
       end[1]
     );
+    if (!g.load.length) return;
+    // squashed flat by the landing, pulled long by the journey, and smaller as it goes in
+    const p = g.t - g.out,
+      flat = p < 0.07 ? Math.sin((p / 0.07) * Math.PI) * 0.4 : 0,
+      far = g.k < 1 ? Math.min(0.32, (1 - g.k) * 0.9) : 0,
+      a = Math.atan2(dy, dx);
+    for (const f of g.load) {
+      const x = lerp(m.x, f.x, g.k),
+        y = lerp(m.y, f.y, g.k),
+        z = f.size * (0.5 + 0.5 * Math.min(1, g.k * 1.8));
+      if (!g.q.hero) {
+        drawFly(c, f.id, x, y, z, f.t + g.t, f.rot);
+        continue;
+      }
+      c.save();
+      c.translate(x, y);
+      c.rotate(a);
+      c.scale(1 + far - flat, 1 - far * 0.55 + flat);
+      c.rotate(f.rot - a);
+      drawFly(c, f.id, 0, 0, z, f.t + g.t);
+      c.restore();
+      // the end of the tongue is wrapped round it
+      const r = Math.min(g.w * 1.5, z * 0.34);
+      oval(c, x - Math.cos(a) * z * 0.24, y - Math.sin(a) * z * 0.24, r * 1.16, r * 1.16);
+      c.fillStyle = '#a82a4c';
+      c.fill();
+      oval(c, x - Math.cos(a) * z * 0.24, y - Math.sin(a) * z * 0.24, r * 0.84, r * 0.84);
+      c.fillStyle = '#ff6d8a';
+      c.fill();
+    }
   }
 
   /* ---------- little effects ---------- */
+  // The moment of contact: a few short strokes, flying apart.
+  function smack(x, y, r, big) {
+    if (S.smacks.length < 16) S.smacks.push({ x, y, r, big, t: 0, a: Math.random() * 3 });
+  }
+  function drawSmack(c, s) {
+    const life = s.big ? 0.26 : 0.13,
+      p = s.t / life,
+      e = eOut(p),
+      n = s.big ? 11 : 7,
+      r0 = s.r * (0.75 + e * (s.big ? 1.5 : 0.8)),
+      r1 = r0 + s.r * (s.big ? 1.1 : 0.62) * (1 - p * 0.8);
+    c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = s.a + (i * TAU) / n,
+        x = Math.cos(a),
+        y = Math.sin(a),
+        k = i % 2 ? 1 : 0.82;
+      c.moveTo(s.x + x * r0, s.y + y * r0);
+      c.lineTo(s.x + x * r1 * k, s.y + y * r1 * k);
+    }
+    c.lineCap = 'round';
+    c.lineWidth = s.r * (s.big ? 0.3 : 0.24) * (1 - p) + 2.2;
+    c.strokeStyle = '#0d3a35';
+    c.stroke();
+    c.lineWidth = s.r * (s.big ? 0.3 : 0.24) * (1 - p);
+    c.strokeStyle = s.big ? '#ffe27a' : '#fffdf0';
+    c.stroke();
+  }
   function pop(x, y, text, o = {}) {
     if (S.pops.length > 34) S.pops.shift();
     const half = Math.min(S.W / 2 - 4, Math.max(26, String(text).length * (o.size || S.U * 0.042) * 0.27 + 6));
@@ -718,7 +798,7 @@
     shoot(S.hero, first, {
       w: 1 + Math.min(1, D.bounce * 0.07),
       chain,
-      onHit() {
+      onHit(tongue) {
         for (const f of taken) {
           const res = g.catchFly(f.special ? f.type : 'fly', f.uid, f.still, f !== first);
           f.held = false;
@@ -729,9 +809,11 @@
             burst(f.x, f.y, 6, ['#fff', '#ffd76b']);
             continue;
           }
-          f.dead = true;
+          stick(tongue, f);
           const big = f.special,
             streak = res.streak || 0;
+          smack(f.x, f.y, f.size * (big ? 0.62 : 0.55), big || res.crit);
+          if (big || res.crit) tongue.hold = Math.max(tongue.hold, big ? 0.11 : 0.05);
           const said = big && tagOf(f.type, res.n);
           if (res.n > 0)
             pop(f.x, f.y - f.size * 0.4, said || '+' + TE.fmt(res.n), {
@@ -743,7 +825,7 @@
           burst(
             f.x,
             f.y,
-            big ? 22 : 5,
+            big ? 22 : 2,
             big ? ['#ffe27a', '#fff6d6', '#ff8aa3', '#9be7d2'] : ['#eefaff', '#5d6c7b', '#cfe6ea'],
             big ? 1.5 : 0.8,
             big ? 1.5 : 1
@@ -1251,10 +1333,9 @@
     S.ghosts.push({ f: best, t: S.t });
     shoot(q, best, {
       w: 0.85,
-      onHit() {
-        best.dead = true;
+      onHit(tongue) {
+        stick(tongue, best);
         if (S.pops.length < 12) pop(best.x, best.y - best.size * 0.4, '+' + TE.fmt(amount), { size: S.U * 0.03, col: '#dff2d8', life: 0.65 });
-        burst(best.x, best.y, 2, ['#eefaff', '#5d6c7b'], 0.6);
         TE.audio.sfx('tiny', { pan: q.u * 1.4 - 0.7 });
       }
     });
@@ -1279,9 +1360,9 @@
           () =>
             shooters.length
               ? shoot(pick(shooters), f, {
-                  onHit() {
-                    f.dead = true;
-                    burst(f.x, f.y, 3, ['#eefaff', '#ffe27a']);
+                  onHit(tongue) {
+                    stick(tongue, f);
+                    smack(f.x, f.y, f.size * 0.5);
                   }
                 })
               : (f.dead = true),
@@ -1400,6 +1481,8 @@
     S.rings = S.rings.filter(r => r.t < 1.1);
     for (const w of S.waves) w.t += dt;
     S.waves = S.waves.filter(w => w.t < 1);
+    for (const s of S.smacks) s.t += dt;
+    S.smacks = S.smacks.filter(s => s.t < (s.big ? 0.26 : 0.13));
     for (const s of S.says) s.t += dt;
     S.says = S.says.filter(s => s.t < s.dur);
     for (const b of S.babies) b.t += dt;
@@ -1933,6 +2016,7 @@
         });
         c.globalAlpha = 1;
       }
+      for (const s of S.smacks) drawSmack(c, s);
       for (const q of S.tongues) drawTongue(c, q);
       for (const f of S.flies)
         if (f.special) {
