@@ -942,7 +942,8 @@ em {
 /* the thing itself is here, so its label can wait */
 .reaching .stop b,
 .croaking .stop b,
-.paired .stop b {
+.paired .stop b,
+.landed .stop b {
   visibility: hidden;
 }
 #buffs {

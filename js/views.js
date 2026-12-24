@@ -504,10 +504,11 @@
         via: [-0.14, 0.86],
         on: [0, 0],
         fly: [-14, -13.4],
+        // up the tail. Nobody wants to block anybody's window
         lick: [
-          [-13.4, 7],
-          [-3, 1.6],
-          [1, -5]
+          [-6.4, 5.6],
+          [-12.6, -2],
+          [-14.8, -10.6]
         ]
       },
       jump: {

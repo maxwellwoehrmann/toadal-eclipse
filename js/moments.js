@@ -115,7 +115,7 @@
     if (L.on >= 0 && !V.calm) V.hero.sq += (-0.3 * pull - V.hero.sq) * Math.min(1, dt * 14); // it takes all of you
     V.hero.aimAt = { x: L.x, y, t: V.t + 0.2 };
     L.far = TE.dist(TE.game.derived.reach);
-    L.more = `+${Math.max(1, Math.round((worth() / L.from - 1) * 100))}%`;
+    L.more = `+${TE.fmt(Math.max(1, Math.round((worth() / L.from - 1) * 100)))}%`;
   }
   function drawUp(c, W, H, U) {
     const L = M.up && M.up.on >= 0 ? M.up : M.label;
@@ -172,29 +172,29 @@
   // out of the glass, and lives on the far bank from then on.
   // This never stops the pond. A tap on a fly takes the tongue away, and then the rest goes by quickly.
   const T = {
-    tongue: 0.13,
-    open: 0.26,
-    opened: 0.52,
-    come: 0.7,
-    away: 0.8,
+    tongue: 0.13, // up out of your mouth
+    open: 0.26, // the glass, from there
+    opened: 0.5,
+    come: 0.7, // your tongue comes into the picture
+    away: 0.8, // the fly has seen it
     hit: 0.92,
-    top: 1.4,
-    off: 1.5,
-    back: 1.56,
-    shut: 2.02,
-    gone: 2.2,
-    fall: 2.27,
-    land: 2.64,
-    end: 2.96
+    top: 1.38, // slowly
+    off: 1.47,
+    back: 1.53, // home
+    shut: 1.94,
+    gone: 2.1,
+    fall: 2.16, // after hanging there for as long as it takes to notice
+    land: 2.5,
+    end: 2.82
   };
   const STAR = [
-    [0.3, 0.33],
-    [0.64, 0.13],
-    [0.47, 0.17],
-    [0.9, 0.37],
-    [0.14, 0.37],
-    [0.56, 0.33],
-    [0.71, 0.42]
+    [0.46, 0.12],
+    [0.62, 0.2],
+    [0.3, 0.24],
+    [0.55, 0.27],
+    [0.12, 0.26],
+    [0.39, 0.18],
+    [0.67, 0.08]
   ]; // what is out past the Moon does not fall on to the bank. It goes back up
   const paper = (w, h = w) => {
     const c = document.createElement('canvas');
@@ -452,7 +452,7 @@
     if (crossed(L, was, T.land)) {
       const [x, y, z] = L.home;
       delete V.coming[L.mark.id];
-      V.pop(x, y - z * 1.1 - V.U * 0.055, bonus(), { size: V.U * 0.052, col: '#ffe27a', life: 2.6, rise: 0.02 });
+      V.pop(x, L.star ? y + z * 2 + V.U * 0.05 : y - z * 1.1 - V.U * 0.055, bonus(), { size: V.U * 0.052, col: '#ffe27a', life: 2.6, rise: 0.02 });
       if (L.mark.does) V.pop(x, y - z * 1.1, L.mark.does, { size: clamp(V.U * 0.031, 14, 21), col: '#d6f7c0', life: 2.8, rise: 0.02, weight: 700 });
       if (L.star) TE.audio.sfx('appear');
       else {
@@ -471,7 +471,11 @@
     if (!L.said) L.say(false);
     M.now = null;
     V.lookAt = null;
-    $('#pond').classList.remove('reaching');
+    // where you are going next is not said on top of what you have just got
+    const P = $('#pond').classList;
+    P.remove('reaching');
+    P.add('landed');
+    V.after(2.4, () => M.now || P.remove('landed'));
   }
 
   // A tongue with a near end and a far end. P: [x, y, how wide it is there, 0 to 1], w: how wide that is.
@@ -795,7 +799,7 @@
   // What is out past the Moon stays up there. You can point at it.
   function drawStars(c, W, H, U) {
     const S = TE.game.state;
-    if (S.life.eclipses < 8 || V.only) return;
+    if (!S.life.eclipses || V.only) return;
     const n = TE.light.night || 0;
     TE.data.BEYOND.forEach((m, i) => {
       if (!S.marks[m.id] || V.coming[m.id]) return;

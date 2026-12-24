@@ -32,8 +32,8 @@
   // Where the things you have licked stand on the far bank, in the order of data.js: [across, row]. The toads on the log sit in front
   // of them, so they are arranged like people in a photograph: in the gaps, and behind, a little higher up.
   const SPOTS = [
-    [0.03, 0], [0.318, 1], [0.425, 1], [0.222, 0], [0.638, 1], [0.272, 0], [0.745, 1], [0.532, 1], [0.126, 0], [0.856, 1],
-    [0.585, 2], [0.372, 2], [0.692, 2], [0.078, 0], [0.8, 2], [0.905, 0], [0.478, 2], [0.95, 0], [0.175, 1], [0.255, 2]
+    [0.03, 0], [0.322, 0], [0.448, 1], [0.222, 0], [0.672, 1], [0.272, 0], [0.784, 1], [0.56, 1], [0.126, 0], [0.902, 0],
+    [0.616, 2], [0.392, 2], [0.728, 2], [0.078, 0], [0.84, 2], [0.955, 0], [0.504, 2], [0.335, 2], [0.175, 1], [0.255, 2]
   ];
   // The middle of one of them, and its size.
   const spot = i => {
@@ -2416,6 +2416,9 @@
         TE.data.MARKS.forEach((m, i) => {
           if (!s.marks[m.id] || m.id === 'moon' || S.coming[m.id] || SPOTS[i][1] !== row) return;
           const [x, y, z] = spot(i);
+          oval(c, x, y + z * 0.47, z * 0.44, z * 0.08);
+          c.fillStyle = 'rgba(16,58,46,.3)';
+          c.fill();
           stand(c, m.id, x, y + z * 0.47, z, c => TE.props.drawMark(c, m.id, x, y, z, 0));
         });
     if (s.up.log && I.drawLog) {
