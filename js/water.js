@@ -1326,130 +1326,69 @@
   }
 
   /* ---------- sounds ---------- */
-  const night = () => A.state.night > 0.5;
+  const night = () => A.state.night > 0.5,
+    pitch = (d, up = 0) => hz(degree(d, night()) + up);
+  // One round note: it slides from one pitch to another in `by` seconds, and is gone after `secs`.
+  const blip = (d, t, type, from, to, by, loud, secs) =>
+    tone(
+      d,
+      t,
+      type,
+      [
+        [0, from],
+        [by, to]
+      ],
+      [
+        [Math.min(0.005, secs * 0.1), loud],
+        [secs * 0.42, loud * 0.6],
+        [secs, 0]
+      ]
+    );
   Object.assign(A.SFX, {
     // A drop: a small round note that starts under itself. n: how far out, 0 to 7. In a drain you hear it three times.
     drip(d, t, o) {
-      const f = hz(degree(14 + (o.n || 0), night())),
+      const f = pitch(14 + (o.n || 0)),
         v = Math.min(1.25, 0.8 + (o.k || 1) * 0.2);
-      for (let i = 0; i < (A.state.pond === 'drain' ? 3 : 1); i++) {
-        const s = t + i * 0.19,
-          q = v * Math.pow(0.36, i);
-        tone(
-          d,
-          s,
-          'sine',
-          [
-            [0, f * 0.6],
-            [0.022, f],
-            [0.09, f * 1.12]
-          ],
-          [
-            [0.005, 0.27 * q],
-            [0.045, 0.18 * q],
-            [0.11, 0]
-          ]
-        );
-        if (!i) hiss(d, s, 0.06, 0.16 * v, 2600, 900, 0.8);
-        if (!i && o.k > 1.3) hiss(d, s, 0.16, 0.2 * o.k, 600, 1300, 0.6);
-      }
+      for (let i = 0; i < (A.state.pond === 'drain' ? 3 : 1); i++)
+        blip(d, t + i * 0.19, 'sine', f * 0.6, f, 0.022, 0.27 * v * Math.pow(0.36, i), 0.12);
+      hiss(d, t, 0.06, 0.16 * v, 2600, 900, 0.8);
+      if (o.k > 1.3) hiss(d, t, 0.16, 0.2 * o.k, 600, 1300, 0.6);
     },
     // A hand moving through it.
     swash(d, t, o) {
       const v = o.v || 0.5;
       hiss(d, t, 0.24, 0.12 + 0.5 * v, 400 + 260 * v, 800 + 800 * v, 0.6);
     },
+    // A lily pad is a drum. A dustbin lid is a dustbin lid.
     pat(d, t, o) {
-      const f = hz(degree(o.n || 5, night()) + (o.of === 'lid' ? 24 : 0));
       if (o.of === 'lid')
         for (const [m, l, s] of [
-          [1, 0.09, 0.3],
-          [2.32, 0.05, 0.2],
+          [1, 0.1, 0.3],
+          [2.32, 0.06, 0.2],
           [4.25, 0.03, 0.1]
         ])
-          tone(
-            d,
-            t,
-            'sine',
-            [[0, f * m]],
-            [
-              [0.002, l],
-              [s, 0]
-            ]
-          );
-      else
-        tone(
-          d,
-          t,
-          o.of === 'leaf' || !o.of ? 'sine' : 'triangle',
-          [
-            [0, f * 1.7],
-            [0.018, f],
-            [0.1, f * 0.86]
-          ],
-          [
-            [0.003, 0.3],
-            [0.05, 0.16],
-            [0.12, 0]
-          ]
-        );
-      hiss(d, t, 0.035, 0.12, o.of === 'leaf' ? 700 : 2200, 400, 0.8);
+          blip(d, t, 'sine', pitch(o.n || 5, 24) * m, pitch(o.n || 5, 24) * m, 0.01, l, s);
+      else blip(d, t, o.of === 'stone' ? 'triangle' : 'sine', pitch(o.n || 5) * 1.7, pitch(o.n || 5), 0.018, 0.3, 0.13);
+      hiss(d, t, 0.035, 0.12, o.of === 'stone' ? 2200 : 700, 400, 0.8);
     },
     tink(d, t, o) {
-      const f = hz(degree(13 + (o.n || 0), night()) + 12);
-      for (const [m, l, s] of [
-        [1, 0.13, 0.22],
-        [2.76, 0.05, 0.08]
-      ])
-        tone(
-          d,
-          t,
-          'sine',
-          [[0, f * m]],
-          [
-            [0.002, l],
-            [s, 0]
-          ]
-        );
+      const f = pitch(13 + (o.n || 0), 12);
+      blip(d, t, 'sine', f, f, 0.01, 0.13, 0.24);
+      blip(d, t, 'sine', f * 2.76, f * 2.76, 0.01, 0.05, 0.08);
       hiss(d, t, 0.03, 0.3 + 0.08 * Math.min(6, o.k || 1), 5200, 2400, 0.8);
     },
     crack(d, t) {
       hiss(d, t, 0.05, 1.1, 4200, 900, 0.6);
       hiss(d, t + 0.05, 0.18, 0.6, 1500, 400, 0.7);
-      tone(
-        d,
-        t,
-        'triangle',
-        [
-          [0, 310],
-          [0.07, 96]
-        ],
-        [
-          [0.002, 0.3],
-          [0.1, 0]
-        ]
-      );
+      blip(d, t, 'triangle', 310, 96, 0.07, 0.3, 0.12);
     },
     skate(d, t, o) {
       hiss(d, t, 0.2, 0.1 + 0.3 * (o.v || 0.5), 3400, 5400, 1.2);
     },
+    // Dried mud, and stones.
     tok(d, t, o) {
-      const f = hz(degree(8 + (o.n || 0), night()));
-      tone(
-        d,
-        t,
-        'triangle',
-        [
-          [0, f * 1.6],
-          [0.012, f],
-          [0.07, f * 0.94]
-        ],
-        [
-          [0.002, 0.34],
-          [0.03, 0.16],
-          [0.08, 0]
-        ]
-      );
+      const f = pitch(8 + (o.n || 0));
+      blip(d, t, 'triangle', f * 1.6, f, 0.012, 0.34, 0.08);
       hiss(d, t, 0.05, 0.3, 1100, 350, 0.7);
     },
     drag(d, t, o) {
@@ -1457,19 +1396,7 @@
     },
     // A freewheel.
     tock(d, t) {
-      tone(
-        d,
-        t,
-        'triangle',
-        [
-          [0, 2300],
-          [0.012, 1500]
-        ],
-        [
-          [0.001, 0.17],
-          [0.02, 0]
-        ]
-      );
+      blip(d, t, 'triangle', 2300, 1500, 0.012, 0.2, 0.02);
     },
     // Reeds are dry at the top. Each of them says it a little differently.
     rustle(d, t, o) {
@@ -1478,65 +1405,20 @@
     },
     poof(d, t) {
       hiss(d, t, 0.28, 0.7, 1500, 380, 0.5);
-      tone(
-        d,
-        t,
-        'sine',
-        [
-          [0, 260],
-          [0.09, 120]
-        ],
-        [
-          [0.006, 0.16],
-          [0.12, 0]
-        ]
-      );
+      blip(d, t, 'sine', 260, 120, 0.09, 0.16, 0.12);
     },
     shiver(d, t) {
       for (let i = 0; i < 5; i++) hiss(d, t + i * 0.055, 0.05, 0.62 * (1 - i * 0.14), 900 + i * 160, 2200, 0.8);
     },
+    // Somebody very small, trying your finger.
     nib(d, t) {
-      const f = hz(degree(19 + Math.floor(Math.random() * 5), night()));
-      tone(
-        d,
-        t,
-        'sine',
-        [
-          [0, f * 0.8],
-          [0.03, f]
-        ],
-        [
-          [0.004, 0.035],
-          [0.05, 0]
-        ]
-      );
+      const f = pitch(19 + Math.floor(Math.random() * 5));
+      blip(d, t, 'sine', f * 0.8, f, 0.03, 0.04, 0.05);
     },
     pluck(d, t, o) {
-      const f = hz(degree(10 + (o.n || 0), night()) + 12);
-      tone(
-        d,
-        t,
-        'sine',
-        [
-          [0, f * 1.02],
-          [0.03, f]
-        ],
-        [
-          [0.002, 0.13],
-          [0.08, 0.075],
-          [0.36, 0]
-        ]
-      );
-      tone(
-        d,
-        t,
-        'triangle',
-        [[0, f * 2]],
-        [
-          [0.002, 0.026],
-          [0.12, 0]
-        ]
-      );
+      const f = pitch(10 + (o.n || 0), 12);
+      blip(d, t, 'sine', f * 1.02, f, 0.03, 0.14, 0.36);
+      blip(d, t, 'triangle', f * 2, f * 2, 0.01, 0.03, 0.12);
     }
   });
 

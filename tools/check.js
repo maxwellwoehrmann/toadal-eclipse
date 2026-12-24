@@ -456,5 +456,40 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
   h.tick(0.1);
   ok(isFinite(h.state.streak.full || 0) && isFinite(h.state.flies) && h.state.life.bestLick === 2, 'an older save can be played with the longer tongue');
 }
+// 8. What a finger finds in the water. The ponds are painted with a pen that leaves no mark, to hear what is standing where.
+{
+  const pen = new Proxy(
+    { canvas: { width: 700, height: 700 } },
+    { get: (t, k) => (k in t ? t[k] : /Gradient/.test(k) ? () => ({ addColorStop() {} }) : () => ({ a: 1 })), set: (t, k, v) => ((t[k] = v), true) }
+  );
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  for (const f of ['art', 'backdrop', 'ponds-a', 'ponds-b']) require(J(f + '.js'));
+  const B = TE.backdrop,
+    paint = (pond, stems, t = 3) => B.create().front(pen, 700, 700, { pond, t, stems });
+  for (const p of X.PONDS) {
+    const id = p.id,
+      part = ['frozen', 'desert'].includes(id); // these are not all water
+    let wet = 0;
+    for (let i = 0; i < 400; i++) if (B.wetAt(id, ((i % 20) + 0.5) / 20, (Math.floor(i / 20) + 0.5) / 20)) wet++;
+    ok(part ? wet > 20 && wet < 340 : wet === 400, `${id}: ${wet} of 400 places are water`);
+    ok(!B.wetAt(id, 0.5, -0.1), id + ': there is no water above the bank');
+    const stems = [];
+    paint(id, stems);
+    ok(stems.length >= 10, `${id}: a finger has something to go through at the front (${stems.length})`);
+    ok(stems.every(q => [q.x, q.y, q.h, q.tip, q.turn].every(isFinite) && q.h > 0 && q.push === 0), id + ': and every plant says where it stands');
+    const first = stems[0],
+      many = stems.length;
+    first.push = 20;
+    first.bare = 1;
+    paint(id, stems, 4);
+    ok(stems.length === many && stems[0] === first && first.push === 20, id + ': each finds its own place again in the next picture');
+  }
+  const heads = id => {
+    const stems = [];
+    paint(id, stems);
+    return stems.filter(q => q.is === 'cattail').length;
+  };
+  ok(heads('garden') === 4 && heads('golf') === 8 && heads('frozen') === 4, 'the cattails have their heads on');
+}
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);
