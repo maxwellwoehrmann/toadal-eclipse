@@ -819,6 +819,7 @@
   /* ---------- the ones there is no room for ---------- */
   // The pads are full, so they land on somebody, apologise, and get into the water.
   const drops = [],
+    ARC = 0.46, // a longer way round, for one of them
     FALL = 0.26,
     SIT = 0.1,
     LEAP = 0.34;
@@ -830,6 +831,21 @@
       const q = pick(list);
       drops.push({ id, q, t: -i * rnd(0.06, 0.1), d: Math.random() < 0.5 ? -1 : 1, size: q.size * 0.84 });
     }
+  }
+  // The one that comes with a house fly. You have only just swallowed it, so there is a way it has to come out.
+  function spit(id) {
+    V.after(0.5, () => {
+      const q = pick(seated(id).filter(q => !q.on)),
+        h = V.hero,
+        m = V.mouthOf(h);
+      if (!q || shut()) return;
+      h.busy = 0.14;
+      kick(h, -9);
+      sound('unstick', h);
+      splat(m.x, m.y, h.size * 0.1, 5, 0.6);
+      drops.push({ id, q, t: FALL - ARC, d: q.x < h.x ? -1 : 1, size: q.size * 0.84, from: [m.x, m.y] });
+      V.after(ARC, () => count(id, 1));
+    });
   }
   function stepDrops(dt) {
     for (const p of drops) {
@@ -870,7 +886,7 @@
   }
   function drawDrops(c) {
     for (const p of drops) {
-      if (p.t < 0) continue;
+      if (p.t < 0 && !p.from) continue;
       const q = p.q,
         z = TE.light.zone(q),
         side = V.sideOf(q),
@@ -881,7 +897,15 @@
         size = p.size,
         P = { look, squash: 1.3 * Math.sin(((p.t - FALL) / SIT) * Math.PI) };
       if (p.t < FALL) {
-        falling(c, p.id, x, lerp(-q.size * 0.4, top, Math.pow(p.t / FALL, 2)), size, p.d, z, side);
+        let k = Math.pow(p.t / FALL, 2);
+        y = lerp(-q.size * 0.4, top, k);
+        if (p.from) {
+          k = 1 - (FALL - p.t) / ARC;
+          x = lerp(p.from[0], x, k);
+          y = lerp(p.from[1], top, k) - Math.sin(k * Math.PI) * V.U * 0.2;
+          size *= 0.5 + 0.5 * k;
+        }
+        falling(c, p.id, x, y, size, p.d, z, side);
         continue;
       }
       if (p.t > FALL + SIT) {
@@ -1051,6 +1075,8 @@
       if (q) V.hop(q, 0.6);
       return;
     }
+    const eaten = V.whip || V.tongues.some(o => o.q === V.hero && !o.over);
+    if (p.gift && eaten && !first && !NOD[p.id] && p.id !== 'flying' && !V.calm) return spit(p.id);
     if (p.id === 'flying' && p.first) flyer = { t: 0, was: 0, size: V.U * 0.15 };
     else if (p.n > seats.length) {
       if (NOD[p.id] || p.id === 'flying') nod(p.id);

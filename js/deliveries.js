@@ -183,14 +183,17 @@
       for (const f of V.flies)
         if (V.plain(f) && !f.still && Math.hypot(f.x - x, f.y - y + U * 0.15) < U * 0.35) f.vx += (Math.sign(f.x - x) || 1) * U * 0.5;
     }
-    // Everyone is thrilled.
-    if (now(L, DOWN + 0.12) && !V.calm) for (const q of everybody()) q.small = V.t + rnd(0, 0.1);
+    if (now(L, DOWN + 0.12)) thrill();
     if (now(L, DOWN + 0.75)) {
       V.hero.gulp = 1;
       V.hero.side = 0;
       A.sfx('glp', { big: true });
     }
     return t > DOWN + 1;
+  }
+  // Everyone is thrilled. This is what it looks like. They are thrilled again every time he eats somebody.
+  function thrill() {
+    if (!V.calm && !shut()) for (const q of everybody()) q.small = V.t + rnd(0, 0.1);
   }
   const FEATHERS = [[-6, 4], [8, -8], [34, -13], [66, -8], [86, 4], [70, 9], [52, 14], [28, 16], [6, 13]];
   function wing(g, x, y, k, turn, col) {
@@ -490,5 +493,5 @@
     drawCrown(c, U);
     drawFalling(c, U);
   });
-  TE.deliveries = { bought, gate, coming, due };
+  TE.deliveries = { bought, gate, coming, thrill, due };
 })(typeof window !== 'undefined' ? window : globalThis);
