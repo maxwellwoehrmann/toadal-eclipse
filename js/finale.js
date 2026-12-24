@@ -290,7 +290,7 @@
   });
   // From the gulp onwards it is the middle of the night, and the only light is inside you.
   const night = () => {
-    V.held = F.long ? 0.75 : V.env.time;
+    V.held = F.long ? 0.75 : V.env.time || 0.001;
   };
 
   function hooks() {
