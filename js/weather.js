@@ -65,7 +65,8 @@
   // Seven in ten land on the water. The others land on somebody.
   function land() {
     const list = V.toads.filter(q => !q.dropY && !q.gone && q.id !== 'spadefoot'),
-      q = Math.random() < 0.3 ? (Math.random() < 0.2 || !list.length ? V.hero : list[Math.floor(Math.random() * list.length)]) : null;
+      me = V.noHero ? null : V.hero,
+      q = Math.random() < 0.3 ? (Math.random() < 0.2 || !list.length ? me : list[Math.floor(Math.random() * list.length)]) : null;
     if (!q) {
       const v = Math.random();
       return S.drops.push({ x: rnd(0, V.W), y: V.waterY(v), t: 0, life: 0.27, s: 0.5 + 0.7 * v });
@@ -102,12 +103,12 @@
 
   /* ---------- things that are painted once ---------- */
   const kept = {};
-  const once = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].cv : (kept[id] = { key, cv: fn() }).cv);
+  const keep = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].cv : (kept[id] = { key, cv: fn() }).cv);
   // One sheet of rain is one long path, a square of it repeated until it is larger than the pond, so it only has to be moved.
   function sheet(id, n, len, wide, col) {
     const k = clamp(V.U / 520, 0.8, 1.5),
       T = 256 * k;
-    return once(id, [V.W, V.H, len].join(), () => {
+    return keep(id, [V.W, V.H, len].join(), () => {
       const path = new Path2D(),
         r = seeded(n * 7 + 3);
       for (let i = 0; i < n; i++) {
@@ -152,7 +153,7 @@
   // Landing: a ring on the water in three goes, or on something solid five drops in two.
   function stamps() {
     const z = V.U * 0.035 * V.dpr;
-    return once('land', z, () => {
+    return keep('land', z, () => {
       const cv = make(z * 6, z * 2.4),
         c = cv.getContext('2d');
       c.lineWidth = Math.max(1.2, z * 0.045);
@@ -259,7 +260,7 @@
     const k = soft((AFTER - S.after) / 1.5) * soft(S.after / 2),
       R = Math.min(U * 0.62, hz * 0.94 + U * 0.1),
       w = U * 0.016,
-      cv = once('bow', [U, R].join(), () => {
+      cv = keep('bow', [U, R].join(), () => {
         const s = Math.min(1.5, V.dpr),
           cv = make(R * 2 * s, R * s),
           q = cv.getContext('2d');
@@ -294,7 +295,7 @@
     const L = V.bg.light(),
       P = W * 1.3,
       h = Math.min(H * 0.2, U * 0.24),
-      cv = once('roof', [W, H, V.dpr, L.sky[0]].join(), () => {
+      cv = keep('roof', [W, H, V.dpr, L.sky[0]].join(), () => {
         const cv = make(P * V.dpr, h * V.dpr * 2),
           q = cv.getContext('2d'),
           r = seeded(23),
