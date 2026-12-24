@@ -48,6 +48,8 @@
       document.querySelector('dialog')
     );
   };
+  // Is it about to get dark? The very first evening takes four times as long over it.
+  const nearly = () => S.time < 0.5 && ((0.5 - S.time) * X.DAY) / (S.flags.night ? 1 : 0.26) < 10;
   const PATIENCE = 40; // how long the midges wait for whoever is there to go. It is dark after that
   let due = -1, // how long they have been waiting, if they are
     clock = -1;
@@ -57,7 +59,7 @@
     // The clock has jumped, so somebody has been away for a while. Whatever it was is over by now.
     if (clock >= 0 && gap > 0.02 && gap < 0.98) cut();
     clock = S.time;
-    if (M || P || due >= 0 || (S.time > 0.475 && S.time < 0.5)) {
+    if (M || P || due >= 0 || nearly()) {
       // everybody else waits their turn, so that there is an evening with nothing else in it
       S.nextSpecial = Math.max(S.nextSpecial, 1.5);
       S.guestIn = Math.max(S.guestIn, 3);
@@ -129,9 +131,9 @@
       }
     });
     // The ordinary flies make room: most of them wander off to the sides. They can still be caught on the way.
-    V.few = FEW;
+    V.few = clamp(4.5 / (V.want || 10), FEW, 1);
     const some = V.flies.filter(V.plain).sort((a, b) => a.seed - b.seed);
-    for (const f of some.slice(Math.max(3, Math.round(some.length * FEW)))) {
+    for (const f of some.slice(Math.max(4, Math.round(some.length * V.few)))) {
       f.off = true;
       f.still = false;
       f.perch = null;
@@ -191,7 +193,13 @@
     }
     if (was < 0 && t >= 0)
       for (const o of [...V.toads, V.hero]) o.aimAt = M.cols.reduce((a, q) => (Math.abs(q.x * V.W - o.x) < Math.abs(a.x * V.W - o.x) ? q : a)).eye;
-    if (t > 0 && t < 3.6) for (const q of M.cols) Object.assign(q.eye, { x: q.x * V.W, y: high(clamp(t / 3.1, 0, 0.9)), t: V.t + 0.5 });
+    if (t > 0 && !M.done)
+      for (const q of M.cols) {
+        // up with them, and then up and down
+        q.eye.x = q.x * V.W;
+        q.eye.y = high(t < 3.1 ? (t / 3.1) * 0.9 : 0.55 + 0.35 * Math.cos((t - 3.1) * 0.7 + q.s * 0.2));
+        q.eye.t = V.t + 0.5;
+      }
     M.line = lerp(0.14, 0.62, soft(0, 11, t)); // up to here it is evening already; above it the sun is still shining
     for (const q of M.cols) q.now = new Array(BINS).fill(0);
     const wind = V.belch && V.belch.great && V.belch.t > 0.32 ? (V.belch.t - 0.32) * U * 1.75 : 0;
@@ -418,7 +426,7 @@
       beat = Math.floor(t * (V.calm ? 5 : 22));
     if (!front) drawSmoke(c, s, out);
     const put = (m, i, x, y, k, l) => {
-      const z = s.Z * 1.5 * k;
+      const z = s.Z * 1.5 * k * (V.bigFlies > 1 ? 1.3 : 1);
       c.drawImage(s.cv, (m.face * 2 + ((beat + i) & 1)) * s.cell, l * s.cell, s.cell, s.cell, x - z / 2, y - z / 2, z, z);
     };
     M.all.forEach((m, i) => {
@@ -676,7 +684,7 @@
     name = name || (lost ? 'gap' : TURN[n % TURN.length]);
     S.life.pasts = n + 1;
     const d = Math.random() < 0.5 ? 1 : -1;
-    P = { t: -0.9, name, d, list: [], smoke: [], key: '', road: [], taken: 0, won: false };
+    P = { t: -0.9, name, d, list: [], smoke: [], key: '', road: [], eye: { x: 0, y: 0, t: 0 }, taken: 0, won: false };
     const at = spots(0);
     for (let i = 0; i < at.length; i++) {
       const f = V.newFly('fly', { past: i + 1, daze: 1, held: true, look: d > 0 ? 'ace' : 'ace2', x: -99, y: -99, grow: 1, wait: 1e9 });
@@ -731,8 +739,9 @@
   }
   function stepPast(dt) {
     if (!P) {
-      if (S.quiet < 5 && TE.game.derived.sweep && TE.game.canLick() && S.life.caught > 150) busy += dt;
-      if (busy > rest && !(S.time > 0.475 && S.time < 0.5) && due < 0 && quiet()) {
+      const here = S.quiet < 5 && TE.game.derived.sweep && TE.game.canLick() && S.life.caught > 150;
+      if (here) busy += dt;
+      if (here && busy > rest && due < 0 && !nearly() && quiet()) {
         busy = 0;
         rest = rnd(170, 260);
         flypast();
@@ -744,16 +753,18 @@
     drone(P, t);
     if (V.noFlies || V.leaving || V.only || V.egg) return over();
     if (t < 0) return;
-    if (!P.up) {
-      P.up = true;
-      V.flies.push(...P.list);
-    }
     const [x, y, k, slope] = along(t / CROSS),
       shape = SHAPES[P.name],
       turn = shape.still ? 0 : slope * 0.7,
       ca = Math.cos(turn),
       sa = Math.sin(turn),
       gap = U * 0.058 * k;
+    if (!P.up) {
+      P.up = true;
+      V.flies.push(...P.list);
+      for (const q of V.toads) q.aimAt = P.eye; // everybody's eyes go across the sky with them
+    }
+    Object.assign(P.eye, { x, y, t: V.t + 0.5 });
     spots(t).forEach(([a, b], i) => {
       const f = P.list[i];
       if (f.dead) return;
