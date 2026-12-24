@@ -1943,6 +1943,7 @@
   // wink: [left, right], when the two eyes do not agree. helm: how far a clawed frog has lifted her helmet off, in her own units.
   // z and side: how far away it sits and which side the Moon is on (light.js). Leave them out for a picture in plain colours.
   function drawToad(c, id, x, y, size, pose = {}, dpr = 1, z = '', side = 1) {
+    if (!(size > 0)) return;
     const L = z ? TE.light.look(id, z) : LOOKS[id],
       k = size / 100,
       q = pose.squash || 0,

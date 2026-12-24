@@ -973,7 +973,7 @@
     if (f.t > GONE || shut()) flyer = null;
   }
   function drawFlyer(c, W, H) {
-    if (!flyer) return;
+    if (!flyer || flyer.t < 0) return;
     const t = flyer.t,
       [x, y] = summit(),
       P = { look: { x: -0.7, y: 0.2 }, squash: -0.2, t };

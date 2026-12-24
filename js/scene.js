@@ -134,8 +134,30 @@
   const join = (where, fn, first) => (hooks[where] || layers[where])[first ? 'unshift' : 'push'](fn);
   const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
   const lured = (x, y, far) => hooks.lure.map(fn => fn(x, y, far)).find(Boolean);
+  // A mistake in one of these files is said out loud (three times, and then no more), and the rest of the pond carries on without it.
+  const told = {};
+  function oops(e) {
+    const k = String(e && e.message);
+    if ((told[k] = (told[k] || 0) + 1) > 3) return;
+    setTimeout(() => {
+      throw e;
+    });
+  }
+  // The brush goes back into the jar the way it was found.
+  function mend(c) {
+    for (let i = 0; i < 40; i++) c.restore();
+    c.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+  }
   const paint = (where, c) => {
-    for (const fn of layers[where]) fn(c, S.W, S.H, S.U);
+    for (const fn of layers[where])
+      try {
+        fn(c, S.W, S.H, S.U);
+      } catch (e) {
+        mend(c);
+        oops(e);
+      }
   };
   const G = () => TE.game,
     count = id => {
@@ -1935,7 +1957,12 @@
       }
     }
     S.puffs = S.puffs.filter(p => p.t < p.life);
-    for (const fn of hooks.step) fn(dt);
+    for (const fn of hooks.step)
+      try {
+        fn(dt);
+      } catch (e) {
+        oops(e);
+      }
     for (const s of S.smacks) s.t += dt;
     S.smacks = S.smacks.filter(s => s.t < (s.big ? 0.26 : 0.13));
     for (const s of S.says) s.t += dt;
@@ -2880,6 +2907,8 @@
   }
   TE.scene = Object.assign(S, {
     join,
+    oops,
+    mend,
     reach,
     strike,
     uncoil,

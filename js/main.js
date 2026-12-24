@@ -788,30 +788,42 @@
   }
 
   /* ---------- the clock ---------- */
+  const safely = (fn, after) => {
+    try {
+      fn();
+    } catch (e) {
+      if (after) after();
+      V.oops(e);
+    }
+  };
   function frame(now) {
     requestAnimationFrame(frame);
     const real = (Date.now() - S.last) / 1000,
-      dt = Math.min(0.1, (now - lastFrame) / 1000);
+      dt = Math.max(0, Math.min(0.1, (now - lastFrame) / 1000)); // the first one can be a moment before it all began
     lastFrame = now;
     if (document.hidden || dead) return;
     const still = S.flags.egg || TE.lives.on || (TE.finale && TE.finale.on);
     if (real > 8 && !still) back(real);
     else if (!still) g.tick(Math.min(real > 0 ? real : dt, 8));
     S.last = Date.now();
-    V.step(dt);
-    U.roll(dt);
-    if (TE.guests) TE.guests.step(dt);
-    if (TE.letters) TE.letters.step(dt);
-    if (TE.sky) TE.sky.step(dt);
-    V.draw();
-    if (TE.finale && TE.finale.on) TE.finale.step(dt);
+    // Whatever goes wrong in one of these, the others still have their turn, and your pond is still saved.
+    safely(() => V.step(dt));
+    safely(() => U.roll(dt));
+    if (TE.guests) safely(() => TE.guests.step(dt));
+    if (TE.letters) safely(() => TE.letters.step(dt));
+    if (TE.sky) safely(() => TE.sky.step(dt));
+    safely(
+      () => V.draw(),
+      () => V.mend(V.c)
+    );
+    if (TE.finale && TE.finale.on) safely(() => TE.finale.step(dt));
     if ((uiT += dt) > 0.12) {
-      U.update(uiT);
+      safely(() => U.update(uiT));
       uiT = 0;
     }
     if ((storyT += dt) > 0.25) {
       storyT = 0;
-      story();
+      safely(story);
       if (!(TE.finale && TE.finale.on)) V.moon.gone = !!S.flags.moonless;
     }
     if ((saveT += dt) > 12) {
