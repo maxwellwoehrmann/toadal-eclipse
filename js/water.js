@@ -70,6 +70,7 @@
       edge: alpha(mix(L.water[2], '#06181c', 0.3), 0.85),
       shade: alpha(L.water[2], 0.3),
       deep: mix(L.water[2], '#06181c', 0.25),
+      pool: mix(L.water[1], L.water[2], 0.6),
       snow,
       chill: alpha(mix(L.water[2], '#1d4f80', 0.4), 0.5),
       dust: mix(mix(L.near, L.glow, 0.35), '#e8cfa8', 0.25),
@@ -93,7 +94,7 @@
       d = size(y),
       e = Math.sqrt(k) * d,
       busy = !r && jet && jet.h > U * 0.04, // the fountain is doing that already
-      n = V.calm ? 2 : Math.round((V.slow || busy ? 4 : rim ? 10 : 7) * clamp(k, 0.6, 1.5)),
+      n = V.calm ? 2 : Math.round((V.slow || busy ? 4 : r ? 10 : 7) * clamp(k, 0.6, 1.5)),
       from = r || U * 0.011 * e,
       big = Math.min(1.15, Math.sqrt(k)) * d; // large ones look like beads
     for (let i = 0; i < n; i++) {
@@ -102,8 +103,13 @@
       drop(x + Math.cos(a) * from, y + Math.sin(a) * from * 0.34, Math.cos(a) * v, Math.sin(a) * v * 0.32, U * rnd(0.34, 0.52) * e, U * rnd(0.0032, 0.0056) * big, { of });
     }
     if (V.calm || of !== 'water' || rim) return;
-    if (!r && !busy) drop(x, y, 0, 0, U * 0.6 * e, U * 0.0066 * big); // and one taller one in the middle
-    if (crowns.length < 8) crowns.push({ x, y, t: V.t, r: r || U * 0.017 * e, h: U * (r ? 0.05 : 0.026) * e, a: rnd(0, 1) });
+    if (!busy) drop(x, y, 0, 0, U * 0.6 * e, U * 0.0066 * big); // and one taller one in the middle
+    if (crowns.length < 8) crowns.push({ x, y, t: V.t, r: r || U * 0.017 * e, h: r ? r * 0.7 + U * 0.03 * e : U * 0.026 * e, a: rnd(0, 1), life: r ? 0.34 : 0.2 });
+    // the hole that somebody leaves in the water closes, and throws up a little more
+    if (r)
+      V.after(0.24, () => {
+        for (let i = 0; i < 4; i++) drop(x, y, rnd(-0.05, 0.05) * U, 0, U * rnd(0.4, 0.8) * e, U * rnd(0.005, 0.0075) * big);
+      });
   }
   // Somebody goes on and on about it, and the water comes up to see: a small fountain, for as long as they go on.
   let jet = null; // { x, y, h: how high it is, v, n: how often it has been hit, t: when }
@@ -191,18 +197,18 @@
     }
     drops = drops.filter(d => !d.dead);
     dots = dots.filter(d => V.t - d.t < 0.5);
-    crowns = crowns.filter(q => V.t - q.t < 0.2);
+    crowns = crowns.filter(q => V.t - q.t < q.life);
   }
   // Whose head this drop is about to land on.
-  const under = d => V.toads.find(q => Math.abs(q.x - d.x) < q.size * 0.42 && Math.abs(q.y - d.y) < q.size * 0.3 && d.z < q.size * 0.7 && !q.up && !q.away && !q.on);
+  const under = d => all().find(q => Math.abs(q.x - d.x) < q.size * 0.42 && Math.abs(q.y - d.y) < q.size * 0.3 && d.z < q.size * 0.7 && !q.up && !q.away && !q.on);
   function drawDrops(c, W, H, U) {
     const k = colours();
     for (const q of crowns) {
       // for a moment the water itself stands up in a ring
-      const p = (V.t - q.t) / 0.2,
+      const p = (V.t - q.t) / q.life,
         up = Math.sin(Math.pow(p, 0.7) * Math.PI) * q.h,
         r = q.r * (1 + p * 0.7),
-        n = 7;
+        n = q.life > 0.3 ? 9 : 7;
       if (up < 1) continue;
       c.beginPath();
       c.ellipse(q.x, q.y, r, r * 0.34, 0, 0, Math.PI);
@@ -279,6 +285,28 @@
       });
     }
   }
+  // Something very loud has been said, by you. It goes out over the water, the pads ride it, and the reeds lean away.
+  let croaked = -9,
+    burped = null;
+  function stepLoud() {
+    const b = V.belch;
+    if (V.big > 0.9 && V.t - croaked > 1.2) {
+      croaked = V.t;
+      loud(1.1);
+    }
+    if (b && b !== burped && b.len) {
+      burped = b;
+      if (b.k > 0.15) loud(b.k);
+    }
+  }
+  function loud(k) {
+    const h = V.hero,
+      U = V.U;
+    if (V.calm || !h || pond() === 'frozen') return;
+    V.rings.push({ x: h.x, y: h.y, t: 0.1, r: U * 0.3 * k }, { x: h.x, y: h.y, t: -0.12, r: U * 0.24 * k });
+    wave(h.x, h.y, 1.5 * k, 0, 0.9);
+    for (const q of V.stems) V.after(Math.abs(q.x - h.x) / (U * 1.8), () => (q.v += Math.sign(q.x - h.x) * q.h * rnd(1, 1.6) * k * (q.is === 'wheel' ? 0 : 1)));
+  }
   function stepRocks(dt) {
     const n = Math.ceil(dt / 0.02),
       h = dt / n;
@@ -304,7 +332,8 @@
   V.join('pose', (q, pose) => {
     if ((!q.rock && !q.shiver) || frozenStiff(q)) return;
     if (q.rock) pose.lean = (pose.lean || 0) + q.rock.a * (q.rock.firm ? 0.5 : 0.4);
-    if (q.shiver && q.shiver.t > 0 && !V.calm) pose.lean = (pose.lean || 0) + 0.12 * Math.sin(q.shiver.t * TAU * 14) * (1 - q.shiver.t / SHAKE);
+    // nobody shakes with their tongue out
+    if (q.shiver && q.shiver.t > 0 && !V.calm && q.busy <= 0) pose.lean = (pose.lean || 0) + 0.12 * Math.sin(q.shiver.t * TAU * 14) * (1 - q.shiver.t / SHAKE);
   });
 
   /* ---------- toads who have been soaked ---------- */
@@ -367,7 +396,7 @@
     const often = hammer(x, y, 1.2),
       k = Math.min(2.2, 1 + 0.2 * (often - 1)),
       n = drops.length;
-    if (often < 3 || V.t - ringed > 0.2) rings(x, y, k * finger());
+    if ((often < 3 || V.t - ringed > 0.2) && !holes.some(h => inHole(h, x, y))) rings(x, y, k * finger());
     crown(x, y, Math.min(k, 1.5) * finger());
     pump(x, y, often);
     for (const d of drops.slice(n)) d.wets = true;
@@ -503,7 +532,7 @@
           drop(x, y, F.vx * V.U * rnd(0.25, 0.5) + rnd(-0.05, 0.05) * V.U, F.vy * V.U * rnd(0.1, 0.2) + rnd(-0.02, 0.02) * V.U, V.U * rnd(0.2, 0.42) * Math.min(1.2, v) * size(y), V.U * rnd(0.003, 0.005) * size(y), { wets: true, z: 2 });
       wave(x, y, 0.32 * v, F.vx || 0.01);
       noise('swash', 0.09, { v: v / 1.6, pan: pan(x) });
-      if (v > 1.2) for (const o of V.toads) if (Math.abs(o.x - x) < V.U * 0.07 + o.size * 0.4 && Math.abs(o.y - y) < V.U * 0.06) soak(o);
+      if (v > 1.2) for (const o of all()) if (Math.abs(o.x - x) < V.U * 0.07 + o.size * 0.4 && Math.abs(o.y - y) < V.U * 0.06) soak(o);
     } else {
       scars.push({ x, y, t: V.t, g, cut: F.cut });
       if (scars.length > 90) scars.shift();
@@ -567,7 +596,7 @@
       ice = pond() === 'frozen',
       w = clamp(U / 740, 0.62, 1.2);
     c.lineCap = c.lineJoin = 'round';
-    for (const [dy, col, wide] of ice ? [[0.0028, k.chill, 2.4], [0, k.snow, 1.9]] : [[0.002, k.dust, 4.4], [0, k.earth, 3.2]])
+    for (const [dy, col, wide] of ice ? [[0.0028, k.chill, 2.4], [0, k.snow, 1.9]] : [[0.0032, k.dust, 3.6], [0, k.earth, 3.4]])
       for (let b = 2; b >= 0; b--) {
         let any = false;
         c.beginPath();
@@ -580,7 +609,7 @@
           any = true;
         }
         if (!any) continue;
-        c.globalAlpha = [0.9, 0.6, 0.28][b] * (ice ? 1 : 0.6);
+        c.globalAlpha = [0.9, 0.6, 0.28][b];
         c.lineWidth = wide * w;
         c.strokeStyle = col;
         c.stroke();
@@ -617,7 +646,7 @@
           X = 0,
           Y = 0;
         const arm = [[0, 0]],
-          L = U * rnd(0.03, 0.05) * e * (0.8 + n * 0.24);
+          L = U * rnd(0.045, 0.07) * e * (0.8 + n * 0.2);
         for (let j = 0; j < 4; j++) {
           a += rnd(-0.6, 0.6);
           X += Math.cos(a) * L * rnd(0.18, 0.32);
@@ -626,7 +655,7 @@
         }
         arms.push(arm);
       }
-      cracks.push({ x, y, t: V.t, arms, w: U * 0.0034 * e * (1 + n * 0.12) });
+      cracks.push({ x, y, t: V.t, arms, w: U * 0.0021 * e * (1 + n * 0.12) });
       crown(x, y, 0.5, 0, 'ice');
     } else {
       noise('tok', 0.05, { n: note(y), pan: pan(x) });
@@ -638,7 +667,7 @@
   function dig(x, y, g) {
     const U = V.U,
       e = size(y);
-    holes.push({ x, y, t: V.t, g, r: U * 0.05 * e, a: rnd(0, 9) });
+    holes.push({ x, y, t: V.t, g, r: U * 0.06 * e, a: rnd(0, 9) });
     if (holes.length > 3) holes.shift();
     crown(x, y, 0.8, 0, g);
     V.after(0.06, () => crown(x, y, 1.5));
@@ -655,29 +684,6 @@
   }
   function drawHoles(c, W, H, U) {
     const k = colours();
-    for (const h of holes) {
-      const t = V.t - h.t,
-        r = h.r * (t < 0.08 ? t / 0.08 : t > HOLE - 1.5 ? clamp((HOLE - t) / 1.5, 0, 1) : 1),
-        ice = h.g === 'ice',
-        edge = (more, dy) => {
-          c.beginPath();
-          for (let i = 0; i < 11; i++) {
-            const a = (i / 11) * TAU,
-              q = (r + more) * (0.86 + 0.16 * Math.sin(i * 2.6 + h.a));
-            c.lineTo(h.x + Math.cos(a) * q, h.y + dy + Math.sin(a) * q * 0.42);
-          }
-          c.closePath();
-          c.fill();
-        };
-      if (r < 1) continue;
-      c.lineJoin = 'round';
-      c.fillStyle = ice ? k.snow : k.earth;
-      edge(U * 0.006, 0);
-      c.fillStyle = ice ? k.chill : k.earth;
-      edge(0, 0);
-      c.fillStyle = ice ? mix(k.deep, '#0d2c50', 0.5) : k.deep;
-      edge(-U * 0.004, U * 0.004);
-    }
     for (const q of cracks) {
       const t = V.t - q.t,
         m = t < 0.07 ? Math.ceil((t / 0.07) * 4) : t > 1.2 ? Math.ceil(clamp((2 - t) / 0.8, 0, 1) * 4) : 4;
@@ -705,6 +711,34 @@
         c.fill();
       }
     }
+    // the hole itself lies over them
+    for (const h of holes) {
+      const t = V.t - h.t,
+        r = h.r * (t < 0.08 ? t / 0.08 : t > HOLE - 1.5 ? clamp((HOLE - t) / 1.5, 0, 1) : 1),
+        ice = h.g === 'ice',
+        edge = (more, dy) => {
+          c.beginPath();
+          for (let i = 0; i < 11; i++) {
+            const a = (i / 11) * TAU,
+              q = (r + more) * (0.86 + 0.16 * Math.sin(i * 2.6 + h.a));
+            c.lineTo(h.x + Math.cos(a) * q, h.y + dy + Math.sin(a) * q * 0.42);
+          }
+          c.closePath();
+          c.fill();
+        };
+      if (r < 1) continue;
+      c.lineJoin = 'round';
+      c.fillStyle = ice ? k.snow : k.earth;
+      edge(U * 0.006, 0);
+      c.fillStyle = ice ? k.chill : k.earth;
+      edge(0, 0);
+      c.fillStyle = ice ? mix(k.deep, '#0d2c50', 0.5) : k.pool;
+      edge(-U * 0.004, U * 0.004);
+      c.beginPath();
+      c.ellipse(h.x - r * 0.18, h.y - r * 0.06, r * 0.42, r * 0.035 + 0.6, 0, 0, TAU);
+      c.fillStyle = 'rgba(240,252,250,.4)';
+      c.fill();
+    }
   }
 
   /* ---------- tadpoles ---------- */
@@ -726,7 +760,7 @@
     } else if (lag < U * 0.02 || tads.length) F.still += dt;
     const here = tads.filter(q => !q.gone).length,
       most = V.calm ? 3 : 6;
-    if (F.still > WAIT && here < Math.min(most, 2 + Math.floor((F.still - WAIT) * 2.2)) && !F.left) hatch();
+    if (F.still > WAIT && here < Math.min(most, 2 + Math.floor((F.still - WAIT) * 2.2))) hatch();
     if (good) {
       const p = F.path[F.path.length - 1];
       if (!p || hypot(P.x - p[0], P.y - p[1]) > U * 0.008) F.path.push([P.x, P.y]);
@@ -1197,19 +1231,19 @@
             [0.09, f * 1.12]
           ],
           [
-            [0.005, 0.2 * q],
-            [0.045, 0.13 * q],
+            [0.005, 0.27 * q],
+            [0.045, 0.18 * q],
             [0.11, 0]
           ]
         );
-        if (!i) hiss(d, s, 0.06, 0.05 * v, 2600, 900, 0.8);
-        if (!i && o.k > 1.3) hiss(d, s, 0.13, 0.05 * o.k, 700, 1500, 0.7);
+        if (!i) hiss(d, s, 0.06, 0.16 * v, 2600, 900, 0.8);
+        if (!i && o.k > 1.3) hiss(d, s, 0.16, 0.2 * o.k, 600, 1300, 0.6);
       }
     },
     // A hand moving through it.
     swash(d, t, o) {
       const v = o.v || 0.5;
-      hiss(d, t, 0.22, 0.02 + 0.07 * v, 420 + 300 * v, 900 + 900 * v, 0.7);
+      hiss(d, t, 0.24, 0.12 + 0.5 * v, 400 + 260 * v, 800 + 800 * v, 0.6);
     },
     pat(d, t, o) {
       const f = hz(degree(o.n || 5, night()) + (o.of === 'lid' ? 24 : 0));
@@ -1244,8 +1278,8 @@
     tink(d, t, o) {
       const f = hz(degree(13 + (o.n || 0), night()) + 12);
       for (const [m, l, s] of [
-        [1, 0.1, 0.22],
-        [2.76, 0.04, 0.08]
+        [1, 0.13, 0.22],
+        [2.76, 0.05, 0.08]
       ])
         tone(
           d,
@@ -1257,11 +1291,11 @@
             [s, 0]
           ]
         );
-      hiss(d, t, 0.025, 0.1 + 0.03 * Math.min(6, o.k || 1), 5200, 2400, 0.9);
+      hiss(d, t, 0.03, 0.3 + 0.08 * Math.min(6, o.k || 1), 5200, 2400, 0.8);
     },
     crack(d, t) {
-      hiss(d, t, 0.05, 0.4, 4200, 900, 0.7);
-      hiss(d, t + 0.05, 0.16, 0.2, 1500, 400, 0.8);
+      hiss(d, t, 0.05, 1.1, 4200, 900, 0.6);
+      hiss(d, t + 0.05, 0.18, 0.6, 1500, 400, 0.7);
       tone(
         d,
         t,
@@ -1277,7 +1311,7 @@
       );
     },
     skate(d, t, o) {
-      hiss(d, t, 0.18, 0.02 + 0.045 * (o.v || 0.5), 3800, 6200, 2);
+      hiss(d, t, 0.2, 0.1 + 0.3 * (o.v || 0.5), 3400, 5400, 1.2);
     },
     tok(d, t, o) {
       const f = hz(degree(8 + (o.n || 0), night()));
@@ -1291,15 +1325,15 @@
           [0.07, f * 0.94]
         ],
         [
-          [0.002, 0.26],
-          [0.03, 0.12],
+          [0.002, 0.34],
+          [0.03, 0.16],
           [0.08, 0]
         ]
       );
-      hiss(d, t, 0.05, 0.1, 1100, 350, 0.7);
+      hiss(d, t, 0.05, 0.3, 1100, 350, 0.7);
     },
     drag(d, t, o) {
-      hiss(d, t, 0.2, 0.02 + 0.05 * (o.v || 0.5), 1300, 700, 0.6);
+      hiss(d, t, 0.2, 0.1 + 0.36 * (o.v || 0.5), 1300, 700, 0.6);
     },
     // A freewheel.
     tock(d, t) {
@@ -1312,18 +1346,18 @@
           [0.012, 1500]
         ],
         [
-          [0.001, 0.07],
-          [0.018, 0]
+          [0.001, 0.17],
+          [0.02, 0]
         ]
       );
     },
     // Reeds are dry at the top. Each of them says it a little differently.
     rustle(d, t, o) {
       const f = (3100 + Math.random() * 2600) * (1.15 - Math.min(0.5, o.long || 0.3));
-      hiss(d, t, 0.14, 0.075 * (o.v || 0.6), f, f * 0.55, 1.1);
+      hiss(d, t, 0.14, 0.1 + 0.34 * (o.v || 0.6), f, f * 0.55, 0.9);
     },
     poof(d, t) {
-      hiss(d, t, 0.26, 0.2, 1500, 380, 0.6);
+      hiss(d, t, 0.28, 0.7, 1500, 380, 0.5);
       tone(
         d,
         t,
@@ -1339,7 +1373,7 @@
       );
     },
     shiver(d, t) {
-      for (let i = 0; i < 5; i++) hiss(d, t + i * 0.055, 0.05, 0.09 * (1 - i * 0.14), 900 + i * 160, 2200, 0.9);
+      for (let i = 0; i < 5; i++) hiss(d, t + i * 0.055, 0.05, 0.62 * (1 - i * 0.14), 900 + i * 160, 2200, 0.8);
     },
     nib(d, t) {
       const f = hz(degree(19 + Math.floor(Math.random() * 5), night()));
@@ -1352,7 +1386,7 @@
           [0.03, f]
         ],
         [
-          [0.004, 0.02],
+          [0.004, 0.035],
           [0.05, 0]
         ]
       );
@@ -1368,8 +1402,8 @@
           [0.03, f]
         ],
         [
-          [0.002, 0.1],
-          [0.08, 0.055],
+          [0.002, 0.13],
+          [0.08, 0.075],
           [0.36, 0]
         ]
       );
@@ -1432,6 +1466,7 @@
     border();
     stepDrops(dt);
     stepJet(dt);
+    stepLoud();
     stepRocks(dt);
     stepTads(dt);
     stepReeds(dt);
