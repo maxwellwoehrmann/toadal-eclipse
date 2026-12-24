@@ -43,6 +43,7 @@
       pond: S.pond,
       egg: egg ? 1 : 0,
       leaving: V.leaving ? 1 : 0,
+      bare: S.life.caught < 40 && !S.life.metas ? 1 : 0,
       // a long streak, and only while you are at it: stop for three seconds and so do they
       heat: S.quiet < 3 && S.streak.left > 0 && !egg && !V.leaving && !ending() ? (n >= 250 ? 3 : n >= 100 ? 2 : n >= 25 ? 1 : 0) : 0
     });
