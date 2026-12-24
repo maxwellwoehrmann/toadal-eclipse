@@ -147,9 +147,26 @@
       c.restore();
     }
   }
+  // The plants at the front can be moved by a finger (water.js). As each of them is painted it finds its own place in this list, leaves
+  // word there of where it stands, and hears how far its tip has been pushed. Anywhere else nobody is listening, and nothing moves.
+  let stems = null,
+    nth = 0;
+  const ALONE = { push: 0, bare: 0 };
+  // x, y: its foot. h: how long. tip: how far to one side it ends. turn: 0 if it stands, PI if it hangs. wide: half its width.
+  // is: what it is, if it is not a leaf (cattail, rose, wheel, steel, rubber, stones).
+  function stem(x, y, h, tip, turn = 0, wide = 0, is = '') {
+    if (!stems) return (stem.last = ALONE);
+    const q = (stem.last = stems[nth] || (stems[nth] = { push: 0, v: 0, bare: 0 }));
+    nth++;
+    return Object.assign(q, { x, y, h, tip, turn, wide, is });
+  }
+  // What is bent over is not as tall.
+  const stoop = (push, h) => (push * push * 0.45) / h;
   function cattail(c, x, y, h, lean, sway, col, head) {
-    const tx = x + lean + sway,
-      ty = y - h;
+    const q = stem(x, y, h, lean + sway, 0, 0, head ? 'cattail' : ''),
+      tip = lean + sway + q.push,
+      tx = x + tip,
+      ty = y - h + stoop(q.push, h);
     c.beginPath();
     c.moveTo(x, y);
     c.quadraticCurveTo(x + lean * 0.2, y - h * 0.6, tx, ty);
@@ -157,11 +174,12 @@
     c.strokeStyle = col;
     c.lineCap = 'round';
     c.stroke();
-    if (!head) return;
+    if (!head || q.bare > 0.98) return tip;
     const a = Math.atan2(h * 0.4, tx - (x + lean * 0.2 + (tx - x) * 0.3));
     c.save();
     c.translate(tx, ty);
     c.rotate(Math.PI / 2 - a);
+    if (q.bare) c.scale(1 - q.bare, 1 - q.bare); // it burst, and this is the next one
     c.beginPath();
     c.roundRect(-h * 0.023, -h * 0.01, h * 0.046, h * 0.17, h * 0.023);
     c.fillStyle = head;
@@ -177,15 +195,20 @@
     c.strokeStyle = col;
     c.stroke();
     c.restore();
+    return tip;
   }
+  // Both of these say how far to one side of its foot the tip has ended up, for whoever wants to hang something on it.
   function blade(c, x, y, h, lean, sway, wd, col) {
+    const { push } = stem(x, y, h, lean + sway),
+      tip = lean + sway + push;
     c.beginPath();
     c.moveTo(x - wd / 2, y);
-    c.quadraticCurveTo(x - wd * 0.3 + lean * 0.25, y - h * 0.55, x + lean + sway, y - h);
+    c.quadraticCurveTo(x - wd * 0.3 + lean * 0.25, y - h * 0.55, x + tip, y - h + stoop(push, h));
     c.quadraticCurveTo(x + wd * 0.7 + lean * 0.25, y - h * 0.5, x + wd / 2, y);
     c.closePath();
     c.fillStyle = col;
     c.fill();
+    return tip;
   }
   function pad(c, x, y, r, L, o = {}) {
     const ry = r * 0.34,
@@ -629,6 +652,12 @@
     }
     // Plants at the very front, cropped by the edges, dark so the pond glows behind them.
     function front(c, w, h, s) {
+      stems = s.stems || null;
+      nth = 0;
+      plants(c, w, h, s);
+      stems = null;
+    }
+    function plants(c, w, h, s) {
       const A = ART[s.pond];
       if (A && A.front) return A.front(c, w, h, Math.min(w, h * 1.15), L, s.t);
       const u = Math.min(w, h * 1.15),
@@ -665,9 +694,25 @@
     return { back, moon, sky, glints, front, shade, extra, shapes, travel, light: () => L };
   }
 
+  // Is there water at this place, across the pond and down it (0 to 1)? Most ponds are nothing else. The ones where the water does not
+  // move say where it is open: ART[pond].open is the edge of it.
+  function wetAt(pond, x, y) {
+    const edge = ART[pond] && ART[pond].open;
+    let wet = y > 0;
+    if (!edge || !wet) return wet;
+    wet = false;
+    edge.forEach(([ax, ay], i) => {
+      const [bx, by] = edge[i ? i - 1 : edge.length - 1];
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) wet = !wet;
+    });
+    return wet;
+  }
+
   TE.backdrop = {
     create,
     ART,
+    wetAt,
+    stem,
     pad,
     padFor: id => (ART[id] && ART[id].pad) || ((c, x, y, r, o) => pad(c, x, y, r, null, o)),
     lotus,

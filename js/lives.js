@@ -389,7 +389,7 @@
     const e = V.egg,
       q = V.hero;
     if (Math.hypot(x - q.x, y - (q.y - V.U * 0.1)) > V.U * 0.2) {
-      V.ripple(x, y, V.U * 0.04);
+      if (!V.missed(x, y)) V.ripple(x, y, V.U * 0.04);
       return false;
     }
     if (out || e.n > 2) return true;

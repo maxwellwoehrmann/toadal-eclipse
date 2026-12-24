@@ -6,7 +6,7 @@
   'use strict';
   const TE = (root.TE = root.TE || {});
   const { smooth, oval, line, mix, alpha, seeded, TAU } = TE.draw;
-  const { ART, blade, cattail, trees, ridge } = TE.backdrop;
+  const { ART, blade, cattail, stem, trees, ridge } = TE.backdrop;
   const INK = '#1d2630',
     PI = Math.PI,
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -737,9 +737,10 @@
         ],
         0.018
       );
+      const wheel = stem(x, y, R, 0, 0, 0, 'wheel');
       c.beginPath();
       for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * PI + t * 0.04,
+        const a = (i / 9) * PI + t * 0.04 + (wheel.spun || 0),
           X = Math.cos(a) * R,
           Y = Math.sin(a) * R;
         c.moveTo(x + X, y + Y);
@@ -754,7 +755,8 @@
       dot(c, x, y, u * 0.018, u * 0.018, f);
       dot(c, x + u * 0.003, y - u * 0.003, u * 0.008, u * 0.008, f2);
       // a traffic cone, on holiday
-      put(c, w - u * 0.05, h + u * 0.015, u * 0.0034, -0.2, c => {
+      const { push } = stem(w - u * 0.05, h + u * 0.015, u * 0.34, 0, -0.2, u * 0.06, 'rubber');
+      put(c, w - u * 0.05, h + u * 0.015, u * 0.0034, -0.2 + push / (u * 0.34), c => {
         const col = mix('#e8702c', f, 0.5),
           pale = mix('#f3e6cf', f, 0.5),
           band = (a, b) =>
@@ -1301,16 +1303,17 @@
           blade(c, X + d * (0.004 + i * 0.0165), h + 6, u * (i % 2 ? 0.15 : 0.165), 0, sway * 0.4, u * 0.018, i % 2 ? f2 : f);
       }
       // somebody's seven iron
-      const x = w - u * 0.115;
+      const x = w - u * 0.115,
+        { push } = stem(x - u * 0.045, h + 6, u * 0.4, -u * 0.05, 0, u * 0.01, 'steel');
       for (const p of [0, 1]) {
         c.beginPath();
         c.moveTo(x - u * 0.045, h + 6);
-        c.lineTo(x, h - u * 0.2);
-        c.lineTo(x - u * 0.095, h - u * 0.4);
+        c.lineTo(x + push * 0.3, h - u * 0.2);
+        c.lineTo(x - u * 0.095 + push, h - u * 0.4);
         c.lineCap = 'round';
         edge(c, u * (p ? 0.006 : 0.014), p ? steel : f);
       }
-      put(c, x - u * 0.095, h - u * 0.4, u * 0.0024, -0.3, c => {
+      put(c, x - u * 0.095 + push, h - u * 0.4, u * 0.0024, -0.3 + push / (u * 0.3), c => {
         c.beginPath();
         c.moveTo(5, 8);
         c.lineTo(5, -2);
@@ -1702,6 +1705,7 @@
     pool(c, w, h, hz, u) {
       smooth(c, shore(w, h, hz, u, -0.006));
     },
+    open: SHORE,
     light: {
       dawn: {
         sky: ['#9a8cc4', '#f2b1ae', '#ffe6b8'],
@@ -1823,10 +1827,10 @@
           z = u * (0.14 + r() * 0.3) * (1.1 - k * 0.55),
           lean = u * (k * 0.16 + r() * 0.05),
           sway = Math.sin(t * 0.9 + i * 0.4) * u * 0.007;
-        blade(c, x, h + 6, z, lean, sway, u * 0.0085, i % 3 ? f : f2);
+        const tip = blade(c, x, h + 6, z, lean, sway, u * 0.0085, i % 3 ? f : f2);
         if (i % 5 === 0)
           for (let j = 0; j < 5; j++)
-            dot(c, x + (lean + sway) * (1 - j * 0.09) - j * u * 0.001, h + 6 - z * (1 - j * 0.055), u * 0.0042, u * 0.0085, f2, j % 2 ? -0.4 : 0.5);
+            dot(c, x + tip * (1 - j * 0.09) - j * u * 0.001, h + 6 - z * (1 - j * 0.055), u * 0.0042, u * 0.0085, f2, j % 2 ? -0.4 : 0.5);
       }
       put(c, w - u * 0.045, h + u * 0.02, u * 0.0027, 0, c => {
         for (const [x, y, rx, ry, a] of [

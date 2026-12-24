@@ -6,7 +6,7 @@
   'use strict';
   const TE = (root.TE = root.TE || {});
   const { smooth, mirrored, oval, line, mix, alpha, seeded, TAU } = TE.draw;
-  const { ART, ridge, blade, cattail } = TE.backdrop;
+  const { ART, ridge, blade, cattail, stem } = TE.backdrop;
   let waving = false,
     clock = 0; // set by extra(): somebody is there to wave the flags, and what time it is
 
@@ -794,7 +794,8 @@
       ]) {
         const s = Math.sin(t * 0.6 + i * 2) * u * 0.012,
           H = h * y,
-          X = k => x + u * 0.012 * Math.sin(k * 5 + i) + s * k * k;
+          { push } = stem(x, -4, H, 0, Math.PI, u * 0.02),
+          X = k => x + u * 0.012 * Math.sin(k * 5 + i) + (s - push) * k * k;
         line(
           c,
           [0, 0.25, 0.5, 0.75, 1].map(k => [X(k), H * k - 4]),
@@ -815,9 +816,15 @@
         c.fill();
       }
       // leaves bigger than any toad, and somebody. They shut now and then, and then there is nobody
-      leaf(c, BANANA, -u * 0.02, h + u * 0.04, u * 0.53, 0.1 + sw(1), f2, rib2, 0.1);
+      let moved = 0;
+      const big = (half, x, y, s, turn, ...rest) => {
+        const { push } = stem(x, y, s, 0, turn, s * (half === MONSTERA ? 0.3 : 0.13));
+        if (x < u) moved = Math.max(moved, Math.abs(push) / s);
+        leaf(c, half, x, y, s, turn + push / s, ...rest);
+      };
+      big(BANANA, -u * 0.02, h + u * 0.04, u * 0.53, 0.1 + sw(1), f2, rib2, 0.1);
       const e = t % 13,
-        open = e > 10.4 ? 0 : e % 4.3 < 0.16 ? 0.15 : 1,
+        open = e > 10.4 || moved > 0.07 ? 0 : e % 4.3 < 0.16 ? 0.15 : 1,
         lx = Math.sin(t * 0.37) * u * 0.003;
       curve(
         c,
@@ -839,12 +846,12 @@
           dot(c, x + lx, y, u * 0.0045, u * 0.0095 * open, '#12201a');
           if (open === 1) dot(c, x + u * 0.004, y - u * 0.005, u * 0.003, u * 0.003, '#ffffff');
         }
-      leaf(c, MONSTERA, -u * 0.14, h - u * 0.4, u * 0.24, 1.15 + sw(2), f, rib, 0.06);
-      leaf(c, MONSTERA, -u * 0.12, h + u * 0.01, u * 0.32, 0.4 + sw(4), f, rib, 0.06);
-      leaf(c, BANANA, w + u * 0.045, h + u * 0.04, u * 0.56, -0.05 - sw(5), f2, rib2, -0.14);
-      leaf(c, BANANA, w + u * 0.03, h + u * 0.04, u * 0.36, -0.3 - sw(6), f, rib, -0.14);
-      leaf(c, MONSTERA, w + u * 0.14, h - u * 0.02, u * 0.32, -0.5 - sw(7), f, rib, -0.06);
-      leaf(c, MONSTERA, -u * 0.06, -u * 0.05, u * 0.23, 2.3 + sw(3), f, rib, 0.06);
+      big(MONSTERA, -u * 0.14, h - u * 0.4, u * 0.24, 1.15 + sw(2), f, rib, 0.06);
+      big(MONSTERA, -u * 0.12, h + u * 0.01, u * 0.32, 0.4 + sw(4), f, rib, 0.06);
+      big(BANANA, w + u * 0.045, h + u * 0.04, u * 0.56, -0.05 - sw(5), f2, rib2, -0.14);
+      big(BANANA, w + u * 0.03, h + u * 0.04, u * 0.36, -0.3 - sw(6), f, rib, -0.14);
+      big(MONSTERA, w + u * 0.14, h - u * 0.02, u * 0.32, -0.5 - sw(7), f, rib, -0.06);
+      big(MONSTERA, -u * 0.06, -u * 0.05, u * 0.23, 2.3 + sw(3), f, rib, 0.06);
     }
   };
   /* ---------- the castle moat: there is a princess, and she is holding you slightly too tightly ---------- */
@@ -1322,7 +1329,7 @@
     curve(c, side(1).concat(side(-1).reverse()), col);
   }
   // Briars, curling at the ends like the border of an old book.
-  function briar(c, pts, curl, col, rib, t, seed) {
+  function briar(c, pts, curl, col, rib, t, seed, push = 0) {
     const [x, y, r, a0, d] = curl,
       all = pts.slice();
     for (let i = 0; i < 11; i++) {
@@ -1330,7 +1337,7 @@
         k = r * (1 - i / 12.5);
       all.push([x + Math.cos(a) * k, y + Math.sin(a) * k]);
     }
-    const sway = all.map(p => [p[0] + Math.sin(t * 0.8 + seed + p[1] * 3) * p[1] * -0.012, p[1]]);
+    const sway = all.map(p => [p[0] + Math.sin(t * 0.8 + seed + p[1] * 3) * p[1] * -0.012 + push * Math.pow(p[1] / y, 2), p[1]]);
     taper(c, sway, 0.017, 0.004, col);
     for (let i = 1; i < pts.length; i++) {
       const p = sway[i],
@@ -1644,7 +1651,8 @@
         c.translate(X, h);
         c.scale(d * u, u);
         const k = d > 0 ? 1 : 1.16,
-          m = pts => pts.map(p => [p[0], p[1] * k]);
+          m = pts => pts.map(p => [p[0], p[1] * k]),
+          pushed = (x, tall) => (stem(X + d * u * x, h, u * tall * k, d * u * 0.02, 0, u * 0.014).push * d) / u;
         const A = briar(
           c,
           m([
@@ -1658,7 +1666,8 @@
           f,
           rib,
           t,
-          d
+          d,
+          pushed(0.03, 0.43)
         );
         const B = briar(
           c,
@@ -1672,11 +1681,17 @@
           f,
           rib,
           t,
-          d + 2
+          d + 2,
+          pushed(0.09, 0.262)
         );
-        rose(c, A[3][0] + 0.004, A[3][1], 0.034, ...cols);
-        rose(c, B[2][0] - 0.002, B[2][1] + 0.008, 0.029, ...cols);
-        rose(c, A[1][0] - 0.012, A[1][1] - 0.01, 0.036, ...cols);
+        for (const [x, y, s] of [
+          [A[3][0] + 0.004, A[3][1], 0.034],
+          [B[2][0] - 0.002, B[2][1] + 0.008, 0.029],
+          [A[1][0] - 0.012, A[1][1] - 0.01, 0.036]
+        ]) {
+          rose(c, x, y, s, ...cols);
+          stem(X + d * u * x, h + u * y, u * s, 0, 0, 0, 'rose');
+        }
         c.restore();
       }
     }
@@ -1890,6 +1905,7 @@
       }
   }
 
+  // The hole in the ice, in shares of the width and of the depth of the lake.
   const HOLE = [
     [0.31, 0.27],
     [0.35, 0.15],
@@ -1909,6 +1925,7 @@
       const at = k => HOLE.map(p => [(0.5 + (p[0] - 0.5) * k) * w, hz + (0.28 + (p[1] - 0.28) * k) * (h - hz) + u * 0.012]);
       smooth(c, at(0.95));
     },
+    open: HOLE,
     light: {
       dawn: {
         sky: ['#97bee3', '#d8ddf0', '#ffe7d8'],
@@ -2360,9 +2377,9 @@
             l = d * u * (0.03 + R() * 0.09),
             s = sw(i + side * 4),
             y = h + 6;
-          blade(c, x, y, hh, l, s, u * 0.02, i % 3 ? f : f2);
+          const tip = blade(c, x, y, hh, l, s, u * 0.02, i % 3 ? f : f2);
           if (i % 2 === 0) continue;
-          const on = (k, o) => [2 * k * (1 - k) * l * 0.25 + k * k * (l + s) + x - d * o, y - 2 * k * (1 - k) * hh * 0.55 - k * k * hh];
+          const on = (k, o) => [2 * k * (1 - k) * l * 0.25 + k * k * tip + x - d * o, y - 2 * k * (1 - k) * hh * 0.55 - k * k * hh];
           curve(
             c,
             [on(0.93, 0), on(0.84, u * 0.008), on(0.7, u * 0.012), on(0.57, u * 0.009), on(0.5, 0), on(0.62, -u * 0.002), on(0.8, -u * 0.001)],
@@ -2379,10 +2396,12 @@
               [0.105, 0.33, 0.05]
             ]) {
           const x = X + d * u * a,
-            s = sw(side * 3 + k * 9);
-          cattail(c, x, h + 4, u * k, d * u * l, s, f, head);
-          dot(c, x + d * u * l + s, h + 4 - u * k + u * 0.004, u * k * 0.036, u * k * 0.03, snow);
-          dot(c, x + d * u * l + s + u * k * 0.008, h + 4 - u * k - u * 0.006, u * k * 0.022, u * k * 0.022, snow);
+            s = sw(side * 3 + k * 9),
+            tip = x + cattail(c, x, h + 4, u * k, d * u * l, s, f, head),
+            cap = 1 - stem.last.bare; // it falls off with the head
+          if (cap < 0.1) continue;
+          dot(c, tip, h + 4 - u * k + u * 0.004, u * k * 0.036 * cap, u * k * 0.03 * cap, snow);
+          dot(c, tip + u * k * 0.008, h + 4 - u * k - u * 0.006, u * k * 0.022 * cap, u * k * 0.022 * cap, snow);
         }
         curve(
           c,
@@ -3054,7 +3073,8 @@
       stone(u * 0.17, h + u * 0.035, u * 0.11, u * 0.085);
       stone(w + u * 0.01, h + u * 0.02, u * 0.19, u * 0.19);
       stone(w - u * 0.19, h + u * 0.04, u * 0.1, u * 0.08);
-      let y = h - u * 0.125;
+      let y = h - u * 0.125,
+        lean = stem(u * 0.055, y, u * 0.2, 0, 0, u * 0.034, 'stones').push; // nobody used any glue
       for (const [a, b] of [
         [0.062, 0.026],
         [0.05, 0.022],
@@ -3062,7 +3082,7 @@
         [0.03, 0.017],
         [0.019, 0.013]
       ]) {
-        stone(u * 0.055 + (((a * 40) % 1) - 0.5) * u * 0.008, y, a * u, b * u);
+        stone(u * 0.055 + (((a * 40) % 1) - 0.5) * u * 0.008 + lean * Math.pow(Math.max(0, h - u * 0.125 - y) / (u * 0.14), 1.6), y, a * u, b * u);
         y -= b * u * 1.5;
       }
       const r = seeded(17);
@@ -3071,16 +3091,17 @@
           x = side ? w - r() * u * 0.24 : u * 0.1 + r() * u * 0.17,
           y0 = h + 4,
           hh = u * (0.05 + r() * 0.07),
-          sw = Math.sin(t * 0.9 + i) * u * 0.004;
+          lean = (side ? -1 : 1) * hh * 0.16,
+          sw = Math.sin(t * 0.9 + i) * u * 0.004 + stem(x, y0, hh, lean, 0, u * 0.008).push;
         c.beginPath();
         c.moveTo(x, y0);
-        c.quadraticCurveTo(x, y0 - hh * 0.6, x + sw + (side ? -1 : 1) * hh * 0.16, y0 - hh);
+        c.quadraticCurveTo(x, y0 - hh * 0.6, x + sw + lean, y0 - hh);
         c.lineWidth = Math.max(1.4, u * 0.0045);
         c.strokeStyle = dark;
         c.lineCap = 'round';
         c.stroke();
         if (i % 3) {
-          const fx = x + sw + (side ? -1 : 1) * hh * 0.16,
+          const fx = x + sw + lean,
             k = u * 0.0085;
           for (let p = 0; p < 5; p++)
             dot(c, fx + Math.cos((p / 5) * TAU) * k, y0 - hh + Math.sin((p / 5) * TAU) * k, k * 0.72, k * 0.72, mix('#4f7be0', dark, L.night * 0.5));
