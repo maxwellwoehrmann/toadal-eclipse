@@ -4,7 +4,7 @@
   'use strict';
   const TE = (root.TE = root.TE || {}),
     X = TE.data,
-    { fmt, words, dist, span } = TE,
+    { fmt, words, rank, dist, span } = TE,
     { drawToad, LOOKS } = TE.toads,
     { drawFly } = TE.flies;
   const $ = q => document.querySelector(q),
@@ -223,12 +223,56 @@
     set(pill.lastChild, fmt(cost));
     flag(box, 'can', ok);
     if (box._ok !== ok) {
+      if (ok) nowYouCan(box, pill, cost);
+      else box._poor = performance.now();
       box._ok = ok;
       box.setAttribute('aria-disabled', !ok);
     }
     prop(pill, '--f', ok ? 1 : Math.round(clamp(S.flies / cost, 0, 1) * 200) / 200);
     const sm = box.querySelector('.pay small');
     if (sm) set(sm, ok ? extra || '' : wait(cost));
+  }
+
+  // The moment something comes within reach it breathes once: once for each price, and only if you have had to wait for it.
+  let breathed = 0;
+  function nowYouCan(box, pill, cost) {
+    const t = performance.now();
+    if (box._ok !== false || !(t - box._poor > 4000) || cost <= (box._said || 0)) return;
+    box._said = cost;
+    if (still() || t - breathed < 900 || t - touched < 1500 || !box.offsetParent) return;
+    breathed = t;
+    const ring = (r, a) => `0 3px 0 var(--tongue-deep), 0 0 0 ${r}px rgba(214,48,93,${a})`;
+    pill.animate(
+      [
+        { transform: 'scale(1)', boxShadow: ring(0, 0.5) },
+        { transform: 'scale(1.08)', boxShadow: ring(4, 0.3), offset: 0.35 },
+        { transform: 'scale(1)', boxShadow: ring(11, 0) }
+      ],
+      { duration: 620, easing: 'ease-out' }
+    );
+  }
+  // Ten of them, or twenty-five: the bar runs full, lights up, and starts again from nothing.
+  function doubled(n, bar, to) {
+    if (!bar.animate || !n.offsetParent) return;
+    const leaf = getComputedStyle(bar).backgroundColor,
+      from = getComputedStyle(bar).width,
+      gold = '#ffd35a';
+    bar.animate(
+      still()
+        ? [{ background: gold }, { background: gold, offset: 0.7 }, { background: leaf }]
+        : [
+            { width: from, background: leaf, easing: 'ease-in' },
+            { width: '100%', background: leaf, offset: 0.2 },
+            { width: '100%', background: gold, offset: 0.24 },
+            { width: '100%', background: gold, offset: 0.58, easing: 'cubic-bezier(.5,0,.2,1)' },
+            { width: '0%', background: gold, offset: 0.8, easing: 'ease-out' },
+            { width: to, background: leaf }
+          ],
+      { duration: 760 }
+    );
+    const t = el('b', 'twice', '×2');
+    n.querySelector('.n').after(t);
+    setTimeout(() => t.remove(), 1500);
   }
 
   function liveLine(id, d) {
@@ -318,33 +362,26 @@
     }
   }
   function drawShop(force) {
-    const busy = !force && performance.now() - touched < 1500; // somebody is buying toads: nothing above their finger moves until they stop
+    const busy = (!force && performance.now() - touched < 1500) || !!(sweep && !sweep.turn); // somebody is buying toads: nothing above their finger moves until they stop
     // improvements
     const room = allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6; // the toads underneath have to be on the screen as well
-    const ups = g.upgradesOpen().sort((a, b) => a.cost - b.cost),
+    const box = $('#ideas'),
+      ups = g.upgradesOpen().sort((a, b) => a.cost - b.cost),
       shown = ups.slice(0, allIdeas ? 99 : room),
-      key = shown.map(u => u.id).join();
+      ghosts = [...box.children].filter(n => !n.dataset.id), // cards that have been bought and are on their way out
+      key = shown.map(u => u.id).join() + (ups.length || ghosts.length ? '' : 'none');
     if (!busy) {
-      $('#ideaBox').hidden = !ups.length;
-      let left = S.flies,
-        n = 0;
-      for (const u of ups)
-        if (!u.rival) {
-          const c = g.upCost(u);
-          if (c > left) break;
-          left -= c;
-          n++;
-        }
-      $('#btnAll').hidden = n < 3;
+      $('#btnAll').hidden = affordable().length < 3;
       set($('#ideaMore'), ups.length > shown.length ? `and ${ups.length - shown.length} more` : allIdeas && ups.length > 3 ? 'fewer' : '');
       $('#ideaMore').hidden = !$('#ideaMore').textContent;
     }
     if (key !== sig.ups && !busy) {
+      const first = sig.ups === undefined;
       sig.ups = key;
-      const box = $('#ideas'),
-        old = {};
+      const old = {};
       for (const n of [...box.children]) old[n.dataset.id] = n;
-      const list = shown.map(u => {
+      const fresh = [],
+        list = shown.map(u => {
           let n = old[u.id];
           if (!n) {
             n = el(
@@ -356,16 +393,39 @@
             n.dataset.id = u.id;
             n.title = u.joke;
             upIcon(n.firstChild, 42, u);
+            fresh.push(n);
           }
           return n;
         }),
         home = box.scrollLeft < 8;
-      swap(box, list);
-      if (home) box.scrollLeft = 0;
+      if (!first && !still()) {
+        box.style.scrollSnapType = 'none'; // or the scroller goes after a card that is only on its way
+        clearTimeout(box._snap);
+        box._snap = setTimeout(() => (box.style.scrollSnapType = ''), gap + 420);
+      }
+      slide(
+        first ? [] : [...box.children, $('#many').closest('.two > div')],
+        () => {
+          $('#ideaBox').hidden = !ups.length && !ghosts.length;
+          swap(box, [...list, ...ghosts]);
+          if (home) box.scrollLeft = 0;
+        },
+        gap
+      );
+      if (!first && !still())
+        fresh.forEach((n, i) =>
+          n.animate([{ opacity: 0, transform: 'translate(0,30px)' }, { opacity: 1, offset: 0.25 }, { opacity: 1, transform: 'none' }], {
+            duration: 180,
+            delay: gap + 30 + i * 22,
+            fill: 'backwards',
+            easing: 'cubic-bezier(.25,.9,.35,1)'
+          })
+        );
     }
-    for (const n of $('#ideas').children) {
-      const u = X.UP[n.dataset.id],
-        c = g.upCost(u);
+    for (const n of box.children) {
+      const u = X.UP[n.dataset.id];
+      if (!u || n.classList.contains('taken')) continue;
+      const c = g.upCost(u);
       payment(n, c, S.flies >= c);
     }
     // toads, newest first, with the next one as a shape in the mist
@@ -407,8 +467,10 @@
         stay =
           performance.now() - touched < 4000 && [...box.children].find(n => n.classList.contains('buy') && n.getBoundingClientRect().bottom > top),
         y0 = stay && stay.getBoundingClientRect().top;
-      swap(box, list);
-      if (stay && stay.isConnected) P.scrollTop += stay.getBoundingClientRect().top - y0;
+      slide([...box.children], () => {
+        swap(box, list);
+        if (stay && stay.isConnected) P.scrollTop += stay.getBoundingClientRect().top - y0;
+      });
       $('#many').hidden = vis.length < 2;
       $('#many').parentNode.hidden = !vis.length;
     }
@@ -432,7 +494,12 @@
         prev = Math.max(0, ...X.MILESTONES.filter(m => m <= d.own));
       pip.hidden = id === 'axolotl' || id === 'surinam' || !d.own;
       if (!pip.hidden) {
-        prop(pip.firstChild, '--w', Math.round(((d.own - prev) / (d.next - prev)) * 100) + '%');
+        const i = pip.firstChild,
+          w = Math.round(((d.own - prev) / (d.next - prev)) * 100) + '%',
+          full = g.steps(d.own);
+        if (full > i._full) doubled(n, i, w);
+        i._full = full;
+        prop(i, '--w', w);
         pip.title = `${d.own} of ${d.next}, then double`;
       }
     }
@@ -1038,6 +1105,7 @@
     });
     const key = list.map(q => q[0].id).join() + C.clientHeight;
     if (key !== sig.climb) {
+      if (sig.climb) name();
       sig.climb = key;
       const old = {};
       for (const n of [...C.querySelectorAll('.stop')]) old[n.dataset.id] = n;
@@ -1082,34 +1150,155 @@
     if (!TE.moments.up) prop(C.querySelector('.lickup'), '--h', C.tall.toFixed(1) + '%'); // or else your tongue takes it up
   }
 
+  // On a wide screen the name of what is next is put away again after a moment: it lies across the best part of the sky.
+  let named = 0;
+  function name(secs = 4) {
+    const C = $('#climb');
+    C.classList.add('tell');
+    clearTimeout(named);
+    named = setTimeout(() => C.classList.remove('tell'), secs * 1000);
+  }
+
   /* ---------- over the water ---------- */
   let buffKey = '',
     measured = 0; // when to look again at how much sky the counter takes up
-  // The number runs to where it is going instead of jumping there. Small numbers are exact, because you are counting along.
-  let shown = 0;
+
+  // The count. It runs to where it is going instead of jumping there, and drains when you pay. Small numbers are exact, because
+  // you are counting along. What is still in your mouth, or still on its way here, has been counted but is not shown yet.
+  const RUN = 13,
+    DRAIN = 9;
+  let shown = 0,
+    rate = 0, // the line under it
+    pace = RUN,
+    mouth = 0, // caught by hand, not swallowed
+    mouthT = 0,
+    jolt = 0, // how far out of shape it is
+    joltV = 0,
+    gold = 0,
+    half = false,
+    loose = true; // it has changed its length, see fit()
+  const road = new Set(); // big sums on their way, see travel()
   function roll(dt) {
-    let real = S.flies - (TE.scene.due || 0); // due: won, and still on its way up here
-    if (real < 0) real = Math.min(S.flies, shown); // and spent already
-    const gap = real - shown;
-    if (real < 100 || Math.abs(gap) < real * 3e-4 + 0.5) shown = real;
-    else shown += gap * (1 - Math.exp(-dt * (gap < 0 ? 22 : 11)));
-    if (Math.abs(real - shown) > 0 || shown !== lastShown) number();
-  }
-  let lastShown = -1;
-  function number() {
-    lastShown = shown;
-    const w = words(Math.floor(shown)),
-      N = $('#flies');
-    if (N._t !== w[0]) {
-      if (!N._t || N._t.length !== w[0].length) measured = 0;
-      N._t = w[0];
-      N.innerHTML = w[0].replace(/\d/g, '<i>$&</i>');
+    if ((TE.finale && TE.finale.on) || !g) return;
+    if (mouth && (mouthT += dt) > 0.7) mouth = 0; // whatever has become of that tongue
+    let wait = mouth + (TE.scene.due || 0); // due: what the Croak has won, and is still telling everybody about (powers.js)
+    for (const q of road) {
+      if ((q.t -= dt) < 0) arrive(q, q.n);
+      else wait += q.n;
     }
-    set($('#unit'), (w[1] ? w[1] + ' ' : '') + (S.flies === 1 ? 'fly' : 'flies'));
+    const to = Math.max(0, S.flies - wait),
+      gap = to - shown;
+    if (Math.abs(gap) < 0.6 || S.flies < 100 || Math.abs(gap) < to * 1e-9) shown = to;
+    else shown += gap * (1 - Math.exp(-dt * (gap < 0 ? DRAIN : pace)));
+    pace += (RUN - pace) * Math.min(1, dt * 0.9);
+    const more = D.income - rate;
+    if (Math.abs(more) < D.income * 0.004) rate = D.income;
+    else rate += more * (1 - Math.exp(-dt * 6));
+    flag($('#rate'), 'up', more > D.income * 0.02);
+    if (jolt || joltV) {
+      for (let i = 0, h = Math.min(dt, 0.05) / 3; i < 3; i++) {
+        joltV -= (jolt * 1900 + joltV * 46) * h;
+        jolt += joltV * h;
+      }
+      if (Math.abs(jolt) < 0.004 && Math.abs(joltV) < 0.4) jolt = joltV = 0;
+      $('#count').style.transform = jolt ? `scale(${(1 + jolt * 0.09).toFixed(3)},${(1 + jolt * 0.13).toFixed(3)})` : '';
+    }
+    if (gold > 0 && (gold -= dt) <= 0) flag($('#count'), 'rich', false);
+    if (TE.scene.slow && (half = !half)) return;
+    number();
+  }
+  // Something has just been counted. k: how hard, 1 for a fly you have swallowed yourself. It tops the jolt up and never adds to it.
+  function bump(k = 0.45) {
+    if (!still()) joltV = Math.max(joltV, 81 * k * (1 - 0.6 * clamp(jolt / k, 0, 1)));
+  }
+  const form = t => t.replace(/\d/g, '0');
+  function number() {
+    const n = Math.floor(shown + 1e-6),
+      w = words(n, true),
+      N = $('#flies'),
+      was = N._t || '';
+    if (was !== w[0]) {
+      if (form(was) !== form(w[0])) {
+        N.innerHTML = [...w[0]].map(c => (c >= '0' && c <= '9' ? `<i>${c}</i>` : `<s>${c}</s>`)).join('');
+        loose = true;
+      } else
+        for (let i = 0; i < was.length; i++)
+          if (was[i] !== w[0][i]) N.childNodes[i].firstChild.data = w[0][i];
+      N._t = w[0];
+    }
+    const u = (w[1] ? w[1] + ' ' : '') + (n === 1 ? 'fly' : 'flies');
+    if ($('#unit')._t !== u) {
+      loose = true;
+      set($('#unit'), u);
+    }
+    if (loose) fit();
+    const r = rank(n);
+    if (r > (S.life.word || 0)) newWord(r);
+    set($('#rate'), D.income >= 0.05 && S.life.caught > 5 && !S.flags.egg ? `${fmt(rate)} a second` : '');
+  }
+  // On a narrow phone the long ones have to breathe in, so as not to end up behind the buttons.
+  function fit() {
+    loose = false;
+    measured = 0;
+    const C = $('#count'),
+      a = $('#flies'),
+      z = $('#unit');
+    prop(C, '--fit', 1);
+    const room = $('#corner').getBoundingClientRect().left - $('#hud').getBoundingClientRect().left - 10,
+      long = z.offsetLeft + z.offsetWidth - a.offsetLeft;
+    if (room > 60 && long > room) prop(C, '--fit', Math.max(0.6, room / long).toFixed(3));
+  }
+  // The first time ever that there is a new word for it, it rolls into place, and you look up.
+  function newWord(r) {
+    S.life.word = r;
+    const V = TE.scene,
+      a = $('#flies').getBoundingClientRect(),
+      z = V.cv.getBoundingClientRect(),
+      up = { x: a.left - z.left + a.width / 2, y: a.top - z.top + a.height / 2, t: V.t + 1.9 };
+    V.hero.aimAt = up;
+    V.hero.awe = up.t;
+    V.hero.thinkIn = 0;
+    if (!still()) V.hero.sqv = -6;
+    shine(1.9);
+    TE.audio.sfx('arrive');
+    if (still()) return;
+    const cells = [...$('#flies').children],
+      go = (n, i) =>
+        n.animate([{ transform: 'translateY(.85em)', opacity: 0 }, { transform: 'none', opacity: 1 }], {
+          duration: 280,
+          delay: i * 42,
+          easing: 'cubic-bezier(.3,1.6,.5,1)',
+          fill: 'backwards'
+        });
+    cells.reverse().forEach((n, i) => go(n, i + (r > 2 ? 3 : 0)));
+    if (r > 2) go($('#unit'), 0);
+  }
+  function shine(secs) {
+    gold = Math.max(gold, secs);
+    flag($('#count'), 'rich', true);
+  }
+
+  // Something large has been won. It was paid at once, as everything is, but it says so where it happened, and the count does not
+  // know about it until it has travelled there. n: how many (already paid). x, y: where, in the pond's own pixels.
+  // o: size and col of the number, wait: how long it hangs there first, text: if it should say something other than +n,
+  // bare: if you have shown the number yourself and only want the flies.
+  function travel(n, x, y, o = {}) {
+    if (!(n > 0)) return;
+    const V = TE.scene,
+      many = clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16),
+      q = { n, t: 6 }; // it always gets there in the end
+    road.add(q);
+    if (!TE.moments.stream(x, y, many, { text: '+' + fmt(n), ...o, sum: n, land: (k, first) => arrive(q, k, first) })) road.delete(q);
+  }
+  // k: how much of it has got here. The number itself comes first, and weighs more than all the flies behind it.
+  function arrive(q, k, first) {
+    pace = Math.min(pace, q.pace || 6);
+    bump(first ? 1.7 : 0.4);
+    shine(0.7);
+    q.n -= k;
+    if (q.n < 0.5 || q.t < 0) road.delete(q);
   }
   function drawHud() {
-    number();
-    set($('#rate'), D.income >= 0.05 && S.life.caught > 5 && !S.flags.egg ? `${fmt(D.income)} a second` : '');
     if (tick > measured) {
       measured = tick + 40;
       const r = document.createRange();
@@ -1117,7 +1306,7 @@
       const a = r.getBoundingClientRect(),
         z = $('#pond').getBoundingClientRect(),
         low = $('#rate').textContent ? $('#rate').getBoundingClientRect().bottom : a.bottom;
-      TE.scene.hudW = Math.min(a.right - z.left, z.width * 0.62);
+      TE.scene.hudW = Math.min(a.right - z.left, z.width * 0.8);
       TE.scene.hudH = low - z.top;
     }
     const list = Object.keys(S.buffs)
@@ -1287,47 +1476,233 @@
   }
 
   /* ---------- buying: tap for one, hold for more ---------- */
-  // Every improvement you can afford, cheapest first, one after another so that you can hear them. Never a king: you have to choose your own king.
-  let taking = 0,
-    allIdeas = false;
-  function takeAll() {
-    touched = -1e9;
-    const u =
-      !S.flags.egg &&
-      g
-        .upgradesOpen()
-        .filter(q => !q.rival)
-        .sort((a, b) => a.cost - b.cost)[0];
-    if (!u || !g.buyUp(u.id)) {
-      taking = 0;
-      return refresh();
-    }
-    const n = $('#ideas').querySelector(`[data-id="${u.id}"]`);
-    if (n) send(n, u);
-    taking = setTimeout(takeAll, 85);
-    refresh();
-  }
+  let allIdeas = false,
+    gap = 0, // how long the rest of the list waits before it closes up
+    sliding = 0; // until when it is doing so
   const still = () => TE.scene.calm || !document.body.animate;
-  // What you have paid for leaves the shop and goes where it belongs.
-  function send(n, u) {
+  // Whatever is left in a list closes up instead of jumping. change: what is about to happen to it.
+  function slide(list, change, wait = 0) {
+    const was = still() ? [] : list.map(n => [n, n.getBoundingClientRect()]);
+    change();
+    for (const [n] of was) if (n._slide) n._slide.cancel();
+    for (const [n, a] of was) {
+      const b = n.getBoundingClientRect(),
+        x = a.left - b.left,
+        y = a.top - b.top;
+      if (!a.width || !b.width || Math.abs(x) + Math.abs(y) < 1) continue;
+      n._slide = n.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 170, delay: wait, fill: 'backwards', easing: 'cubic-bezier(.25,.9,.35,1)' });
+      sliding = performance.now() + wait + 170;
+    }
+  }
+  // While it does, a press is meant for whatever is on its way to that place, so nobody has to wait for a list.
+  function aimed(e) {
+    const n = e.target.closest('.buy'),
+      box = $('#ideas');
+    if (!e.detail || performance.now() > sliding || !box.contains(e.target)) return n;
+    const r = box.getBoundingClientRect(),
+      x = e.clientX - r.left + box.scrollLeft,
+      y = e.clientY - r.top + box.scrollTop;
+    return [...box.children].find(q => q.dataset.id && x >= q.offsetLeft && x < q.offsetLeft + q.offsetWidth && y >= q.offsetTop && y < q.offsetTop + q.offsetHeight) || n;
+  }
+  // A card that has been bought stays for a moment after the list has forgotten it, so that something can be taken off it.
+  function ghost(n) {
+    const box = n.parentNode,
+      c = el('div', 'idea can going' + (n.classList.contains('taken') ? ' taken' : ''), n.innerHTML),
+      a = n.getBoundingClientRect(),
+      b = box.getBoundingClientRect(),
+      from = n.querySelector('canvas'),
+      to = c.querySelector('canvas');
+    to.width = from.width;
+    to.height = from.height;
+    to.getContext('2d').drawImage(from, 0, 0);
+    c.setAttribute('aria-hidden', 'true');
+    Object.assign(c.style, { left: a.left - b.left + box.scrollLeft + 'px', top: a.top - b.top + box.scrollTop + 'px', width: a.width + 'px', height: a.height + 'px' });
+    box.style.minHeight = a.height + 'px';
+    box.append(c);
+    return c;
+  }
+  // hit: something has just been taken off it, so it gives first. A number: how quickly it goes.
+  function leave(c, hit) {
+    const box = c.parentNode,
+      off = () => {
+        c.remove();
+        if (!box.querySelector('.going')) box.style.minHeight = '';
+      };
+    if (!c.animate) return off();
+    const out = { opacity: 0, transform: still() ? 'none' : 'scale(.96,.7)' };
+    c.animate(hit === true ? [{ transform: 'none' }, { transform: 'scale(1.03,.86)', offset: 0.14 }, { opacity: 1, transform: 'none', offset: 0.36 }, out] : [{ opacity: 1, transform: 'none' }, out], {
+      duration: hit === true ? 300 : hit || 140,
+      fill: 'both'
+    }).onfinish = off;
+  }
+  const flat = n => still() || n.animate([{ transform: 'none' }, { transform: 'scale(1.03,.86)' }, { transform: 'none' }], { duration: 110, easing: 'ease-out' });
+  // Where a picture will be once everything has stopped moving, or nothing if it is out of sight.
+  function sight(pic) {
+    const box = $('#ideas'),
+      b = box.getBoundingClientRect(),
+      P = $('#panels').getBoundingClientRect();
+    let x = b.left - box.scrollLeft + pic.offsetWidth / 2,
+      y = b.top - box.scrollTop + pic.offsetHeight / 2;
+    for (let n = pic; n && n !== box; n = n.offsetParent) {
+      x += n.offsetLeft; // by way of its card, if the card is on the move
+      y += n.offsetTop;
+    }
+    return pic.offsetWidth && x > Math.max(P.left, b.left) && x < Math.min(P.right, b.right) && y > P.top + 8 && y < P.bottom - 8 ? { x, y } : null;
+  }
+
+  // An improvement to you is food: your tongue comes out of the pond and takes the picture off its card. One to somebody else goes to
+  // them by itself. Either way it is yours from the moment you press.
+  const mine = u => u.who === 'you' || u.who === 'croak';
+  function serve(n, u) {
+    const at = sight(n.querySelector('canvas')),
+      c = ghost(n),
+      pic = c.querySelector('canvas');
+    gap = 30;
+    if (still() || !at) {
+      leave(c);
+      return answer([u]);
+    }
+    if (mine(u)) {
+      const place = {
+        ...at,
+        art: pic,
+        size: pic.offsetWidth,
+        hit() {
+          pic.style.visibility = 'hidden';
+          TE.audio.sfx('bead', { i: 2 });
+          leave(c, true);
+        }
+      };
+      if (TE.page.lick(place, { home: () => answer([u]) })) {
+        gap = 150;
+        return;
+      }
+    }
+    pic.style.visibility = 'hidden';
+    send(pic, at, u);
+    leave(c, true);
+  }
+  // It has got there, and whoever it was for can feel it. Several at once all answer together.
+  function answer(list) {
+    const V = TE.scene;
+    if (S.flags.egg || V.only) return;
+    TE.audio.sfx('upgrade');
+    const who = {};
+    for (const u of list) {
+      const id = mine(u) ? 'you' : u.who,
+        k = (u.fx || []).find(f => f[1] === 'x' && f[2] > 1 && (f[0] === 'toad.' + id || (id === 'you' && (f[0] === 'click' || f[0] === 'hand'))));
+      who[id] = (who[id] || 1) * (k ? k[2] : 1);
+    }
+    for (const id in who) {
+      const on = (id === 'you' ? [V.hero] : V.toads.filter(q => (id === 'pond' ? !who[q.id] : q.id === id) && !q.dropY && !q.up)).sort((a, b) => a.x - b.x);
+      if (!on.length) continue;
+      on.forEach((q, i) =>
+        V.after((id === 'you' ? 0.2 : 0) + i * 0.04, () => {
+          if (still()) return (q.happy = 0.5);
+          q.sqv += 8;
+          V.hop(q, 0.75);
+        })
+      );
+      if (who[id] > 1) {
+        const x = on.reduce((a, q) => a + V.where(q).x, 0) / on.length,
+          y = Math.min(...on.map(q => V.where(q).y - q.size * 1.05));
+        V.pop(x, y, '×' + +who[id].toFixed(1), { size: V.U * 0.055, col: '#ffe27a', life: 1.3 });
+      }
+    }
+  }
+
+  // All of them: one lick, all the way down the list, cheapest first, and a very large mouthful. Never a king: you have to choose your own king.
+  let sweep = null;
+  function affordable() {
+    let left = S.flies;
+    const list = [];
+    for (const u of g.upgradesOpen().sort((a, b) => a.cost - b.cost))
+      if (!u.rival) {
+        if ((left -= g.upCost(u)) < 0) break;
+        list.push(u);
+      }
+    return list;
+  }
+  function takeAll() {
+    if (sweep || S.flags.egg) return;
+    touched = -1e9;
+    refresh();
+    const list = affordable();
+    if (!list.length) return;
+    sweep = { got: [], each: Math.ceil(list.length / 24), turn: false };
+    const first = !still() && plate(list[0]);
+    if (first && TE.page.lick(first, { home: full })) return;
+    rest();
+    full();
+  }
+  // The next card, as somewhere for a tongue to go.
+  function plate(u) {
+    const n = $('#ideas').querySelector(`[data-id="${u.id}"]`),
+      pic = n && n.querySelector('canvas'),
+      at = pic && sight(pic);
+    return at && { ...at, art: pic, size: pic.offsetWidth, quick: Math.max(0.036, 0.078 - sweep.got.length * 0.003), hit: cut => bite(u, cut) };
+  }
+  function eat(u) {
+    if (!g.buyUp(u.id)) return;
+    sweep.got.push(u);
+    const n = $('#ideas').querySelector(`[data-id="${u.id}"]`);
+    if (!n) return;
+    n.classList.add('taken');
+    flat(n);
+  }
+  function rest() {
+    for (let i = 0, list; i < 200 && (list = affordable()).length; i++) for (const u of list) eat(u);
+  }
+  function bite(u, cut) {
+    if (cut) return rest();
+    eat(u);
+    TE.audio.sfx('bead', { i: sweep.got.length - 1 });
+    for (let i = 1; i < sweep.each; i++) {
+      const v = affordable()[0]; // a very long list goes down several at a time
+      if (v) eat(v);
+    }
+    const next = affordable()[0];
+    if (next) return plate(next) || clear(next);
+    TE.scene.after(0.05, () => sweep && clear());
+  }
+  // The empty plates go, and the next ones come up.
+  function clear(next) {
+    for (const n of $('#ideas').querySelectorAll('.taken:not(.going)')) leave(ghost(n), 90);
+    sweep.turn = true;
+    gap = 20;
+    refresh(true);
+    sweep.turn = false;
+    if (!next) return;
+    const p = plate(next);
+    if (!p) return rest();
+    p.quick = 0.16;
+    return p;
+  }
+  function full() {
+    const got = sweep.got;
+    if ($('#ideas').querySelector('.taken:not(.going)')) clear();
+    sweep = null;
+    refresh(true);
+    if (got.length) answer(got);
+  }
+  // What was for somebody else leaves the shop by itself.
+  function send(src, at, u) {
     const V = TE.scene,
-      src = n.querySelector('canvas'),
-      a = src && src.getBoundingClientRect(),
-      z = V.cv.getBoundingClientRect();
-    if (still() || !a || !a.width || document.querySelectorAll('.sent').length > 7) return;
-    const list = V.toads.filter(q => (u.who === 'pond' || q.id === u.who) && !q.dropY),
-      k = u.who === 'cow' && V.cowAt && V.cowAt[0],
-      q = k ? { x: k[0], y: k[1], size: k[2], cow: 1 } : list.length ? list[Math.floor(Math.random() * list.length)] : V.hero,
-      x = z.left + q.x - a.left - a.width / 2,
-      y = z.top + q.y - q.size * 0.55 - a.top - a.height / 2;
-    if (y > -20) return; // on a very short screen the pond may be scrolled away
+      z = V.cv.getBoundingClientRect(),
+      size = src.offsetWidth,
+      list = V.toads.filter(q => (u.who === 'pond' || q.id === u.who) && !q.dropY),
+      k = u.who === 'cow' && ((V.cowAt && V.cowAt[0]) || [V.W * 0.245, V.hz * V.H, V.U * 0.15]),
+      q = k ? { x: k[0], y: k[1], size: k[2] } : list.length ? list[Math.floor(Math.random() * list.length)] : V.hero,
+      x = z.left + q.x - at.x,
+      y = z.top + q.y - q.size * 0.55 - at.y;
+    if (z.bottom < 20 || document.querySelectorAll('.sent').length > 7) return answer([u]);
     const c = el('canvas', 'sent');
     c.width = src.width;
     c.height = src.height;
     c.getContext('2d').drawImage(src, 0, 0);
-    Object.assign(c.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+    Object.assign(c.style, { left: at.x - size / 2 + 'px', top: at.y - size / 2 + 'px', width: size + 'px', height: size + 'px' });
     document.body.append(c);
-    const up = Math.min(y - 40, -a.height * 1.2);
+    const up = Math.min(y - 40, -size * 1.2);
     c.animate(
       [
         { transform: 'translate(0,0) scale(1)', easing: 'cubic-bezier(.2,.7,.4,1)' },
@@ -1340,14 +1715,13 @@
       if (S.flags.egg) return;
       V.smack(q.x, q.y - q.size * 0.5, q.size * 0.34, true);
       TE.audio.sfx('plop', { size: 0.6 });
-      for (const o of q.hero ? [q] : q.cow ? [] : list) {
-        o.sqv += 8;
-        V.hop(o, 0.7);
-      }
+      answer([u]);
     };
   }
   function cheer(n) {
-    if (still()) return;
+    const t = performance.now();
+    if (still() || t - (n._cheer || 0) < 90) return;
+    n._cheer = t;
     const c = n.querySelector('canvas'),
       k = n.querySelector('.n'),
       p = n.querySelector('.price');
@@ -1369,10 +1743,11 @@
         t.style.animation = '';
       }
     } else if (b === 'up') {
+      if (sweep) return true; // they are all being taken as it is
       ok = g.buyUp(id);
-      if (ok) send(n, X.UP[id]);
-    }
-    else if (b === 'toad') {
+      if (ok) serve(n, X.UP[id]);
+    } else if (b === 'toad') {
+      if (performance.now() < sliding && performance.now() - boughtUp < 400) return true; // a second tap on an improvement is not an order for a toad
       const k = howMany(id);
       ok = g.buyToad(id, k);
       if (!ok && many !== 1) {
@@ -1381,12 +1756,24 @@
       }
     }
     if (ok) {
-      if (b !== 'up') cheer(n);
+      if (b === 'up') boughtUp = performance.now();
+      else cheer(n);
       refresh();
+      gap = 0;
     }
     return ok;
   }
-  let touched = -1e9;
+  // You cannot, and it says how long. The count shakes its head as well, because that is where the trouble is.
+  function refuse(n) {
+    TE.audio.sfx('no');
+    n.classList.remove('shake');
+    n.offsetWidth;
+    n.classList.add('shake');
+    const C = $('#count');
+    if (!still()) C.animate([{ translate: 0 }, { translate: '-5px' }, { translate: '4px' }, { translate: '-2px' }, { translate: 0 }], { duration: 230 });
+  }
+  let touched = -1e9,
+    boughtUp = -1e9;
   function buying(host) {
     host.addEventListener(
       'pointerdown',
@@ -1427,15 +1814,10 @@
       if (e.target.closest('.buy')) e.preventDefault();
     });
     host.addEventListener('click', e => {
-      const n = e.target.closest('.buy');
+      const n = aimed(e);
       if (!n) return;
       if (held) held = false;
-      else if (!purchase(n)) {
-        TE.audio.sfx('no');
-        n.classList.remove('shake');
-        n.offsetWidth;
-        n.classList.add('shake');
-      }
+      else if (!purchase(n)) refuse(n);
       if (e.detail) n.blur();
     }); // so that the space bar goes back to catching flies
   }
@@ -1485,6 +1867,7 @@
       `<b>You were gone ${esc(span(r.secs))}.</b> ${who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
     );
     $('#pond').append(n);
+    road.add({ n: r.flies, t: 0.8, pace: 2.4 }); // and then it is all counted in, while you look
     const off = () => {
       n.classList.add('off');
       setTimeout(() => n.remove(), 500);
@@ -1499,6 +1882,22 @@
     S = g.state;
     D = g.derived;
     $('#panels').append(buildPond(), buildGenes(), buildYou(), buildGuide(), buildEgg());
+    shown = S.flies;
+    rate = D.income;
+    S.life.word = Math.max(S.life.word || 0, rank(S.flies)); // the words you know already
+    g.on('catch', r => {
+      mouth += r.n;
+      mouthT = 0;
+    })
+      .on('swallow', () => {
+        if (mouth) bump(1);
+        mouth = 0;
+      })
+      .on('stretch', p => p.auto || name());
+    $('#pond').addEventListener('pointermove', e => {
+      const a = e.pointerType === 'mouse' && $('#climb.on:not(.tell)');
+      if (a && e.clientX > a.getBoundingClientRect().left - 8) name(1.6);
+    });
     buying($('#panels'));
     buying($('#pond'));
     $('#tabs').onclick = e => {
@@ -1521,12 +1920,11 @@
       allIdeas = !allIdeas;
       refresh(true);
     };
-    $('#btnAll').onclick = () => {
-      if (!taking) takeAll();
-    };
+    $('#btnAll').onclick = takeAll;
     show('pond');
     new ResizeObserver(() => {
       sig.genes = sig.climb = '';
+      loose = true;
     }).observe($('#bank'));
   }
   // On a phone, something you can afford is often scrolled out of sight. Say so at the edge.
@@ -1566,15 +1964,11 @@
     drawClimb();
     refresh();
   }
-  // Something has just been counted.
-  function bump() {
-    const n = $('#count');
-    if (n.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) n.animate([{ scale: 1 }, { scale: 1.09 }, { scale: 1 }], { duration: 130, easing: 'ease-out' });
-  }
   TE.ui = {
     roll,
     climb: drawClimb,
     bump,
+    travel,
     tadpole,
     init,
     update,

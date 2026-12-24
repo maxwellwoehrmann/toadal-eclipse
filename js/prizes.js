@@ -128,8 +128,9 @@
       y = Math.max(crown(q) - V.U * 0.02, V.hudH + V.U * 0.09);
     if (gives(r.type)); // that is seen to further down
     else if (r.n > 0) {
-      V.pop(q.x, y, V.tagOf(r.type, r.n) || '+' + TE.fmt(r.n), { size: V.U * 0.066, col: '#ffe27a', life: 1.6 });
-      TE.moments.stream(m.x, m.y - q.size * 0.3, 14);
+      const tag = V.tagOf(r.type, r.n);
+      if (tag) V.pop(q.x, y, tag, { size: V.U * 0.066, col: '#ffe27a', life: 1.6 });
+      else TE.ui.travel(r.n, q.x, y, { size: V.U * 0.066 });
       say('gold');
     } else V.pop(q.x, y, 'it did not', { size: V.U * 0.042, life: 1.4 });
   }
@@ -346,9 +347,7 @@
     V.after(V.FROST.hold, () => {
       if (quiet()) return;
       list.slice(0, 9).forEach((q, i) => V.after(Math.min(0.3, i * 0.035), () => smash(q, i < 5)));
-      V.pop(first.x, first.y - first.size * 1.15, '+' + TE.fmt(n), { size: V.U * 0.06, col: '#d8f4ff', life: 1.5 });
-      // everything it had caught was in there with it
-      TE.moments.stream(first.x, first.y - first.size * 0.5, 14);
+      TE.ui.travel(n, first.x, first.y - first.size * 1.15, { size: V.U * 0.06, col: '#d8f4ff' }); // everything it had caught was in there with it
       say('thaw');
     });
   }

@@ -562,6 +562,7 @@
       if (g.riders.length < n) {
         if (!(g.q.gulp > 0.3)) g.q.gulp = 1;
         TE.audio.sfx('glp');
+        G().emit('swallow');
       }
     }
     const m = (g.m = mouthOf(g.q));
@@ -603,6 +604,7 @@
     if (last) q.busy = 0;
     if (q.hero) {
       TE.audio.sfx('glp', { big: g.feast });
+      G().emit('swallow'); // the count takes a bite when you do
       if (last) q.wings = 1; // the wings always go last
       // Something large takes three goes: one eye, the other eye, and then both together.
       if (g.feast && last && S.t - (S.feasted || -9) > 1.5) {
@@ -744,9 +746,12 @@
   function pop(x, y, text, o = {}) {
     if (S.pops.length > 34) S.pops.shift();
     const half = Math.min(S.W / 2 - 4, Math.max(26, String(text).length * (o.size || S.U * 0.042) * 0.27 + 6));
+    x = clamp(x, half, S.W - half);
+    const top = x - half < S.hudW ? S.hudH + (o.size || S.U * 0.042) : 20; // numbers in the air stay out from behind the count
     S.pops.push({
-      x: clamp(x, half, S.W - half),
-      y: Math.max(20, y),
+      x,
+      top,
+      y: Math.max(top, y),
       text,
       t: 0,
       life: o.life || 0.85,
@@ -927,10 +932,9 @@
       }
       const said = tagOf(f.type, res.n);
       if (TE.prizes.gives(f.type)); // it is still in your mouth
-      else if (res.n > 0) {
-        pop(f.x, f.y - f.size * 0.5, said || '+' + TE.fmt(res.n), { size: S.U * 0.074, col: '#ffe27a', life: 1.6 });
-        TE.moments.stream(f.x, f.y, 14);
-      } else pop(f.x, f.y, 'it did not', { size: S.U * 0.04 });
+      else if (said) pop(f.x, f.y - f.size * 0.5, said, { size: S.U * 0.074, col: '#ffe27a', life: 1.6 });
+      else if (res.n > 0) TE.ui.travel(res.n, f.x, f.y - f.size * 0.5);
+      else pop(f.x, f.y, 'it did not', { size: S.U * 0.04 });
       burst(f.x, f.y, 18, ['#ffe27a', '#fff6d6', '#9be7d2'], 1.5, 1.5);
       TE.audio.sfx('gold');
       if (!S.calm) S.stop = 0.06;
@@ -1163,17 +1167,19 @@
     TE.audio.sfx('glp', { big: n > 5 || w.feast });
     const r = fresh.length ? g.catchString(fresh.map(b => b.still)) : null;
     for (const fn of hooks.swallow) fn(w.on, !!r && r.crit > 0);
+    if (r) g.emit('swallow');
     if (!r) return;
     let tall = 0;
     for (const h of q.hats) tall += TE.toads.HAT_TALL[h] || 24;
     const top = Math.max(q.y - q.size * (1.05 + tall / 100), S.hudH + S.U * 0.1),
-      size = S.U * Math.min(0.074, 0.042 + 0.0024 * r.count) * (r.crit ? 1.15 : 1);
-    pop(q.x, top, '+' + TE.fmt(r.n), mine({ size, col: r.crit ? '#ffe27a' : '#fff6d6', life: 1, lick: r }));
+      o = mine({ size: S.U * Math.min(0.074, 0.042 + 0.0024 * r.count) * (r.crit ? 1.15 : 1), col: r.crit ? '#ffe27a' : '#fff6d6', life: 1, lick: r }),
+      size = o.size;
+    if (r.count > 6) TE.ui.travel(r.n, q.x, top, { ...o, wait: 0.3 });
+    else pop(q.x, top, '+' + TE.fmt(r.n), o);
     if (r.count > 4 && (r.best || S.t - (S.boastAt || -9) > 8)) {
       S.boastAt = S.t;
       pop(q.x, top - size * 1.05, `${WORD[r.count] || r.count} at once`, { size: S.U * 0.05, col: '#ffe27a', life: 1.4 });
     }
-    if (r.count > 6) TE.moments.stream(q.x, q.y - q.size * 0.5, Math.min(10, Math.round(r.count * 0.6)));
   }
   // Where something stuck to the tongue is: they queue up behind the tip, taking sides.
   function onTongue(w, b, i) {
@@ -1265,7 +1271,9 @@
     const r = G().unwrap(w.i);
     if (!r) return;
     burst(w.x, w.y, 20, ['#ffffff', '#ffe27a', '#fff6d6'], 1.3, 1.4);
-    pop(w.x + S.U * 0.05, w.y, r.n ? tagOf(r.type, r.n) || '+' + TE.fmt(r.n) : 'it did not', { size: S.U * 0.055, col: '#ffe27a', life: 1.3 });
+    const said = r.n ? tagOf(r.type, r.n) : 'it did not';
+    if (said) pop(w.x + S.U * 0.05, w.y, said, { size: S.U * 0.055, col: '#ffe27a', life: 1.3 });
+    else TE.ui.travel(r.n, w.x + S.U * 0.05, w.y, { size: S.U * 0.062 });
     TE.audio.sfx('gold');
   }
   // Susan. She came with the pond. She keeps the odd flies you miss.
@@ -1597,7 +1605,7 @@
     if (S.leaving) return;
     const O = S.owed;
     O[id] = (O[id] || 0) + n;
-    if (id === 'you' && (S.whip || S.tied)) return; // tied: it is out already, on business of its own (moments.js)
+    if (id === 'you' && (S.whip || S.tied || S.lent)) return; // it is out already, on business of its own (moments.js), or out of the pond altogether (page.js)
     const list = id === 'you' ? [S.hero] : S.toads.filter(q => q.id === id && q.busy <= 0 && !q.dropY);
     if (id === 'flying') {
       O[id] = 0;
@@ -1794,7 +1802,7 @@
     else if (!S.whip) S.hero.leanTo = 0;
     for (const p of S.pops) {
       p.t += dt;
-      p.y += p.vy * dt * (1 - (p.t / p.life) * 0.7);
+      p.y = Math.max(p.top, p.y + p.vy * dt * (1 - (p.t / p.life) * 0.7));
     }
     S.pops = S.pops.filter(p => p.t < p.life);
     for (const b of S.bits) {
@@ -2700,6 +2708,7 @@
     pop,
     text: pop1,
     smack,
+    drawSmack,
     burst,
     say,
     hop,

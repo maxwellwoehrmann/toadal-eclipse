@@ -816,7 +816,7 @@
   };
 
   // The ordinary ones come in crowds, so each is painted once per wing position and stamped after that.
-  const CROWD = new Set(['fly', 'fly1', 'fly2', 'fly3', 'fly4', 'fly5', 'fly6', 'fly7', 'fly8', 'space']),
+  const CROWD = new Set(['fly', 'fly1', 'fly2', 'fly3', 'fly4', 'fly5', 'fly6', 'fly7', 'fly8', 'space', 'gold']),
     stamps = new Map(),
     BEATS = 6;
   // mist: the colour of the sky, for the ones that are further away. It is rounded off, so that evening does not need a new fly every second.

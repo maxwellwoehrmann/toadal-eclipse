@@ -246,7 +246,7 @@
     g.gain(n);
     A.sfx('gold');
     V.burst(h.x + h.size * 0.68, h.y, 26, ['#8cc466', '#e2c069', '#fff6d6', '#6fae4f'], 1.3, 1.5);
-    V.pop(h.x + h.size * 0.68, h.y - h.size * 0.3, '+' + fmt(n), { size: V.U * 0.055, col: '#ffe27a', life: 1.5 });
+    U.travel(n, h.x + h.size * 0.68, h.y - h.size * 0.3);
     voice('It was for you. It is a fly.', { p: 5 });
     save();
   }
@@ -389,69 +389,25 @@
       wallFly = null;
     }, 26000);
     n.onclick = () => {
+      if (wallFly !== n) return;
+      wallFly = null;
       clearTimeout(gone);
-      const r = n.getBoundingClientRect();
-      lickPage(r.left + r.width / 2, r.top + r.height / 2, () => {
-        const got = g.wall();
-        n.remove();
-        wallFly = null;
-        A.sfx('gold');
-        const p = U.el('span', 'wallpop', '+' + fmt(got));
-        p.style.left = r.left + 'px';
-        p.style.top = r.top + 'px';
-        document.body.append(p);
-        setTimeout(() => p.remove(), 1300);
-        if (once('wallGot')) voice(SAY.wallGot, { p: 3 });
-      });
+      const r = n.getBoundingClientRect(),
+        down = () => {
+          const m = V.mouthOf(V.hero);
+          A.sfx('gold');
+          U.travel(g.wall(), m.x, m.y - V.hero.size * 0.6);
+          if (once('wallGot')) voice(SAY.wallGot, { p: 3 });
+        };
+      const place = { x: r.left + r.width / 2, y: r.top + r.height / 2, art: n.firstChild, size: 44, hit: () => n.remove() };
+      if (TE.page.lick(place, { home: down, slow: 1.25 })) return;
+      n.remove();
+      down();
     };
   }
-  // The tongue leaves the pond and crosses the page.
+  // The tongue leaves the pond and crosses the page: see page.js. host: something that lies on top of the page, such as a letter.
   function lickPage(x, y, hit, host) {
-    const cv = U.el('canvas', 'over');
-    (host || document.body).append(cv);
-    const W = innerWidth,
-      H = innerHeight,
-      d = Math.min(2, devicePixelRatio || 1);
-    cv.width = W * d;
-    cv.height = H * d;
-    const c = cv.getContext('2d');
-    c.scale(d, d);
-    const r = V.cv.getBoundingClientRect(),
-      m = V.mouthOf(V.hero),
-      x0 = r.left + m.x,
-      y0 = r.top + m.y,
-      t0 = performance.now();
-    let done = false;
-    V.hero.busy = 0.6;
-    A.sfx('lick', { streak: 12 });
-    (function step(now) {
-      const t = (now - t0) / 1000,
-        k = t < 0.13 ? 1 - Math.pow(1 - t / 0.13, 3) : 1 - Math.pow(Math.min(1, (t - 0.16) / 0.26), 2);
-      if (t >= 0.13 && !done) {
-        done = true;
-        hit();
-      }
-      c.clearRect(0, 0, W, H);
-      if (t > 0.43) {
-        cv.remove();
-        V.hero.sqv = 6;
-        return;
-      }
-      const ex = x0 + (x - x0) * Math.max(0, k),
-        ey = y0 + (y - y0) * Math.max(0, k);
-      V.tonguePath(
-        c,
-        V.U * 0.016,
-        () => {
-          c.beginPath();
-          c.moveTo(x0, y0);
-          c.quadraticCurveTo((x0 + ex) / 2 + (ey - y0) * 0.12, (y0 + ey) / 2 - (ex - x0) * 0.12, ex, ey);
-        },
-        ex,
-        ey
-      );
-      requestAnimationFrame(step);
-    })(t0);
+    if (!TE.page.lick({ x, y, hit: () => void hit() }, { host, slow: 1.25 })) hit();
   }
 
   /* ---------- who gets told about what ---------- */
@@ -495,12 +451,8 @@
         V.hero.sqv = p.auto ? -3 : -7;
         if (!p.auto) TE.moments.stretch();
       })
-      .on('upgrade', (u, auto) => {
-        if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1;
-        if (auto) return;
-        A.sfx('upgrade');
-        V.hero.sqv = 4;
-        for (const q of V.toads) if (q.id === u.who) V.hop(q, 0.8);
+      .on('upgrade', u => {
+        if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1; // what it looks like is up to the shop: see serve() in ui.js
       })
       .on('gene', () => {
         V.hero.hats = S.worn;

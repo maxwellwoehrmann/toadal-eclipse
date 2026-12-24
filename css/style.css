@@ -15,22 +15,35 @@
   --cream: #fff6d6;
   --deep: #0d3a35;
   --gold: #a86a00;
+  --plaque: #e6d5a0;
+  --news: #a32049;
+  --frame: #0b3033;
   --fat: 'Bagel Fat One', 'Baloo 2', ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
   --text: 'Baloo 2', ui-rounded, 'Nunito', system-ui, sans-serif;
 }
-/* the same colours by day and by night, where the browser knows how (older ones stay in the light) */
+/* The same colours on a light device and on a dark one, where the browser knows how (older ones stay in the light).
+   The bank also keeps the same hours as the pond. --tint is the colour of the air just now and --k is how much of it there is:
+   page.js sets them, half as much on a dark device. Whatever is written on the bank moves towards the ink by --ks at the same
+   time, so that it can still be read at midnight. */
 @supports (color: light-dark(red, red)) {
   :root {
-    --bank: light-dark(#ece3b8, #0f2e29);
-    --card: light-dark(#faf5dc, #17423a);
-    --lift: light-dark(#fffdf0, #1f5248);
+    --tint: #1d5257;
+    --k: 0%;
+    --kd: 0%;
+    --ks: 0%;
+    --ksd: 0%;
+    --bank: light-dark(color-mix(in srgb, #ece3b8, var(--tint) var(--k)), color-mix(in srgb, #0f2e29, var(--tint) var(--kd)));
+    --card: light-dark(color-mix(in srgb, #faf5dc, var(--tint) var(--k)), color-mix(in srgb, #17423a, var(--tint) var(--kd)));
+    --lift: light-dark(color-mix(in srgb, #fffdf0, var(--tint) var(--k)), color-mix(in srgb, #1f5248, var(--tint) var(--kd)));
+    --line: light-dark(color-mix(in srgb, #d3c893, var(--tint) var(--k)), color-mix(in srgb, #2b5f54, var(--tint) var(--kd)));
+    --mud: light-dark(color-mix(in srgb, #b9a46a, var(--tint) var(--k)), color-mix(in srgb, #0a211e, var(--tint) var(--kd)));
+    --tongue-pale: light-dark(color-mix(in srgb, #f3c6cd, var(--tint) var(--kd)), color-mix(in srgb, #5d2a3c, var(--tint) var(--kd)));
+    --plaque: light-dark(color-mix(in srgb, #e6d5a0, var(--tint) var(--k)), color-mix(in srgb, #2a5a4e, var(--tint) var(--kd)));
     --ink: light-dark(#1b3a33, #f8f1d3);
-    --soft: light-dark(#4f6659, #b5cbb6);
-    --line: light-dark(#d3c893, #2b5f54);
-    --leaf: light-dark(#2f7a45, #7cc46a);
-    --mud: light-dark(#b9a46a, #0a211e);
-    --tongue-pale: light-dark(#f3c6cd, #5d2a3c);
-    --gold: light-dark(#a86a00, #ffd35a);
+    --soft: light-dark(color-mix(in srgb, #4f6659, #1b3a33 var(--ks)), color-mix(in srgb, #b5cbb6, #f8f1d3 var(--ksd)));
+    --leaf: light-dark(color-mix(in srgb, #2f7a45, #123524 var(--ks)), color-mix(in srgb, #7cc46a, #f8f1d3 var(--ksd)));
+    --news: light-dark(color-mix(in srgb, #a32049, #560d24 var(--ks)), color-mix(in srgb, #ff8aa3, #f8f1d3 var(--ksd)));
+    --gold: light-dark(color-mix(in srgb, #a86a00, #5a3800 var(--ks)), #ffd35a);
   }
 }
 :root[data-theme='light'] {
@@ -169,9 +182,20 @@ button {
   stroke-linejoin: round;
 }
 #count {
-  font: 400 clamp(30px, 8.4vmin, 58px)/1 var(--fat);
+  font: 400 calc(clamp(30px, 8.4vmin, 58px) * var(--fit, 1))/1 var(--fat);
+  white-space: nowrap;
   opacity: 0;
+  transform-origin: 0 100%;
+  transition:
+    opacity 0.4s,
+    color 0.6s;
+}
+#count.rich {
+  color: #ffe27a;
   transition: opacity 0.4s;
+}
+#unit {
+  display: inline-block;
 }
 #count span {
   font-size: 0.5em;
@@ -182,10 +206,19 @@ button {
   text-align: center;
   font-style: normal;
 }
+#flies s {
+  display: inline-block;
+  text-decoration: none;
+}
 #rate {
   font: 700 clamp(15px, 2.6vmin, 19px)/1.3 var(--text);
   -webkit-text-stroke-width: 4px;
   min-height: 1.3em;
+  transition: color 0.7s;
+}
+#rate.up {
+  color: #d6f7c0;
+  transition: none;
 }
 #game:not([data-stage='0']) #count {
   opacity: 1;
@@ -349,7 +382,7 @@ button {
 }
 #tabs button i {
   font: 700 14px/1 var(--text);
-  color: light-dark(#a32049, #ff8aa3);
+  color: var(--news);
   margin-left: 5px;
 }
 #tabs button i:empty {
@@ -420,6 +453,9 @@ small {
   color: var(--ink);
 }
 
+#ideaBox h2 {
+  min-height: 40px; /* with a button in it or without */
+}
 h2 .more {
   white-space: nowrap;
   font: 600 14px/1 var(--text);
@@ -439,10 +475,14 @@ h2 .all {
   color: #fff;
   font: 700 15px/1 var(--text);
   box-shadow: 0 3px 0 var(--tongue-deep);
+  transition:
+    translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1),
+    box-shadow 0.16s;
 }
 h2 .all:active {
   translate: 0 3px;
-  box-shadow: none;
+  box-shadow: 0 0 0 var(--tongue-deep);
+  transition-duration: 0.03s;
 }
 
 /* prices: a pink pill that fills up as you can nearly afford it */
@@ -477,13 +517,18 @@ h2 .all:active {
   background: var(--tongue);
   color: #fff;
   box-shadow: 0 3px 0 var(--tongue-deep);
+  transition:
+    translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1),
+    box-shadow 0.16s;
 }
 .can .price i {
   opacity: 0;
 }
+/* down at once, up with a spring */
 .can:active .price {
   translate: 0 3px;
-  box-shadow: none;
+  box-shadow: 0 0 0 var(--tongue-deep);
+  transition-duration: 0.03s;
 }
 .price::before {
   content: '';
@@ -586,8 +631,23 @@ h2 .all:active {
 }
 
 .ideas {
+  position: relative;
+  isolation: isolate;
   display: grid;
   gap: 6px;
+}
+/* bought, and on its way out: the next one slides over it */
+.idea.going {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  scroll-snap-align: none !important;
+}
+.idea.taken > canvas {
+  visibility: hidden;
+}
+.idea.taken > :not(canvas) {
+  opacity: 0.4;
 }
 .idea {
   display: grid;
@@ -668,6 +728,44 @@ h2 .all:active {
   color: var(--leaf);
   margin-left: 6px;
 }
+/* the picture gives a little as well */
+.buy > canvas {
+  transition:
+    scale 0.2s cubic-bezier(0.3, 1.9, 0.5, 1),
+    translate 0.2s cubic-bezier(0.3, 1.9, 0.5, 1);
+  transform-origin: 50% 88%;
+}
+.can:active > canvas {
+  scale: 1.07 0.9;
+  transition-duration: 0.04s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .can:hover .price:not(:active) {
+    translate: 0 -1px;
+    box-shadow: 0 4px 0 var(--tongue-deep);
+  }
+  .can:hover:active .price {
+    translate: 0 3px;
+    box-shadow: 0 0 0 var(--tongue-deep);
+  }
+  h2 .all:hover:not(:active),
+  .big:hover:not(:active, :disabled) {
+    translate: 0 -1px;
+    box-shadow: 0 4px 0 var(--tongue-deep);
+  }
+  .buy:hover:not(:active) > canvas {
+    translate: 0 -4px;
+    scale: 1.05;
+  }
+  .idea:hover {
+    box-shadow: 0 0 0 2px var(--line);
+  }
+  #tabs button:hover,
+  h2 .more:hover,
+  .seg button:hover {
+    color: var(--ink);
+  }
+}
 .row small {
   display: block;
 }
@@ -696,6 +794,37 @@ h2 .all:active {
   width: var(--w, 0);
   background: var(--leaf);
   border-radius: 9px;
+  transition: width 0.18s ease-out;
+}
+/* and that is twice as many, for good */
+.twice {
+  position: absolute;
+  margin: -1px 0 0 8px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #ffd35a;
+  color: #3c2c00;
+  font: 400 17px/1 var(--fat) !important;
+  animation: twice 1.5s forwards;
+}
+@keyframes twice {
+  0% {
+    scale: 0.3;
+    opacity: 0;
+  }
+  14% {
+    scale: 1.3;
+    opacity: 1;
+  }
+  24%,
+  80% {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    translate: 0 -8px;
+    opacity: 0;
+  }
 }
 .big {
   display: flex;
@@ -709,10 +838,14 @@ h2 .all:active {
   color: #fff;
   font: 400 20px/1 var(--fat);
   box-shadow: 0 4px 0 var(--tongue-deep);
+  transition:
+    translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1),
+    box-shadow 0.16s;
 }
 .big:active {
   translate: 0 4px;
-  box-shadow: none;
+  box-shadow: 0 0 0 var(--tongue-deep);
+  transition-duration: 0.03s;
 }
 .big:disabled {
   background: var(--tongue-pale);
@@ -755,6 +888,16 @@ em {
 .shake .price {
   animation: shake 0.12s 2;
 }
+/* how long it will be is the answer, so it speaks up */
+@keyframes say {
+  30% {
+    scale: 1.22;
+    color: var(--ink);
+  }
+}
+.shake .pay > small {
+  animation: say 0.6s;
+}
 
 /* on a phone, what you can afford is often just out of sight */
 .edge {
@@ -783,6 +926,11 @@ em {
   z-index: 40;
   pointer-events: none;
   will-change: transform;
+  border-radius: 50%;
+  background: #fffdf0;
+  box-shadow:
+    0 0 0 4px #fffdf0,
+    0 0 0 6.5px #0d3a35;
 }
 #toads .n {
   display: inline-block;
@@ -1236,8 +1384,7 @@ body:has(#game.dark) {
 .plaque {
   padding: 9px 13px;
   border-radius: 12px;
-  background: #e6d5a0;
-  background: light-dark(#e6d5a0, #2a5a4e);
+  background: var(--plaque);
   font-weight: 600;
 }
 .card {
@@ -1472,22 +1619,6 @@ textarea {
     opacity 0.4s,
     scale 0.4s;
 }
-.wallpop {
-  position: fixed;
-  z-index: 30;
-  font: 400 26px/1 var(--fat);
-  color: #fff6d6;
-  -webkit-text-stroke: 6px #0d3a35;
-  paint-order: stroke fill;
-  pointer-events: none;
-  animation: up 1.3s forwards;
-}
-@keyframes up {
-  to {
-    translate: 0 -60px;
-    opacity: 0;
-  }
-}
 .over {
   position: fixed;
   inset: 0;
@@ -1524,7 +1655,8 @@ textarea {
 #game.hushed #bank {
   pointer-events: none;
 }
-#game.hushed #bank::before {
+#game.hushed #bank::before,
+#game.hushed #bank::after {
   opacity: 0;
   transition: opacity 1.5s 1s;
 }
@@ -1686,11 +1818,70 @@ dialog.roll .big {
     grid-template-columns: minmax(0, 1fr) 440px;
     transition: none;
   }
+}
+/* Side by side, the bank ends in an edge that somebody has cut by hand, and at the bottom the pond grows over it. */
+@media (min-width: 980px), (max-height: 430px) and (min-width: 600px) {
   #bank::before {
-    display: none;
+    left: -11px;
+    right: auto;
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    height: auto;
+    background: var(--mud);
+    -webkit-mask: var(--cut) 0 0/16px 260px repeat-y;
+    mask: var(--cut) 0 0/16px 260px repeat-y;
+    --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 260'%3E%3Cpath d='M16 0H1C1 9 6.1 14.6 6.1 23.6C6.1 32.6 2.6 38.3 2.6 47.3C2.6 56.3 2.2 61.9 2.2 70.9C2.2 79.9 5 85.5 5 94.5C5 103.5 3.9 109.2 3.9 118.2C3.9 127.2 2.8 132.8 2.8 141.8C2.8 150.8 5.1 156.5 5.1 165.5C5.1 174.5 5.2 180.1 5.2 189.1C5.2 198.1 4 203.7 4 212.7C4 221.7 4.8 227.4 4.8 236.4C4.8 245.4 1 251 1 260H16z'/%3E%3C/svg%3E");
   }
-  #bank {
-    box-shadow: -10px 0 0 var(--mud);
+  #bank::after {
+    content: '';
+    position: absolute;
+    left: -57px;
+    bottom: 0;
+    width: 72px;
+    height: 200px;
+    z-index: 3;
+    pointer-events: none;
+    background: var(--frame);
+    -webkit-mask:
+      var(--blades) 0 0/72px 200px no-repeat,
+      var(--cat, linear-gradient(transparent, transparent)) 0 0/72px 200px no-repeat;
+    mask:
+      var(--blades) 0 0/72px 200px no-repeat,
+      var(--cat, linear-gradient(transparent, transparent)) 0 0/72px 200px no-repeat;
+    transform-origin: 60% 100%;
+    animation: sway 5.5s ease-in-out infinite alternate;
+    --blades: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 200'%3E%3Cpath d='M15.5 202Q14.1 170.1 7 144Q23.1 173 24.5 202zM26 202Q22.8 151.4 10 110Q32.8 156 36 202zM32 202Q31.1 121.7 25 56Q43.1 129 44 202zM40.5 202Q36.7 137.1 22 84Q47.7 143 51.5 202zM44 202Q47.1 107.4 53 30Q59.1 116 56 202zM53 202Q57.8 155.8 69 118Q67.8 160 63 202zM60 202Q62.9 174.5 69 152Q70.8 177 68 202z'/%3E%3C/svg%3E");
+  }
+  /* where cattails grow */
+  #bank:is([data-pond='garden'], [data-pond='golf'], [data-pond='frozen'])::after {
+    background: linear-gradient(#553a26, #553a26) 24px 12px/16px 37px no-repeat var(--frame);
+    --cat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 200'%3E%3Cpath d='M41 202Q39.2 90.4 32 16' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'/%3E%3Crect x='-4.7' y='-2' width='9.3' height='32.5' rx='4.7' transform='translate(32 16) rotate(-3.5)'/%3E%3Cpath d='M32 16l-.4 -9' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+}
+@keyframes sway {
+  from {
+    rotate: -0.8deg;
+  }
+  to {
+    rotate: 1deg;
+  }
+}
+@media (max-height: 430px) and (min-width: 600px) {
+  #bank::after {
+    scale: 0.62;
+  }
+}
+/* there the shop already says what is next, so the name on the water only shows when it is news, or when it is asked */
+@media (min-width: 980px) {
+  .stop.next b {
+    animation: none;
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  #climb.tell .stop.next b {
+    opacity: 1;
+    transition-duration: 0.15s;
   }
 }
 @media (min-width: 1500px) {
@@ -1759,6 +1950,7 @@ dialog.roll .big {
   .ideas {
     display: flex;
     overflow-x: auto;
+    overflow-anchor: none;
     scroll-snap-type: x mandatory;
     margin: 0 -14px;
     padding: 0 14px 6px;
@@ -1855,9 +2047,6 @@ dialog.roll .big {
     grid-template-rows: none;
     grid-template-columns: minmax(0, 1fr) 316px;
     transition: none;
-  }
-  #bank::before {
-    display: none;
   }
   .two {
     display: block !important;
