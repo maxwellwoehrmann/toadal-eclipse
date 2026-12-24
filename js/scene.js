@@ -298,6 +298,7 @@
     q.sqv = -4;
   }
   function puffUp(id, dur = 0.26, power = 0.9) {
+    if (S.solo) return; // somebody is singing, and it is not the chorus (answers.js)
     for (const q of S.toads)
       if (q.id === id && Math.random() < 0.75) {
         q.puffTo = power;
@@ -2144,7 +2145,7 @@
       tall = Math.min(H - top, U * 0.42 + (H - S.hz * H) * 0.5),
       key = [W, H, S.dpr, G().state.pond].join();
     if (!bank.cv) bank.cv = document.createElement('canvas');
-    if (key !== bank.key || S.t - bank.at > (S.lively > S.t && !S.slow ? 0.03 : S.calm || S.slow ? 0.25 : 0.11) || S.t < bank.at) {
+    if (key !== bank.key || S.t - bank.at > (S.lively > S.t && !S.slow ? 0.04 : S.calm || S.slow ? 0.25 : 0.11) || S.t < bank.at) {
       bank.key = key;
       bank.at = S.t;
       const w = Math.ceil(W * S.dpr),

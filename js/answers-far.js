@@ -53,7 +53,7 @@
       return best;
     },
     say({ i }, shy) {
-      st().flags.moo = 1;
+      if (!shy) st().flags.moo = 1;
       if (!shy && M.times('cow' + i, 6) >= 5 && V.t - lickAt > 20 && !lick) return lickBack(i);
       moo(i, shy);
       if (shy || V.t - roundAt < 4) return;
@@ -459,10 +459,11 @@
       {
         at: (x, y) => within(x, y, V.W * 0.69, bank(), -0.075, 0.075, -0.13, 0.004),
         say(x, y, shy) {
+          if (shy) return snowfall(x, bank() - V.U * 0.1, 5);
           const on = T.hut !== 0;
           T.hut = on ? 0 : undefined;
           T.still++;
-          A.sfx('switch', { on: !on, level: shy ? 0.5 : 1, pan: 0.3 });
+          A.sfx('switch', { on: !on, pan: 0.3 });
           going.delete('hut');
           if (on)
             go('hut', 1.8, () => {}, () => {
@@ -477,8 +478,7 @@
         at: (x, y) => y < bank() && M.under(x, y, pines(), 0.34),
         say(x, y, shy) {
           sfx('fump', { level: shy ? 0.5 : 1, pan: M.pan(x) });
-          for (let i = 0; i < (shy ? 6 : 13); i++)
-            M.specks.push({ x: x + rnd(-0.03, 0.03) * V.U, y: y + rnd(-0.015, 0.01) * V.U, vx: rnd(-0.03, 0.03) * V.U, vy: 0, g: 0.62, t: -i * 0.022, life: 3, land: bank() + rnd(0, 0.02) * V.U, r: V.U * rnd(0.003, 0.0085), col: '#ffffff', edge: 'rgba(70,110,150,.45)', flat: 0.8 });
+          snowfall(x, y, shy ? 6 : 13);
         }
       }
     ],
@@ -548,6 +548,11 @@
       }
     ]
   };
+  function snowfall(x, y, n) {
+    const U = V.U;
+    for (let i = 0; i < n && M.specks.length < 90; i++)
+      M.specks.push({ x: x + rnd(-0.03, 0.03) * U, y: y + rnd(-0.015, 0.01) * U, vx: rnd(-0.03, 0.03) * U, vy: 0, g: 0.62, t: -i * 0.022, life: 3, land: bank() + rnd(0, 0.02) * U, r: U * rnd(0.003, 0.0085), col: '#ffffff', edge: 'rgba(70,110,150,.45)', flat: 0.8 });
+  }
   // The other trees let go of a leaf as well.
   const lollipops = (x, y) => {
     const u = V.U;
@@ -775,7 +780,7 @@
     gilt(d, t, o) {
       const f = hz(degree(o.deg || 0, night()) + 12),
         v = lv(o);
-      tone(d, t, 'sine', [[0, f]], [[0.22, 0.2 * v], [0.5, 0.13 * v], [1.3, 0]]);
+      tone(d, t, 'sine', [[0, f]], [[0.22, 0.15 * v], [0.5, 0.1 * v], [1.3, 0]]);
       tone(d, t, 'sine', [[0, f * 2.003]], [[0.28, 0.07 * v], [0.6, 0.04 * v], [1.1, 0]]);
       tone(d, t, 'sine', [[0, f * 3.01]], [[0.3, 0.02 * v], [0.8, 0]]);
     },
@@ -798,17 +803,17 @@
         const left = 1 - (i * 0.42 * k) / v;
         if (left < 0.02) break;
         const a = t - Math.log(left) / k;
-        tone(d, a, 'triangle', [[0, 2300], [0.006, 1500]], [[0.001, 0.075 * lv(o)], [0.014, 0]]);
+        tone(d, a, 'triangle', [[0, 2300], [0.006, 1500]], [[0.001, 0.17 * lv(o)], [0.016, 0]]);
       }
     },
     flagged(d, t, o) {
-      for (let i = 0; i < 5; i++) hiss(d, t + i * 0.075, 0.06, 0.2 * lv(o) * (1 - i * 0.16), 900 + i * 60, 420, 0.9);
+      for (let i = 0; i < 5; i++) hiss(d, t + i * 0.075, 0.08, 0.85 * lv(o) * (1 - i * 0.16), 1100 + i * 60, 480, 0.9);
     },
     hanky(d, t, o) {
-      for (let i = 0; i < 3; i++) hiss(d, t + i * 0.24, 0.12, 0.09 * lv(o), 2400, 3600, 1.4);
+      for (let i = 0; i < 3; i++) hiss(d, t + i * 0.24, 0.14, 0.42 * lv(o), 2400, 3600, 1.3);
     },
     fump(d, t, o) {
-      hiss(d, t, 0.2, 0.3 * lv(o), 700, 220, 0.7);
+      hiss(d, t, 0.24, 0.9 * lv(o), 1100, 320, 0.7);
       tone(d, t + 0.02, 'sine', [[0, 130], [0.1, 62]], [[0.006, 0.26 * lv(o)], [0.16, 0]]);
     },
     goat(d, t, o) {
@@ -825,7 +830,7 @@
       }
     },
     hush(d, t, o) {
-      hiss(d, t, 0.12, 0.12 * lv(o), 3000, 1500, 1.2);
+      hiss(d, t, 0.16, 0.6 * lv(o), 3000, 1500, 1.1);
     },
     hoot(d, t, o) {
       const f = hz(degree(o.deg || 5, night()) + 12);

@@ -97,6 +97,7 @@
     leaves = [],
     rings = [], // of smoke
     streaks = [], // stars on their way down
+    sunk = [], // and where they went
     specks = []; // snow, spores, pebbles
   const drip = (x, y, land, o = {}) => drops.length < 70 && drops.push({ x, y, vx: 0, vy: 0, s: V.U * 0.0038, t: 0, land, ...o });
   // Everybody watches something for a moment. Whatever it is needs an x and a y.
@@ -146,6 +147,14 @@
     });
     keep(rings, r => ((r.y -= U * (0.1 - 0.045 * r.t) * dt), (r.x += U * 0.014 * dt), r.t < 1.4));
     keep(streaks, s => s.t < 0.42);
+    keep(sunk, s => {
+      if (!s.wet) {
+        s.wet = true;
+        V.ripple(s.x, s.y, U * 0.03);
+        A.sfx('plink', { pan: pan(s.x) });
+      }
+      return s.t < 10.8;
+    });
     keep(specks, p => {
       if (p.g) p.vy += U * p.g * dt;
       p.x += (p.vx + (p.sway ? Math.sin(p.t * 3 + p.seed) * p.sway : 0)) * dt;
@@ -248,10 +257,10 @@
     },
     say(w, shy) {
       const { x, y, s } = house();
-      if (w.smoke) {
+      if (w.smoke || shy) {
         rings.length = Math.min(rings.length, 6);
-        for (let i = 0; i < 3; i++) rings.push({ x: x + s * 0.29, y: y - s * 1.1, t: -i * 0.3 });
-        return sfx('puff', { level: shy ? 0.5 : 1, pan: -0.4 });
+        for (let i = 0; i < (shy ? 1 : 3); i++) rings.push({ x: x + s * 0.29, y: y - s * 1.1, t: -i * 0.3 });
+        return sfx('puff', { n: shy ? 1 : 3, level: shy ? 0.5 : 1, pan: -0.4 });
       }
       lamp(w.win, !lampOn(w.win));
       face = null;
@@ -366,10 +375,16 @@
     say(q, shy) {
       const [x, y] = starAt(q),
         d = x > V.W * 0.5 ? -1 : 1;
-      q[4] = V.t + 12;
       sfx('starfall', { deg: Math.round(9 - 5 * q[1]), level: shy ? 0.5 : 1, pan: pan(x) });
-      streaks.push({ t: 0, x, y, d, calm: V.calm });
-      if (!shy) once('star', 'You have knocked one down. There are more.');
+      streaks.push({ t: 0, x, y, d, calm: V.calm || shy });
+      if (shy) return; // only a wink
+      q[4] = V.t + 12;
+      once('star', 'You have knocked one down. There are more.');
+      if (V.calm) return;
+      // it has to be somewhere
+      const [X, Y] = open(x + d * V.U * 0.1, 0.1, 0.4);
+      if (sunk.length > 2) sunk.shift();
+      sunk.push({ x: X, y: Y, t: -0.95 });
     }
   });
   function drawStreaks(c, W, H, U) {
@@ -401,6 +416,28 @@
       c.fillStyle = '#fffbe6';
       c.fill();
     }
+  }
+  // Until it is back it lies at the bottom, and goes on shining, a little.
+  function drawSunk(c, U) {
+    for (const s of sunk)
+      if (s.t > 0) {
+        const k = Math.min(1, s.t * 1.5, (10.8 - s.t) * 1.2) * (0.72 + 0.28 * Math.sin(s.t * 2.6)),
+          r = U * 0.07,
+          x = s.x + Math.sin(s.t * 1.9) * U * 0.0016,
+          g = c.createRadialGradient(x, s.y, 0, x, s.y, r);
+        g.addColorStop(0, `rgba(255,250,214,${0.5 * k})`);
+        g.addColorStop(1, 'rgba(255,250,214,0)');
+        c.save();
+        c.translate(0, s.y * 0.6);
+        c.scale(1, 0.4);
+        c.fillStyle = g;
+        c.fillRect(x - r, s.y - r, r * 2, r * 2);
+        c.beginPath();
+        spark(c, x, s.y, U * 0.022 * (0.8 + 0.2 * k));
+        c.fillStyle = `rgba(255,251,230,${0.85 * k})`;
+        c.fill();
+        c.restore();
+      }
   }
   // Four points, for a star, a crown, or anything else that has caught the light.
   function spark(c, x, y, r) {
@@ -441,13 +478,13 @@
   });
   // Somewhere near x there is water, and nobody. a and b: how far down the pond to begin looking.
   function open(x, a, b) {
-    const h = V.hero;
     let X = x,
       Y = V.waterY(a);
-    for (let i = 0; i < 24; i++) {
+    const taken = q => Math.hypot((X - q.x) / (q.size * 1.25), (Y - q.y) / (q.size * 0.5)) < 1 || (Math.abs(X - q.x) < q.size * 0.68 && Y > q.y - q.size * 1.05 && Y < q.y); // pads and all
+    for (let i = 0; i < 40; i++) {
       X = clamp(x + rnd(-0.03, 0.03) * V.U * (1 + i), V.W * 0.06, V.W * 0.94);
-      Y = V.waterY(rnd(a, b + i * 0.02));
-      if (!V.toadAt(X, Y - V.U * 0.02) && !V.toadAt(X, Y + V.U * 0.02) && Math.hypot(X - h.x, Y - h.y + h.size * 0.5) > h.size * 0.78) break;
+      Y = V.waterY(rnd(a, Math.min(0.96, b + i * 0.02)));
+      if (![V.hero, ...V.toads].some(taken)) break;
     }
     return [X, Y];
   }
@@ -462,7 +499,7 @@
     if (leaves.length > 7) leaves.shift();
     leaves.push(f);
     sfx('rustle', { level: said ? 1 : 0.5, pan: pan(x) });
-    watch(f, 2.5);
+    if (said) watch(f, 2.5);
   }
 
   /* ---------- Susan ---------- */
@@ -577,11 +614,17 @@
       again = long && key === heard,
       known = long && (flags.tune || '').split('|')[0] === key;
     heard = key;
+    if (again && !known) {
+      // and all together, because they are pleased
+      const all = out.filter((n, i) => n.who !== 'you' && out.findIndex(m => m.who === n.who) === i);
+      if (all.length > 1) for (const n of all) out.push({ ...n, t: t + 0.46, last: true });
+    }
     sing(out, 0.75, again || known);
     if (!again || known) return;
-    flags.tune = key + '|' + out.map((n, i) => (i ? Math.round((n.t - out[i - 1].t) * 1000) : 0)).join() + '|' + out.map(n => n.how[0]).join('');
+    const own = out.filter(n => !n.last);
+    flags.tune = key + '|' + own.map((n, i) => (i ? Math.round((n.t - own[i - 1].t) * 1000) : 0)).join() + '|' + own.map(n => n.how[0]).join('');
     humIn = rnd(45, 80);
-    V.after(t + 0.7, () => once('tune', 'They have learned that one.'));
+    V.after(t + 1.3, () => once('tune', 'They have learned that one.'));
   }
   function sing(list, level, all) {
     choir = { list, t: 0, i: 0, level, all };
@@ -600,6 +643,7 @@
   }
   function stepTune(dt) {
     still += dt;
+    V.solo = !!choir;
     if (choir) {
       const C = choir;
       C.t += dt;
@@ -608,7 +652,7 @@
         const n = C.list[C.i++];
         voice(n, Math.max(0, n.t - C.t), C);
       }
-      if (C.i >= C.list.length && C.t > C.list[C.list.length - 1].t + 0.5) choir = null;
+      if (C.i >= C.list.length && C.t > C.list[C.list.length - 1].t + 0.6) choir = null;
       return;
     }
     const last = song[song.length - 1];
@@ -630,7 +674,12 @@
     else A.sfx('sing', { id: q.id, deg: n.deg, wait, level: C.level, pan: q.u * 1.4 - 0.7 });
     q.puffTo = 1;
     q.puffT = 0.2;
-    q.aimAt = { x: V.ptr.x, y: V.ptr.y, t: V.t + 0.6 };
+    // it looks at you, and the others look at it
+    const to = V.place(q);
+    for (const o of V.toads) {
+      o.aimAt = o === q ? { x: V.hero.x, y: V.hero.y - V.hero.size, t: V.t + 0.6 } : { x: to.x, y: to.y - q.size, t: V.t + 0.8 };
+      o.thinkIn = Math.min(o.thinkIn || 0, 0.05);
+    }
     if (!V.calm) {
       V.hop(q, 0.35);
       if (!q.hopv) q.sqv -= 5;
@@ -687,34 +736,35 @@
 
   /* ---------- sounds ---------- */
   // Quiet things, in the pond's own scale. level: half of it when a fly was had by the same tap.
-  const lv = o => (o.level === undefined ? 1 : o.level);
+  const lv = o => (o.level === undefined ? 1 : o.level),
+    EVEN = { bullfrog: 0.5, goliath: 0.65 }; // two of them do not know their own strength
   Object.assign(A.SFX, {
     // One toad, one note, exactly that one, and exactly then.
     sing(d, t, o) {
-      (VOICES[o.id] || VOICES.you)(d, t + (o.wait || 0), degree(o.deg || 0, night()), 1.1 * lv(o));
+      (VOICES[o.id] || VOICES.you)(d, t + (o.wait || 0), degree(o.deg || 0, night()), 1.1 * (EVEN[o.id] || 1) * lv(o));
     },
     switch(d, t, o) {
       const f = o.on ? 1900 : 1300;
-      hiss(d, t, 0.012, 0.3, f * 1.7, f, 1.2);
-      tone(d, t, 'triangle', [[0, f], [0.012, f * 0.55]], [[0.001, 0.13], [0.03, 0]]);
-      tone(d, t + 0.035, 'triangle', [[0, f * 0.8], [0.01, f * 0.5]], [[0.001, 0.06], [0.02, 0]]);
+      hiss(d, t, 0.014, 0.9, f * 1.7, f, 1.2);
+      tone(d, t, 'triangle', [[0, f], [0.014, f * 0.55]], [[0.001, 0.34], [0.035, 0]]);
+      tone(d, t + 0.035, 'triangle', [[0, f * 0.8], [0.01, f * 0.5]], [[0.001, 0.15], [0.025, 0]]);
     },
     puff(d, t, o) {
-      for (let i = 0; i < 3; i++) {
-        hiss(d, t + i * 0.3, 0.13, 0.17 * lv(o), 420, 900, 1.1);
+      for (let i = 0; i < (o.n || 3); i++) {
+        hiss(d, t + i * 0.3, 0.15, 0.6 * lv(o), 480, 1100, 1.1);
         tone(d, t + i * 0.3, 'sine', [[0, 150 + i * 14], [0.09, 210 + i * 14]], [[0.02, 0.1 * lv(o)], [0.11, 0]]);
       }
     },
     squash(d, t, o) {
-      hiss(d, t, 0.2, 0.2 * lv(o), 900, 380, 0.9);
+      hiss(d, t, 0.22, 0.62 * lv(o), 1100, 480, 0.9);
       tone(d, t, 'sine', [[0, 240], [0.13, 150], [0.26, 230]], [[0.03, 0.12 * lv(o)], [0.28, 0]]);
     },
     plink(d, t, o) {
       const f = hz(degree((o.low ? 5 : 9) + Math.floor(Math.random() * 5), night()) + 24);
-      tone(d, t, 'sine', [[0, f * 0.75], [0.04, f * 1.5]], [[0.003, 0.055], [0.07, 0]]);
+      tone(d, t, 'sine', [[0, f * 0.75], [0.04, f * 1.5]], [[0.003, 0.11], [0.07, 0]]);
     },
     rustle(d, t, o) {
-      for (let i = 0; i < 4; i++) hiss(d, t + i * 0.035 + Math.random() * 0.02, 0.05, 0.11 * lv(o), 3800 - i * 500, 2300, 1.6);
+      for (let i = 0; i < 4; i++) hiss(d, t + i * 0.04 + Math.random() * 0.02, 0.07, 0.42 * lv(o), 3800 - i * 500, 2300, 1.4);
     },
     starfall(d, t, o) {
       const f = hz(degree(o.deg || 7, night()) + 36);
@@ -723,12 +773,12 @@
       hiss(d, t, 0.36, 0.03 * lv(o), 6500, 2200, 2);
     },
     wipe(d, t, o) {
-      for (let i = 0; i < 4; i++) hiss(d, t + i * 0.13, 0.09, 0.13 * lv(o), i % 2 ? 2600 : 1700, i % 2 ? 1800 : 2700, 2.4);
+      for (let i = 0; i < 4; i++) hiss(d, t + i * 0.13, 0.11, 0.6 * lv(o), i % 2 ? 2600 : 1700, i % 2 ? 1800 : 2700, 2.2);
     },
     // Letting out a thread, or taking it up again, a bit at a time.
     thread(d, t, o) {
       const f = o.up === undefined ? 0 : hz(degree(7 + o.up, night()) + 24);
-      if (f) tone(d, t, 'triangle', [[0, f], [0.03, f * 1.04]], [[0.002, 0.07 * lv(o)], [0.06, 0]]);
+      if (f) tone(d, t, 'triangle', [[0, f], [0.03, f * 1.04]], [[0.002, 0.13 * lv(o)], [0.07, 0]]);
       else tone(d, t, 'sine', [[0, 1250], [0.24, 430]], [[0.01, 0.07], [0.22, 0.05], [0.28, 0]]);
     }
   });
@@ -810,6 +860,7 @@
     for (const fn of M.skies) fn(c, W, H, U);
   });
   V.join('water', c => {
+    drawSunk(c, V.U);
     for (const f of leaves) if (f.down) drawLeaf(c, f);
   });
   V.join('middle', drawSmall);
