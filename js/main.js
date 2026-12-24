@@ -447,7 +447,7 @@
       .on('mark', p => {
         const L = g.ladder,
           nx = L[S.run.marks];
-        if (!p.first) return p.auto || TE.moments.pass(p.mark);
+        if (!p.first) return p.auto || TE.lives.on || TE.moments.pass(p.mark); // on: you have hatched with it already behind you
         const to = nx && nx.m < g.moonM() ? nx : X.MARK.moon;
         TE.moments.reach(p.mark, cue => {
           voice(p.mark.say, { p: 4, cue });

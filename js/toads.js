@@ -2051,7 +2051,7 @@
             y -= HAT_TALL[h] || 24;
           }
       }
-      c.drawImage(z ? TE.light.lit('hat' + key, s.cv, z, lamp, step / 100, { fresh: now, tall: true }) : s.cv, -85, hy - tall, 170, tall + 80);
+      c.drawImage(z ? TE.light.lit('hat' + key, s.cv, z, lamp, step / 100, { fresh: now, tall: true }) : s.cv, -85, hy - tall - (pose.lift || 0), 170, tall + 80); // lift: how far they are off the head
     }
     if (L.custom === 'clawed') {
       if (pose.helm) c.translate(0, -pose.helm);

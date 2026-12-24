@@ -1784,6 +1784,7 @@
   const after = (secs, fn) => S.later.push({ t: S.t + secs, fn });
   // One toad, one fly, now. If there is no fly to be had, there is one after all.
   function strike(q) {
+    if (S.leaving || S.egg) return; // it was another life
     if (NO_TONGUE[q.id]) return hop(q, 0.8);
     let best = null,
       bd = S.U * 0.7;

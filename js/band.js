@@ -30,7 +30,7 @@
     if (S.golden && !S.flags.egg && !ending()) c.golden = S.golden;
     Object.assign(A.state, {
       counts: c,
-      night: D.night ? 1 : 0,
+      night: D.night || S.flags.egg ? 1 : 0,
       rain: V.rainK,
       pond: S.pond,
       egg: S.flags.egg ? 1 : 0,

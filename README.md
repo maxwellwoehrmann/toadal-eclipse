@@ -16,6 +16,7 @@ well as on the web. Your pond is saved in the browser. On claude.ai it is also s
 | `js/light.js` | One light for the whole pond, so that everybody sits in the same evening. |
 | `js/moments.js` | What it looks like when your tongue gets longer, when it reaches something, and when somebody new drops in. |
 | `js/ui.js` | The shop, the Gene Pool, hats, the field guide. |
+| `js/lives.js` | Between two lives: the farewell, the egg and the hatch. |
 | `js/finale.js` | The ending. Do not read this one before you have seen it. |
 | `js/main.js` | The story, saving, settings, the clock. |
 | `js/guests.js`, `callers.js` | Who comes down to the water when you sit still: the rules and words, and the drawings. |

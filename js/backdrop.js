@@ -538,6 +538,15 @@
           melt.getContext('2d').drawImage(still, 0, 0);
         }
       }
+      if (trip && (melt.width !== Math.ceil(w * s.dpr) || melt.height !== Math.ceil(h * s.dpr))) {
+        // The pond has changed size on the way, and a stretched picture is no use to anybody: paint what there was again.
+        L = trip.now = between(trip.from, goal, trip.k);
+        paintStill(w, h, s.dpr, s);
+        melt.width = still.width;
+        melt.height = still.height;
+        melt.getContext('2d').drawImage(still, 0, 0);
+        key = '';
+      }
       if (k !== key || Math.abs(s.t - stamp) > 1) {
         const n = lightAt(s.pond, hour === null ? s.time : hour),
           sig = JSON.stringify(n);
