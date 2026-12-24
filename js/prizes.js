@@ -123,7 +123,7 @@
   // What it was. The same as if you had caught it yourself, only later, and with silk in your teeth.
   function opened(r) {
     if (quiet()) return;
-    if (TE.main.once('silk')) TE.main.voice(TE.text.SAY.silk, { p: 2 });
+    if (TE.main.once('wrapping')) TE.main.voice(TE.text.SAY.silk, { p: 2 });
     const q = V.hero,
       m = V.mouthOf(q),
       y = Math.max(crown(q) - V.U * 0.02, V.hudH + V.U * 0.09);
