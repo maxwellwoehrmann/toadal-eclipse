@@ -2320,9 +2320,6 @@
       x = q.x,
       y = q.y;
     if (since > FROST.hold && back <= 0) return;
-    // what it has caught so far is in there with it
-    if (q.id === 'wood' && back >= 1)
-      for (let i = 0; i < Math.floor(fill * 3.6); i++) drawFly(c, 'fly', x + s * [0.5, -0.54, 0.34][i], y - s * [0.34, 0.62, 0.84][i], s * 0.22, 0, [0.9, -0.7, 2.6][i], 0.2);
     c.save();
     if (back < 1 && since > FROST.hold) {
       c.beginPath();
@@ -2345,6 +2342,13 @@
     c.lineWidth = Math.max(1.5, s * 0.035);
     c.strokeStyle = 'rgba(240,252,255,.9)';
     c.stroke();
+    if (q.id === 'wood' && back >= 1 && fill > 0.25) {
+      // what it has caught so far is in there with it
+      c.globalAlpha = 0.72;
+      for (let i = 0; i < Math.floor(fill * 3.9); i++)
+        drawFly(c, 'fly', x + s * [0.55, -0.56, 0.02][i], y - s * [0.3, 0.52, 0.94][i], s * 0.34, 0, [0.9, -0.7, 2.6][i], 0.2);
+      c.globalAlpha = 1;
+    }
     line(
       c,
       [

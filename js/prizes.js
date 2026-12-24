@@ -123,6 +123,7 @@
   // What it was. The same as if you had caught it yourself, only later, and with silk in your teeth.
   function opened(r) {
     if (quiet()) return;
+    if (TE.main.once('silk')) TE.main.voice(TE.text.SAY.silk, { p: 2 });
     const q = V.hero,
       m = V.mouthOf(q),
       y = Math.max(crown(q) - V.U * 0.02, V.hudH + V.U * 0.09);
@@ -259,6 +260,14 @@
     if (!p.fresh) return TE.moments.drop(p.id, 1, q); // there is somebody sitting there
     q.sqv = 12;
     q.happy = 0.3;
+    // one remark each time, until they have all been made
+    const F = TE.game.state.flags,
+      n = F.moved || 0,
+      text = TE.text.MOVED[n];
+    if (text) {
+      F.moved = n + 1;
+      V.after(0.45, () => V.toads.includes(q) && V.say(q, text, q.name, 2.6));
+    }
     V.splash(q.x, q.y, q.size * 1.1);
     say('plop', { size: TE.toads.LOOKS[p.id].scale, pan: q.u * 1.4 - 0.7 });
     if (V.calm) return;
