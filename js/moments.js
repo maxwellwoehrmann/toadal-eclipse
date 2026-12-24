@@ -332,7 +332,7 @@
   function iris(dark, o = {}) {
     if (M.wipe) return;
     M.wipe = { t: 0, dark, shut: o.shut || 0.5, open: o.open || 0.55, wait: o.wait || 0.16, done: false };
-    $('#game').classList.add('between');
+    $('#game').classList.add('between', 'dark');
   }
   function stepWipe(dt) {
     const w = M.wipe;
@@ -343,9 +343,10 @@
       w.t = w.shut;
       w.dark();
     }
+    if (w.done && w.t >= w.shut + w.wait) $('#game').classList.remove('dark');
     if (w.t >= w.shut + w.wait + w.open) {
       M.wipe = null;
-      $('#game').classList.remove('between');
+      $('#game').classList.remove('between', 'dark');
     }
   }
   function drawWipe(c, W, H, U) {

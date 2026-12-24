@@ -764,6 +764,13 @@ em {
 /* between two lives nothing can be bought */
 #game.between {
   pointer-events: none;
+  background: #0b2b29;
+}
+#game.between :is(#bank, #hud, #corner, #climb, #btnCroak, #btnStretch, #voice, .post) {
+  transition: opacity 0.45s;
+}
+#game.dark :is(#bank, #hud, #corner, #climb, #btnCroak, #btnStretch, #voice, .post) {
+  opacity: 0;
 }
 
 /* the climb */
