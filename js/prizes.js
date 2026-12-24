@@ -196,6 +196,7 @@
   function gift({ id }) {
     if (!TE.game.canLick() || quiet() || !TE.toads.LOOKS[id]) return false;
     const had = new Set(V.toads);
+    TE.game.recalc(); // it has only just moved in, and has not been counted yet
     V.syncToads();
     // a new seat, if there was one. Otherwise there is somebody in it already
     const q = V.toads.find(o => !had.has(o) && o.id === id),
