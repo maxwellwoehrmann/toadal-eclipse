@@ -87,6 +87,7 @@
       snow,
       chill: alpha(mix(L.water[2], '#1d4f80', 0.4), 0.5),
       dust: mix(mix(L.near, L.glow, 0.35), '#e8cfa8', 0.25),
+      sand: mix(L.near, L.glow, 0.7),
       earth: mix(L.mid, L.frame, 0.5)
     });
   }
@@ -672,8 +673,8 @@
           [0, k.snow, 1.9]
         ]
       : [
-          [0.0032, k.dust, 3.6],
-          [0, k.earth, 3.4]
+          [-0.0026, k.earth, 4],
+          [0, k.sand, 3.6]
         ])
       for (let b = 2; b >= 0; b--) {
         let any = false;
@@ -927,6 +928,13 @@
   }
   function drawTads(c, W, H, U) {
     if (!tads.length) return;
+    const under = pond() === 'frozen' ? tads.filter(q => ground(q.x, q.y) === 'ice') : [], // you can see them, just
+      left = tads[0].gone ? clamp(1 - tads[0].gone * 2, 0, 1) : 1;
+    drawSome(c, U, under, 0.44 * left);
+    drawSome(c, U, under.length ? tads.filter(q => !under.includes(q)) : tads, 0.88 * left);
+  }
+  function drawSome(c, U, list, see) {
+    if (!list.length) return;
     const z0 = U * 0.0088,
       flat = 0.62,
       at = (q, x, y) => {
@@ -936,12 +944,11 @@
       };
     c.save();
     c.scale(1, flat); // they are in the water, and not on it
-    c.globalAlpha =
-      0.88 * (pond() === 'frozen' && ground(tads[0].x, tads[0].y) === 'ice' ? 0.5 : 1) * (tads[0].gone ? clamp(1 - tads[0].gone * 2, 0, 1) : 1);
+    c.globalAlpha = see;
     c.lineCap = c.lineJoin = 'round';
     c.strokeStyle = c.fillStyle = '#12302e';
     c.beginPath();
-    for (const q of tads) {
+    for (const q of list) {
       const z = z0 * q.k * q.in,
         w = Math.sin(q.wag) * z * 0.9;
       c.moveTo(...at(q, -z * 0.6, 0));
@@ -957,7 +964,7 @@
     c.lineWidth = z0 * 0.62;
     c.stroke();
     c.beginPath();
-    for (const q of tads) {
+    for (const q of list) {
       const z = z0 * q.k * q.in,
         [x, y] = at(q, 0, 0);
       c.moveTo(x, y);
@@ -965,7 +972,7 @@
     }
     c.fill();
     c.beginPath();
-    for (const q of tads) {
+    for (const q of list) {
       const z = z0 * q.k * q.in;
       for (const d of [-1, 1]) {
         const [x, y] = at(q, z * 0.55, d * z * 0.42);
