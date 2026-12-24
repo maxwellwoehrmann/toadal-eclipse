@@ -1203,6 +1203,8 @@
       drawFly(c, b.id, x, y, b.size * 0.9 * shy, S.t + b.seed, Math.sin(i * 1.7) * 0.9, 0.15 + 0.2 * Math.sin(S.t * 30 + i));
     }
   }
+  // The circle that counts as touching yourself. Inside it, a press is a poke, a tickle or a stroke. Dragged out of it, it is your tongue.
+  const onSelf = (x, y) => !!S.hero && Math.hypot(x - S.hero.x, y - (S.hero.y - S.hero.size * 0.45)) < S.hero.size * 0.62;
   function toadAt(x, y) {
     const list = [...S.toads, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
     for (const q of list)
@@ -2867,6 +2869,9 @@
     newFly,
     waterY,
     toadAt,
+    onSelf,
+    place,
+    lift,
     sideOf,
     openWeb,
     letGo,
