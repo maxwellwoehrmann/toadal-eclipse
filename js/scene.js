@@ -514,6 +514,7 @@
         S.puffs.push({ x: m.x + rnd(-0.02, 0.02) * S.U, y: m.y, vx: rnd(-0.07, 0.07) * S.U, vy: -rnd(0.09, 0.2) * S.U, r: S.U * rnd(0.012, 0.02) * (1 + k), t: -i * 0.05, life: rnd(0.8, 1.3) });
       if (b.pay) pop(m.x, m.y - q.size * 0.75, '+' + TE.fmt(b.pay), { size: S.U * (0.044 + 0.03 * k), col: '#d6f7c0', life: 1.4 });
       for (const o of S.toads) o.sqv += 5 * k;
+      S.stir(k * 0.7);
       G().emit('burp', b);
     } else if (b.t < WIND + b.len) {
       q.sq += Math.sin(b.t * 90) * 0.05;
@@ -804,7 +805,7 @@
   }
   function splash(x, y, size) {
     S.rings.push({ x, y, t: 0, r: size * 0.5 }, { x, y, t: -0.12, r: size * 0.42 });
-    S.stir(0.5, y);
+    S.stir(clamp(size / (S.U * 0.25), 0.3, 1), y);
     burst(x, y, 9, ['#e8fbf2', '#bfe9dc', '#8fd0c0'], 0.8, 1.1);
   }
   function ripple(x, y, r) {
@@ -1736,6 +1737,7 @@
     });
   }
   function bigCroak() {
+    S.stir(1);
     S.big = 1.1;
     S.shake = S.calm ? 0 : 1;
     for (const q of [S.hero, ...S.toads]) {
@@ -1959,7 +1961,7 @@
     S.says = S.says.filter(s => s.t < s.dur);
     for (const b of S.babies) b.t += dt;
     S.babies = S.babies.filter(b => b.t < 1.6);
-    S.lampK = clamp(S.lampK + (S.lamp ? dt : -dt) / 0.7, 0, 1);
+    S.lampK = clamp(S.lampK + (S.lit ? dt : -dt) / 0.7, 0, 1);
     if (S.big > 0) S.big -= dt;
     if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 1.6);
     if (S.flash > 0) S.flash -= dt * 3;
@@ -2394,7 +2396,8 @@
     const time = S.held ? S.held : g.derived.night && !g.isNight() ? 0.76 : st.time,
       h = S.hero,
       // When the Moon is inside you, you are the lamp. In the ending that starts when you have swallowed it.
-      lamp = (S.lamp = S.moon.gone && !S.egg && !S.noHero && (S.held || !(TE.finale && TE.finale.on)) ? { x: h.x, y: h.y + h.size * 0.2, k: S.lampK } : null),
+      lit = (S.lit = !!S.moon.gone && !S.egg && !S.noHero && (!!S.held || !(TE.finale && TE.finale.on))),
+      lamp = lit || (S.lampK > 0 && !S.egg && !S.noHero) ? { x: h.x, y: h.y + h.size * 0.2, k: S.lampK } : null,
       env = (S.env = {
         pond: st.pond,
         time,
@@ -2412,7 +2415,7 @@
     if (S.shake > 0) c.translate(Math.sin(S.t * 71) * S.shake * U * 0.008, Math.cos(S.t * 63) * S.shake * U * 0.008);
     const hidden = S.covered && S.covered(); // the ending paints over all of this, so do not paint it
     if (!hidden) {
-      TE.light.set(B.light(), !!lamp, S.air.rain, S.air.after);
+      TE.light.set(B.light(), lit, S.air.rain, S.air.after);
       B.back(c, W, H, env);
       R.behind(c, W, H, U);
       if (S.moon.act !== 'off') B.moon(c, W, H, env);
