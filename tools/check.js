@@ -383,5 +383,63 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
     ok(T.DAYS[k].length <= 84, 'short enough for a phone: ' + T.DAYS[k]);
   }
 }
+
+// 7. The big count shows every figure up to a billion and three decimals after that, and never more than there is.
+{
+  const said = v => {
+    const [a, w] = TE.words(v, true);
+    return +a.replace(/,/g, '') * (w ? Math.pow(1000, TE.rank(v)) : 1);
+  };
+  let over = 0,
+    far = 0;
+  for (let i = 0; i < 4000; i++) {
+    const v = Math.pow(10, (i / 4000) * 44) * (1 + (i % 7) / 9);
+    if (said(v) > v * (1 + 1e-9)) over++;
+    if (v < 1e9 ? v - said(v) >= 1 : v - said(v) > v * 1.0001e-3) far++;
+  }
+  ok(!over, 'the count never says more than there is: ' + over);
+  ok(!far, 'and never leaves out more than one fly in a thousand: ' + far);
+  for (const v of [1e6, 3002686, 999999999]) ok(said(v + 1) !== said(v) || v === 999999999, 'one fly can be seen at ' + v);
+  ok(TE.words(1.234e9, true).join(' ') === '1.234 billion' && TE.words(3002686, true)[0] === '3,002,686', 'and it is written the way it is read');
+}
+
+// 8. The evening falls on the shop, and everything written there can still be read: 4.5 to 1, at every hour, on light and dark devices.
+{
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'style.css'), 'utf8'),
+    page = fs.readFileSync(J('page.js'), 'utf8'),
+    rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)),
+    mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
+    lum = c => c.map(v => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0),
+    ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  // [light, dark] for each colour, as the stylesheet mixes them; all: the amounts page.js would set
+  const colour = (name, dark, tint, all) => {
+    const line = css.match(new RegExp(`--${name}: light-dark\\((.*)\\);`))[1],
+      part = line.match(/color-mix\([^()]*(?:\([^()]*\)[^()]*)*\)|#[0-9a-f]{6}/g)[dark],
+      m = part.match(/#[0-9a-f]{6}/g).map(rgb),
+      amount = part.match(/var\(--(k|kd|ks|ksd)\)/);
+    return amount ? mix(m[0], m[1] || tint, all[amount[1]]) : m[0];
+  };
+  const hours = [...page.matchAll(/\['(dawn|dusk|night)', '(#[0-9a-f]{6})', (\d+)\]/g)].map(m => [m[1], rgb(m[2]), +m[3]]);
+  ok(hours.length === 3, 'the bank knows the hours');
+  for (const [name, tint, k] of hours.concat([['noon', [0, 0, 0], 0]])) {
+    const all = { k: k / 100, kd: k / 200, ks: Math.min(90, k * 2) / 100, ksd: k / 100 };
+    for (const dark of [0, 1])
+      for (const [text, on] of [
+        ['ink', 'card'],
+        ['ink', 'lift'],
+        ['ink', 'bank'],
+        ['ink', 'plaque'],
+        ['ink', 'tongue-pale'],
+        ['soft', 'card'],
+        ['soft', 'lift'],
+        ['soft', 'bank'],
+        ['leaf', 'card'],
+        ['news', 'bank']
+      ]) {
+        const r = ratio(colour(text, dark, tint, all), colour(on, dark, tint, all));
+        ok(r >= 4.5, `${text} on ${on} at ${name}, ${dark ? 'dark' : 'light'} device: ${r.toFixed(2)}`);
+      }
+  }
+}
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

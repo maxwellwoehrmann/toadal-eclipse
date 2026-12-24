@@ -1218,7 +1218,7 @@
       was = N._t || '';
     if (was !== w[0]) {
       if (form(was) !== form(w[0])) {
-        N.innerHTML = [...w[0]].map(c => (c >= '0' && c <= '9' ? `<i>${c}</i>` : `<s>${c}</s>`)).join('');
+        N.innerHTML = [...w[0]].map(c => (c >= '0' && c <= '9' ? `<i>${c}</i>` : `<u>${c}</u>`)).join('');
         loose = true;
       } else
         for (let i = 0; i < was.length; i++)

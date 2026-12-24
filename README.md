@@ -13,7 +13,8 @@ well as on the web. Your pond is saved in the browser. On claude.ai it is also s
 | `js/text.js` | The narrator, the toads' names and small talk, the fly's letters, the warts (achievements). |
 | `js/core.js` | The rules. No drawing, so it also runs without a screen. |
 | `js/scene.js` | The pond: flies, tongues, toads, weather. |
-| `js/ui.js` | The shop, the Gene Pool, hats, the field guide. |
+| `js/ui.js` | The shop, the count, the Gene Pool, hats, the field guide. |
+| `js/page.js` | What crosses from the pond to the shop: your tongue, and the evening. |
 | `js/finale.js` | The ending. Do not read this one before you have seen it. |
 | `js/main.js` | The story, saving, settings, the clock. |
 | `js/guests.js`, `callers.js` | Who comes down to the water when you sit still: the rules and words, and the drawings. |
