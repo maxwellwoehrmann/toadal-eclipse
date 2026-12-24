@@ -48,6 +48,8 @@
       document.querySelector('dialog')
     );
   };
+  // Is it about to get dark? The very first evening takes four times as long over it.
+  const nearly = () => S.time < 0.5 && ((0.5 - S.time) * X.DAY) / (S.flags.night ? 1 : 0.26) < 10;
   const PATIENCE = 40; // how long the midges wait for whoever is there to go. It is dark after that
   let due = -1, // how long they have been waiting, if they are
     clock = -1;
@@ -57,7 +59,7 @@
     // The clock has jumped, so somebody has been away for a while. Whatever it was is over by now.
     if (clock >= 0 && gap > 0.02 && gap < 0.98) cut();
     clock = S.time;
-    if (M || P || due >= 0 || (S.time > 0.475 && S.time < 0.5)) {
+    if (M || P || due >= 0 || nearly()) {
       // everybody else waits their turn, so that there is an evening with nothing else in it
       S.nextSpecial = Math.max(S.nextSpecial, 1.5);
       S.guestIn = Math.max(S.guestIn, 3);
@@ -129,9 +131,9 @@
       }
     });
     // The ordinary flies make room: most of them wander off to the sides. They can still be caught on the way.
-    V.few = FEW;
+    V.few = clamp(4.5 / (V.want || 10), FEW, 1);
     const some = V.flies.filter(V.plain).sort((a, b) => a.seed - b.seed);
-    for (const f of some.slice(Math.max(3, Math.round(some.length * FEW)))) {
+    for (const f of some.slice(Math.max(4, Math.round(some.length * V.few)))) {
       f.off = true;
       f.still = false;
       f.perch = null;
@@ -185,13 +187,19 @@
       M.end = t + 1.6;
     }
     // Before there is anything to see there are rings on the water, and everybody looks round.
-    if (t < 2.2 && Math.random() < dt * (t < 0 ? 16 : 9)) {
+    if (t < 2.4 && Math.random() < dt * (t < 0 ? 26 : 12)) {
       const q = M.cols[Math.floor(rnd(0, 3))];
-      V.ripple(q.x * V.W + rnd(-0.03, 0.03) * U, M.base + rnd(-0.01, 0.022) * U, U * rnd(0.008, 0.02));
+      V.ripple(q.x * V.W + rnd(-0.045, 0.045) * U, M.base + rnd(-0.008, 0.03) * U, U * rnd(0.01, 0.028));
     }
     if (was < 0 && t >= 0)
       for (const o of [...V.toads, V.hero]) o.aimAt = M.cols.reduce((a, q) => (Math.abs(q.x * V.W - o.x) < Math.abs(a.x * V.W - o.x) ? q : a)).eye;
-    if (t > 0 && t < 3.6) for (const q of M.cols) Object.assign(q.eye, { x: q.x * V.W, y: high(clamp(t / 3.1, 0, 0.9)), t: V.t + 0.5 });
+    if (t > 0 && !M.done)
+      for (const q of M.cols) {
+        // up with them, and then up and down
+        q.eye.x = q.x * V.W;
+        q.eye.y = high(t < 3.1 ? (t / 3.1) * 0.9 : 0.55 + 0.35 * Math.cos((t - 3.1) * 0.7 + q.s * 0.2));
+        q.eye.t = V.t + 0.5;
+      }
     M.line = lerp(0.14, 0.62, soft(0, 11, t)); // up to here it is evening already; above it the sun is still shining
     for (const q of M.cols) q.now = new Array(BINS).fill(0);
     const wind = V.belch && V.belch.great && V.belch.t > 0.32 ? (V.belch.t - 0.32) * U * 1.75 : 0;
@@ -294,70 +302,89 @@
   }
   // All of them on one sheet, painted once for the light of the evening: turned five ways, wings up and wings out, in four lights.
   // Under them a tall piece of dust, once in the dusk and once in the sun: the ones too far away to be anything else. And the haze.
+  // It is painted a little in each frame, while there are still only rings on the water.
   function sheetFor() {
-    const Z = clamp(V.U * 0.028, 12, 22),
-      key = [V.U, V.dpr, M.born].join();
-    if (key === sheetKey) return sheet;
-    sheetKey = key;
-    const T = tones(),
-      cv = (sheet && sheet.cv) || document.createElement('canvas'),
-      cell = Math.ceil(Z * 1.5 * V.dpr),
-      tw = Math.ceil(V.U * 0.36 * V.dpr),
-      th = Math.ceil(V.U * 0.4 * V.dpr),
-      more = Math.ceil(V.U * 0.09 * V.dpr), // the dust starts again at the bottom, so that a strip is never cut in two
-      hz = Math.ceil(V.U * 0.12 * V.dpr),
-      y0 = cell * LITS,
-      fine = V.dpr * clamp(V.U / 520, 0.74, 1.4);
-    cv.width = Math.max(cell * FACES * 2, tw * 2);
-    cv.height = y0 + th + more + 12 + hz;
-    const c = cv.getContext('2d');
-    for (let l = 0; l < LITS; l++)
-      for (let i = 0; i < FACES * 2; i++) {
-        c.save();
-        c.translate((i + 0.5) * cell, (l + 0.5) * cell);
-        c.rotate(((i >> 1) - 2) * 0.42);
-        c.scale((Z * V.dpr) / 20, (Z * V.dpr) / 20);
-        midge(c, i & 1, l, T);
-        c.restore();
+    const key = [V.U, V.dpr, M.born].join();
+    if (key !== sheetKey) {
+      sheetKey = key;
+      const T = tones(),
+        Z = clamp(V.U * 0.028, 12, 22),
+        cv = (sheet && sheet.cv) || document.createElement('canvas'),
+        cell = Math.ceil(Z * 1.5 * V.dpr),
+        tw = Math.ceil(V.U * 0.36 * V.dpr),
+        th = Math.ceil(V.U * 0.4 * V.dpr),
+        more = Math.ceil(V.U * 0.09 * V.dpr), // the dust starts again at the bottom, so that a strip is never cut in two
+        hz = Math.ceil(V.U * 0.12 * V.dpr),
+        y0 = cell * LITS,
+        dots = 1500 * clamp(Math.pow(V.U / 420, 1.4), 1, 2.4);
+      cv.width = Math.max(cell * FACES * 2, tw * 2);
+      cv.height = y0 + th + more + 12 + hz;
+      const c = cv.getContext('2d'),
+        jobs = [];
+      sheet = { cv, cell, Z, tw, th, y0, hz, y1: cv.height - hz, jobs };
+      for (let l = 0; l < LITS; l++) jobs.push(() => faces(c, l, T, sheet));
+      for (let l = 0; l < 2; l++) {
+        const r = seeded(77 + l * 5);
+        for (let k = 0; k < dots; k += 150) jobs.push(() => dust(c, l, T, sheet, r, more));
+        jobs.push(() => haze(c, l, l ? T.sun : T.dusk, sheet));
       }
-    for (let l = 0; l < 2; l++) {
-      const r = seeded(77 + l * 5),
-        gold = [mix(T.sun, '#ffffff', 0.25), '#fffbe0'];
-      for (let k = 1500 * clamp(Math.pow(V.U / 420, 1.4), 1, 2.4); k > 0; k--) {
-        const y = r() * th,
-          puff = 0.31 + 0.11 * Math.sin((y / th) * TAU * 3) + 0.05 * Math.sin((y / th) * TAU * 7 + 2),
-          e = r() + r() + r() - 1.5, // most of them in the middle
-          x = tw * (l + clamp(0.5 + e * puff, 0.01, 0.99)),
-          s = (0.42 + 1.1 * Math.pow(r(), 3)) * fine,
-          lit = e * 0.9 + r() - 0.5 > (l ? -0.42 : 0.5); // the side towards the Moon
-        c.fillStyle = lit ? alpha(gold[r() < 0.25 ? 1 : 0], 0.55 + r() * 0.45) : alpha(T.dusk, 0.4 + r() * 0.4);
-        for (const yy of y < more ? [y, y + th] : [y]) {
+    }
+    for (let n = M.t < -0.1 ? 1 : 99; n > 0 && sheet.jobs.length; n--) sheet.jobs.shift()();
+    return sheet;
+  }
+  function faces(c, l, T, { cell, Z }) {
+    for (let i = 0; i < FACES * 2; i++) {
+      c.save();
+      c.translate((i + 0.5) * cell, (l + 0.5) * cell);
+      c.rotate(((i >> 1) - 2) * 0.42);
+      c.scale((Z * V.dpr) / 20, (Z * V.dpr) / 20);
+      midge(c, i & 1, l, T);
+      c.restore();
+    }
+  }
+  function dust(c, l, T, { tw, th, y0 }, r, more) {
+    const fine = V.dpr * clamp(V.U / 520, 0.74, 1.4),
+      gold = [mix(T.sun, '#ffffff', 0.25), '#fffbe0'];
+    for (let k = 0; k < 150; k++) {
+      const y = r() * th,
+        puff = 0.31 + 0.11 * Math.sin((y / th) * TAU * 3) + 0.05 * Math.sin((y / th) * TAU * 7 + 2),
+        e = r() + r() + r() - 1.5, // most of them in the middle
+        x = tw * (l + clamp(0.5 + e * puff, 0.01, 0.99)),
+        s = (0.42 + 1.1 * Math.pow(r(), 3)) * fine,
+        lit = e * 0.9 + r() - 0.5 > (l ? -0.42 : 0.5); // the side towards the Moon
+      c.fillStyle = lit ? alpha(gold[r() < 0.25 ? 1 : 0], 0.55 + r() * 0.45) : alpha(T.dusk, 0.4 + r() * 0.4);
+      for (const yy of y < more ? [y, y + th] : [y])
+        if (s < 1) c.fillRect(x - s * 0.9, y0 + yy - s * 0.9, s * 1.8, s * 1.8);
+        else {
           oval(c, x, y0 + yy, s, s);
           c.fill();
         }
-      }
-      const x = hz * (l + 0.5),
-        y = cv.height - hz / 2,
-        g = c.createRadialGradient(x, y, 0, x, y, hz / 2);
-      g.addColorStop(0, alpha(l ? T.sun : T.dusk, l ? 0.42 : 0.46));
-      g.addColorStop(0.45, alpha(l ? T.sun : T.dusk, 0.17));
-      g.addColorStop(1, alpha(l ? T.sun : T.dusk, 0));
-      c.fillStyle = g;
-      c.fillRect(hz * l, cv.height - hz, hz, hz);
     }
-    return (sheet = { cv, cell, Z, tw, th, y0, hz, y1: cv.height - hz });
   }
-  const slice = v => 1 - Math.pow(1 - v, 1.3); // thinner towards the top, where they fade
-  // A column is drawn in strips, each of them where the column is at that height, and the dust slides up through all of them.
+  function haze(c, l, col, { hz, y1 }) {
+    const x = hz * (l + 0.5),
+      y = y1 + hz / 2,
+      g = c.createRadialGradient(x, y, 0, x, y, hz / 2);
+    g.addColorStop(0, alpha(col, l ? 0.42 : 0.46));
+    g.addColorStop(0.45, alpha(col, 0.17));
+    g.addColorStop(1, alpha(col, 0));
+    c.fillStyle = g;
+    c.fillRect(hz * l, y1, hz, hz);
+  }
+  const slice = v => 1 - Math.pow(1 - v, 1.4); // thinner towards the top, where they fade
+  // A column is drawn in strips, each leaning the way the column leans just there, and the dust slides up through all of them.
   function drawSmoke(c, s, out) {
     const t = Math.max(0, M.t),
       U = V.U,
       up = Math.max(0, t - M.go),
       reach = clamp(t / 3.1, 0, 1), // how high it has got
       tall = M.base - M.top,
-      n = Math.max(8, Math.round(tall / Math.max(14, U * 0.036))),
-      lit = u => clamp((u - M.line) / 0.34 + 0.5 + up * 0.5 + wave(u) * 0.7, 0, 1),
-      seen = (q, u) => out * clamp((reach - u) * 7, 0, 1) * clamp((1 - u) * 3.2, 0, 1) * clamp(u * 12, 0, 1) * lerp(0.1, 1, q.thick[bin(u)]) * lerp(0.35, 1, clamp((q.roof - u) * 3 + 0.8, 0, 1));
+      n = Math.max(9, Math.round(tall / Math.max(13, U * 0.034))),
+      lit = u => clamp((u - M.line) / 0.4 + 0.5 + up * 0.5 + wave(u, 5) * 0.4, 0, 1),
+      seen = (q, u) => out * clamp((reach - u) * 7, 0, 1) * clamp((1 - u) * 3.2, 0, 1) * clamp(u * 12, 0, 1) * lerp(0.1, 1, q.thick[bin(u)]) * lerp(0.35, 1, clamp((q.roof - u) * 3 + 0.8, 0, 1)),
+      B = c.getTransform(),
+      edge = [];
+    for (let i = 0; i <= n; i++) edge.push(Math.round((M.base - slice(i / n) * tall) * V.dpr) / V.dpr);
     for (const q of M.cols) {
       // the water has seen it too
       const w0 = U * 0.075,
@@ -366,33 +393,42 @@
       c.drawImage(s.cv, s.hz, s.y1, s.hz, s.hz, q.x * V.W - w0 + Math.sin(t * 1.3) * U * 0.006, M.base - h0 * 0.42, w0 * 2, h0 * 1.4);
       for (let i = 0; i < 8; i++) {
         const u = (i / 8 + q.s + t * 0.07) % 1,
-          w = (width(q, u, t) * 1.55 + U * 0.018) * (1 + 0.4 * wave(u)),
-          h = Math.max(w * 1.25, tall * 0.11);
-        c.globalAlpha = seen(q, u) * (0.85 + 0.15 * wave(u));
-        if (c.globalAlpha > 0.03) c.drawImage(s.cv, lit(u) > 0.5 ? s.hz : 0, s.y1, s.hz, s.hz, middle(q, u, t) - w, high(u) - h, w * 2, h * 2);
+          w = width(q, u, t) * 1.55 + U * 0.018,
+          h = Math.max(w * 1.25, tall * 0.11),
+          sun = clamp(lit(u) * 2 - 0.5, 0, 1);
+        for (let l = 0; l < 2; l++) {
+          c.globalAlpha = 0.9 * seen(q, u) * (l ? sun : 1 - sun);
+          if (c.globalAlpha > 0.03) c.drawImage(s.cv, l * s.hz, s.y1, s.hz, s.hz, middle(q, u, t) - w, high(u) - h, w * 2, h * 2);
+        }
       }
+      let x2 = middle(q, 0, t);
       for (let i = 0; i < n; i++) {
-        const u1 = slice(i / n),
-          u2 = slice((i + 1) / n),
-          u = (u1 + u2) / 2,
-          a = seen(q, u);
-        if (a < 0.03) continue;
-        const x = middle(q, u, t),
-          w = width(q, u, t) * (2.5 + up * 0.35),
-          y1 = Math.round((M.base - u1 * tall) * V.dpr) / V.dpr,
-          y2 = Math.round((M.base - u2 * tall) * V.dpr) / V.dpr;
+        const u = slice((i + 0.5) / n),
+          a = seen(q, u),
+          x1 = x2,
+          y1 = edge[i],
+          y2 = edge[i + 1];
+        x2 = middle(q, slice((i + 1) / n), t);
+        if (a < 0.02) continue;
+        const lean = (x2 - x1) / (y2 - y1),
+          w = width(q, u, t) * (2.5 + up * 0.35);
+        c.setTransform(B.a, 0, B.a * lean, B.d, B.e + B.a * (x1 - lean * y1), B.f);
         for (let k = 0; k < 2; k++) {
           // two of them, one sliding faster than the other, so it is never the same smoke twice
           const sy = s.y0 + ((((y2 + t * U * (k ? 0.13 : 0.075) + q.s * 90 * (k + 1)) * V.dpr) % s.th) + s.th) % s.th,
-            wide = w * (k ? 0.72 : 1);
-          c.globalAlpha = a * (k ? 0.8 : 1);
-          c.drawImage(s.cv, lit(u) > (k ? 0.62 : 0.38) ? s.tw : 0, sy, s.tw, (y1 - y2) * V.dpr, x - wide, y2, wide * 2, y1 - y2);
+            wide = w * (k ? 0.72 : 1),
+            sun = clamp((lit(u) - (k ? 0.4 : 0.15)) / 0.45, 0, 1);
+          for (let l = 0; l < 2; l++) {
+            c.globalAlpha = a * (k ? 0.8 : 1) * (l ? sun : 1 - sun);
+            if (c.globalAlpha > 0.03) c.drawImage(s.cv, l * s.tw, sy, s.tw, (y1 - y2) * V.dpr, -wide, y2, wide * 2, y1 - y2);
+          }
         }
       }
+      c.setTransform(B);
     }
   }
   // As one of them turns to the sun so does the next, and the light runs up the column.
-  const wave = u => (V.calm || M.t < 1.5 ? 0 : Math.pow(Math.max(0, Math.sin(2.1 * M.t - 7.5 * u)), 10));
+  const wave = (u, sharp = 10) => (V.calm || M.t < 1.5 ? 0 : Math.pow(Math.max(0, Math.sin(2.1 * M.t - 7.5 * u)), sharp));
   function drawMidges(c, front) {
     if (!M) return;
     const s = sheetFor(),
@@ -402,7 +438,7 @@
       beat = Math.floor(t * (V.calm ? 5 : 22));
     if (!front) drawSmoke(c, s, out);
     const put = (m, i, x, y, k, l) => {
-      const z = s.Z * 1.5 * k;
+      const z = s.Z * 1.5 * k * (V.bigFlies > 1 ? 1.3 : 1);
       c.drawImage(s.cv, (m.face * 2 + ((beat + i) & 1)) * s.cell, l * s.cell, s.cell, s.cell, x - z / 2, y - z / 2, z, z);
     };
     M.all.forEach((m, i) => {
@@ -492,6 +528,7 @@
         V.smack(at.x, at.y, V.U * (0.016 + (0.016 * n) / of.bite), q.gold);
         if (q.gold) V.after(0.4, () => crown(q.n));
         else V.pop(at.x, Math.max(at.y - V.U * 0.03, V.hudH + z), '+' + TE.fmt(q.n), { size: z, life: 0.95 });
+        A.sfx('lick', { streak: S.streak.n, pan: (at.x / V.W) * 1.2 - 0.6 });
         A.sfx('mites', { n, pan: (at.x / V.W) * 1.2 - 0.6 });
         if (M === of) stir(at.x, at.y, V.U * 0.15, V.U * 0.42);
       }
@@ -659,7 +696,7 @@
     name = name || (lost ? 'gap' : TURN[n % TURN.length]);
     S.life.pasts = n + 1;
     const d = Math.random() < 0.5 ? 1 : -1;
-    P = { t: -0.9, name, d, list: [], smoke: [], key: '', road: [], taken: 0, won: false };
+    P = { t: -0.9, name, d, list: [], smoke: [], key: '', road: [], eye: { x: 0, y: 0, t: 0 }, taken: 0, won: false };
     const at = spots(0);
     for (let i = 0; i < at.length; i++) {
       const f = V.newFly('fly', { past: i + 1, daze: 1, held: true, look: d > 0 ? 'ace' : 'ace2', x: -99, y: -99, grow: 1, wait: 1e9 });
@@ -714,10 +751,11 @@
   }
   function stepPast(dt) {
     if (!P) {
-      if (S.quiet < 5 && TE.game.derived.sweep && TE.game.canLick() && S.life.caught > 150) busy += dt;
-      if (busy > rest && !(S.time > 0.475 && S.time < 0.5) && due < 0 && quiet()) {
+      const here = S.quiet < 5 && TE.game.derived.sweep && TE.game.canLick() && S.life.caught > 150;
+      if (here) busy += dt;
+      if (here && busy > rest && due < 0 && !nearly() && quiet()) {
         busy = 0;
-        rest = rnd(130, 190);
+        rest = rnd(170, 260);
         flypast();
       }
       return;
@@ -727,16 +765,18 @@
     drone(P, t);
     if (V.noFlies || V.leaving || V.only || V.egg) return over();
     if (t < 0) return;
-    if (!P.up) {
-      P.up = true;
-      V.flies.push(...P.list);
-    }
     const [x, y, k, slope] = along(t / CROSS),
       shape = SHAPES[P.name],
       turn = shape.still ? 0 : slope * 0.7,
       ca = Math.cos(turn),
       sa = Math.sin(turn),
       gap = U * 0.058 * k;
+    if (!P.up) {
+      P.up = true;
+      V.flies.push(...P.list);
+      for (const q of V.toads) q.aimAt = P.eye; // everybody's eyes go across the sky with them
+    }
+    Object.assign(P.eye, { x, y, t: V.t + 0.5 });
     spots(t).forEach(([a, b], i) => {
       const f = P.list[i];
       if (f.dead) return;
@@ -761,7 +801,11 @@
       const dx = (f.x - x - P.d * U * 0.1) / (U * 0.42),
         dy = (f.y - y) / (U * 0.26),
         d = dx * dx + dy * dy;
-      if (d < 1 && V.plain(f) && !f.still) f.y += (dy < 0 ? -1 : 1) * U * 0.62 * (1 - d) * dt * (f.y < V.H * 0.1 || f.y > V.hz * V.H ? 0.2 : 1);
+      if (d < 1 && V.plain(f) && !f.still) {
+        const edge = f.y < V.H * (0.07 + 0.1 * (f.seed % 1)) || f.y > V.hz * V.H; // but nobody wants to stand right at the back
+        f.y += (dy < 0 ? -1 : 1) * U * 0.62 * (1 - d) * dt * (edge ? 0.1 : 1);
+        f.x -= P.d * U * 0.3 * (1 - d) * dt;
+      }
     }
     P.taken = P.list.filter(f => f.dead).length;
     if (t > CROSS) over();
@@ -900,7 +944,7 @@
       hiss(d, t, 0.05, 0.1, 1200, 3600, 1.4);
       for (let i = 0; i < n; i++) {
         const f = hz(deg(10 + ((i * 2) % 5) + (i >> 1)) + 24);
-        tone(d, t + 0.012 + i * 0.022, 'sine', [[0, f * 1.2], [0.015, f], [0.07, f * 0.92]], [[0.003, 0.085], [0.08, 0]]);
+        tone(d, t + 0.012 + i * 0.022, 'sine', [[0, f * 1.2], [0.015, f], [0.07, f * 0.92]], [[0.003, 0.1], [0.08, 0]]);
       }
     },
     // Three more on the long tongue. They climb, like the flies do, but further up.
@@ -981,7 +1025,7 @@
     }
     const share = m.left / m.many,
       now = A.ctx.currentTime;
-    m.hum.set(0.032 * soft(0, 2.6, t) * (1 - soft(m.end - 2, m.end - 0.3, t)));
+    m.hum.set(0.016 * soft(0, 2.6, t) * (1 - soft(m.end - 2, m.end - 0.3, t)));
     m.hum.parts.forEach((v, i) => v.gain.setTargetAtTime(clamp(share * 5 - i, 0, 1) * (1 - i * 0.12), now, 0.15));
   }
   function hush(m) {
@@ -1027,7 +1071,7 @@
       now = A.ctx.currentTime,
       near = 0.1 + 0.9 * Math.exp(-Math.pow((s - 0.55) / 0.26, 2)),
       left = 1 - p.taken / Math.max(1, p.list.length);
-    p.snd.set(0.1 * near * soft(-0.9, 0.4, t) * (1 - soft(CROSS - 0.6, CROSS, t)) * left, 0.08);
+    p.snd.set(0.2 * near * soft(-0.9, 0.4, t) * (1 - soft(CROSS - 0.6, CROSS, t)) * left, 0.08);
     // it drops as they go by
     for (const [o, k] of p.snd.os) o.frequency.setTargetAtTime(hz(lerp(12, 7, soft(0.42, 0.72, s))) * k, now, 0.05);
     if (p.snd.pan.pan) p.snd.pan.pan.setTargetAtTime(p.d * lerp(-0.85, 0.85, s), now, 0.05);
@@ -1083,6 +1127,9 @@
     },
     get past() {
       return P;
+    },
+    get sheet() {
+      return sheet;
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

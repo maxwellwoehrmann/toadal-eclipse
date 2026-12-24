@@ -1983,7 +1983,7 @@
       q.aim.y = 0.2;
       q.look = q.aim;
       if (Math.random() < dt * 0.8) {
-        const f = S.flies.find(f => plain(f) && !f.still && Math.hypot(f.x - q.x, f.y - q.y) < S.U * 0.25);
+        const f = S.flies.find(f => !f.held && !f.special && !f.bent && !f.past && !f.still && Math.hypot(f.x - q.x, f.y - q.y) < S.U * 0.25);
         if (f) {
           f.dead = true;
           burst(f.x, f.y, 3, ['#eefaff', '#5d6c7b']);
