@@ -823,6 +823,7 @@
     L.t += dt;
     lay(L);
     if (was < IN && L.t >= IN) {
+      if (!V.calm) V.stop = 0.05;
       V.smack(L.x, L.y, L.z * 0.34, true);
       V.burst(L.x, L.y, 8, ['#ffe27a', '#fff6d6', '#ffffff'], 1.1, 1.2);
       for (const q of V.toads) {
@@ -949,14 +950,15 @@
         L.froze = V.flies.filter(f => !f.dead && !f.held && !f.leaving && !f.special).map(f => ({ f, x: f.x, y: f.y, t: f.t }));
       },
       step(t, dt, L) {
-        if (t < 1)
-          for (const q of L.froze)
-            if (!q.f.held && !q.f.still) {
-              q.f.x = q.x;
-              q.f.y = q.y;
-              q.f.t = q.t;
-              q.f.vx = q.f.vy = 0;
-            }
+        if (t > 1) return;
+        V.lickBank = 0; // no tongues either
+        for (const q of L.froze)
+          if (!q.f.held && !q.f.still) {
+            q.f.x = q.x;
+            q.f.y = q.y;
+            q.f.t = q.t;
+            q.f.vx = q.f.vy = 0;
+          }
       },
       pose(q, pose, t) {
         if (t < 1) {
@@ -1267,7 +1269,7 @@
     drawSilk(c, U);
     drawArms(c, U);
   });
-  V.join('front', drawCard);
+  V.join('top', drawCard); // over everybody else's numbers
   // Whichever is nearer to your finger is the one you meant. If that is Susan, you still get the fly as well.
   V.join('touch', (x, y, r, how) => {
     if (how !== 'tap' || !V.susanAt) return false;
