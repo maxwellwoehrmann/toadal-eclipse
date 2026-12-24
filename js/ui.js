@@ -1308,11 +1308,12 @@
     drawBuffs();
     const n = buff && $('#buffs').querySelector(`[data-id="${buff}"]`);
     if (!n || V.calm) return V.pop(x, y, text, { size, col: '#ffe27a', life: 1.6 });
-    const a = n.getBoundingClientRect(),
+    const a = $('#hud').getBoundingClientRect(), // measured by way of the box it is in, because it is still growing
       z = V.cv.getBoundingClientRect(),
-      to = [a.left - z.left, a.top - z.top + a.height / 2, a.width * 0.4],
+      top = a.top - z.top + n.offsetTop,
+      to = [a.left - z.left + n.offsetLeft, top + n.offsetHeight / 2, n.offsetWidth * 0.4],
       land = () => n.animate([{ transform: 'none' }, { transform: 'scale(1.14,1.2)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
-    TE.moments.stream(x, y, 0, { text, size, to, land, wait: 0.55 });
+    TE.moments.stream(x, Math.max(y, top + n.offsetHeight + size), 0, { text, size, to, land, wait: 0.55, up: 0 }); // hanging clear of it
   }
   function drawBuffs() {
     const list = Object.keys(S.buffs)
