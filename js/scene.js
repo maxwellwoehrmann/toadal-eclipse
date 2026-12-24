@@ -2816,6 +2816,7 @@
     waterY,
     toadAt,
     onSelf,
+    hasPad: q => !NO_PAD[q.id] && q.id !== 'clawed' && q.id !== 'glass',
     place,
     lift,
     seats,
