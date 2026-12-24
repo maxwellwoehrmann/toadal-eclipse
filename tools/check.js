@@ -263,6 +263,12 @@ const fresh = () => {
 for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity])
   ok(typeof TE.fmt(v) === 'string' && TE.words(v).length === 2 && !/NaN|undefined/.test(TE.fmt(v) + TE.words(v)), 'can say ' + v);
 // 6. Things that were once wrong, and are not to be wrong again.
+// No file has two functions of the same name side by side. The second would win, and nobody would say a word.
+for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
+  const names = [...fs.readFileSync(J(f), 'utf8').matchAll(/^ {2}(?:async )?function (\w+)\(/gm)].map(m => m[1]),
+    twice = names.filter((q, i) => names.indexOf(q) !== i);
+  ok(!twice.length, `${f} has two of these: ${twice.join(', ')}`);
+}
 {
   const g = fresh(),
     S = g.state;
@@ -382,13 +388,6 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
     ok(m >= 1 && m <= 12 && d >= 1 && d <= new Date(2028, m, 0).getDate() && k.length === 5, 'a real day: ' + k);
     ok(T.DAYS[k].length <= 84, 'short enough for a phone: ' + T.DAYS[k]);
   }
-}
-
-// And no file has two functions of the same name side by side. The second would win, and nobody would say a word.
-for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
-  const names = [...fs.readFileSync(J(f), 'utf8').matchAll(/^ {2}(?:async )?function (\w+)\(/gm)].map(m => m[1]),
-    twice = names.filter((q, i) => names.indexOf(q) !== i);
-  ok(!twice.length, `${f} has two of these: ${twice.join(', ')}`);
 }
 
 // 7. The big count shows every figure up to a billion and three decimals after that, and never more than there is.
