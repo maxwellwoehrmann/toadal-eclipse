@@ -366,7 +366,7 @@
       goal = L, // what the still picture is painted in, which on a journey is where it is going
       hour = null,
       trip = null,
-      last = null;
+      last = {};
     const melt = document.createElement('canvas');
     // The picture can keep other hours than the rules do: between two lives it is night, whatever the clock says.
     // travel(time, ms) goes there, by fading one still picture into the next. travel(null, ms) goes back to the real time.
@@ -374,14 +374,22 @@
       hour = time;
       trip = { secs: ms / 1000, now: null, t: 0, k: 0, step: 0, half: !!(trip && trip.now) }; // half: it was still on its way somewhere else
     }
+    const far = t => {
+        const p = trip.secs > 0 ? clamp((t - trip.t) / trip.secs, 0, 1) : 1;
+        return p * p * (3 - 2 * p);
+      },
+      keep = () => {
+        melt.width = still.width;
+        melt.height = still.height;
+        melt.getContext('2d').drawImage(still, 0, 0);
+      };
     // The picture to stamp in this frame. On a journey that is the one that was, with the one to come laid over it a little more
     // strongly each time. The light everybody else stands in gets there in twelve steps, as each step means painting them again.
     function under(s) {
-      if (!trip) return still;
-      const p = trip.secs > 0 ? clamp((s.t - trip.t) / trip.secs, 0, 1) : 1,
-        k = p * p * (3 - 2 * p),
+      if (!trip || trip.slid) return still;
+      const k = far(s.t),
         step = Math.round(k * 12);
-      if (p >= 1) {
+      if (k >= 1) {
         L = goal;
         trip = null;
         return still;
@@ -473,32 +481,48 @@
 
     // s: { pond, time, horizon, moon:{x,y,r,gone,pull}, rain, t, dpr }
     function back(c, w, h, s) {
-      const k = [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y].join();
+      const k = [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y].join(),
+        size = [w, h, s.dpr].join(),
+        jump = Math.abs(s.time - last.time),
+        moved = last.pond && last.pond !== s.pond;
       // a fly can move the clock on by a few hours, and somebody choosing a pond can go to the other side of the world
-      const jump = last ? Math.abs(s.time - last.time) : 0;
-      if (last && !trip && (last.pond !== s.pond || (hour === null && jump > 0.03 && jump < 0.97))) travel(hour, last.pond !== s.pond ? 450 : 900);
-      last = { time: s.time, pond: s.pond };
+      if (!trip && (moved || (hour === null && jump > 0.03 && jump < 0.97))) travel(hour, moved ? 450 : 900);
+      last = { time: s.time, pond: s.pond, size, slid: last.size && last.size !== size ? s.t : last.slid };
       if (trip && !trip.now) {
         trip.from = trip.now = L;
         trip.t = s.t;
         stamp = -9;
-        if (!trip.half) {
-          melt.width = still.width;
-          melt.height = still.height;
-          melt.getContext('2d').drawImage(still, 0, 0);
-        }
+        if (!trip.half) keep();
       }
-      if (k !== key || Math.abs(s.t - stamp) > 1) {
-        const n = lightAt(s.pond, hour === null ? s.time : hour),
-          sig = JSON.stringify(n);
-        stamp = s.t;
-        if (k !== key || sig !== lit) {
-          L = goal = n;
-          lit = sig;
+      const aim = () => lightAt(s.pond, hour === null ? s.time : hour);
+      if (trip && s.t - last.slid < 0.07) {
+        // The pond itself is changing size on the way, and a stretched picture is no use to anybody: paint what there is at this moment.
+        if (k !== key) {
+          trip.k = far(s.t);
+          L = trip.now = between(trip.from, aim(), trip.k);
           paintStill(w, h, s.dpr, s);
           key = k;
+          trip.slid = true;
         }
-      } // only when the light has really changed
+      } else {
+        if (trip && trip.slid) {
+          trip.slid = false;
+          keep();
+          stamp = -9;
+          lit = '';
+        }
+        if (k !== key || Math.abs(s.t - stamp) > 1) {
+          const n = aim(),
+            sig = JSON.stringify(n);
+          stamp = s.t;
+          if (k !== key || sig !== lit) {
+            L = goal = n;
+            lit = sig;
+            paintStill(w, h, s.dpr, s);
+            key = k;
+          }
+        } // only when the light has really changed
+      }
       const pic = under(s),
         px = pic.width / w,
         py = pic.height / h;

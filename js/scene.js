@@ -1673,6 +1673,7 @@
     for (let r = 0; r < (S.calm ? 1 : 2); r++) {
       list.forEach((q, i) =>
         after(wait + r * 0.42 + i * 0.035, () => {
+          if (S.leaving || S.egg) return;
           q.sqv = -8;
           q.puffTo = 0.8;
           q.puffT = 0.15;
@@ -1687,6 +1688,7 @@
   }
   // One toad, one fly, now. If there is no fly to be had, there is one after all.
   function strike(q) {
+    if (S.leaving || S.egg) return; // it was another life
     if (NO_TONGUE[q.id]) return hop(q, 0.8);
     let best = null,
       bd = S.U * 0.7;

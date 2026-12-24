@@ -33,15 +33,16 @@
     L.on = on;
     cls('between', on);
     for (const q of PUT) $(q).inert = on;
-    if (on) $('#game').style.removeProperty('--dusk');
   }
+  // How long the bank and the buttons take to fade.
+  const dusk = secs => $('#game').style.setProperty('--dusk', secs + 's');
   // You know how it goes: what is left of it takes a fifth of a second.
   function hurry() {
     const q = bye || out;
     if (!q || q.t < q.deaf || q.fast) return;
     q.fast = true;
     q.rate = Math.max(q.rate, (q.end - q.t) / 0.2);
-    $('#game').style.setProperty('--dusk', '0.08s');
+    dusk(0.08);
   }
   addEventListener('pointerdown', () => L.on && hurry(), true);
   addEventListener(
@@ -65,18 +66,19 @@
       M = TE.moments,
       gerald = V.toads.find(q => q.name === 'Gerald'),
       rest = V.toads.filter(q => q !== gerald).sort((a, b) => a.v - b.v),
-      gap = Math.min(0.09, 0.52 / Math.max(1, rest.length - 1)),
-      shut = 1.5,
+      gap = Math.min(0.09, 0.46 / Math.max(1, rest.length - 1)),
+      shut = 1.42,
       last = rest.length ? shut + gap * (rest.length - 1) + 0.08 : shut - 0.2,
-      B = (bye = { t: 0, n, dark, deaf: 0.3, rate: S.life.metas < 2 ? 1 : 2.3, said: 0, kick: 0, left: 1, ticks: 0, look: { x: 0, y: 0 }, now: null });
+      B = (bye = { t: 0, n, dark, deaf: 0.3, rate: S.life.metas < 2 ? 1 : 2.3, said: 0, kick: 0, left: 1, ticks: 0, look: { ...V.hero.look }, now: null });
     hold(true);
-    B.lay = [0.18, 1.36];
-    B.gloom = [0.8, 1.52];
+    dusk(B.rate > 1 ? 0.2 : 0.45);
+    B.lay = [0.16, 1.3];
+    B.gloom = [0.76, 1.46];
     B.beds = rest.map((q, i) => [q, shut + gap * i]);
-    if (gerald) B.beds.push([gerald, last + 0.16]);
-    B.you = last + (gerald ? 0.56 : 0.3);
-    B.gone = B.you + 0.4;
-    B.end = B.gone + 0.46;
+    if (gerald) B.beds.push([gerald, last + 0.28]); // he said he would wait
+    B.you = last + (gerald ? 0.68 : 0.3);
+    B.gone = B.you + 0.38;
+    B.end = B.gone + 0.44;
     for (const [q, t] of B.beds) {
       q.bed = t;
       q.wake = Math.random() * 0.22;
@@ -84,6 +86,7 @@
     V.letGo();
     if (V.whip) V.reel(V.whip);
     V.leaving = V.noFlies = true;
+    V.covered = () => B.t >= B.gloom[1]; // there is nothing to paint in the dark
     V.lookAt = { x: V.hero.x, y: V.hero.y - V.hero.size * 0.6 };
     for (const q of V.toads) q.thinkIn = q.wake;
     V.bg.travel(NIGHT, 1150 / B.rate);
@@ -161,13 +164,17 @@
     if (past(B.gone) || (t >= B.gone && !B.done)) {
       B.done = true;
       V.leaving = V.noFlies = false;
-      V.lookAt = null;
+      V.lookAt = V.covered = null;
       for (const s of PUT) $(s).inert = false; // the panel wants to be read out
       count(false);
       B.dark();
-      if (V.egg) V.egg.rate = B.fast ? 9 : B.rate;
+      if (V.egg) {
+        V.egg.rate = B.fast ? 9 : B.rate;
+        if (B.fast) V.egg.deaf = 1.3; // somebody is tapping to get on with it, and does not mean the egg
+      }
+      else V.bg.travel(null, 600);
       cls('dark', false);
-      if (!quiet) sfx('lamp');
+      sfx('lamp');
     }
     if (t >= B.end) {
       bye = null;
@@ -195,13 +202,20 @@
     [[0.49, 0.73], [0.44, 0.89], [0.34, 0.955], [0.22, 0.92], [0.17, 0.82], [0.25, 0.72], [0.34, 0.64], [0.33, 0.55], [0.22, 0.5], [0.1, 0.52], [0.04, 0.45], [0.1, 0.36], [0.22, 0.36], [0.33, 0.33], [0.35, 0.25], [0.27, 0.19], [0.16, 0.2], [0.09, 0.14], [0.15, 0.08], [0.27, 0.07], [0.36, 0.02]],
     [[0.51, 0.73], [0.57, 0.92], [0.68, 0.99], [0.8, 0.96], [0.88, 0.87], [0.82, 0.78], [0.71, 0.72], [0.66, 0.62], [0.72, 0.54], [0.84, 0.54], [0.95, 0.49], [0.97, 0.4], [0.87, 0.35], [0.74, 0.37], [0.66, 0.31], [0.69, 0.22], [0.81, 0.2], [0.92, 0.17], [0.9, 0.1], [0.78, 0.09], [0.68, 0.05], [0.7, 0]]
   ];
-  const strings = { cv: null, key: '', done: 0, beads: [] };
+  const strings = { cv: null, key: '', done: 0, beads: [] },
+    which = () => TE.game.state.life.metas - (V.egg ? 1 : 0); // whose they are: no two lives lay them quite alike
   // Where the beads go, all the way along, close together far off and wider apart near to. Worked out once for each size of pond.
-  function thread(way) {
+  function thread(way, one) {
     const W = V.W,
       U = V.U,
-      at = ([u, v]) => [u * W, V.waterY(v), v],
-      P = way.map(at),
+      life = which(),
+      r = seeded(life * 31 + one * 7 + 5),
+      room = (TE.backdrop.STIFF[TE.game.state.pond] ? 0.8 : 1) * (life % 2 ? -1 : 1), // not every pond is water from side to side
+      P = way.map(([u, v], i) => {
+        const j = i && life ? 0.045 : 0;
+        v += (r() - 0.5) * j;
+        return [(0.5 + (u - 0.5 + (r() - 0.5) * j) * room) * W, V.waterY(v), v];
+      }),
       list = [];
     let left = 0,
       px = P[0][0],
@@ -234,7 +248,7 @@
   function lay(k) {
     const Z = strings,
       top = V.waterY(0) - V.U * 0.06,
-      key = [V.W, V.H, V.dpr].join();
+      key = [V.W, V.H, V.dpr, TE.game.state.pond, which()].join();
     if (!Z.cv) Z.cv = document.createElement('canvas');
     if (Z.key !== key || k < Z.done) {
       Z.key = key;
@@ -324,7 +338,7 @@
         skin: dim('skin'),
         light: dim('skin'),
         ink: mix(base.ink, DARK, 0.7),
-        eye: E.pupil === 'none' ? { ...E, r: Math.max(E.r, 5.5), iris: '#a5ddcf', pupil: 'round' } : { ...E, iris: mix(E.iris, '#fff2a8', 0.22) }
+        eye: E.pupil === 'none' ? { ...E, r: Math.max(E.r, 5.5), iris: '#a5ddcf', pupil: 'round' } : { ...E, iris: mix(E.iris, '#ffd34d', 0.16) }
       },
       at = V.where(q),
       z = q.size / 100,
@@ -345,8 +359,7 @@
   }
   function drawBye(c, W, H, U) {
     const B = bye;
-    if (!B) return;
-    if (B.done) return;
+    if (!B || B.done) return;
     const k = ramp(B.t, ...B.gloom);
     if (k > 0) {
       c.fillStyle = alpha(DARK, k);
@@ -369,7 +382,7 @@
   /* ---------- the egg ---------- */
   const WAKE = 1.15; // how long it takes to light up the pond, starting with itself
   function enterEgg(kind) {
-    V.egg = { n: 0, wob: 0, t: 0, glow: 0.6, warm: 0, rate: 1 };
+    V.egg = { n: 0, wob: 0, t: 0, age: 0, deaf: 0.7, glow: 0.6, warm: 0, rate: 1 };
     V.eggKind = kind;
     V.only = true;
     V.tongues = [];
@@ -394,19 +407,23 @@
     }
     if (out || e.n > 2) return true;
     e.wob = 1;
-    V.ripple(q.x, q.y, q.size * 0.9);
-    if (e.t < 0.7) return true; // it has only just been laid
+    if (e.age < e.deaf) return true; // it has only just been laid
     e.n++;
     sfx('plop', { size: 0.8 + e.n * 0.2 });
     sfx('warm', { i: e.n - 1 });
+    if (e.n > 2) {
+      TE.game.emit('crack'); // which presses the button for you
+      return true;
+    }
+    V.ripple(q.x, q.y, q.size * 0.9);
     V.burst(q.x, q.y - V.U * 0.12, 7, ['#dff5ea', '#ffffff', '#bfe9dc'], 0.9, 1.2);
-    if (e.n > 2) TE.game.emit('crack'); // which presses the button for you
-    else if (!noSun()) V.bg.travel(WARMER[e.n], 420);
+    if (!noSun()) V.bg.travel(WARMER[e.n], 420);
     return true;
   }
   function stepEgg(dt) {
     const e = V.egg,
       q = V.hero;
+    e.age += dt;
     e.t += dt * (e.t < WAKE ? e.rate : 1);
     e.wob = Math.max(0, e.wob - dt * 1.9);
     const k = 1 - Math.exp(-dt * 7);
@@ -487,42 +504,45 @@
     c.drawImage(R.cv[front], q.x - (R.w / 2) * s, q.y - q.size * 0.03 - (R.h / 2) * s + Math.sin(V.t * 1.3 + front * 1.4) * U * 0.0022, R.w * s, R.h * s);
     c.globalAlpha = 1;
   }
-  const light = (c, x, y, w, h, a) => {
+  const lamp = (c, x, y, w, h, a) => {
     if (!glow) glow = spot(128, 128, [[0, 'rgba(250,255,226,1)'], [0.3, 'rgba(236,250,206,.5)'], [0.62, 'rgba(212,242,196,.15)'], [1, 'rgba(204,240,196,0)']]);
     c.globalAlpha = clamp(a, 0, 1);
     c.drawImage(glow, x - w / 2, y - h / 2, w, h);
     c.globalAlpha = 1;
   };
-  const breath = () => 0.5 + 0.5 * Math.sin((V.t * TAU) / 3.4);
+  // It breathes. And the lighter it gets, the less there is to see of it.
+  const lit = e => e.glow * ramp(e.t, 0, 0.7) * (0.52 + 0.06 * Math.sin((V.t * TAU) / 3.4)) * (0.5 + 0.5 * TE.light.night);
   function drawEgg(c, U) {
     const e = V.egg,
       q = V.hero,
       r = U * 0.125,
       x = q.x,
       y = q.y - r * 0.86,
-      born = V.calm ? ramp(e.t, 0, 0.5) : 1,
+      calm = V.calm && out, // then one of you fades out as the other fades in
+      born = (V.calm ? ramp(e.t, 0, 0.5) : 1) * (calm ? 1 - ramp(out.t, 0, 0.45) : 1),
       k = V.calm ? 1 : e.t < 0.44 ? Math.max(0.05, spring(clamp(e.t / 0.44, 0, 1))) : 1,
-      flat = out ? clamp(out.t / JELLY, 0, 1) : 0;
+      flat = out && !calm ? clamp(out.t / JELLY, 0, 1) : 0;
     // on the pad, and round the egg
-    const g = e.glow * ramp(e.t, 0, 0.7) * (0.5 + 0.1 * breath());
+    const g = lit(e);
     c.globalCompositeOperation = 'lighter';
     if (!out || out.t < 0.6) {
       const o = out ? ramp(out.t, JELLY, 0.6) : 0;
-      light(c, x, q.y - q.size * 0.03, U * (0.62 + o * 0.8), U * (0.25 + o * 0.4), g * 0.56 * (1 - o));
-      light(c, x, y, r * (5.2 + o * 6), r * (5.2 + o * 6), g * 0.5 * (1 - o));
+      lamp(c, x, q.y - q.size * 0.03, U * (0.62 + o * 0.8), U * (0.25 + o * 0.4), g * 0.6 * (1 - o));
+      lamp(c, x, y, r * (6 + o * 6), r * (6 + o * 6), g * 0.86 * (1 - o));
     }
     c.globalCompositeOperation = 'source-over';
     if (out && out.t >= JELLY) {
       float(c, U, 1);
       drawHatch(c, U);
-    } else {
+    }
+    if (!out || out.t < JELLY || calm) {
       c.save();
       c.globalAlpha = born;
       c.translate(x, q.y);
       c.scale(k * (1 + flat * 0.34), k * (1 - flat * 0.36));
-      jelly(c, e, r);
+      if (born > 0) jelly(c, e, r);
       c.restore();
-      float(c, U, 1);
+      if (!calm) float(c, U, 1);
     }
   }
   // Clear, with somebody in it who keeps turning over.
@@ -536,9 +556,9 @@
     c.scale(k, 2 - k);
     oval(c, 0, 0, r, r);
     const g = c.createRadialGradient(0, r * 0.08, r * 0.1, 0, 0, r);
-    g.addColorStop(0, `rgba(246,255,226,${0.5 + 0.16 * e.glow})`);
-    g.addColorStop(0.6, 'rgba(206,240,220,.42)');
-    g.addColorStop(1, 'rgba(186,230,214,.62)');
+    g.addColorStop(0, `rgba(252,255,232,${0.44 + 0.3 * lit(e)})`);
+    g.addColorStop(0.55, `rgba(216,246,218,${0.36 + 0.2 * lit(e)})`);
+    g.addColorStop(1, 'rgba(192,234,216,.5)');
     c.fillStyle = g;
     c.fill();
     c.lineWidth = r * 0.05;
@@ -589,7 +609,7 @@
     const q = V.hero,
       x = q.x,
       y = q.y - U * 0.1,
-      k = e.t / WAKE,
+      k = clamp(e.t / WAKE, 0, 1), // the very first frame can take less than no time
       far = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)),
       r = lerp(U * 0.05, far * 1.9, Math.pow(k, 1.9)),
       a = 1 - ramp(k, 0.5, 1),
@@ -601,9 +621,10 @@
     c.fillRect(-20, -20, W + 40, H + 40);
   }
   // The sky behind the trees, getting ideas.
-  let sun = null;
+  let sun = null,
+    after = 0; // how much of it is left once you have landed
   function morning(c, W, H, U) {
-    const k = V.egg ? V.egg.warm : L.dawn || 0;
+    const k = V.egg ? V.egg.warm : after;
     if (k <= 0.01) return;
     if (!sun) sun = spot(256, 128, [[0, 'rgba(255,214,140,.85)'], [0.35, 'rgba(255,190,120,.42)'], [0.7, 'rgba(255,170,120,.12)'], [1, 'rgba(255,170,120,0)']]);
     const w = U * (0.9 + 0.7 * k),
@@ -673,12 +694,18 @@
     const O = out,
       big = V.hero.id === 'goliath';
     out = null;
-    L.dawn = noSun() ? 0 : 1;
-    O.land();
+    strings.cv = raft = null;
+    strings.key = '';
+    after = noSun() ? 0 : 1;
+    try {
+      O.land();
+    } finally {
+      hold(false);
+    }
     const q = V.hero,
       U = V.U;
-    hold(false);
     V.seen = 0;
+    dusk(0.45);
     cls('waking', true);
     V.after(0.16, () => cls('hatching', false));
     V.after(0.7, () => cls('waking', false));
@@ -688,6 +715,7 @@
     else {
       q.sqv = 14;
       q.happy = 0.42;
+      V.stop = 0.05;
       if (big) V.shake = 0.7;
       sfx('plop', { size: 1.4 });
       V.burst(q.x, q.y - q.size * 0.1, 16, ['#e8fbf2', '#bfe9dc', '#ffffff'], 1.3, 1.5);
@@ -711,11 +739,12 @@
   // Once round the pad, starting behind it. Returns where, which way, and how far.
   function lap(U) {
     const k = clamp((out.t - JELLY) / (LAP - JELLY), 0, 1),
-      a = -Math.PI / 2 + (k * 0.9 + 0.1 * soft(k)) * TAU,
+      way = TE.game.state.life.metas % 2 ? 1 : -1, // one life this way round, the next life the other
+      a = -Math.PI / 2 + way * (k * 0.9 + 0.1 * soft(k)) * TAU,
       q = V.hero,
       rx = Math.max(U * 0.3, q.size * 1.36),
       ry = U * 0.094;
-    return [q.x + Math.cos(a) * rx, q.y - U * 0.011 + Math.sin(a) * ry, Math.atan2(Math.cos(a) * ry, -Math.sin(a) * rx), k, Math.sin(a)];
+    return [q.x + Math.cos(a) * rx, q.y - U * 0.011 + Math.sin(a) * ry, Math.atan2(way * Math.cos(a) * ry, -way * Math.sin(a) * rx), k, Math.sin(a)];
   }
   // From above, nose to the right. legs: 0 none, 1 the back ones, 2 all four. tail: how much of it is left.
   function tadpole(c, K, x, y, r, a, legs, tail, t) {
@@ -867,29 +896,30 @@
   }
 
   /* ---------- sounds ---------- */
+  // All of it is in the key the chorus sings in: up the night scale for the spawn, down it again for the eyes, and out into the major.
   const K = TE.audio && TE.audio.kit;
   if (K)
     Object.assign(TE.audio.SFX, {
-      // one more bead on the water
+      // some more of it on the water
       plip(d, t, o) {
         const f = K.hz(K.degree(4 + (o.i || 0), true) + 24);
-        K.tone(d, t, 'sine', [[0, f * 0.7], [0.045, f], [0.11, f * 1.12]], [[0.008, 0.12], [0.05, 0.07], [0.16, 0]]);
-        K.tone(d, t + 0.05, 'sine', [[0, f * 2.02]], [[0.004, 0.028], [0.14, 0]]);
+        K.tone(d, t, 'sine', [[0, f * 0.7], [0.045, f], [0.11, f * 1.12]], [[0.008, 0.19], [0.05, 0.11], [0.16, 0]]);
+        K.tone(d, t + 0.05, 'sine', [[0, f * 2.02]], [[0.004, 0.045], [0.14, 0]]);
       },
-      // a pair of eyes
+      // a pair of eyes. last: that was Gerald
       lid(d, t, o) {
-        const f = 760 * Math.pow(0.93, o.i || 0) * (o.last ? 0.8 : 1);
-        K.tone(d, t, 'sine', [[0, f * 1.3], [0.02, f], [0.05, f * 0.8]], [[0.002, 0.075], [0.06, 0]]);
-        K.hiss(d, t, 0.018, 0.05, 2600, 1500, 1.2);
+        const f = K.hz(K.degree(o.last ? 0 : 10 - (o.i || 0), true) + 24);
+        K.tone(d, t, 'sine', [[0, f * 1.35], [0.018, f], [0.07, f * 0.9]], [[0.002, 0.15], [o.last ? 0.26 : 0.075, 0]]);
+        K.hiss(d, t, 0.018, 0.08, 2600, 1500, 1.2);
       },
       // yours: a long breath out
       sleep(d, t) {
         K.hiss(d, t, 0.62, 0.1, 620, 180, 0.7);
-        K.tone(d, t, 'sine', [[0, 147], [0.5, 98]], [[0.08, 0.12], [0.3, 0.07], [0.62, 0]]);
+        K.tone(d, t, 'sine', [[0, 196], [0.34, 147], [0.6, 146]], [[0.08, 0.11], [0.3, 0.07], [0.66, 0]]);
       },
       // a small light, on by itself
       lamp(d, t) {
-        [0, 7, 12, 16].forEach((s, i) => K.tone(d, t + i * 0.07, 'sine', [[0, K.hz(s + 24)]], [[0.35, 0.075 - i * 0.01], [1.1, 0.04], [2.4, 0]]));
+        [0, 7, 12, 16].forEach((s, i) => K.tone(d, t + i * 0.07, 'sine', [[0, K.hz(s + 24)]], [[0.35, 0.055 - i * 0.008], [1.1, 0.03], [2.4, 0]]));
       },
       // each tap brings the morning on by one note
       warm(d, t, o) {
@@ -902,12 +932,12 @@
         K.hiss(d, t + 0.09, 0.22, 0.16, 1900, 500, 0.7);
       },
       swish(d, t) {
-        K.hiss(d, t, 0.07, 0.05, 900 + Math.random() * 300, 1700, 1.4);
+        K.hiss(d, t, 0.08, 0.34, 700 + Math.random() * 300, 1500, 1.1);
       },
       // and it has a leg
       leg(d, t, o) {
         const f = K.hz([12, 14, 19, 21][o.i || 0] + 24);
-        K.tone(d, t, 'triangle', [[0, f * 0.8], [0.02, f]], [[0.003, 0.13], [0.09, 0]]);
+        K.tone(d, t, 'triangle', [[0, f * 0.8], [0.02, f]], [[0.003, 0.22], [0.1, 0]]);
       },
       leap(d, t) {
         K.tone(d, t, 'sine', [[0, 190], [0.26, 640]], [[0.03, 0.12], [0.2, 0.08], [0.3, 0]]);
@@ -920,7 +950,7 @@
     if (bye) stepBye(dt);
     if (V.egg) stepEgg(dt);
     if (out) stepHatch(dt);
-    else if (L.dawn > 0) L.dawn = Math.max(0, L.dawn - dt / 1.8);
+    else if (after > 0) after = Math.max(0, after - dt / 1.8);
     if (V.seen < 1 && !V.egg) V.seen = Math.min(1, V.seen + dt / 0.8);
   });
   V.join('sky', morning);
@@ -934,10 +964,10 @@
     const q = V.hero;
     if (TE.game.state.life.metas > 1) {
       lay(1);
-      drawStrings(c, W, H, 0.36 * ramp(e.t, 0, 0.6) * (out ? 1 - ramp(out.t, 0, 1.1) : 1));
+      drawStrings(c, W, H, 0.33 * ramp(e.t, 0, 0.6) * (out ? 1 - ramp(out.t, 0, 1.1) : 1));
     }
     c.globalCompositeOperation = 'lighter';
-    light(c, q.x, q.y, U * 1.25, U * 0.42, e.glow * ramp(e.t, 0, 0.7) * (0.34 + 0.08 * breath()) * (out ? 1 - ramp(out.t, 0.1, 0.8) : 1));
+    lamp(c, q.x, q.y, U * 1.35, U * 0.46, lit(e) * 0.95 * (out ? 1 - ramp(out.t, 0.1, 0.8) : 1));
     c.globalCompositeOperation = 'source-over';
     float(c, U, 0);
     if (out && !V.calm && out.t >= JELLY && out.t < LAP) swim(c, U, false);

@@ -510,6 +510,7 @@
         const L = g.ladder,
           nx = L[S.run.marks];
         if (!p.first) {
+          if (TE.lives.on) return; // you hatched with it already behind you
           A.sfx('land');
           return V.burst(...TE.moments.tip(), 14, ['#ffe27a', '#fff6d6', '#ff8aa3']);
         }
@@ -876,7 +877,7 @@
       story();
       const c = {};
       for (const q of X.TOADS) c[q.id] = D.toad[q.id].n;
-      Object.assign(A.state, { counts: S.flags.egg ? {} : c, night: D.night ? 1 : 0, rain: V.rainK, pond: S.pond });
+      Object.assign(A.state, { counts: S.flags.egg ? {} : c, night: D.night || S.flags.egg ? 1 : 0, rain: V.rainK, pond: S.pond });
       if (!(TE.finale && TE.finale.on)) V.moon.gone = !!S.flags.moonless;
     }
     if ((saveT += dt) > 12) {
