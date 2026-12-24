@@ -1321,8 +1321,10 @@
     (yes || A.muted ? A.ctx.suspend() : A.ctx.resume()).catch(() => {});
   }
 
+  // How far the chorus has got, in sixteenths, for anybody who would like to put a foot down at the right moment.
+  const beat = () => (A.on && A.ctx.state === 'running' ? step - (nextAt - A.ctx.currentTime) / BEAT : performance.now() / 1000 / BEAT);
   // Other files make their own sounds with these: Object.assign(TE.audio.SFX, { drip(d, t, o) { ... } }), then TE.audio.sfx('drip', { pan }).
   A.kit = { tone, hiss, rattle, hz, degree, out, VOICES };
-  Object.assign(A, { start, pause, sfx, applyVolume, VOICES, PARTS, SFX, _build: build, _step: playStep, _bus: () => bus, BEAT });
+  Object.assign(A, { start, pause, beat, sfx, applyVolume, VOICES, PARTS, SFX, _build: build, _step: playStep, _bus: () => bus, BEAT });
   TE.audio = A;
 })(typeof window !== 'undefined' ? window : globalThis);

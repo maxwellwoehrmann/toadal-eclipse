@@ -221,6 +221,20 @@ button {
 #buffs li:not(:has(canvas)) {
   padding-left: 12px;
 }
+/* The pond shows what is going on by itself, so the words are only there for as long as it takes to read them. */
+#buffs canvas + span {
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 240px;
+  animation: fold 0.5s ease-in-out 4.5s forwards;
+}
+@keyframes fold {
+  to {
+    max-width: 0;
+    margin-right: -6px;
+    opacity: 0;
+  }
+}
 #corner {
   position: absolute;
   right: max(10px, env(safe-area-inset-right));
@@ -483,6 +497,22 @@ h2 .all:active {
 }
 .price.spawn::before {
   --fly: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath fill-rule='evenodd' d='M15 0a15 15 0 100 30 15 15 0 000-30zm0 4a11 11 0 110 22 11 11 0 010-22zm0 5.500c4 0 6 2.500 6 5.500 0 4-4 5.500-9 6 2-1.500 2.500-2.500 2-3.500-3-.5-5-1.500-5-4 0-2.500 2.500-4 6-4z'/%3E%3C/svg%3E");
+}
+/* a quarter off, because it is melting */
+.price::after {
+  content: '';
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 100%;
+  translate: 0 -110%;
+  transition: translate 0.5s ease-in;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 44' preserveAspectRatio='none'%3E%3Cpath d='M-4-4h108v8c0 7-1 24-5 28-4 3-6-4-6-10 0-7-1-12-5-13-4 0-4 6-7 6s-3-7-8-7H29c-4 0-4 5-7 5s-3-4-6-4c-4 0-4 9-5 15-1 8-2 17-6 16C0 39-4 20-4 8z' fill='%23ffd658' stroke='%239a6a14' stroke-width='2.500' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M6 5v14M95 5v9M14 4h20' fill='none' stroke='%23fffbdc' stroke-width='3' stroke-linecap='round' vector-effect='non-scaling-stroke' opacity='.8'/%3E%3C/svg%3E")
+    0 0/100% 100% no-repeat;
+}
+.buttered .price::after {
+  translate: 0 0;
+  transition: translate 1.8s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
 .pay {
@@ -758,7 +788,8 @@ em {
   display: inline-block;
 }
 /* the thing itself is here, so its label can wait */
-.reaching .stop b {
+.reaching .stop b,
+.croaking .stop b {
   visibility: hidden;
 }
 /* between two lives nothing can be bought */

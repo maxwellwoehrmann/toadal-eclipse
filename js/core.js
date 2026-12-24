@@ -459,7 +459,7 @@
         if (r.crit) crit++;
       });
       const best = list.length > (S.life.bestLick || 0),
-        r = { n, count: list.length, best, crit, streak: S.streak.n };
+        r = { n, count: list.length, best, crit, streak: S.streak.n, over: list.filter(s => s === 2).length };
       if (best) S.life.bestLick = list.length;
       emit('catch', r);
       fill();
@@ -600,16 +600,17 @@
     }
 
     /* ---------- the croak, the thaw, the rain ---------- */
-    function croak() {
+    // self: nobody pressed anything. It just came out.
+    function croak(self) {
       if (!D.canCroak || S.croak > 0) return false;
       const n = Math.max(1, Math.floor(seconds(D.croakSecs) + D.click * D.swarm));
       gain(n);
       S.croak = D.croakCool;
       S.run.croaks++;
       S.life.croaks++;
-      if (add('croak.thaw')) thaw();
+      const cold = add('croak.thaw') ? thaw(true) : 0; // it is all one noise, so it is only announced once
       if (add('croak.wake')) buff('awake', add('croak.wake'), true);
-      emit('croak', { n });
+      emit('croak', { n, cold, auto: self === true });
       return true;
     }
     function thaw(quietly) {
@@ -940,7 +941,7 @@
           for (let k = 0; k < 12 && toadCost(id) <= S.flies * 0.2; k++) buyToad(id);
         }
       auto = false;
-      if (on('croak') && !S.croak) croak();
+      if (on('croak') && !S.croak) croak(true);
     }
     function checkAch(loud) {
       for (const a of X.ACH || [])

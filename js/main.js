@@ -528,7 +528,7 @@
       .on('wrapped', p => {
         if (p.first) voice('This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.', { p: 4 });
       })
-      .on('croak', () => V.bigCroak())
+      .on('croak', p => V.bigCroak(p))
       .on('thaw', p => V.crackIce(p.n))
       .on('born', () => V.birth())
       .on('rain', p => {
