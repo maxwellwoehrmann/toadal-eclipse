@@ -511,6 +511,7 @@
       inn: y > V.hz * V.H,
       x,
       y,
+      from: [x, y],
       t: performance.now(),
       v: 0,
       vx: 0,
@@ -529,19 +530,21 @@
   }
   function drag(x, y) {
     if (!F.on) return press(x, y);
+    // How fast, in ponds a second. Some mice report a thousand times a second, so it is not worked out over less than four thousandths.
     const now = performance.now(),
-      dt = Math.max(4, now - F.t) / 1000,
-      k = dt > 0.15 ? 1 : 0.5; // it had stopped, so that is a new start
-    F.vx = lerp(F.vx, dt > 0.15 ? 0 : (x - F.x) / dt / V.U, k);
-    F.vy = lerp(F.vy, dt > 0.15 ? 0 : (y - F.y) / dt / V.U, k);
-    F.v = hypot(F.vx, F.vy);
-    F.dt = dt;
+      dt = (now - F.t) / 1000;
+    if (dt >= 0.004) {
+      const k = dt > 0.15 ? 0 : 1; // it had stopped, so that is a new start
+      F.vx = lerp(F.vx, (x - F.from[0]) / dt / V.U, 0.5) * k;
+      F.vy = lerp(F.vy, (y - F.from[1]) / dt / V.U, 0.5) * k;
+      F.v = hypot(F.vx, F.vy);
+      Object.assign(F, { from: [x, y], t: now, dt });
+    }
     comb(F.x, F.y, x, y);
     strum(F.x, F.y, x, y);
     if (F.mine && !V.carry) stir(x, y);
     F.x = x;
     F.y = y;
-    F.t = now;
   }
   function release() {
     if (!F.on) return;
@@ -1077,7 +1080,8 @@
     if (q.is === 'steel') return noise('pat', 0.12, { of: 'lid', n: 9, pan: pan(q.x) });
     if (q.is === 'rubber') return noise('pat', 0.12, { n: 6, pan: pan(q.x) });
     if (q.is === 'stones') return noise('tok', 0.12, { n: 4, pan: pan(q.x) });
-    noise('rustle', 0.045, { v: clamp(0.35 + F.v * 0.5, 0.35, 1), long: q.h / V.U, pan: pan(q.x) });
+    const busy = V.whip ? 0.4 : 1; // somebody who is after flies has not come to play with the reeds
+    noise('rustle', 0.045 / (busy * busy), { v: clamp(0.35 + F.v * 0.5, 0.35, 1) * busy, long: q.h / V.U, pan: pan(q.x) });
     // dry grass, and it has been ripe for some time
     if (pond() === 'desert' && F.v > 0.5 && !V.calm)
       drop(q.x + q.tip, q.y + 4, rnd(-0.03, 0.06) * V.U, 0, 0, V.U * 0.0026, { of: 'mud', z: q.h * rnd(0.7, 1) });
@@ -1267,7 +1271,7 @@
     plucked[i] = V.t;
     way[i] = side || 1;
     looked = { t: V.t, x, y };
-    A.sfx('pluck', { n: 5 - i, pan: -0.55 });
+    A.sfx('pluck', { n: 5 - i, v: V.whip ? 0.4 : 1, pan: -0.55 });
     // Four or more of them one after the other, up or down. The outer two stand nearly upright, so nobody has to get all six.
     const p = tune[tune.length - 1],
       up = p ? Math.sign(i - p.i) : 0;
@@ -1359,8 +1363,8 @@
   Object.assign(A.SFX, {
     // A drop: a small round note that starts under itself. n: how far out, 0 to 7. In a drain you hear it three times.
     drip(d, t, o) {
-      const f = pitch(14 + (o.n || 0)),
-        v = Math.min(1.25, 0.8 + (o.k || 1) * 0.2);
+      const f = pitch(14 + (o.n || 0)) * (0.99 + Math.random() * 0.02), // no two drops are the same drop
+        v = Math.min(1.25, 0.8 + (o.k || 1) * 0.2) * (0.88 + Math.random() * 0.2);
       for (let i = 0; i < (A.state.pond === 'drain' ? 3 : 1); i++)
         blip(d, t + i * 0.19, 'sine', f * 0.6, f, 0.022, 0.27 * v * Math.pow(0.36, i), 0.12);
       hiss(d, t, 0.06, 0.16 * v, 2600, 900, 0.8);
@@ -1428,9 +1432,10 @@
       blip(d, t, 'sine', f * 0.8, f, 0.03, 0.04, 0.05);
     },
     pluck(d, t, o) {
-      const f = pitch(10 + (o.n || 0), 12);
-      blip(d, t, 'sine', f * 1.02, f, 0.03, 0.14, 0.36);
-      blip(d, t, 'triangle', f * 2, f * 2, 0.01, 0.03, 0.12);
+      const f = pitch(10 + (o.n || 0), 12),
+        v = o.v || 1;
+      blip(d, t, 'sine', f * 1.02, f, 0.03, 0.14 * v, 0.36);
+      blip(d, t, 'triangle', f * 2, f * 2, 0.01, 0.03 * v, 0.12);
     }
   });
 
