@@ -688,7 +688,7 @@
         (b.onclick = () => {
           d.close();
           g.putBack(b.dataset.m);
-          V.moon.gone = false;
+          V.giveBack();
           A.sfx('meta');
           voice('You have put it back. It is standing further away.', { p: 4 });
           save();

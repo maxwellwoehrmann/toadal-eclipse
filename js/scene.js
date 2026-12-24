@@ -1456,7 +1456,7 @@
 
   // Once your tongue is as long as it is wide, the Moon notices. Then it starts trying things.
   function moonFace(c, W, H, U) {
-    if (S.moon.gone) return;
+    if (S.moon.gone || S.moon.up) return;
     const D = G().derived,
       act = S.moon.act,
       u = Math.min(W, H * 1.15),
