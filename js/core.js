@@ -246,6 +246,7 @@
       D.sweep = add('sweep') > 0;
       D.sweepEvery = 0.24 / x('sweep.speed');
       D.room = X.ROOM + 2 * D.bounce;
+      D.lick1 = X.LICK1 - 0.045 * D.bounce; // a longer lick starts a little lower, because it ends a good deal higher
       D.streakCap = 20 + add('streak.cap');
       D.streakStep = 0.01 + add('streak.step');
       D.streakTime = 1.8 + add('streak.time');
@@ -425,7 +426,9 @@
       if (S.flags.bent || S.life.metas) st.full = (st.full || 0) + Math.min(0.6, st.idle === undefined ? 0.6 : st.idle) / (S.life.burps ? X.FILL : 12);
       st.idle = 0;
       const crit = Math.random() < D.crit,
-        n = Math.max(1, Math.floor((bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1)));
+        v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + (k === 1 ? 0 : st.rest || 0),
+        n = Math.max(1, Math.floor(v));
+      if (k !== 1) st.rest = Math.max(0, Math.min(1, v - n)); // half a fly is kept for the next one
       gain(n);
       st.sum = (st.sum || 0) + n;
       S.run.hand += n;
@@ -454,7 +457,7 @@
       let n = 0,
         crit = 0;
       list.forEach((still, i) => {
-        const r = eat(still, false, X.LICK1 * Math.pow(X.LICKUP, i));
+        const r = eat(still, false, D.lick1 * Math.pow(X.LICKUP, i));
         n += r.n;
         if (r.crit) crit++;
       });

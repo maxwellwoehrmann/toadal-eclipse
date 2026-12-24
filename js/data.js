@@ -24,7 +24,7 @@
     BURP_AT: 15,
     FILL: 45, // seconds of eating until you are full
     ROOM: 5, // how many flies fit on one long lick
-    LICK1: 0.47, // what the first of them is worth, next to a tap; each one after it is worth a tenth more than the last
+    LICK1: 0.6, // what the first of them is worth, next to a tap; each one after it is worth a tenth more than the last
     LICKUP: 1.1,
     SPAWN: { k: 10, pow: 0.15 },
     SPAWN_EACH: 0.015,
