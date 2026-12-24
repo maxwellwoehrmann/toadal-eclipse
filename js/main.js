@@ -974,10 +974,12 @@
     }
     if (S.flags.ending && TE.finale) TE.finale.resume();
     g.on('catch', () => {
-      if (S.life.caught === 1) {
-        U.hush();
-        voice(SAY.first, { p: 9, secs: 2.8 });
-      }
+      // The joke is on the swallow, and not before it.
+      if (S.life.caught === 1)
+        V.after(0.27, () => {
+          U.hush();
+          voice(SAY.first, { p: 9, secs: 2.8 });
+        });
     }).on('crack', () => {
       if (S.flags.egg) $('#btnHatch').click();
     });

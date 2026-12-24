@@ -1007,6 +1007,10 @@
       w = uncoil();
     }
     const m = (w.m = mouthOf(q));
+    if (w.t > 0.5 && !g.state.flags.b_long) {
+      g.state.flags.b_long = 1;
+      TE.main.voice('You have left your tongue out.', { p: 3 });
+    }
     w.t += dt;
     for (const b of w.on) b.t += dt;
     q.busy = 0.05;
