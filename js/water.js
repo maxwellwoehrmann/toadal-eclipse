@@ -88,6 +88,8 @@
     });
   }
   const rgb = h => TE.draw.hexToRgb(h).join();
+  // Whoever is upside down in the water shakes as well (mirror.js, if it is there).
+  const shake = (k, y) => V.stir && V.stir(k, y);
 
   /* ---------- drops ---------- */
   const MOST = 64;
@@ -329,6 +331,7 @@
     if (V.calm || !h || pond() === 'frozen') return;
     V.rings.push({ x: h.x, y: h.y, t: 0.1, r: U * 0.3 * k }, { x: h.x, y: h.y, t: -0.12, r: U * 0.24 * k });
     wave(h.x, h.y, 1.5 * k, 0, 0.9);
+    shake(0.7 * k);
     for (const q of V.stems)
       V.after(Math.abs(q.x - h.x) / (U * 1.8), () => (q.v += Math.sign(q.x - h.x) * q.h * rnd(1, 1.6) * k * (q.is === 'wheel' ? 0 : 1)));
   }
@@ -353,7 +356,7 @@
         if (r.firm) r.y = 0;
         if (Math.abs(r.a) < 0.002 && Math.abs(r.v) < 0.02 && Math.abs(r.y) < 0.2 && Math.abs(r.w) < 2) q.rock = null;
       }
-      if (q.wet > 0) q.wet = Math.max(0, q.wet - dt * 1.6);
+      if (q.splashed > 0) q.splashed = Math.max(0, q.splashed - dt * 1.6);
       if (q.shiver) stepShiver(q, dt);
     }
   }
@@ -371,14 +374,14 @@
   let spoke = -9;
   // One drop is weather. Three of them are somebody's fault.
   function sprinkle(q) {
-    q.wet = (q.wet || 0) + 1;
-    if (q.wet > 2.4) soak(q);
+    q.splashed = (q.splashed || 0) + 1;
+    if (q.splashed > 2.4) soak(q);
   }
   // Eyes shut, a moment to think about it, and then a shake.
   function soak(q) {
     if (V.t - (q.soakAt || -9) < 1.5 || q.up || q.home || q.away || q.dropY || frozenStiff(q)) return;
     q.soakAt = V.t;
-    q.wet = 0;
+    q.splashed = 0;
     q.happy = 0.3 + SHAKE;
     q.sqv -= 3;
     q.shiver = { t: -0.3 };
@@ -445,6 +448,7 @@
   function rings(x, y, k) {
     const r = V.U * k * size(y);
     ringed = V.t;
+    shake(0.3 * k, y);
     V.rings.push({ x, y, t: 0, r: r * 0.05 }, { x, y, t: -0.14, r: r * 0.036 });
   }
   // Whoever has come down to the water because nobody was moving goes, because somebody has.
@@ -456,7 +460,7 @@
     const r = q.size * (q.hero ? 1.06 : 0.98),
       u = clamp((x - q.x) / r, -1, 1);
     // the bigger the pad, the lower the drum
-    noise('pat', 0.06, { n: clamp(Math.round(4 + 6 * Math.log2((V.U * 0.19) / r)), 3, 15), of: madeOf(q), pan: pan(x) });
+    noise('padtap', 0.06, { n: clamp(Math.round(4 + 6 * Math.log2((V.U * 0.19) / r)), 3, 15), of: madeOf(q), pan: pan(x) });
     q.aimAt = { x, y, t: V.t + 0.5 };
     disturb();
     if (V.egg) V.egg.wob = Math.max(V.egg.wob, 0.5);
@@ -487,7 +491,7 @@
     const q = V.hero;
     if (pond() !== 'garden' || V.egg || V.noHero || hypot(x - q.x - q.size * 1.04, y - q.y + q.size * 0.12) > q.size * 0.24) return false;
     lotus.shut = V.t;
-    noise('pat', 0.06, { n: 11, of: 'leaf', pan: pan(x) });
+    noise('padtap', 0.06, { n: 11, of: 'leaf', pan: pan(x) });
     if (!V.calm) rock(q).v += 0.25;
     return true;
   }
@@ -610,6 +614,7 @@
             { wets: true, z: 2 }
           );
       wave(x, y, 0.32 * v, F.vx || 0.01);
+      shake(0.12 * v, y);
       noise('swash', 0.09, { v: v / 1.6, pan: pan(x) });
     } else {
       scars.push({ x, y, t: V.t, g, cut: F.cut });
@@ -619,7 +624,7 @@
         if (v > 0.8 && !V.calm && Math.random() < 0.5)
           drop(x, y, F.vx * V.U * 0.35, F.vy * V.U * 0.1 + rnd(-0.03, 0.03) * V.U, V.U * rnd(0.1, 0.2), V.U * rnd(0.002, 0.0032), { of: 'ice' });
       } else {
-        noise('drag', 0.09, { v: v / 1.6, pan: pan(x) });
+        noise('scrape', 0.09, { v: v / 1.6, pan: pan(x) });
         if (Math.random() < 0.3 + v * 0.3) dust(x, y, 1, 0.7);
       }
     }
@@ -758,7 +763,7 @@
     if (holes.length > 3) holes.shift();
     crown(x, y, 0.8, 0, g);
     V.after(0.06, () => crown(x, y, 1.5));
-    A.sfx(g === 'ice' ? 'crack' : 'tok', { n: 0, pan: pan(x) });
+    A.sfx(g === 'ice' ? 'icecrack' : 'tok', { n: 0, pan: pan(x) });
     noise('drip', 0, { n: 0, k: 1.6, pan: pan(x) });
     if (g === 'ice') {
       if (TE.main.once('hole')) TE.main.voice('You have made a hole. There is a pond in it.', { p: 3 });
@@ -1072,16 +1077,16 @@
     if (!q.v) return;
     const was = q.spun;
     if (V.t - q.held > 0.05) q.spun += q.v * dt;
-    if (Math.floor(was * 2.86) !== Math.floor(q.spun * 2.86)) noise('tock', 0.04, { pan: pan(q.x) });
+    if (Math.floor(was * 2.86) !== Math.floor(q.spun * 2.86)) noise('ratchet', 0.04, { pan: pan(q.x) });
     q.v *= Math.exp(-dt * 0.6);
     if (Math.abs(q.v) < 0.12) q.v = 0;
   }
   function rustle(q) {
-    if (q.is === 'steel') return noise('pat', 0.12, { of: 'lid', n: 9, pan: pan(q.x) });
-    if (q.is === 'rubber') return noise('pat', 0.12, { n: 6, pan: pan(q.x) });
+    if (q.is === 'steel') return noise('padtap', 0.12, { of: 'lid', n: 9, pan: pan(q.x) });
+    if (q.is === 'rubber') return noise('padtap', 0.12, { n: 6, pan: pan(q.x) });
     if (q.is === 'stones') return noise('tok', 0.12, { n: 4, pan: pan(q.x) });
     const busy = V.whip ? 0.4 : 1; // somebody who is after flies has not come to play with the reeds
-    noise('rustle', 0.045 / (busy * busy), { v: clamp(0.35 + F.v * 0.5, 0.35, 1) * busy, long: q.h / V.U, pan: pan(q.x) });
+    noise('reeds', 0.045 / (busy * busy), { v: clamp(0.35 + F.v * 0.5, 0.35, 1) * busy, long: q.h / V.U, pan: pan(q.x) });
     // dry grass, and it has been ripe for some time
     if (pond() === 'desert' && F.v > 0.5 && !V.calm)
       drop(q.x + q.tip, q.y + 4, rnd(-0.03, 0.06) * V.U, 0, 0, V.U * 0.0026, { of: 'mud', z: q.h * rnd(0.7, 1) });
@@ -1159,7 +1164,7 @@
         life: rnd(3.2, 4.4)
       });
     }
-    if (rose) return noise('rustle', 0.05, { v: 0.6, long: 0.2, pan: pan(X) });
+    if (rose) return noise('reeds', 0.05, { v: 0.6, long: 0.2, pan: pan(X) });
     q.bare = 1;
     q.v += (x < X ? 1 : -1) * q.h * 0.8;
     for (let i = 0; i < (V.calm ? 1 : 4); i++)
@@ -1376,7 +1381,7 @@
       hiss(d, t, 0.24, 0.12 + 0.5 * v, 400 + 260 * v, 800 + 800 * v, 0.6);
     },
     // A lily pad is a drum. A dustbin lid is a dustbin lid.
-    pat(d, t, o) {
+    padtap(d, t, o) {
       if (o.of === 'lid')
         for (const [m, l, s] of [
           [1, 0.1, 0.3],
@@ -1393,7 +1398,7 @@
       blip(d, t, 'sine', f * 2.76, f * 2.76, 0.01, 0.05, 0.08);
       hiss(d, t, 0.03, 0.3 + 0.08 * Math.min(6, o.k || 1), 5200, 2400, 0.8);
     },
-    crack(d, t) {
+    icecrack(d, t) {
       hiss(d, t, 0.05, 1.1, 4200, 900, 0.6);
       hiss(d, t + 0.05, 0.18, 0.6, 1500, 400, 0.7);
       blip(d, t, 'triangle', 310, 96, 0.07, 0.3, 0.12);
@@ -1407,15 +1412,15 @@
       blip(d, t, 'triangle', f * 1.6, f, 0.012, 0.34, 0.08);
       hiss(d, t, 0.05, 0.3, 1100, 350, 0.7);
     },
-    drag(d, t, o) {
+    scrape(d, t, o) {
       hiss(d, t, 0.2, 0.1 + 0.36 * (o.v || 0.5), 1300, 700, 0.6);
     },
     // A freewheel.
-    tock(d, t) {
+    ratchet(d, t) {
       blip(d, t, 'triangle', 2300, 1500, 0.012, 0.2, 0.02);
     },
     // Reeds are dry at the top. Each of them says it a little differently.
-    rustle(d, t, o) {
+    reeds(d, t, o) {
       const f = (3100 + Math.random() * 2600) * (1.15 - Math.min(0.5, o.long || 0.3));
       hiss(d, t, 0.14, 0.1 + 0.34 * (o.v || 0.6), f, f * 0.55, 0.9);
     },
