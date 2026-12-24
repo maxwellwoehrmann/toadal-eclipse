@@ -126,7 +126,11 @@
     }
     const [mx] = cowMouth(L.i),
       d = mx < q.x ? 1 : -1; // which way it pushes you
-    V.play[id] = { head: -0.16 * soft(clamp(L.t / 0.2, 0, 1)) * (1 - soft(clamp((L.t - LICK[3]) / 0.3, 0, 1))), moo: L.t > 0.1 && L.t < LICK[3] ? 0.8 : 0, shut: L.t > LICK[0] && L.t < LICK[2] ? 1 : 0 };
+    V.play[id] = {
+      head: -0.16 * soft(clamp(L.t / 0.2, 0, 1)) * (1 - soft(clamp((L.t - LICK[3]) / 0.3, 0, 1))),
+      moo: L.t > 0.1 && L.t < LICK[3] ? 0.8 : 0,
+      shut: L.t > LICK[0] && L.t < LICK[2] ? 1 : 0
+    };
     V.lively = V.t + 0.1;
     if (hit(LICK[0])) A.sfx('unstick', { pan: M.pan(mx) });
     if (hit(LICK[1])) {
@@ -140,7 +144,12 @@
     if (hit(LICK[1] + 0.04)) A.sfx('lap', { pan: 0 });
     if (hit(LICK[2])) {
       A.sfx('unstick', { pan: 0 });
-      for (let k = 0; k < 6; k++) M.drip(q.x + rnd(-0.35, 0.35) * q.size, q.y - q.size * rnd(0.35, 0.8), q.y + q.size * 0.05, { vx: rnd(-0.06, 0.06) * V.U, vy: -rnd(0, 0.2) * V.U, s: V.U * rnd(0.003, 0.005) });
+      for (let k = 0; k < 6; k++)
+        M.drip(q.x + rnd(-0.35, 0.35) * q.size, q.y - q.size * rnd(0.35, 0.8), q.y + q.size * 0.05, {
+          vx: rnd(-0.06, 0.06) * V.U,
+          vy: -rnd(0, 0.2) * V.U,
+          s: V.U * rnd(0.003, 0.005)
+        });
       M.once('lickback', 'She has one as well.');
     }
     if (L.t > LICK[3] + 0.3) {
@@ -247,13 +256,20 @@
         d = i % 2 ? 1 : -1;
       if (id === 'gnome' && !shy) return away();
       sfx('knock2', { deg: i % 5, level: shy ? 0.5 : 1, pan: M.pan(x) });
-      go('mark' + id, 0.62, (k, t) => {
-        const up = t < 0.3 ? 4 * (t / 0.3) * (1 - t / 0.3) : t < 0.44 ? ((t - 0.3) / 0.14) * (1 - (t - 0.3) / 0.14) : 0;
-        V.play[id] = V.calm ? { turn: d * 0.1 * ringing(t, 15, 6) } : { hop: 0.34 * up, turn: d * 0.25 * Math.sin(clamp(t / 0.4, 0, 1) * TAU) * (1 - k), sq: -0.16 * ringing(t - 0.3, 24, 9) };
-        lively();
-      }, () => {
-        delete V.play[id];
-      });
+      go(
+        'mark' + id,
+        0.62,
+        (k, t) => {
+          const up = t < 0.3 ? 4 * (t / 0.3) * (1 - t / 0.3) : t < 0.44 ? ((t - 0.3) / 0.14) * (1 - (t - 0.3) / 0.14) : 0;
+          V.play[id] = V.calm
+            ? { turn: d * 0.1 * ringing(t, 15, 6) }
+            : { hop: 0.34 * up, turn: d * 0.25 * Math.sin(clamp(t / 0.4, 0, 1) * TAU) * (1 - k), sq: -0.16 * ringing(t - 0.3, 24, 9) };
+          lively();
+        },
+        () => {
+          delete V.play[id];
+        }
+      );
       if (!shy) V.pop(x, y - z * 0.75, TE.dist(m.m), { size: V.U * 0.032, life: 1.1 });
     }
   });
@@ -262,28 +278,41 @@
     const back = going.get('gnome'),
       from = back ? clamp(back.t, 0, 0.28) : 0; // still turned round from the last time
     sfx('harrumph', { pan: M.pan(standing(2)[0]) });
-    go('gnome', 10.6, (k, t) => {
-      t += from;
-      const turned = t < 0.28 ? soft(t / 0.28) : t > 10.2 ? 1 - soft((t - 10.2) / 0.3) : 1,
-        a = Math.cos(turned * Math.PI);
-      V.play.gnome = {
-        hop: 0.1 * Math.sin(turned * Math.PI),
-        draw(c, x, y, z) {
-          c.translate(x, y);
-          c.scale(Math.max(0.08, Math.abs(a)), 1);
-          c.translate(0, -z * 0.47);
-          if (a >= 0) return TE.props.drawMark(c, 'gnome', 0, 0, z, 0.01);
-          c.scale(z / 40, z / 40);
-          gnomeBack(c);
-        }
-      };
-      if (t < 0.4 || t > 10) lively();
-    }, () => {
-      delete V.play.gnome;
-    });
+    go(
+      'gnome',
+      10.6,
+      (k, t) => {
+        t += from;
+        const turned = t < 0.28 ? soft(t / 0.28) : t > 10.2 ? 1 - soft((t - 10.2) / 0.3) : 1,
+          a = Math.cos(turned * Math.PI);
+        V.play.gnome = {
+          hop: 0.1 * Math.sin(turned * Math.PI),
+          draw(c, x, y, z) {
+            c.translate(x, y);
+            c.scale(Math.max(0.08, Math.abs(a)), 1);
+            c.translate(0, -z * 0.47);
+            if (a >= 0) return TE.props.drawMark(c, 'gnome', 0, 0, z, 0.01);
+            c.scale(z / 40, z / 40);
+            gnomeBack(c);
+          }
+        };
+        if (t < 0.4 || t > 10) lively();
+      },
+      () => {
+        delete V.play.gnome;
+      }
+    );
   }
+  // From behind: boots, coat, a lot of white hair and a hat. Each is an outline, its colour, and the darker colour of its shady side.
+  const GNOME = [
+    [[[1, 16], [5, 13.4], [10, 16], [5, 18.6]], '#8a5430', '#5f3920'],
+    [[[-1, 16], [-5, 13.4], [-10, 16], [-5, 18.6]], '#8a5430', '#5f3920'],
+    [[[0, 1], [8.6, 2.4], [12, 8], [11.4, 13], [7, 15.4], [0, 15.8], [-7, 15.4], [-11.4, 13], [-12, 8], [-8.6, 2.4]], '#4f86c6', '#31598f'],
+    [[[0, -6.6], [7.6, -5.4], [9.6, -1], [7.4, 4.4], [2.6, 5.6], [0, 7.6], [-2.6, 5.6], [-7.4, 4.4], [-9.6, -1], [-7.6, -5.4]], '#fffdf4', '#c9d6dc'],
+    [[[-10.6, -4.4], [-5.4, -8.4], [-3.4, -17], [-0.6, -19.6], [1.8, -17], [5.4, -8.4], [10.6, -4.4], [0, -3]], '#d8403c', '#9f2b31']
+  ];
   function gnomeBack(c) {
-    const cut = (pts, col, dark) => {
+    for (const [pts, col, dark] of GNOME) {
       const path = () => {
         c.beginPath();
         smooth(c, pts);
@@ -302,12 +331,7 @@
       c.lineWidth = 2;
       c.strokeStyle = '#1d2630';
       c.stroke();
-    };
-    for (const d of [-1, 1]) cut([[d * 1, 16], [d * 5, 13.4], [d * 10, 16], [d * 5, 18.6]], '#8a5430', '#5f3920');
-    cut([[0, 1], [8.6, 2.4], [12, 8], [11.4, 13], [7, 15.4], [0, 15.8], [-7, 15.4], [-11.4, 13], [-12, 8], [-8.6, 2.4]], '#4f86c6', '#31598f');
-    line(c, [[0, 7], [0.4, 11], [0, 15]], 1.3, '#31598f');
-    cut([[0, -6.6], [7.6, -5.4], [9.6, -1], [7.4, 4.4], [2.6, 5.6], [0, 7.6], [-2.6, 5.6], [-7.4, 4.4], [-9.6, -1], [-7.6, -5.4]], '#fffdf4', '#c9d6dc'); // white hair, down to his collar
-    cut([[-10.6, -4.4], [-5.4, -8.4], [-3.4, -17], [-0.6, -19.6], [1.8, -17], [5.4, -8.4], [10.6, -4.4], [0, -3]], '#d8403c', '#9f2b31');
+    }
   }
 
   /* ---------- kings ---------- */
@@ -318,7 +342,12 @@
         dx = (x - V.W * 0.47) / u;
       if (st().up.stork) {
         const dy = (y - V.waterY(0.2)) / u;
-        if ((Math.abs(dx + 0.03) < 0.1 && dy > -0.2 && dy < -0.1) || (dx > -0.01 && dx < 0.1 && dy > -0.3 && dy <= -0.15) || (dx >= 0.09 && dx < 0.2 && dy > -0.27 && dy < -0.17)) return { stork: true };
+        if (
+          (Math.abs(dx + 0.03) < 0.1 && dy > -0.2 && dy < -0.1) ||
+          (dx > -0.01 && dx < 0.1 && dy > -0.3 && dy <= -0.15) ||
+          (dx >= 0.09 && dx < 0.2 && dy > -0.27 && dy < -0.17)
+        )
+          return { stork: true };
       }
       if (st().up.log) {
         const dy = (y - V.waterY(0)) / u;
@@ -333,22 +362,32 @@
         sfx('log', { level: shy ? 0.5 : 1 });
         V.ripple(x - V.U * 0.05, V.waterY(0) + 2, V.U * 0.1);
         if (!shy) V.after(0.16, () => V.ripple(x + V.U * 0.04, V.waterY(0) + 3, V.U * 0.13));
-        return go('log', 1.5, (k, t) => {
-          V.play.log = { hop: -0.13 * ringing(t, 9, 2.6), turn: V.calm ? 0 : 0.05 * ringing(t, 6.4, 1.8) };
-          lively();
-        }, () => {
-          delete V.play.log;
-        });
+        return go(
+          'log',
+          1.5,
+          (k, t) => {
+            V.play.log = { hop: -0.13 * ringing(t, 9, 2.6), turn: V.calm ? 0 : 0.05 * ringing(t, 6.4, 1.8) };
+            lively();
+          },
+          () => {
+            delete V.play.log;
+          }
+        );
       }
       // He throws his head back and rattles his beak, and everybody is a rock.
       sfx('clatter', { level: shy ? 0.5 : 1 });
-      go('stork', 1.1, (k, t) => {
-        const up = soft(t / 0.14) * (1 - soft((t - 0.8) / 0.25));
-        V.play.stork = { up: 0.95 * up, beak: up * (0.5 + 0.5 * Math.sin(t * 74)) };
-        lively();
-      }, () => {
-        delete V.play.stork;
-      });
+      go(
+        'stork',
+        1.1,
+        (k, t) => {
+          const up = soft(t / 0.14) * (1 - soft((t - 0.8) / 0.25));
+          V.play.stork = { up: 0.95 * up, beak: up * (0.5 + 0.5 * Math.sin(t * 74)) };
+          lively();
+        },
+        () => {
+          delete V.play.stork;
+        }
+      );
       if (shy) return;
       for (const o of V.toads)
         if (!o.up && !o.on) {
@@ -373,12 +412,17 @@
     say({ i }, shy) {
       const id = 'golden' + i;
       sfx('gilt', { deg: i % 5, level: shy ? 0.5 : 1, pan: M.pan(goldenAt(i)[0]) });
-      go(id, 1.2, (k, t) => {
-        V.play[id] = { glow: 0.75 * (t < 0.3 ? soft(t / 0.3) : 1 - soft((t - 0.3) / 0.9)) };
-        lively();
-      }, () => {
-        delete V.play[id];
-      });
+      go(
+        id,
+        1.2,
+        (k, t) => {
+          V.play[id] = { glow: 0.75 * (t < 0.3 ? soft(t / 0.3) : 1 - soft((t - 0.3) / 0.9)) };
+          lively();
+        },
+        () => {
+          delete V.play[id];
+        }
+      );
     }
   });
 
@@ -390,22 +434,27 @@
       sfx('whee', { level: shy ? 0.5 : 1, pan: M.pan(q.x) });
       if (!shy) V.after(0.58, () => V.gliders.includes(q) && V.say(q, pick(TE.text.PETS.flying), '', 1.4)); // once it is the right way up
       const R = V.U * 0.055;
-      go(q, 0.62, (k, t) => {
-        const a = k * TAU;
-        q.loop = V.calm ? { x: 0, y: 0, turn: 0.22 * Math.sin(a) } : { x: R * Math.sin(a) * q.d, y: -R * (1 - Math.cos(a)), turn: -a * q.d };
-      }, () => {
-        q.loop = null;
-      });
+      go(
+        q,
+        0.62,
+        (k, t) => {
+          const a = k * TAU;
+          q.loop = V.calm ? { x: 0, y: 0, turn: 0.22 * Math.sin(a) } : { x: R * Math.sin(a) * q.d, y: -R * (1 - Math.cos(a)), turn: -a * q.d };
+        },
+        () => {
+          q.loop = null;
+        }
+      );
     }
   });
 
   /* ---------- the other ponds ---------- */
-  // One or two things in each: at(dx, dy) with x and y in pond units from its foot, and what it does.
+  // One or two things in each: whether it is there, at(x, y), and what it says. The places are the ones in ponds-a.js and ponds-b.js.
+  // Within a box, from its foot, in pond units: left, right, top, bottom.
   const within = (x, y, X, Y, a, b, c, d) => {
     const u = V.U;
     return x > X + a * u && x < X + b * u && y > Y + c * u && y < Y + d * u;
   };
-  const wet = () => V.H - bank();
   const PLACES = {
     drain: [
       // Rubber, and it says so.
@@ -417,7 +466,12 @@
         say(x, y, shy) {
           sfx('squeak', { level: shy ? 0.5 : 1, pan: M.pan(x) });
           V.ripple(x, bank() + V.U * 0.05, V.U * 0.04);
-          go('duck', 0.7, (k, t) => (T.duck = t < 0.1 ? 0.42 * soft(t / 0.1) : 0.42 * Math.exp(-(t - 0.1) * 8) * Math.cos((t - 0.1) * 24)), () => (T.duck = 0));
+          go(
+            'duck',
+            0.7,
+            (k, t) => (T.duck = t < 0.1 ? 0.42 * soft(t / 0.1) : 0.42 * Math.exp(-(t - 0.1) * 8) * Math.cos((t - 0.1) * 24)),
+            () => (T.duck = 0)
+          );
         }
       },
       // Somebody's bicycle. It still goes, if you do not mind where.
@@ -434,7 +488,12 @@
         at: (x, y) => within(x, y, V.W * 0.56, bank() - V.U * 0.055, -0.02, 0.105, -0.215, 0.012),
         say(x, y, shy) {
           sfx('flagged', { level: shy ? 0.5 : 1 });
-          go('flag', 1, (k, t) => (T.flag = [Math.cos(TAU * soft(t / 0.5)), 1 + 3.2 * (1 - k)]), () => (T.flag = null));
+          go(
+            'flag',
+            1,
+            (k, t) => (T.flag = [Math.cos(TAU * soft(t / 0.5)), 1 + 3.2 * (1 - k)]),
+            () => (T.flag = null)
+          );
           if (!shy && !putts.length) putts.push({ t: 0 });
         }
       }
@@ -450,7 +509,12 @@
             return sfx('whee', { level: 0.8 });
           }
           sfx('hanky', { level: shy ? 0.5 : 1 });
-          go('wave', 1.5, (k, t) => (waving = { t, k: soft(t / 0.12) * (1 - soft((t - 1.3) / 0.2)) }), () => (waving = null));
+          go(
+            'wave',
+            1.5,
+            (k, t) => (waving = { t, k: soft(t / 0.12) * (1 - soft((t - 1.3) / 0.2)) }),
+            () => (waving = null)
+          );
         }
       }
     ],
@@ -466,11 +530,16 @@
           A.sfx('switch', { on: !on, pan: 0.3 });
           going.delete('hut');
           if (on)
-            go('hut', 1.8, () => {}, () => {
-              T.hut = undefined;
-              T.still++;
-              A.sfx('switch', { on: true, level: 0.6, pan: 0.3 });
-            });
+            go(
+              'hut',
+              1.8,
+              () => {},
+              () => {
+                T.hut = undefined;
+                T.still++;
+                if (st().pond === 'frozen') A.sfx('switch', { on: true, level: 0.6, pan: 0.3 });
+              }
+            );
         }
       },
       // Snow, off a tree.
@@ -492,14 +561,31 @@
           if (!shy) V.say({ x: X + V.U * 0.03, y: Y, size: V.U * 0.075, dropY: 0, hop: 0, goat: 1 }, 'no', 'The goat', 1.4);
           sfx('goat', { level: shy ? 0.4 : 1, pan: 0.3 });
           for (let i = 0; i < 3; i++)
-            M.specks.push({ x: X + rnd(-0.01, 0.012) * V.U, y: Y + V.U * 0.006, vx: rnd(-0.05, 0.07) * V.U, vy: -V.U * 0.03, g: 1.5, t: -0.12 - i * 0.11, life: 3, land: bank() + V.U * rnd(0.008, 0.03), wet: true, plink: true, r: V.U * rnd(0.0028, 0.0046), col: '#8d9ab0', edge: 'rgba(20,30,50,.8)' });
+            M.specks.push({
+              x: X + rnd(-0.01, 0.012) * V.U,
+              y: Y + V.U * 0.006,
+              vx: rnd(-0.05, 0.07) * V.U,
+              vy: -V.U * 0.03,
+              g: 1.5,
+              t: -0.12 - i * 0.11,
+              life: 3,
+              land: bank() + V.U * rnd(0.008, 0.03),
+              wet: true,
+              plink: true,
+              r: V.U * rnd(0.0028, 0.0046),
+              col: '#8d9ab0',
+              edge: 'rgba(20,30,50,.8)'
+            });
         }
       }
     ],
     // You lick it. You will not do that again. You do that again.
     desert: [
       {
-        at: (x, y) => within(x, y, V.W * 0.3, bank(), -0.055, 0.055, -0.2, 0) || within(x, y, V.W * 0.635, bank(), -0.03, 0.03, -0.1, -0.01) || within(x, y, V.W - V.U * 0.045, V.H, -0.12, 0.06, -0.28, 0.02),
+        at: (x, y) =>
+          within(x, y, V.W * 0.3, bank(), -0.055, 0.055, -0.2, 0) ||
+          within(x, y, V.W * 0.635, bank(), -0.03, 0.03, -0.1, -0.01) ||
+          within(x, y, V.W - V.U * 0.045, V.H, -0.12, 0.06, -0.28, 0.02),
         say(x, y, shy) {
           sfx('ouch', { id: V.hero.id, level: shy ? 0.5 : 1 });
           if (!shy && TE.game.canLick() && !V.calm) V.stop = 0.06;
@@ -525,7 +611,17 @@
           for (const a of shy ? [0] : [0, 0.26])
             V.after(a, () => {
               cough = { t: 0 };
-              for (let i = 0; i < 9 && V.puffs.length < 90; i++) V.puffs.push({ x: V.W * 0.43 + rnd(-0.03, 0.03) * V.U, y: bank() - V.U * 0.02, vx: rnd(-0.22, 0.22) * V.U, vy: -rnd(0.04, 0.2) * V.U, r: V.U * rnd(0.009, 0.018), t: -0.2 - i * 0.008, life: rnd(0.6, 1), col: '244,252,240' });
+              for (let i = 0; i < 9 && V.puffs.length < 90; i++)
+                V.puffs.push({
+                  x: V.W * 0.43 + rnd(-0.03, 0.03) * V.U,
+                  y: bank() - V.U * 0.02,
+                  vx: rnd(-0.22, 0.22) * V.U,
+                  vy: -rnd(0.04, 0.2) * V.U,
+                  r: V.U * rnd(0.009, 0.018),
+                  t: -0.2 - i * 0.008,
+                  life: rnd(0.6, 1),
+                  col: '244,252,240'
+                });
             });
         }
       },
@@ -542,7 +638,15 @@
         at: (x, y) => y < bank() - V.U * 0.02 && y > bank() - V.U * 0.33,
         say(x, y, shy) {
           if (eyes.length > 5) eyes.shift();
-          eyes.push({ x, y, t: 0, r: V.U * rnd(0.0075, 0.0115), gap: rnd(1.25, 1.6), life: shy ? 0.9 : rnd(1.7, 2.3), col: pick(['#f6e27a', '#f2a85a', '#d8f08a']) });
+          eyes.push({
+            x,
+            y,
+            t: 0,
+            r: V.U * rnd(0.0075, 0.0115),
+            gap: rnd(1.25, 1.6),
+            life: shy ? 0.9 : rnd(1.7, 2.3),
+            col: pick(['#f6e27a', '#f2a85a', '#d8f08a'])
+          });
           sfx('hoot', { deg: Math.floor(rnd(5, 10)), level: shy ? 0.5 : 1, pan: M.pan(x) });
         }
       }
@@ -551,24 +655,40 @@
   function snowfall(x, y, n) {
     const U = V.U;
     for (let i = 0; i < n && M.specks.length < 90; i++)
-      M.specks.push({ x: x + rnd(-0.03, 0.03) * U, y: y + rnd(-0.015, 0.01) * U, vx: rnd(-0.03, 0.03) * U, vy: 0, g: 0.62, t: -i * 0.022, life: 3, land: bank() + rnd(0, 0.02) * U, r: U * rnd(0.003, 0.0085), col: '#ffffff', edge: 'rgba(70,110,150,.45)', flat: 0.8 });
+      M.specks.push({
+        x: x + rnd(-0.03, 0.03) * U,
+        y: y + rnd(-0.015, 0.01) * U,
+        vx: rnd(-0.03, 0.03) * U,
+        vy: 0,
+        g: 0.62,
+        t: -i * 0.022,
+        life: 3,
+        land: bank() + rnd(0, 0.02) * U,
+        r: U * rnd(0.003, 0.0085),
+        col: '#ffffff',
+        edge: 'rgba(70,110,150,.45)',
+        flat: 0.8
+      });
   }
   // The other trees let go of a leaf as well.
   const lollipops = (x, y) => {
     const u = V.U;
-    for (let X = V.W * 0.38 + u * 0.05; X < V.W + u * 0.1; X += u * 0.1) if (Math.abs(x - X) < u * 0.038 && y > bank() - u * 0.165 && y < bank() - u * 0.07) return true;
+    for (let X = V.W * 0.38 + u * 0.05; X < V.W + u * 0.1; X += u * 0.1)
+      if (Math.abs(x - X) < u * 0.038 && y > bank() - u * 0.165 && y < bank() - u * 0.07) return true;
     return false;
   };
+  const POPLARS = [[0.1, 0.13], [0.17, 0.1], [0.3, 0.15], [0.37, 0.12], [0.55, 0.14], [0.72, 0.11], [0.8, 0.15], [0.95, 0.12]];
   const poplars = (x, y) => {
     const u = V.U,
       far = V.W * 0.345 + u * 0.452;
-    return [[0.1, 0.13], [0.17, 0.1], [0.3, 0.15], [0.37, 0.12], [0.55, 0.14], [0.72, 0.11], [0.8, 0.15], [0.95, 0.12]].some(([a, s]) => Math.abs(x - far - a * u) < s * u * 0.2 && y > bank() - (s + 0.016) * u && y < bank() - u * 0.02);
+    return POPLARS.some(([a, s]) => Math.abs(x - far - a * u) < s * u * 0.2 && y > bank() - (s + 0.016) * u && y < bank() - u * 0.02);
   };
-  PLACES.golf.push({ at: lollipops, say: (x, y, shy) => M.drop(x, y, !shy) });
-  PLACES.moat.push({ at: poplars, say: (x, y, shy) => M.drop(x, y, !shy) });
+  PLACES.golf.push({ at: lollipops, say: (x, y, shy) => M.leaf(x, y, !shy) });
+  PLACES.moat.push({ at: poplars, say: (x, y, shy) => M.leaf(x, y, !shy) });
   // The five big ones in front, as in ponds-b.js, and then the row behind them, near enough.
-  const pines = () =>
-    [[0.02, 0.27], [0.215, 0.19], [0.115, 0.245], [0.94, 0.2], [0.995, 0.25]].concat([0.05, 0.13, 0.21, 0.29, 0.37, 0.45, 0.53, 0.61, 0.77, 0.85, 0.93].map(a => [a, 0.12])).map(([a, s]) => [a * V.W, s * V.U]);
+  const PINES = [[0.02, 0.27], [0.215, 0.19], [0.115, 0.245], [0.94, 0.2], [0.995, 0.25]];
+  for (let a = 0.05; a < 1; a += 0.08) if (Math.abs(a - 0.69) > 0.06) PINES.push([a, 0.12]);
+  const pines = () => PINES.map(([a, s]) => [a * V.W, s * V.U]);
   THINGS.push({
     id: 'place',
     at(x, y) {
@@ -584,12 +704,12 @@
   const putts = [], // balls on their way out of the seventh hole
     eyes = [];
   // The green, as in ponds-a.js: from the hole down to the water.
-  const GREEN = [[0.4, 0.008], [0.48, 0.04], [0.58, 0.07]],
-    slope = p => {
-      const i = p < GREEN[1][0] ? 0 : 1,
-        [a, b] = [GREEN[i], GREEN[i + 1]];
-      return a[1] + ((b[1] - a[1]) * (p - a[0])) / (b[0] - a[0]);
-    };
+  const GREEN = [[0.4, 0.008], [0.48, 0.04], [0.58, 0.07]];
+  const slope = p => {
+    const i = p < GREEN[1][0] ? 0 : 1,
+      [a, b] = [GREEN[i], GREEN[i + 1]];
+    return a[1] + ((b[1] - a[1]) * (p - a[0])) / (b[0] - a[0]);
+  };
   function stepPlaces(dt) {
     if (spin > 0.05) {
       T.wheel = (T.wheel || 0) + spin * dt;
@@ -654,7 +774,16 @@
         ex = x + Math.cos(a) * U * 0.034 * k,
         ey = y + Math.sin(a) * U * 0.034 * k,
         dark = mix(mix('#4a3a6e', '#3a2356', L.dusk), '#1c1440', L.night);
-      line(c, [[x, y], [(x + ex) / 2, (y + ey) / 2 + U * 0.003], [ex, ey]], U * 0.0062, dark);
+      line(
+        c,
+        [
+          [x, y],
+          [(x + ex) / 2, (y + ey) / 2 + U * 0.003],
+          [ex, ey]
+        ],
+        U * 0.0062,
+        dark
+      );
       c.beginPath();
       const f = i => Math.sin(waving.t * 13 - i) * U * 0.004;
       c.moveTo(ex, ey);
@@ -735,7 +864,15 @@
       c.beginPath();
       c.rect(p.x - z, y - z * 2, z * 2, z * 2);
       c.clip();
-      TE.toads.drawToad(c, 'common', p.x, y + z * (1.4 - 0.86 * up), z, { look: { x: -0.6, y: -0.7 }, hats: ['crown'], blink: p.t > 2.6 && p.t < 2.75 ? 1 : 0 }, V.dpr);
+      TE.toads.drawToad(
+        c,
+        'common',
+        p.x,
+        y + z * (1.4 - 0.86 * up),
+        z,
+        { look: { x: -0.6, y: -0.7 }, hats: ['crown'], blink: p.t > 2.6 && p.t < 2.75 ? 1 : 0 },
+        V.dpr
+      );
       c.restore();
       c.beginPath();
       c.ellipse(p.x, y, z * 0.56 * up, z * 0.1 * up, 0, 0, TAU);
@@ -853,6 +990,14 @@
     stepPlaces(dt);
   });
   M.skies.push(far);
+  M.clears.push(() => {
+    for (const [id, q] of going) {
+      going.delete(id);
+      if (q.end) q.end();
+    }
+    putts.length = eyes.length = moos.length = 0;
+    prince = cough = null;
+  });
   V.join('water', water);
   V.join('front', drawLick);
   M.inOrder();

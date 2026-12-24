@@ -90,6 +90,21 @@ for (const r of rows.concat(X.TOADS, X.SPECIALS, X.PAIRS, X.ACH))
       ok(!/—/.test(r[k]), `${r.id}.${k} has a long dash`);
     }
 
+// Whatever you tap answers: every hat but one, in the right order, with sounds that exist, and without raising its voice.
+{
+  const read = f => fs.readFileSync(J(f), 'utf8'),
+    mine = ['answers.js', 'answers-far.js', 'answers-you.js', 'answers-hats.js'].map(read),
+    hats = mine[3].slice(mine[3].indexOf('const HAT = {'), mine[3].indexOf('fly: null')),
+    order = mine[0].match(/const ORDER = \[([^\]]+)\]/)[1],
+    sounds = new Set(fs.readdirSync(J('')).flatMap(f => [...read(f).matchAll(/^ +(\w+)(?:\(d, t(?:, \w+)?\) \{|: \(d, t)/gm)].map(m => m[1])));
+  for (const h of X.HATS) ok(h.id === 'fly' || new RegExp(`\\n    ${h.id}: \\{`).test(hats), `the ${h.id} hat has nothing to say`);
+  for (const text of mine) {
+    for (const [, id] of text.matchAll(/THINGS\.push\(\{\s+id: '(\w+)'/g)) ok(order.includes(`'${id}'`), id + ' is not in the order of things');
+    for (const [, id] of text.matchAll(/\b(?:sfx|sound)\('(\w+)'/g)) ok(sounds.has(id), 'there is no such sound: ' + id);
+    for (const [, s] of text.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)) if (s.includes(' ')) ok(!/[!—]/.test(s), 'an answer raises its voice: ' + s);
+  }
+}
+
 // 3. A life, start to finish.
 let seed = 1;
 Math.random = () => {
@@ -534,6 +549,7 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
   g.tick(0.1);
   ok(end && end.n === 100 && end.pay > 0 && end.pay < 1e5 && S.flies >= f0 + end.pay, 'a good streak ends in a small burp, and there is something left in it');
   ok(S.streak.n === 0 && !S.streak.sum, 'and then it is over');
+  S.flags.tune = 'common0,common1|0,300|vv';
   const old = JSON.parse(JSON.stringify(S));
   old.streak = { n: 3, left: 1 };
   delete old.life.bestLick;
@@ -542,6 +558,7 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
   h.catchString([0, 0]);
   h.tick(0.1);
   ok(isFinite(h.state.streak.full || 0) && isFinite(h.state.flies) && h.state.life.bestLick === 2, 'an older save can be played with the longer tongue');
+  ok(h.state.flags.tune === S.flags.tune, 'the pond still knows its tune next week');
 }
 // 8. Two odd flies that belong together.
 {
