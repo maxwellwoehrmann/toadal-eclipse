@@ -761,6 +761,12 @@ em {
 .reaching .stop b {
   visibility: hidden;
 }
+#buffs {
+  transition: opacity 0.25s;
+}
+.reaching #buffs {
+  opacity: 0;
+}
 /* between two lives nothing can be bought */
 #game.between {
   pointer-events: none;
