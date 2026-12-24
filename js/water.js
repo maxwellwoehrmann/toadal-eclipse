@@ -49,8 +49,18 @@
     seen = '';
   function reflect(k, W, D, hz, z0) {
     const M = TE.light,
-      bank = V.bank;
+      bank = V.bank,
+      moon = V.moon;
     k.setTransform(z0, 0, 0, -z0 * 0.8, 0, 0);
+    // the Moon is in there as well, in slices
+    if (!moon.gone && moon.act !== 'off') {
+      const r = moon.r * V.U * 1.064,
+        x = moon.x * W,
+        y = moon.y * V.H - hz;
+      k.globalAlpha = 0.2 + 0.45 * M.night;
+      k.drawImage((moon.full < 1 && moon.art) || TE.backdrop.moonSprite(), x - r, y - r, r * 2, r * 2);
+      k.globalAlpha = 1;
+    }
     k.save();
     k.beginPath();
     k.rect(0, -D * 1.25, W, D * 1.25);
