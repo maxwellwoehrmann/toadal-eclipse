@@ -18,6 +18,7 @@
     met = -9,
     looked = null;
   const ending = () => TE.finale && TE.finale.on;
+  Object.assign(A.SFX, A.CROAK); // powers.js decides when it croaks, and sounds.js how
 
   /* ---------- what it is like out there ---------- */
   function listen() {

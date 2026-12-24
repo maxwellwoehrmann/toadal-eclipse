@@ -501,7 +501,8 @@
     if (lead && w.tip) grit(d, t, { f: w.tip, q: 1.2, a: 0.4, d: 16, l: 0.16 * l });
   }
   let stopped = -99;
-  Object.assign(SFX, {
+  // Whoever draws it, and whenever they say so, this is how it is said.
+  A.CROAK = {
     // In through the nose, and everybody else is quiet. They stay quiet for a while afterwards, and so does the water, but not more than
     // once a minute.
     breath(d, t) {
@@ -532,7 +533,8 @@
       SFX.breath(d, t);
       SFX.brekekekex(d, t + 0.2, {});
     }
-  });
+  };
+  Object.assign(SFX, A.CROAK);
   A.WORDS = WORDS;
 
   /* ---------- odd flies ---------- */
