@@ -383,5 +383,78 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
     ok(T.DAYS[k].length <= 84, 'short enough for a phone: ' + T.DAYS[k]);
   }
 }
+// 7. The long lick, the full stomach and what comes of it.
+{
+  const g = fresh(),
+    S = g.state;
+  S.flags.bent = 1;
+  S.life.caught = 100;
+  g.gain(1e6);
+  S.up.hold = S.up.bounce1 = 1;
+  g.recalc();
+  const D = g.derived;
+  D.crit = 0;
+  ok(D.room === X.ROOM + 2, 'every bounce makes room for two more on the tongue');
+  const worth = n => {
+    S.streak = { n: 0, left: 0 };
+    return g.catchString(Array(n).fill(0)).n;
+  };
+  D.click = 1000;
+  const tap = 1000,
+    five = worth(5),
+    seven = worth(7);
+  ok(five > tap * 2 && five < tap * 5, 'five on one lick are worth a few taps, and not more than five: ' + five);
+  ok(seven / 7 > five / 5, 'and the longer the lick, the more each of them is worth');
+  const c0 = S.run.caught,
+    r = g.catchString([0, 1, 2]);
+  ok(S.run.caught === c0 + 3 && r.count === 3 && r.streak === S.streak.n, 'everything on the lick is counted, once');
+  ok(S.life.bestLick === 7 && !r.best && g.catchString(Array(8).fill(0)).best, 'your best is remembered');
+  ok(g.catchString([]) === null, 'an empty tongue catches nothing');
+}
+{
+  // Whoever eats steadily burps about once a minute, however fast they are; and nobody loses a full stomach by going to the shop.
+  const eat = (every, each) => {
+    const g = fresh(),
+      S = g.state;
+    let burps = 0;
+    S.flags.bent = 1;
+    S.life.burps = 1;
+    g.on('full', () => burps++);
+    for (let t = 0; t < 300; t += every) {
+      g.tick(every);
+      for (let i = 0; i < each; i++) g.catchFly('fly', undefined, 0, i > 0);
+    }
+    return burps;
+  };
+  const slow = eat(0.5, 1),
+    fast = eat(0.1, 4);
+  ok(slow >= 4 && slow <= 8 && fast >= 4 && fast <= 8, `a slow thumb burps as often as a fast mouse: ${slow} and ${fast} in five minutes`);
+  const g = fresh(),
+    S = g.state;
+  S.streak.full = 0.8;
+  for (let i = 0; i < 50; i++) g.tick(0.1);
+  ok(S.streak.full === 0.8, 'a full stomach waits while you are in the shop');
+  for (let i = 0; i < 400; i++) g.tick(0.1);
+  ok(S.streak.full === 0, 'but not for ever');
+}
+{
+  const g = fresh(),
+    S = g.state;
+  let end = null;
+  g.on('streakEnd', p => (end = p));
+  S.streak = { n: 100, left: 0.05, sum: 1e6 };
+  const f0 = S.flies;
+  g.tick(0.1);
+  ok(end && end.n === 100 && end.pay > 0 && end.pay < 1e5 && S.flies >= f0 + end.pay, 'a good streak ends in a small burp, and there is something left in it');
+  ok(S.streak.n === 0 && !S.streak.sum, 'and then it is over');
+  const old = JSON.parse(JSON.stringify(S));
+  old.streak = { n: 3, left: 1 };
+  delete old.life.bestLick;
+  const h = TE.createGame(old, 0);
+  h.catchFly('fly');
+  h.catchString([0, 0]);
+  h.tick(0.1);
+  ok(isFinite(h.state.streak.full || 0) && isFinite(h.state.flies) && h.state.life.bestLick === 2, 'an older save can be played with the longer tongue');
+}
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

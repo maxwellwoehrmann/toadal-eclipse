@@ -995,7 +995,7 @@
     return w;
   }
   // How close to the tip a fly has to be.
-  const stickAt = () => reach() * 0.62;
+  const stickAt = () => reach() * 0.76;
   function stepLong(dt, held) {
     const q = S.hero,
       g = G(),
