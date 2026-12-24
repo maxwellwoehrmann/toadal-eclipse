@@ -775,8 +775,10 @@
         recalc();
       }
       const loud = off === 1 && !unseen;
-      const was = isNight();
+      const was = isNight(),
+        clock = S.time;
       S.time = (S.time + (dt / X.DAY) * (was ? 1 / x('night.len') : S.flags.night ? 1 : 0.26)) % 1;
+      if (loud && clock < 0.5 && S.time >= 0.5) emit('dusk');
       if (isNight() !== was) {
         const first = !S.flags.night;
         if (!was) {
@@ -1002,6 +1004,12 @@
       buyGene,
       refund,
       catchFly,
+      // so many seconds of what the pond makes, paid at once
+      bonus: s => {
+        const n = Math.max(1, Math.floor(seconds(s)));
+        gain(n);
+        return n;
+      },
       catchString,
       holdStreak,
       catchSpecial,

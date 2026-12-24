@@ -77,12 +77,16 @@
   // Other files join in here. Each layer is a list of functions (c, W, H, U), painted in this order:
   //   sky: behind the far bank. water: on the water, under the lily pads. middle: over the toads, under the flies and tongues.
   //   flies: with the flies. front: over the pond, under the numbers. top: over everything.
-  // steps are called every frame with the time gone by. touches(x, y, r, how) get to see every tap ('tap') and every place the
-  // long tongue goes ('hold') before the flies do, and say true if it was theirs.
+  // join('step', dt => ...)              every frame, with the time gone by
+  // join('touch', (x, y, r, how) => ...) sees every tap ('tap') and every place the long tongue goes ('hold') before the flies do;
+  //                                      say true if it was yours, and nobody else gets it
+  // join('hand', (what, x, y, e) => ...) sees the pointer itself: 'down', 'move' (pressed or not: S.ptr.down) and 'up'; say true to keep it
+  // join('pose', (q, pose) => ...)       may change how a toad is drawn this frame (see drawToad)
+  // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
   const layers = { sky: [], water: [], middle: [], flies: [], front: [], top: [] },
-    steps = [],
-    touches = [];
-  const join = (where, fn) => (where === 'step' ? steps : where === 'touch' ? touches : layers[where]).push(fn);
+    hooks = { step: [], touch: [], hand: [], pose: [] };
+  const join = (where, fn) => (hooks[where] || layers[where]).push(fn);
+  const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
   const paint = (where, c) => {
     for (const fn of layers[where]) fn(c, S.W, S.H, S.U);
   };
@@ -813,7 +817,7 @@
         return true;
       }
     }
-    for (const fn of touches) if (fn(x, y, reach(), 'tap')) return true;
+    for (const fn of hooks.touch) if (fn(x, y, reach(), 'tap')) return true;
     const hits = near(x, y, reach());
     if (hits.length) {
       if (hits[0].bent) return dodge(hits[0]);
@@ -1091,7 +1095,7 @@
       r = stickAt();
     w.stuckAt -= dt;
     if (w.stuckAt > 0) return;
-    for (const fn of touches) if (fn(w.x, w.y, r, 'hold', w)) return;
+    for (const fn of hooks.touch) if (fn(w.x, w.y, r, 'hold', w)) return;
     let best = null,
       bd = 0;
     for (const f of S.flies) {
@@ -1611,6 +1615,7 @@
     };
   // Where a toad really is just now: in your hand, on somebody's head, or in its own place.
   function place(q) {
+    if (q.away) return q.away;
     if (q.up) return { x: q.up.x, y: q.up.y };
     if (q.home) {
       const k = q.home.t / q.home.d;
@@ -1925,7 +1930,7 @@
       }
     }
     S.puffs = S.puffs.filter(p => p.t < p.life);
-    for (const fn of steps) fn(dt);
+    for (const fn of hooks.step) fn(dt);
     for (const s of S.smacks) s.t += dt;
     S.smacks = S.smacks.filter(s => s.t < (s.big ? 0.26 : 0.13));
     for (const s of S.says) s.t += dt;
@@ -2178,7 +2183,7 @@
       if (bank.cv) k.drawImage(bank.cv, 0, top - hz, W, tall);
       k.restore();
       for (const q of [...S.toads, S.hero].sort((a, b) => a.v - b.v)) {
-        if (q.gone || (NO_PAD[q.id] && !q.hero) || q.up || q.on || q.home || (q.hero && S.noHero)) continue;
+        if (q.gone || q.away || (NO_PAD[q.id] && !q.hero) || q.up || q.on || q.home || (q.hero && S.noHero)) continue;
         const z = M.zone(q),
           full = LOOKS[q.id].custom ? 0 : q.full,
           B = TE.toads.bodySprite(q.id, q.size * S.dpr, full),
@@ -2221,14 +2226,8 @@
     let a = 1;
     if (id === 'glass' && !q.hero) a = lerp(1, 0.38, clamp(G().state.quiet / (180 / G().derived.x('glass.speed')), 0, 1));
     if (a < 1) c.globalAlpha = a;
-    const at = place(q);
-    drawToad(
-      c,
-      id,
-      at.x,
-      at.y + q.dropY - q.hop + sink,
-      q.size,
-      {
+    const at = place(q),
+      pose = {
         dangle: q.up ? 1 : 0,
         look: q.look,
         blink: q.blink,
@@ -2244,11 +2243,9 @@
         wings: q.wings,
         full: q.full,
         t: S.t
-      },
-      S.dpr,
-      TE.light.zone(q),
-      sideOf(q)
-    );
+      };
+    for (const fn of hooks.pose) fn(q, pose);
+    drawToad(c, id, at.x, at.y + q.dropY - q.hop + sink, at.size || q.size, pose, S.dpr, TE.light.zone(at.v === undefined ? q : at), sideOf(at));
     c.globalAlpha = 1;
   }
   function mud(c, q, up, sleepy) {
@@ -2449,7 +2446,8 @@
         }
       const pad = (k, x, y, r, o) => padStamp(k, x, y, r, o.notch, o.z, o.s),
         allIce = g.derived.x('all.ice') > 1,
-        all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), S.hero].sort((a, b) => a.v - b.v);
+        deepAt = q => (q.away && q.away.v !== undefined ? q.away.v : q.v),
+        all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), S.hero].sort((a, b) => deepAt(a) - deepAt(b));
       paint('water', c);
       if (S.egg) {
         pad(c, S.hero.x, S.hero.y, S.hero.size * 1.06, { notch: -0.5 });
@@ -2459,7 +2457,7 @@
       }
       if (S.noHero) all.splice(all.indexOf(S.hero), 1);
       if (!S.only)
-        for (const q of S.toads) if ((q.on || q.up) && !NO_PAD[q.id]) pad(c, q.x, q.y - q.size * 0.03, q.size * 0.98, { notch: q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) }); // they have left, but not for good
+        for (const q of S.toads) if ((q.on || q.up || q.away) && !NO_PAD[q.id]) pad(c, q.x, q.y - q.size * 0.03, q.size * 0.98, { notch: q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) }); // they have left, but not for good
       for (const q of all) {
         if (!q.hero && q.id === 'spadefoot') {
           mud(c, q, S.mudK || 0, true);
@@ -2474,7 +2472,7 @@
           c.ellipse(q.x, q.y + q.size * 0.02, q.size * 0.8, q.size * 0.15, 0, 0, TAU);
           c.fillStyle = 'rgba(3,40,42,.35)';
           c.fill();
-        } else pad(c, q.x, q.y - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) });
+        } else if (!q.away) pad(c, q.x, q.y - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) });
         if (q.hero && st.pond === 'garden') TE.backdrop.lotus(c, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3);
         put(c, q);
         if (!q.hero && (q.id === 'wood' || allIce)) ice(c, q);
@@ -2689,7 +2687,7 @@
   }
   function bubble(c, s) {
     const q0 = s.q,
-      q = q0.on || q0.up || q0.home ? { ...q0, ...place(q0), dropY: 0, hop: q0.hop, size: q0.size } : q0,
+      q = q0.on || q0.up || q0.home || q0.away ? { ...q0, ...place(q0), dropY: 0, hop: q0.hop, size: (q0.away && q0.away.size) || q0.size } : q0,
       z = Math.max(13, S.U * 0.03),
       k = clamp(s.t / 0.1, 0, 1) * (s.t > s.dur - 0.2 ? (s.dur - s.t) / 0.2 : 1);
     c.font = `700 ${z}px "Baloo 2",sans-serif`;
@@ -2768,6 +2766,7 @@
       } catch (_) {}
       TE.audio.start();
       if (S.onTap && S.onTap(S.ptr.x, S.ptr.y)) return;
+      if (!S.egg && !S.only && heard('down', S.ptr.x, S.ptr.y, e)) return;
       S.grab = !S.egg && !near(S.ptr.x, S.ptr.y, reach()).length ? { q: toadAt(S.ptr.x, S.ptr.y), x: S.ptr.x, y: S.ptr.y } : null;
       tap(S.ptr.x, S.ptr.y);
       S.sweepIn = 0.16;
@@ -2777,6 +2776,7 @@
       [S.ptr.x, S.ptr.y] = at(e);
       S.ptr.mouse = e.pointerType === 'mouse';
       S.ptr.in = S.ptr.x >= 0 && S.ptr.y >= 0 && S.ptr.x <= S.W && S.ptr.y <= S.H;
+      if (heard('move', S.ptr.x, S.ptr.y, e)) return;
       const h = S.grab;
       if (h && h.q && S.ptr.down && !S.carry && Math.hypot(S.ptr.x - h.x, S.ptr.y - h.y) > 16) {
         lift(h.q);
@@ -2785,6 +2785,7 @@
     });
     const up = e => {
       if (e.pointerId !== S.finger) return;
+      heard('up', S.ptr.x, S.ptr.y, e);
       letGo();
       if (!S.ptr.mouse) S.ptr.in = false;
     };

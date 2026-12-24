@@ -1067,7 +1067,8 @@
     lastFrame = performance.now();
     requestAnimationFrame(frame);
   }
-  TE.main = { named, you, push, askMeta, hatch, save, options, pickMoon, lickPage, deliver, arrive, landOnWall, voice, start };
+  // once(id): true the first time it is asked, ever. voice(text, { p }): the narrator, if nothing more important is being said.
+  TE.main = { named, you, push, askMeta, hatch, save, options, pickMoon, lickPage, deliver, arrive, landOnWall, voice, once, start };
   const hot = root.claude && root.claude.hot;
   if (hot && hot.ready) {
     hot.ready(start);
