@@ -81,10 +81,12 @@
   // join('touch', (x, y, r, how) => ...) sees every tap ('tap') and every place the long tongue goes ('hold') before the flies do;
   //                                      say true if it was yours, and nobody else gets it
   // join('hand', (what, x, y, e) => ...) sees the pointer itself: 'down', 'move' (pressed or not: S.ptr.down) and 'up'; say true to keep it
-  // join('pose', (q, pose) => ...)       may change how a toad is drawn this frame (see drawToad)
+  // join('pose', (q, pose) => ...)       may change how a toad is drawn this frame (see drawToad); pose.x, pose.y move it a little
+  // join('miss', (x, y) => ...)          a tap that touched no fly and nobody; say true if it was yours
+  // join('land', (x, y, size) => ...)    something has come down in the water; say true if you have shown the drops
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
   const layers = { sky: [], water: [], middle: [], flies: [], front: [], top: [] },
-    hooks = { step: [], touch: [], hand: [], pose: [] };
+    hooks = { step: [], touch: [], hand: [], pose: [], miss: [], land: [] };
   const join = (where, fn) => (hooks[where] || layers[where]).push(fn);
   const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
   const paint = (where, c) => {
@@ -782,12 +784,14 @@
       });
     }
   }
+  // Is there water here? There is none above the bank, on the ice, or on dried mud.
+  const wetAt = (x, y) => TE.backdrop.wetAt(G().state.pond, x / S.W, (y / S.H - S.hz) / (1 - S.hz));
   function splash(x, y, size) {
-    S.rings.push({ x, y, t: 0, r: size * 0.5 }, { x, y, t: -0.12, r: size * 0.42 });
-    burst(x, y, 9, ['#e8fbf2', '#bfe9dc', '#8fd0c0'], 0.8, 1.1);
+    if (wetAt(x, y)) S.rings.push({ x, y, t: 0, r: size * 0.5 }, { x, y, t: -0.12, r: size * 0.42 });
+    if (!hooks.land.some(fn => fn(x, y, size))) burst(x, y, 9, ['#e8fbf2', '#bfe9dc', '#8fd0c0'], 0.8, 1.1);
   }
   function ripple(x, y, r) {
-    if (S.rings.length < 40) S.rings.push({ x, y, t: 0, r });
+    if (S.rings.length < 40 && wetAt(x, y)) S.rings.push({ x, y, t: 0, r });
   }
   function say(q, text, name, dur = 1.5) {
     if (!text) return;
@@ -864,6 +868,7 @@
       g.emit('cowTap');
       return true;
     }
+    if (hooks.miss.some(fn => fn(x, y))) return false;
     if (y < S.H * (S.hz + 0.1) && g.canLick()) {
       shoot(S.hero, { x, y, dead: true, air: true });
       TE.audio.sfx('miss');
@@ -1268,7 +1273,7 @@
     const e = S.egg,
       q = S.hero;
     if (Math.hypot(x - q.x, y - (q.y - S.U * 0.1)) > S.U * 0.2) {
-      ripple(x, y, S.U * 0.04);
+      if (!hooks.miss.some(fn => fn(x, y))) ripple(x, y, S.U * 0.04);
       return false;
     }
     e.n++;
@@ -1341,9 +1346,13 @@
   }
 
   // Susan. She came with the pond. She keeps the odd flies you miss.
+  // Her web has six strings (water.js). bow: how far a string is being shaken. nod, look, foot: what she thinks of it.
+  const UNPLAYED = { bow: () => 0, nod: 0, look: [0, 0], foot: () => 0 };
   function susan(c, W, H, U) {
-    const s = G().state;
+    const s = G().state,
+      T = S.strings || UNPLAYED;
     S.webAt = [];
+    S.web6 = null;
     if (!s.flags.susan || S.only) return;
     const cx = 0,
       cy = S.hz * H * 0.7,
@@ -1351,19 +1360,28 @@
       n = G().derived.webSlots;
     c.lineWidth = Math.max(1, U * 0.0022);
     c.strokeStyle = 'rgba(245,252,250,.62)';
-    const ang = i => -1.15 + i * 0.46;
+    const ang = i => -1.15 + i * 0.46,
+      aside = (i, r) => {
+        const b = T.bow(i) * Math.sin((Math.PI * r) / R);
+        return [-Math.sin(ang(i)) * b, Math.cos(ang(i)) * b];
+      };
+    S.web6 = { x: cx, y: cy, r: R, ang };
     c.beginPath();
     for (let i = 0; i < 6; i++) {
+      const [x, y] = aside(i, R / 2);
       c.moveTo(cx, cy);
-      c.lineTo(cx + Math.cos(ang(i)) * R, cy + Math.sin(ang(i)) * R);
+      c.quadraticCurveTo(cx + (Math.cos(ang(i)) * R) / 2 + x * 2, cy + (Math.sin(ang(i)) * R) / 2 + y * 2, cx + Math.cos(ang(i)) * R, cy + Math.sin(ang(i)) * R);
     }
     for (let k = 1; k < 5; k++)
       for (let i = 0; i < 5; i++) {
         const r = (R * k) / 4.6,
           a = ang(i),
-          b = ang(i + 1);
-        c.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-        c.quadraticCurveTo(cx + Math.cos((a + b) / 2) * r * 0.9, cy + Math.sin((a + b) / 2) * r * 0.9, cx + Math.cos(b) * r, cy + Math.sin(b) * r);
+          b = ang(i + 1),
+          p = aside(i, r),
+          q = aside(i + 1, r),
+          m = [cx + (p[0] + q[0]) / 2, cy + (p[1] + q[1]) / 2];
+        c.moveTo(cx + Math.cos(a) * r + p[0], cy + Math.sin(a) * r + p[1]);
+        c.quadraticCurveTo(m[0] + Math.cos((a + b) / 2) * r * 0.9, m[1] + Math.sin((a + b) / 2) * r * 0.9, cx + Math.cos(b) * r + q[0], cy + Math.sin(b) * r + q[1]);
       }
     c.stroke();
     const at = [
@@ -1401,7 +1419,7 @@
         );
     }
     const x = cx + U * 0.062 + Math.sin(S.t * 0.6) * U * 0.008,
-      y = cy - U * 0.012 + Math.sin(S.t * 1.1) * U * 0.006,
+      y = cy - U * 0.012 + Math.sin(S.t * 1.1) * U * 0.006 + T.nod,
       r = U * 0.02;
     for (const d of [-1, 1])
       for (let i = 0; i < 4; i++) {
@@ -1411,7 +1429,7 @@
           [
             [x, y],
             [x + d * Math.cos(a) * r * 1.7, y + Math.sin(a) * r * 1.5 - r * 0.7],
-            [x + d * Math.cos(a) * r * 2.5, y + Math.sin(a) * r * 2.3 + r * 0.3]
+            [x + d * Math.cos(a) * r * 2.5, y + Math.sin(a) * r * 2.3 + r * 0.3 - T.foot(d, i) * r]
           ],
           r * 0.2,
           '#2a2230'
@@ -1430,7 +1448,7 @@
       oval(c, x + d * r * 0.3, y - r * 0.55, r * 0.25, r * 0.27);
       c.fillStyle = '#fff';
       c.fill();
-      oval(c, x + d * r * 0.26 + r * 0.05, y - r * 0.53, r * 0.12, r * 0.14);
+      oval(c, x + d * r * 0.26 + r * (0.05 + 0.1 * T.look[0]), y - r * (0.53 - 0.1 * T.look[1]), r * 0.12, r * 0.14);
       c.fillStyle = '#1a141f';
       c.fill();
     }
@@ -1964,7 +1982,7 @@
       if (S.keyHeld ? keyLick() : tap(S.ptr.x, S.ptr.y, true)) S.sweepIn = 0.45;
     }
     const able = D.sweep && S.sweepIn <= 0 && !S.egg && !S.only && !S.carry && !S.noHero && !S.leaving && g.canLick(),
-      finger = S.ptr.down && !(S.grab && S.grab.q),
+      finger = S.ptr.down && !S.ptr.wet && !(S.grab && S.grab.q), // a finger in the water is only a finger
       hovering = S.hover && S.ptr.in && S.ptr.mouse && (S.whip ? S.whip.t < 0.7 || S.whip.on.length : near(S.ptr.x, S.ptr.y, reach()).length);
     if (S.whip || able) stepLong(dt, able && (finger || S.keyHeld || hovering));
     const A = TE.audio;
@@ -2114,6 +2132,13 @@
     }
     c.drawImage(TE.light.lit('pad' + key, s, z, side, (S.dpr * R) / 160), x - R * 1.35, y - R * 0.95, R * 2.7, R * 1.9);
   }
+  // Somebody has made waves (water.js), so this pad goes up and down, and whoever is on it goes too. q.rock: { tilt, y }
+  function afloat(c, q) {
+    c.save();
+    c.translate(q.x, q.y + q.rock.y);
+    c.rotate(q.rock.tilt);
+    c.translate(-q.x, -q.y);
+  }
   // Which side of somebody the light comes from.
   const sideOf = q => (S.moon.gone ? (q.hero || q.x < S.hero.x ? 1 : -1) : q.x < S.moon.x * S.W || q.hero ? 1 : -1);
   // The far bank, with its cows and souvenirs, is refreshed a few times a second and not sixty.
@@ -2251,7 +2276,7 @@
         t: S.t
       };
     for (const fn of hooks.pose) fn(q, pose);
-    drawToad(c, id, at.x, at.y + q.dropY - q.hop + sink, at.size || q.size, pose, S.dpr, TE.light.zone(at.v === undefined ? q : at), sideOf(at));
+    drawToad(c, id, at.x + (pose.x || 0), at.y + q.dropY - q.hop + sink + (pose.y || 0), at.size || q.size, pose, S.dpr, TE.light.zone(at.v === undefined ? q : at), sideOf(at));
     c.globalAlpha = 1;
   }
   function mud(c, q, up, sleepy) {
@@ -2418,7 +2443,7 @@
     if (!W) return;
     c.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
     const time = g.derived.night && !g.isNight() ? 0.76 : st.time,
-      env = (S.env = { pond: st.pond, time, horizon: S.hz, moon: S.moon, rain: S.rainK, t: S.t, dpr: S.dpr });
+      env = (S.env = { pond: st.pond, time, horizon: S.hz, moon: S.moon, rain: S.rainK, t: S.t, dpr: S.dpr, stems: S.stems });
     c.save();
     if (S.shake > 0) c.translate(Math.sin(S.t * 71) * S.shake * U * 0.008, Math.cos(S.t * 63) * S.shake * U * 0.008);
     const hidden = S.covered && S.covered(); // the ending paints over all of this, so do not paint it
@@ -2463,7 +2488,12 @@
       }
       if (S.noHero) all.splice(all.indexOf(S.hero), 1);
       if (!S.only)
-        for (const q of S.toads) if ((q.on || q.up || q.away) && !NO_PAD[q.id]) pad(c, q.x, q.y - q.size * 0.03, q.size * 0.98, { notch: q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) }); // they have left, but not for good
+        for (const q of S.toads)
+          if ((q.on || q.up || q.away) && !NO_PAD[q.id]) {
+            if (q.rock) afloat(c, q);
+            pad(c, q.x, q.y - q.size * 0.03, q.size * 0.98, { notch: q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) }); // they have left, but not for good
+            if (q.rock) c.restore();
+          }
       for (const q of all) {
         if (!q.hero && q.id === 'spadefoot') {
           mud(c, q, S.mudK || 0, true);
@@ -2473,15 +2503,18 @@
           mud(c, q, clamp(S.purpleUp, 0, 1) || (g.derived.toad.purple.total > 0 ? 1 : 0), false);
           continue;
         }
+        const rock = q.rock && !q.away;
+        if (rock) afloat(c, q);
         if (NO_PAD[q.id] && !q.hero) {
           c.beginPath();
           c.ellipse(q.x, q.y + q.size * 0.02, q.size * 0.8, q.size * 0.15, 0, 0, TAU);
           c.fillStyle = 'rgba(3,40,42,.35)';
           c.fill();
         } else if (!q.away) pad(c, q.x, q.y - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) });
-        if (q.hero && st.pond === 'garden') TE.backdrop.lotus(c, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3);
+        if (q.hero && st.pond === 'garden') TE.backdrop.lotus(c, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3, S.lotus);
         put(c, q);
         if (!q.hero && (q.id === 'wood' || allIce)) ice(c, q);
+        if (rock) c.restore();
         if (st.cheer.left > 0 && st.cheer.id === q.id && !q.hero && Math.sin(S.t * 14 + q.seed) > 0.5) hop(q, 0.5);
       }
       if (!S.only) {
@@ -2880,6 +2913,7 @@
     openWeb,
     letGo,
     where,
-    SEATS
+    SEATS,
+    NO_PAD
   });
 })(typeof window !== 'undefined' ? window : globalThis);

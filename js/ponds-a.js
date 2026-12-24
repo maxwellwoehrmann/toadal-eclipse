@@ -1694,6 +1694,7 @@
   }
 
   ART.desert = {
+    open: SHORE,
     light: {
       dawn: {
         sky: ['#9a8cc4', '#f2b1ae', '#ffe6b8'],
@@ -1815,10 +1816,10 @@
           z = u * (0.14 + r() * 0.3) * (1.1 - k * 0.55),
           lean = u * (k * 0.16 + r() * 0.05),
           sway = Math.sin(t * 0.9 + i * 0.4) * u * 0.007;
-        blade(c, x, h + 6, z, lean, sway, u * 0.0085, i % 3 ? f : f2);
+        const tip = blade(c, x, h + 6, z, lean, sway, u * 0.0085, i % 3 ? f : f2);
         if (i % 5 === 0)
           for (let j = 0; j < 5; j++)
-            dot(c, x + (lean + sway) * (1 - j * 0.09) - j * u * 0.001, h + 6 - z * (1 - j * 0.055), u * 0.0042, u * 0.0085, f2, j % 2 ? -0.4 : 0.5);
+            dot(c, x + tip * (1 - j * 0.09) - j * u * 0.001, h + 6 - z * (1 - j * 0.055), u * 0.0042, u * 0.0085, f2, j % 2 ? -0.4 : 0.5);
       }
       put(c, w - u * 0.045, h + u * 0.02, u * 0.0027, 0, c => {
         for (const [x, y, rx, ry, a] of [
