@@ -487,6 +487,7 @@
       })
       .on('stork', id => {
         V.syncToads(true);
+        TE.deliveries.thrill();
         voice(`The king has eaten one of the ${low(X.TOAD[id].many)}.`);
       })
       .on('ach', a => {

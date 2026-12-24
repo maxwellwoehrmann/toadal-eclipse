@@ -21,21 +21,12 @@
 
   // Whoever is at it just now: q.mood = { kind, t, ... }.
   const M = (TE.crowd = { on: [], wait: 9, bag: [], begin, MOODS: null });
-  const ALOOF = { surinam: 1, spadefoot: 1, purple: 1, clawed: 1, axolotl: 1 }; // no neck, no mouth, or no wish to be involved
+  const ALOOF = { surinam: 1, spadefoot: 1, purple: 1, clawed: 1, axolotl: 1, wood: 1 }; // no neck, no mouth, in a block of ice, or not interested
   const free = q =>
     !q.mood && !q.show && !q.dropY && !q.up && !q.on && !q.home && !q.away && !(q.happy > 0) && !ALOOF[q.id] && !V.toads.some(o => o.on === q);
   const idle = () => V.toads.filter(free);
   const near = (q, list) => list.reduce((a, o) => (o !== q && away(o, q) < (a ? away(a, q) : V.U * 0.42) ? o : a), null);
-  const quiet = () =>
-    !shut() &&
-    !shows.length &&
-    !(V.big > 0) &&
-    !V.belch &&
-    !V.carry &&
-    !V.lookAt &&
-    !S().buffs.dance &&
-    !TE.moments.now &&
-    !(TE.guests && TE.guests.now);
+  const quiet = () => !shut() && !shows.length && !V.taken() && !V.carry && !V.lookAt && !S().buffs.dance;
   function begin(q, kind, o) {
     q.mood = { kind, t: 0, was: 0, ...o };
     M.on.push(q);
@@ -71,9 +62,10 @@
           const d = Math.abs(a.x - b.x) / a.size;
           if (a !== b && d > 0.6 && d < 1.45 && Math.abs(a.y - b.y) < a.size * 0.4 && Math.abs(a.size - b.size) < a.size * 0.4) pairs.push([a, b]);
         }
-      if (!pairs.length) return false;
-      const [a, b] = pick(pairs),
-        d = Math.sign(b.x - a.x);
+      const [a, b] = pick(pairs.filter(p => p[0] !== M.last)) || [];
+      if (!a) return false;
+      const d = Math.sign(b.x - a.x);
+      M.last = a; // and next time it is somebody else's shoulder
       return begin(a, 'lean', { d, on: b, secs: rnd(5, 8) }) && begin(b, 'leant', { d, of: a });
     },
     // It goes across the pond like a small wind.
@@ -85,7 +77,7 @@
     miss() {
       const p = V.ptr,
         flies = V.flies.filter(f => V.plain(f) && !f.still && f.grow >= 1 && !(p.in && away(f, p) < V.U * 0.25)),
-        list = idle().filter(q => q.id !== 'goliath' && q.id !== 'wood');
+        list = idle().filter(q => q.id !== 'goliath');
       for (let i = 0; i < 9 && flies.length; i++) {
         const fly = pick(flies),
           q = near(fly, list);
@@ -175,7 +167,9 @@
     if (!ok || M.on.length || V.toads.length < 5 || (M.wait -= dt) > 0) return;
     M.wait = rnd(6, 13);
     if (!M.bag.length) {
-      M.bag = V.calm ? ['blinks', 'glance', 'blinks', 'peek'] : ['yawn', 'lean', 'blinks', 'nap', 'glance', 'peek', ...(TE.game.derived.night ? ['nap', 'yawn', 'lean'] : ['miss', 'miss', 'glance'])];
+      M.bag = ['blinks', 'glance', 'peek'];
+      const D = TE.game.derived;
+      if (!V.calm && !(D.x('all.ice') > 1)) M.bag.push('yawn', 'lean', 'nap', ...(D.night ? ['nap', 'yawn', 'lean'] : ['miss', 'miss', 'glance']));
       M.bag.sort(() => Math.random() - 0.5);
     }
     if (M.MOODS[M.bag.pop()]() === false) M.wait = 1.5;

@@ -142,11 +142,15 @@
   function stepPads(dt) {
     V.padK = S().up.pads ? BIGGER : 1;
     for (const q of afloat) {
-      const p = q.pad;
-      p.vy += (-p.y * 240 - p.vy * 12) * dt;
-      p.y += p.vy * dt;
-      p.va += (-p.a * 95 - p.va * 4.6) * dt;
-      p.a += p.va * dt;
+      const p = q.pad,
+        n = Math.ceil(dt / 0.02), // in small steps, because on a slow machine a spring in large steps throws people at the Moon
+        h = dt / n;
+      for (let i = 0; i < n; i++) {
+        p.vy += (-p.y * 240 - p.vy * 12) * h;
+        p.y += p.vy * h;
+        p.va += (-p.a * 95 - p.va * 4.6) * h;
+        p.a += p.va * h;
+      }
       if (p.grow) {
         const k = ramp((p.t += dt), 0, 0.32);
         p.k = lerp(p.grow, 1, V.calm ? soft(k) : past(k));
@@ -314,22 +318,8 @@
         c.restore();
       }
     },
-    // A block of ice with somebody in it. It does not bounce.
-    wood: {
-      end: 1.5,
-      solid: 1,
-      land(e, q) {
-        sound('clunk', q);
-        V.burst(q.x, q.y - q.size * 0.4, 9, ['#eafaff', '#bfe6f2', '#ffffff'], 0.9, 1.2);
-        push(q, 0.16, 0.9);
-      },
-      step(e, q, t) {
-        q.lean = ring(t, 0.2, 15, 3.6) * Math.min(1, t * 14);
-      },
-      done(e, q) {
-        q.lean = 0;
-      }
-    },
+    // A block of ice with somebody in it. He says it is fine. (All of that is in landed(), because there is a pond where everybody is.)
+    wood: { end: 1.5 },
     // First there is a splash, and nobody. Then there is what it had for lunch. Then there is the rest of it.
     glass: {
       end: 1.6,
@@ -367,8 +357,8 @@
       end: 1.9,
       hello: 0.7,
       0.4: speak,
-      0.55: (e, q) => e.first && drop('cane', 1, q),
-      0.95: (e, q) => e.first && drop('cane', 1, q)
+      0.55: (e, q) => e.first && drop('cane', 1, q, 0),
+      0.95: (e, q) => e.first && drop('cane', 1, q, 0)
     },
     // The first time it has been there for a while, and you had taken it for something else.
     goliath: {
@@ -500,7 +490,7 @@
       1.9(e, q) {
         sound('clack', q, { f: 300 });
         kick(q, 6);
-        if (e.first) {
+        if (e.first && q.away) {
           push(V.hero, 0.1, -0.4);
           return watch(V.hero, q.away.x, q.away.y - q.size * 0.6, 1.9);
         }
@@ -748,7 +738,9 @@
       plan = V.calm && !own.gentle ? QUIETLY : own;
     if (V.calm || plan.floats) q.dropY = 0;
     if (!NO_PAD[q.id]) padOf(q).k = 0;
-    q.show = { q, id: q.id, plan, t: 0, wait: 0, first: false, falling: !!q.dropY || !!plan.hill };
+    const falling = !!q.dropY || !!plan.hill,
+      solid = q.id === 'wood' || G().derived.x('all.ice') > 1;
+    q.show = { q, id: q.id, plan, t: 0, wait: 0, first: false, falling, solid };
     q.hidden = true;
     shows.push(q.show);
   }
@@ -769,11 +761,16 @@
       P = e.plan;
     e.falling = false;
     e.t = 0;
-    e.flat = P.solid || V.calm ? 0 : P.flat || (k ? 2.1 : 1.55);
+    e.flat = e.solid || V.calm ? 0 : P.flat || (k ? 2.1 : 1.55);
     for (const o of V.toads) if (o !== q && Math.hypot(o.x - q.x, o.y - q.y) < V.U * 0.3) watch(o, ...face(q), 0.9);
-    if (P.land) P.land(e, q);
-    else push(q, k ? 0.42 : 0.2, rnd(0.3, 0.7) * (Math.random() < 0.5 ? -1 : 1));
-    if (P.hill) return; // that one has seen to everything
+    if (e.first) watch(V.hero, ...face(q), 0.8);
+    if (e.solid) {
+      // it does not bounce
+      sound('clunk', q);
+      V.burst(q.x, q.y - q.size * 0.4, 9, ['#eafaff', '#bfe6f2', '#ffffff'], 0.9, 1.2);
+    }
+    if (P.land) return P.land(e, q); // that one sees to everything
+    push(q, k ? 0.42 : 0.2, rnd(0.3, 0.7) * (Math.random() < 0.5 ? -1 : 1));
     shock(q, k ? 0.95 : 0.55, k ? 0.5 : 0.26);
     if (!k) return;
     sound('thud', q, { k });
@@ -784,6 +781,7 @@
   function finish(e) {
     const q = e.q;
     if (e.plan.done) e.plan.done(e, q);
+    if (e.solid) q.lean = 0;
     q.show = q.away = null;
     q.hidden = false;
     q.heap = q.rise = undefined;
@@ -792,7 +790,10 @@
   function stepShow(e, dt) {
     const q = e.q,
       P = e.plan;
-    if (shut() || !V.toads.includes(q)) return finish(e);
+    if (shut() || !V.toads.includes(q) || q.gone) {
+      if (q.pad) spread(q, 0.001);
+      return finish(e); // gone: it has not come by itself, and whoever is bringing it will put it down
+    }
     if ((e.wait -= dt) > 0) {
       q.busy = 0.05; // nobody catches anything before they are here
       return e.falling && hold(q);
@@ -808,10 +809,14 @@
     e.t += dt;
     for (const [at, fn] of P.cues) if (was < at && e.t >= at) fn(e, q);
     if (P.step) P.step(e, q, e.t, dt);
+    if (e.solid && e.flat === 0 && !V.calm) q.lean = ring(e.t, 0.2, 15, 3.6) * Math.min(1, e.t * 14);
     if (e.t >= P.end) finish(e);
   }
   // How long it is until the narrator should say who that was.
-  const until = e => e.wait + (e.plan.hello === undefined ? 0.35 : e.plan.hello) + (!e.falling ? 0 : e.first && e.plan.hill ? e.plan.hill + 0.62 : HEAVY[e.id] ? 0.33 : 0.49);
+  function until(e) {
+    const { hello = 0.35, hill } = e.plan;
+    return e.wait + hello + (!e.falling ? 0 : e.first && hill ? hill + 0.62 : HEAVY[e.id] ? 0.33 : 0.49);
+  }
 
   /* ---------- the ones there is no room for ---------- */
   // The pads are full, so they land on somebody, apologise, and get into the water.
@@ -820,12 +825,13 @@
     SIT = 0.1,
     LEAP = 0.34;
   const seated = id => V.toads.filter(q => q.id === id && !q.dropY && !q.up && !q.home && !q.away && !q.show);
-  function drop(id, n = 1, onto) {
+  // onto: on the head of this one, and now. Whoever says so has seen to the way down. (at: or how much of that is behind them)
+  function drop(id, n = 1, onto, at = onto ? FALL - 0.001 : 0) {
     const list = onto ? [onto] : seated(id).filter(q => !q.on),
       room = Math.min(V.calm ? 1 : 6, 9 - drops.length) - drops.filter(p => p.id === id).length;
     for (let i = 0; i < Math.min(n, room) && list.length; i++) {
       const q = pick(list);
-      drops.push({ id, q, t: -i * rnd(0.06, 0.1), d: Math.random() < 0.5 ? -1 : 1, size: q.size * 0.84 });
+      drops.push({ id, q, t: at - i * rnd(0.06, 0.1), d: Math.random() < 0.5 ? -1 : 1, size: q.size * 0.84 });
     }
   }
   function stepDrops(dt) {
@@ -845,10 +851,32 @@
     }
     sweep(drops, p => p.done || shut());
   }
+  // On the way down they all look the same, and legs are a great many strokes of the pen, so that part is painted once and stamped.
+  const stamps = new Map();
+  function falling(c, id, x, y, size, d, z, side) {
+    const px = Math.ceil(size / 3) * 3,
+      key = [id, px, d, z, side, V.dpr].join(),
+      hour = TE.light.stamp();
+    let s = stamps.get(key);
+    if (!s || s.hour !== hour) {
+      const k = (px / 100) * V.dpr,
+        cv = s ? s.cv : document.createElement('canvas');
+      if (!s && stamps.size > 40) stamps.clear();
+      if (!s) stamps.set(key, (s = { cv }));
+      s.hour = hour;
+      cv.width = 200 * k;
+      cv.height = 220 * k;
+      const g = cv.getContext('2d');
+      drawToad(g, id, 100 * k, 160 * k, px * V.dpr, { look: { x: d * 0.6, y: 0.3 }, squash: -1, open: 0.7, dangle: 1 }, 1, z, side);
+    }
+    c.drawImage(s.cv, x - size, y - size * 1.6, size * 2, size * 2.2);
+  }
   function drawDrops(c) {
     for (const p of drops) {
       if (p.t < 0) continue;
       const q = p.q,
+        z = TE.light.zone(q),
+        side = V.sideOf(q),
         top = q.y - q.size * (0.8 - Math.max(0, q.sq) * 0.16),
         look = { x: p.d * 0.6, y: 0.3 };
       let x = q.x,
@@ -856,16 +884,17 @@
         size = p.size,
         P = { look, squash: 1.3 * Math.sin(((p.t - FALL) / SIT) * Math.PI) };
       if (p.t < FALL) {
-        y = lerp(-q.size * 0.4, top, Math.pow(p.t / FALL, 2));
-        P = { look, squash: -1, open: 0.7, dangle: 1, t: V.t };
-      } else if (p.t > FALL + SIT) {
+        falling(c, p.id, x, lerp(-q.size * 0.4, top, Math.pow(p.t / FALL, 2)), size, p.d, z, side);
+        continue;
+      }
+      if (p.t > FALL + SIT) {
         const k = (p.t - FALL - SIT) / LEAP;
         x += p.d * q.size * 1.05 * k;
         y = lerp(top, q.y + q.size * 0.12, k * k) - Math.sin(k * Math.PI) * q.size * 0.45;
         size *= 1 - 0.25 * k;
         P = { look, squash: -0.5 };
       }
-      drawToad(c, p.id, x, y, size, P, V.dpr, TE.light.zone(q), V.sideOf(q));
+      drawToad(c, p.id, x, y, size, P, V.dpr, z, side);
     }
   }
   // Those who do not fall out of the sky have their own way of saying that there is one more of them.
@@ -1166,20 +1195,20 @@
       for (let i = 0, b; i < 5 && !first; i++) {
         b = taken.find(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h) * 0.5);
         if (!b) break;
-        y = b.y + (b.y > H * 0.3 ? -1 : 1) * (b.h + h) * 0.52;
+        y = b.y + (b.y > H * 0.3 ? -1 : 1) * (b.h + h) * 0.58;
       }
       taken.push({ x, y, w, h });
       return [x, y];
     }
     signs.sort((a, b) => (a.small || 0) - (b.small || 0));
     for (const s of signs) {
-      if (s.t < 0) continue;
       // it lands, it is said a second time, and it goes
       const t = s.t,
         z = U * (s.small ? 0.056 : 0.088),
         again = s.small ? 0 : 0.3 * Math.max(0, 1 - Math.abs(t - 0.44) / 0.09),
         k = V.calm ? 1 : t < 0.11 ? lerp(1.7, 1, eOut(t / 0.11)) : 1 + again,
         [x, y] = room(s.at[0], s.at[1] - z * 0.5, z * 0.75 * s.word.length, z, !s.small);
+      if (t < 0) continue; // but the others are out of the way by the time it comes
       c.globalAlpha = Math.min(1, t / (V.calm ? 0.2 : 0.05)) * (1 - ramp(t, 1.25, 1.5));
       V.text(c, x, y + z * 0.3 * (k - 1), s.word, z * k, '#ffe27a');
       if (!s.rung && !s.small && !V.calm) V.smack(x, y - z * 0.34, z * 0.62, true);
@@ -1190,7 +1219,8 @@
         k = V.calm ? 1 : 1 + 0.32 * Math.max(0, 1 - w.t / 0.13),
         text = '+' + TE.fmt(w.n),
         [x, y] = room(w.at[0], w.at[1] - U * 0.012, z * 0.56 * text.length, z);
-      w.y = w.y === undefined ? y : lerp(w.y, y, 0.3); // it moves over, but it does not jump
+      w.y = w.y === undefined ? y : lerp(y, w.y, Math.exp((w.seen - V.t) * 22)); // it moves over, but it does not jump
+      w.seen = V.t;
       c.globalAlpha = 1 - ramp(w.t, LINGER - 0.25, LINGER);
       V.text(c, x, w.y, text, z * k, '#d6f7c0');
     }
@@ -1242,7 +1272,7 @@
       if (q.id === 'spadefoot' && !q.hero && !(V.mudK > 0.3) && q.rise === undefined) P.blink = 1; // it is asleep
       return;
     }
-    if (e.falling && q.dropY && !e.plan.solid) {
+    if (e.falling && q.dropY && !e.solid) {
       // long and thin, with a view of where it is going
       const v = clamp(q.vy / (V.H * 1.7), -0.6, 1);
       P.squash = -1.15 * Math.abs(v);
@@ -1268,5 +1298,6 @@
   });
   V.join('top', write);
   V.volley = double;
+  V.stage.arrivals = () => shows.some(e => e.first); // the first of a kind has everybody's attention
   TE.arrivals = { bought, drop, double, doublings, shows, shut, push, spread, shock, watch, face, stare, BIGGER, NO_PAD };
 })(typeof window !== 'undefined' ? window : globalThis);

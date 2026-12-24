@@ -293,8 +293,11 @@
         TE.audio.sfx('plop', { size: LOOKS[q.id].scale, pan: q.u * 1.4 - 0.7 });
       }
     }
-    q.sqv += (-q.sq * 260 - q.sqv * 15) * dt;
-    q.sq = clamp(q.sq + q.sqv * dt, -1.2, 1.2);
+    // a spring, in small steps: in large ones, on a slow machine, it never settles down
+    for (let n = Math.ceil(dt / 0.02), i = 0; i < n; i++) {
+      q.sqv += ((-q.sq * 260 - q.sqv * 15) * dt) / n;
+      q.sq = clamp(q.sq + (q.sqv * dt) / n, -1.2, 1.2);
+    }
     if (q.hop || q.hopv) {
       q.hopv -= S.U * 3.4 * dt;
       q.hop += q.hopv * dt;
