@@ -789,8 +789,8 @@
     P = { t: -0.9, name, d, list: [], smoke: [], key: '', road: [], eye: { x: 0, y: 0, t: 0 }, taken: 0, won: 0, once: false };
     const at = spots(0);
     for (let i = 0; i < at.length; i++) {
-      // daze: they are worth two each. past, spoken: nobody else's
-      const f = V.newFly('fly', { past: i + 1, spoken: 1, daze: 1, held: true, look: d > 0 ? 'ace' : 'ace2', x: -99, y: -99, grow: 1, wait: 1e9 });
+      // daze: worth two each, though nobody has knocked them over, which would be more than 0. past, spoken: nobody else's
+      const f = V.newFly('fly', { past: i + 1, spoken: 1, daze: -1, held: true, look: d > 0 ? 'ace' : 'ace2', x: -99, y: -99, grow: 1, wait: 1e9 });
       P.list.push(f);
     }
     V.few = 0.5;
