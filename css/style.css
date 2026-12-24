@@ -206,7 +206,7 @@ button {
   text-align: center;
   font-style: normal;
 }
-#flies s {
+#flies u {
   display: inline-block;
   text-decoration: none;
 }
@@ -451,8 +451,8 @@ small {
   color: var(--ink);
 }
 
-#ideaBox h2 {
-  min-height: 40px; /* with a button in it or without */
+#p-pond h2 {
+  min-height: 42px; /* with a button in it or without */
 }
 h2 .more {
   white-space: nowrap;
@@ -695,6 +695,7 @@ h2 .all:active {
 .idea .pay small {
   font-size: 12.5px;
   min-height: 0;
+  align-self: center;
 }
 .idea .pay small:empty {
   display: none;
@@ -720,6 +721,11 @@ h2 .all:active {
   font-weight: 800;
   font-size: 17px;
   line-height: 1.1;
+}
+/* level with the name, so that a row can grow a line without moving what is under your finger */
+.row .pay {
+  align-self: start;
+  padding-top: 3px;
 }
 .row .n {
   font: 400 20px/1 var(--fat);

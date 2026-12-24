@@ -60,7 +60,7 @@
       was.over = true;
       L.x = z.left + was.x;
       L.y = z.top + was.y;
-      if (was.load.length) TE.game.emit('swallow');
+      for (const f of was.load) L.on.push({ fly: f.id, size: f.size, seed: f.t, x: L.x, y: L.y, t: 1 }); // what was on it comes along
     }
     L.cx = (L.x + z.left + m.x) / 2;
     L.cy = (L.y + z.top + m.y) / 2;
@@ -174,6 +174,7 @@
     const q = V.hero,
       n = l.on.length;
     gone(l);
+    if (l.on.some(b => b.fly)) TE.game.emit('swallow');
     q.busy = 0;
     q.side = 0;
     q.gulp = 1;
@@ -223,6 +224,7 @@
         near = Math.min(1, Math.hypot(bx - mx, by - my) / 90),
         flat = b.t < 0.08 ? Math.sin((b.t / 0.08) * Math.PI) * 0.35 : 0,
         s = b.size * (0.45 + 0.55 * near) * (j ? 0.82 : 1);
+      if (b.fly) TE.flies.drawFly(c, b.fly, bx, by, s, V.t + b.seed, 0);
       if (!b.art) continue;
       c.save();
       c.translate(bx, by);
