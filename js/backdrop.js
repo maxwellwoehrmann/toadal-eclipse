@@ -357,6 +357,13 @@
       for (let i = 0; i < 230; i++) a.push([r(), r() * 0.92, 0.5 + r() * 1.2, r() * TAU]);
       return a;
     })();
+    // stars are round, and there may be a good many, so they are all the same small picture
+    const round = document.createElement('canvas');
+    round.width = round.height = 12;
+    const dot = round.getContext('2d');
+    dot.arc(6, 6, 5.5, 0, TAU);
+    dot.fillStyle = '#fffbe6';
+    dot.fill();
     let L = lightAt('garden', 0.45);
 
     function paintStill(w, h, dpr, s) {
@@ -461,13 +468,12 @@
       const gone = s.moon.gone ? 1.5 : 1,
         dark = Math.min(1, (L.night + (s.moon.gone ? L.dusk * 0.4 : 0)) * gone);
       if (dark > 0.02) {
-        c.fillStyle = '#fffbe6';
         for (let i = 0; i < (s.moon.gone ? stars.length : 90); i++) {
           const q = stars[i],
             y = q[1] * hz * (i < 90 ? 0.8 : 0.6),
             z = q[2] * (s.moon.gone ? (i % 23 ? 1.3 : 2) : 1);
           c.globalAlpha = dark * (0.55 + 0.45 * Math.sin(s.t * 1.7 + q[3])) * (1 - q[1] * 0.7);
-          c.fillRect(q[0] * w, y, z, z);
+          c.drawImage(round, q[0] * w, y, z * 1.2, z * 1.2);
         }
         c.globalAlpha = 1;
       }
