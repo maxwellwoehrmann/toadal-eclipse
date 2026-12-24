@@ -144,7 +144,7 @@
         [s, 1 - s].forEach((i, n) => {
           const up = 0.6 + n * 0.32,
             w = want[i];
-          if (t < up) Object.assign(w, { lid: 1, sink: 15 * soft(t / 0.12) });
+          if (t < up) Object.assign(w, { lid: 1, sink: 12.5 * soft(t / 0.12) });
           else {
             w.sink = -5 * ringing(t - up, 19, 7);
             w.wide = t < up + 0.4 ? 1 : 0;
@@ -399,7 +399,7 @@
       k = unit(q),
       nx = p.x,
       ny = p.y - q.hop + (L.mouth ? L.mouth.y - 8 : -50) * k;
-    for (let i = 0; i < 8; i++) M.drip(nx + rnd(-4, 4) * k, ny + rnd(-3, 3) * k, p.y + rnd(0.02, 0.16) * U, { vx: (i / 7 - 0.5) * U * 0.5, vy: -U * rnd(0.02, 0.18), s: U * rnd(0.003, 0.0052) });
+    for (let i = 0; i < 8; i++) M.drip(nx + rnd(-4, 4) * k, ny + rnd(-3, 3) * k, p.y + rnd(0.02, 0.16) * U, { vx: (i / 7 - 0.5) * U * 0.95, vy: -U * rnd(0.04, 0.26), s: U * rnd(0.0036, 0.006) });
     if (!V.calm) V.shake = Math.max(V.shake, 0.25);
     if (M.hats) M.hats.hop(0.8);
     for (const f of V.flies) {
