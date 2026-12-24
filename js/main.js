@@ -277,7 +277,7 @@
       return;
     }
     for (const b of BEATS)
-      if (!S.flags['b_' + b.id] && b.when(S, D, g) && !TE.arrivals.coming(b.id)) {
+      if (!S.flags['b_' + b.id] && b.when(S, D, g) && !TE.deliveries.coming(b.id)) {
         S.flags['b_' + b.id] = 1;
         if (b.until && b.until(S, D)) continue;
         voice(b.say, { p: b.p || 2, keep: 1 });
@@ -484,7 +484,7 @@
       })
       .on('upgrade', (u, auto) => {
         if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1;
-        TE.arrivals.built(u);
+        TE.deliveries.bought(u);
         if (auto) return;
         A.sfx('upgrade');
         V.hero.sqv = 4;
