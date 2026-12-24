@@ -547,6 +547,24 @@ for (const v of [0, 0.4, 7, 999, 1e5, 999999, 1e6, 9.99e8, 1e33, 1e60, Infinity]
     ok(got.length === 1 && !got[0].lift && got[0].n > 0, 'when there is nothing left to stretch for, an extension is paid in flies');
   }
   {
+    // People who only look in now and then come back to a thread as often as not.
+    let tied = 0,
+      full = 0;
+    for (let i = 0; i < 200; i++) {
+      const [g, S] = calm();
+      S.life.metas = 3;
+      S.life.made = S.run.made = 1e9;
+      S.toads.peeper = 12;
+      S.up.reflex2 = 1;
+      g.recalc();
+      g.away(8 * 3600);
+      const w = S.web.map(q => q.type);
+      if (w.length === g.derived.webSlots) full++;
+      if (w.some((a, i) => w.some((b, j) => i < j && g.pairOf(a, b)))) tied++;
+    }
+    ok(full === 200 && tied > 110 && tied < 190, `after a night away there are often two in the web that belong together: ${tied} of 200`);
+  }
+  {
     // Susan will also go and get one.
     const [g, S] = calm();
     let kept = 0;

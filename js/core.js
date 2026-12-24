@@ -618,6 +618,12 @@
       emit('wrapped', { type: s.type, first, uid: s.uid, parcel });
       return true;
     }
+    // While you are out she has time to think about who goes with whom, so there are often two in there that belong together.
+    function friend() {
+      const list = X.SPECIALS.filter(q => met(q.need) && S.web.some(w => pairOf(w.type, q.id)));
+      let r = Math.random() * list.reduce((a, q) => a + q.weight, 0);
+      return Math.random() < 0.6 ? (list.find(q => (r -= q.weight) <= 0) || {}).id : undefined;
+    }
     // You can also ask her to get you one that is still about, if she has the room.
     function fetch(uid) {
       const i = S.specials.findIndex(s => s.uid === uid);
@@ -1016,7 +1022,7 @@
       for (let i = 0; i < n; i++) tick(dt, rate);
       unseen = false;
       for (let i = 0; i < Math.floor(t / 900) && S.life.caught >= 30; i++) {
-        const s = spawnSpecial();
+        const s = spawnSpecial(friend());
         S.specials = [];
         if (!s || !wrap(s)) break;
       }
