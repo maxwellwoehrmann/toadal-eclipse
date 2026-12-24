@@ -723,7 +723,7 @@
 
   const STRIDE = 0.5,
     embers = [],
-    ember = (x, y, vx, up, life) => embers.push({ x, y, vx, vy: -up, t: 0, life, c: embers.length & 1 }),
+    ember = (x, y, vx, up, life, z = 1) => embers.push({ x, y, vx, vy: -up, t: 0, life, z, c: embers.length & 1 }),
     prints = [];
   const SHOW = {
     // It has left its light on. You can see it through your skin, and it has got into your tongue.
@@ -735,7 +735,8 @@
           const m = V.mouthOf(V.hero);
           A.sfx('whoomp');
           V.hero.sqv = 8;
-          for (let i = 0; i < (V.calm ? 4 : 12); i++) ember(m.x + rnd(-0.02, 0.02) * V.U, m.y, rnd(-0.12, 0.12), rnd(0.1, 0.42), rnd(0.4, 0.8));
+          V.hero.busy = Math.max(V.hero.busy, 0.32);
+          for (let i = 0; i < (V.calm ? 4 : 13); i++) ember(m.x + rnd(-0.025, 0.025) * V.U, m.y, rnd(-0.12, 0.12), rnd(0.1, 0.44), rnd(0.4, 0.85), 2.1);
         });
       },
       step(dt, p) {
@@ -1191,7 +1192,7 @@
       c.beginPath();
       for (const e of embers)
         if (e.c === k) {
-          const r = U * 0.0062 * (1 - e.t / e.life);
+          const r = U * 0.0062 * e.z * (1 - e.t / e.life);
           c.moveTo(e.x + r, e.y);
           c.arc(e.x, e.y, r, 0, TAU);
           some = true;
