@@ -2164,15 +2164,17 @@
   // The far bank, with its cows and souvenirs, is refreshed a few times a second and not sixty.
   const bank = { cv: null, at: -9, key: '', top: 0, tall: 1 };
   function farBank(c, W, H, U) {
-    const top = (bank.top = Math.max(0, S.hz * H - U * 0.42)),
-      tall = (bank.tall = Math.min(H - top, U * 0.42 + (H - S.hz * H) * 0.5)),
+    // in whole pixels, because it is large and then it can be copied instead of stretched
+    const whole = v => Math.round(v * S.dpr) / S.dpr,
+      top = (bank.top = whole(Math.max(0, S.hz * H - U * 0.42))),
+      tall = (bank.tall = whole(Math.min(H - top, U * 0.42 + (H - S.hz * H) * 0.5))),
       key = [W, H, S.dpr, G().state.pond].join();
     if (!bank.cv) bank.cv = document.createElement('canvas');
     if (key !== bank.key || S.t - bank.at > (S.calm || S.slow ? 0.25 : 0.11) || S.t < bank.at) {
       bank.key = key;
       bank.at = S.t;
       const w = Math.ceil(W * S.dpr),
-        h = Math.ceil(tall * S.dpr);
+        h = Math.round(tall * S.dpr);
       if (bank.cv.width !== w || bank.cv.height !== h) {
         bank.cv.width = w;
         bank.cv.height = h;
@@ -2204,7 +2206,7 @@
       k.fillStyle = g;
       k.fillRect(0, y - z * 0.15, w, z * 0.2);
     }
-    c.drawImage(bank.cv, 0, top, W, tall);
+    c.drawImage(bank.cv, 0, top, bank.cv.width / S.dpr, tall);
   }
   function put(c, q, sink = 0) {
     if (q.gone) return;

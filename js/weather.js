@@ -293,8 +293,9 @@
   function over(c, W, H, U) {
     if (S.r < 0.02 || S.age > 98) return;
     const L = V.bg.light(),
-      P = W * 1.3,
-      h = Math.min(H * 0.2, U * 0.24),
+      whole = v => Math.round(v * V.dpr) / V.dpr, // exact pixels cost a tenth as much, and it is a cloud
+      P = whole(W * 1.3),
+      h = whole(Math.min(H * 0.2, U * 0.24)),
       cv = keep('roof', [W, H, V.dpr, L.sky[0]].join(), () => {
         const cv = make(P * V.dpr, h * V.dpr * 2),
           q = cv.getContext('2d'),
@@ -327,8 +328,8 @@
         return cv;
       });
     for (const i of [0, 1]) {
-      const x = ((V.t * (i ? 9 : 5)) % P) - P,
-        y = -h * (1 - soft(S.r)) * (1.05 + i * 0.4) - (i ? h * 0.16 : 0);
+      const x = whole(((V.t * (i ? 9 : 5)) % P) - P),
+        y = whole(-h * (1 - soft(S.r)) * (1.05 + i * 0.4) - (i ? h * 0.16 : 0));
       // two pixels short, or the bottom of one cloud has the top of the other in it
       for (const d of [0, P]) if (x + d < W && x + d + P > 0) c.drawImage(cv, 0, (i * cv.height) / 2, cv.width, cv.height / 2 - 2, x + d, y, P, h - 2 / V.dpr);
     }
