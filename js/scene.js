@@ -61,7 +61,6 @@
     bits: [],
     pops: [],
     rings: [],
-    waves: [],
     says: [],
     smacks: [],
     puffs: [],
@@ -101,9 +100,13 @@
   // join('hand', (what, x, y, e) => ...) sees the pointer itself: 'down', 'move' (pressed or not: S.ptr.down) and 'up'; say true to keep it
   // join('pose', (q, pose) => ...)       may change how a toad is drawn this frame (see drawToad)
   // join('swallow', (load, lucky) => ...) your own mouth has just shut on all of this; lucky: one of them went down with a bump
+  // join('under', (c, q, at) => ...)     between a toad and whatever it is sitting on
+  // join('number', o => ...)             may change the number over your own catch: o is what pop() gets, and o.lick what it was for
+  // Smaller things: q.dx is how far a toad has slid on its pad, q.dip how far it has sunk with it. S.stare: until when everybody looks at you.
+  // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
   const layers = { sky: [], water: [], middle: [], flies: [], front: [], top: [] },
-    hooks = { step: [], touch: [], hand: [], pose: [], swallow: [] };
+    hooks = { step: [], touch: [], hand: [], pose: [], swallow: [], under: [], number: [] };
   const join = (where, fn) => (hooks[where] || layers[where]).push(fn);
   const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
   const paint = (where, c) => {
@@ -171,6 +174,8 @@
     seed: Math.random() * 9,
     vy: 0,
     dropY: 0,
+    dx: 0,
+    dip: 0,
     full: 0,
     lean: 0,
     leanTo: 0,
@@ -288,7 +293,7 @@
     let best = null,
       bd = 1e9;
     if (S.lookAt) best = S.lookAt;
-    else if (S.belch && S.belch.t > WIND && !q.hero) best = { x: S.hero.x, y: S.hero.y - S.hero.size * 0.6 };
+    else if (S.stare > S.t && !q.hero) best = { x: S.hero.x, y: S.hero.y - S.hero.size * 0.6 };
     else if (q.aimAt && q.aimAt.t > S.t) best = q.aimAt;
     else {
       for (const f of S.flies) {
@@ -329,7 +334,7 @@
     const m = mouthPoint(q.id),
       k = q.size / 100,
       p = place(q);
-    return { x: p.x - (q.lean || 0) * m.y * k, y: p.y + q.dropY - q.hop + m.y * k };
+    return { x: p.x + (q.dx || 0) - (q.lean || 0) * m.y * k, y: p.y + (q.dip || 0) + q.dropY - q.hop + m.y * k };
   };
 
   /* ---------- flies ---------- */
@@ -404,6 +409,7 @@
   };
   const roost = p => (p.dy < -0.5 ? place(p.q) : p.q); // on its head, wherever that is, or on its pad, which has not moved
   function stepFly(f, dt) {
+    if (S.hushed > S.t) return;
     f.t += dt;
     f.grow = Math.min(1, f.grow + dt * 3.2);
     if (f.hurt) f.hurt = Math.max(0, f.hurt - dt);
@@ -488,72 +494,6 @@
       }
     }
     f.rot = clamp((f.vx / (sp || 1)) * 0.32, -0.5, 0.5);
-  }
-
-  /* ---------- a good streak ---------- */
-  // You fill up as you go. When it stops, it has to come out somewhere.
-  const WIND = 0.32; // how long you breathe in for
-  function burp(n, pay, great) {
-    if (S.only || S.noHero || S.leaving || (S.belch && !great)) return;
-    S.belch = { t: 0, k: great ? 1 : (n / (n + 60)) * 0.7, n, pay, great };
-    S.hero.puffTo = 1;
-    S.hero.puffT = WIND;
-  }
-  function stepBurp(dt) {
-    const q = S.hero,
-      b = S.belch,
-      lv = b && b.t < WIND ? q.full : Math.floor((G().state.streak.full || 0) * 5.99);
-    if (lv > q.full) {
-      q.full = lv;
-      q.sqv += 4;
-    } else if (lv < q.full && (S.thin = (S.thin || 0) - dt) < 0) {
-      q.full--;
-      S.thin = 0.05;
-    }
-    if (!b) return;
-    const was = b.t;
-    b.t += dt;
-    if (b.t < WIND) {
-      q.sq += (-0.6 - q.sq) * Math.min(1, dt * 12);
-      q.sqv = 0;
-    } else if (was < WIND) {
-      const m = mouthOf(q),
-        k = b.k;
-      b.len = 0.2 + k * 0.8;
-      q.busy = b.len;
-      q.sqv = 9;
-      TE.audio.sfx('burp', { k });
-      if (b.great) for (let i = 0; i < 2; i++) S.waves.push({ x: m.x, y: m.y, t: -i * 0.1, s: 1.6 });
-      else for (let i = 0; i < 1 + Math.round(k * 3); i++) S.waves.push({ x: m.x, y: m.y, t: -i * 0.11, s: 0.3 + k * 0.55 });
-      burst(m.x, m.y, 3 + Math.round(k * 14), ['#eefaff', '#cfe6ea', '#5d6c7b'], 0.7 + k * 0.7, 1.25);
-      for (let i = 0; i < 2 + Math.round(k * 5); i++)
-        S.puffs.push({ x: m.x + rnd(-0.02, 0.02) * S.U, y: m.y, vx: rnd(-0.07, 0.07) * S.U, vy: -rnd(0.09, 0.2) * S.U, r: S.U * rnd(0.012, 0.02) * (1 + k), t: -i * 0.05, life: rnd(0.8, 1.3) });
-      if (b.pay) pop(m.x, m.y - q.size * 0.75, '+' + TE.fmt(b.pay), { size: S.U * (0.044 + 0.03 * k), col: '#d6f7c0', life: 1.4 });
-      for (const o of S.toads) o.sqv += 5 * k;
-      G().emit('burp', b);
-    } else if (b.t < WIND + b.len) {
-      q.sq += Math.sin(b.t * 90) * 0.05;
-      if (b.great) {
-        // whatever the wave reaches falls over
-        const m = mouthOf(q),
-          far = (b.t - WIND) * S.U * 1.75;
-        for (const f of S.flies)
-          if (plain(f) && !f.daze && Math.hypot(f.x - m.x, f.y - m.y) < far) {
-            f.daze = 0.001;
-            f.still = true;
-            f.perch = null;
-            f.stay = 5 + Math.random() * 0.5;
-            f.vx = f.vy = 0;
-          }
-      }
-    }
-    else if (was < WIND + b.len + 0.35 && b.t >= WIND + b.len + 0.35 && b.n >= 30) {
-      // The others give it a mark. Nobody has ever been given a ten for anything under five hundred.
-      const list = S.toads.filter(o => !o.dropY && !NO_PAD[o.id]),
-        mark = b.n >= 500 ? 9 : clamp(Math.round(1 + b.k * 8 + rnd(-1, 0.6)), 0, 8);
-      if (list.length) say(pick(list), ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][mark], '', 1.3);
-    }
-    if (b.t > WIND + (b.len || 0) + 1) S.belch = null;
   }
 
   /* ---------- tongues ---------- */
@@ -676,28 +616,32 @@
     if (g.onHome) g.onHome(g);
     if (q.hero) for (const fn of hooks.swallow) fn(g.load, g.lucky);
   }
-  function tonguePath(c, w, path, ex, ey) {
+  // What a tongue is made of. Pink, unless something it caught has got into it (powers.js). k: how thick.
+  const PINK = { edge: '#a82a4c', mid: '#ff6d8a', core: 'rgba(255,214,222,.75)', wet: 'rgba(255,230,235,.9)', k: 1 },
+    inkOf = q => (S.ink && S.ink(q)) || PINK;
+  function tonguePath(c, w, path, ex, ey, ink = inkOf(S.hero)) {
+    w *= ink.k;
     c.lineCap = c.lineJoin = 'round';
     path();
     c.lineWidth = w * 1.75;
-    c.strokeStyle = '#a82a4c';
+    c.strokeStyle = ink.edge;
     c.stroke();
     path();
     c.lineWidth = w * 1.12;
-    c.strokeStyle = '#ff6d8a';
+    c.strokeStyle = ink.mid;
     c.stroke();
     path();
     c.lineWidth = w * 0.3;
-    c.strokeStyle = 'rgba(255,214,222,.75)';
+    c.strokeStyle = ink.core;
     c.stroke();
     oval(c, ex, ey, w * 1.35, w * 1.35);
-    c.fillStyle = '#a82a4c';
+    c.fillStyle = ink.edge;
     c.fill();
     oval(c, ex, ey, w * 1.02, w * 1.02);
-    c.fillStyle = '#ff6d8a';
+    c.fillStyle = ink.mid;
     c.fill();
     oval(c, ex + w * 0.3, ey - w * 0.35, w * 0.34, w * 0.28);
-    c.fillStyle = 'rgba(255,230,235,.9)';
+    c.fillStyle = ink.wet;
     c.fill();
   }
   function drawTongue(c, g) {
@@ -710,7 +654,8 @@
       cy = (m.y + g.y) / 2 + dx * b,
       chain = g.hit && g.chain,
       at = p => [lerp(m.x, p.x, g.k), lerp(m.y, p.y, g.k)],
-      end = chain && chain.length ? at(chain[chain.length - 1]) : [g.x, g.y];
+      end = chain && chain.length ? at(chain[chain.length - 1]) : [g.x, g.y],
+      ink = inkOf(g.q);
     tonguePath(
       c,
       g.w,
@@ -721,7 +666,8 @@
         if (chain) for (const p of chain) c.lineTo(...at(p));
       },
       end[0],
-      end[1]
+      end[1],
+      ink
     );
     for (const b of g.riders) {
       const u = 1 - clamp(b.t / 0.17, 0, 1),
@@ -758,10 +704,10 @@
       // the end of the tongue is wrapped round it
       const r = Math.min(g.w * 1.5, z * 0.34);
       oval(c, x - Math.cos(a) * z * 0.24, y - Math.sin(a) * z * 0.24, r * 1.16, r * 1.16);
-      c.fillStyle = '#a82a4c';
+      c.fillStyle = ink.edge;
       c.fill();
       oval(c, x - Math.cos(a) * z * 0.24, y - Math.sin(a) * z * 0.24, r * 0.84, r * 0.84);
-      c.fillStyle = '#ff6d8a';
+      c.fillStyle = ink.mid;
       c.fill();
     }
   }
@@ -992,13 +938,17 @@
     if (sum) tell(first, sum, { crit, still, streak, held });
     TE.audio.sfx('lick', { streak: g.state.streak.n, pan: (first.x / S.W) * 1.2 - 0.6 });
   }
+  const mine = o => {
+    for (const fn of hooks.number) fn(o);
+    return o;
+  };
   // One number for each lick, however many flies were on it.
   function tell(f, n, o) {
     const size = S.U * (o.still ? 0.052 : 0.04 + Math.min(0.014, o.streak * 0.0005)),
       col = o.crit ? '#ffe27a' : o.still ? '#d6f7c0' : '#fff6d6',
       x = f.x,
       y = Math.max(f.y - f.size * 0.4, S.hudH + size);
-    pop(x, y, '+' + TE.fmt(n), { size: o.crit ? Math.max(size * 1.25, S.U * 0.068) : size, col, life: o.crit ? 1.1 : 0.85 });
+    pop(x, y, '+' + TE.fmt(n), mine({ size: o.crit ? Math.max(size * 1.25, S.U * 0.068) : size, col, life: o.crit ? 1.1 : 0.85, lick: o }));
   }
 
   // The hero's tongue goes for one fly, then bounces on to as many more as it has learned to.
@@ -1218,7 +1168,7 @@
     for (const h of q.hats) tall += TE.toads.HAT_TALL[h] || 24;
     const top = Math.max(q.y - q.size * (1.05 + tall / 100), S.hudH + S.U * 0.1),
       size = S.U * Math.min(0.074, 0.042 + 0.0024 * r.count) * (r.crit ? 1.15 : 1);
-    pop(q.x, top, '+' + TE.fmt(r.n), { size, col: r.crit ? '#ffe27a' : '#fff6d6', life: 1 });
+    pop(q.x, top, '+' + TE.fmt(r.n), mine({ size, col: r.crit ? '#ffe27a' : '#fff6d6', life: 1, lick: r }));
     if (r.count > 4 && (r.best || S.t - (S.boastAt || -9) > 8)) {
       S.boastAt = S.t;
       pop(q.x, top - size * 1.05, `${WORD[r.count] || r.count} at once`, { size: S.U * 0.05, col: '#ffe27a', life: 1.4 });
@@ -1610,7 +1560,10 @@
       const p = place(q.on);
       let tall = 0;
       if (q.on.hero) for (const h of q.on.hats) tall += TE.toads.HAT_TALL[h] || 24;
-      return { x: p.x, y: p.y + q.on.dropY - q.on.hop - q.on.size * (0.8 + tall / 100 - Math.max(0, q.on.sq) * 0.16) };
+      return {
+        x: p.x + (q.on.dx || 0),
+        y: p.y + (q.on.dip || 0) + q.on.dropY - q.on.hop - q.on.size * (0.8 + tall / 100 - Math.max(0, q.on.sq) * 0.16)
+      };
     }
     return q;
   }
@@ -1694,36 +1647,6 @@
         TE.audio.sfx('tiny', { pan: q.u * 1.4 - 0.7 });
       }
     });
-  }
-  function bigCroak() {
-    S.big = 1.1;
-    S.shake = S.calm ? 0 : 1;
-    for (const q of [S.hero, ...S.toads]) {
-      q.puffTo = 1;
-      q.puffT = 0.75;
-      q.sqv = 5;
-    }
-    const m = mouthOf(S.hero);
-    for (let i = 0; i < 4; i++) S.waves.push({ x: m.x, y: m.y, t: -i * 0.13 });
-    TE.audio.sfx('croak');
-    const shooters = [S.hero, ...S.toads].filter(q => !NO_TONGUE[q.id] && !q.dropY && !(q.hero && S.tied));
-    S.flies
-      .filter(f => !f.dead && !f.held && !f.special && !f.bent)
-      .forEach((f, i) => {
-        f.held = true;
-        setTimeout(
-          () =>
-            shooters.length
-              ? shoot(pick(shooters), f, {
-                  onHit(tongue) {
-                    stick(tongue, f);
-                    smack(f.x, f.y, f.size * 0.5);
-                  }
-                })
-              : (f.dead = true),
-          90 + i * 16
-        );
-      });
   }
   // A few things happen a moment later. Counted in the pond's own time.
   const after = (secs, fn) => S.later.push({ t: S.t + secs, fn });
@@ -1883,8 +1806,6 @@
     S.bits = S.bits.filter(b => b.t < b.life);
     for (const r of S.rings) r.t += dt;
     S.rings = S.rings.filter(r => r.t < 1.1);
-    for (const w of S.waves) w.t += dt;
-    S.waves = S.waves.filter(w => w.t < 1);
     if (S.later.length) {
       const due = S.later.filter(q => S.t >= q.t);
       if (due.length) {
@@ -1892,7 +1813,6 @@
         for (const q of due) q.fn();
       }
     }
-    stepBurp(dt);
     for (const p of S.puffs) {
       p.t += dt;
       if (p.t > 0) {
@@ -2188,7 +2108,18 @@
         t: S.t
       };
     for (const fn of hooks.pose) fn(q, pose);
-    drawToad(c, id, at.x, at.y + q.dropY - q.hop + sink, at.size || q.size, pose, S.dpr, TE.light.zone(at.v === undefined ? q : at), sideOf(at));
+    for (const fn of hooks.under) fn(c, q, at);
+    drawToad(
+      c,
+      id,
+      at.x + q.dx,
+      at.y + q.dip + q.dropY - q.hop + sink,
+      at.size || q.size,
+      pose,
+      S.dpr,
+      TE.light.zone(at.v === undefined ? q : at),
+      sideOf(at)
+    );
     c.globalAlpha = 1;
   }
   function mud(c, q, up, sleepy) {
@@ -2449,7 +2380,7 @@
           c.ellipse(q.x, q.y + q.size * 0.02, q.size * 0.8, q.size * 0.15, 0, 0, TAU);
           c.fillStyle = 'rgba(3,40,42,.35)';
           c.fill();
-        } else if (!q.away) pad(c, q.x, q.y - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) });
+        } else if (!q.away) pad(c, q.x, q.y + q.dip - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q) });
         if (q.hero && st.pond === 'garden') {
           const open = Math.round(10 * (1 - 0.62 * B.light().night)) / 10; // it shuts at night
           c.globalAlpha = S.seen;
@@ -2512,31 +2443,6 @@
           else drawFly(c, f.look || f.type, f.x, f.y, f.size * f.grow, f.t, f.rot, f.still ? 0.06 : undefined, f.deep < 0 ? mist : '');
         }
       paint('flies', c);
-      for (const w of S.waves)
-        if (w.t > 0) {
-          const k = w.t;
-          c.beginPath();
-          c.ellipse(w.x, w.y, U * k * 1.1 * (w.s || 1), U * k * 0.85 * (w.s || 1), 0, 0, TAU);
-          c.lineWidth = U * 0.02 * (1 - k);
-          c.strokeStyle = `rgba(255,246,214,${(1 - k) * 0.5})`;
-          c.stroke();
-        }
-      if (S.big > 0 && S.U > 200) {
-        const k = clamp((1.1 - S.big) * 6, 0, 1) * clamp(S.big * 2.5, 0, 1);
-        c.globalAlpha = k;
-        c.font = `${U * 0.072}px "Bagel Fat One","Baloo 2",sans-serif`;
-        c.textAlign = 'center';
-        c.lineJoin = 'round';
-        c.lineWidth = U * 0.018;
-        c.strokeStyle = '#0d3a35';
-        c.fillStyle = '#fff6d6';
-        ['BREKEKEKEX', 'KOAX KOAX'].forEach((w, i) => {
-          const y = Math.max(H * 0.27, 132) + i * U * 0.08;
-          c.strokeText(w, W / 2, y);
-          c.fillText(w, W / 2, y);
-        });
-        c.globalAlpha = 1;
-      }
       for (const p of S.puffs)
         if (p.t > 0) {
           const k = p.t / p.life;
@@ -2599,33 +2505,6 @@
     }
     c.globalAlpha = 1;
     for (const s of S.says) bubble(c, s);
-    const n = st.streak.n;
-    if (n >= 3 && !S.only && !S.over) {
-      const q = S.hero,
-        small = S.H < 460,
-        m = 1 + Math.min(n, g.derived.streakCap) * g.derived.streakStep,
-        full = clamp(st.streak.full || 0, 0, 1),
-        gone = clamp((st.streak.left / g.derived.streakTime) * 3, 0, 1), // it shrinks away in its last moments
-        x = q.x - q.size * (small ? 1.02 : 0.74),
-        y = q.y - q.size * (small ? 0.7 : 0.08);
-      if (n !== S.badgeN) {
-        S.badgeN = n;
-        S.badgeAt = S.t;
-      }
-      const top = n >= g.derived.streakCap,
-        R = Math.max(24, U * 0.046) * (0.7 + 0.3 * gone) * (1 + 0.16 * Math.max(0, 1 - (S.t - S.badgeAt) / 0.14));
-      c.beginPath();
-      c.arc(x, y, R, 0, TAU);
-      c.fillStyle = 'rgba(13,58,53,.72)';
-      c.fill();
-      c.beginPath();
-      c.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + TAU * full);
-      c.lineWidth = U * 0.009;
-      c.strokeStyle = full > 0.85 ? '#ffe27a' : '#d6f7c0';
-      c.stroke();
-      pop1(c, x, y + R * 0.16, n > 999 ? '999' : n, R * 0.8, '#fff6d6', 0);
-      pop1(c, x, y + R * 0.66, '×' + m.toFixed(1), Math.max(11, R * 0.43), top ? '#ffe27a' : '#dff2d8', 0);
-    }
     if (!S.over) paint('top', c);
     if (S.ptr.in && S.ptr.mouse && !hidden) {
       const r = S.whip ? stickAt() : reach(),
@@ -2810,11 +2689,13 @@
     syncToads,
     makeHero,
     autoLick,
-    bigCroak,
     volley,
     after,
     burp,
     FROST,
+    stick,
+    PINK,
+    NO_TONGUE,
     birth,
     puffUp,
     pop,

@@ -1088,10 +1088,12 @@
   // The number runs to where it is going instead of jumping there. Small numbers are exact, because you are counting along.
   let shown = 0;
   function roll(dt) {
-    const gap = S.flies - shown;
-    if (S.flies < 100 || Math.abs(gap) < S.flies * 3e-4 + 0.5) shown = S.flies;
+    let real = S.flies - (TE.scene.due || 0); // due: won, and still on its way up here
+    if (real < 0) real = Math.min(S.flies, shown); // and spent already
+    const gap = real - shown;
+    if (real < 100 || Math.abs(gap) < real * 3e-4 + 0.5) shown = real;
     else shown += gap * (1 - Math.exp(-dt * (gap < 0 ? 22 : 11)));
-    if (Math.abs(S.flies - shown) > 0 || shown !== lastShown) number();
+    if (Math.abs(real - shown) > 0 || shown !== lastShown) number();
   }
   let lastShown = -1;
   function number() {
@@ -1126,8 +1128,12 @@
     const k = list.map(b => b.id).join();
     if (k !== buffKey) {
       buffKey = k;
+      // whoever was here already stays: their words have been read, and have folded themselves away (style.css)
+      const old = {};
+      for (const n of $('#buffs').children) old[n.dataset.b] = n;
       $('#buffs').replaceChildren(
         ...list.map(b => {
+          if (old[b.id]) return old[b.id];
           const n = el('li', '', `${b.q.fly ? '<canvas></canvas>' : ''}<span>${esc(b.q.name)}</span> <b></b>`);
           n.dataset.b = b.id;
           if (b.q.fly) odd(n.firstChild, 28, b.q.fly);

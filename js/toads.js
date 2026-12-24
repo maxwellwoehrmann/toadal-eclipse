@@ -1762,7 +1762,7 @@
       c.stroke();
     }
   }
-  function mouth(c, L, open) {
+  function mouth(c, L, open, tongue = '#ff6d8a') {
     const m = L.mouth;
     if (!m) return;
     if (open > 0.05) {
@@ -1780,7 +1780,7 @@
       c.save();
       c.clip();
       oval(c, 0, cy + h * 0.95, w * 0.72, h * 0.7);
-      c.fillStyle = '#ff6d8a';
+      c.fillStyle = tongue;
       c.fill();
       c.restore();
       return;
@@ -1790,6 +1790,35 @@
     c.quadraticCurveTo(-m.x * 0.86, m.y + 1, -m.x * 0.7, m.y + m.dip * 0.34);
     c.quadraticCurveTo(0, m.y + m.dip * 1.32, m.x * 0.7, m.y + m.dip * 0.34);
     c.quadraticCurveTo(m.x * 0.86, m.y + 1, m.x, m.y - m.curl);
+    c.lineWidth = 3.4;
+    c.strokeStyle = L.ink;
+    c.lineCap = 'round';
+    c.stroke();
+  }
+
+  // Holding something in. k: how much of it there is.
+  function cheeks(c, L, k, open, t) {
+    const m = L.mouth,
+      r = 4 + 14 * k,
+      y = m.y + 3 + r * 0.12,
+      w = 9 + 3 * k;
+    for (const d of [-1, 1]) {
+      const x = d * (m.x * 0.8 + r * 0.42);
+      oval(c, x, y, r + 1.6, r * 0.94 + 1.6);
+      c.fillStyle = L.ink;
+      c.fill();
+      oval(c, x - d * 2.2, y - 0.8, r + 0.4, r * 0.94);
+      c.fillStyle = mix(L.skin, L.light, 0.16);
+      c.fill();
+      oval(c, x - d * 1.4 + 2, y - r * 0.42, r * 0.42, r * 0.26, -0.3);
+      c.fillStyle = alpha(L.light, 0.75);
+      c.fill();
+    }
+    if (open) return;
+    c.beginPath();
+    c.moveTo(-w, m.y + 5);
+    c.quadraticCurveTo(-w * 0.5, m.y + 5 + Math.sin(t * 31) * 3.4, 0, m.y + 5);
+    c.quadraticCurveTo(w * 0.5, m.y + 5 - Math.sin(t * 31) * 3.4, w, m.y + 5);
     c.lineWidth = 3.4;
     c.strokeStyle = L.ink;
     c.lineCap = 'round';
@@ -1902,7 +1931,8 @@
     return cv;
   }
 
-  // pose: { look:{x,y}, blink:0..1, wide:0..1 (lids up), open:0..1, puff:0..1, squash:-1..1, flip, hats:[ids], still }
+  // pose: { look:{x,y}, blink:0..1, wide:0..1 (lids up), open:0..1, puff:0..1, squash:-1..1, flip, hats:[ids], still,
+  //         glow:0..1 (a light going over it), cheeks:0..1 (holding something in), tongue: its colour }
   // z and side: how far away it sits and which side the Moon is on (light.js). Leave them out for a picture in plain colours.
   function drawToad(c, id, x, y, size, pose = {}, dpr = 1, z = '', side = 1) {
     const L = z ? TE.light.look(id, z) : LOOKS[id],
@@ -1931,16 +1961,20 @@
     const gulp = pose.gulp || 0,
       open = Math.max(pose.open || 0, L.sac === false && !gulp ? (pose.puff || 0) * 0.55 : 0),
       puff = Math.max(pose.puff || 0, gulp * 0.3),
-      shut = open <= 0.05 && puff < 0.03 && !!L.mouth,
+      hold = L.mouth && !L.custom ? pose.cheeks || 0 : 0,
+      shut = open <= 0.05 && puff < 0.03 && !hold && !!L.mouth,
       full = L.custom ? 0 : pose.full || 0,
       body = bodySprite(id, size * dpr, full, shut);
-    c.drawImage(
-      z ? TE.light.lit(id + full + (shut ? 'm' : ''), body, z, lamp, body.width / BOX.w, { eye: LOOKS[id].custom ? null : LOOKS[id].eye, own: L.own }) : body,
-      BOX.x,
-      BOX.y,
-      BOX.w,
-      BOX.h
-    );
+    const skin = z ? TE.light.lit(id + full + (shut ? 'm' : ''), body, z, lamp, body.width / BOX.w, { eye: LOOKS[id].custom ? null : LOOKS[id].eye, own: L.own }) : body;
+    c.drawImage(skin, BOX.x, BOX.y, BOX.w, BOX.h);
+    if (pose.glow > 0.02) {
+      const a = c.globalAlpha;
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = a * pose.glow;
+      c.drawImage(skin, BOX.x, BOX.y, BOX.w, BOX.h);
+      c.globalAlpha = a;
+      c.globalCompositeOperation = 'source-over';
+    }
     if (pose.warts) {
       const w = wartSprite(id, pose.warts, size * dpr);
       if (w) c.drawImage(z ? TE.light.lit(id + 'w' + pose.warts, w, z, lamp, 0) : w, BOX.x, BOX.y, BOX.w, BOX.h);
@@ -1955,7 +1989,8 @@
       eye(c, L, d, look, Math.max(L.eye.lid * (1 - 0.75 * Math.max(pose.awake ? 1 : 0, pose.wide || 0)), pose.blink || 0, g * 0.95), k * dpr);
       if (g) c.translate(0, -g * sink);
     }
-    if (!shut) mouth(c, L, open);
+    if (hold) cheeks(c, L, hold, open > 0.05, pose.t || 0);
+    if (!shut && !(hold && open <= 0.05)) mouth(c, L, open, pose.tongue);
     // the last of it, on its way in
     if (pose.wings > 0 && L.mouth && open < 0.3) {
       const w = pose.wings,
