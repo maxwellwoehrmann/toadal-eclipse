@@ -1995,5 +1995,5 @@
     return m ? { x: 0, y: m.y + m.dip * 0.7 } : { x: 0, y: -40 };
   }
 
-  TE.toads = { LOOKS, HATS, HAT_TALL, drawToad, bodySprite, mouthPoint, cache };
+  TE.toads = { LOOKS, HATS, HAT_TALL, drawToad, eye, bodySprite, mouthPoint, cache };
 })(typeof window !== 'undefined' ? window : globalThis);

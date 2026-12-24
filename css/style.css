@@ -761,16 +761,43 @@ em {
 .reaching .stop b {
   visibility: hidden;
 }
-/* between two lives nothing can be bought */
+/* Between two lives nothing can be bought. When it gets dark on the water it gets dark on the bank as well. */
 #game.between {
   pointer-events: none;
-  background: #0b2b29;
 }
-#game.between :is(#bank, #hud, #corner, #climb, #btnCroak, #btnStretch, #voice, .post) {
-  transition: opacity 0.45s;
+#game:is(.between, .waking) {
+  background: #04141a;
 }
-#game.dark :is(#bank, #hud, #corner, #climb, #btnCroak, #btnStretch, #voice, .post) {
+#game:is(.between, .waking) :is(#bank, #hud, #corner, #climb, #btnCroak, #btnStretch, #voice, .post) {
+  transition: opacity var(--dusk, 0.45s);
+}
+#game.dark {
+  transition: none;
+}
+body:has(#game.dark) {
+  cursor: none;
+}
+#game.dark :is(#bank, #hud, #corner, #climb, #btnCroak, #btnStretch, #voice, .post),
+#game.hatching :is(#climb, #btnCroak, #btnStretch) {
   opacity: 0;
+}
+/* you have landed, and the water runs out of the other half as well */
+#bank::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background: linear-gradient(#1f6d66, #0e433f 60%);
+  clip-path: inset(100% 0 0 0);
+}
+#game.waking #bank[data-tab='pond']::after {
+  animation: drain 0.6s cubic-bezier(0.4, 0, 0.3, 1);
+}
+@keyframes drain {
+  from {
+    clip-path: inset(0);
+  }
 }
 
 /* the climb */
@@ -1646,6 +1673,10 @@ dialog.roll .big {
   }
   #game[data-stage='2']:has(#bank[data-tab='egg']) {
     grid-template-rows: minmax(0, 28fr) minmax(0, 72fr);
+  }
+  #game.hatching[data-stage='2']:has(#bank[data-tab='egg']) {
+    grid-template-rows: minmax(0, 45fr) minmax(0, 55fr);
+    transition: grid-template-rows 0.34s cubic-bezier(0.2, 0.7, 0.3, 1);
   }
   #stretchBox .stretch,
   #stretchBox:not(.at) {

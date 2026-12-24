@@ -68,9 +68,17 @@
     let k = p - Math.floor(p);
     k = clamp((k - 0.28) / 0.44, 0, 1);
     k = k * k * (3 - 2 * k); // hold each mood, then cross over
-    const A = set[ORDER[i]],
-      B = set[ORDER[(i + 1) % 4]],
-      m = (a, b) => mix(a, b, k);
+    return {
+      ...between(set[ORDER[i]], set[ORDER[(i + 1) % 4]], k),
+      dawn: i === 0 ? 1 - k : i === 3 ? k : 0,
+      night: i === 3 ? 1 - k : i === 2 ? k : 0,
+      dusk: i === 2 ? 1 - k : i === 1 ? k : 0
+    };
+  }
+  // One light on its way to being another.
+  function between(A, B, k) {
+    const m = (a, b) => mix(a, b, k),
+      n = q => lerp(A[q] || 0, B[q] || 0, k);
     return {
       sky: A.sky.map((v, j) => m(v, B.sky[j])),
       far: m(A.far, B.far),
@@ -79,10 +87,10 @@
       water: A.water.map((v, j) => m(v, B.water[j])),
       frame: m(A.frame, B.frame),
       glow: m(A.glow, B.glow),
-      shade: lerp(A.shade, B.shade, k),
-      dawn: i === 0 ? 1 - k : i === 3 ? k : 0,
-      night: i === 3 ? 1 - k : i === 2 ? k : 0,
-      dusk: i === 2 ? 1 - k : i === 1 ? k : 0
+      shade: n('shade'),
+      dawn: n('dawn'),
+      night: n('night'),
+      dusk: n('dusk')
     };
   }
 
@@ -354,7 +362,43 @@
       for (let i = 0; i < 90; i++) a.push([r(), r() * 0.92, 0.5 + r() * 1.2, r() * TAU]);
       return a;
     })();
-    let L = lightAt('garden', 0.45);
+    let L = lightAt('garden', 0.45),
+      goal = L, // what the still picture is painted in, which on a journey is where it is going
+      hour = null,
+      trip = null,
+      last = null;
+    const melt = document.createElement('canvas');
+    // The picture can keep other hours than the rules do: between two lives it is night, whatever the clock says.
+    // travel(time, ms) goes there, by fading one still picture into the next. travel(null, ms) goes back to the real time.
+    function travel(time, ms = 0) {
+      hour = time;
+      trip = { secs: ms / 1000, now: null, t: 0, k: 0, step: 0, half: !!(trip && trip.now) }; // half: it was still on its way somewhere else
+    }
+    // The picture to stamp in this frame. On a journey that is the one that was, with the one to come laid over it a little more
+    // strongly each time. The light everybody else stands in gets there in twelve steps, as each step means painting them again.
+    function under(s) {
+      if (!trip) return still;
+      const p = trip.secs > 0 ? clamp((s.t - trip.t) / trip.secs, 0, 1) : 1,
+        k = p * p * (3 - 2 * p),
+        step = Math.round(k * 12);
+      if (p >= 1) {
+        L = goal;
+        trip = null;
+        return still;
+      }
+      if (k - trip.k > 0.02) {
+        const q = melt.getContext('2d');
+        q.globalAlpha = (k - trip.k) / (1 - trip.k);
+        q.drawImage(still, 0, 0, melt.width, melt.height);
+        trip.k = k;
+      }
+      if (step !== trip.step) {
+        trip.step = step;
+        trip.now = between(trip.from, goal, step / 12);
+      }
+      L = trip.now;
+      return melt;
+    }
 
     function paintStill(w, h, dpr, s) {
       still.width = Math.ceil(w * dpr);
@@ -430,18 +474,35 @@
     // s: { pond, time, horizon, moon:{x,y,r,gone,pull}, rain, t, dpr }
     function back(c, w, h, s) {
       const k = [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y].join();
+      // a fly can move the clock on by a few hours, and somebody choosing a pond can go to the other side of the world
+      const jump = last ? Math.abs(s.time - last.time) : 0;
+      if (last && !trip && (last.pond !== s.pond || (hour === null && jump > 0.03 && jump < 0.97))) travel(hour, last.pond !== s.pond ? 450 : 900);
+      last = { time: s.time, pond: s.pond };
+      if (trip && !trip.now) {
+        trip.from = trip.now = L;
+        trip.t = s.t;
+        stamp = -9;
+        if (!trip.half) {
+          melt.width = still.width;
+          melt.height = still.height;
+          melt.getContext('2d').drawImage(still, 0, 0);
+        }
+      }
       if (k !== key || Math.abs(s.t - stamp) > 1) {
-        const n = lightAt(s.pond, s.time),
+        const n = lightAt(s.pond, hour === null ? s.time : hour),
           sig = JSON.stringify(n);
         stamp = s.t;
         if (k !== key || sig !== lit) {
-          L = n;
+          L = goal = n;
           lit = sig;
           paintStill(w, h, s.dpr, s);
           key = k;
         }
       } // only when the light has really changed
-      c.drawImage(still, 0, 0, w, h);
+      const pic = under(s),
+        px = pic.width / w,
+        py = pic.height / h;
+      c.drawImage(pic, 0, 0, w, h);
       const hz = s.horizon * h,
         u = Math.min(w, h * 1.15);
       // Water is the same picture again, in strips that slide a little, more the nearer they are.
@@ -453,7 +514,7 @@
           const a = hz + 3 + D * Math.pow(i / N, 1.5),
             z = hz + 3 + D * Math.pow((i + 1) / N, 1.5) - a,
             m = (0.6 + (i / N) * 4.4) * A;
-          c.drawImage(still, 0, a * s.dpr, w * s.dpr, z * s.dpr + 1, Math.sin(s.t * 1.1 + i * 1.7) * m - m, a, w + m * 2, z + 1);
+          c.drawImage(pic, 0, a * py, w * px, z * py + 1, Math.sin(s.t * 1.1 + i * 1.7) * m - m, a, w + m * 2, z + 1);
         }
       }
       if (L.night > 0.02)
@@ -555,7 +616,7 @@
       const A = ART[s.pond];
       if (A && A.extra) A.extra(c, w, h, s.horizon * h, Math.min(w, h * 1.15), L, s.t);
     }
-    return { back, moon, sky, glints, front, shade, extra, light: () => L };
+    return { back, moon, sky, glints, front, shade, extra, travel, light: () => L };
   }
 
   TE.backdrop = {

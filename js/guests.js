@@ -223,7 +223,7 @@
   const say = (t, p = 3, secs) => TE.ui.voice(typeof t === 'function' ? t(S) : t, { p, secs }),
     once = k => (S.flags[k] ? false : (S.flags[k] = 1));
   const here = w => (!w.at || w.at.includes(S.pond)) && (!w.when || (w.when === 'night') === !!D.night),
-    busy = () => S.flags.egg || (TE.finale && TE.finale.on) || V.carry || document.querySelector('dialog') || S.life.caught < 60;
+    busy = () => S.flags.egg || TE.lives.on || (TE.finale && TE.finale.on) || V.carry || document.querySelector('dialog') || S.life.caught < 60;
   // Somebody new if there is anybody new, in the order above. Never the same one twice running, if that can be helped.
   function pick() {
     const L = WHO.filter(here),
