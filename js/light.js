@@ -62,7 +62,7 @@
     rain = Math.round(rain * 4) / 4;
     after = Math.round(after * 4) / 4;
     if (lamp === L && M.gone === gone && M.rain === rain && M.after === after) return;
-    if (!lamp || M.gone !== gone) left = 999;
+    if (!lamp) left = 999;
     lamp = L;
     M.gone = gone;
     M.rain = rain;
@@ -209,25 +209,50 @@
   }
 
   /* ---------- when you are the lamp ---------- */
-  // One warm light, painted once and stamped at whatever size it is wanted.
-  let warm = null;
-  function glow() {
-    if (warm) return warm;
-    const c = (warm = make(256, 256)).getContext('2d'),
+  // Two warm lights, painted once and stamped at whatever size they are wanted. The one on the water is redder, because teal and
+  // yellow make grey.
+  const lights = {};
+  function glow(id = 'air') {
+    if (lights[id]) return lights[id];
+    const c = (lights[id] = make(256, 256)).getContext('2d'),
       g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
-    g.addColorStop(0, 'rgba(255,226,150,.85)');
-    g.addColorStop(0.35, 'rgba(255,214,130,.38)');
-    g.addColorStop(1, 'rgba(255,205,120,0)');
+    for (const [at, col] of id === 'air'
+      ? [
+          [0, 'rgba(255,226,150,.85)'],
+          [0.35, 'rgba(255,214,130,.38)'],
+          [1, 'rgba(255,205,120,0)']
+        ]
+      : [
+          [0, 'rgba(255,176,72,.7)'],
+          [0.45, 'rgba(255,160,60,.34)'],
+          [1, 'rgba(255,150,50,0)']
+        ])
+      g.addColorStop(at, col);
     c.fillStyle = g;
     c.fillRect(0, 0, 256, 256);
-    return warm;
+    return lights[id];
   }
   // Where the stomach is, in the toad's own units: how far up, and how large a Moon there is room for.
-  const BELLY = { you: [26, 23] },
+  const BELLY = {
+      you: [26, 23],
+      peeper: [25, 20],
+      redeye: [27, 18],
+      bullfrog: [25, 25],
+      dart: [26, 18],
+      surinam: [10, 21],
+      wood: [25, 21],
+      spadefoot: [25, 22],
+      glass: [25, 20],
+      flying: [28, 18],
+      purple: [27, 25],
+      goliath: [27, 26],
+      axolotl: [21, 16],
+      clawed: [23, 18]
+    },
     moons = new Map();
   // The Moon with your skin in front of it: your hands and the folds of your stomach show through.
-  function inside(id, full, body) {
-    const key = id + full + '@' + body.width;
+  function inside(id, full, body, bare) {
+    const key = id + full + '@' + body.width + bare;
     let s = moons.get(key);
     if (s) return s;
     if (moons.size > 12) moons.clear();
@@ -238,10 +263,12 @@
       moon = TE.backdrop.moonSprite(),
       k = r * u * 1.064;
     c.drawImage(moon, R - k, R - k, k * 2, k * 2);
-    c.globalCompositeOperation = 'multiply';
-    c.globalAlpha = 0.5;
-    c.drawImage(body, R - 110 * u, R - (125 - up) * u);
-    c.globalAlpha = 1;
+    if (!bare) {
+      c.globalCompositeOperation = 'multiply';
+      c.globalAlpha = 0.5;
+      c.drawImage(body, R - 110 * u, R - (125 - up) * u);
+      c.globalAlpha = 1;
+    }
     const g = c.createRadialGradient(R, R, r * u * 0.8, R, R, r * u);
     g.addColorStop(0, '#000');
     g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -251,8 +278,8 @@
     moons.set(key, s);
     return s;
   }
-  // at: where your feet are. k: how brightly.
-  function belly(c, q, at, k = 1) {
+  // at: where your feet are. k: how brightly. bare: it is too dark to see any of you, so it is only the Moon.
+  function belly(c, q, at, k = 1, bare = '') {
     if (k <= 0) return;
     const V = TE.scene,
       custom = TE.toads.LOOKS[q.id].custom,
@@ -261,19 +288,23 @@
       hit = clamp((V.t - (V.pressed || -9)) / 0.26, 0, 1),
       z = (r + Math.sin(V.t * 1.1) * 0.5) * f * (1 + 0.06 * Math.sin(hit * Math.PI)),
       y = at.y - up * f * (1 - (q.sq || 0) * 0.2),
-      art = inside(q.id, custom ? 0 : q.full || 0, TE.toads.bodySprite(q.id, q.size * V.dpr, custom ? 0 : q.full || 0));
+      art = inside(q.id, custom ? 0 : q.full || 0, TE.toads.bodySprite(q.id, q.size * V.dpr, custom ? 0 : q.full || 0), bare);
     c.globalAlpha = k;
     c.drawImage(glow(), at.x - z * 3.4, y - z * 3, z * 6.8, z * 6);
     c.globalAlpha = 0.92 * k;
     c.drawImage(art, at.x - z * 1.1, y - z * 1.1, z * 2.2, z * 2.2);
-    c.globalAlpha = k;
+    c.globalCompositeOperation = 'screen';
+    c.globalAlpha = 0.75 * k;
     c.drawImage(glow(), at.x - z * 1.7, y - z * 1.7, z * 3.4, z * 3.4);
+    c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
   }
   // And what of it falls on the water.
   function pool(c, q, U, k = 1) {
-    c.globalAlpha = k;
-    c.drawImage(glow(), q.x - U * 0.62, q.y - q.size * 0.1 - U * 0.34, U * 1.24, U * 0.68);
+    c.globalCompositeOperation = 'screen';
+    c.globalAlpha = 0.6 * k;
+    c.drawImage(glow('water'), q.x - U * 0.55, q.y - q.size * 0.06 - U * 0.27, U * 1.1, U * 0.54);
+    c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
   }
   Object.assign(M, { set, zone, look, lit, col, glow, belly, pool, BELLY, stamp: () => now, all: () => (hurry = true) });

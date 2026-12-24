@@ -352,7 +352,7 @@
     const stars = (() => {
       const r = seeded(77),
         a = [];
-      for (let i = 0; i < 90; i++) a.push([r(), r() * 0.92, 0.5 + r() * 1.2, r() * TAU]);
+      for (let i = 0; i < 230; i++) a.push([r(), r() * 0.92, 0.5 + r() * 1.2, r() * TAU]);
       return a;
     })();
     let L = lightAt('garden', 0.45);
@@ -460,9 +460,10 @@
         dark = Math.min(1, (L.night + (s.moon.gone ? L.dusk * 0.4 : 0)) * gone);
       if (dark > 0.02) {
         c.fillStyle = '#fffbe6';
-        for (const q of stars) {
-          const y = q[1] * hz * 0.8,
-            z = q[2] * (s.moon.gone ? 1.3 : 1);
+        for (let i = 0; i < (s.moon.gone ? stars.length : 90); i++) {
+          const q = stars[i],
+            y = q[1] * hz * (i < 90 ? 0.8 : 0.6),
+            z = q[2] * (s.moon.gone ? (i % 23 ? 1.3 : 2) : 1);
           c.globalAlpha = dark * (0.55 + 0.45 * Math.sin(s.t * 1.7 + q[3])) * (1 - q[1] * 0.7);
           c.fillRect(q[0] * w, y, z, z);
         }
