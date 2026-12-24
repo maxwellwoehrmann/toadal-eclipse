@@ -1642,10 +1642,15 @@
         q.on = null;
         return q;
       }
-      const p = place(q.on);
+      const p = place(q.on),
+        k = (p.size || q.on.size) / q.on.size; // a whole tower looks bigger from close by
       let tall = 0;
       if (q.on.hero) for (const h of q.on.hats) tall += TE.toads.HAT_TALL[h] || 24;
-      return { x: p.x + (q.sway || 0), y: p.y + q.on.dropY - q.on.hop - (q.gap || 0) - q.on.size * (0.8 + tall / 100 - Math.max(0, q.on.sq) * 0.16) };
+      return {
+        x: p.x + (q.sway || 0) * k,
+        y: p.y + q.on.dropY - q.on.hop - (q.gap || 0) - q.on.size * k * (0.8 + tall / 100 - Math.max(0, q.on.sq) * 0.16),
+        size: q.size * k
+      };
     }
     return q;
   }
@@ -2509,8 +2514,9 @@
             }
             return n;
           };
-        for (const q of stacked.sort((a, b) => deep(a) - deep(b))) put(c, q);
-        if (S.carry) put(c, S.carry);
+        stacked.sort((a, b) => deep(a) - deep(b));
+        for (const q of stacked) if (!S.carry || !below(q, S.carry)) put(c, q);
+        if (S.carry) for (const q of [S.carry, ...stacked]) if (below(q, S.carry)) put(c, q);
       }
       if (S.parcel && !S.egg && !S.only) parcel(c, ...parcelAt());
       for (const b of S.babies) {
