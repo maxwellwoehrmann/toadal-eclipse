@@ -100,7 +100,7 @@
   const EASY = 0.34,
     HARD = 0.4,
     reaches = d => (d < EASY ? d : EASY + HARD * (1 - Math.exp((EASY - d) / HARD)));
-  const GAP = 0.13; // one fly at a time
+  const GAP = 0.12; // one fly at a time
   let T = null, // your tongue, while you have hold of it
     slap = null;
   function take(x, y) {
@@ -110,7 +110,7 @@
     if (!g.canLick()) return g.emit('noTongue');
     V.says = V.says.filter(s => s.q !== q);
     if (V.whip) V.haul(V.whip);
-    T = Object.assign(V.uncoil(), { by: pull, tip: pad, back: V.calm ? 0.16 : 0.11, next: 0, len: 0, creak: 0, still: 0, come: 0, out: 0, sit: [], seen: {} });
+    T = Object.assign(V.uncoil(), { by: pull, tip: pad, back: V.calm ? 0.16 : 0.11, next: 0, len: 0, creak: 0, still: 0, come: 0, out: 0, sit: [], seen: { wow: true } });
     for (const b of T.on) b.u = 0.9;
     slap = null;
     A.sfx('schlup');
@@ -491,7 +491,7 @@
       if (h === 0 && a.down === i) {
         a.down++;
         o.sqv = 8;
-        A.sfx('tock', { i, pan: panOf(a.x) });
+        A.sfx('down', { i, pan: panOf(a.x) });
         if (i === a.L.length - 1 && first('whisk')) V.after(0.5, () => tell('You have taken out the one at the bottom. The others have agreed not to look down.'));
       }
     });
@@ -548,7 +548,7 @@
     q.sq = -0.4;
     q.sqv = 0;
     V.says = V.says.filter(s => s.q !== q || s.t < 0.5);
-    q.away = { kind: 'air', cx, cy, x: cx, y: cy + size * MID, vx: vx * k, vy: vy * k, turn, spin: V.calm ? 0 : clamp(vx * k * 5 + rnd(-1, 1), -9, 9), size, from: size, t: 0, v: 9, ate: 0, hit: [], thrown, seen: {} };
+    q.away = { kind: 'air', cx, cy, x: cx, y: cy + size * MID, vx: vx * k, vy: vy * k, turn, spin: V.calm ? 0 : clamp(vx * k * 5 + rnd(-1, 1), -9, 9), size, from: size, t: 0, v: 9, ate: 0, hit: [], thrown, seen: { wow: thrown } };
     q.paint = (c, draw) => {
       const a = q.away;
       c.save();
@@ -650,7 +650,7 @@
         a.cx = clamp(a.cx, r, V.W - r);
         a.vx *= -0.55;
         a.spin *= -0.6;
-        if (Math.abs(a.vx) > 0.12) A.sfx('bonk', { pan: panOf(a.cx) });
+        if (Math.abs(a.vx) > 0.12) A.sfx('bump', { pan: panOf(a.cx) });
         aim(q);
         const far = (a.lx - a.cx) / U / Math.max(0.2, a.T - a.t); // far enough back to be seen
         if (Math.abs(far) > Math.abs(a.vx)) a.vx = clamp(far, -1.2, 1.2);
@@ -724,7 +724,7 @@
         a.spin = V.calm ? 0 : clamp(a.spin + (d < 0 ? -4 : 4), -9, 9);
         o.sqv = 8;
         o.happy = 0.35;
-        A.sfx('bonk', { pan: panOf(t.x) });
+        A.sfx('bump', { pan: panOf(t.x) });
         aim(q);
       }
     }
@@ -742,7 +742,7 @@
       y = a.cy - V.hz * V.H * 0.7;
     if (Math.hypot(x, y) > V.U * 0.15) return false;
     a.web = { t: 0, x: a.cx, y: a.cy, v: Math.max(0.7, Math.hypot(a.vx, a.vy)) };
-    A.sfx('boing', { pan: -0.7 });
+    A.sfx('sproing', { pan: -0.7 });
     TE.game.emit('inWeb', q);
     return true;
   }
@@ -799,7 +799,7 @@
     a.trail = [];
     q.sqv = 14;
     q.paint = null;
-    A.sfx('bonk', { pan: panOf(a.x), low: 1 });
+    A.sfx('bump', { pan: panOf(a.x), low: 1 });
     V.burst(a.x, a.y, 5, ['#eafaff', '#ffffff'], 0.7);
     return true;
   }
@@ -1175,9 +1175,11 @@
       c.restore();
     };
     drip(q.x, q.y - q.size * 0.5, 7, 1.5);
-    A.sfx('shake', { pan: panOf(q.x) });
+    A.sfx('shiver', { pan: panOf(q.x) });
   }
   V.join('pose', (q, pose) => {
+    // Lids up. It is not every day.
+    if (q.aimAt && q.aimAt.wow && q.aimAt.t > V.t) pose.awake = true;
     if (q.hero) {
       if (!T) return;
       // each eye looks at it for itself, so close to it they do not agree
@@ -1348,7 +1350,8 @@
       voice(d, t, degree(5, night), 0.7);
       voice(d, t + 0.09, degree(8, night), 0.9);
     },
-    bonk(d, t, o) {
+    // the side of the pond, or of somebody's head
+    bump(d, t, o) {
       const f = o.low ? 150 : 300;
       tone(
         d,
@@ -1365,7 +1368,7 @@
       );
     },
     // one place down
-    tock(d, t, o) {
+    down(d, t, o) {
       const f = hz(degree(5 + (o.i || 0), A.state.night > 0.5) + 24);
       tone(
         d,
@@ -1381,7 +1384,7 @@
         ]
       );
     },
-    boing(d, t) {
+    sproing(d, t) {
       const path = [[0, 190]];
       for (let i = 1; i < 10; i++) path.push([i * 0.045, (320 - i * 12) * (i % 2 ? 1.5 - i * 0.05 : 0.8 + i * 0.02)]);
       tone(d, t, 'triangle', path, [
@@ -1409,7 +1412,7 @@
         ]
       );
     },
-    shake(d, t) {
+    shiver(d, t) {
       for (let i = 0; i < 5; i++) hiss(d, t + i * 0.07, 0.05, 0.42 * (1 - i * 0.15), 1500, 2800, 1.2);
     }
   });
