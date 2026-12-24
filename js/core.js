@@ -414,8 +414,8 @@
     /* ---------- catching by hand ---------- */
     const canLick = () => x('no.tongue') === 1,
       streakMult = () => 1 + Math.min(S.streak.n, D.streakCap) * D.streakStep;
-    // Something has gone down: that is one more in a row, and you are a little fuller.
-    function chew() {
+    // One fly, eaten by hand. still: 1 if it was sitting down, 2 if it was upside down after a burp. k: what its place on the tongue is worth.
+    function eat(still, bounced, k) {
       const st = S.streak;
       st.n++;
       st.left = D.streakTime;
@@ -424,12 +424,7 @@
       // You fill up by the time you spend eating and not by the fly, so a slow thumb and a fast mouse get there together.
       if (S.flags.bent || S.life.metas) st.full = (st.full || 0) + Math.min(0.6, st.idle === undefined ? 0.6 : st.idle) / (S.life.burps ? X.FILL : 12);
       st.idle = 0;
-      return st;
-    }
-    // One fly, eaten by hand. still: 1 if it was sitting down, 2 if it was upside down after a burp. k: what its place on the tongue is worth.
-    function eat(still, bounced, k) {
-      const st = chew(),
-        crit = Math.random() < D.crit,
+      const crit = Math.random() < D.crit,
         n = Math.max(1, Math.floor((bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1)));
       gain(n);
       st.sum = (st.sum || 0) + n;
@@ -472,11 +467,16 @@
     }
     // A mouthful of something too small to be counted. It is worth so many seconds of what the pond makes.
     function mouthful(secs) {
-      const n = Math.max(1, Math.round(seconds(secs)));
-      chew();
+      const st = S.streak,
+        n = Math.max(1, Math.round(seconds(secs)));
+      S.quiet = 0;
       gain(n);
       S.run.hand += n;
-      S.quiet = 0;
+      // it keeps a streak going, and it fills you up, like anything else
+      st.n++;
+      st.left = D.streakTime;
+      if (S.flags.bent || S.life.metas) st.full = (st.full || 0) + Math.min(0.6, st.idle === undefined ? 0.6 : st.idle) / (S.life.burps ? X.FILL : 12);
+      st.idle = 0;
       fill();
       return n;
     }
@@ -619,7 +619,7 @@
     }
 
     /* ---------- the croak, the thaw, the rain ---------- */
-    function croak(byItself) {
+    function croak(auto) {
       if (!D.canCroak || S.croak > 0) return false;
       const n = Math.max(1, Math.floor(seconds(D.croakSecs) + D.click * D.swarm));
       gain(n);
@@ -628,7 +628,7 @@
       S.life.croaks++;
       if (add('croak.thaw')) thaw();
       if (add('croak.wake')) buff('awake', add('croak.wake'), true);
-      emit('croak', { n, auto: byItself === true });
+      emit('croak', { n, auto: auto === true });
       return true;
     }
     function thaw(quietly) {

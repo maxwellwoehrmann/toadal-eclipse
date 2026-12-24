@@ -82,19 +82,21 @@
   //                                      say true if it was yours, and nobody else gets it
   // join('hand', (what, x, y, e) => ...) sees the pointer itself: 'down', 'move' (pressed or not: S.ptr.down) and 'up'; say true to keep it
   // join('pose', (q, pose) => ...)       may change how a toad is drawn this frame (see drawToad)
-  // join('worth', (r, w) => ...)         a lick of yours is about to be told: r = { n, count, words?, gold? }. Add to it what else was on the tongue.
-  //                                      w is the long tongue, if it was that one, and w.on is what was stuck to it
-  // join('lure', (x, y, far) => ...)     something nearer than far that is not a fly but wants licking: { x, y }, for whoever is not pointing
-  // S.few is how much of the usual crowd of flies is about, if something else has the sky for a while.
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
   const layers = { sky: [], water: [], middle: [], flies: [], front: [], top: [] },
-    hooks = { step: [], touch: [], hand: [], pose: [], worth: [], lure: [] };
+    hooks = { step: [], touch: [], hand: [], pose: [] };
   const join = (where, fn) => (hooks[where] || layers[where]).push(fn);
   const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
-  const lured = (x, y, far) => hooks.lure.map(fn => fn(x, y, far)).find(Boolean);
   const paint = (where, c) => {
     for (const fn of layers[where]) fn(c, S.W, S.H, S.U);
   };
+  // Two more ways in, for what is licked but is not a fly:
+  // join('worth', f => ...)              a tap of yours has hit f, and is about to be told as one number: say what else on that lick was worth, in flies
+  // join('lure', (x, y, far) => ...)     something nearer than far that wants licking, { x, y }, for whoever is not pointing at anything
+  // And S.few is how much of the usual crowd of flies is about, while something else has the sky.
+  hooks.worth = [];
+  hooks.lure = [];
+  const lured = (x, y, far) => hooks.lure.map(fn => fn(x, y, far)).find(Boolean);
   const G = () => TE.game,
     count = id => {
       const d = G().derived.toad[id];
@@ -946,18 +948,17 @@
       TE.audio.sfx('gold');
       if (!S.calm) S.stop = 0.06;
     }
+    if (sum) for (const fn of hooks.worth) sum += fn(first) || 0;
     if (sum) tell(first, sum, { crit, still, streak, held });
     TE.audio.sfx('lick', { streak: g.state.streak.n, pan: (first.x / S.W) * 1.2 - 0.6 });
   }
   // One number for each lick, however many flies were on it.
   function tell(f, n, o) {
-    const r = { n, count: 1 };
-    for (const fn of hooks.worth) fn(r);
-    const size = S.U * (r.gold ? 0.07 : o.still ? 0.052 : 0.04 + Math.min(0.014, o.streak * 0.0005)),
-      col = r.gold ? '#ffe27a' : o.crit ? '#ffb3c2' : o.still ? '#d6f7c0' : '#fff6d6',
+    const size = S.U * (o.still ? 0.052 : 0.04 + Math.min(0.014, o.streak * 0.0005)),
+      col = o.crit ? '#ffb3c2' : o.still ? '#d6f7c0' : '#fff6d6',
       x = f.x,
       y = Math.max(f.y - f.size * 0.4, S.hudH + size);
-    pop(x, y, '+' + TE.fmt(r.n), { size: o.crit ? size * 1.25 : size, col, life: r.gold ? 1.5 : 0.85 });
+    pop(x, y, '+' + TE.fmt(n), { size: o.crit ? size * 1.25 : size, col, life: 0.85 });
   }
 
   // The hero's tongue goes for one fly, then bounces on to as many more as it has learned to.
@@ -1166,17 +1167,17 @@
       q.puffT = w.feast ? 0.75 : 0.18;
     }
     TE.audio.sfx('glp', { big: n > 5 || w.feast });
-    const r = g.catchString(fresh.map(b => b.still)) || { n: 0, count: 0 };
-    for (const fn of hooks.worth) fn(r, w);
-    if (!r.n) return;
+    if (!fresh.length) return;
+    const r = g.catchString(fresh.map(b => b.still));
+    if (!r) return;
     let tall = 0;
     for (const h of q.hats) tall += TE.toads.HAT_TALL[h] || 24;
     const top = Math.max(q.y - q.size * (1.05 + tall / 100), S.hudH + S.U * 0.1),
       size = S.U * Math.min(0.074, 0.042 + 0.0024 * r.count);
-    pop(q.x, top, '+' + TE.fmt(r.n), { size, col: r.gold ? '#ffe27a' : r.crit ? '#ffd35a' : '#fff6d6', life: r.gold ? 1.6 : 1 });
-    if (r.words || (r.count > 4 && (r.best || S.t - (S.boastAt || -9) > 8))) {
+    pop(q.x, top, '+' + TE.fmt(r.n), { size, col: r.crit ? '#ffd35a' : '#fff6d6', life: 1 });
+    if (r.count > 4 && (r.best || S.t - (S.boastAt || -9) > 8)) {
       S.boastAt = S.t;
-      pop(q.x, top - size * 1.05, r.words || `${WORD[r.count] || r.count} at once`, { size: S.U * 0.05, col: '#ffe27a', life: r.words ? 1.9 : 1.4 });
+      pop(q.x, top - size * 1.05, `${WORD[r.count] || r.count} at once`, { size: S.U * 0.05, col: '#ffe27a', life: 1.4 });
     }
     if (r.count > 6) TE.moments.stream(q.x, q.y - q.size * 0.5, Math.min(10, Math.round(r.count * 0.6)));
   }
@@ -1735,7 +1736,7 @@
     TE.audio.sfx('croak');
     const shooters = [S.hero, ...S.toads].filter(q => !NO_TONGUE[q.id] && !q.dropY);
     S.flies
-      .filter(plain)
+      .filter(f => !f.dead && !f.held && !f.special && !f.bent)
       .forEach((f, i) => {
         f.held = true;
         setTimeout(
@@ -1967,7 +1968,11 @@
     }
     const able = D.sweep && S.sweepIn <= 0 && !S.egg && !S.only && !S.carry && !S.noHero && !S.leaving && g.canLick(),
       finger = S.ptr.down && !(S.grab && S.grab.q),
-      hovering = S.hover && S.ptr.in && S.ptr.mouse && (S.whip ? S.whip.t < 0.7 || S.whip.on.length : near(S.ptr.x, S.ptr.y, reach()).length || lured(S.ptr.x, S.ptr.y, reach()));
+      hovering =
+        S.hover &&
+        S.ptr.in &&
+        S.ptr.mouse &&
+        (S.whip ? S.whip.t < 0.7 || S.whip.on.length : near(S.ptr.x, S.ptr.y, reach()).length || lured(S.ptr.x, S.ptr.y, reach()));
     if (S.whip || able) stepLong(dt, able && (finger || S.keyHeld || hovering));
     const A = TE.audio;
     if (!(A.ctx && A.ctx.state === 'running') && S.toads.length && !S.only && !S.noFlies && (S.croakIn = (S.croakIn || 0) - dt) < 0) {
@@ -1991,7 +1996,7 @@
       q.aim.y = 0.2;
       q.look = q.aim;
       if (Math.random() < dt * 0.8) {
-        const f = S.flies.find(f => !f.held && !f.special && !f.bent && !f.past && !f.still && Math.hypot(f.x - q.x, f.y - q.y) < S.U * 0.25);
+        const f = S.flies.find(f => S.plain(f) && !f.still && Math.hypot(f.x - q.x, f.y - q.y) < S.U * 0.25);
         if (f) {
           f.dead = true;
           burst(f.x, f.y, 3, ['#eefaff', '#5d6c7b']);
@@ -2879,6 +2884,7 @@
     toadAt,
     sideOf,
     NO_TONGUE,
+    WORD,
     openWeb,
     letGo,
     where,
