@@ -13,7 +13,8 @@
   // ART[pond] = { light: four moods, far(c,w,hz,u,L): everything beyond the water, and optionally
   //   water(c,w,h,hz,u,L): what is below the horizon, front(c,w,h,u,L,t): the dark frame nearest us,
   //   pad(c,x,y,r,o): what a toad sits on, extra(c,w,h,hz,u,L,t): something small that moves, behind the toads,
-  //   pool(c,w,h,hz,u): the outline of the water, where it does not go all the way to the edges }
+  //   pool(c,w,h,hz,u): the outline of the water, where it does not go all the way to the edges,
+  //   stands(c,w,h,hz,u,L): what sticks out of the water, which keeps still when the water does not }
   const ART = {
     garden: {
       light: {

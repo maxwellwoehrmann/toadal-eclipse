@@ -25,7 +25,7 @@
   ];
 
   // scale: how big it sits in the pond. eye: x, y, r (radius), lid (0 wide awake .. 1 shut), pupil: h, v or round.
-  // own: how much harder it is for the night to change its colour (light.js).
+  // own: how much harder it is for the evening to change its colour (light.js).
   const LOOKS = {
     you: {
       scale: 1.25,
@@ -158,6 +158,7 @@
     },
     dart: {
       scale: 0.7,
+      own: 0.34,
       skin: '#2f86ea',
       dark: '#1b51b0',
       light: '#86c3ff',

@@ -81,6 +81,7 @@
     M.water = L.water;
     M.haze = mix(mix(L.far, L.sky[2], 0.35), '#7f9fa6', 0.5 * rain);
     M.own = 0.26 + 0.36 * n - 0.1 * d; // how much of your own colour you keep
+    M.low = bright;
     M.rim = gone ? '#ffe7a6' : mix(mix(mix(L.glow, L.sky[1], 0.3 * d), mix('#dff1ea', L.sky[2], 0.3), 0.75 * n), '#ffdf9e', 0.8 * after);
     M.bank = [mix(mix(L.far, L.sky[2], 0.3), L.near, 0.55 * n), 0.14 + 0.1 * d + 0.08 * a + 0.3 * n + 0.12 * rain * (1 - n)];
     zones = {
@@ -97,7 +98,7 @@
   // A plain colour, somewhere in the pond, at this hour.
   const seen = (h, Z, more = 0) => {
     const m = under(h, Z.air);
-    return mix(mix(m, asBright(h, m), Math.min(1, M.own + more * M.night)), M.haze, Z.haze);
+    return mix(mix(m, asBright(h, m), Math.min(1, M.own + more * M.low)), M.haze, Z.haze);
   };
   const col = (h, z = 'near') => (zones ? seen(h, zones[z]) : h);
   // Eyes are the one thing the dark leaves alone. At night they are a little brighter, in their own colour: red stays red.
@@ -115,7 +116,7 @@
   }
 
   // The same picture, standing in the light of the hour. u: pixels in one drawing unit. side: which side the lamp is on, 1 right, -1 left.
-  // o.eye: the look's eye, for the light around it at night. o.own: keeps more of its own colour at night.
+  // o.eye: the look's eye, for the light around it at night. o.own: keeps more of its own colour in the evening.
   // o.fresh: anything that changes when the picture itself has been repainted.
   // o.tall: the bright edge goes all the way down (hats), and not only to the shoulders.
   function lit(key, base, z, side, u, o = {}) {
@@ -147,7 +148,7 @@
     c.fillRect(0, 0, w, h);
     // and some of their own again
     c.globalCompositeOperation = 'color';
-    c.globalAlpha = Math.min(1, M.own + (o.own || 0) * M.night);
+    c.globalAlpha = Math.min(1, M.own + (o.own || 0) * M.low);
     c.drawImage(base, 0, 0);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';

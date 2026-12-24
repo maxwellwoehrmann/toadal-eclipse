@@ -43,7 +43,8 @@
   /* ---------- everybody, upside down ---------- */
   // At half size, because it is only a reflection. All of them solid, so that the ones in front hide the ones behind.
   const glass = document.createElement('canvas'),
-    wet = document.createElement('canvas');
+    wet = document.createElement('canvas'),
+    solid = document.createElement('canvas');
   let at = -9,
     seen = '';
   function reflect(k, W, D, hz, z0) {
@@ -91,8 +92,15 @@
       D = H - y0,
       edge = Math.ceil(V.U * 0.03 * dpr), // the strips slide by this much at the very most
       pond = V.env ? V.env.pond : TE.game.state.pond,
-      pool = TE.backdrop.ART[pond] && TE.backdrop.ART[pond].pool,
+      { pool, stands } = TE.backdrop.ART[pond] || {},
       key = [w, h, made, pond, V.only].join();
+    if (stands && key !== seen) {
+      solid.width = w;
+      solid.height = Math.ceil(V.U * 0.1 * dpr);
+      const k = solid.getContext('2d');
+      k.setTransform(dpr, 0, 0, dpr, 0, -cut);
+      stands(k, W, H, hz, V.U, L);
+    }
     if (key !== seen || V.t - at > (V.calm || V.slow ? 0.25 : 0.11) || V.t < at) {
       seen = key;
       at = V.t;
@@ -144,6 +152,7 @@
         b = Math.floor(h * CUT[i + 1]);
       if (b > a) c.drawImage(wet, edge - far(i), a, w, b - a, 0, y0 + a / dpr, w / dpr, (b - a) / dpr);
     }
+    if (stands) c.drawImage(solid, 0, y0, w / dpr, solid.height / dpr);
   };
   TE.water = { N, now, glass, wet };
 })(typeof window !== 'undefined' ? window : globalThis);
