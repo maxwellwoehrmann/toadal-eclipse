@@ -21,7 +21,8 @@
 
   // What somebody says who has been splashed. They live in a pond.
   const WET = ['wet', 'yes, I live here', 'thank you', 'I had just got dry', 'that went in my ear', 'refreshing', 'one more'],
-    COLD = ['cold', 'that is very cold', 'no', 'brr'];
+    COLD = ['cold', 'that is very cold', 'no', 'brr'],
+    ROCKED = ['steady', 'careful', 'a bit pondsick'];
 
   /* ---------- where the finger is ---------- */
   const depth = y => clamp((y / V.H - V.hz) / (1 - V.hz), 0, 1), // 0 at the far bank, 1 at your feet
@@ -34,16 +35,11 @@
     return pond() === 'frozen' ? 'ice' : 'mud';
   }
   // You and all the others. Asked for every drop that falls, so it is only written out again when somebody has come or gone.
-  let crowd = [],
-    census = '';
+  let crowd = [];
   function all() {
-    const n = V.noHero || !V.hero ? '' : V.hero.id;
-    if (census !== n + V.toads.length || crowd.last !== V.toads[V.toads.length - 1] || crowd.first !== V.hero) {
-      census = n + V.toads.length;
-      crowd = n ? [V.hero, ...V.toads] : [...V.toads];
-      crowd.first = V.hero;
-      crowd.last = V.toads[V.toads.length - 1];
-    }
+    const T = V.toads,
+      you = V.noHero ? null : V.hero;
+    if (crowd.of !== T || crowd.n !== T.length || crowd.you !== you) crowd = Object.assign(you ? [you, ...T] : [...T], { of: T, n: T.length, you });
     return crowd;
   }
   // The lily pad here, if there is one, the nearest to us first. It is there whether anybody is on it or not.
@@ -87,10 +83,13 @@
       snow,
       chill: alpha(mix(L.water[2], '#1d4f80', 0.4), 0.5),
       dust: mix(mix(L.near, L.glow, 0.35), '#e8cfa8', 0.25),
+      sand: mix(L.near, L.glow, 0.7),
       earth: mix(L.mid, L.frame, 0.5)
     });
   }
   const rgb = h => TE.draw.hexToRgb(h).join();
+  // Whoever is upside down in the water shakes as well (mirror.js, if it is there).
+  const shake = (k, y) => V.stir && V.stir(k, y);
 
   /* ---------- drops ---------- */
   const MOST = 64;
@@ -332,6 +331,7 @@
     if (V.calm || !h || pond() === 'frozen') return;
     V.rings.push({ x: h.x, y: h.y, t: 0.1, r: U * 0.3 * k }, { x: h.x, y: h.y, t: -0.12, r: U * 0.24 * k });
     wave(h.x, h.y, 1.5 * k, 0, 0.9);
+    shake(0.7 * k);
     for (const q of V.stems)
       V.after(Math.abs(q.x - h.x) / (U * 1.8), () => (q.v += Math.sign(q.x - h.x) * q.h * rnd(1, 1.6) * k * (q.is === 'wheel' ? 0 : 1)));
   }
@@ -345,6 +345,10 @@
         for (let i = 0; i < n; i++) {
           r.v += (-95 * r.a - 4.6 * r.v) * h;
           r.a = clamp(r.a + r.v * h, -most, most);
+          if (Math.abs(r.a) === most && V.t - (r.told || -9) > 1.5) {
+            r.told = V.t;
+            if (!q.hero && Math.random() < 0.2) mutter(q, pick(ROCKED));
+          }
           r.w += (-190 * r.y - 11 * r.w) * h;
           r.y = clamp(r.y + r.w * h, -V.U * 0.02, V.U * 0.02);
         }
@@ -352,7 +356,7 @@
         if (r.firm) r.y = 0;
         if (Math.abs(r.a) < 0.002 && Math.abs(r.v) < 0.02 && Math.abs(r.y) < 0.2 && Math.abs(r.w) < 2) q.rock = null;
       }
-      if (q.wet > 0) q.wet = Math.max(0, q.wet - dt * 1.6);
+      if (q.splashed > 0) q.splashed = Math.max(0, q.splashed - dt * 1.6);
       if (q.shiver) stepShiver(q, dt);
     }
   }
@@ -370,22 +374,27 @@
   let spoke = -9;
   // One drop is weather. Three of them are somebody's fault.
   function sprinkle(q) {
-    q.wet = (q.wet || 0) + 1;
-    if (q.wet > 2.4) soak(q);
+    q.splashed = (q.splashed || 0) + 1;
+    if (q.splashed > 2.4) soak(q);
   }
   // Eyes shut, a moment to think about it, and then a shake.
   function soak(q) {
     if (V.t - (q.soakAt || -9) < 1.5 || q.up || q.home || q.away || q.dropY || frozenStiff(q)) return;
     q.soakAt = V.t;
-    q.wet = 0;
+    q.splashed = 0;
     q.happy = 0.3 + SHAKE;
     q.sqv -= 3;
     q.shiver = { t: -0.3 };
-    if (q.hero || Math.random() > 0.25 || V.t - spoke < 2.5) return;
-    spoke = V.t;
+    if (q.hero || Math.random() > 0.25) return;
     // the ones who sleep under the mud have been waiting for exactly this
     if (q.id === 'spadefoot') V.mudK = 0.6;
-    V.say(q, q.id === 'spadefoot' ? 'is it raining' : pick(pond() === 'tarn' ? COLD : WET), q.name, 1.4);
+    mutter(q, q.id === 'spadefoot' ? 'is it raining' : pick(pond() === 'tarn' ? COLD : WET));
+  }
+  // Not all of them at once.
+  function mutter(q, text) {
+    if (V.t - spoke < 2.5 || frozenStiff(q)) return;
+    spoke = V.t;
+    V.say(q, text, q.name, 1.4);
   }
   function stepShiver(q, dt) {
     const s = q.shiver,
@@ -439,6 +448,7 @@
   function rings(x, y, k) {
     const r = V.U * k * size(y);
     ringed = V.t;
+    shake(0.3 * k, y);
     V.rings.push({ x, y, t: 0, r: r * 0.05 }, { x, y, t: -0.14, r: r * 0.036 });
   }
   // Whoever has come down to the water because nobody was moving goes, because somebody has.
@@ -505,6 +515,7 @@
       inn: y > V.hz * V.H,
       x,
       y,
+      from: [x, y],
       t: performance.now(),
       v: 0,
       vx: 0,
@@ -523,19 +534,21 @@
   }
   function drag(x, y) {
     if (!F.on) return press(x, y);
+    // How fast, in ponds a second. Some mice report a thousand times a second, so it is not worked out over less than four thousandths.
     const now = performance.now(),
-      dt = Math.max(4, now - F.t) / 1000,
-      k = dt > 0.15 ? 1 : 0.5; // it had stopped, so that is a new start
-    F.vx = lerp(F.vx, dt > 0.15 ? 0 : (x - F.x) / dt / V.U, k);
-    F.vy = lerp(F.vy, dt > 0.15 ? 0 : (y - F.y) / dt / V.U, k);
-    F.v = hypot(F.vx, F.vy);
-    F.dt = dt;
+      dt = (now - F.t) / 1000;
+    if (dt >= 0.004) {
+      const k = dt > 0.15 ? 0 : 1; // it had stopped, so that is a new start
+      F.vx = lerp(F.vx, (x - F.from[0]) / dt / V.U, 0.5) * k;
+      F.vy = lerp(F.vy, (y - F.from[1]) / dt / V.U, 0.5) * k;
+      F.v = hypot(F.vx, F.vy);
+      Object.assign(F, { from: [x, y], t: now, dt });
+    }
     comb(F.x, F.y, x, y);
     strum(F.x, F.y, x, y);
     if (F.mine && !V.carry) stir(x, y);
     F.x = x;
     F.y = y;
-    F.t = now;
   }
   function release() {
     if (!F.on) return;
@@ -601,6 +614,7 @@
             { wets: true, z: 2 }
           );
       wave(x, y, 0.32 * v, F.vx || 0.01);
+      shake(0.12 * v, y);
       noise('swash', 0.09, { v: v / 1.6, pan: pan(x) });
     } else {
       scars.push({ x, y, t: V.t, g, cut: F.cut });
@@ -672,8 +686,8 @@
           [0, k.snow, 1.9]
         ]
       : [
-          [0.0032, k.dust, 3.6],
-          [0, k.earth, 3.4]
+          [-0.0026, k.earth, 4],
+          [0, k.sand, 3.6]
         ])
       for (let b = 2; b >= 0; b--) {
         let any = false;
@@ -927,6 +941,13 @@
   }
   function drawTads(c, W, H, U) {
     if (!tads.length) return;
+    const under = pond() === 'frozen' ? tads.filter(q => ground(q.x, q.y) === 'ice') : [], // you can see them, just
+      left = tads[0].gone ? clamp(1 - tads[0].gone * 2, 0, 1) : 1;
+    drawSome(c, U, under, 0.44 * left);
+    drawSome(c, U, under.length ? tads.filter(q => !under.includes(q)) : tads, 0.88 * left);
+  }
+  function drawSome(c, U, list, see) {
+    if (!list.length) return;
     const z0 = U * 0.0088,
       flat = 0.62,
       at = (q, x, y) => {
@@ -936,12 +957,11 @@
       };
     c.save();
     c.scale(1, flat); // they are in the water, and not on it
-    c.globalAlpha =
-      0.88 * (pond() === 'frozen' && ground(tads[0].x, tads[0].y) === 'ice' ? 0.5 : 1) * (tads[0].gone ? clamp(1 - tads[0].gone * 2, 0, 1) : 1);
+    c.globalAlpha = see;
     c.lineCap = c.lineJoin = 'round';
     c.strokeStyle = c.fillStyle = '#12302e';
     c.beginPath();
-    for (const q of tads) {
+    for (const q of list) {
       const z = z0 * q.k * q.in,
         w = Math.sin(q.wag) * z * 0.9;
       c.moveTo(...at(q, -z * 0.6, 0));
@@ -957,7 +977,7 @@
     c.lineWidth = z0 * 0.62;
     c.stroke();
     c.beginPath();
-    for (const q of tads) {
+    for (const q of list) {
       const z = z0 * q.k * q.in,
         [x, y] = at(q, 0, 0);
       c.moveTo(x, y);
@@ -965,7 +985,7 @@
     }
     c.fill();
     c.beginPath();
-    for (const q of tads) {
+    for (const q of list) {
       const z = z0 * q.k * q.in;
       for (const d of [-1, 1]) {
         const [x, y] = at(q, z * 0.55, d * z * 0.42);
@@ -1065,7 +1085,8 @@
     if (q.is === 'steel') return noise('padtap', 0.12, { of: 'lid', n: 9, pan: pan(q.x) });
     if (q.is === 'rubber') return noise('padtap', 0.12, { n: 6, pan: pan(q.x) });
     if (q.is === 'stones') return noise('tok', 0.12, { n: 4, pan: pan(q.x) });
-    noise('reeds', 0.045, { v: clamp(0.35 + F.v * 0.5, 0.35, 1), long: q.h / V.U, pan: pan(q.x) });
+    const busy = V.whip ? 0.4 : 1; // somebody who is after flies has not come to play with the reeds
+    noise('reeds', 0.045 / (busy * busy), { v: clamp(0.35 + F.v * 0.5, 0.35, 1) * busy, long: q.h / V.U, pan: pan(q.x) });
     // dry grass, and it has been ripe for some time
     if (pond() === 'desert' && F.v > 0.5 && !V.calm)
       drop(q.x + q.tip, q.y + 4, rnd(-0.03, 0.06) * V.U, 0, 0, V.U * 0.0026, { of: 'mud', z: q.h * rnd(0.7, 1) });
@@ -1255,7 +1276,7 @@
     plucked[i] = V.t;
     way[i] = side || 1;
     looked = { t: V.t, x, y };
-    A.sfx('pluck', { n: 5 - i, pan: -0.55 });
+    A.sfx('pluck', { n: 5 - i, v: V.whip ? 0.4 : 1, pan: -0.55 });
     // Four or more of them one after the other, up or down. The outer two stand nearly upright, so nobody has to get all six.
     const p = tune[tune.length - 1],
       up = p ? Math.sign(i - p.i) : 0;
@@ -1326,130 +1347,69 @@
   }
 
   /* ---------- sounds ---------- */
-  const night = () => A.state.night > 0.5;
+  const night = () => A.state.night > 0.5,
+    pitch = (d, up = 0) => hz(degree(d, night()) + up);
+  // One round note: it slides from one pitch to another in `by` seconds, and is gone after `secs`.
+  const blip = (d, t, type, from, to, by, loud, secs) =>
+    tone(
+      d,
+      t,
+      type,
+      [
+        [0, from],
+        [by, to]
+      ],
+      [
+        [Math.min(0.005, secs * 0.1), loud],
+        [secs * 0.42, loud * 0.6],
+        [secs, 0]
+      ]
+    );
   Object.assign(A.SFX, {
     // A drop: a small round note that starts under itself. n: how far out, 0 to 7. In a drain you hear it three times.
     drip(d, t, o) {
-      const f = hz(degree(14 + (o.n || 0), night())),
-        v = Math.min(1.25, 0.8 + (o.k || 1) * 0.2);
-      for (let i = 0; i < (A.state.pond === 'drain' ? 3 : 1); i++) {
-        const s = t + i * 0.19,
-          q = v * Math.pow(0.36, i);
-        tone(
-          d,
-          s,
-          'sine',
-          [
-            [0, f * 0.6],
-            [0.022, f],
-            [0.09, f * 1.12]
-          ],
-          [
-            [0.005, 0.27 * q],
-            [0.045, 0.18 * q],
-            [0.11, 0]
-          ]
-        );
-        if (!i) hiss(d, s, 0.06, 0.16 * v, 2600, 900, 0.8);
-        if (!i && o.k > 1.3) hiss(d, s, 0.16, 0.2 * o.k, 600, 1300, 0.6);
-      }
+      const f = pitch(14 + (o.n || 0)) * (0.99 + Math.random() * 0.02), // no two drops are the same drop
+        v = Math.min(1.25, 0.8 + (o.k || 1) * 0.2) * (0.88 + Math.random() * 0.2);
+      for (let i = 0; i < (A.state.pond === 'drain' ? 3 : 1); i++)
+        blip(d, t + i * 0.19, 'sine', f * 0.6, f, 0.022, 0.27 * v * Math.pow(0.36, i), 0.12);
+      hiss(d, t, 0.06, 0.16 * v, 2600, 900, 0.8);
+      if (o.k > 1.3) hiss(d, t, 0.16, 0.2 * o.k, 600, 1300, 0.6);
     },
     // A hand moving through it.
     swash(d, t, o) {
       const v = o.v || 0.5;
       hiss(d, t, 0.24, 0.12 + 0.5 * v, 400 + 260 * v, 800 + 800 * v, 0.6);
     },
+    // A lily pad is a drum. A dustbin lid is a dustbin lid.
     padtap(d, t, o) {
-      const f = hz(degree(o.n || 5, night()) + (o.of === 'lid' ? 24 : 0));
       if (o.of === 'lid')
         for (const [m, l, s] of [
-          [1, 0.09, 0.3],
-          [2.32, 0.05, 0.2],
+          [1, 0.1, 0.3],
+          [2.32, 0.06, 0.2],
           [4.25, 0.03, 0.1]
         ])
-          tone(
-            d,
-            t,
-            'sine',
-            [[0, f * m]],
-            [
-              [0.002, l],
-              [s, 0]
-            ]
-          );
-      else
-        tone(
-          d,
-          t,
-          o.of === 'leaf' || !o.of ? 'sine' : 'triangle',
-          [
-            [0, f * 1.7],
-            [0.018, f],
-            [0.1, f * 0.86]
-          ],
-          [
-            [0.003, 0.3],
-            [0.05, 0.16],
-            [0.12, 0]
-          ]
-        );
-      hiss(d, t, 0.035, 0.12, o.of === 'leaf' ? 700 : 2200, 400, 0.8);
+          blip(d, t, 'sine', pitch(o.n || 5, 24) * m, pitch(o.n || 5, 24) * m, 0.01, l, s);
+      else blip(d, t, o.of === 'stone' ? 'triangle' : 'sine', pitch(o.n || 5) * 1.7, pitch(o.n || 5), 0.018, 0.3, 0.13);
+      hiss(d, t, 0.035, 0.12, o.of === 'stone' ? 2200 : 700, 400, 0.8);
     },
     tink(d, t, o) {
-      const f = hz(degree(13 + (o.n || 0), night()) + 12);
-      for (const [m, l, s] of [
-        [1, 0.13, 0.22],
-        [2.76, 0.05, 0.08]
-      ])
-        tone(
-          d,
-          t,
-          'sine',
-          [[0, f * m]],
-          [
-            [0.002, l],
-            [s, 0]
-          ]
-        );
+      const f = pitch(13 + (o.n || 0), 12);
+      blip(d, t, 'sine', f, f, 0.01, 0.13, 0.24);
+      blip(d, t, 'sine', f * 2.76, f * 2.76, 0.01, 0.05, 0.08);
       hiss(d, t, 0.03, 0.3 + 0.08 * Math.min(6, o.k || 1), 5200, 2400, 0.8);
     },
     icecrack(d, t) {
       hiss(d, t, 0.05, 1.1, 4200, 900, 0.6);
       hiss(d, t + 0.05, 0.18, 0.6, 1500, 400, 0.7);
-      tone(
-        d,
-        t,
-        'triangle',
-        [
-          [0, 310],
-          [0.07, 96]
-        ],
-        [
-          [0.002, 0.3],
-          [0.1, 0]
-        ]
-      );
+      blip(d, t, 'triangle', 310, 96, 0.07, 0.3, 0.12);
     },
     skate(d, t, o) {
       hiss(d, t, 0.2, 0.1 + 0.3 * (o.v || 0.5), 3400, 5400, 1.2);
     },
+    // Dried mud, and stones.
     tok(d, t, o) {
-      const f = hz(degree(8 + (o.n || 0), night()));
-      tone(
-        d,
-        t,
-        'triangle',
-        [
-          [0, f * 1.6],
-          [0.012, f],
-          [0.07, f * 0.94]
-        ],
-        [
-          [0.002, 0.34],
-          [0.03, 0.16],
-          [0.08, 0]
-        ]
-      );
+      const f = pitch(8 + (o.n || 0));
+      blip(d, t, 'triangle', f * 1.6, f, 0.012, 0.34, 0.08);
       hiss(d, t, 0.05, 0.3, 1100, 350, 0.7);
     },
     scrape(d, t, o) {
@@ -1457,19 +1417,7 @@
     },
     // A freewheel.
     ratchet(d, t) {
-      tone(
-        d,
-        t,
-        'triangle',
-        [
-          [0, 2300],
-          [0.012, 1500]
-        ],
-        [
-          [0.001, 0.17],
-          [0.02, 0]
-        ]
-      );
+      blip(d, t, 'triangle', 2300, 1500, 0.012, 0.2, 0.02);
     },
     // Reeds are dry at the top. Each of them says it a little differently.
     reeds(d, t, o) {
@@ -1478,65 +1426,21 @@
     },
     poof(d, t) {
       hiss(d, t, 0.28, 0.7, 1500, 380, 0.5);
-      tone(
-        d,
-        t,
-        'sine',
-        [
-          [0, 260],
-          [0.09, 120]
-        ],
-        [
-          [0.006, 0.16],
-          [0.12, 0]
-        ]
-      );
+      blip(d, t, 'sine', 260, 120, 0.09, 0.16, 0.12);
     },
     shiver(d, t) {
       for (let i = 0; i < 5; i++) hiss(d, t + i * 0.055, 0.05, 0.62 * (1 - i * 0.14), 900 + i * 160, 2200, 0.8);
     },
+    // Somebody very small, trying your finger.
     nib(d, t) {
-      const f = hz(degree(19 + Math.floor(Math.random() * 5), night()));
-      tone(
-        d,
-        t,
-        'sine',
-        [
-          [0, f * 0.8],
-          [0.03, f]
-        ],
-        [
-          [0.004, 0.035],
-          [0.05, 0]
-        ]
-      );
+      const f = pitch(19 + Math.floor(Math.random() * 5));
+      blip(d, t, 'sine', f * 0.8, f, 0.03, 0.04, 0.05);
     },
     pluck(d, t, o) {
-      const f = hz(degree(10 + (o.n || 0), night()) + 12);
-      tone(
-        d,
-        t,
-        'sine',
-        [
-          [0, f * 1.02],
-          [0.03, f]
-        ],
-        [
-          [0.002, 0.13],
-          [0.08, 0.075],
-          [0.36, 0]
-        ]
-      );
-      tone(
-        d,
-        t,
-        'triangle',
-        [[0, f * 2]],
-        [
-          [0.002, 0.026],
-          [0.12, 0]
-        ]
-      );
+      const f = pitch(10 + (o.n || 0), 12),
+        v = o.v || 1;
+      blip(d, t, 'sine', f * 1.02, f, 0.03, 0.14 * v, 0.36);
+      blip(d, t, 'triangle', f * 2, f * 2, 0.01, 0.03 * v, 0.12);
     }
   });
 
@@ -1574,6 +1478,7 @@
     const g = ground(x, y) || 'water',
       k = clamp(size / (V.U * 0.15), 0.4, 2),
       q = padAt(x, y);
+    if (g === 'ice' && !q && size > V.U * 0.09) return !dig(x, y, g); // the ice was not made for this
     crown(x, y, k, q ? size * 0.96 : size * 0.3, g, !!q);
     if (g === 'mud') dust(x, y, 5, 1 + k * 0.4);
     if (g === 'water') wave(x, y, k * 0.8, 0, 0.2);
