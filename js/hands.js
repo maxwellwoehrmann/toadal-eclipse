@@ -403,7 +403,7 @@
     if (!u.held) {
       Object.assign(u, { held: true, t: 0, hang: 0, hangv: 0, was: 0, v: undefined });
       q.settle = null;
-      q.gap = q.sway = 0;
+      q.gap = q.sway = q.stays = 0;
       q.wet = hand.base && hand.base.q === q && hand.base.wet ? 2 : 0;
       q.paint = (c, draw) => {
         c.save();
@@ -585,10 +585,10 @@
   }
   // There are reeds at the sides, and on a phone there are buttons in the corners. Nobody comes up behind those.
   function inSight(x, v) {
-    const phone = V.W < 640 && v > 0.5;
+    const phone = V.W < 640 && v > 0.36;
     return clamp(x, V.U * (phone ? 0.28 : 0.21), V.W - V.U * (phone ? 0.34 : 0.21));
   }
-  // Where he would come down at this height, how long that takes, and how often he hits the sides on the way.
+  // Where he would come down at this height, how long that takes, and how much of it is left after he has hit the sides.
   function lands(a, y, r) {
     const U = V.U,
       g = FALL * U,
@@ -596,8 +596,7 @@
       T = (-vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * Math.max(0, y - a.cy)))) / g;
     let x = a.cx,
       vx = a.vx * U,
-      t = T,
-      hits = 0;
+      t = T;
     for (let i = 0; i < 6 && Math.abs(vx) > 1; i++) {
       const wall = vx > 0 ? V.W - r : r,
         d = (wall - x) / vx;
@@ -605,9 +604,8 @@
       x = wall;
       vx *= -0.55;
       t -= d;
-      hits++;
     }
-    return [clamp(x + vx * t, r, V.W - r), T, hits];
+    return [clamp(x + vx * t, r, V.W - r), T, t];
   }
   // How bad a place that is to come down: on somebody's lily pad, under their nose, or behind them.
   function hidden(q, x, y, v, s) {
@@ -659,9 +657,9 @@
     }
     a.x = a.cx;
     a.y = a.cy + a.size * MID;
-    // a little help with the last part of it
-    const [x, t, hits] = lands(a, floor, a.size * 0.4);
-    if (!hits && t > 0.12) a.vx += clamp((a.lx - x) / U / t, -1, 1) * Math.min(1, dt * 5);
+    // a little help with getting there, if he is not going to bounce, or would only bounce at the very end
+    const [, t, left] = lands(a, floor, a.size * 0.4);
+    if (t > 0.12 && (left === t || left < 0.45)) a.vx += clamp((a.lx - a.cx) / U / t - a.vx, -1, 1) * Math.min(1, dt * 5);
     // everybody watches him go over
     Object.assign(a.seen, { x: a.cx, y: a.cy, t: V.t + 0.25 });
     if (a.thrown)
@@ -709,6 +707,7 @@
         q.away = null;
         settle(q, a.size, a.turn);
         V.sit(q, o);
+        q.stays = o.cow || o.hero || o.on ? 0 : V.t + rnd(18, 30); // he did not choose this, and gets down again after a while
         q.sway = clamp(d, -o.size * 0.3, o.size * 0.3);
         q.swayv = a.vx * V.U * 0.12;
         o.sqv = 11;
@@ -887,7 +886,7 @@
   }
   // Somebody may be sitting there. It is his pad.
   function ashore(q, a, dt) {
-    const r = V.toads.find(o => o.away && o.away.kind === 'sit' && o.away.of === q);
+    const r = V.toads.find(o => o.away && o.away.kind === 'sit' && Math.hypot(o.away.x - q.x, o.away.y - q.y) < q.size * 0.6);
     if (r) {
       if (!a.asked) {
         a.asked = V.t;
@@ -1048,6 +1047,14 @@
         q.swayv *= 0.5;
       }
       if (!q.paint) q.paint = stood(q);
+      if (q.stays && V.t > q.stays && !V.riders(q) && !V.carry) {
+        const { x, y, size } = V.place(q);
+        q.on.sqv -= 4;
+        q.on = null;
+        q.stays = q.sway = 0;
+        q.away = { x, y, size };
+        hopHome(q, 0.45);
+      }
     }
   }
   // You can carry a tower anywhere, but it does not like being shaken.

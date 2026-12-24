@@ -1974,7 +1974,7 @@
         k = Math.min(1, dt * 16),
         x0 = u.x;
       u.x += (clamp(S.ptr.x, 20, S.W - 20) - u.x) * k;
-      u.y += (clamp(S.ptr.y + u.size * 0.55, 40, S.H) - u.y) * k;
+      u.y += (clamp(S.ptr.y + u.size * 0.55 - (S.ptr.mouse ? 0 : S.U * 0.07), 40, S.H) - u.y) * k; // above a finger, so that there is a face to see
       u.vx = (u.x - x0) / Math.max(0.001, dt);
       S.carry.sq = -0.35 + Math.sin(S.t * 9) * 0.08;
     } else if (!D.sweep && S.sweepIn <= 0 && ((S.hover && S.ptr.in && S.ptr.mouse) || (S.keyHeld && !S.egg))) {
