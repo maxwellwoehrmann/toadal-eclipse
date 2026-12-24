@@ -82,10 +82,11 @@
       gap = Math.min(0.09, 0.46 / Math.max(1, rest.length - 1)),
       shut = 1.42,
       last = rest.length ? shut + gap * (rest.length - 1) + 0.08 : shut - 0.2,
-      B = (bye = { t: 0, n, dark, deaf: 0.3, rate: S.life.metas < 2 ? 1 : 2.3, said: 0, kick: 0, left: 1, ticks: 0, look: { ...V.hero.look }, now: null });
+      rate = S.life.metas < 2 ? 1 : 2.3, // from the third life on it is told at more than twice the speed
+      B = (bye = { t: 0, n, dark, rate, deaf: 0.3, said: 0, kick: 0, left: 1, ticks: 0, look: { ...V.hero.look }, now: null });
     curtain();
     hold(true);
-    dusk(B.rate > 1 ? 0.2 : 0.45);
+    dusk(rate > 1 ? 0.2 : 0.45);
     B.lay = [0.16, 1.3];
     B.gloom = [0.76, 1.46];
     B.beds = rest.map((q, i) => [q, shut + gap * i]);
@@ -108,7 +109,7 @@
     V.covered = () => B.t >= B.gloom[1]; // there is nothing to paint in the dark
     V.lookAt = { x: V.hero.x, y: V.hero.y - V.hero.size * 0.6 };
     for (const q of V.toads) q.thinkIn = q.wake;
-    V.bg.travel(NIGHT, 1150 / B.rate);
+    V.bg.travel(NIGHT, 1150 / rate);
     if (M.now && !M.now.go) M.now.go = M.now.t; // something large was being licked. It can go home first
     M.next.length = 0;
     TE.ui.hush();
@@ -220,8 +221,16 @@
   /* ---------- two long strings ---------- */
   // A clear ribbon with two rows of black beads in it, wound about among the lily pads, the way toads do it. [across, down the water]
   const WAY = [
-    [[0.49, 0.73], [0.44, 0.89], [0.34, 0.955], [0.22, 0.92], [0.17, 0.82], [0.25, 0.72], [0.34, 0.64], [0.33, 0.55], [0.22, 0.5], [0.1, 0.52], [0.04, 0.45], [0.1, 0.36], [0.22, 0.36], [0.33, 0.33], [0.35, 0.25], [0.27, 0.19], [0.16, 0.2], [0.09, 0.14], [0.15, 0.08], [0.27, 0.07], [0.36, 0.02]],
-    [[0.51, 0.73], [0.57, 0.92], [0.68, 0.99], [0.8, 0.96], [0.88, 0.87], [0.82, 0.78], [0.71, 0.72], [0.66, 0.62], [0.72, 0.54], [0.84, 0.54], [0.95, 0.49], [0.97, 0.4], [0.87, 0.35], [0.74, 0.37], [0.66, 0.31], [0.69, 0.22], [0.81, 0.2], [0.92, 0.17], [0.9, 0.1], [0.78, 0.09], [0.68, 0.05], [0.7, 0]]
+    [
+      ...[[0.49, 0.73], [0.44, 0.89], [0.34, 0.955], [0.22, 0.92], [0.17, 0.82], [0.25, 0.72], [0.34, 0.64], [0.33, 0.55], [0.22, 0.5]],
+      ...[[0.1, 0.52], [0.04, 0.45], [0.1, 0.36], [0.22, 0.36], [0.33, 0.33], [0.35, 0.25], [0.27, 0.19], [0.16, 0.2], [0.09, 0.14]],
+      ...[[0.15, 0.08], [0.27, 0.07], [0.36, 0.02]]
+    ],
+    [
+      ...[[0.51, 0.73], [0.57, 0.92], [0.68, 0.99], [0.8, 0.96], [0.88, 0.87], [0.82, 0.78], [0.71, 0.72], [0.66, 0.62], [0.72, 0.54]],
+      ...[[0.84, 0.54], [0.95, 0.49], [0.97, 0.4], [0.87, 0.35], [0.74, 0.37], [0.66, 0.31], [0.69, 0.22], [0.81, 0.2], [0.92, 0.17]],
+      ...[[0.9, 0.1], [0.78, 0.09], [0.68, 0.05], [0.7, 0]]
+    ]
   ];
   const strings = { cv: null, key: '', done: 0, beads: [] },
     which = () => TE.game.state.life.metas - (V.egg ? 1 : 0); // whose they are: no two lives lay them quite alike
@@ -232,7 +241,8 @@
       life = which(),
       r = seeded(life * 31 + one * 7 + 5),
       pond = TE.game.state.pond,
-      room = ((TE.backdrop.STIFF || {})[pond] || (TE.backdrop.ART[pond] || {}).pool ? 0.8 : 1) * (life % 2 ? -1 : 1), // not every pond is water from side to side
+      small = (TE.backdrop.STIFF || {})[pond] || (TE.backdrop.ART[pond] || {}).pool, // not every pond is water from side to side
+      room = (small ? 0.8 : 1) * (life % 2 ? -1 : 1),
       P = way.map(([u, v], i) => {
         const j = i && life ? 0.045 : 0;
         v += (r() - 0.5) * j;
@@ -249,7 +259,9 @@
         e = P[Math.min(P.length - 1, i + 2)];
       for (let j = 1; j <= 40; j++) {
         const t = j / 40,
-          f = k => 0.5 * (2 * b[k] + (d[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * d[k] - e[k]) * t * t + (3 * b[k] - a[k] - 3 * d[k] + e[k]) * t * t * t),
+          f = k =>
+            b[k] +
+            0.5 * t * (d[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * d[k] - e[k] + t * (3 * (b[k] - d[k]) + e[k] - a[k]))),
           x = f(0),
           y = f(1),
           w = U * 0.027 * (0.34 + 0.66 * clamp(f(2), 0, 1)),
@@ -433,18 +445,21 @@
     if (out || e.n > 2) return true;
     e.wob = 1;
     if (e.age < e.deaf) return true; // it has only just been laid
-    e.n++;
-    sfx('plop', { size: 0.8 + e.n * 0.2 });
-    sfx('sunup', { i: e.n - 1 });
-    if (e.n > 2) {
+    if (e.n > 1) {
       TE.game.emit('crack'); // which presses the button for you
       return true;
     }
+    knock(++e.n);
     V.ripple(q.x, q.y, q.size * 0.9);
     V.burst(q.x, q.y - V.U * 0.12, 7, ['#dff5ea', '#ffffff', '#bfe9dc'], 0.9, 1.2);
     if (!noSun()) V.bg.travel(WARMER[e.n], 420);
     return true;
   }
+  // Each tap is a little higher than the last, and so is the morning.
+  const knock = n => {
+    sfx('plop', { size: 0.8 + n * 0.2 });
+    sfx('sunup', { i: n - 1 });
+  };
   function stepEgg(dt) {
     const e = V.egg,
       q = V.hero;
@@ -525,12 +540,13 @@
       k = ramp(e.t, 0.15, 0.9) * (1 - o),
       s = (1 + o * 0.25) * (U / R.U); // the pond may be larger than it was when they were painted
     if (k <= 0) return;
+    const bob = Math.sin(V.t * 1.3 + front * 1.4) * U * (0.0022 + 0.005 * e.wob);
     c.globalAlpha = k * 0.72;
-    c.drawImage(R.cv[front], q.x - (R.w / 2) * s, q.y - q.size * 0.03 - (R.h / 2) * s + Math.sin(V.t * 1.3 + front * 1.4) * U * (0.0022 + 0.005 * e.wob), R.w * s, R.h * s);
+    c.drawImage(R.cv[front], q.x - (R.w / 2) * s, q.y - q.size * 0.03 - (R.h / 2) * s + bob, R.w * s, R.h * s);
     c.globalAlpha = 1;
   }
   const lamp = (c, x, y, w, h, a) => {
-    if (!glow) glow = spot(128, 128, [[0, 'rgba(250,255,226,1)'], [0.3, 'rgba(236,250,206,.5)'], [0.62, 'rgba(212,242,196,.15)'], [1, 'rgba(204,240,196,0)']]);
+    if (!glow) glow = spot(128, 128, [[0, '#faffe2'], [0.3, 'rgba(236,250,206,.5)'], [0.62, 'rgba(212,242,196,.15)'], [1, 'rgba(204,240,196,0)']]);
     c.globalAlpha = clamp(a, 0, 1);
     c.drawImage(glow, x - w / 2, y - h / 2, w, h);
     c.globalAlpha = 1;
@@ -651,7 +667,7 @@
   function morning(c, W, H, U) {
     const k = V.egg ? V.egg.warm : after;
     if (k <= 0.01) return;
-    if (!sun) sun = spot(256, 128, [[0, 'rgba(255,214,140,.85)'], [0.35, 'rgba(255,190,120,.42)'], [0.7, 'rgba(255,170,120,.12)'], [1, 'rgba(255,170,120,0)']]);
+    if (!sun) sun = spot(256, 128, [0.85, 0.42, 0.12, 0].map((a, i) => [i / 3, `rgba(255,${[214, 190, 170, 170][i]},${i ? 120 : 140},${a})`]));
     const w = U * (0.9 + 0.7 * k),
       h = U * (0.3 + 0.42 * k);
     c.globalAlpha = clamp(k, 0, 1) * 0.8;
@@ -688,6 +704,7 @@
     out = { t: ROCK, land, deaf: S.life.metas > 2 ? 0.1 : 9, rate: S.life.metas > 2 ? 1.2 : 1, end: LAND, swish: 0 };
     V.egg.n = 3;
     V.egg.wob = 1;
+    knock(3);
     cls('hatching', true);
     if (!noSun()) V.bg.travel(DAWN, 1350);
     TE.ui.hush();
@@ -752,7 +769,8 @@
       hats.v = 40;
       if (big) V.shake = 0.7;
       sfx('plop', { size: 1.4 });
-      for (const d of [-1, 1]) V.burst(q.x + d * q.size * 0.72, q.y, 11, ['#e8fbf2', '#bfe9dc', '#ffffff'], 1.2, 1.4); // out from under you, on both sides
+      // the water goes out from under you, on both sides
+      for (const d of [-1, 1]) V.burst(q.x + d * q.size * 0.72, q.y, 11, ['#e8fbf2', '#bfe9dc', '#ffffff'], 1.2, 1.4);
     }
     for (const k of [0.6, 1, 1.5]) V.ripple(q.x, q.y, q.size * k);
     // a toad, a fly, and then everybody else
@@ -790,8 +808,10 @@
       const len = r * 2.9 * tail,
         bone = [];
       for (let i = 0; i < 8; i++) {
-        const s = i / 7;
-        bone.push([-r * 0.5 - len * s, Math.sin(t * 25 - s * 4) * r * 0.78 * Math.pow(s, 1.3) * (0.35 + 0.65 * tail), r * 0.62 * Math.sin(Math.PI * (0.16 + 0.84 * s)) * (0.5 + 0.5 * tail) + r * 0.05]);
+        const s = i / 7,
+          wag = Math.sin(t * 25 - s * 4) * 0.78 * Math.pow(s, 1.3) * (0.35 + 0.65 * tail),
+          wide = 0.05 + 0.62 * Math.sin(Math.PI * (0.16 + 0.84 * s)) * (0.5 + 0.5 * tail);
+        bone.push([-r * 0.5 - len * s, r * wag, r * wide]);
       }
       c.beginPath();
       TE.draw.smooth(c, [...bone.map(p => [p[0], p[1] - p[2]]), ...bone.slice().reverse().map(p => [p[0], p[1] + p[2]])]);
@@ -917,7 +937,15 @@
         c.strokeStyle = col;
         c.stroke();
       }
-    body(c, q, q.x, y, s, { look: { x: 0, y: k < 0.6 ? -0.6 : 0.5 }, blink: 0, open: k < 0.7 ? 0.3 : 0, squash: -Math.sin(k * Math.PI) * 0.9, dangle: 1, awake: true, lift: 16 * k * k });
+    const up = k < 0.6; // it looks where it is going, and then where it is coming down
+    body(c, q, q.x, y, s, {
+      look: { x: 0, y: up ? -0.6 : 0.5 },
+      open: up ? 0.3 : 0,
+      squash: -Math.sin(k * Math.PI) * 0.9,
+      dangle: 1,
+      awake: true,
+      lift: 16 * k * k
+    });
   }
   // Painted at its full size and made smaller, so that growing up costs nothing.
   function body(c, q, x, y, s, pose) {
