@@ -175,7 +175,8 @@
     if (!ok || M.on.length || V.toads.length < 5 || (M.wait -= dt) > 0) return;
     M.wait = rnd(6, 13);
     if (!M.bag.length) {
-      M.bag = V.calm ? ['blinks', 'glance', 'blinks', 'peek'] : ['yawn', 'lean', 'blinks', 'nap', 'glance', 'peek', ...(TE.game.derived.night ? ['nap', 'yawn', 'lean'] : ['miss', 'miss', 'glance'])];
+      M.bag = ['blinks', 'glance', 'peek'];
+      if (!V.calm) M.bag.push('yawn', 'lean', 'nap', ...(TE.game.derived.night ? ['nap', 'yawn', 'lean'] : ['miss', 'miss', 'glance']));
       M.bag.sort(() => Math.random() - 0.5);
     }
     if (M.MOODS[M.bag.pop()]() === false) M.wait = 1.5;

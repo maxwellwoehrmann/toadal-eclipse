@@ -180,7 +180,8 @@
       A.sfx('plop', { size: 1.7 });
       A.sfx('crowned');
       stare(x + U * 0.06, y - U * 0.25, 1.4);
-      for (const f of V.flies) if (V.plain(f) && !f.still && Math.hypot(f.x - x, f.y - y + U * 0.15) < U * 0.35) f.vx += (Math.sign(f.x - x) || 1) * U * 0.5;
+      for (const f of V.flies)
+        if (V.plain(f) && !f.still && Math.hypot(f.x - x, f.y - y + U * 0.15) < U * 0.35) f.vx += (Math.sign(f.x - x) || 1) * U * 0.5;
     }
     // Everyone is thrilled.
     if (now(L, DOWN + 0.12) && !V.calm) for (const q of everybody()) q.small = V.t + rnd(0, 0.1);
@@ -287,7 +288,10 @@
     return lamp.cv;
   }
   // It takes it a moment to be sure.
-  const flicker = t => (t < 0.05 ? +(t >= 0) : t < 0.12 ? 0 : t < 0.17 ? 0.8 : t < 0.3 ? 0 : 1 + 0.6 * Math.exp(-5 * (t - 0.3)) * Math.min(1, (t - 0.3) * 20));
+  function flicker(t) {
+    if (t < 0.3) return t < 0 ? 0 : t < 0.05 ? 1 : t < 0.12 ? 0 : t < 0.17 ? 0.8 : 0;
+    return 1 + 0.6 * Math.exp(-5 * (t - 0.3)) * Math.min(1, (t - 0.3) * 20);
+  }
   function drawLamp(c, U) {
     if (!S().up.light || V.only) return;
     const L = V.bg.light(),

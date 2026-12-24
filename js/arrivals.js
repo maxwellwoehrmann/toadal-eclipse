@@ -142,11 +142,15 @@
   function stepPads(dt) {
     V.padK = S().up.pads ? BIGGER : 1;
     for (const q of afloat) {
-      const p = q.pad;
-      p.vy += (-p.y * 240 - p.vy * 12) * dt;
-      p.y += p.vy * dt;
-      p.va += (-p.a * 95 - p.va * 4.6) * dt;
-      p.a += p.va * dt;
+      const p = q.pad,
+        n = Math.ceil(dt / 0.02), // in small steps, because on a slow machine a spring in large steps throws people at the Moon
+        h = dt / n;
+      for (let i = 0; i < n; i++) {
+        p.vy += (-p.y * 240 - p.vy * 12) * h;
+        p.y += p.vy * h;
+        p.va += (-p.a * 95 - p.va * 4.6) * h;
+        p.a += p.va * h;
+      }
       if (p.grow) {
         const k = ramp((p.t += dt), 0, 0.32);
         p.k = lerp(p.grow, 1, V.calm ? soft(k) : past(k));
@@ -812,7 +816,10 @@
     if (e.t >= P.end) finish(e);
   }
   // How long it is until the narrator should say who that was.
-  const until = e => e.wait + (e.plan.hello === undefined ? 0.35 : e.plan.hello) + (!e.falling ? 0 : e.first && e.plan.hill ? e.plan.hill + 0.62 : HEAVY[e.id] ? 0.33 : 0.49);
+  function until(e) {
+    const { hello = 0.35, hill } = e.plan;
+    return e.wait + hello + (!e.falling ? 0 : e.first && hill ? hill + 0.62 : HEAVY[e.id] ? 0.33 : 0.49);
+  }
 
   /* ---------- the ones there is no room for ---------- */
   // The pads are full, so they land on somebody, apologise, and get into the water.
@@ -846,10 +853,32 @@
     }
     sweep(drops, p => p.done || shut());
   }
+  // On the way down they all look the same, and legs are a great many strokes of the pen, so that part is painted once and stamped.
+  const stamps = new Map();
+  function falling(c, id, x, y, size, d, z, side) {
+    const px = Math.ceil(size / 3) * 3,
+      key = [id, px, d, z, side, V.dpr].join(),
+      hour = TE.light.stamp();
+    let s = stamps.get(key);
+    if (!s || s.hour !== hour) {
+      const k = (px / 100) * V.dpr,
+        cv = s ? s.cv : document.createElement('canvas');
+      if (!s && stamps.size > 40) stamps.clear();
+      if (!s) stamps.set(key, (s = { cv }));
+      s.hour = hour;
+      cv.width = 200 * k;
+      cv.height = 220 * k;
+      const g = cv.getContext('2d');
+      drawToad(g, id, 100 * k, 160 * k, px * V.dpr, { look: { x: d * 0.6, y: 0.3 }, squash: -1, open: 0.7, dangle: 1 }, 1, z, side);
+    }
+    c.drawImage(s.cv, x - size, y - size * 1.6, size * 2, size * 2.2);
+  }
   function drawDrops(c) {
     for (const p of drops) {
       if (p.t < 0) continue;
       const q = p.q,
+        z = TE.light.zone(q),
+        side = V.sideOf(q),
         top = q.y - q.size * (0.8 - Math.max(0, q.sq) * 0.16),
         look = { x: p.d * 0.6, y: 0.3 };
       let x = q.x,
@@ -857,16 +886,17 @@
         size = p.size,
         P = { look, squash: 1.3 * Math.sin(((p.t - FALL) / SIT) * Math.PI) };
       if (p.t < FALL) {
-        y = lerp(-q.size * 0.4, top, Math.pow(p.t / FALL, 2));
-        P = { look, squash: -1, open: 0.7, dangle: 1, t: V.t };
-      } else if (p.t > FALL + SIT) {
+        falling(c, p.id, x, lerp(-q.size * 0.4, top, Math.pow(p.t / FALL, 2)), size, p.d, z, side);
+        continue;
+      }
+      if (p.t > FALL + SIT) {
         const k = (p.t - FALL - SIT) / LEAP;
         x += p.d * q.size * 1.05 * k;
         y = lerp(top, q.y + q.size * 0.12, k * k) - Math.sin(k * Math.PI) * q.size * 0.45;
         size *= 1 - 0.25 * k;
         P = { look, squash: -0.5 };
       }
-      drawToad(c, p.id, x, y, size, P, V.dpr, TE.light.zone(q), V.sideOf(q));
+      drawToad(c, p.id, x, y, size, P, V.dpr, z, side);
     }
   }
   // Those who do not fall out of the sky have their own way of saying that there is one more of them.
