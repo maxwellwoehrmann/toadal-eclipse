@@ -335,12 +335,14 @@
       }
     }
   }
-  function deliver() {
+  // quietly: it counts as delivered, and whoever asked will bring it in a moment
+  function deliver(quietly) {
     const at = S.flags.card;
     if (!at || S.cards.includes(at) || !CARDS.some(c => c.at === at)) return;
     S.flags.card = 0;
     S.cards.push(at);
-    arrive(at);
+    if (!quietly) arrive(at);
+    return at;
   }
   function arrive(at) {
     const n = U.el('button', 'post', '<canvas width="96" height="72"></canvas>');
@@ -435,7 +437,7 @@
       })
       .on('stretch', p => {
         V.hero.sqv = p.auto ? -3 : -7;
-        if (!p.auto) TE.moments.stretch();
+        if (!p.auto) TE.moments.stretch(p.n);
       })
       .on('upgrade', u => {
         if (!S.told[u.id] && voice(u.joke, { p: 0.5 })) S.told[u.id] = 1; // what it looks like is up to the shop: see serve() in ui.js
@@ -448,13 +450,15 @@
         const L = g.ladder,
           nx = L[S.run.marks];
         if (!p.first) return p.auto || TE.lives.on || TE.moments.pass(p.mark); // on: you have hatched with it already behind you
-        const to = nx && nx.m < g.moonM() ? nx : X.MARK.moon;
+        const to = nx && nx.m < g.moonM() ? nx : X.MARK.moon,
+          post = !S.life.eclipses && S.flags.card !== to.id && deliver(true);
+        // one thing at a time: first the lick, then what it was, then where the fly is now, and then the post
         TE.moments.reach(p.mark, cue => {
           voice(p.mark.say, { p: 4, cue });
           if (!S.life.eclipses && p.mark.id !== 'eyebrow') voice(to.fly, { p: 3, tag: 'fly' });
+          if (post) arrive(post);
         });
         if (S.life.eclipses) return;
-        if (S.flags.card && S.flags.card !== to.id) deliver();
         S.flags.card = to.id;
         cardAt = performance.now() + rnd(35, 70) * 1000;
       })

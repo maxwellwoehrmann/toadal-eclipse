@@ -34,7 +34,7 @@
     return [m.x, m.y + m.tall * (1 - high() / 100)];
   }
   const worth = () => TE.game.derived.stretchBonus * TE.game.derived.markBonus;
-  function stretch() {
+  function stretch(n = 1) {
     const g = TE.game,
       S = g.state,
       D = g.derived,
@@ -46,7 +46,7 @@
     if (!L) {
       const at = measure(),
         h = high();
-      L = M.up = { at, h, v: 0, n: 0, t: 0, idle: 0, on: -1, from: worth() / (1 + TE.data.STRETCH.bonus + D.add('stretch.power')), kick: 9 };
+      L = M.up = { at, h, v: 0, n: 0, t: 0, idle: 0, on: -1, from: worth() / (1 + TE.data.STRETCH.bonus + D.add('stretch.power')) ** n, kick: 9 };
       $('#climb').classList.add('led');
       L.g = V.shoot(
         V.hero,
@@ -58,11 +58,11 @@
             if (L.on >= 0 || M.up !== L) return;
             L.on = L.t;
             V.smack(L.g.tx, L.g.ty, V.U * 0.022);
-            TE.audio.sfx('pull', { n: 0, pan: 0.6 });
+            TE.audio.sfx('onemore', { n: 0, pan: 0.6 });
           }
         }
       );
-    } else if (L.on >= 0) TE.audio.sfx('pull', { n: L.n, pan: 0.6 });
+    } else if (L.on >= 0) TE.audio.sfx('onemore', { n: L.n, pan: 0.6 });
     L.n++;
     L.idle = 0;
     L.kick = 0;
@@ -74,7 +74,7 @@
     M.up = null;
     if (!L.g.over) L.g.hold = Math.min(L.g.hold, Math.max(0, L.g.t - L.g.out));
     if (pinch()) {
-      pinch().style.setProperty('--h', C.tall.toFixed(1) + '%');
+      TE.ui.strip(C.tall);
       C.offsetWidth; // so that it does not go the last bit twice
     }
     C.classList.remove('led');
@@ -101,7 +101,7 @@
         L.v += ((to - L.h) * (V.calm ? 420 : 640) - L.v * (V.calm ? 41 : 27)) * h;
         L.h += L.v * h;
       }
-      pinch().style.setProperty('--h', L.h.toFixed(2) + '%');
+      TE.ui.strip(L.h);
       if (L.idle > 0.19 && L.t - L.on > 0.27) return letUp();
     }
     const pull = Math.min(1, Math.abs(L.v) / 90),
@@ -141,10 +141,19 @@
     M.passed = V.t;
     const rock = () => {
       if (!V.calm && n.firstChild.animate)
-        n.firstChild.animate([{ rotate: '0deg', scale: 1 }, { rotate: '-26deg', scale: 1.3, offset: 0.2 }, { rotate: '18deg', scale: 1.12, offset: 0.5 }, { rotate: '-9deg', scale: 1, offset: 0.75 }, { rotate: '0deg', scale: 1 }], {
-          duration: 340,
-          easing: 'ease-out'
-        });
+        n.firstChild.animate(
+          [
+            { rotate: '0deg', scale: 1 },
+            { rotate: '-26deg', scale: 1.3, offset: 0.2 },
+            { rotate: '18deg', scale: 1.12, offset: 0.5 },
+            { rotate: '-9deg', scale: 1, offset: 0.75 },
+            { rotate: '0deg', scale: 1 }
+          ],
+          {
+            duration: 340,
+            easing: 'ease-out'
+          }
+        );
       TE.audio.sfx('note', { n: 4 });
     };
     if (M.up) {
@@ -162,7 +171,22 @@
   // sitting on the thing a moment ago. You lick the thing instead, slowly, from the bottom to the top. It gets over it, falls
   // out of the glass, and lives on the far bank from then on.
   // This never stops the pond. A tap on a fly takes the tongue away, and then the rest goes by quickly.
-  const T = { tongue: 0.13, open: 0.26, opened: 0.52, come: 0.7, away: 0.8, hit: 0.92, top: 1.4, off: 1.5, back: 1.56, shut: 2.02, gone: 2.2, fall: 2.27, land: 2.64, end: 2.96 };
+  const T = {
+    tongue: 0.13,
+    open: 0.26,
+    opened: 0.52,
+    come: 0.7,
+    away: 0.8,
+    hit: 0.92,
+    top: 1.4,
+    off: 1.5,
+    back: 1.56,
+    shut: 2.02,
+    gone: 2.2,
+    fall: 2.27,
+    land: 2.64,
+    end: 2.96
+  };
   const STAR = [
     [0.3, 0.33],
     [0.64, 0.13],
@@ -250,6 +274,23 @@
     c.fillRect(-z, -z, z * 2, z * 2);
     route(L);
   }
+  // A smooth line through some points, n steps from each one to the next.
+  function through(K, n) {
+    const out = [];
+    for (let i = 0; i < K.length - 1; i++) {
+      const a = K[Math.max(0, i - 1)],
+        b = K[i],
+        d = K[i + 1],
+        e = K[Math.min(K.length - 1, i + 2)];
+      for (let j = 0; j < n; j++) {
+        const t = j / n,
+          at = k => 2 * b[k] + (d[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * d[k] - e[k]) * t * t + (3 * b[k] - a[k] - 3 * d[k] + e[k]) * t ** 3;
+        out.push([at(0) / 2, at(1) / 2]);
+      }
+    }
+    out.push([...K[K.length - 1]]);
+    return out;
+  }
   // The way your tongue takes, in shares of the glass: from where it comes from to the thing, and then up the thing.
   function route(L) {
     const [ax, ay, az] = L.view.at,
@@ -262,25 +303,13 @@
       bend = far ? 0.16 : -0.34,
       via = L.view.via || [fx + dx * 0.5 - dy * bend, fy + dy * 0.5 + dx * bend],
       K = [[fx, fy], via, ...lick],
-      pts = [];
+      pts = through(K, 7);
     let len = 0;
-    for (let i = 0; i < K.length - 1; i++) {
-      const a = K[Math.max(0, i - 1)],
-        b = K[i],
-        d = K[i + 1],
-        e = K[Math.min(K.length - 1, i + 2)];
-      if (i === 2) L.touch = len;
-      for (let j = 0; j < 7; j++) {
-        const t = j / 7,
-          q = [0, 1].map(n => 0.5 * (2 * b[n] + (d[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * d[n] - e[n]) * t * t + (3 * b[n] - a[n] - 3 * d[n] + e[n]) * t * t * t));
-        if (pts.length) len += Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][1]);
-        pts.push([q[0], q[1], len]);
-      }
-    }
-    const end = K[K.length - 1],
-      last = pts[pts.length - 1];
-    len += Math.hypot(end[0] - last[0], end[1] - last[1]);
-    pts.push([end[0], end[1], len]);
+    pts.forEach((p, i) => {
+      if (i) len += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+      p[2] = len;
+    });
+    L.touch = pts[14][2]; // where it meets the thing: two points on, seven steps each
     L.pts = pts;
     L.len = len;
     L.thin = fw;
@@ -338,32 +367,29 @@
       m = V.mouthOf(q),
       top = L.y - L.r - 1,
       K = [
-        [0, (m.y - q.y) / s],
-        [30, (m.y - q.y) / s + 5],
+        [0, (m.y - q.y) / s + 9],
+        [27, (m.y - q.y) / s + 9],
         [L.x + L.r * 1.9, L.y + L.r * 0.9],
         [L.x + L.r * 1.55, top + L.r * 0.3],
         [L.x + L.r * 0.5, top - 2],
         [L.x - L.r * 0.9, top + 1]
       ];
-    const at = [];
-    for (let i = 0; i < K.length - 1; i++)
-      for (let j = 0; j < 6; j++) {
-        const t = j / 6,
-          a = K[Math.max(0, i - 1)],
-          b = K[i],
-          d = K[i + 1],
-          e = K[Math.min(K.length - 1, i + 2)];
-        at.push([0, 1].map(n => 0.5 * (2 * b[n] + (d[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * d[n] - e[n]) * t * t + (3 * b[n] - a[n] - 3 * d[n] + e[n]) * t * t * t)));
-      }
-    at.push(K[5]);
+    const at = through(K, 6);
     const list = at.slice(0, Math.max(2, Math.round(k * (at.length - 1)) + 1)).map(p => [q.x + p[0] * s, q.y - q.hop + p[1] * s, 1]);
     return k === 1 ? list[list.length - 1] : list;
   }
   function drawFace(c) {
     const L = M.face;
     if (!L || L.t >= 0.6) return;
-    const k = L.t < 0.06 ? 0 : L.t < 0.2 ? eOut((L.t - 0.06) / 0.14) * 0.76 : L.t < 0.42 ? 0.76 + 0.23 * ((L.t - 0.2) / 0.22) : 0.99 * (1 - eIn((L.t - 0.42) / 0.18));
-    if (k > 0.02) ribbon(c, brow(k), V.U * 0.0135, 1);
+    const k =
+      L.t < 0.06
+        ? 0
+        : L.t < 0.2
+          ? eOut((L.t - 0.06) / 0.14) * 0.76
+          : L.t < 0.42
+            ? 0.76 + 0.23 * ((L.t - 0.2) / 0.22)
+            : 0.99 * (1 - eIn((L.t - 0.42) / 0.18));
+    if (k > 0.02) ribbon(c, brow(k), V.U * 0.0135);
   }
   // Something that has just been hit: a wobble that dies away. An exact curve, so a slow frame cannot make it explode.
   const ring = (t, size, fast, fade) => (t < 0 ? 0 : size * Math.exp(-fade * t) * Math.sin(fast * t));
@@ -378,7 +404,8 @@
     const L = M.now;
     if (!L) {
       // a caller at the water, a burp or a letter goes first
-      if (M.next.length && !quiet() && !M.face && !M.up && !V.belch && !(TE.guests && TE.guests.now) && !document.querySelector('dialog')) begin(M.next.shift());
+      if (M.next.length && !quiet() && !M.face && !M.up && !V.belch && !(TE.guests && TE.guests.now) && !document.querySelector('dialog'))
+        begin(M.next.shift());
       return;
     }
     if (quiet() || V.leaving) return end();
@@ -413,13 +440,14 @@
       if (!V.calm) V.stop = 0.07;
       TE.audio.sfx('slap');
       TE.audio.sfx('land');
-      TE.audio.sfx('drag', { secs: (T.top - T.hit) / L.fast });
-      if (L.mark.id === 'sun') TE.audio.sfx('scorch');
+      TE.audio.sfx('longlap', { secs: (T.top - T.hit) / L.fast });
+      if (L.mark.id === 'sun') TE.audio.sfx('hotlap');
       L.say(!M.next.length);
       L.said = true;
     }
     if (crossed(L, was, T.off)) TE.audio.sfx('unstick');
     if (crossed(L, was, T.shut)) TE.audio.sfx('tick');
+    if (crossed(L, was, T.fall) && !L.star && !V.calm) TE.audio.sfx('tumble');
     V.lookAt = L.t < T.fall ? { x: L.x, y: L.y } : { x: L.home[0], y: L.home[1] };
     if (crossed(L, was, T.land)) {
       const [x, y, z] = L.home;
@@ -447,14 +475,22 @@
   }
 
   // A tongue with a near end and a far end. P: [x, y, how wide it is there, 0 to 1], w: how wide that is.
-  function ribbon(c, P, w, size) {
+  const PINK = { edge: '#a82a4c', mid: '#ff6d8a', core: 'rgba(255,214,222,.75)', wet: 'rgba(255,230,235,.9)', k: 1 };
+  function ribbon(c, P, w) {
     if (P.length < 2) return;
-    const n = P.length;
+    const n = P.length,
+      ink = (V.ink && V.ink(V.hero)) || PINK; // it is not always pink (powers.js)
+    w *= ink.k;
     for (const [k, col] of [
-      [0.875, '#a82a4c'],
-      [0.56, '#ff6d8a'],
-      [0.15, 'rgba(255,214,222,.75)']
+      [0.875, ink.edge],
+      [0.56, ink.mid],
+      [0.15, ink.core]
     ]) {
+      c.fillStyle = col;
+      if (P[0][2] > 0.5 && k > 0.2) {
+        oval(c, P[0][0], P[0][1], w * k, w * k); // the root of it is round
+        c.fill();
+      }
       c.beginPath();
       for (const d of [1, -1])
         for (let j = 0; j < n; j++) {
@@ -466,15 +502,14 @@
           c.lineTo(P[i][0] - (b[1] - a[1]) * z, P[i][1] + (b[0] - a[0]) * z);
         }
       c.closePath();
-      c.fillStyle = col;
       c.fill();
     }
     const [x, y, s] = P[n - 1],
-      r = w * s * size;
+      r = w * s;
     for (const [dx, dy, rx, col] of [
-      [0, 0, 1.35, '#a82a4c'],
-      [0, 0, 1.02, '#ff6d8a'],
-      [0.3, -0.35, 0.32, 'rgba(255,230,235,.9)']
+      [0, 0, 1.35, ink.edge],
+      [0, 0, 1.02, ink.mid],
+      [0.3, -0.35, 0.32, ink.wet]
     ]) {
       oval(c, x + dx * r, y + dy * r, r * rx, r * rx);
       c.fillStyle = col;
@@ -483,7 +518,7 @@
   }
   // The thing, as it feels just now, with whatever your tongue has left on it.
   function paint(L) {
-    const secs = L.t < T.hit ? 0 : Math.min(1.25, L.t - T.hit),
+    const secs = L.t < T.hit ? 0 : Math.min(1.24, 0.001 + Math.floor((L.t - T.hit) * 25) / 25), // twenty-five times a second will do
       far = L.t < T.hit ? 0 : clamp((L.t - T.hit) / (T.top - T.hit), 0, 1);
     if (secs === L.drawn) return;
     L.drawn = secs;
@@ -498,19 +533,15 @@
     if (L.view.dark) halo(L, c);
     if (!far) return;
     // from now on it is wet down one side
-    const P = L.view.lick.map(p => [(p[0] / 40) * z, (p[1] / 40) * z]),
-      e = soft(far),
-      way = [];
-    for (let i = 0; i <= 8; i++) {
-      const t = (i / 8) * e,
-        a = t < 0.5 ? 0 : 1,
-        k = t * 2 - a,
-        o = P[Math.max(0, a - 1)],
-        b = P[a],
-        d = P[a + 1],
-        f = P[Math.min(2, a + 2)];
-      way.push([0, 1].map(n => 0.5 * (2 * b[n] + (d[n] - o[n]) * k + (2 * o[n] - 5 * b[n] + 4 * d[n] - f[n]) * k * k + (3 * b[n] - o[n] - 3 * d[n] + f[n]) * k * k * k)));
-    }
+    const P = through(
+        L.view.lick.map(p => [(p[0] / 40) * z, (p[1] / 40) * z]),
+        8
+      ),
+      way = Array.from({ length: 9 }, (_, i) => {
+        const at = i * 2 * soft(far),
+          j = Math.min(15, Math.floor(at));
+        return [lerp(P[j][0], P[j + 1][0], at - j), lerp(P[j][1], P[j + 1][1], at - j)];
+      });
     c.globalCompositeOperation = 'source-atop';
     line(c, way, z * 0.16, 'rgba(24,104,134,.2)');
     const off = (d, i0, i1) => way.slice(i0, i1).map((p, i) => [p[0] + d * z + Math.sin((i + i0) * 1.7) * z * 0.005, p[1]]);
@@ -544,7 +575,8 @@
     if (L.t >= T.fall) return drawFall(c, U, true);
     const t = L.t,
       r = L.r,
-      x = L.x,
+      jolt = V.calm || L.view.still ? 0 : ring(t - T.hit, r * 0.05, 34, 9), // it was a wet one
+      x = L.x + jolt,
       [ax, ay] = L.view.at,
       grow = clamp((t - T.open) / (T.opened - T.open), 0, 1),
       shut = clamp((t - T.shut) / (T.gone - T.shut), 0, 1),
@@ -592,7 +624,7 @@
       }
     }
     if (shut) {
-      const s = lerp(1, (L.home[2] * 3) / L.size, soft(shut));
+      const s = V.calm ? 1 : lerp(1, (L.home[2] * 3) / L.size, soft(shut));
       c.save();
       c.translate(x + ax * r, L.y + ay * r - Math.sin(clamp((t - T.gone) / (T.fall - T.gone), 0, 1) * Math.PI) * r * 0.06);
       c.scale(s, s);
@@ -604,17 +636,24 @@
     if (told > 0) {
       const z = clamp(U * 0.056, 20, 46),
         ty = L.y + r * 1.08 + z * 0.7,
-        fit = Math.min(1, (W - 26) / width(c, L.mark.name, z)),
-        s = V.calm ? 1 : 0.7 + 0.3 * spring(told);
+        room = W - (W > 640 ? 26 : ty + z * 1.4 > H - 100 ? 190 : 100), // on a phone there are buttons on both sides further down
+        words = sentence(c, L.mark.name, z, room),
+        s = (V.calm ? 1 : 0.7 + 0.3 * spring(told)) * Math.min(1, ...words.map(q => room / width(c, q, z)));
       c.globalAlpha = told;
-      V.text(c, x, ty, L.mark.name, z * fit * s, '#fff6d6');
-      V.text(c, x, ty + z * 0.76, TE.dist(L.mark.m), z * 0.62 * s, '#fff6d6');
+      words.forEach((q, i) => V.text(c, L.x, ty + i * z * s, q, z * s, '#fff6d6'));
+      V.text(c, L.x, ty + (words.length - 1) * z * s + z * 0.76, TE.dist(L.mark.m), z * 0.62, '#fff6d6');
     }
     c.restore();
   }
   function width(c, text, z) {
     c.font = `${z}px "Bagel Fat One","Baloo 2",sans-serif`;
     return c.measureText(text).width;
+  }
+  // On one line if there is room, and otherwise on two that are about as long as each other.
+  function sentence(c, text, z, room) {
+    if (width(c, text, z) <= room) return [text];
+    const at = [...text.matchAll(/ /g)].map(m => m.index).sort((a, b) => Math.abs(a - text.length / 2) - Math.abs(b - text.length / 2))[0];
+    return at ? [text.slice(0, at), text.slice(at + 1)] : [text];
   }
   // The thing at the moment, rocking on whatever it rocks on.
   function thing(c, L, x, y) {
@@ -664,12 +703,18 @@
     thing(c, L, ax * r, ay * r);
     // your tongue, from a long way down
     const way =
-      t < T.come ? 0 : t < T.hit ? L.touch * Math.pow((t - T.come) / (T.hit - T.come), 1.5) : t < T.off ? L.touch + (L.len - L.touch) * soft(clamp((t - T.hit) / (T.top - T.hit), 0, 1)) : L.len * (1 - eIn(clamp((t - T.off) / 0.2, 0, 1)));
+      t < T.come
+        ? 0
+        : t < T.hit
+          ? L.touch * Math.pow((t - T.come) / (T.hit - T.come), 1.5)
+          : t < T.off
+            ? L.touch + (L.len - L.touch) * soft(clamp((t - T.hit) / (T.top - T.hit), 0, 1))
+            : L.len * (1 - eIn(clamp((t - T.off) / 0.2, 0, 1)));
     if (way > 0.02) {
       const P = part(L, way).map(p => [p[0] * r, p[1] * r, lerp(L.thin, 1, Math.pow(Math.min(1, p[2] / L.touch), 1.5))]),
         pat = t > T.top && t < T.off ? Math.sin(((t - T.top) / (T.off - T.top)) * Math.PI) * r * 0.05 : 0; // it was sitting just here
       P[P.length - 1][1] -= pat;
-      ribbon(c, P, r * 0.15, 1);
+      ribbon(c, P, r * 0.15);
     }
     // the slap
     const p = (t - T.hit) / 0.17;
@@ -699,7 +744,13 @@
       for (let i = 0; i < 7; i++) {
         const a = -2.7 + i * 0.36,
           d = (0.34 + (i % 3) * 0.16) * s;
-        oval(c, (m[0] + 0.04 + Math.cos(a) * d) * r, (m[1] + 0.1 + Math.sin(a) * d + (hot ? -0.5 : 1.5) * s * s) * r, r * (hot ? 0.05 + s * 0.12 : 0.024), r * (hot ? 0.05 + s * 0.1 : 0.03));
+        oval(
+          c,
+          (m[0] + 0.04 + Math.cos(a) * d) * r,
+          (m[1] + 0.1 + Math.sin(a) * d + (hot ? -0.5 : 1.5) * s * s) * r,
+          r * (hot ? 0.05 + s * 0.12 : 0.024),
+          r * (hot ? 0.05 + s * 0.1 : 0.03)
+        );
         c.fillStyle = hot ? `rgba(255,250,236,${0.6 * (1 - s / 0.7)})` : i % 2 ? '#e8fbf2' : '#bfe9dc';
         c.fill();
       }
@@ -749,7 +800,13 @@
     TE.data.BEYOND.forEach((m, i) => {
       if (!S.marks[m.id] || V.coming[m.id]) return;
       c.globalAlpha = (0.35 + 0.6 * n) * (0.85 + 0.15 * Math.sin(V.t * 1.3 + i * 2));
-      TE.views.glint(c, STAR[i][0] * W, STAR[i][1] * H, U * (i ? 0.014 : 0.02), ['#ffd34a', '#f0d2b0', '#fff0a0', '#ff9a7a', '#d3c8ff', '#b5dcff', '#ffffff'][i]);
+      TE.views.glint(
+        c,
+        STAR[i][0] * W,
+        STAR[i][1] * H,
+        U * (i ? 0.014 : 0.02),
+        ['#ffd34a', '#f0d2b0', '#fff0a0', '#ff9a7a', '#d3c8ff', '#b5dcff', '#ffffff'][i]
+      );
     });
     c.globalAlpha = 1;
   }
@@ -761,7 +818,7 @@
   const { tone, hiss, hz, degree } = TE.audio.kit;
   Object.assign(TE.audio.SFX, {
     // One more bit of tongue. Rubber, going up the scale for as long as you hold the button.
-    pull(d, t, o) {
+    onemore(d, t, o) {
       const f = hz(degree(1 + Math.min(16, o.n || 0), TE.audio.state.night > 0.5) + 12);
       tone(
         d,
@@ -790,7 +847,7 @@
       );
     },
     // The slow part.
-    drag(d, t, o) {
+    longlap(d, t, o) {
       const k = o.secs || 0.45;
       hiss(d, t, k * 1.15, 0.3, 360, 2700, 2.6);
       tone(
@@ -809,7 +866,25 @@
         ]
       );
     },
-    scorch(d, t) {
+    // On its way down to the bank, over and over.
+    tumble(d, t) {
+      tone(
+        d,
+        t,
+        'sine',
+        [
+          [0, 1150],
+          [0.12, 1000],
+          [0.36, 430]
+        ],
+        [
+          [0.03, 0.05],
+          [0.25, 0.075],
+          [0.37, 0]
+        ]
+      );
+    },
+    hotlap(d, t) {
       hiss(d, t, 0.9, 0.34, 6400, 3000, 0.6);
     }
   });

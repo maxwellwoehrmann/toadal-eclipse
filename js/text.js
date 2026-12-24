@@ -73,6 +73,7 @@
     rain: 'Rain. Everybody looks up.',
     wall: 'There is a fly on the wall. Not in the pond. On the wall.',
     wallGot: 'You did not know you could do that either.',
+    silk: 'You have eaten the wrapping as well.',
     moon: [
       'That is the Moon. It is 384,400 kilometres away. You have {reach}.',
       'Still the Moon.',
@@ -133,6 +134,15 @@
     axolotl: ['I am a frog', 'definitely a frog', 'glub', 'nobody knows', 'ribbit?'],
     golden: ['']
   };
+  // Whoever was living in the house fly, on being put down somewhere else. Each of these is said once.
+  const MOVED = [
+    'that was my house',
+    'I had just done the kitchen',
+    'it was a listed building',
+    'nobody mentioned a viewing',
+    'I will need a forwarding address',
+    'it looked bigger in the picture'
+  ];
   // Some days are not like the others. Said once, on the day.
   const DAYS = {
     '01-01': 'It is a new year. It is the same pond.',
@@ -446,5 +456,5 @@
 // What the others say when you have had enough.
   const BURPED = ['pardon', 'charming', 'better?', 'I felt that', 'seven out of ten', 'not in front of the cow', 'was that the drains', 'bless you', 'my hat has moved', 'eight. a strong eight'];
     TE.text = {
-    BURPED, BROODY, BANK, BEATS, SAY, PET, PETS, NAMES, CARDS, MUM, QUIET, PRIDE, DAYS, AGES };
+    BURPED, MOVED, BROODY, BANK, BEATS, SAY, PET, PETS, NAMES, CARDS, MUM, QUIET, PRIDE, DAYS, AGES };
 })(typeof window !== 'undefined' ? window : globalThis);

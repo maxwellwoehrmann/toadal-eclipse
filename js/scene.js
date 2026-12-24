@@ -540,7 +540,7 @@
         }
         was.over = true;
         from = { x: was.x, y: was.y };
-        riders = [...was.riders, ...was.load.map((f, i) => ({ id: f.id, size: f.size, seed: f.t, t: -0.03 * i }))];
+        riders = [...was.riders, ...was.load.map((f, i) => ({ id: f.id, size: f.size, seed: f.t, t: -0.03 * i, lucky: f.lucky }))];
       }
     }
     const d = from ? Math.hypot(target.x - from.x, target.y - from.y) : Math.hypot(target.x - m.x, target.y - m.y),
@@ -587,11 +587,12 @@
     g.t += dt;
     if (g.riders.length) {
       for (const b of g.riders) b.t += dt;
-      const n = g.riders.length;
-      g.riders = g.riders.filter(b => b.t < 0.17);
-      if (g.riders.length < n) {
+      const down = g.riders.filter(b => b.t >= 0.17);
+      if (down.length) {
+        g.riders = g.riders.filter(b => b.t < 0.17);
         if (!(g.q.gulp > 0.3)) g.q.gulp = 1;
         TE.audio.sfx('glp');
+        for (const fn of hooks.swallow) fn(down, down.some(b => b.lucky));
         G().emit('swallow');
       }
     }
@@ -1035,7 +1036,7 @@
       w.y = was.y;
       w.cx = (m.x + w.x) / 2;
       w.cy = (m.y + w.y) / 2;
-      w.on = was.load.map(f => ({ id: f.id, x: f.x, y: f.y, size: f.size, t: 0.05, seed: f.t, paid: true }));
+      w.on = was.load.map(f => ({ id: f.id, x: f.x, y: f.y, size: f.size, t: 0.05, seed: f.t, paid: true, lucky: f.lucky }));
       if (w.on.length) w.first = 0;
     }
     return w;
@@ -1212,7 +1213,7 @@
     TE.audio.sfx('glp', { big: n > 5 || w.feast, n });
     const r = (fresh.length && g.catchString(fresh.map(b => b.still))) || { n: 0, count: 0 };
     for (const fn of hooks.worth) fn(r, w);
-    for (const fn of hooks.swallow) fn(w.on, r.crit > 0);
+    for (const fn of hooks.swallow) fn(w.on, r.crit > 0 || w.on.some(b => b.lucky));
     if (!r.n) return;
     g.emit('swallow');
     let tall = 0;
@@ -2288,9 +2289,6 @@
       y = at.y + q.dropY - q.hop,
       n = TE.light.night;
     if (since > FROST.hold && back <= 0) return;
-    // what it has caught so far is in there with it
-    if (q.id === 'wood' && back >= 1)
-      for (let i = 0; i < Math.floor(fill * 3.6); i++) drawFly(c, 'fly', x + s * [0.5, -0.54, 0.34][i], y - s * [0.34, 0.62, 0.84][i], s * 0.22, 0, [0.9, -0.7, 2.6][i], 0.2);
     c.save();
     if (q.lean) c.transform(1, 0, -q.lean, 1, q.lean * y, 0);
     if (back < 1 && since > FROST.hold) {
@@ -2314,6 +2312,13 @@
     c.lineWidth = Math.max(1.5, s * 0.035);
     c.strokeStyle = alpha(TE.light.col('#f0fcff'), 0.9 - 0.2 * n);
     c.stroke();
+    if (q.id === 'wood' && back >= 1 && fill > 0.25) {
+      // what it has caught so far is in there with it
+      c.globalAlpha = 0.72;
+      for (let i = 0; i < Math.floor(fill * 3.9); i++)
+        drawFly(c, 'fly', x + s * [0.55, -0.56, 0.02][i], y - s * [0.3, 0.52, 0.94][i], s * 0.34, 0, [0.9, -0.7, 2.6][i], 0.2);
+      c.globalAlpha = 1;
+    }
     line(
       c,
       [

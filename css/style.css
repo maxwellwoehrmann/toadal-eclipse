@@ -942,9 +942,10 @@ em {
   visibility: hidden;
 }
 #buffs {
-  transition: opacity 0.15s;
+  transition: opacity 0.2s;
 }
-.paired #buffs {
+.paired #buffs,
+.reaching #buffs {
   opacity: 0;
 }
 /* Between two lives nothing can be bought. When it gets dark on the water it gets dark on the bank as well. */

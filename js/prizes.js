@@ -49,7 +49,7 @@
         V.ripple(q.x, q.y + q.size * 0.06, q.size * 0.8);
         if (!V.calm) for (const o of V.toads) if (Math.hypot(o.x - q.x, o.y - q.y) < V.U * 0.5) o.sqv += 3 * k;
       };
-    say('heart');
+    say('heartbeat');
     thump(1);
     if (!V.calm) V.after(0.17, () => thump(0.7));
   }
@@ -113,7 +113,7 @@
           tug = { g: tongue, f, x: w.x, y: w.y, r: w.r, dx: (tongue.m.x - w.x) / d, dy: (tongue.m.y - w.y) / d, t: 0, snap: -1 };
           V.smack(w.x, w.y, w.r * 0.7);
           V.tugged = V.t;
-          say('tug', { pan: -0.7 });
+          say('silktug', { pan: -0.7 });
           later(() => opened(r));
         }
       }
@@ -123,6 +123,7 @@
   // What it was. The same as if you had caught it yourself, only later, and with silk in your teeth.
   function opened(r) {
     if (quiet()) return;
+    if (TE.main.once('silk')) TE.main.voice(TE.text.SAY.silk, { p: 2 });
     const q = V.hero,
       m = V.mouthOf(q),
       y = Math.max(crown(q) - V.U * 0.02, V.hudH + V.U * 0.09);
@@ -153,7 +154,7 @@
       if (L.t >= PULL || L.g.over) {
         L.snap = L.t;
         V.tugged = V.t;
-        say('snap', { pan: -0.7 });
+        say('silksnap', { pan: -0.7 });
         V.burst(L.x, L.y, 7, ['#ffffff', '#e8fbf2'], 0.8, 0.8);
       }
     } else if (L.t > L.snap + 0.16) tug = null;
@@ -188,13 +189,15 @@
     const q = TE.data.SPECIAL[type];
     return !!q && !!(q.buff || q.does === 'toad' || q.does === 'lift');
   };
-  const told = (type, y) => V.pop(V.hero.x, Math.max(y, V.hudH + V.U * 0.09), TE.data.SPECIAL[type].tag, { size: V.U * 0.062, col: '#ffe27a', life: 1.5 });
+  const told = (type, y) =>
+    V.pop(V.hero.x, Math.max(y, V.hudH + V.U * 0.09), TE.data.SPECIAL[type].tag, { size: V.U * 0.062, col: '#ffe27a', life: 1.5 });
   // Somebody was living in it. They have been swallowed along with the house, and would like to be put down on their own pad.
   let thrown = [];
   const THROW = 0.46;
   function gift({ id }) {
     if (!TE.game.canLick() || quiet() || !TE.toads.LOOKS[id]) return false;
     const had = new Set(V.toads);
+    TE.game.recalc(); // it has only just moved in, and has not been counted yet
     V.syncToads();
     // a new seat, if there was one. Otherwise there is somebody in it already
     const q = V.toads.find(o => !had.has(o) && o.id === id),
@@ -259,6 +262,14 @@
     if (!p.fresh) return TE.arrivals.drop(p.id, 1, q); // there is somebody sitting there
     q.sqv = 12;
     q.happy = 0.3;
+    // one remark each time, until they have all been made
+    const F = TE.game.state.flags,
+      n = F.moved || 0,
+      text = TE.text.MOVED[n];
+    if (text) {
+      F.moved = n + 1;
+      V.after(0.45, () => V.toads.includes(q) && V.say(q, text, q.name, 2.6));
+    }
     V.splash(q.x, q.y, q.size * 1.1);
     say('plop', { size: TE.toads.LOOKS[p.id].scale, pan: q.u * 1.4 - 0.7 });
     if (V.calm) return;
@@ -268,7 +279,17 @@
   function drawThrown(c) {
     for (const p of thrown)
       if (p.at)
-        TE.toads.drawToad(c, p.id, p.at.x, p.at.y, p.at.size, { squash: -0.45, dangle: 1, open: 0.55, look: { x: 0.4, y: 0.4 }, t: V.t }, V.dpr, TE.light.zone({ v: 0.7 }), 1);
+        TE.toads.drawToad(
+          c,
+          p.id,
+          p.at.x,
+          p.at.y,
+          p.at.size,
+          { squash: -0.45, dangle: 1, open: 0.55, look: { x: 0.4, y: 0.4 }, t: V.t },
+          V.dpr,
+          TE.light.zone({ v: 0.7 }),
+          1
+        );
   }
 
   // An effect: the picture of the fly goes from your mouth to its place under the counter, and from then on it is there.
@@ -304,7 +325,8 @@
         delete waiting[p.id];
         shown(p.id, true);
         const n = pill(p.id);
-        if (n && n.animate && !V.calm) n.animate([{ scale: 1 }, { scale: 1.28 }, { scale: 0.96 }, { scale: 1 }], { duration: 240, easing: 'ease-out' });
+        if (n && n.animate && !V.calm)
+          n.animate([{ scale: 1 }, { scale: 1.28 }, { scale: 0.96 }, { scale: 1 }], { duration: 240, easing: 'ease-out' });
         say('note', { n: 7 });
       }
     sent = sent.filter(p => !p.done);
@@ -415,7 +437,7 @@
   const { tone, hiss } = TE.audio.kit;
   Object.assign(TE.audio.SFX, {
     // lub, dub
-    heart(d, t) {
+    heartbeat(d, t) {
       [
         [0, 1],
         [0.17, 0.7]
@@ -429,8 +451,8 @@
             [0.09, 44]
           ],
           [
-            [0.008, 0.62 * v],
-            [0.05, 0.4 * v],
+            [0.008, 0.46 * v],
+            [0.05, 0.3 * v],
             [0.13, 0]
           ]
         );
@@ -438,24 +460,24 @@
       });
     },
     // Silk is stronger than it looks, and then it is not.
-    tug(d, t) {
+    silktug(d, t) {
       tone(
         d,
         t,
         'triangle',
         [
           [0, 260],
-          [0.13, 720]
+          [0.16, 720]
         ],
         [
-          [0.01, 0.09],
-          [0.11, 0.12],
-          [0.14, 0]
+          [0.01, 0.26],
+          [0.13, 0.36],
+          [0.17, 0]
         ],
         { type: 'bandpass', q: 3, f: 900 }
       );
     },
-    snap(d, t) {
+    silksnap(d, t) {
       [0, 0.022, 0.05].forEach((at, i) =>
         tone(
           d,
