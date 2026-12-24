@@ -768,7 +768,7 @@ em {
 #game:is(.between, .waking) {
   background: #04141a;
 }
-#game:is(.between, .waking) :is(#bank, #hud, #corner, #climb, #btnCroak, #btnStretch, #voice, .post) {
+#game:is(.between, .waking) :is(#bank, #pond > :not(#scene)) {
   transition: opacity var(--dusk, 0.45s);
 }
 #game.dark {
@@ -777,8 +777,8 @@ em {
 body:has(#game.dark) {
   cursor: none;
 }
-#game.dark :is(#bank, #hud, #corner, #climb, #btnCroak, #btnStretch, #voice, .post),
-#game.hatching :is(#climb, #btnCroak, #btnStretch) {
+#game.dark :is(#bank, #pond > :not(#scene)),
+#game.hatching #pond > :not(#scene, #hud, #corner, #voice) {
   opacity: 0;
 }
 /* you have landed, and the water runs out of the other half as well */

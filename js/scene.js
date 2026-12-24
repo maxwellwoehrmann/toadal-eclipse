@@ -2126,15 +2126,6 @@
   }
   function put(c, q, sink = 0) {
     if (q.gone) return;
-    if (q.dive > 0 && !sink) {
-      // through its own lily pad and under
-      c.save();
-      c.beginPath();
-      c.rect(q.x - q.size * 1.5, q.y - q.size * 2.6, q.size * 3, q.size * 2.66);
-      c.clip();
-      put(c, q, q.dive * q.size * 1.3);
-      return c.restore();
-    }
     const id = q.id;
     let a = 1;
     if (id === 'glass' && !q.hero) a = lerp(1, 0.38, clamp(G().state.quiet / (180 / G().derived.x('glass.speed')), 0, 1));
