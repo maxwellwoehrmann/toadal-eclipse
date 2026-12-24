@@ -33,7 +33,19 @@
     if (TE.backdrop.wetAt(pond(), x / V.W, d) || holes.some(h => inHole(h, x, y))) return 'water';
     return pond() === 'frozen' ? 'ice' : 'mud';
   }
-  const all = () => (V.hero && !V.noHero ? [V.hero, ...V.toads] : V.toads);
+  // You and all the others. Asked for every drop that falls, so it is only written out again when somebody has come or gone.
+  let crowd = [],
+    census = '';
+  function all() {
+    const n = V.noHero || !V.hero ? '' : V.hero.id;
+    if (census !== n + V.toads.length || crowd.last !== V.toads[V.toads.length - 1] || crowd.first !== V.hero) {
+      census = n + V.toads.length;
+      crowd = n ? [V.hero, ...V.toads] : [...V.toads];
+      crowd.first = V.hero;
+      crowd.last = V.toads[V.toads.length - 1];
+    }
+    return crowd;
+  }
   // The lily pad here, if there is one, the nearest to us first. It is there whether anybody is on it or not.
   function padAt(x, y) {
     let best = null;
@@ -52,10 +64,11 @@
     const n = q.hero ? -0.5 : q.u * 9 + q.v * 5,
       p = pond();
     if (STONE[p]) return p === 'frozen' ? 'ice' : 'stone';
-    if (p === 'drain') return q.hero ? 'box' : Math.floor(Math.abs(n) * 7.3) % 5 % 2 ? 'lid' : 'stone';
+    if (p === 'drain') return q.hero ? 'box' : (Math.floor(Math.abs(n) * 7.3) % 5) % 2 ? 'lid' : 'stone';
     if (p === 'moat' && Math.abs(Math.round(n * 2.3)) % 5 === 3) return 'stone';
     return 'leaf';
   }
+  const firm = q => /stone|ice/.test(madeOf(q)); // these do not rock
   // Water has the colours of the pond that it is in, at this hour.
   let lamp = null,
     C = {};
@@ -70,6 +83,7 @@
       edge: alpha(mix(L.water[2], '#06181c', 0.3), 0.85),
       shade: alpha(L.water[2], 0.3),
       deep: mix(L.water[2], '#06181c', 0.25),
+      pool: mix(L.water[1], L.water[2], 0.6),
       snow,
       chill: alpha(mix(L.water[2], '#1d4f80', 0.4), 0.5),
       dust: mix(mix(L.near, L.glow, 0.35), '#e8cfa8', 0.25),
@@ -79,7 +93,7 @@
   const rgb = h => TE.draw.hexToRgb(h).join();
 
   /* ---------- drops ---------- */
-  const MOST = 70;
+  const MOST = 64;
   let drops = [], // in the air: { x, y: the place on the water under it, z: how high, s: its size, of: water, ice or mud }
     dots = [], // the small rings they leave
     crowns = [];
@@ -93,17 +107,31 @@
       d = size(y),
       e = Math.sqrt(k) * d,
       busy = !r && jet && jet.h > U * 0.04, // the fountain is doing that already
-      n = V.calm ? 2 : Math.round((V.slow || busy ? 4 : rim ? 10 : 7) * clamp(k, 0.6, 1.5)),
+      n = V.calm ? 2 : Math.round((V.slow || busy ? 4 : r ? 10 : 7) * clamp(k, 0.6, 1.5)),
       from = r || U * 0.011 * e,
       big = Math.min(1.15, Math.sqrt(k)) * d; // large ones look like beads
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + rnd(0, 0.6),
         v = U * rnd(0.1, 0.19) * e;
-      drop(x + Math.cos(a) * from, y + Math.sin(a) * from * 0.34, Math.cos(a) * v, Math.sin(a) * v * 0.32, U * rnd(0.34, 0.52) * e, U * rnd(0.0032, 0.0056) * big, { of });
+      drop(
+        x + Math.cos(a) * from,
+        y + Math.sin(a) * from * 0.34,
+        Math.cos(a) * v,
+        Math.sin(a) * v * 0.32,
+        U * rnd(0.34, 0.52) * e,
+        U * rnd(0.0032, 0.0056) * big,
+        { of }
+      );
     }
     if (V.calm || of !== 'water' || rim) return;
-    if (!r && !busy) drop(x, y, 0, 0, U * 0.6 * e, U * 0.0066 * big); // and one taller one in the middle
-    if (crowns.length < 8) crowns.push({ x, y, t: V.t, r: r || U * 0.017 * e, h: U * (r ? 0.05 : 0.026) * e, a: rnd(0, 1) });
+    if (!busy) drop(x, y, 0, 0, U * 0.6 * e, U * 0.0066 * big); // and one taller one in the middle
+    if (crowns.length < 8)
+      crowns.push({ x, y, t: V.t, r: r || U * 0.017 * e, h: r ? r * 0.7 + U * 0.03 * e : U * 0.026 * e, a: rnd(0, 1), life: r ? 0.34 : 0.2 });
+    // the hole that somebody leaves in the water closes, and throws up a little more
+    if (r)
+      V.after(0.24, () => {
+        for (let i = 0; i < 4; i++) drop(x, y, rnd(-0.05, 0.05) * U, 0, U * rnd(0.4, 0.8) * e, U * rnd(0.005, 0.0075) * big);
+      });
   }
   // Somebody goes on and on about it, and the water comes up to see: a small fountain, for as long as they go on.
   let jet = null; // { x, y, h: how high it is, v, n: how often it has been hit, t: when }
@@ -125,7 +153,10 @@
       j.next = 0.035;
       const d = Math.random() < 0.5 ? -1 : 1,
         out = U * 0.014 + j.h * rnd(0.12, 0.26);
-      drop(j.x + d * out, j.y + rnd(-0.01, 0.014) * U, d * U * rnd(0.04, 0.12), 0, -U * 0.05, U * rnd(0.003, 0.005) * size(j.y), { z: j.h * rnd(0.6, 0.85), wets: true });
+      drop(j.x + d * out, j.y + rnd(-0.01, 0.014) * U, d * U * rnd(0.04, 0.12), 0, -U * 0.05, U * rnd(0.003, 0.005) * size(j.y), {
+        z: j.h * rnd(0.6, 0.85),
+        wets: true
+      });
     }
     if (!want && j.h < 2) jet = null;
   }
@@ -187,22 +218,24 @@
       }
       if (d.z > 0) continue;
       d.dead = true;
-      if (d.of === 'water' && dots.length < 60 && !padAt(d.x, d.y) && ground(d.x, d.y) === 'water') dots.push({ x: d.x, y: d.y, t: V.t, r: U * 0.012 * size(d.y) });
+      if (d.of === 'water' && dots.length < 60 && !padAt(d.x, d.y) && ground(d.x, d.y) === 'water')
+        dots.push({ x: d.x, y: d.y, t: V.t, r: U * 0.012 * size(d.y) });
     }
     drops = drops.filter(d => !d.dead);
     dots = dots.filter(d => V.t - d.t < 0.5);
-    crowns = crowns.filter(q => V.t - q.t < 0.2);
+    crowns = crowns.filter(q => V.t - q.t < q.life);
   }
   // Whose head this drop is about to land on.
-  const under = d => V.toads.find(q => Math.abs(q.x - d.x) < q.size * 0.42 && Math.abs(q.y - d.y) < q.size * 0.3 && d.z < q.size * 0.7 && !q.up && !q.away && !q.on);
+  const under = d =>
+    all().find(q => Math.abs(q.x - d.x) < q.size * 0.42 && Math.abs(q.y - d.y) < q.size * 0.3 && d.z < q.size * 0.7 && !q.up && !q.away && !q.on);
   function drawDrops(c, W, H, U) {
     const k = colours();
     for (const q of crowns) {
       // for a moment the water itself stands up in a ring
-      const p = (V.t - q.t) / 0.2,
+      const p = (V.t - q.t) / q.life,
         up = Math.sin(Math.pow(p, 0.7) * Math.PI) * q.h,
         r = q.r * (1 + p * 0.7),
-        n = 7;
+        n = q.life > 0.3 ? 9 : 7;
       if (up < 1) continue;
       c.beginPath();
       c.ellipse(q.x, q.y, r, r * 0.34, 0, 0, Math.PI);
@@ -245,7 +278,7 @@
       shape(list, Math.max(0.8, U * 0.0013));
       c.fillStyle = of === 'mud' ? k.dust : of === 'ice' ? k.snow : k.drop;
       shape(list, 0);
-      if (of !== 'water') continue;
+      if (of !== 'water' || U < 480) continue; // on a phone they are too small to shine
       c.fillStyle = k.shine;
       c.beginPath();
       for (const d of list) {
@@ -259,7 +292,7 @@
   /* ---------- lily pads that rock ---------- */
   const LIMIT = 0.09;
   function rock(q) {
-    if (!q.rock) q.rock = { a: 0, v: 0, y: 0, w: 0, tilt: 0, firm: madeOf(q) === 'stone' || madeOf(q) === 'ice' };
+    if (!q.rock) q.rock = { a: 0, v: 0, y: 0, w: 0, tilt: 0, firm: firm(q) };
     return q.rock;
   }
   // A wave goes out from here, and everybody it gets to goes up and down, and looks to see who that was.
@@ -278,6 +311,29 @@
         r.w -= f * V.U * 0.05;
       });
     }
+  }
+  // Something very loud has been said, by you. It goes out over the water, the pads ride it, and the reeds lean away.
+  let croaked = -9,
+    burped = null;
+  function stepLoud() {
+    const b = V.belch;
+    if (V.big > 0.9 && V.t - croaked > 1.2) {
+      croaked = V.t;
+      loud(1.1);
+    }
+    if (b && b !== burped && b.len) {
+      burped = b;
+      if (b.k > 0.15) loud(b.k);
+    }
+  }
+  function loud(k) {
+    const h = V.hero,
+      U = V.U;
+    if (V.calm || !h || pond() === 'frozen') return;
+    V.rings.push({ x: h.x, y: h.y, t: 0.1, r: U * 0.3 * k }, { x: h.x, y: h.y, t: -0.12, r: U * 0.24 * k });
+    wave(h.x, h.y, 1.5 * k, 0, 0.9);
+    for (const q of V.stems)
+      V.after(Math.abs(q.x - h.x) / (U * 1.8), () => (q.v += Math.sign(q.x - h.x) * q.h * rnd(1, 1.6) * k * (q.is === 'wheel' ? 0 : 1)));
   }
   function stepRocks(dt) {
     const n = Math.ceil(dt / 0.02),
@@ -304,7 +360,9 @@
   V.join('pose', (q, pose) => {
     if ((!q.rock && !q.shiver) || frozenStiff(q)) return;
     if (q.rock) pose.lean = (pose.lean || 0) + q.rock.a * (q.rock.firm ? 0.5 : 0.4);
-    if (q.shiver && q.shiver.t > 0 && !V.calm) pose.lean = (pose.lean || 0) + 0.12 * Math.sin(q.shiver.t * TAU * 14) * (1 - q.shiver.t / SHAKE);
+    // nobody shakes with their tongue out
+    if (q.shiver && q.shiver.t > 0 && !V.calm && q.busy <= 0)
+      pose.lean = (pose.lean || 0) + 0.12 * Math.sin(q.shiver.t * TAU * 14) * (1 - q.shiver.t / SHAKE);
   });
 
   /* ---------- toads who have been soaked ---------- */
@@ -317,7 +375,7 @@
   }
   // Eyes shut, a moment to think about it, and then a shake.
   function soak(q) {
-    if (V.t - (q.soakAt || -9) < 1.5 || q.up || q.away || q.dropY || frozenStiff(q)) return;
+    if (V.t - (q.soakAt || -9) < 1.5 || q.up || q.home || q.away || q.dropY || frozenStiff(q)) return;
     q.soakAt = V.t;
     q.wet = 0;
     q.happy = 0.3 + SHAKE;
@@ -327,7 +385,7 @@
     spoke = V.t;
     // the ones who sleep under the mud have been waiting for exactly this
     if (q.id === 'spadefoot') V.mudK = 0.6;
-    V.say(q, q.id === 'spadefoot' ? 'is it raining' : pick(pond() === 'tarn' || pond() === 'frozen' ? COLD : WET), q.name, 1.4);
+    V.say(q, q.id === 'spadefoot' ? 'is it raining' : pick(pond() === 'tarn' ? COLD : WET), q.name, 1.4);
   }
   function stepShiver(q, dt) {
     const s = q.shiver,
@@ -338,7 +396,9 @@
       for (let i = 0; i < (V.calm ? 2 : 6); i++) {
         const a = rnd(0, TAU),
           v = V.U * rnd(0.1, 0.2);
-        drop(q.x + Math.cos(a) * q.size * 0.3, q.y, Math.cos(a) * v, Math.sin(a) * v * 0.3, V.U * rnd(0.08, 0.26), V.U * rnd(0.0028, 0.0042), { z: q.size * rnd(0.3, 0.8) });
+        drop(q.x + Math.cos(a) * q.size * 0.3, q.y, Math.cos(a) * v, Math.sin(a) * v * 0.3, V.U * rnd(0.08, 0.26), V.U * rnd(0.0028, 0.0042), {
+          z: q.size * rnd(0.3, 0.8)
+        });
       }
     }
     if (s.t > SHAKE) q.shiver = null;
@@ -367,7 +427,7 @@
     const often = hammer(x, y, 1.2),
       k = Math.min(2.2, 1 + 0.2 * (often - 1)),
       n = drops.length;
-    if (often < 3 || V.t - ringed > 0.2) rings(x, y, k * finger());
+    if ((often < 3 || V.t - ringed > 0.2) && !holes.some(h => inHole(h, x, y))) rings(x, y, k * finger());
     crown(x, y, Math.min(k, 1.5) * finger());
     pump(x, y, often);
     for (const d of drops.slice(n)) d.wets = true;
@@ -388,13 +448,13 @@
   // A lily pad is not water. It gives a little on the side that is patted, and some comes over the edge.
   function pat(q, x, y) {
     const r = q.size * (q.hero ? 1.06 : 0.98),
-      u = clamp((x - q.x) / r, -1, 1),
-      of = madeOf(q),
-      firm = of === 'stone' || of === 'ice';
-    noise('padtap', 0.06, { n: clamp(Math.round(4 + 6 * Math.log2((V.U * 0.19) / r)), 3, 15), of, pan: pan(x) });
+      u = clamp((x - q.x) / r, -1, 1);
+    // the bigger the pad, the lower the drum
+    noise('padtap', 0.06, { n: clamp(Math.round(4 + 6 * Math.log2((V.U * 0.19) / r)), 3, 15), of: madeOf(q), pan: pan(x) });
     q.aimAt = { x, y, t: V.t + 0.5 };
+    disturb();
     if (V.egg) V.egg.wob = Math.max(V.egg.wob, 0.5);
-    if (firm) return;
+    if (firm(q)) return;
     if (!V.calm) {
       const k = rock(q);
       k.v += (u * 1.9) / (q.hero ? 1.8 : 1);
@@ -406,7 +466,14 @@
     for (let i = 0; i < n; i++) {
       const b = a + rnd(-0.35, 0.35),
         v = V.U * rnd(0.05, 0.12);
-      drop(q.x + Math.cos(b) * r, q.y + Math.sin(b) * r * 0.36, Math.cos(b) * v, Math.sin(b) * v * 0.3, V.U * rnd(0.16, 0.3) * size(y), V.U * rnd(0.0028, 0.0046) * size(y));
+      drop(
+        q.x + Math.cos(b) * r,
+        q.y + Math.sin(b) * r * 0.36,
+        Math.cos(b) * v,
+        Math.sin(b) * v * 0.3,
+        V.U * rnd(0.16, 0.3) * size(y),
+        V.U * rnd(0.0028, 0.0046) * size(y)
+      );
     }
   }
   // The lotus does not care for it. It shuts, and thinks, and opens again.
@@ -431,7 +498,27 @@
   const OPEN = 0.9,
     HEAL = 4;
   function press(x, y) {
-    Object.assign(F, { on: true, dt: 0.016, mine: !V.onSelf(x, y) && !V.toadAt(x, y), inn: y > V.hz * V.H, x, y, t: performance.now(), v: 0, vx: 0, vy: 0, mx: x, my: y, sx: x, sy: y, still: 0, legs: false, gulped: false, cut: true, path: [] });
+    Object.assign(F, {
+      on: true,
+      dt: 0.016,
+      mine: !V.onSelf(x, y) && !V.toadAt(x, y),
+      inn: y > V.hz * V.H,
+      x,
+      y,
+      t: performance.now(),
+      v: 0,
+      vx: 0,
+      vy: 0,
+      mx: x,
+      my: y,
+      sx: x,
+      sy: y,
+      still: 0,
+      legs: false,
+      gulped: false,
+      cut: true,
+      path: []
+    });
     comb(x, y, x, y);
   }
   function drag(x, y) {
@@ -471,7 +558,9 @@
           rings(x, line + 3, 0.8);
           crown(x, line + 3, clamp(F.v * 0.7, 0.4, 1.4));
           noise('drip', 0.06, { n: 7, k: 0.6, pan: pan(x) });
-        } else for (let i = 0; i < 3; i++) drop(x + rnd(-4, 4), line + 3, 0, 0, 0, V.U * rnd(0.003, 0.0045), { z: Math.max(2, line - y) + i * V.U * 0.02 });
+        } else
+          for (let i = 0; i < 3; i++)
+            drop(x + rnd(-4, 4), line + 3, 0, 0, 0, V.U * rnd(0.003, 0.0045), { z: Math.max(2, line - y) + i * V.U * 0.02 });
       }
     }
     if (!inn) return;
@@ -489,9 +578,11 @@
     const v = Math.min(1.6, F.v),
       g = ground(x, y),
       q = padAt(x, y);
+    // somebody's feet were in the way
+    if (v > 1.2 && g === 'water') for (const o of all()) if (Math.abs(o.x - x) < V.U * 0.05 + o.size * 0.4 && Math.abs(o.y - y) < V.U * 0.06) soak(o);
     if (q) {
       // a hand going over a pad takes the pad with it a little
-      if (!V.calm && madeOf(q) !== 'stone' && madeOf(q) !== 'ice') rock(q).v += clamp(F.vx, -1.5, 1.5) * (q.hero ? 0.1 : 0.22);
+      if (!V.calm && !firm(q)) rock(q).v += clamp(F.vx, -1.5, 1.5) * (q.hero ? 0.1 : 0.22);
       F.cut = true;
       return;
     }
@@ -499,17 +590,25 @@
       wake.push({ x, y, t: V.t, v: clamp(0.45 + v * 0.7, 0.5, 1.3), cut: F.cut });
       if (wake.length > 34) wake.shift();
       if (v > 0.9 && !V.calm)
-        for (let i = 0; i < 2; i++)
-          drop(x, y, F.vx * V.U * rnd(0.25, 0.5) + rnd(-0.05, 0.05) * V.U, F.vy * V.U * rnd(0.1, 0.2) + rnd(-0.02, 0.02) * V.U, V.U * rnd(0.2, 0.42) * Math.min(1.2, v) * size(y), V.U * rnd(0.003, 0.005) * size(y), { wets: true, z: 2 });
+        for (let i = 0; i < (drops.length > 30 ? 1 : 2); i++)
+          drop(
+            x,
+            y,
+            F.vx * V.U * rnd(0.25, 0.5) + rnd(-0.05, 0.05) * V.U,
+            F.vy * V.U * rnd(0.1, 0.2) + rnd(-0.02, 0.02) * V.U,
+            V.U * rnd(0.2, 0.42) * Math.min(1.2, v) * size(y),
+            V.U * rnd(0.003, 0.005) * size(y),
+            { wets: true, z: 2 }
+          );
       wave(x, y, 0.32 * v, F.vx || 0.01);
       noise('swash', 0.09, { v: v / 1.6, pan: pan(x) });
-      if (v > 1.2) for (const o of V.toads) if (Math.abs(o.x - x) < V.U * 0.07 + o.size * 0.4 && Math.abs(o.y - y) < V.U * 0.06) soak(o);
     } else {
       scars.push({ x, y, t: V.t, g, cut: F.cut });
       if (scars.length > 90) scars.shift();
       if (g === 'ice') {
         noise('skate', 0.09, { v: v / 1.6, pan: pan(x) });
-        if (v > 0.8 && !V.calm && Math.random() < 0.5) drop(x, y, F.vx * V.U * 0.35, F.vy * V.U * 0.1 + rnd(-0.03, 0.03) * V.U, V.U * rnd(0.1, 0.2), V.U * rnd(0.002, 0.0032), { of: 'ice' });
+        if (v > 0.8 && !V.calm && Math.random() < 0.5)
+          drop(x, y, F.vx * V.U * 0.35, F.vy * V.U * 0.1 + rnd(-0.03, 0.03) * V.U, V.U * rnd(0.1, 0.2), V.U * rnd(0.002, 0.0032), { of: 'ice' });
       } else {
         noise('scrape', 0.09, { v: v / 1.6, pan: pan(x) });
         if (Math.random() < 0.3 + v * 0.3) dust(x, y, 1, 0.7);
@@ -524,7 +623,7 @@
       here = F.on && F.inn && F.mine && hypot(F.x - F.mx, F.y - F.my) > 2 && !F.cut,
       pts = here ? [...wake, { x: F.x, y: F.y, t: V.t, v: wake[wake.length - 1].v }] : wake;
     c.beginPath();
-    for (let i = 0; i < pts.length; ) {
+    for (let i = 0; i < pts.length;) {
       let n = i + 1;
       while (n < pts.length && !pts[n].cut) n++;
       if (n - i > 2) for (const d of [-1, 1]) ribbon(c, pts.slice(i, n), d, w, U);
@@ -567,7 +666,15 @@
       ice = pond() === 'frozen',
       w = clamp(U / 740, 0.62, 1.2);
     c.lineCap = c.lineJoin = 'round';
-    for (const [dy, col, wide] of ice ? [[0.0028, k.chill, 2.4], [0, k.snow, 1.9]] : [[0.002, k.dust, 4.4], [0, k.earth, 3.2]])
+    for (const [dy, col, wide] of ice
+      ? [
+          [0.0028, k.chill, 2.4],
+          [0, k.snow, 1.9]
+        ]
+      : [
+          [0.0032, k.dust, 3.6],
+          [0, k.earth, 3.4]
+        ])
       for (let b = 2; b >= 0; b--) {
         let any = false;
         c.beginPath();
@@ -580,7 +687,7 @@
           any = true;
         }
         if (!any) continue;
-        c.globalAlpha = [0.9, 0.6, 0.28][b] * (ice ? 1 : 0.6);
+        c.globalAlpha = [0.9, 0.6, 0.28][b];
         c.lineWidth = wide * w;
         c.strokeStyle = col;
         c.stroke();
@@ -617,7 +724,7 @@
           X = 0,
           Y = 0;
         const arm = [[0, 0]],
-          L = U * rnd(0.03, 0.05) * e * (0.8 + n * 0.24);
+          L = U * rnd(0.045, 0.07) * e * (0.8 + n * 0.2);
         for (let j = 0; j < 4; j++) {
           a += rnd(-0.6, 0.6);
           X += Math.cos(a) * L * rnd(0.18, 0.32);
@@ -626,7 +733,7 @@
         }
         arms.push(arm);
       }
-      cracks.push({ x, y, t: V.t, arms, w: U * 0.0034 * e * (1 + n * 0.12) });
+      cracks.push({ x, y, t: V.t, arms, w: U * 0.0021 * e * (1 + n * 0.12) });
       crown(x, y, 0.5, 0, 'ice');
     } else {
       noise('tok', 0.05, { n: note(y), pan: pan(x) });
@@ -638,7 +745,7 @@
   function dig(x, y, g) {
     const U = V.U,
       e = size(y);
-    holes.push({ x, y, t: V.t, g, r: U * 0.05 * e, a: rnd(0, 9) });
+    holes.push({ x, y, t: V.t, g, r: U * 0.06 * e, a: rnd(0, 9) });
     if (holes.length > 3) holes.shift();
     crown(x, y, 0.8, 0, g);
     V.after(0.06, () => crown(x, y, 1.5));
@@ -651,33 +758,19 @@
   function dust(x, y, n, k) {
     const col = rgb(colours().dust);
     for (let i = 0; i < (V.calm ? 1 : n) && V.puffs.length < 40; i++)
-      V.puffs.push({ x: x + rnd(-0.012, 0.012) * V.U, y: y - 2, vx: rnd(-0.07, 0.07) * V.U * k, vy: -rnd(0.01, 0.06) * V.U * k, r: V.U * rnd(0.008, 0.014) * k * size(y), t: -i * 0.02, life: rnd(0.45, 0.8), col });
+      V.puffs.push({
+        x: x + rnd(-0.012, 0.012) * V.U,
+        y: y - 2,
+        vx: rnd(-0.07, 0.07) * V.U * k,
+        vy: -rnd(0.01, 0.06) * V.U * k,
+        r: V.U * rnd(0.008, 0.014) * k * size(y),
+        t: -i * 0.02,
+        life: rnd(0.45, 0.8),
+        col
+      });
   }
   function drawHoles(c, W, H, U) {
     const k = colours();
-    for (const h of holes) {
-      const t = V.t - h.t,
-        r = h.r * (t < 0.08 ? t / 0.08 : t > HOLE - 1.5 ? clamp((HOLE - t) / 1.5, 0, 1) : 1),
-        ice = h.g === 'ice',
-        edge = (more, dy) => {
-          c.beginPath();
-          for (let i = 0; i < 11; i++) {
-            const a = (i / 11) * TAU,
-              q = (r + more) * (0.86 + 0.16 * Math.sin(i * 2.6 + h.a));
-            c.lineTo(h.x + Math.cos(a) * q, h.y + dy + Math.sin(a) * q * 0.42);
-          }
-          c.closePath();
-          c.fill();
-        };
-      if (r < 1) continue;
-      c.lineJoin = 'round';
-      c.fillStyle = ice ? k.snow : k.earth;
-      edge(U * 0.006, 0);
-      c.fillStyle = ice ? k.chill : k.earth;
-      edge(0, 0);
-      c.fillStyle = ice ? mix(k.deep, '#0d2c50', 0.5) : k.deep;
-      edge(-U * 0.004, U * 0.004);
-    }
     for (const q of cracks) {
       const t = V.t - q.t,
         m = t < 0.07 ? Math.ceil((t / 0.07) * 4) : t > 1.2 ? Math.ceil(clamp((2 - t) / 0.8, 0, 1) * 4) : 4;
@@ -705,6 +798,34 @@
         c.fill();
       }
     }
+    // the hole itself lies over them
+    for (const h of holes) {
+      const t = V.t - h.t,
+        r = h.r * (t < 0.08 ? t / 0.08 : t > HOLE - 1.5 ? clamp((HOLE - t) / 1.5, 0, 1) : 1),
+        ice = h.g === 'ice',
+        edge = (more, dy) => {
+          c.beginPath();
+          for (let i = 0; i < 11; i++) {
+            const a = (i / 11) * TAU,
+              q = (r + more) * (0.86 + 0.16 * Math.sin(i * 2.6 + h.a));
+            c.lineTo(h.x + Math.cos(a) * q, h.y + dy + Math.sin(a) * q * 0.42);
+          }
+          c.closePath();
+          c.fill();
+        };
+      if (r < 1) continue;
+      c.lineJoin = 'round';
+      c.fillStyle = ice ? k.snow : k.earth;
+      edge(U * 0.006, 0);
+      c.fillStyle = ice ? k.chill : k.earth;
+      edge(0, 0);
+      c.fillStyle = ice ? mix(k.deep, '#0d2c50', 0.5) : k.pool;
+      edge(-U * 0.004, U * 0.004);
+      c.beginPath();
+      c.ellipse(h.x - r * 0.18, h.y - r * 0.06, r * 0.42, r * 0.035 + 0.6, 0, 0, TAU);
+      c.fillStyle = 'rgba(240,252,250,.4)';
+      c.fill();
+    }
   }
 
   /* ---------- tadpoles ---------- */
@@ -726,7 +847,7 @@
     } else if (lag < U * 0.02 || tads.length) F.still += dt;
     const here = tads.filter(q => !q.gone).length,
       most = V.calm ? 3 : 6;
-    if (F.still > WAIT && here < Math.min(most, 2 + Math.floor((F.still - WAIT) * 2.2)) && !F.left) hatch();
+    if (F.still > WAIT && here < Math.min(most, 2 + Math.floor((F.still - WAIT) * 2.2))) another();
     if (good) {
       const p = F.path[F.path.length - 1];
       if (!p || hypot(P.x - p[0], P.y - p[1]) > U * 0.008) F.path.push([P.x, P.y]);
@@ -776,7 +897,8 @@
     });
     tads = tads.filter(q => !(q.gone > 0.5) && !q.dead);
   }
-  function hatch() {
+  // It comes in from a little way off, if there is water there to come from.
+  function another() {
     const P = V.ptr,
       U = V.U;
     for (let i = 0; i < 6; i++) {
@@ -814,7 +936,8 @@
       };
     c.save();
     c.scale(1, flat); // they are in the water, and not on it
-    c.globalAlpha = 0.88 * (pond() === 'frozen' && ground(tads[0].x, tads[0].y) === 'ice' ? 0.5 : 1) * (tads[0].gone ? clamp(1 - tads[0].gone * 2, 0, 1) : 1);
+    c.globalAlpha =
+      0.88 * (pond() === 'frozen' && ground(tads[0].x, tads[0].y) === 'ice' ? 0.5 : 1) * (tads[0].gone ? clamp(1 - tads[0].gone * 2, 0, 1) : 1);
     c.lineCap = c.lineJoin = 'round';
     c.strokeStyle = c.fillStyle = '#12302e';
     c.beginPath();
@@ -892,12 +1015,15 @@
         w = r + q.wide * Math.sin(Math.min(1, k) * 2.6),
         most = q.h * (q.is === 'steel' ? 0.08 : q.wide ? 0.22 : 0.36);
       if (!q.held && (Math.abs(g) < w || g * g0 < 0)) {
-        q.held = 1;
-        q.grip = clamp(moved ? g0 : g, -w, w);
         rustle(q);
-        if (!moved) q.v += (g > 0 ? -1 : 1) * q.h * 0.9; // only a tap
+        if (!moved) {
+          q.v += (g > 0 ? -1 : 1) * q.h * 0.9; // only a tap
+          continue;
+        }
+        q.held = 1;
+        q.grip = clamp(g0, -w, w);
       }
-      if (!q.held || !moved) continue;
+      if (!q.held) continue;
       q.want = (a - q.grip - standing(q, k)) / Math.max(0.3, k * k);
       if (Math.abs(q.want) > most) {
         q.held = 0;
@@ -941,7 +1067,8 @@
     if (q.is === 'stones') return noise('tok', 0.12, { n: 4, pan: pan(q.x) });
     noise('reeds', 0.045, { v: clamp(0.35 + F.v * 0.5, 0.35, 1), long: q.h / V.U, pan: pan(q.x) });
     // dry grass, and it has been ripe for some time
-    if (pond() === 'desert' && F.v > 0.5 && !V.calm) drop(q.x + q.tip, q.y + 4, rnd(-0.03, 0.06) * V.U, 0, 0, V.U * 0.0026, { of: 'mud', z: q.h * rnd(0.7, 1) });
+    if (pond() === 'desert' && F.v > 0.5 && !V.calm)
+      drop(q.x + q.tip, q.y + 4, rnd(-0.03, 0.06) * V.U, 0, 0, V.U * 0.0026, { of: 'mud', z: q.h * rnd(0.7, 1) });
   }
   function stepReeds(dt) {
     const key = [pond(), V.W, V.H].join();
@@ -993,7 +1120,7 @@
     }
     return null;
   }
-  function pop(q, x) {
+  function blow(q, x) {
     const U = V.U,
       rose = q.is === 'rose',
       X = rose ? q.x : q.x + q.tip + q.push,
@@ -1003,14 +1130,35 @@
     for (let i = 0; i < n && seeds.length < 60; i++) {
       const a = rnd(0, TAU),
         v = U * rnd(0.1, 0.36);
-      seeds.push({ x: X + (rose ? Math.cos(a) * q.h * 0.8 : rnd(-1, 1) * U * 0.008), y: Y + (rose ? Math.sin(a) * q.h * 0.8 : rnd(-0.07, 0.07) * q.h), vx: Math.cos(a) * v, vy: Math.sin(a) * v - U * 0.05, wx: side * U * rnd(0.03, 0.1), wy: U * (rose ? rnd(0.05, 0.09) : -rnd(0.02, 0.07)), t: V.t, a: rnd(0, TAU), rose, life: rnd(3.2, 4.4) });
+      seeds.push({
+        x: X + (rose ? Math.cos(a) * q.h * 0.8 : rnd(-1, 1) * U * 0.008),
+        y: Y + (rose ? Math.sin(a) * q.h * 0.8 : rnd(-0.07, 0.07) * q.h),
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v - U * 0.05,
+        wx: side * U * rnd(0.03, 0.1),
+        wy: U * (rose ? rnd(0.05, 0.09) : -rnd(0.02, 0.07)),
+        t: V.t,
+        a: rnd(0, TAU),
+        rose,
+        life: rnd(3.2, 4.4)
+      });
     }
     if (rose) return noise('reeds', 0.05, { v: 0.6, long: 0.2, pan: pan(X) });
     q.bare = 1;
     q.v += (x < X ? 1 : -1) * q.h * 0.8;
     for (let i = 0; i < (V.calm ? 1 : 4); i++)
-      V.puffs.push({ x: X, y: Y + rnd(-0.05, 0.05) * q.h, vx: rnd(-0.05, 0.05) * U, vy: -rnd(0.01, 0.06) * U, r: U * rnd(0.012, 0.02), t: -i * 0.02, life: rnd(0.5, 0.8), col: '244,234,206' });
-    if (pond() === 'frozen') for (let i = 0; i < 5; i++) drop(X, q.y - q.h * 0.2, rnd(-0.08, 0.08) * U, 0, U * 0.05, U * rnd(0.004, 0.007), { of: 'ice', z: q.h * 0.8 });
+      V.puffs.push({
+        x: X,
+        y: Y + rnd(-0.05, 0.05) * q.h,
+        vx: rnd(-0.05, 0.05) * U,
+        vy: -rnd(0.01, 0.06) * U,
+        r: U * rnd(0.012, 0.02),
+        t: -i * 0.02,
+        life: rnd(0.5, 0.8),
+        col: '244,234,206'
+      });
+    if (pond() === 'frozen')
+      for (let i = 0; i < 5; i++) drop(X, q.y - q.h * 0.2, rnd(-0.08, 0.08) * U, 0, U * 0.05, U * rnd(0.004, 0.007), { of: 'ice', z: q.h * 0.8 });
     A.sfx('poof', { pan: pan(X) });
     // Somebody was asleep in there. It comes out a moment later, so it is yours if you are quick.
     if (Math.random() < 1 / 3 && G().state.life.caught > 14)
@@ -1197,19 +1345,19 @@
             [0.09, f * 1.12]
           ],
           [
-            [0.005, 0.2 * q],
-            [0.045, 0.13 * q],
+            [0.005, 0.27 * q],
+            [0.045, 0.18 * q],
             [0.11, 0]
           ]
         );
-        if (!i) hiss(d, s, 0.06, 0.05 * v, 2600, 900, 0.8);
-        if (!i && o.k > 1.3) hiss(d, s, 0.13, 0.05 * o.k, 700, 1500, 0.7);
+        if (!i) hiss(d, s, 0.06, 0.16 * v, 2600, 900, 0.8);
+        if (!i && o.k > 1.3) hiss(d, s, 0.16, 0.2 * o.k, 600, 1300, 0.6);
       }
     },
     // A hand moving through it.
     swash(d, t, o) {
       const v = o.v || 0.5;
-      hiss(d, t, 0.22, 0.02 + 0.07 * v, 420 + 300 * v, 900 + 900 * v, 0.7);
+      hiss(d, t, 0.24, 0.12 + 0.5 * v, 400 + 260 * v, 800 + 800 * v, 0.6);
     },
     padtap(d, t, o) {
       const f = hz(degree(o.n || 5, night()) + (o.of === 'lid' ? 24 : 0));
@@ -1219,10 +1367,16 @@
           [2.32, 0.05, 0.2],
           [4.25, 0.03, 0.1]
         ])
-          tone(d, t, 'sine', [[0, f * m]], [
-            [0.002, l],
-            [s, 0]
-          ]);
+          tone(
+            d,
+            t,
+            'sine',
+            [[0, f * m]],
+            [
+              [0.002, l],
+              [s, 0]
+            ]
+          );
       else
         tone(
           d,
@@ -1244,8 +1398,8 @@
     tink(d, t, o) {
       const f = hz(degree(13 + (o.n || 0), night()) + 12);
       for (const [m, l, s] of [
-        [1, 0.1, 0.22],
-        [2.76, 0.04, 0.08]
+        [1, 0.13, 0.22],
+        [2.76, 0.05, 0.08]
       ])
         tone(
           d,
@@ -1257,11 +1411,11 @@
             [s, 0]
           ]
         );
-      hiss(d, t, 0.025, 0.1 + 0.03 * Math.min(6, o.k || 1), 5200, 2400, 0.9);
+      hiss(d, t, 0.03, 0.3 + 0.08 * Math.min(6, o.k || 1), 5200, 2400, 0.8);
     },
     icecrack(d, t) {
-      hiss(d, t, 0.05, 0.4, 4200, 900, 0.7);
-      hiss(d, t + 0.05, 0.16, 0.2, 1500, 400, 0.8);
+      hiss(d, t, 0.05, 1.1, 4200, 900, 0.6);
+      hiss(d, t + 0.05, 0.18, 0.6, 1500, 400, 0.7);
       tone(
         d,
         t,
@@ -1277,7 +1431,7 @@
       );
     },
     skate(d, t, o) {
-      hiss(d, t, 0.18, 0.02 + 0.045 * (o.v || 0.5), 3800, 6200, 2);
+      hiss(d, t, 0.2, 0.1 + 0.3 * (o.v || 0.5), 3400, 5400, 1.2);
     },
     tok(d, t, o) {
       const f = hz(degree(8 + (o.n || 0), night()));
@@ -1291,15 +1445,15 @@
           [0.07, f * 0.94]
         ],
         [
-          [0.002, 0.26],
-          [0.03, 0.12],
+          [0.002, 0.34],
+          [0.03, 0.16],
           [0.08, 0]
         ]
       );
-      hiss(d, t, 0.05, 0.1, 1100, 350, 0.7);
+      hiss(d, t, 0.05, 0.3, 1100, 350, 0.7);
     },
     scrape(d, t, o) {
-      hiss(d, t, 0.2, 0.02 + 0.05 * (o.v || 0.5), 1300, 700, 0.6);
+      hiss(d, t, 0.2, 0.1 + 0.36 * (o.v || 0.5), 1300, 700, 0.6);
     },
     // A freewheel.
     ratchet(d, t) {
@@ -1312,18 +1466,18 @@
           [0.012, 1500]
         ],
         [
-          [0.001, 0.07],
-          [0.018, 0]
+          [0.001, 0.17],
+          [0.02, 0]
         ]
       );
     },
     // Reeds are dry at the top. Each of them says it a little differently.
     reeds(d, t, o) {
       const f = (3100 + Math.random() * 2600) * (1.15 - Math.min(0.5, o.long || 0.3));
-      hiss(d, t, 0.14, 0.075 * (o.v || 0.6), f, f * 0.55, 1.1);
+      hiss(d, t, 0.14, 0.1 + 0.34 * (o.v || 0.6), f, f * 0.55, 0.9);
     },
     poof(d, t) {
-      hiss(d, t, 0.26, 0.2, 1500, 380, 0.6);
+      hiss(d, t, 0.28, 0.7, 1500, 380, 0.5);
       tone(
         d,
         t,
@@ -1339,7 +1493,7 @@
       );
     },
     shiver(d, t) {
-      for (let i = 0; i < 5; i++) hiss(d, t + i * 0.055, 0.05, 0.09 * (1 - i * 0.14), 900 + i * 160, 2200, 0.9);
+      for (let i = 0; i < 5; i++) hiss(d, t + i * 0.055, 0.05, 0.62 * (1 - i * 0.14), 900 + i * 160, 2200, 0.8);
     },
     nib(d, t) {
       const f = hz(degree(19 + Math.floor(Math.random() * 5), night()));
@@ -1352,7 +1506,7 @@
           [0.03, f]
         ],
         [
-          [0.004, 0.02],
+          [0.004, 0.035],
           [0.05, 0]
         ]
       );
@@ -1368,8 +1522,8 @@
           [0.03, f]
         ],
         [
-          [0.002, 0.1],
-          [0.08, 0.055],
+          [0.002, 0.13],
+          [0.08, 0.075],
           [0.36, 0]
         ]
       );
@@ -1397,10 +1551,10 @@
   });
   // What stands in front of the pond, or hangs over it. The flies still come first: this happens as well, and not instead.
   V.join('touch', (x, y, r, how) => {
-    if (how !== 'tap' || asleep()) return false;
+    if (how !== 'tap' || V.tapT !== V.t || asleep()) return false; // a hand that is only passing sets nothing off
     const q = headAt(x, y),
       i = q ? -1 : threadAt(x, y);
-    if (q) pop(q, x);
+    if (q) blow(q, x);
     else if (i >= 0) pluck(i, 1, x, y);
     else return false;
     return !V.near(x, y, r).length;
@@ -1423,7 +1577,7 @@
     crown(x, y, k, q ? size * 0.96 : size * 0.3, g, !!q);
     if (g === 'mud') dust(x, y, 5, 1 + k * 0.4);
     if (g === 'water') wave(x, y, k * 0.8, 0, 0.2);
-    if (q && !V.calm && !rock(q).firm) q.rock.w += V.U * 0.3;
+    if (q && !V.calm && !firm(q)) rock(q).w += V.U * 0.3;
     return true;
   });
   V.join('step', dt => {
@@ -1432,6 +1586,7 @@
     border();
     stepDrops(dt);
     stepJet(dt);
+    stepLoud();
     stepRocks(dt);
     stepTads(dt);
     stepReeds(dt);
@@ -1462,7 +1617,7 @@
       }
     }
     drawTads(c, W, H, U);
-    if (drops.length) {
+    if (drops.length && drops.length < 26) {
       c.beginPath();
       for (const d of drops) {
         c.moveTo(d.x + d.s * 1.5, d.y);

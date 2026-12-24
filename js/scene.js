@@ -67,7 +67,7 @@
     later: [],
     gliders: [],
     babies: [],
-    ptr: { x: 0, y: 0, in: false, down: false, mouse: false },
+    ptr: { x: 0, y: 0, in: false, down: false, mouse: false, wet: false },
     hudW: 0,
     hudH: 0,
     hero: null,
