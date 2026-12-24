@@ -91,7 +91,7 @@
     for (const fn of layers[where]) fn(c, S.W, S.H, S.U);
   };
   // Two more ways in, for what is licked but is not a fly:
-  // join('worth', f => ...)              a tap of yours has hit f, and is about to be told as one number: say what else on that lick was worth, in flies
+  // join('worth', f => ...)              a tap of yours has hit f, and is about to be told as one number: what else was on that lick, in flies
   // join('lure', (x, y, far) => ...)     something nearer than far that wants licking, { x, y }, for whoever is not pointing at anything
   // And S.few is how much of the usual crowd of flies is about, while something else has the sky.
   hooks.worth = [];
@@ -1969,7 +1969,8 @@
     const able = D.sweep && S.sweepIn <= 0 && !S.egg && !S.only && !S.carry && !S.noHero && !S.leaving && g.canLick(),
       finger = S.ptr.down && !(S.grab && S.grab.q),
       hovering = S.hover && S.ptr.in && S.ptr.mouse && (S.whip ? S.whip.t < 0.7 || S.whip.on.length : near(S.ptr.x, S.ptr.y, reach()).length);
-    if (S.whip || able) stepLong(dt, able && (finger || S.keyHeld || hovering || (S.hover && S.ptr.in && S.ptr.mouse && !S.whip && lured(S.ptr.x, S.ptr.y, reach()))));
+    const lure = able && !S.whip && S.hover && S.ptr.in && S.ptr.mouse && lured(S.ptr.x, S.ptr.y, reach());
+    if (S.whip || able) stepLong(dt, able && (finger || S.keyHeld || hovering || lure));
     const A = TE.audio;
     if (!(A.ctx && A.ctx.state === 'running') && S.toads.length && !S.only && !S.noFlies && (S.croakIn = (S.croakIn || 0) - dt) < 0) {
       S.croakIn = rnd(0.5, 1.5) / new Set(S.toads.map(q => q.id)).size;

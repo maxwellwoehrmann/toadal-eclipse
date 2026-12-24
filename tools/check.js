@@ -207,7 +207,8 @@ const fresh = () => {
     c0 = S.life.caught;
   let sum = 0;
   for (let left = 150; left > 0; left -= 16) sum += g.mouthful((X.MIDGES * Math.min(16, left)) / 150);
-  ok(Math.abs(sum / one - X.MIDGES) < 0.2 && S.flies - a === sum, `an evening of midges is worth ${X.MIDGES} seconds, however it is eaten: ${(sum / one).toFixed(2)}`);
+  const got = (sum / one).toFixed(2);
+  ok(Math.abs(got - X.MIDGES) < 0.2 && S.flies - a === sum, `an evening of midges is worth ${X.MIDGES} seconds, however it is eaten: ${got}`);
   ok(S.streak.n === n0 + 10 && S.quiet === 0, 'a mouthful is one more in a row, and you were there');
   ok(S.life.caught === c0, 'but nobody has counted them');
   ok(g.mouthful(1e-9) === 1, 'and it is never worth nothing');

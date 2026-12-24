@@ -475,7 +475,8 @@
       // it keeps a streak going, and it fills you up, like anything else
       st.n++;
       st.left = D.streakTime;
-      if (S.flags.bent || S.life.metas) st.full = (st.full || 0) + Math.min(0.6, st.idle === undefined ? 0.6 : st.idle) / (S.life.burps ? X.FILL : 12);
+      const rest = Math.min(0.6, st.idle === undefined ? 0.6 : st.idle);
+      if (S.flags.bent || S.life.metas) st.full = (st.full || 0) + rest / (S.life.burps ? X.FILL : 12);
       st.idle = 0;
       fill();
       return n;
