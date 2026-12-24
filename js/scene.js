@@ -454,9 +454,10 @@
       }
       const p = f.perch;
       if (p) {
-        const s = roost(p);
-        f.x = s.x + p.dx * p.q.size;
-        f.y = s.y + p.dy * p.q.size - p.q.hop;
+        const s = roost(p),
+          z = s.size || p.q.size;
+        f.x = s.x + p.dx * z;
+        f.y = s.y + p.dy * z - p.q.hop;
       }
       if (f.stay < 0) {
         f.still = false;
@@ -466,9 +467,10 @@
       return;
     }
     if (f.perch) {
-      const s = roost(f.perch);
-      f.wx = s.x + f.perch.dx * f.perch.q.size;
-      f.wy = s.y + f.perch.dy * f.perch.q.size;
+      const s = roost(f.perch),
+        z = s.size || f.perch.q.size;
+      f.wx = s.x + f.perch.dx * z;
+      f.wy = s.y + f.perch.dy * z;
     }
     const sp = S.U * 0.2 * (STYLE[f.type] || 1) * (f.flee || 1) * (f.deep < 0 ? 0.8 : f.deep > 0 ? 1.12 : 1),
       dx = f.wx - f.x,
@@ -1619,7 +1621,7 @@
   // Whose head it could sit on.
   const seats = q =>
     [...S.toads, S.hero, ...(S.cowSeat ? [S.cowSeat] : [])].filter(
-      o => o !== q && !o.dropY && !o.away && (!GRIP[o.id] || o.id === 'goliath') && riders(o) < 4 && !below(o, q)
+      o => o !== q && !o.dropY && !o.away && (!GRIP[o.id] || o.id === 'goliath') && !below(o, q) && riders(o) < 4
     );
   function sit(q, best) {
     if (best.cow && !riders(best)) {
@@ -1645,7 +1647,7 @@
   }
   const topOf = o => {
       const p = place(o);
-      return { x: p.x, y: p.y - o.size * 0.84 };
+      return { x: p.x, y: p.y - (p.size || o.size) * 0.84 };
     },
     riders = o => {
       let n = 0,
@@ -1670,12 +1672,14 @@
         q.on = null;
         return q;
       }
-      const p = place(q.on);
+      const p = place(q.on),
+        k = (p.size || q.on.size) / q.on.size;
       let tall = 0;
       if (q.on.hero) for (const h of q.on.hats) tall += TE.toads.HAT_TALL[h] || 24;
       return {
-        x: p.x + (q.on.dx || 0) + (q.sway || 0),
-        y: p.y + (q.on.dip || 0) + q.on.dropY - q.on.hop - (q.gap || 0) - q.on.size * (0.8 + tall / 100 - Math.max(0, q.on.sq) * 0.16)
+        x: p.x + (q.on.dx || 0) + (q.sway || 0) * k,
+        y: p.y + (q.on.dip || 0) + q.on.dropY - q.on.hop - (q.gap || 0) - q.on.size * k * (0.8 + tall / 100 - Math.max(0, q.on.sq) * 0.16),
+        size: (q.size * k * (0.4 + 0.5 * q.on.v)) / (0.4 + 0.5 * q.v) // it is as near as whoever is underneath
       };
     }
     return q;
@@ -2590,8 +2594,9 @@
             }
             return n;
           };
-        for (const q of stacked.sort((a, b) => deep(a) - deep(b))) put(c, q);
-        if (S.carry) put(c, S.carry);
+        stacked.sort((a, b) => deep(a) - deep(b));
+        for (const q of stacked) if (!S.carry || !below(q, S.carry)) put(c, q);
+        if (S.carry) for (const q of [S.carry, ...stacked]) if (below(q, S.carry)) put(c, q);
       }
       if (S.parcel && !S.egg && !S.only) thing(c, 'parcel', ...parcelAt(), [-0.65, -1.15, 1.5, 1.45], parcel, { z: 'hero', rot: 0.05 + Math.sin(S.t * 1.7) * 0.012 });
       for (const b of S.babies) {
@@ -2707,7 +2712,7 @@
     for (const s of S.says) bubble(c, s);
     if (!S.over) paint('top', c);
     if (S.ptr.in && S.ptr.mouse && !hidden) {
-      const r = S.whip ? (S.whip.by ? 0 : stickAt()) : reach(),
+      const r = S.carry || (S.whip && S.whip.by) ? 0 : S.whip ? stickAt() : reach(), // a hand that is full does not catch flies
         first = st.life.caught < 1;
       c.beginPath();
       c.arc(S.ptr.x, S.ptr.y, r, 0, TAU);
@@ -2739,7 +2744,8 @@
   function bubble(c, s) {
     const q0 = s.q,
       at = place(q0),
-      q = at !== q0 ? { ...q0, x: at.x, y: at.y, dropY: 0, size: (at.size || q0.size) * (at.tall || 1) } : q0,
+      under = S.toads.some(t => t.on === q0) ? (at.x < S.W / 2 ? 0.8 : -0.8) : 0, // not in front of whoever is sitting on its head
+      q = at !== q0 || under ? { ...q0, x: at.x + under * q0.size, y: at.y, dropY: 0, size: (at.size || q0.size) * (at.tall || 1) } : q0,
       z = Math.max(13, S.U * 0.03),
       k = clamp(s.t / 0.1, 0, 1) * (s.t > s.dur - 0.2 ? (s.dur - s.t) / 0.2 : 1);
     c.font = `700 ${z}px "Baloo 2",sans-serif`;
