@@ -14,78 +14,20 @@
 
   // Where everybody sits: [across 0..1, down the water 0..1]. The hero is at .5, .8. Small ones crowd together.
   const SEATS = {
-    common: [
-      [0.3, 0.07],
-      [0.7, 0.07],
-      [0.4, 0.02],
-      [0.6, 0.02],
-      [0.5, 0.05]
-    ],
-    peeper: [
-      [0.275, 0.47],
-      [0.325, 0.51],
-      [0.225, 0.51],
-      [0.3, 0.57],
-      [0.35, 0.45]
-    ],
-    redeye: [
-      [0.625, 0.3],
-      [0.685, 0.34],
-      [0.74, 0.3],
-      [0.67, 0.25]
-    ],
-    bullfrog: [
-      [0.87, 0.52],
-      [0.955, 0.63],
-      [0.885, 0.75]
-    ],
-    dart: [
-      [0.265, 0.29],
-      [0.325, 0.33],
-      [0.205, 0.33],
-      [0.375, 0.27]
-    ],
-    surinam: [
-      [0.735, 0.72],
-      [0.265, 0.75],
-      [0.79, 0.62]
-    ],
-    wood: [
-      [0.8, 0.17],
-      [0.87, 0.22],
-      [0.745, 0.18]
-    ],
-    cane: [
-      [0.065, 0.48],
-      [0.135, 0.57],
-      [0.03, 0.64],
-      [0.17, 0.47],
-      [0.09, 0.74]
-    ],
-    spadefoot: [
-      [0.14, 0.92],
-      [0.225, 1],
-      [0.045, 0.98]
-    ],
-    glass: [
-      [0.7, 0.5],
-      [0.755, 0.53],
-      [0.66, 0.54]
-    ],
-    goliath: [
-      [0.1, 0.15],
-      [0.94, 0.12]
-    ],
-    clawed: [
-      [0.965, 0.36],
-      [0.03, 0.3]
-    ],
-    axolotl: [
-      [0.8, 0.93],
-      [0.9, 0.98],
-      [0.735, 1.02]
-    ],
-    purple: [[0.305, 0.93]]
+    common: [[0.392, -0.02], [0.84, -0.02], [0.504, -0.02], [0.728, -0.02], [0.616, -0.02]],
+    peeper: [[0.185, 0.291], [0.23, 0.345], [0.14, 0.345], [0.208, 0.427], [0.253, 0.263]],
+    redeye: [[0.774, 0.286], [0.846, 0.324], [0.912, 0.286], [0.828, 0.24]],
+    bullfrog: [[0.881, 0.604], [0.958, 0.696], [0.895, 0.795]],
+    dart: [[0.122, 0.153], [0.176, 0.19], [0.068, 0.19], [0.221, 0.135]],
+    surinam: [[0.752, 0.706], [0.283, 0.738], [0.807, 0.601]],
+    wood: [[0.807, 0.071], [0.876, 0.121], [0.754, 0.081]],
+    cane: [[0.07, 0.512], [0.139, 0.584], [0.035, 0.641], [0.174, 0.504], [0.095, 0.721]],
+    spadefoot: [[0.101, 1.014], [0.194, 1.03], [0.03, 1.03]],
+    glass: [[0.786, 0.326], [0.848, 0.376], [0.741, 0.393]],
+    goliath: [[0.1, 0.15], [0.94, 0.12]],
+    clawed: [[0.965, 0.36], [0.03, 0.3]],
+    axolotl: [[0.777, 0.991], [0.878, 1.03], [0.711, 1.03]],
+    purple: [[0.242, 0.761]]
   };
   const PLUMP = { goliath: 0.6, bullfrog: 0.72, cane: 0.74, axolotl: 0.86, surinam: 0.86, spadefoot: 0.86 };
   const NO_PAD = { surinam: 1, spadefoot: 1, goliath: 1, axolotl: 1, purple: 1 },
@@ -131,6 +73,18 @@
     hover: false,
     bigFlies: 1,
     busyUI: false
+  };
+  // Other files join in here. Each layer is a list of functions (c, W, H, U), painted in this order:
+  //   sky: behind the far bank. water: on the water, under the lily pads. middle: over the toads, under the flies and tongues.
+  //   flies: with the flies. front: over the pond, under the numbers. top: over everything.
+  // steps are called every frame with the time gone by. touches(x, y, r, how) get to see every tap ('tap') and every place the
+  // long tongue goes ('hold') before the flies do, and say true if it was theirs.
+  const layers = { sky: [], water: [], middle: [], flies: [], front: [], top: [] },
+    steps = [],
+    touches = [];
+  const join = (where, fn) => (where === 'step' ? steps : where === 'touch' ? touches : layers[where]).push(fn);
+  const paint = (where, c) => {
+    for (const fn of layers[where]) fn(c, S.W, S.H, S.U);
   };
   const G = () => TE.game,
     count = id => {
@@ -416,6 +370,16 @@
     if (f.held) return;
     if (f.still) {
       f.stay -= dt;
+      if (f.daze) {
+        // upside down, and thinking about it
+        f.daze += dt;
+        const k = clamp(f.daze / 0.2, 0, 1),
+          b = f.stay < 0.16 ? clamp(f.stay / 0.16, 0, 1) : 1;
+        f.rot = Math.PI * (1 + 0.35 * Math.sin(k * Math.PI)) * k * b + Math.sin(f.t * 2.2 + f.seed) * 0.16;
+        f.y = Math.min(f.y + S.U * 0.02 * dt, flyBottom() + S.H * 0.03);
+        f.x += Math.sin(f.t * 1.7 + f.seed) * S.U * 0.02 * dt;
+        if (f.stay < 0) f.daze = 0;
+      }
       const p = f.perch;
       if (p) {
         const s = roost(p);
@@ -488,18 +452,17 @@
 
   /* ---------- a good streak ---------- */
   // You fill up as you go. When it stops, it has to come out somewhere.
-  const fullness = n => (n < 10 ? 0 : n < 20 ? 1 : n < 40 ? 2 : n < 75 ? 3 : n < 130 ? 4 : 5);
   const WIND = 0.32; // how long you breathe in for
-  function burp(n, pay) {
-    if (S.only || S.noHero || S.belch) return;
-    S.belch = { t: 0, k: n / (n + 60), n, pay };
+  function burp(n, pay, great) {
+    if (S.only || S.noHero || S.leaving || (S.belch && !great)) return;
+    S.belch = { t: 0, k: great ? 1 : (n / (n + 60)) * 0.7, n, pay, great };
     S.hero.puffTo = 1;
     S.hero.puffT = WIND;
   }
   function stepBurp(dt) {
     const q = S.hero,
       b = S.belch,
-      lv = b && b.t < WIND ? q.full : fullness(G().state.streak.n);
+      lv = b && b.t < WIND ? q.full : Math.floor((G().state.streak.full || 0) * 5.99);
     if (lv > q.full) {
       q.full = lv;
       q.sqv += 4;
@@ -520,14 +483,30 @@
       q.busy = b.len;
       q.sqv = 9;
       TE.audio.sfx('burp', { k });
-      for (let i = 0; i < 1 + Math.round(k * 3); i++) S.waves.push({ x: m.x, y: m.y, t: -i * 0.11, s: 0.3 + k * 0.55 });
+      if (b.great) for (let i = 0; i < 2; i++) S.waves.push({ x: m.x, y: m.y, t: -i * 0.1, s: 1.6 });
+      else for (let i = 0; i < 1 + Math.round(k * 3); i++) S.waves.push({ x: m.x, y: m.y, t: -i * 0.11, s: 0.3 + k * 0.55 });
       burst(m.x, m.y, 3 + Math.round(k * 14), ['#eefaff', '#cfe6ea', '#5d6c7b'], 0.7 + k * 0.7, 1.25);
       for (let i = 0; i < 2 + Math.round(k * 5); i++)
         S.puffs.push({ x: m.x + rnd(-0.02, 0.02) * S.U, y: m.y, vx: rnd(-0.07, 0.07) * S.U, vy: -rnd(0.09, 0.2) * S.U, r: S.U * rnd(0.012, 0.02) * (1 + k), t: -i * 0.05, life: rnd(0.8, 1.3) });
       if (b.pay) pop(m.x, m.y - q.size * 0.75, '+' + TE.fmt(b.pay), { size: S.U * (0.044 + 0.03 * k), col: '#d6f7c0', life: 1.4 });
       for (const o of S.toads) o.sqv += 5 * k;
       G().emit('burp', b);
-    } else if (b.t < WIND + b.len) q.sq += Math.sin(b.t * 90) * 0.05;
+    } else if (b.t < WIND + b.len) {
+      q.sq += Math.sin(b.t * 90) * 0.05;
+      if (b.great) {
+        // whatever the wave reaches falls over
+        const m = mouthOf(q),
+          far = (b.t - WIND) * S.U * 1.75;
+        for (const f of S.flies)
+          if (plain(f) && !f.daze && Math.hypot(f.x - m.x, f.y - m.y) < far) {
+            f.daze = 0.001;
+            f.still = true;
+            f.perch = null;
+            f.stay = 5 + Math.random() * 0.5;
+            f.vx = f.vy = 0;
+          }
+      }
+    }
     else if (was < WIND + b.len + 0.35 && b.t >= WIND + b.len + 0.35 && b.n >= 30) {
       // The others give it a mark. Nobody has ever been given a ten for anything under five hundred.
       const list = S.toads.filter(o => !o.dropY && !NO_PAD[o.id]),
@@ -540,9 +519,27 @@
   /* ---------- tongues ---------- */
   // Out, stuck, home again with the fly on the end of it, and down. Whatever a tongue has caught rides back on it.
   function shoot(q, target, o = {}) {
-    const m = mouthOf(q),
-      d = Math.hypot(target.x - m.x, target.y - m.y);
+    const m = mouthOf(q);
+    let from = null,
+      riders = [];
+    // You have one tongue. If it is out already it goes on from where it is, and what was on it starts running home.
+    if (q.hero && !o.solo) {
+      const was = S.tongues.find(g => g.q === q && !g.over && !g.solo);
+      if (was) {
+        if (!was.hit && was.onHit) {
+          was.hit = true;
+          was.onHit(was);
+        }
+        was.over = true;
+        from = { x: was.x, y: was.y };
+        riders = [...was.riders, ...was.load.map((f, i) => ({ id: f.id, size: f.size, seed: f.t, t: -0.03 * i }))];
+      }
+    }
+    const d = from ? Math.hypot(target.x - from.x, target.y - from.y) : Math.hypot(target.x - m.x, target.y - m.y);
     S.tongues.push({
+      from,
+      riders,
+      solo: o.solo,
       q,
       target,
       m,
@@ -552,7 +549,7 @@
       k: 0,
       x: m.x,
       y: m.y,
-      out: clamp(0.045 + (d / S.U) * 0.05, 0.05, 0.11),
+      out: from ? clamp(0.03 + (d / S.U) * 0.06, 0.03, 0.09) : clamp(0.045 + (d / S.U) * 0.05, 0.05, 0.11),
       hold: o.hold || 0.02,
       back: clamp(0.09 + (d / S.U) * 0.1, 0.1, 0.24),
       load: [],
@@ -574,7 +571,17 @@
   const eOut = t => 1 - Math.pow(1 - t, 3),
     eIn = t => t * t;
   function stepTongue(g, dt) {
+    if (g.over) return;
     g.t += dt;
+    if (g.riders.length) {
+      for (const b of g.riders) b.t += dt;
+      const n = g.riders.length;
+      g.riders = g.riders.filter(b => b.t < 0.17);
+      if (g.riders.length < n) {
+        if (!(g.q.gulp > 0.3)) g.q.gulp = 1;
+        TE.audio.sfx('glp');
+      }
+    }
     const m = (g.m = mouthOf(g.q));
     if (!g.hit) {
       if (!g.target.dead) {
@@ -587,9 +594,10 @@
       }
     }
     const home = g.out + g.hold;
-    g.k = g.t < g.out ? eOut(g.t / g.out) : 1 - eIn(clamp((g.t - home) / g.back, 0, 1));
-    g.x = lerp(m.x, g.tx, g.k);
-    g.y = lerp(m.y, g.ty, g.k);
+    const e = g.t < g.out ? eOut(g.t / g.out) : 1;
+    g.k = g.t < g.out ? (g.from ? 1 : e) : 1 - eIn(clamp((g.t - home) / g.back, 0, 1));
+    g.x = g.from && g.t < g.out ? lerp(g.from.x, g.tx, e) : lerp(m.x, g.tx, g.k);
+    g.y = g.from && g.t < g.out ? lerp(g.from.y, g.ty, e) : lerp(m.y, g.ty, g.k);
     if (g.t > home + g.back) {
       g.over = true;
       swallow(g);
@@ -672,6 +680,11 @@
       end[0],
       end[1]
     );
+    for (const b of g.riders) {
+      const u = 1 - clamp(b.t / 0.17, 0, 1),
+        v = 1 - u;
+      drawFly(c, b.id, v * v * m.x + 2 * v * u * cx + u * u * g.x, v * v * m.y + 2 * v * u * cy + u * u * g.y, b.size * (0.6 + 0.4 * u), S.t + b.seed, 0);
+    }
     if (!g.load.length) return;
     // squashed flat by the landing, pulled long by the journey, and smaller as it goes in
     const p = g.t - g.out,
@@ -800,6 +813,7 @@
         return true;
       }
     }
+    for (const fn of touches) if (fn(x, y, reach(), 'tap')) return true;
     const hits = near(x, y, reach());
     if (hits.length) {
       if (hits[0].bent) return dodge(hits[0]);
@@ -807,7 +821,7 @@
         if (!sweeping) g.emit('noTongue');
         return false;
       }
-      return sweeping && g.derived.sweep ? gather(hits[0]) : snap(hits[0]);
+      return snap(hits[0]);
     }
     if (sweeping) return false;
     // Somebody got there half a second before you. Nobody could have aimed at that, so there was another one behind it.
@@ -892,11 +906,11 @@
       still = false,
       streak = 0;
     for (const f of taken) {
-      const res = g.catchFly(f.special ? f.type : 'fly', f.uid, f.still, f !== first);
+      const res = g.catchFly(f.special ? f.type : 'fly', f.uid, f.daze ? 2 : f.still ? 1 : 0, f !== first);
       f.held = false;
       if (!res) {
-        f.vx = rnd(-1, 1) * S.U;
-        f.vy = -S.U * 0.5;
+        f.vx = (f.x < S.W / 2 ? 1 : -1) * rnd(0.6, 1.1) * S.U; // sideways, so that it does not hide behind the counter
+        f.vy = rnd(-0.2, 0.3) * S.U;
         f.hurt = 0.25;
         smack(f.x, f.y, f.size * 0.5);
         burst(f.x, f.y, 4, ['#fff', '#ffd76b']);
@@ -926,33 +940,14 @@
     if (sum) tell(first, sum, { crit, still, streak, held });
     TE.audio.sfx('lick', { streak: g.state.streak.n, pan: (first.x / S.W) * 1.2 - 0.6 });
   }
-  // One number for each lick, however many flies were on it. While you hold, it is one number that climbs.
+  // One number for each lick, however many flies were on it.
   function tell(f, n, o) {
     const size = S.U * (o.still ? 0.052 : 0.04 + Math.min(0.014, o.streak * 0.0005)),
       col = o.crit ? '#ffb3c2' : o.still ? '#d6f7c0' : '#fff6d6',
       x = f.x,
       y = Math.max(f.y - f.size * 0.4, S.hudH + size);
-    const t = S.tally;
-    if (!o.held) return pop(x, y, '+' + TE.fmt(n), { size: o.crit ? size * 1.25 : size, col, life: 0.85 });
-    if (t && S.t - t.at < 0.6) {
-      t.n += n;
-      t.at = S.t;
-      t.x1 = x;
-      t.y1 = y;
-      t.punch = 1;
-      return;
-    }
-    if (t) cashIn(t);
-    S.tally = { n, x, y, x1: x, y1: y, at: S.t, punch: 1 };
+    pop(x, y, '+' + TE.fmt(n), { size: o.crit ? size * 1.25 : size, col, life: 0.85 });
   }
-  // When you stop, a number worth having goes up and joins the others.
-  function cashIn(t) {
-    const worth = t.n / Math.max(1, G().derived.income);
-    pop(t.x, t.y, '+' + TE.fmt(t.n), { size: tallySize(t), col: worth > 10 ? '#ffe27a' : '#fff6d6', life: 0.7 });
-    if (worth > 3) TE.moments.stream(t.x, t.y, Math.min(9, 3 + Math.round(worth / 3)));
-    S.tally = null;
-  }
-  const tallySize = t => S.U * clamp(0.044 + 0.012 * Math.log10(1 + t.n / Math.max(1, G().derived.income)), 0.044, 0.068);
 
   // The hero's tongue goes for one fly, then bounces on to as many more as it has learned to.
   function snap(first) {
@@ -972,129 +967,223 @@
     return true;
   }
 
-  /* ---------- holding: one long tongue ---------- */
-  // Hold, and it does not go home between flies. It follows your hand, and whatever it touches runs down it into your mouth.
-  function gather(first) {
-    const w = S.whip || uncoil();
-    w.home = -1;
-    w.last = S.t;
-    w.goal = { f: first, until: S.t + 0.055 };
-    touch(
-      chainFrom(first),
-      (f, heavy) => {
-        f.dead = true;
-        w.beads.push({ id: f.look || f.type, x: f.x, y: f.y, size: f.size * f.grow, t: -0.025 * (w.fresh++ % 5), seed: f.t, heavy });
-      },
-      true
-    );
-    w.fresh = 0;
-    return true;
-  }
+  /* ---------- holding: one long lick ---------- */
+  // Hold, and the tongue stays out at your finger, and whatever it touches sticks to it. It comes home when it is full, when you
+  // let go, or when the first fly has been stuck there for a while. Then it goes out again.
+  const LONG = { wait: 1.2, home: 0.17, rest: 0.09 };
+  const plain = f => !(f.dead || f.held || f.special || f.bent || f.leaving || f.past);
   function uncoil() {
-    const m = mouthOf(S.hero);
-    return (S.whip = { m, x: m.x, y: m.y, vx: 0, vy: 0, cx: m.x, cy: m.y, ux: 0, uy: 0, beads: [], fresh: 0, home: -1, last: S.t, t: 0, eaten: 0 });
+    const q = S.hero,
+      m = mouthOf(q),
+      was = S.tongues.find(o => o.q === q && !o.over && !o.solo),
+      w = (S.whip = { m, x: m.x, y: m.y, vx: 0, vy: 0, cx: m.x, cy: m.y, ux: 0, uy: 0, on: [], t: 0, first: -1, home: -1, hitAt: -9, stuckAt: -9 });
+    if (was) {
+      // the one that is out already will do
+      if (!was.hit && was.onHit) was.onHit(was);
+      was.over = true;
+      w.x = was.x;
+      w.y = was.y;
+      w.cx = (m.x + w.x) / 2;
+      w.cy = (m.y + w.y) / 2;
+      w.on = was.load.map(f => ({ id: f.id, x: f.x, y: f.y, size: f.size, t: 0.05, seed: f.t, paid: true }));
+      if (w.on.length) w.first = 0;
+    }
+    return w;
   }
-  function stepWhip(dt, on) {
+  // How close to the tip a fly has to be.
+  const stickAt = () => reach() * 0.62;
+  function stepLong(dt, held) {
+    const q = S.hero,
+      g = G(),
+      D = g.derived;
+    S.longIn = (S.longIn || 0) - dt;
     let w = S.whip;
     if (!w) {
-      if (!on) return;
+      if (!held || S.longIn > 0) return;
       w = uncoil();
     }
-    const q = S.hero,
-      m = (w.m = mouthOf(q));
+    const m = (w.m = mouthOf(q));
     w.t += dt;
-    if (!on && w.home < 0) {
-      w.home = 0;
-      w.from = [w.x, w.y, w.cx, w.cy];
-    } else if (on) w.home = -1;
+    for (const b of w.on) b.t += dt;
+    q.busy = 0.05;
+    q.aimAt = { x: w.x, y: w.y, t: S.t + 0.2 };
+    if (!S.calm) q.leanTo = clamp((w.x - q.x) / S.U, -1, 1) * 0.17;
+    if (w.home < 0) {
+      if (w.first >= 0) w.first += dt;
+      if (!held || w.on.length >= D.room || w.first > LONG.wait) reel(w);
+    }
     if (w.home >= 0) {
-      const k = Math.pow(Math.min(1, (w.home += dt) / 0.15), 2.3),
+      const k = Math.pow(Math.min(1, (w.home += dt) / LONG.home), 2),
         [x, y, cx, cy] = w.from;
       w.x = lerp(x, m.x, k);
       w.y = lerp(y, m.y, k);
       w.cx = lerp(cx, m.x, k);
       w.cy = lerp(cy, m.y, k);
-      if (k >= 1) {
-        const n = w.beads.length;
-        S.whip = null;
-        q.busy = 0;
-        q.open = Math.min(q.open, 0.35);
-        q.sqv += 6;
-        if (n || w.eaten) {
-          q.gulp = 1;
-          q.wings = n ? 1 : 0;
-          TE.audio.sfx('glp', { big: n > 5 });
-          if (n > 5) {
-            q.puffTo = 0.6;
-            q.puffT = 0.16;
-          }
-        }
-        return;
-      }
-    } else {
-      const u = w.goal && S.t < w.goal.until ? w.goal.f : S.keyHeld ? w.goal && w.goal.f : { x: S.ptr.x, y: S.ptr.y - (S.ptr.mouse ? 0 : S.U * 0.06) },
-        gx = u ? clamp(u.x, 6, S.W - 6) : w.x,
-        gy = u ? clamp(u.y, 6, S.H - 6) : w.y,
-        n = Math.max(1, Math.ceil(dt / 0.012)),
-        h = dt / n;
-      for (let i = 0; i < n; i++) {
-        w.vx += ((gx - w.x) * 460 - w.vx * (S.calm ? 43 : 35)) * h;
-        w.vy += ((gy - w.y) * 460 - w.vy * (S.calm ? 43 : 35)) * h;
-        w.x += w.vx * h;
-        w.y += w.vy * h;
-        const mx = (m.x + w.x) / 2,
-          my = (m.y + w.y) / 2;
-        w.ux += ((mx - w.cx) * 150 - w.ux * (S.calm ? 25 : 14)) * h;
-        w.uy += ((my - w.cy) * 150 - w.uy * (S.calm ? 25 : 14)) * h;
-        w.cx += w.ux * h;
-        w.cy += w.uy * h;
-        // it bends like something with a will of its own, but not into a knot
-        const bx = w.cx - mx,
-          by = w.cy - my,
-          far = Math.hypot(bx, by),
-          most = Math.hypot(w.x - m.x, w.y - m.y) * (S.calm ? 0.12 : 0.4) + 2;
-        if (far > most) {
-          w.cx = mx + (bx / far) * most;
-          w.cy = my + (by / far) * most;
+      if (k >= 1) haul(w);
+      return;
+    }
+    // where it is going: your finger, or if there is no finger the nearest fly
+    let gx = S.ptr.x,
+      gy = S.ptr.y - (S.ptr.mouse ? 0 : S.U * 0.05);
+    if (S.keyHeld) {
+      let best = null,
+        bd = 1e9;
+      for (const f of S.flies) {
+        if (f.dead || f.held || f.leaving || f.bent) continue;
+        const d = Math.hypot(f.x - w.x, f.y - w.y) * (f.special ? 0.3 : 1);
+        if (d < bd) {
+          bd = d;
+          best = f;
         }
       }
+      if (!w.at) w.at = [w.x, w.y];
+      if (best) {
+        const dx = best.x - w.at[0],
+          dy = best.y - w.at[1],
+          d = Math.hypot(dx, dy) || 1,
+          s = Math.min(d, S.U * 1.4 * dt);
+        w.at[0] += (dx / d) * s;
+        w.at[1] += (dy / d) * s;
+      }
+      [gx, gy] = w.at;
     }
-    q.busy = 0.05;
-    q.aimAt = { x: w.x, y: w.y, t: S.t + 0.2 };
-    q.leanTo = clamp((w.x - q.x) / S.U, -1, 1) * 0.17;
-    const rush = w.beads.length > 12 ? 2 : 1;
-    let down = 0;
-    for (const b of w.beads) {
-      b.t += dt * rush;
-      if (b.t > 0.06 + 0.36) down++;
+    gx = clamp(gx, 6, S.W - 6);
+    gy = clamp(gy, 6, S.H - 6);
+    const n = Math.max(1, Math.ceil(dt / 0.01)),
+      h = dt / n;
+    for (let i = 0; i < n; i++) {
+      w.vx += ((gx - w.x) * 900 - w.vx * 54) * h;
+      w.vy += ((gy - w.y) * 900 - w.vy * 54) * h;
+      w.x += w.vx * h;
+      w.y += w.vy * h;
+      const mx = (m.x + w.x) / 2,
+        my = (m.y + w.y) / 2;
+      w.ux += ((mx - w.cx) * 150 - w.ux * (S.calm ? 25 : 14)) * h;
+      w.uy += ((my - w.cy) * 150 - w.uy * (S.calm ? 25 : 14)) * h;
+      w.cx += w.ux * h;
+      w.cy += w.uy * h;
+      // it bends like something with a will of its own, but not into a knot
+      const bx = w.cx - mx,
+        by = w.cy - my,
+        far = Math.hypot(bx, by),
+        most = Math.hypot(w.x - m.x, w.y - m.y) * (S.calm ? 0.12 : 0.4) + 2;
+      if (far > most) {
+        w.cx = mx + (bx / far) * most;
+        w.cy = my + (by / far) * most;
+      }
+      if (w.home < 0) stickTo(w, h);
     }
-    if (!down) return;
-    w.beads = w.beads.filter(b => b.t <= 0.06 + 0.36);
-    w.eaten += down;
-    if (!(q.gulp > 0.3)) q.gulp = 1;
-    q.puffTo = Math.max(q.puffTo, 0.32);
-    q.puffT = 0.09;
-    TE.audio.sfx('glp');
+    // the others come to look at what is going on
+    if (w.on.length > 3)
+      for (const f of S.flies) {
+        if (!plain(f) || f.still) continue;
+        const dx = w.x - f.x,
+          dy = w.y - f.y,
+          d = Math.hypot(dx, dy);
+        if (d < S.U * 0.3 && d > 1) {
+          f.x += (dx / d) * S.U * 0.1 * dt;
+          f.y += (dy / d) * S.U * 0.1 * dt;
+        }
+      }
   }
-  // Where a bead is: pulled on to the tip first, then down the curve.
-  function beadAt(w, b) {
-    if (b.t < 0.06) {
-      const k = clamp(b.t / 0.06, 0, 1);
-      return [lerp(b.x, w.x, k), lerp(b.y, w.y, k), 1];
+  function stickTo(w, dt) {
+    const g = G(),
+      r = stickAt();
+    w.stuckAt -= dt;
+    if (w.stuckAt > 0) return;
+    for (const fn of touches) if (fn(w.x, w.y, r, 'hold', w)) return;
+    let best = null,
+      bd = 0;
+    for (const f of S.flies) {
+      if (f.dead || f.held || (f.leaving && !f.bent)) continue;
+      const d = Math.hypot(f.x - w.x, f.y - w.y) - f.size * (f.special || f.bent ? 0.7 : 0.45) - r;
+      if (d < bd && !(f.special && S.t - w.hitAt < 0.24)) {
+        bd = d;
+        best = f;
+      }
     }
-    const p = Math.pow((b.t - 0.06) / 0.36, 1.7),
-      u = 1 - p,
-      a = p * p,
-      k = 2 * p * u,
-      e = u * u;
-    return [w.m.x * a + w.cx * k + w.x * e, w.m.y * a + w.cy * k + w.y * e, 1 - p * 0.4];
+    if (!best) return;
+    if (best.bent) return dodge(best);
+    if (best.special) {
+      // something odd ends the lick, and rides home on the tip
+      w.hitAt = S.t;
+      touch([best], (f, heavy) => {
+        f.dead = true;
+        w.on.unshift({ id: f.look || f.type, x: f.x, y: f.y, size: f.size * 1.1, t: 0, seed: f.t, paid: true });
+        w.feast = heavy > 1;
+        reel(w);
+      });
+      return;
+    }
+    best.dead = true;
+    w.on.push({ id: best.look || best.type, x: best.x, y: best.y, size: best.size * best.grow, t: 0, seed: best.t, still: best.daze ? 2 : best.still ? 1 : 0, past: best.past });
+    if (w.first < 0) w.first = 0;
+    w.stuckAt = 0.032;
+    g.holdStreak();
+    TE.audio.sfx('bead', { i: w.on.length - 1, pan: (w.x / S.W) * 1.2 - 0.6 });
+    if (w.on.length >= g.derived.room) reel(w);
   }
-  function drawWhip(c) {
+  function reel(w) {
+    if (w.home >= 0) return;
+    w.home = 0;
+    w.from = [w.x, w.y, w.cx, w.cy];
+    if (w.on.length) TE.audio.sfx('slurp', { n: w.on.length });
+  }
+  const WORD = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+  // Home, shut, down.
+  function haul(w) {
+    const q = S.hero,
+      g = G(),
+      fresh = w.on.filter(b => !b.paid),
+      n = w.on.length;
+    S.whip = null;
+    S.longIn = LONG.rest / Math.max(1, 0.24 / g.derived.sweepEvery);
+    q.busy = 0;
+    q.sqv += n ? 8 : 4;
+    if (!n) return;
+    q.gulp = 1;
+    q.side = 0;
+    q.wings = 1;
+    if (w.feast && S.t - (S.feasted || -9) > 1.5) {
+      S.feasted = S.t;
+      q.side = -1;
+      q.gulps = [1, 0];
+    }
+    if (n > 5 || w.feast) {
+      q.puffTo = Math.min(0.75, 0.3 + n * 0.04);
+      q.puffT = w.feast ? 0.75 : 0.18;
+    }
+    TE.audio.sfx('glp', { big: n > 5 || w.feast });
+    if (!fresh.length) return;
+    const r = g.catchString(fresh.map(b => b.still));
+    if (!r) return;
+    let tall = 0;
+    for (const h of q.hats) tall += TE.toads.HAT_TALL[h] || 24;
+    const top = Math.max(q.y - q.size * (1.05 + tall / 100), S.hudH + S.U * 0.1),
+      size = S.U * Math.min(0.074, 0.042 + 0.0024 * r.count);
+    pop(q.x, top, '+' + TE.fmt(r.n), { size, col: r.crit ? '#ffd35a' : '#fff6d6', life: 1 });
+    if (r.count > 4 && (r.best || S.t - (S.boastAt || -9) > 8)) {
+      S.boastAt = S.t;
+      pop(q.x, top - size * 1.05, `${WORD[r.count] || r.count} at once`, { size: S.U * 0.05, col: '#ffe27a', life: 1.4 });
+    }
+    if (r.count > 6) TE.moments.stream(q.x, q.y - q.size * 0.5, Math.min(10, Math.round(r.count * 0.6)));
+  }
+  // Where something stuck to the tongue is: they queue up behind the tip, taking sides.
+  function onTongue(w, b, i) {
+    const L = Math.hypot(w.x - w.m.x, w.y - w.m.y) || 1,
+      t = clamp(1 - (i * S.U * 0.019 + S.U * 0.003) / L, 0.06, 1),
+      u = 1 - t,
+      x = u * u * w.m.x + 2 * u * t * w.cx + t * t * w.x + Math.sin(i * 2.4) * S.U * 0.011,
+      y = u * u * w.m.y + 2 * u * t * w.cy + t * t * w.y + Math.cos(i * 2.4) * S.U * 0.011,
+      k = clamp(b.t / 0.05, 0, 1);
+    return [lerp(b.x, x, k), lerp(b.y, y, k)];
+  }
+  function drawLong(c) {
     const w = S.whip;
     if (!w) return;
     tonguePath(
       c,
-      S.U * 0.0125 * clamp(S.hero.size / (S.U * 0.23), 0.8, 1.2) * (1.15 + Math.min(1, G().derived.bounce * 0.07)),
+      S.U * 0.0145 * clamp(S.hero.size / (S.U * 0.23), 0.8, 1.2),
       () => {
         c.beginPath();
         c.moveTo(w.m.x, w.m.y);
@@ -1103,9 +1192,11 @@
       w.x,
       w.y
     );
-    for (const b of w.beads) {
-      const [x, y, k] = beadAt(w, b);
-      drawFly(c, b.id, x, y, b.size * k, S.t + b.seed, Math.sin(S.t * 20 + b.seed) * 0.3);
+    for (let i = w.on.length - 1; i >= 0; i--) {
+      const b = w.on[i],
+        [x, y] = onTongue(w, b, i),
+        shy = Math.hypot(x - w.m.x, y - w.m.y) < S.hero.size * 0.12 ? 0.7 : 1;
+      drawFly(c, b.id, x, y, b.size * 0.9 * shy, S.t + b.seed, Math.sin(i * 1.7) * 0.9, 0.15 + 0.2 * Math.sin(S.t * 30 + i));
     }
   }
   function toadAt(x, y) {
@@ -1834,6 +1925,7 @@
       }
     }
     S.puffs = S.puffs.filter(p => p.t < p.life);
+    for (const fn of steps) fn(dt);
     for (const s of S.smacks) s.t += dt;
     S.smacks = S.smacks.filter(s => s.t < (s.big ? 0.26 : 0.13));
     for (const s of S.says) s.t += dt;
@@ -1857,26 +1949,13 @@
       u.y += (clamp(S.ptr.y + S.carry.size * 0.55, 40, S.H) - u.y) * k;
       u.vx = (u.x - x0) / Math.max(0.001, dt);
       S.carry.sq = -0.35 + Math.sin(S.t * 9) * 0.08;
-    } else if (
-      S.sweepIn <= 0 &&
-      ((S.ptr.down && D.sweep && !(S.grab && S.grab.q)) || (S.hover && S.ptr.in && S.ptr.mouse) || (S.keyHeld && !S.egg))
-    ) {
-      if (S.keyHeld ? keyLick(true) : tap(S.ptr.x, S.ptr.y, true)) S.sweepIn = D.sweep ? D.sweepEvery : 0.45;
+    } else if (!D.sweep && S.sweepIn <= 0 && ((S.hover && S.ptr.in && S.ptr.mouse) || (S.keyHeld && !S.egg))) {
+      if (S.keyHeld ? keyLick() : tap(S.ptr.x, S.ptr.y, true)) S.sweepIn = 0.45;
     }
-    // the long tongue stays out for as long as you hold, or for as long as there is something to catch if nobody is holding
-    const holding = S.ptr.down && !(S.grab && S.grab.q) && (S.whip || S.t - (S.tapT || 0) > 0.26);
-    stepWhip(
-      dt,
-      !!D.sweep && !S.egg && !S.only && !S.carry && !S.noHero && g.canLick() && (holding || ((S.hover || S.keyHeld) && S.whip && S.t - S.whip.last < 0.45))
-    );
-    if (S.tally) {
-      const t = S.tally,
-        k = Math.min(1, dt * 12);
-      t.x += (clamp(t.x1, S.U * 0.09, S.W - S.U * 0.09) - t.x) * k;
-      t.y += (t.y1 - t.y) * k;
-      t.punch = Math.max(0, t.punch - dt * 8);
-      if (S.t - t.at > 0.6) cashIn(t);
-    }
+    const able = D.sweep && S.sweepIn <= 0 && !S.egg && !S.only && !S.carry && !S.noHero && !S.leaving && g.canLick(),
+      finger = S.ptr.down && !(S.grab && S.grab.q),
+      hovering = S.hover && S.ptr.in && S.ptr.mouse && (S.whip ? S.whip.t < 0.7 || S.whip.on.length : near(S.ptr.x, S.ptr.y, reach()).length);
+    if (S.whip || able) stepLong(dt, able && (finger || S.keyHeld || hovering));
     const A = TE.audio;
     if (!(A.ctx && A.ctx.state === 'running') && S.toads.length && !S.only && !S.noFlies && (S.croakIn = (S.croakIn || 0) - dt) < 0) {
       S.croakIn = rnd(0.5, 1.5) / new Set(S.toads.map(q => q.id)).size;
@@ -2353,6 +2432,7 @@
         c.fillRect(0, 0, W, H);
       }
       TE.light.set(B.light(), !!S.moon.gone && !S.egg && !(TE.finale && TE.finale.on));
+      paint('sky', c);
       if (!S.only) farBank(c, W, H, U);
       if (TE.sky && !S.only) TE.sky.draw(c, W, H, U);
       if (TE.guests) TE.guests.back(c, W, H, U);
@@ -2370,7 +2450,7 @@
       const pad = (k, x, y, r, o) => padStamp(k, x, y, r, o.notch, o.z, o.s),
         allIce = g.derived.x('all.ice') > 1,
         all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), S.hero].sort((a, b) => a.v - b.v);
-      TE.moments.water(c, W, H, U);
+      paint('water', c);
       if (S.egg) {
         pad(c, S.hero.x, S.hero.y, S.hero.size * 1.06, { notch: -0.5 });
         drawEgg(c, U);
@@ -2440,7 +2520,7 @@
       }
       if (S.overWater) S.overWater(c, W, H, U);
       susan(c, W, H, U);
-      TE.moments.middle(c, W, H, U);
+      paint('middle', c);
       for (const q of S.gliders) drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr);
       for (const f of S.flies)
         if (!f.special) {
@@ -2457,6 +2537,7 @@
           if (f.bent) TE.scene.drawBent(c, f.x, f.y, f.size * f.grow, f.t, f.rot);
           else drawFly(c, f.look || f.type, f.x, f.y, f.size * f.grow, f.t, f.rot, f.still ? 0.06 : undefined);
         }
+      paint('flies', c);
       for (const w of S.waves)
         if (w.t > 0) {
           const k = w.t;
@@ -2491,7 +2572,7 @@
         }
       for (const s of S.smacks) drawSmack(c, s);
       for (const q of S.tongues) drawTongue(c, q);
-      drawWhip(c);
+      drawLong(c);
       for (const f of S.flies)
         if (f.special) {
           const r = f.size * (0.95 + Math.sin(S.t * 4) * 0.06);
@@ -2536,13 +2617,10 @@
         c.fillRect(0, 0, W, H);
       }
       if (TE.guests) TE.guests.front(c, W, H, U);
+      paint('front', c);
       B.front(c, W, H, env);
     }
     if (S.over) S.over(c, W, H, U);
-    if (S.tally) {
-      const t = S.tally;
-      pop1(c, t.x, t.y, '+' + TE.fmt(t.n), tallySize(t) * (1 + (S.calm ? 0 : Math.sin(t.punch * Math.PI) * 0.2)), t.n > G().derived.income * 10 ? '#ffe27a' : '#fff6d6');
-    }
     for (const p of S.pops) {
       const k = p.t / p.life,
         z = p.size * (k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : 1.1 - Math.min(0.1, (k - 0.12) * 0.5));
@@ -2556,25 +2634,31 @@
       const q = S.hero,
         small = S.H < 460,
         m = 1 + Math.min(n, g.derived.streakCap) * g.derived.streakStep,
-        k = clamp(st.streak.left / g.derived.streakTime, 0, 1),
+        full = clamp(st.streak.full || 0, 0, 1),
+        gone = clamp((st.streak.left / g.derived.streakTime) * 3, 0, 1), // it shrinks away in its last moments
         x = q.x - q.size * (small ? 1.02 : 0.74),
         y = q.y - q.size * (small ? 0.7 : 0.08);
-      const R = Math.max(24, U * 0.046);
+      if (n !== S.badgeN) {
+        S.badgeN = n;
+        S.badgeAt = S.t;
+      }
+      const top = n >= g.derived.streakCap,
+        R = Math.max(24, U * 0.046) * (0.7 + 0.3 * gone) * (1 + 0.16 * Math.max(0, 1 - (S.t - S.badgeAt) / 0.14));
       c.beginPath();
       c.arc(x, y, R, 0, TAU);
       c.fillStyle = 'rgba(13,58,53,.72)';
       c.fill();
       c.beginPath();
-      c.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + TAU * k);
+      c.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + TAU * full);
       c.lineWidth = U * 0.009;
-      c.strokeStyle = '#ff6d8a';
+      c.strokeStyle = full > 0.85 ? '#ffe27a' : '#d6f7c0';
       c.stroke();
       pop1(c, x, y + R * 0.16, n > 999 ? '999' : n, R * 0.8, '#fff6d6', 0);
-      pop1(c, x, y + R * 0.66, '×' + m.toFixed(1), Math.max(11, R * 0.43), '#ffd0da', 0);
+      pop1(c, x, y + R * 0.66, '×' + m.toFixed(1), Math.max(11, R * 0.43), top ? '#ffe27a' : '#dff2d8', 0);
     }
-    if (!S.over) TE.moments.front(c, W, H, U);
+    if (!S.over) paint('top', c);
     if (S.ptr.in && S.ptr.mouse && !hidden) {
-      const r = reach(),
+      const r = S.whip ? stickAt() : reach(),
         first = st.life.caught < 1;
       c.beginPath();
       c.arc(S.ptr.x, S.ptr.y, r, 0, TAU);
@@ -2686,7 +2770,7 @@
       if (S.onTap && S.onTap(S.ptr.x, S.ptr.y)) return;
       S.grab = !S.egg && !near(S.ptr.x, S.ptr.y, reach()).length ? { q: toadAt(S.ptr.x, S.ptr.y), x: S.ptr.x, y: S.ptr.y } : null;
       tap(S.ptr.x, S.ptr.y);
-      S.sweepIn = 0.22;
+      S.sweepIn = 0.16;
     });
     cv.addEventListener('pointermove', e => {
       if (S.ptr.down && e.pointerId !== S.finger) return;
@@ -2711,7 +2795,7 @@
     });
     cv.addEventListener('contextmenu', e => e.preventDefault());
   }
-  function keyLick(held) {
+  function keyLick() {
     if (S.egg) return tapEgg(S.hero.x, S.hero.y - S.U * 0.1);
     if (!G().canLick()) return false;
     let best = null,
@@ -2724,7 +2808,7 @@
         best = f;
       }
     }
-    return best ? (best.bent ? dodge(best) : held && G().derived.sweep ? gather(best) : snap(best)) : false;
+    return best ? (best.bent ? dodge(best) : snap(best)) : false;
   }
 
   function init(canvas) {
@@ -2741,6 +2825,11 @@
     S.alive = true;
   }
   TE.scene = Object.assign(S, {
+    join,
+    reach,
+    strike,
+    reel,
+    plain,
     enterEgg,
     leaveEgg,
     init,

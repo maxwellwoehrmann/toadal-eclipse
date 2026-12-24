@@ -564,8 +564,19 @@
         V.say({ x: k[0], y: k[1], size: k[2], dropY: 0, hop: 0 }, Math.random() < 0.8 ? 'moo' : 'yes, dear', 'The cow');
       })
       .on('streakEnd', p => p.n >= X.BURP_AT && V.burp(p.n, p.pay))
+      .on('full', p => V.burp(p.n, 0, true))
       .on('burp', b => {
-        if (once('burp')) voice(b.pay ? `You have burped. It was worth ${fmt(b.pay)} ${b.pay === 1 ? 'fly' : 'flies'}.` : 'You have burped.', { p: 3 });
+        if (!b.great) return once('burp') && voice(`You have burped. It was worth ${fmt(b.pay)} ${b.pay === 1 ? 'fly' : 'flies'}.`, { p: 2 });
+        const n = S.life.burps,
+          first = once('bigburp');
+        if (first) voice('That was you.', { p: 4 });
+        else if (n >= 3 && once('bigburp3')) voice('They stay like that for a few seconds. They are worth double.', { p: 3 });
+        else if (n >= 10 && once('bigburp10')) voice('Everybody has agreed not to mention it.', { p: 3 });
+        const list = V.toads.filter(q => !q.dropY && !q.up);
+        if (list.length && (first || Math.random() < 0.4)) {
+          const q = list[Math.floor(Math.random() * list.length)];
+          setTimeout(() => V.say(q, q.id === 'peeper' ? 'mine was louder' : TE.text.BURPED[Math.floor(Math.random() * TE.text.BURPED.length)], q.name, 1.7), 500);
+        }
       })
       .on('pet', q => {
         S.life.pets++;
@@ -851,7 +862,6 @@
     else if (!still) g.tick(Math.min(real > 0 ? real : dt, 8));
     S.last = Date.now();
     V.step(dt);
-    TE.moments.step(dt);
     U.roll(dt);
     if (TE.guests) TE.guests.step(dt);
     if (TE.letters) TE.letters.step(dt);
@@ -992,7 +1002,7 @@
           if (end) TE.finale.key();
           else {
             V.keyLick();
-            V.sweepIn = 0.3;
+            V.sweepIn = 0.2;
           }
         }
         V.keyHeld = true;

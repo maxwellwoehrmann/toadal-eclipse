@@ -245,6 +245,7 @@
       D.bounce = Math.floor(add('bounce'));
       D.sweep = add('sweep') > 0;
       D.sweepEvery = 0.24 / x('sweep.speed');
+      D.room = X.ROOM + 2 * D.bounce;
       D.streakCap = 20 + add('streak.cap');
       D.streakStep = 0.01 + add('streak.step');
       D.streakTime = 1.8 + add('streak.time');
@@ -413,39 +414,76 @@
     /* ---------- catching by hand ---------- */
     const canLick = () => x('no.tongue') === 1,
       streakMult = () => 1 + Math.min(S.streak.n, D.streakCap) * D.streakStep;
-    function catchFly(type, uid, still, bounced) {
-      if (!canLick()) return null;
-      S.quiet = 0;
-      if (type !== 'fly' && uid !== undefined) return catchSpecial(uid, true);
+    // One fly, eaten by hand. still: 1 if it was sitting down, 2 if it was upside down after a burp. k: what its place on the tongue is worth.
+    function eat(still, bounced, k) {
       const st = S.streak;
       st.n++;
       st.left = D.streakTime;
       if (st.n > S.run.bestStreak) S.run.bestStreak = st.n;
       if (st.n > S.life.bestStreak) S.life.bestStreak = st.n;
+      // You fill up by the time you spend eating and not by the fly, so a slow thumb and a fast mouse get there together.
+      if (S.flags.bent || S.life.metas) st.full = (st.full || 0) + Math.min(0.6, st.idle === undefined ? 0.6 : st.idle) / (S.life.burps ? X.FILL : 12);
+      st.idle = 0;
       const crit = Math.random() < D.crit,
-        n = Math.max(1, Math.floor((bounced ? D.clickOn : D.click) * streakMult() * (crit ? 5 : 1) * (still ? D.settled : 1)));
+        n = Math.max(1, Math.floor((bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1)));
       gain(n);
       st.sum = (st.sum || 0) + n;
       S.run.hand += n;
       S.run.caught++;
       S.life.caught++;
-      if (still) {
+      if (still && still !== 2) {
         S.run.settled++;
         S.life.settled++;
       }
       if (S.life.caught <= 6) touch();
-      const r = { n, streak: st.n, crit, still: !!still };
+      return { n, streak: st.n, crit, still };
+    }
+    function catchFly(type, uid, still, bounced) {
+      if (!canLick()) return null;
+      S.quiet = 0;
+      if (type !== 'fly' && uid !== undefined) return catchSpecial(uid, true);
+      const r = eat(still, bounced, 1);
       emit('catch', r);
+      fill();
       return r;
+    }
+    // Everything on one long lick is counted together, in the order it stuck.
+    function catchString(list) {
+      if (!canLick() || !list.length) return null;
+      S.quiet = 0;
+      let n = 0,
+        crit = 0;
+      list.forEach((still, i) => {
+        const r = eat(still, false, X.LICK1 * Math.pow(X.LICKUP, i));
+        n += r.n;
+        if (r.crit) crit++;
+      });
+      const best = list.length > (S.life.bestLick || 0),
+        r = { n, count: list.length, best, crit, streak: S.streak.n };
+      if (best) S.life.bestLick = list.length;
+      emit('catch', r);
+      fill();
+      return r;
+    }
+    // While something is still stuck to the tongue, the streak is not over.
+    const holdStreak = () => {
+      if (S.streak.n) S.streak.left = Math.max(S.streak.left, D.streakTime);
+      S.quiet = 0;
+    };
+    function fill() {
+      const st = S.streak;
+      if (!(st.full >= 1)) return;
+      st.full = 0;
+      S.life.burps = (S.life.burps || 0) + 1;
+      emit('full', { n: st.n, burps: S.life.burps });
     }
     // A good streak ends in a burp, and there is always something left in a burp. The longer the streak, the bigger the share.
     function endStreak(loud) {
       const st = S.streak,
         n = st.n,
-        pay = n >= X.BURP_AT ? Math.floor((st.sum || 0) * 0.15 * (n / (n + 60))) : 0;
+        pay = n >= X.BURP_AT ? Math.floor((st.sum || 0) * 0.06 * (n / (n + 60))) : 0;
       st.n = st.left = st.sum = 0;
       if (pay) gain(pay);
-      if (n >= X.BURP_AT) S.life.burps = (S.life.burps || 0) + 1;
       if (loud) emit('streakEnd', { n, pay });
     }
     function cheer(id) {
@@ -766,6 +804,8 @@
         S.cheer.left = 0;
         touch();
       }
+      // a full stomach keeps for a little while, so there is time to go to the shop
+      if ((S.streak.idle = (S.streak.idle || 0) + dt) > 6 && S.streak.full) S.streak.full = Math.max(0, S.streak.full - dt / 20);
       if (S.streak.left > 0 && !(S.buffs.dance > 0) && (S.streak.left -= dt) <= 0) endStreak(loud);
       if (S.croak > 0 && (S.croak = Math.max(0, S.croak - dt)) === 0) emit('croakReady');
       // production, in whole flies
@@ -962,6 +1002,8 @@
       buyGene,
       refund,
       catchFly,
+      catchString,
+      holdStreak,
       catchSpecial,
       canLick,
       cheer,

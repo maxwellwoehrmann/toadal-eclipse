@@ -669,6 +669,45 @@
         })
       );
     },
+    // Another one on the tongue. They climb, and start again with every lick.
+    bead(d, t, o) {
+      const f = hz(degree(3 + (o.i || 0), A.state.night > 0.5) + 24);
+      tone(
+        d,
+        t,
+        'sine',
+        [
+          [0, f * 1.35],
+          [0.02, f],
+          [0.07, f * 0.8]
+        ],
+        [
+          [0.003, 0.15],
+          [0.03, 0.09],
+          [0.075, 0]
+        ]
+      );
+      hiss(d, t, 0.02, 0.05, 2600, 1500, 1.4);
+    },
+    // The lot of them, coming home.
+    slurp(d, t, o) {
+      const v = Math.min(1, 0.45 + (o.n || 1) * 0.06);
+      hiss(d, t, 0.15, 0.2 * v, 700, 3000, 2.4);
+      tone(
+        d,
+        t,
+        'sine',
+        [
+          [0, 240],
+          [0.15, 620]
+        ],
+        [
+          [0.05, 0.07 * v],
+          [0.13, 0.1 * v],
+          [0.16, 0]
+        ]
+      );
+    },
     // It did not stick. There is more of it than that.
     knock(d, t) {
       tone(

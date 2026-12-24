@@ -510,6 +510,10 @@
     drawBye(c, W, H, U);
     drawWipe(c, W, H, U);
   }
-  Object.assign(M, { step, water, middle, front, stretch, reach, stream, drop, iris, farewell, tip });
+  V.join('step', step);
+  V.join('water', water);
+  V.join('middle', middle);
+  V.join('top', front);
+  Object.assign(M, { stretch, reach, stream, drop, iris, farewell, tip });
   TE.moments = M;
 })(typeof window !== 'undefined' ? window : globalThis);

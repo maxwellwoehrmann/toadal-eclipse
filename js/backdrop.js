@@ -27,13 +27,13 @@
           shade: 0
         },
         noon: {
-          sky: ['#5db6c4', '#a5dccb', '#eaf3c8'],
-          far: '#97cbb2',
-          mid: '#5fa283',
-          near: '#2d7259',
-          water: ['#b7e0c0', '#459c8b', '#155a58'],
-          frame: '#0f473d',
-          glow: '#fffbe0',
+          sky: ['#4fa9cf', '#a6dbdc', '#fff0bf'],
+          far: '#a9d09a',
+          mid: '#6fae63',
+          near: '#2f7546',
+          water: ['#d3ebc0', '#3f9f9c', '#125565'],
+          frame: '#0e4538',
+          glow: '#fff3bd',
           shade: 0
         },
         dusk: {

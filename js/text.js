@@ -426,5 +426,8 @@
     ['z2', 'It is allowed', 'Do nothing', S => S.hats.fly, 'It is still there.']
   ].map(([id, name, how, when, joke]) => ({ id, name, how, when, joke }));
 
-  TE.text = { BROODY, BANK, BEATS, SAY, PET, PETS, NAMES, CARDS, MUM, QUIET, PRIDE, DAYS, AGES };
+// What the others say when you have had enough.
+  const BURPED = ['pardon', 'charming', 'better?', 'I felt that', 'seven out of ten', 'not in front of the cow', 'was that the drains', 'bless you', 'my hat has moved', 'eight. a strong eight'];
+    TE.text = {
+    BURPED, BROODY, BANK, BEATS, SAY, PET, PETS, NAMES, CARDS, MUM, QUIET, PRIDE, DAYS, AGES };
 })(typeof window !== 'undefined' ? window : globalThis);

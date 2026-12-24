@@ -22,6 +22,10 @@
     MILESTONES: [10, 25, 50, 100, 150, 200, 250, 300],
     META_AT: 8e8,
     BURP_AT: 15,
+    FILL: 45, // seconds of eating until you are full
+    ROOM: 5, // how many flies fit on one long lick
+    LICK1: 0.7, // what the first of them is worth, next to a tap; each one after it is worth a tenth more than the last
+    LICKUP: 1.1,
     SPAWN: { k: 10, pow: 0.15 },
     SPAWN_EACH: 0.015,
     MARK_BONUS: 1.26,
@@ -290,7 +294,7 @@
       need: ['caught', 40],
       cost: 300,
       fx: [p('sweep', 1)],
-      does: 'Hold down and drag to catch every fly you pass over. A toad does not forget: you keep this for good.',
+      does: 'Hold, and your tongue stays out. Flies stick to it, up to five, and each is worth more than the last. You keep this for good.',
       keep: 1,
       joke: 'Your wrist sends its regards.',
       feel: 0.4
@@ -340,7 +344,7 @@
       need: ['made', 9000],
       cost: 25 * K,
       fx: [p('bounce', 1)],
-      does: 'Your tongue bounces on to one more fly.',
+      does: 'Your tongue bounces on to one more fly, and has room for two more when you hold.',
       joke: 'The second fly had just started to relax.',
       feel: 0.3
     },
@@ -385,7 +389,7 @@
       need: ['made', 15 * M],
       cost: 45 * M,
       fx: [p('bounce', 1)],
-      does: 'Your tongue bounces on to one more fly.',
+      does: 'Your tongue bounces on to one more fly, and has room for two more when you hold.',
       joke: 'Off the wing, off the wing, down the hatch.'
     },
     {
@@ -429,7 +433,7 @@
       need: ['made', 40 * T],
       cost: 120 * T,
       fx: [p('bounce', 2)],
-      does: 'Your tongue bounces on to two more flies.',
+      does: 'Your tongue bounces on to two more flies, and has room for four more when you hold.',
       joke: 'It still happened.'
     },
     {
