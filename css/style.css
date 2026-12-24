@@ -1590,7 +1590,8 @@ textarea {
 #game.hushed #bank {
   pointer-events: none;
 }
-#game.hushed #bank::before {
+#game.hushed #bank::before,
+#game.hushed #bank::after {
   opacity: 0;
   transition: opacity 1.5s 1s;
 }
@@ -1752,11 +1753,70 @@ dialog.roll .big {
     grid-template-columns: minmax(0, 1fr) 440px;
     transition: none;
   }
+}
+/* Side by side, the bank ends in an edge that somebody has cut by hand, and at the bottom the pond grows over it. */
+@media (min-width: 980px), (max-height: 430px) and (min-width: 600px) {
   #bank::before {
-    display: none;
+    left: -11px;
+    right: auto;
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    height: auto;
+    background: var(--mud);
+    -webkit-mask: var(--cut) 0 0/16px 260px repeat-y;
+    mask: var(--cut) 0 0/16px 260px repeat-y;
+    --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 260'%3E%3Cpath d='M16 0H1C1 9 6.1 14.6 6.1 23.6C6.1 32.6 2.6 38.3 2.6 47.3C2.6 56.3 2.2 61.9 2.2 70.9C2.2 79.9 5 85.5 5 94.5C5 103.5 3.9 109.2 3.9 118.2C3.9 127.2 2.8 132.8 2.8 141.8C2.8 150.8 5.1 156.5 5.1 165.5C5.1 174.5 5.2 180.1 5.2 189.1C5.2 198.1 4 203.7 4 212.7C4 221.7 4.8 227.4 4.8 236.4C4.8 245.4 1 251 1 260H16z'/%3E%3C/svg%3E");
   }
-  #bank {
-    box-shadow: -10px 0 0 var(--mud);
+  #bank::after {
+    content: '';
+    position: absolute;
+    left: -57px;
+    bottom: 0;
+    width: 72px;
+    height: 200px;
+    z-index: 3;
+    pointer-events: none;
+    background: var(--frame);
+    -webkit-mask:
+      var(--blades) 0 0/72px 200px no-repeat,
+      var(--cat, linear-gradient(transparent, transparent)) 0 0/72px 200px no-repeat;
+    mask:
+      var(--blades) 0 0/72px 200px no-repeat,
+      var(--cat, linear-gradient(transparent, transparent)) 0 0/72px 200px no-repeat;
+    transform-origin: 60% 100%;
+    animation: sway 5.5s ease-in-out infinite alternate;
+    --blades: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 200'%3E%3Cpath d='M15.5 202Q14.1 170.1 7 144Q23.1 173 24.5 202zM26 202Q22.8 151.4 10 110Q32.8 156 36 202zM32 202Q31.1 121.7 25 56Q43.1 129 44 202zM40.5 202Q36.7 137.1 22 84Q47.7 143 51.5 202zM44 202Q47.1 107.4 53 30Q59.1 116 56 202zM53 202Q57.8 155.8 69 118Q67.8 160 63 202zM60 202Q62.9 174.5 69 152Q70.8 177 68 202z'/%3E%3C/svg%3E");
+  }
+  /* where cattails grow */
+  #bank:is([data-pond='garden'], [data-pond='golf'], [data-pond='frozen'])::after {
+    background: linear-gradient(#553a26, #553a26) 24px 12px/16px 37px no-repeat var(--frame);
+    --cat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 200'%3E%3Cpath d='M41 202Q39.2 90.4 32 16' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'/%3E%3Crect x='-4.7' y='-2' width='9.3' height='32.5' rx='4.7' transform='translate(32 16) rotate(-3.5)'/%3E%3Cpath d='M32 16l-.4 -9' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+}
+@keyframes sway {
+  from {
+    rotate: -0.8deg;
+  }
+  to {
+    rotate: 1deg;
+  }
+}
+@media (max-height: 430px) and (min-width: 600px) {
+  #bank::after {
+    scale: 0.62;
+  }
+}
+/* there the shop already says what is next, so the name on the water only shows when it is news, or when it is asked */
+@media (min-width: 980px) {
+  .stop.next b {
+    animation: none;
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  #climb.tell .stop.next b {
+    opacity: 1;
+    transition-duration: 0.15s;
   }
 }
 @media (min-width: 1500px) {
@@ -1918,9 +1978,6 @@ dialog.roll .big {
     grid-template-rows: none;
     grid-template-columns: minmax(0, 1fr) 316px;
     transition: none;
-  }
-  #bank::before {
-    display: none;
   }
   .two {
     display: block !important;

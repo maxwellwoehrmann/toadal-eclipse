@@ -1104,6 +1104,7 @@
     });
     const key = list.map(q => q[0].id).join() + C.clientHeight;
     if (key !== sig.climb) {
+      if (sig.climb) name();
       sig.climb = key;
       const old = {};
       for (const n of [...C.querySelectorAll('.stop')]) old[n.dataset.id] = n;
@@ -1145,6 +1146,15 @@
       from = i > 0 ? 0.86 : 1,
       to = L[i] ? slots[0] : 0.06;
     prop(C.querySelector('.lickup'), '--h', ((1 - (from + (to - from) * k)) * 100).toFixed(1) + '%');
+  }
+
+  // On a wide screen the name of what is next is put away again after a moment: it lies across the best part of the sky.
+  let named = 0;
+  function name(secs = 4) {
+    const C = $('#climb');
+    C.classList.add('tell');
+    clearTimeout(named);
+    named = setTimeout(() => C.classList.remove('tell'), secs * 1000);
   }
 
   /* ---------- over the water ---------- */
@@ -1871,9 +1881,15 @@
     g.on('catch', r => {
       mouth += r.n;
       mouthT = 0;
-    }).on('swallow', () => {
-      if (mouth) bump(1);
-      mouth = 0;
+    })
+      .on('swallow', () => {
+        if (mouth) bump(1);
+        mouth = 0;
+      })
+      .on('stretch', p => p.auto || name());
+    $('#pond').addEventListener('pointermove', e => {
+      const a = e.pointerType === 'mouse' && $('#climb.on:not(.tell)');
+      if (a && e.clientX > a.getBoundingClientRect().left - 8) name(1.6);
     });
     buying($('#panels'));
     buying($('#pond'));

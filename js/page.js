@@ -267,9 +267,10 @@
     if (k > 0.05) air.c = air.c.map((v, i) => v + (c[i] / k - v) * near);
     const much = Math.round(air.k * 2) / 2,
       tint = `rgb(${air.c.map(Math.round)})`,
-      key = much + (much ? tint : '') + l.frame;
+      key = much + (much ? tint : '') + l.frame + TE.game.state.pond;
     if (key === air.key) return; // three hours out of four nothing changes
     air.key = key;
+    document.querySelector('#bank').dataset.pond = TE.game.state.pond;
     const R = document.documentElement.style;
     R.setProperty('--tint', tint);
     R.setProperty('--k', much + '%');
