@@ -120,6 +120,7 @@
     T = Object.assign(V.uncoil(), {
       by: pull,
       tip: pad,
+      t: -1e6, // it has not been left out. It is being held.
       back: V.calm ? 0.16 : 0.11,
       next: 0,
       len: 0,
