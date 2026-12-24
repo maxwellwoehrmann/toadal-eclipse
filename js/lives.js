@@ -174,6 +174,7 @@
       for (const s of PUT) $(s).inert = false; // the panel wants to be read out
       count(false);
       B.dark();
+      TE.ui.update(0); // or the buttons of the old life would be there for a moment when the light comes back
       if (V.egg) {
         V.egg.rate = B.fast ? 9 : B.rate;
         if (B.fast) V.egg.deaf = 1.3; // somebody is tapping to get on with it, and does not mean the egg
@@ -734,10 +735,9 @@
       hats.v = 40;
       if (big) V.shake = 0.7;
       sfx('plop', { size: 1.4 });
-      V.burst(q.x, q.y - q.size * 0.1, 16, ['#e8fbf2', '#bfe9dc', '#ffffff'], 1.3, 1.5);
+      for (const d of [-1, 1]) V.burst(q.x + d * q.size * 0.72, q.y, 11, ['#e8fbf2', '#bfe9dc', '#ffffff'], 1.2, 1.4); // out from under you, on both sides
     }
-    V.splash(q.x, q.y, q.size * 1.2);
-    V.ripple(q.x, q.y, q.size * 1.5);
+    for (const k of [0.6, 1, 1.5]) V.ripple(q.x, q.y, q.size * k);
     // a toad, a fly, and then everybody else
     V.flies.push(V.newFly('fly', { x: V.W * 0.5, y: V.H * 0.3, grow: 0.1, size: U * 0.07 }));
     V.spawnIn = 0.9;
