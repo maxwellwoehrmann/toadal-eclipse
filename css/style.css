@@ -2992,6 +2992,26 @@ dialog.roll .big {
   #stSay {
     margin: 0 0 6px;
   }
+  /* laying the spawn, what it brings and the gene underneath, all without scrolling. Its joke can be read between two lives */
+  #p-genes {
+    padding-top: 8px;
+  }
+  #metaBox p {
+    font-size: 14.5px;
+    line-height: 1.28;
+  }
+  #btnMeta {
+    min-height: 44px;
+    margin: 7px 0 9px;
+  }
+  #p-genes #gene {
+    padding: 8px 12px;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  #p-genes #gene em {
+    display: none;
+  }
   /* whoever reigns takes one line, until it is touched */
   .reign {
     margin-block: 0;
