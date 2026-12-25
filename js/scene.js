@@ -1210,9 +1210,10 @@
   }
   // How close to the tip a fly has to be.
   const stickAt = () => reach() * 0.76;
-  // Where the end of it is wanted: at the pointer, or well above a finger, because a finger covers more than you would think.
+  // Where the end of it is wanted: at the pointer, or well above a finger, because a finger covers more than you would think. Close to the
+  // upper edge it is less, or the topmost flies would be safe.
   const ABOVE = 55,
-    aim = () => ({ x: S.ptr.x, y: S.ptr.y - (S.ptr.mouse ? 0 : ABOVE) });
+    aim = () => ({ x: S.ptr.x, y: S.ptr.y - (S.ptr.mouse ? 0 : Math.min(ABOVE, S.ptr.y / 2)) });
   function stepLong(dt, held) {
     const q = S.hero,
       g = G(),
