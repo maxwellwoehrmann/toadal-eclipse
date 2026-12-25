@@ -138,7 +138,7 @@
     if (key === placed && !now) return;
     const jump = now || !placed.startsWith(size);
     placed = key;
-    for (const [id, q] of sitting) if (!list.includes(id)) leave(q, now);
+    for (const [id, q] of sitting) if (!list.includes(id) || (q.giga && !s.giga[id])) leave(q, now); // it was another life
     for (const id of list) {
       let q = sitting.get(id);
       if (q) continue;
@@ -370,21 +370,26 @@
         c.closePath();
       };
     shape();
-    const g = c.createLinearGradient(-side * a, 0, side * a * 0.7, -b);
-    g.addColorStop(0, shaded(L, mix(col, L.near, 0.16)));
-    g.addColorStop(0.55, shaded(L, col));
-    g.addColorStop(1, shaded(L, lit));
-    c.fillStyle = g;
+    c.fillStyle = shaded(L, mix(col, L.near, 0.1));
     c.fill();
     c.save();
     c.clip();
+    // lit from one side, like the trees
+    for (const [k, v] of [
+      [0.9, 0.42],
+      [0.66, 0.36]
+    ]) {
+      oval(c, side * a * (1 - k) * 1.05, b * 0.12, a * k, b * (k + 0.13));
+      c.fillStyle = alpha(shaded(L, lit), v);
+      c.fill();
+    }
     // it has been walked on: the grass is lighter where the rows are going to be
     for (let i = 0; i < 5; i++) {
       const y = 0.2 + i * 0.17;
       c.beginPath();
       c.ellipse(0, b * 0.02, a * (1 - y * 0.2), b * (1 - y), 0, Math.PI, TAU);
-      c.lineWidth = b * 0.05;
-      c.strokeStyle = alpha(shaded(L, lit), 0.24);
+      c.lineWidth = b * 0.045;
+      c.strokeStyle = alpha(shaded(L, col), 0.2);
       c.stroke();
     }
     c.restore();
@@ -469,7 +474,7 @@
       r = inCharge[id],
       need = R().need(id),
       n = R().mass(id),
-      co = q.co || (q.co = { n: 0, at: [], key: '', cv: [], walk: [], hop: [0, 0, 0], hopv: [0, 0, 0], wait: 1, next: 0, flag: 0, col: '#a9dc7c' }),
+      co = q.co || (q.co = { n: 0, at: [], key: '', cv: [], walk: [], hop: [0, 0, 0], hopv: [0, 0, 0], wait: 0.2, next: 0, flag: 0, col: '#a9dc7c' }),
       key = [q.giga, Math.round(q.to.z), Math.round(q.to.hide * 100), Math.round(q.to.broad), V.U, V.dpr].join();
     if (r) co.col = X.TIERS[r.t].col;
     if (key !== co.key) {
@@ -535,12 +540,12 @@
     for (const w of co.walk) coming += w.k;
     const short = co.want - co.n - coming;
     if (short > 0 && q.rose > 0.9 && (co.wait -= dt) <= 0) {
-      const many = short > 30,
-        k = many ? Math.ceil(short / 26) : 1,
+      const many = short > 9, // a great many at once come in a hurry, and each of those you see brings some others
+        k = many ? Math.ceil(short / 15) : 1,
         i = Math.min(co.n + coming, co.at.length - 1),
         [x, y] = co.at[i] || [0, 0],
         d = Math.random() < 0.5 ? -1 : 1;
-      co.wait = many ? 0.035 : rnd(0.1, 0.3);
+      co.wait = many ? 0.034 : rnd(0.12, 0.3);
       if (co.walk.length < 34) co.walk.push({ k, x, y, x0: x + d * V.U * rnd(0.02, 0.12), y0: 0, t: 0, d: rnd(0.75, 1.15) * (V.calm ? 0.6 : 1), hops: 3 + Math.floor(Math.random() * 2) });
     }
     for (const w of co.walk)
@@ -696,15 +701,23 @@
       if (q.gone || q.rose <= 0) continue;
       const z = q.size,
         x = q.x + q.dx,
-        s = q.sq + (q.giga ? q.breath * 0.09 : 0),
+        s = q.sq + (q.giga ? q.breath * 1.6 : 0),
         kx = 1 + s * 0.07,
-        ky = (1 - s * 0.11) * (q.rose < 1 ? past(q.rose) : 1),
+        ky = (1 - s * 0.11) * (q.rose < 1 && !q.giga ? past(q.rose) : 1),
         cv = q.giga && !away[q.id] ? stamp(q) : null,
         gr = place(q);
       if (cv) {
         const w = z * WIDE * kx,
           h = z * high(q) * ky;
-        c.drawImage(cv, x - w / 2, q.base - q.hop - h, w, h);
+        if (q.rose < 1) {
+          // it is still coming up from behind the bank
+          c.save();
+          c.beginPath();
+          c.rect(0, 0, V.W, q.base);
+          c.clip();
+          c.drawImage(cv, x - w / 2, q.base - h * soft(q.rose), w, h);
+          c.restore();
+        } else c.drawImage(cv, x - w / 2, q.base - q.hop - h, w, h);
       }
       const up = z * q.lip * (q.giga ? 1 : ky);
       c.drawImage(gr, q.x - z * 1.25, q.base - up, z * 2.5, up + q.low);
@@ -734,7 +747,7 @@
         q.sqv += ((-q.sq * 80 - q.sqv * 7) * dt) / n;
         q.sq = clamp(q.sq + (q.sqv * dt) / n, -1.4, 1.9);
       }
-    if (!q.giga || q.rose < 1) q.rose = q.going ? q.rose - dt * 1.6 : Math.min(1, q.rose + dt * (q.giga ? 0.7 : 1.3));
+    if (!q.giga || q.rose < 1) q.rose = q.going ? q.rose - dt * 1.6 : Math.min(1, q.rose + dt * (q.giga ? 0.7 : 1.15));
     if (!q.giga) return;
     // its ability is ready. It has something in its throat, and there is a light on it
     if (q.shine !== undefined && !q.busy) {
@@ -752,7 +765,7 @@
       if (!S().cool['giga.' + q.id]) q.shine = V.t;
       q.nextShine = V.t + 3;
     }
-    q.breath = Math.sin(V.t * 0.95 + q.seed * 3);
+    q.breath = Math.sin(V.t * 0.95 + q.seed * 3) * 0.055;
     if ((q.nextBlink -= dt) < 0) {
       q.blinkT = 0.62;
       q.nextBlink = Math.random() < 0.16 ? 0.9 : rnd(3.5, 9);
@@ -775,6 +788,9 @@
     }
     q.wide += ((V.t < q.atT ? 0.8 : 0) - q.wide) * Math.min(1, dt * 4);
     q.wings = 0;
+    if (q.bye === undefined) return;
+    q.bye += dt * (S().life.metas < 2 ? 1 : 2.3); // as fast as it is told in lives.js
+    q.hop = V.leaving ? -q.size * 0.5 * soft(ramp(q.bye, 0.8, (q.bed || 1.4) + 0.3)) : 0;
   }
   // It has seen something. It turns its eyes that way, and gets there in the end.
   function look(q, dt) {
@@ -807,7 +823,7 @@
       E = LOOKS[q.id].eye || { x: 26 },
       x = u < 0 ? -E.x : E.x,
       i = clamp(Math.round(x / 2 + 30 + (Math.abs(u) - 0.5) * 6), 0, 60);
-    return [q.x + (((i - 30) * 2) / 100) * q.size, q.base - q.hop - (o[i] - q.hide) * q.size * (1 - (q.sq + q.breath * 0.09) * 0.11)];
+    return [q.x + (((i - 30) * 2) / 100) * q.size, q.base - q.hop - (o[i] - q.hide) * q.size * (1 - (q.sq + q.breath * 1.6) * 0.11)];
   };
   function flock(first) {
     const list = inLine.filter(q => q.giga && !q.gone && !away[q.id]),
@@ -1146,8 +1162,7 @@
     leaderOf = id => (inCharge[id] && inCharge[id].k === id ? inCharge[id] : null);
   let wanting = []; // kinds of which there are enough
   function ranks(first) {
-    for (const id in V.SEATS) V.kept[id] = Math.max(leaderOf(id) ? 1 : 0, queue.some(e => e.kind === id) ? V.toads.filter(q => q.id === id).length : 0);
-    for (const id in inCharge) if (V.kept[id] && !V.toads.some(q => q.id === id)) V.syncToads(first);
+    for (const id in inCharge) if (leaderOf(id) && V.SEATS[id] && !V.toads.some(q => q.id === id)) V.syncToads(first);
     for (const q of V.toads) {
       const r = q.i ? null : leaderOf(q.id);
       if ((q.rare || null) === r) continue;
@@ -1166,6 +1181,12 @@
     }
     wanting = R().ready();
   }
+  // Whoever is in charge is always there. Those who are about to become one stay where they are until it is their turn, and nobody new turns up
+  // in the middle of it.
+  V.join('many', (id, n) => {
+    const least = leaderOf(id) ? 1 : 0;
+    return Math.max(least, queue.some(e => e.kind === id) ? V.toads.filter(q => q.id === id).length : show && show.kind === id ? 0 : n);
+  });
   V.join('size', q => (q.hero ? 1 : (q.rare ? 1.16 : 1) * (adult[q.id] && !q.young ? 1.1 : 1)));
   V.join('under', (c, q, at) => {
     if (!q.rare || q.hero || q.up || q.away || q.on || q.home || q.dropY || q.hidden) return;
@@ -1308,7 +1329,7 @@
       h = z * 1.9;
     let [x, y] = signAt();
     x = clamp(x, w / 2 + 8, W - w / 2 - (V.lane ? 46 : 8));
-    y = Math.max(y, V.hudH + h * 1.4);
+    y = Math.max(y, roof(x, w * 0.5) + h * 1.1);
     Object.assign(sign, { x, y: y - h / 2, w, h });
     c.translate(x, y + bob);
     c.scale(V.calm ? 1 : past(k), V.calm ? 1 : past(k));
@@ -1418,7 +1439,6 @@
     // whoever was sitting in the pond goes as well. Whoever is in charge stays where they are, and watches
     const mine = V.toads.filter(q => q.id === id && !q.rare);
     V.toads = V.toads.filter(q => !mine.includes(q));
-    V.kept[id] = leaderOf(id) ? 1 : 0;
     if (V.calm) {
       show.gone = mine.map(q => ({ ...V.place(q), size: q.size }));
       return;
@@ -1496,6 +1516,7 @@
     q.key = '';
     q.rose = 1;
     q.gone = false;
+    q.nextShine = V.t + 4;
     placed = '';
     gather();
     settle(q);
@@ -1987,7 +2008,10 @@
 
   /* ---------- goodbye ---------- */
   // They were made of toads. When a life is over they shut their eyes, before anybody else does, and go down behind the bank. See lives.js.
-  const bed = () => inLine.filter(q => q.giga && !q.gone);
+  const bed = () => {
+    for (const q of inLine) q.bye = 0;
+    return inLine.filter(q => q.giga && !q.gone);
+  };
 
   /* ---------- hooks ---------- */
   let was = null,
@@ -1997,7 +2021,6 @@
       const running = show && show.kind === p.kind;
       if (running && show.T === FIRST) return void (show.e.lv = p.lv);
       queue.push({ kind: p.kind, lv: p.lv, n: p.n, own: p.own, first: p.first, t: 0 });
-      V.kept[p.kind] = V.toads.filter(q => q.id === p.kind).length;
       if (sign && sign.kind === p.kind) sign = null;
     })
       .on('army', p => V.after(0.6, () => offer(p.kind, 10)))
@@ -2195,7 +2218,8 @@
         w = (k * 100).toFixed(1) + '%',
         more = r.calls(id);
       if (bar._w !== w) bar.firstChild.style.setProperty('--w', (bar._w = w));
-      set(bar.lastChild, `${TE.fmt(have)} of ${TE.fmt(need)}` + (more >= 1 ? `, ${Math.round(more)} more a minute` : ''));
+      // the copies that clawed frogs count as are not anybody, so there are fewer here than next to the name
+      set(bar.lastChild, `${TE.fmt(have)} of ${TE.fmt(need)}` + (more >= 1 ? `, ${Math.round(more)} more a minute` : G().derived.clones ? ', without the copies' : ''));
       bar.classList.toggle('full', k >= 1);
     }
     let b = n.nextSibling && n.nextSibling.className === 'merge' ? n.nextSibling : null;
@@ -2204,9 +2228,11 @@
       b = el('button', 'merge', '<canvas></canvas><b></b><small></small>');
       b.type = 'button';
       b.onclick = () => {
+        const here = document.activeElement === b;
         if (!R().merge(id)) return;
         b.remove();
         TE.ui.refresh(true);
+        if (here) n.focus({ preventScroll: true });
       };
       n.after(b);
     }
@@ -2216,7 +2242,7 @@
       together(b.firstChild, id);
       b.children[1].textContent = g ? 'Climb on' : 'Become one';
     }
-    set(b.lastChild, g ? `All ${TE.fmt(have)}. It gets larger, and their price starts again.` : `All ${TE.fmt(have)}, one giga frog. Twice the catch, and their price starts again.`);
+    set(b.lastChild, g ? `All ${TE.fmt(have)}. It gets larger and catches more, and their price starts again.` : `All ${TE.fmt(have)}. One giga frog catches twice what they do, and their price starts again.`);
   }
   // A great many small ones, and a large one.
   function together(cv, id) {
@@ -2229,4 +2255,5 @@
   }
 
   TE.giants = { row, lick, seat, all, of, watch, pose, away, thud, bed, offer, places, sitting, outline };
+  TE.giants.signAt = () => (sign && sign.w ? [sign.x, sign.y] : null); // for the tests
 })(typeof window !== 'undefined' ? window : globalThis);

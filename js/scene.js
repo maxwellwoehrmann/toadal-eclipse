@@ -96,7 +96,6 @@
     seen: 1, // how much there is to see of what stays from life to life: the far bank, Susan, the flower. It comes back a little after you do.
     tied: false,
     coming: {}, // landmarks that have been licked, but have not got here yet
-    kept: {},
     play: {}, // what is being played with on the far bank, by name: { hop, turn, sq, draw, ... } (answers.js)
     lively: 0, // until when the far bank is painted more often than it need be
     spider: null // what Susan is doing, if she is doing something: { x, y, wipe, rub, shut }
@@ -127,6 +126,7 @@
   // A third argument of true puts you first in the line.
   // join('among', () => [{ v, draw(c, W, H, U) }, ...])  something that is in among the toads (a present, a swimmer): painted in its turn, by v
   // join('size', q => ...)               how much larger or smaller than usual somebody is: 1.1. Afterwards V.seat(q) measures it again
+  // join('many', (id, n) => ...)         how many of a kind sit in the pond, if it is not n just now
   // stir(k, y): the water shakes (mirror.js), from 0 to 1, near y or everywhere.
   // Smaller things: q.dx is how far a toad has slid on its pad, q.dip how far it has sunk with it. S.stare: until when everybody looks at you.
   // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
@@ -137,9 +137,9 @@
   // q.paint = (c, draw) => ...           turns, stretches or cuts off a toad, and calls draw()
   // S.whip.by = (whip, dt) => ...        somebody else has hold of the long tongue, and says where it goes until they reel() it in
   // q.pad = { a, k } is how its lily pad is lying just now: tilted by a, and k times its size. q.hidden: nobody is there yet.
-  // q.rare: it is one of the rare ones, and looks like it. S.kept[kind]: how many of a kind stay where they are, whatever the rules say.
+  // q.rare: it is one of the rare ones, and looks like it.
   const layers = { moon: [], sky: [], bank: [], mirror: [], water: [], middle: [], flies: [], front: [], top: [] },
-    hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [], among: [], size: [] };
+    hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [], among: [], size: [], many: [] };
   const join = (where, fn, first) => (hooks[where] || layers[where])[first ? 'unshift' : 'push'](fn);
   // What is on. Every file that sometimes has something large going on says so in here, under a name of its own, and whoever was only
   // thinking of starting something by themselves asks first. V.taken('bets'): is there anything on that is not a bet?
@@ -266,7 +266,7 @@
   function syncToads(quiet) {
     if (S.leaving) return;
     for (const id in SEATS) {
-      const want = Math.max(S.kept[id] || 0, Math.min(SEATS[id].length, showCount(count(id)))),
+      const want = hooks.many.reduce((n, fn) => fn(id, n), Math.min(SEATS[id].length, showCount(count(id)))),
         have = S.toads.filter(q => q.id === id).length;
       for (let i = have; i < want; i++) {
         const q = newToad(id, i, !quiet && !NO_PAD[id]);
