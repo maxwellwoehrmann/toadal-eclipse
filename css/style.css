@@ -590,11 +590,14 @@ h2 .all:active {
 .stretch {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 4px 12px;
+  gap: 0 12px;
   align-items: center;
   width: 100%;
   text-align: left;
-  padding: 2px 0 4px;
+  padding: 0;
+}
+.stretch .price {
+  min-height: 40px;
 }
 .stretch b {
   font: 400 20px/1.1 var(--fat);
@@ -604,7 +607,6 @@ h2 .all:active {
   grid-column: 1/-1;
   position: relative;
   height: 30px;
-  margin-top: 4px;
 }
 .lick .rail {
   position: absolute;
@@ -661,7 +663,8 @@ h2 .all:active {
 .idea.taken > canvas {
   visibility: hidden;
 }
-.idea.taken > :not(canvas) {
+.idea.taken > :not(canvas),
+.idea.taken .what > * {
   opacity: 0.4;
 }
 .idea {
@@ -687,6 +690,9 @@ h2 .all:active {
   font-size: 16px;
   align-self: end;
 }
+.what {
+  display: contents;
+}
 .idea small {
   grid-column: 2;
   align-self: start;
@@ -711,43 +717,87 @@ h2 .all:active {
 }
 .idea .pay small {
   font-size: 12.5px;
-  min-height: 0;
+  line-height: 1.2;
   align-self: center;
-}
-.idea .pay small:empty {
-  display: none;
 }
 #eggSay:focus {
   outline: none;
 }
+/* A row is as high as it is whatever you can pay for, or the list would jump under your finger */
 .row {
   display: grid;
-  grid-template-columns: 64px 1fr auto;
-  gap: 2px 12px;
+  grid-template-columns: 56px 1fr auto;
+  gap: 0 12px;
   align-items: center;
   width: 100%;
   text-align: left;
-  padding: 9px 0;
+  padding: 4px 0;
   border-top: 2px solid var(--bank);
 }
+.row > span:not(.pay) {
+  line-height: 20px;
+}
 .row canvas {
-  width: 64px;
-  height: 56px;
+  width: 56px !important;
+  height: 49px !important;
+  grid-row: 1/3;
+  justify-self: center;
+}
+.row .pay {
+  grid-area: 1/3/3/4;
+}
+.row .price {
+  min-height: 36px;
+}
+.row .rule {
+  font-size: 13.5px;
+  line-height: 1.22;
+}
+/* somebody you know already */
+.known > canvas {
+  width: 48px !important;
+  height: 42px !important;
+}
+.known .rule {
+  display: none;
 }
 .row b {
   font-weight: 800;
   font-size: 17px;
-  line-height: 1.1;
+  line-height: inherit;
 }
 /* level with the name, so that a row can grow a line without moving what is under your finger */
 .row .pay {
   align-self: start;
-  padding-top: 3px;
+  gap: 3px;
 }
 .row .n {
   font: 400 20px/1 var(--fat);
   color: var(--leaf);
   margin-left: 6px;
+  vertical-align: top;
+}
+.row .plus {
+  font: 700 14px/20px var(--text);
+  color: var(--leaf);
+  margin-left: 5px;
+  vertical-align: top;
+}
+/* how many more until all of them are twice as good, and in the colour of a price once you can have them all */
+.until {
+  grid-area: 2/2;
+  color: var(--leaf);
+  font: 700 13px/1.15 var(--text);
+  white-space: nowrap;
+}
+.until :is(b, i) {
+  font: inherit;
+}
+.until.now {
+  color: var(--news);
+}
+.row:not(.known) .until {
+  display: none;
 }
 /* the picture gives a little as well */
 .buy > canvas {
@@ -796,6 +846,8 @@ h2 .all:active {
 .row .live {
   color: var(--ink);
   font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1.2;
 }
 /* a shape in the mist turns out to be somebody */
 .row.seen {
@@ -828,10 +880,10 @@ h2 .all:active {
 }
 .pips {
   display: block;
-  height: 6px;
+  height: 5px;
   border-radius: 9px;
   background: var(--bank);
-  margin-top: 4px;
+  margin: 3px 0;
   overflow: hidden;
   max-width: 220px;
 }
@@ -918,9 +970,11 @@ h2 .all:active {
 
 #stSay {
   font-weight: 600;
+  font-size: 15px;
+  line-height: 1.25;
   color: var(--soft);
-  margin: 2px 0 4px;
-  min-height: 1.35em;
+  margin: 0 0 3px;
+  min-height: 1.25em;
 }
 .soft {
   color: var(--soft);
@@ -1242,7 +1296,7 @@ em {
 .saveup::after {
   content: '';
   position: absolute;
-  inset: -3px 0 -15px; /* it is larger to a finger than it looks */
+  inset: 0;
 }
 .saveup span {
   color: var(--soft);
@@ -1275,25 +1329,14 @@ em {
   }
 }
 .row ~ .saveup {
-  top: 61px;
+  top: 47px;
 }
-.saver .row {
-  min-height: 94px;
-}
-.saver .row.shy {
-  min-height: 0;
+.saver .row:not(.shy) {
+  min-height: 74px;
 }
 .idea ~ .saveup {
   right: 10px;
-  top: 46px;
-}
-.saver .idea {
-  padding-block: 7px;
-}
-.saver .idea .pay {
-  align-self: start;
-  justify-content: center;
-  min-height: 61px;
+  top: 47px;
 }
 .saver .idea em {
   margin-top: 2px;
@@ -1302,7 +1345,7 @@ em {
   position: relative;
 }
 .stretch ~ .saveup {
-  top: 49px;
+  top: 43px;
 }
 #pond > .saveup {
   display: none;
@@ -2462,6 +2505,107 @@ dialog.roll .big {
   #bank:is([data-pond='garden'], [data-pond='golf'], [data-pond='frozen'])::after {
     background: linear-gradient(#553a26, #553a26) 24px 12px/16px 37px no-repeat var(--frame);
     --cat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 200'%3E%3Cpath d='M41 202Q39.2 90.4 32 16' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'/%3E%3Crect x='-4.7' y='-2' width='9.3' height='32.5' rx='4.7' transform='translate(32 16) rotate(-3.5)'/%3E%3Cpath d='M32 16l-.4 -9' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+}
+/* Beside the pond, the next improvement is a card and the ones after it are one line each. What they do is on a flap that comes out from
+   under a line when you point at it. It lies over the next one, and as soon as you go there it is gone again. */
+@media (min-width: 980px), (max-height: 430px) and (min-width: 600px) {
+  .ideas {
+    gap: 4px;
+  }
+  .ideas:is(:hover, :focus-within, .over) {
+    z-index: 3; /* over the switch below it */
+  }
+  .offer:is(:hover, :focus-within, .open) {
+    z-index: 2;
+  }
+  .idea {
+    padding: 5px 10px;
+  }
+  .idea .price {
+    min-height: 36px;
+  }
+  .idea .pay {
+    padding-top: 2px; /* so that it does not hang too high when there is nothing written under it */
+  }
+  .line {
+    --tag: 92px;
+    position: relative;
+    grid-template-rows: minmax(36px, auto);
+    padding-block: 0;
+    border-radius: 14px;
+  }
+  .line > canvas {
+    width: 30px !important;
+    height: 30px !important;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .line > b {
+    align-self: center;
+    font-size: 15px;
+    line-height: 1.08;
+  }
+  .line .pay {
+    grid-row: 1;
+    flex-direction: row-reverse;
+    gap: 8px;
+    padding: 0;
+  }
+  .line .price {
+    width: var(--tag);
+    min-width: 0;
+    min-height: 28px;
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  .line .pay small {
+    min-height: 0;
+  }
+  .saver .line .pay small {
+    min-width: 100px;
+  }
+  .line ~ .saveup {
+    top: 7px;
+    right: 110px;
+  }
+  .what {
+    pointer-events: none;
+  }
+  .line .what {
+    display: block;
+    position: absolute;
+    inset: calc(100% - 1px) 0 auto;
+    padding: 1px 12px 9px 62px;
+    border-radius: 0 0 14px 14px;
+    background: var(--lift);
+    box-shadow:
+      0 0 0 2px var(--line),
+      0 12px 12px -6px rgba(9, 46, 42, 0.4);
+    clip-path: inset(0 -14px -24px); /* one piece with the line above it */
+    opacity: 0;
+  }
+  .offer:hover > .line,
+  .line:focus-visible {
+    border-radius: 14px 14px 0 0;
+  }
+  .offer:hover > .line .what,
+  .line:focus-visible .what {
+    opacity: 1;
+  }
+  .line .what small {
+    display: block;
+    line-height: 1.25;
+  }
+  #p-pond h2 {
+    min-height: 40px;
+    margin-bottom: 3px;
+  }
+  #p-pond .seg {
+    padding: 2px;
+  }
+  #ideaBox:not([hidden]) {
+    margin-bottom: 5px;
   }
 }
 @keyframes sway {

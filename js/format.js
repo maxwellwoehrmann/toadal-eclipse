@@ -76,5 +76,12 @@
     if (s < 86400 * 400) return Math.round(s / 86400) + ' days';
     return Math.round(s / 31557600).toLocaleString('en-US') + ' years';
   }
-  Object.assign(TE, { fmt, words, rank, dist, span });
+  // What it says under a price you cannot pay yet. For as long as you can count along, that is how many flies are missing, and after
+  // that how long it will take. n: how many are missing, pond: what the pond makes in a second, all: that and your own tongue.
+  function missing(n, pond, all) {
+    if (pond < 3 && n <= 30) return Math.max(1, Math.ceil(n)) + (n > 1 ? ' more flies' : ' more fly');
+    const s = n / Math.max(1e-9, all);
+    return s > 86400 * 30 ? 'a while yet' : 'in ' + span(Math.max(1, s));
+  }
+  Object.assign(TE, { fmt, words, rank, dist, span, missing });
 })(typeof window !== 'undefined' ? window : globalThis);

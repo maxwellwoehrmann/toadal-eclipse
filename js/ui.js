@@ -4,7 +4,7 @@
   'use strict';
   const TE = (root.TE = root.TE || {}),
     X = TE.data,
-    { fmt, words, rank, dist, span } = TE,
+    { fmt, words, rank, dist, span, missing } = TE,
     { drawToad, LOOKS } = TE.toads,
     { drawFly } = TE.flies;
   const $ = q => document.querySelector(q),
@@ -42,6 +42,9 @@
       n['_' + c] = !!on;
       n.classList.toggle(c, !!on);
     }
+  }
+  function tip(n, t) {
+    if (n && n._tip !== t) n.title = n._tip = t;
   }
   function prop(n, k, v) {
     if (n && n['_p' + k] !== v) {
@@ -229,7 +232,7 @@
     const p = el('div', 'panel');
     p.id = 'p-pond';
     p.innerHTML = `<div class="two"><div><div id="stretchBox" hidden><button class="stretch buy" data-buy="stretch"><span><b>Stretch</b><small id="stFrom"></small></span><span class="pay">${price()}<small></small></span><span class="lick"><span class="rail"></span><span class="tip"></span><canvas></canvas></span></button>${SAVE('stretch', '')}<p id="stSay"></p></div>
-      <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="10">10</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
+      <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="2" title="As many as it takes until all of them are twice as good">to ×2</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
     p.prepend(buildBar(), TE.court.box);
     return p;
   }
@@ -394,10 +397,7 @@
   function income() {
     return D.income + (S.streak.n > 2 ? D.click * 2 : 0);
   }
-  const wait = c => {
-    const s = (c - S.flies) / Math.max(1e-9, income());
-    return s > LONG ? 'a while yet' : 'in ' + span(Math.max(1, s));
-  };
+  const wait = (c, pond = Infinity) => missing(c - S.flies, pond, income());
   function payment(box, cost, ok, extra, many) {
     const pill = box.querySelector('.price');
     set(pill.lastChild, fmt(cost));
@@ -410,7 +410,7 @@
     }
     prop(pill, '--f', ok ? 1 : Math.round(clamp(S.flies / cost, 0, 1) * 200) / 200);
     const sm = box.querySelector('.pay small');
-    if (sm) set(sm, ok ? extra || '' : wait(cost));
+    if (sm) set(sm, ok ? extra || '' : wait(cost, D.income));
     drawSave(box, cost, ok, many);
   }
 
@@ -467,16 +467,19 @@
   }
   // 0.09 is 9% more, and 219 is 220× as much, because nobody can picture 21,900%.
   const muchMore = v => (v < 4 ? Math.max(1, Math.round(v * 100)) + '% more' : fmt(Math.round(1 + v)) + '× as much');
-  // What another one would do for the whole pond, with everything that comes of it. Worked out about once a second for each kind.
+  // What so many more would do for the whole pond, with everything that comes of it. Worked out about once a second for each kind,
+  // and once for each of the two places where it is said (at), so that they do not keep asking each other to start again.
   const worths = {};
-  function worth(id, k) {
-    const q = worths[id] || (worths[id] = { at: -1e9 }),
-      own = id === 'axolotl' ? S.axo : S.toads[id] || 0;
+  function worth(id, k, at = '') {
+    const q = worths[at + id] || (worths[at + id] = { at: -1e9 }),
+      own = g.bought(id);
     if (performance.now() - q.at > 1100 || q.k !== k || q.own !== own) Object.assign(q, { at: performance.now(), k, own, v: g.wouldAdd(id, k) });
-    return q.v;
+    const pct = q.v * 100;
+    return D.income > 0 && pct >= 0.01 ? `pond +${pct >= 10 ? fmt(Math.round(pct)) : pct.toFixed(pct >= 0.1 ? 1 : 2)}%` : '';
   }
   // The one rule of each toad, with the number it has now and not the number it started with.
   const pc = v => +v.toFixed(1) + '%',
+    ruleOf = id => (RULE[id] ? RULE[id](D.x) : X.TOAD[id].rule),
     RULE = {
       peeper: x => `Every peeper makes all the peepers ${pc(x('chorus.power'))} better. They will not stop telling you.`,
       redeye: x => `Catches ${+(3 * x('redeye.night')).toFixed(1)}× as much at night.`,
@@ -495,10 +498,10 @@
       axolotl: x =>
         `Not a frog. Never metamorphoses, so it stays with you from life to life. Each one makes all flies ${pc(13 * x('axolotl.power'))} better.`
     };
+  // many: 1 is one, 2 is as many as it takes until all of them are twice as good, and 0 is as many as you can pay for.
   function howMany(id) {
-    if (id === 'axolotl') return 1;
-    const n = many || Math.max(1, g.toadMax(id));
-    return n;
+    if (many === 1 || id === 'axolotl') return 1;
+    return many ? g.toTwice(id) || 1 : Math.max(1, g.toadMax(id));
   }
   // The tongue: one card in the shop, and on a phone one button on the water. Kept up to date whichever tab is open.
   function drawStretch() {
@@ -526,8 +529,10 @@
           prop(b.querySelector('.price'), '--f', 0);
           drawSave(b, 0, true);
         } else {
-          const pass = !moonNext && D.reach * D.ratio >= nx.m ? X.MARK_BONUS : 1;
-          payment(b, c, S.flies >= c, 'all flies +' + Math.round(((1 + X.STRETCH.bonus + D.add('stretch.power')) * pass - 1) * 100) + '%');
+          const left = g.stretchesTo(goal),
+            pass = !moonNext && left < 2 ? X.MARK_BONUS : 1;
+          payment(b, c, S.flies >= c, left < 2 ? 'gets there' : left + ' to go');
+          tip(b, 'All flies +' + Math.round(((1 + X.STRETCH.bonus + D.add('stretch.power')) * pass - 1) * 100) + '%');
         }
       const k = clamp(Math.log(D.reach / prev) / Math.log(goal / prev), 0, 1);
       prop(b.querySelector('.tip'), '--w', (4 + k * 94).toFixed(1) + '%');
@@ -559,9 +564,10 @@
     TE.court.page();
     // Somebody is buying toads: nothing above their finger moves until they stop. Nor does it while a tongue is going down the list.
     const busy = (!force && performance.now() - touched < 1500) || !!(sweep && !sweep.turn);
-    // improvements. The toads underneath have to be on the screen as well, and the bar at the top takes the place of one card, and whoever wants to be king of two
-    const room =
-      allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : Math.max(1, (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (under() ? 1 : 0) - (TE.court.waiting() ? 2 : 0));
+    // improvements. Beside the pond the next one is a card, and whatever comes after it is one line each (style.css, .line). It is not a
+    // card because you can pay for it, or the list would jump under your finger. The toads underneath have to be on the screen as well,
+    // and whoever wants to be king takes the place of two lines.
+    const room = allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (TE.court.waiting() ? 2 : 0);
     const box = $('#ideas'),
       ups = g.upgradesOpen().sort((a, b) => a.cost - b.cost),
       shown = ups.slice(0, allIdeas ? 99 : room),
@@ -584,11 +590,10 @@
             n = el(
               'button',
               'idea buy',
-              `<canvas></canvas><b>${esc(u.name)}</b><small>${esc(u.does)}</small><em>${esc(u.joke)}</em><span class="pay">${price()}<small></small></span>`
+              `<canvas></canvas><b>${esc(u.name)}</b><span class="what"><small>${esc(u.does)}</small><em>${esc(u.joke)}</em></span><span class="pay">${price()}<small></small></span>`
             );
             n.dataset.buy = 'up';
             n.dataset.id = u.id;
-            n.title = u.joke;
             upIcon(n.firstChild, 42, u);
             fresh.push((n = offered(n)));
           }
@@ -610,6 +615,11 @@
         () => {
           $('#ideaBox').hidden = !ups.length && !ghosts.length;
           swap(box, [...list, ...ghosts]);
+          list.forEach((n, i) => {
+            n.firstChild.classList.toggle('line', i > 0);
+            tip(n.firstChild, i ? '' : X.UP[n.dataset.id].joke); // a line says what it does instead, in the same place
+          });
+          if (opened && !opened.isConnected) fold();
           if (home) box.scrollLeft = 0;
         },
         gap
@@ -655,7 +665,7 @@
           n = el(
             'button',
             'row buy',
-            `<canvas></canvas><span><b>${esc(q.name)}</b><span class="n"></span><small class="live"></small><small class="rule">${esc(q.rule)}</small><span class="pips"><i></i></span></span><span class="pay">${price()}<small></small></span>`
+            `<canvas></canvas><span><b>${esc(q.name)}</b><span class="n"></span><span class="plus"></span><small class="live"></small><small class="rule">${esc(q.rule)}</small><span class="pips"><i></i></span></span><span class="pay">${price()}<small></small></span><small class="until"><b></b><span></span><i></i></small>`
           );
           n.dataset.buy = 'toad';
           n.dataset.id = q.id;
@@ -690,19 +700,20 @@
       const d = id === 'axolotl' ? { n: S.axo, own: S.axo, next: S.axo + 1 } : D.toad[id],
         k = howMany(id),
         c = g.toadCost(id, k),
-        ok = S.flies >= c;
+        ok = S.flies >= c,
+        rule = ruleOf(id);
       set(n.querySelector('.n'), d.n ? fmt(d.n) : '');
+      set(n.querySelector('.plus'), k > 1 ? '+' + fmt(k) : '');
       set(n.querySelector('.live'), liveLine(id, d));
-      if (RULE[id]) set(n.querySelector('.rule'), RULE[id](D.x));
-      let more = '';
-      if (ok && D.income > 0) {
-        const pct = worth(id, k) * 100;
-        more = pct >= 0.01 ? 'pond +' + (pct >= 10 ? Math.round(pct) : pct >= 0.1 ? pct.toFixed(1) : pct.toFixed(2)) + '%' : '';
-      }
-      payment(n, c, ok, k > 1 ? `for ${k}` : more, k);
+      // Whoever is here already has been explained. After that it is in the tooltip and in the Guide.
+      flag(n, 'known', d.n > 0);
+      set(n.querySelector('.rule'), rule);
+      tip(n, d.n > 0 ? rule : '');
+      payment(n, c, ok, ok ? worth(id, k) : '', k);
+      until(n.querySelector('.until'), id, d.n > 0 && g.toTwice(id));
       const pip = n.querySelector('.pips'),
         prev = Math.max(0, ...X.MILESTONES.filter(m => m <= d.own));
-      pip.hidden = id === 'axolotl' || id === 'surinam' || !d.own;
+      pip.hidden = !g.toTwice(id) || !d.own;
       if (!pip.hidden) {
         const i = pip.firstChild,
           w = Math.round(((d.own - prev) / (d.next - prev)) * 100) + '%',
@@ -710,9 +721,20 @@
         if (full > i._full) doubled(n, i, w);
         i._full = full;
         prop(i, '--w', w);
-        pip.title = `${d.own} of ${d.next}, then double`;
       }
     }
+  }
+  // Under the bar: how many more until all of them are twice as good. The best thing in the shop used to look like the worst, because one
+  // more common toad is next to nothing, and two more are twenty-five times two. As soon as you can pay for all of it, it says so.
+  function until(box, id, to) {
+    const [what, brings, costs] = box.children,
+      c = to ? g.toadCost(id, to) : 0,
+      can = to > 0 && S.flies >= c,
+      more = can ? worth(id, to, 'all ') : '';
+    set(what, to ? `${to} more: twice as good` : '');
+    set(brings, more && ', ' + more);
+    set(costs, can ? ', ' + fmt(c) : '');
+    flag(box, 'now', can);
   }
 
   /* ---------- the Gene Pool ---------- */
@@ -1153,7 +1175,7 @@
           n = el(
             'article',
             'leaf' + (met ? '' : ' blank'),
-            `<canvas></canvas><div><h3>${met ? esc(q.name) : 'Not met yet'}</h3>${met ? `<i>${esc(q.latin)}</i><p>${esc(q.fact)}</p><p class="soft">${esc(q.more)}</p>` : ''}</div>`
+            `<canvas></canvas><div><h3>${met ? esc(q.name) : 'Not met yet'}</h3>${met ? `<i>${esc(q.latin)}</i><p class="rule">${esc(ruleOf(q.id))}</p><p>${esc(q.fact)}</p><p class="soft">${esc(q.more)}</p>` : ''}</div>`
           );
         face(n.firstChild, q.id, 96, 84);
         if (!met) shadow(n.firstChild);
@@ -1658,7 +1680,7 @@
     const b = $('#tabs [data-tab=genes]');
     if (b) {
       if (!b.lastElementChild) b.append(el('i'));
-      set(b.lastElementChild, D.canMeta ? '+' + fmt(D.spawnNow) : '');
+      set(b.lastElementChild, D.canMeta ? '+' + fmt(D.spawnNow) : S.life.metas ? '' : Math.floor(g.ripe() * 100) + '%'); // how far the first life has come
     }
     if (b)
       flag(
@@ -1748,10 +1770,39 @@
       if (q.dataset.id && x >= q.offsetLeft && x < q.offsetLeft + q.offsetWidth && y >= q.offsetTop && y < q.offsetTop + q.offsetHeight) return q.firstChild;
     return n;
   }
+  // Where there is little room a card shows two lines of what it does, and a line shows one. Whatever has been cut short opens when you
+  // press it and cannot pay for it, or press it for a little longer, or point at it. It lies on top of what is underneath, and nothing moves.
+  let opened = null;
+  function cut(n) {
+    const t = n.querySelector('.what small');
+    return !!t && (t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1);
+  }
+  function unfold(n) {
+    if (!n || n === opened || !cut(n)) return;
+    fold();
+    const box = $('#ideas'),
+      o = n.parentNode,
+      h = o.offsetHeight;
+    opened = n;
+    o.style.height = h + 'px';
+    o.classList.add('open');
+    box.classList.add('over');
+    box.style.setProperty('--open', Math.max(0, n.offsetHeight - h) + 'px'); // on a phone they lie in a box that is only as high as they are
+  }
+  function fold() {
+    if (!opened) return;
+    const box = $('#ideas'),
+      o = opened.parentNode;
+    if (o) o.style.height = '';
+    if (o) o.classList.remove('open');
+    box.classList.remove('over');
+    box.style.removeProperty('--open');
+    opened = null;
+  }
   // A card that has been bought stays for a moment after the list has forgotten it, so that something can be taken off it.
   function ghost(n) {
     const box = $('#ideas'),
-      c = el('div', 'idea can going' + (n.classList.contains('taken') ? ' taken' : ''), n.innerHTML),
+      c = el('div', 'idea can going' + ['taken', 'line'].map(k => (n.classList.contains(k) ? ' ' + k : '')).join(''), n.innerHTML),
       a = n.getBoundingClientRect(),
       b = box.getBoundingClientRect(),
       from = n.querySelector('canvas'),
@@ -2000,12 +2051,7 @@
       if (ok) serve(n, X.UP[id]);
     } else if (b === 'toad') {
       if (performance.now() < sliding && performance.now() - boughtUp < 400) return true; // a second tap on an improvement is not an order for a toad
-      const k = howMany(id);
-      ok = g.buyToad(id, k);
-      if (!ok && many !== 1 && !(S.save && S.save.k === 'toad' && S.save.id === id)) { // not with what you are saving up
-        const m = g.toadMax(id);
-        ok = m > 0 && g.buyToad(id, m);
-      }
+      ok = g.buyToad(id, howMany(id));
     }
     if (ok) {
       if (b === 'up') boughtUp = performance.now();
@@ -2023,6 +2069,7 @@
     n.classList.add('shake');
     if (!still()) $('#count').animate({ translate: ['0', '-5px', '4px', '-2px', '0'] }, { duration: 230 });
     n._asked = performance.now();
+    unfold(n);
     if (n.id === 'btnStretch') drawStretch();
   }
   // What you have been saving up for has come, just as if you had pressed the button.
@@ -2078,6 +2125,11 @@
         t = setTimeout(go, gap);
       };
       if (n.dataset.buy !== 'up') t = setTimeout(go, 420);
+      else if (e.pointerType !== 'mouse' && n !== opened && cut(n))
+        t = setTimeout(() => {
+          held = true;
+          unfold(n);
+        }, 420);
     });
     host.addEventListener('pointermove', e => {
       if (t && Math.hypot(e.clientX - x, e.clientY - y) > 12) stop();
@@ -2218,6 +2270,12 @@
       }
     };
     $('#many').children[0].setAttribute('aria-pressed', true);
+    const card = e => e.target.closest('.idea.buy');
+    $('#ideas').addEventListener('pointerover', e => e.pointerType === 'mouse' && unfold(card(e)));
+    $('#ideas').addEventListener('pointerleave', e => e.pointerType === 'mouse' && fold());
+    $('#ideas').addEventListener('focusin', e => e.target.matches(':focus-visible') && unfold(card(e)));
+    $('#ideas').addEventListener('focusout', fold);
+    addEventListener('pointerdown', e => opened && !opened.contains(e.target) && fold(), true);
     for (const how of ['wheel', 'touchmove']) $('#p-pond').addEventListener(how, () => (owed = 0), { passive: true }); // you have been somewhere yourself
     $('#ideaMore').onclick = () => {
       allIdeas = !allIdeas;
@@ -2245,21 +2303,24 @@
       }
     let a = 0,
       b = 0,
+      ups = 0, // improvements that have gone out at the top. They are worth going back for even if there is a cheap toad in sight
       here = 0; // as long as there is something in sight that can be bought, nobody needs to be sent anywhere
     if (!P.hidden && innerWidth < 640) {
       const r = P.getBoundingClientRect();
       for (const n of P.querySelectorAll('.buy.can, .choose')) {
         const buy = n.querySelector('.price'), // or else it is a king, and nobody is told to go back and look at him, but he counts
           q = (buy || n).getBoundingClientRect();
+        if (q.width && n.dataset.buy === 'up' && q.bottom < r.top + under() + 10) ups++;
         if (!q.width || q.left > r.right || q.right < r.left) continue;
         if (q.bottom < r.top + under() + 10) a += buy ? 1 : 0;
         else if (q.top > r.bottom - 10) b += buy ? 1 : 0;
         else here++;
       }
     }
-    $('#edgeUp').hidden = !a || !!here;
+    if (g.buying('up') && !S.save) ups = 0; // somebody is seeing to those
+    $('#edgeUp').hidden = !ups && (!a || !!here);
     $('#edgeDown').hidden = !b || !!here;
-    set($('#edgeUp'), 'You can afford ' + a + ' above');
+    set($('#edgeUp'), ups ? `${ups} improvement${ups > 1 ? 's' : ''} above` : 'You can afford ' + a + ' above');
     set($('#edgeDown'), 'You can afford ' + b + ' below');
   }
   function update(dt) {
