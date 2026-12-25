@@ -1270,9 +1270,10 @@
     return cv;
   }
   const glow = (c, col, x, y, r, a) => {
-    c.globalAlpha = a;
+    const was = c.globalAlpha;
+    c.globalAlpha = was * a;
     c.drawImage(lamp(col), x - r, y - r, r * 2, r * 2);
-    c.globalAlpha = 1;
+    c.globalAlpha = was;
   };
   const rnd = n => {
     const s = Math.sin(n * 127.1) * 43758.5453;
@@ -1298,14 +1299,18 @@
     // a sliver of light that goes round the inside once in a while
     moon(c, P, t, m, behind) {
       if (!behind) return;
-      const a = t * 0.09 + P.seed;
+      const r = P.w * 1.34,
+        a = 1.12,
+        x = Math.cos(a) * r,
+        y = Math.sin(a) * r;
       c.save();
       c.translate(0, P.cy);
-      c.rotate(a);
+      c.rotate(t * 0.09 + P.seed);
+      glow(c, '#fbf8df', r * 0.82, 0, P.w * 0.8, 0.34 * Math.min(1.2, m));
       c.beginPath();
-      c.arc(0, 0, P.w * 1.36, -1.05, 1.05);
-      c.bezierCurveTo(P.w * 0.98, P.w * 0.72, P.w * 0.98, -P.w * 0.72, Math.cos(-1.05) * P.w * 1.36, Math.sin(-1.05) * P.w * 1.36);
-      c.fillStyle = `rgba(252,249,226,${Math.min(0.9, 0.56 * m + 0.08 * Math.sin(t * 0.8))})`;
+      c.arc(0, 0, r, -a, a);
+      c.bezierCurveTo(r * 0.86, y * 0.62, r * 0.86, -y * 0.62, x, -y);
+      c.fillStyle = `rgba(253,250,229,${Math.min(0.92, 0.6 * m + 0.08 * Math.sin(t * 0.8))})`;
       c.fill();
       c.restore();
     },
@@ -1320,7 +1325,8 @@
         return;
       }
       // a small cloud, with a dark side
-      c.globalAlpha = Math.min(1, 0.62 * m);
+      const was = c.globalAlpha;
+      c.globalAlpha = was * Math.min(1, 0.62 * m);
       c.beginPath();
       for (let i = 0; i < 4; i++) {
         const x = (i - 1.5) * 9.5 + Math.sin(t * 0.5 + i) * 1.4,
@@ -1330,7 +1336,7 @@
       }
       c.fillStyle = hit > 0.5 ? '#c9d4f4' : '#5b6f9f';
       c.fill();
-      c.globalAlpha = 1;
+      c.globalAlpha = was;
       if (!hit) return;
       c.beginPath();
       let x = (rnd(n * 3 + P.seed) - 0.5) * 22,

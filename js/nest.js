@@ -148,7 +148,7 @@
   const leafOf = (p, i) => stamp('pad' + i, p.x, p.y + p.z * 0.03, p.z, PAD, c => TE.backdrop.padFor(S.pond)(c, 0, 0, 86, { notch: [0.5, 2.3, -2.4][i] }));
   // Is there anything to see here? An empty one, once there are two who might need it.
   const built = [0, 0, 0]; // how much of each there is so far, 0 to 1
-  const wanted = i => i < g.derived.nests && (i === 0 ? S.rares.length > 1 || S.eggs.length > 0 || S.life.laid > 0 : eggAt(i) !== null || (S.life.laid > 0 && S.eggs.length >= i));
+  const wanted = i => !!eggAt(i) || (i < g.derived.nests && (S.life.laid > 0 ? S.eggs.length >= i : !i && S.rares.length > 1));
   function eggAt(i) {
     for (const q of eggs.values()) if (q.i === i) return q;
     return out && out.q.i === i ? out.q : null;
@@ -324,7 +324,7 @@
   }
   V.join('front', c => {
     if (!g || nobody()) return;
-    for (const q of eggs.values()) label(c, q);
+    for (const q of eggs.values()) if (q.i < PLACES.length) label(c, q);
     if (show) motes(c);
   });
 
@@ -553,7 +553,7 @@
     const q = newEgg(e, true);
     a = a || S.rares.find(r => r.l === e.a.l);
     b = b || S.rares.find(r => r.l === e.b.l);
-    if (nobody() || TE.lives.fast || !a || !b) {
+    if (nobody() || TE.lives.fast || !a || !b || q.i >= PLACES.length) {
       q.pop = 1;
       return void g.emit('nested', { egg: e });
     }
@@ -961,7 +961,7 @@
     );
     d.setAttribute('aria-labelledby', 'bornName');
     d.querySelector('#bornName').focus({ preventScroll: true });
-    const me = (card = { d, r, cv: d.querySelector('.up canvas'), t: 0, sq: 0, sqv: 0, puff: 0, look: { x: 0, y: 0 }, to: null, drops: [], from, id: TE.variants.look(r), landed: V.calm || !from, blink: 0 });
+    const me = (card = { d, r, cv: d.querySelector('.up canvas'), t: 0, sq: 0, sqv: 0, puff: 0, look: { x: 0, y: 0 }, to: null, drops: [], from, id: TE.variants.look(r), landed: V.calm || !from, at: performance.now(), blink: 0 });
     pictures(d, r);
     // Whoever was tapping flies a moment ago does not mean any of these buttons.
     let deaf = true;
@@ -1056,6 +1056,7 @@
     ).onfinish = () => {
       if (!d.isConnected) return;
       me.landed = true;
+      me.at = performance.now();
       me.sqv = 13;
       d.classList.remove('coming');
       d.classList.add('here');
@@ -1120,7 +1121,7 @@
       const up = !me.landed;
       if (!up) {
         // the evening, a lily pad, and what is in its blood, going round
-        const k = ramp(me.t, V.calm ? 0 : LEAP / 1000, V.calm ? 0.4 : LEAP / 1000 + 0.35);
+        const k = ramp(performance.now() - me.at, 0, 350);
         c.globalAlpha = k;
         halfLight(c, w / 2, y - 76, 150, X.TIERS[P.t].col);
         TE.backdrop.padFor(S.pond)(c, w / 2, y + 1, 124 * (0.8 + 0.2 * k), { notch: -0.5 });
@@ -1213,6 +1214,8 @@
     // they are the rules' eggs, and here is only how they look
     for (const e of S.eggs) if (!eggs.has(e.u)) newEgg(e);
     for (const [u, q] of eggs) if (!S.eggs.includes(q.e)) eggs.delete(u);
+    // more eggs than there are places for: they wait where nobody can see them until there is one
+    for (const q of eggs.values()) if (q.i >= PLACES.length) q.i = Math.min(q.i, seat());
     // the flower stood just there, so it has moved round to the front
     const f = !away() && wanted(0) ? FRONT : EDGE;
     if (V.flower !== f) V.flower = f;
@@ -1273,7 +1276,7 @@
         sfx('eggsays', { s: e.s, n: 3, pan: pan(spot(q.i).x) });
         V.say(voiceOf(q), pick(['it is cold in here', 'could somebody sit on this']), '', 2.6);
       }
-      if (e.left || q.pop < 1 || (out && out.q === q)) continue;
+      if (e.left || q.pop < 1 || (out && out.q === q) || q.i >= PLACES.length) continue;
       // It is ready, and it would like to be asked.
       if (!q.ripe) {
         q.ripe = true;
