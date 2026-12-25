@@ -127,8 +127,8 @@
 
   /* ---------- the voice: one line at a time, never stacked ---------- */
   // p: how much it matters, and what matters more is said first. cue: it belongs to something you are looking at, so it is said now, and
-  // before anything else, however much that matters. What it cuts short and nobody can have read yet is said again afterwards.
-  // Two that belong to what you are looking at take turns.
+  // before anything else, however much that matters. What it cuts short and nobody can have read yet is said again afterwards. Two that
+  // belong to what you are looking at take turns, unless they are about the same thing (tag): then only the later one is of any interest.
   function voice(text, o = {}) {
     const p = o.p === undefined ? 1 : o.p;
     if ((TE.finale && TE.finale.on && p < 9) || (TE.guests && TE.guests.now && p < 3)) return;
@@ -151,7 +151,8 @@
     });
     talk.sort((a, b) => b.cue - a.cue || b.p - a.p);
     for (let i = talk.length - 1; talk.length > 6 && i >= 0; i--) if (!talk[i].keep) talk.splice(i, 1);
-    if (p >= 3 || o.cue) talkT = Math.min(talkT, p >= 8 || (o.cue && !(saying && saying.cue)) ? 0 : Math.max(0.05, talkMin));
+    const turns = saying && saying.cue && !(o.tag && saying.tag === o.tag);
+    if (p >= 3 || o.cue) talkT = Math.min(talkT, p >= 8 || (o.cue && !turns) ? 0 : Math.max(0.05, talkMin));
     return true;
   }
   // What had only just been said is said again when there is room. (The second half of it is in the queue already, and comes after it.)

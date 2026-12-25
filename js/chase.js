@@ -21,6 +21,13 @@
     const n = m - reach;
     return 'short by ' + (n < 1e9 ? n.toLocaleString('en-US', { maximumFractionDigits: reach < 100 ? 1 : 0 }) + ' m' : TE.dist(n));
   };
+  // The game says its own name twice: now, when you have just licked your own eyebrow, and at the very end. It is owed (S.flags.title is 1)
+  // from the lick until it has been shown (2), so it does not get lost if the page is closed just then. An older pond never owes it.
+  F.owe = S => {
+    if (!S.life.metas && !S.flags.title) S.flags.title = 1;
+  };
+  // Does the fly write from there? Not to somebody who has eaten a Moon, and the card from the daisy belongs to the first evening.
+  F.writes = (S, id) => !S.life.eclipses && (id !== 'daisy' || !S.life.metas);
   if (!TE.scene) return;
 
   const V = TE.scene,
@@ -144,7 +151,7 @@
     C.full = C.t;
     A.sfx('creak', { k: 0.7 });
     A.sfx('miss');
-    if (!C.knew) say(TE.main.moonSays(0), { p: 8, secs: 3.8 });
+    if (!C.knew) say(TE.main.moonSays(0), { secs: 3.8 });
   }
   const heave = t => (t < 0 || t > 0.5 ? 0 : t < 0.07 ? t / 0.07 : Math.exp((0.07 - t) * 9));
   function stretch(dt) {
@@ -303,17 +310,11 @@
   }
 
   /* ---------- what it is called ---------- */
-  // Said twice: now, when you have just licked your own eyebrow, and at the very end. It is owed (S.flags.title is 1) from the lick until it
-  // has been shown (2), so it does not get lost if the page is closed just then. A pond from before all this never owes it.
   const FADE = 0.5,
     STAYS = 3,
     PAUSE = 1; // after the eyebrow, and after anything else that is on
   let title = null, // how long it has been there
     pause = PAUSE;
-  F.owe = () => {
-    const S = TE.game.state;
-    if (!S.life.metas && !S.flags.title) S.flags.title = 1;
-  };
   F.titled = () => title !== null;
   function stepTitle(dt) {
     const S = TE.game.state;

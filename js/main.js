@@ -394,7 +394,7 @@
     n.style.top = rnd(0.25, 0.7) * box.height + 'px';
     $('#bank').append(n);
     wallFly = n;
-    if (once('wall')) voice(SAY.wall, { p: 3, cue: 1 });
+    if (once('wall')) voice(SAY.wall, { p: 3, cue: 1, tag: 'wall' });
     const gone = setTimeout(() => {
       n.classList.add('off');
       setTimeout(() => n.remove(), 500);
@@ -408,7 +408,7 @@
         first = once('wallGot'),
         got = () => {
           n.remove();
-          if (first) voice(SAY.wallGot, { p: 3, cue: 1 });
+          if (first) voice(SAY.wallGot, { p: 3, cue: 1, tag: 'wall' });
         },
         down = () => {
           const m = V.mouthOf(V.hero);
@@ -475,11 +475,11 @@
         // one thing at a time: first the lick, then what it was, then where the fly is now, and then the post
         TE.moments.reach(p.mark, cue => {
           voice(p.mark.say, { p: 4, cue });
-          if (p.mark.id === 'eyebrow') TE.chase.owe(); // and then there is the title
+          if (p.mark.id === 'eyebrow') TE.chase.owe(S); // and then there is the title
           else if (!S.life.eclipses) voice(to.fly, { p: 3, tag: 'fly' });
           if (post) arrive(post);
         });
-        if (S.life.eclipses || (to.id === 'daisy' && S.life.metas)) return; // that card is from the first evening, and there is only one of those
+        if (!TE.chase.writes(S, to.id)) return;
         S.flags.card = to.id;
         cardAt = performance.now() + (to.id === 'daisy' ? rnd(30, 45) : rnd(35, 70)) * 1000;
       })
