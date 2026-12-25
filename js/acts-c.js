@@ -51,7 +51,10 @@
     if (!shows.length) return;
     // the pond has changed its size in the middle of it
     if (V.W !== wide || V.H !== high) {
-      for (const o of shows) if (o.fit) o.fit(V.W / wide, V.H / high);
+      for (const o of shows) {
+        if (o.fit) o.fit(V.W / wide, V.H / high);
+        if (o.at) Object.assign(o.at, home(o.id)); // and so have their places on the bank
+      }
       [wide, high] = [V.W, V.H];
     }
     for (const o of shows) {
@@ -127,10 +130,11 @@
       k = 58 + (0.3 * r + 0.59 * g + 0.11 * b) * 0.78;
     return mix(h, '#' + [k * 0.95, k, k * 0.98].map(q => Math.min(255, Math.round(q)).toString(16).padStart(2, '0')).join(''), 0.88);
   };
-  const wash = v => {
+  // Every colour in a look, however far down it is.
+  const wash = (v, deep = 6) => {
     if (typeof v === 'string') return v[0] === '#' ? grey(v) : v;
-    if (Array.isArray(v)) return v.map(wash);
-    return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, q]) => [k, wash(q)])) : v;
+    if (Array.isArray(v)) return v.map(q => wash(q, deep));
+    return v && typeof v === 'object' && deep ? Object.fromEntries(Object.entries(v).map(([k, q]) => [k, wash(q, deep - 1)])) : v;
   };
   function copied(name) {
     const key = 'copy.' + name,
@@ -1314,6 +1318,7 @@
       const x = -45 + i * 11.2;
       line(c, [[x, -58], [x + 1, -66]], 2, 'rgba(38,70,28,.5)');
     }
+    if (!sign) return;
     c.font = '47px "Bagel Fat One","Baloo 2",sans-serif';
     c.textAlign = 'center';
     c.lineWidth = 5;
