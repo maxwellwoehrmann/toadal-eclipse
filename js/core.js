@@ -241,7 +241,8 @@
         : 0;
 
       const own = (1 + add('click')) * x('click') * all,
-        cut = D.perSecAll * add('share');
+        // from the first toad on, everything the pond makes is in your own catches as well: a hundredth of a second's worth, whatever else you have learned
+        cut = D.perSecAll * (add('share') + (D.total && !S.up.share1 ? X.SHARE : 0));
       D.click = (own + cut) * x('hand');
       D.clickOn = (own * x('bounce.share') + cut * Math.min(1, 0.2 * x('bounce.share'))) * x('hand');
       D.reflex = add('reflex');
@@ -458,9 +459,10 @@
     function eat(still, bounced, k) {
       const st = chew(),
         crit = Math.random() < D.crit,
-        v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + (k === 1 ? 0 : st.rest || 0),
+        keep = D.total > 0 || k !== 1, // half a fly is kept for the next one, or a good run would be worth nothing to begin with. Before there is a toad, a fly is a fly
+        v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + (keep ? st.rest || 0 : 0),
         n = Math.max(1, Math.floor(v));
-      if (k !== 1) st.rest = Math.max(0, Math.min(1, v - n)); // half a fly is kept for the next one
+      if (keep) st.rest = Math.max(0, Math.min(1, v - n));
       gain(n);
       st.sum = (st.sum || 0) + n;
       S.run.hand += n;
@@ -514,6 +516,10 @@
     const holdStreak = () => {
       if (S.streak.n) S.streak.left = Math.max(S.streak.left, D.streakTime);
       S.quiet = 0;
+    };
+    // Nor is it while you are paying for something, or while everybody croaks and there is not a fly left in the sky. That alone does not wake anybody.
+    const waitStreak = () => {
+      if (S.streak.n) S.streak.left = Math.max(S.streak.left, D.streakTime);
     };
     function fill() {
       const st = S.streak;
@@ -1246,6 +1252,7 @@
       catchString,
       mouthful,
       holdStreak,
+      waitStreak,
       catchSpecial,
       canLick,
       cheer,
