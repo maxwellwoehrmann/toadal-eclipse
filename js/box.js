@@ -1268,7 +1268,7 @@
   function frame(now) {
     if (!Q) return;
     Q.raf = requestAnimationFrame(frame);
-    const real = clamp((now - Q.last) / 1000, 0, 0.5) * (root.__slow || 1);
+    const real = clamp((now - Q.last) / 1000, 0, 0.5);
     Q.last = now;
     try {
       step(Math.min(real, 0.1), real);
@@ -1502,7 +1502,7 @@
     Q.r = r;
     Q.look = TE.variants.look(r);
     Q.fit = measure(Q.look);
-    Q.shape = null;
+    Q.shape = Q.ghosts = null;
     Q.pouring = false;
     Q.owe = 0;
     Q.flies = [];
@@ -1904,13 +1904,14 @@
       climb = Q.phase === 'climb',
       open = Q.phase === 'burst' || Q.phase === 'who',
       T = open ? Q.at : 0,
-      dim = climb ? 0.42 * Q.k + 0.3 * ramp(Q.at, 0, 0.3) : open ? 0.6 - 0.24 * ramp(T, 0.9, 1.8) : 0.5 * Q.k;
+      soft = open ? (calm ? ramp(T, 0, 0.5) : 1) : 0, // in calm nothing is suddenly bright
+      dim = climb || open ? lerp(0.42 * Q.k + 0.3 * ramp(Q.at, 0, 0.3), 0.6 - 0.24 * ramp(T, 0.9, 1.8), soft) : 0.5 * Q.k;
     c.fillStyle = `rgba(2,16,22,${dim})`;
     c.fillRect(0, 0, W, H);
     if (open || climb) {
       // the dark takes on a little of whatever light there is
-      c.globalAlpha = Q.a * (open ? 0.72 : 0.5 * Q.k);
-      c.fillStyle = mix('#04141a', deep(col), open ? 0.26 : 0.2);
+      c.globalAlpha = Q.a * lerp(0.5 * Q.k, 0.72, soft);
+      c.fillStyle = mix('#04141a', deep(col), 0.2 + 0.06 * soft);
       c.fillRect(0, 0, W, H);
       c.globalAlpha = Q.a;
     }
@@ -2130,26 +2131,46 @@
     return (Math.PI / 2) * (k * k - (b > 0 ? 0.13 * Math.exp(-7 * b) * Math.abs(Math.sin(15 * b)) : 0));
   }
   const BOARDS = [0.1, 0.16, 0.13, 0.19];
+  // In calm it does not come apart. It is painted twice, shut and open, and fades from the one into the other and then away.
+  function ghosts() {
+    const w = 260 * (1 + 0.066 * Q.k), // it is as swollen as it was when the light stopped
+      k = (Q.z0 / 100) * Q.dpr,
+      o = { glow: 0.05 + 0.95 * Q.k, col: Q.col, big: 9 * Q.k, snail: 0 };
+    return [{ ...o, lidless: 1 }, { ...o, dusk: 0.54 }].map(o => {
+      const p = paper(w * k),
+        g = p.getContext('2d');
+      g.translate(p.width / 2, p.width * 0.72);
+      g.scale(p.width / 260, p.width / 260);
+      crate(g, o);
+      return (c, a) => {
+        c.globalAlpha = Q.a * a;
+        if (a > 0) c.drawImage(p, -w / 2, -w * 0.72, w, w);
+      };
+    });
+  }
   // There it sits.
   function revealed(c, x, y, z, T) {
     const calm = V.calm,
       k = z / 100,
-      fade = calm ? 1 - ramp(T, 0, 0.5) : 1 - ramp(T, 1.7, 2.3), // nobody needs the box any more
+      fade = calm ? 1 - ramp(T, 0.35, 0.8) : 1 - ramp(T, 1.7, 2.3), // nobody needs the box any more
       o = { lidless: 1, glow: 0.8 * (1 - ramp(T, 0.3, 0.9)), col: Q.col, fall: calm ? NONE : BOARDS.map(b => falls(T - b)) };
     if (fade > 0) {
       c.save();
       c.globalAlpha = Q.a * fade;
       c.translate(x, y);
       c.scale(k, k);
-      if (calm) crate(c, o);
-      else {
+      if (calm) {
+        const [bare, shut] = (Q.ghosts = Q.ghosts || ghosts());
+        bare(c, fade);
+        shut(c, 1 - ramp(T, 0, 0.4));
+      } else {
         for (const s of [BACK, RIGHT, LEFT]) wall(c, s, o);
         if (o.fall[FRONT] >= 1.1) wall(c, FRONT, o);
       }
       c.restore();
     }
     c.save();
-    c.globalAlpha = Q.a * (calm ? ramp(T, 0.15, 0.6) : 1);
+    c.globalAlpha = Q.a * (calm ? ramp(T, 0.35, 0.8) : 1);
     frog(c, x, y, z, T);
     c.restore();
     if (fade > 0 && !calm && o.fall[FRONT] < 1.1) {
