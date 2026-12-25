@@ -49,6 +49,8 @@
     pay(s);
     return true;
   }
+  // Somebody who is sitting where they always sit, and has nothing else on.
+  const free = q => !q.dropY && !q.up && !q.on && !q.home && !q.away && !q.mood && !q.show && !q.hidden && !q.gone;
   // The giga frog of a kind: its feet, and how large it is.
   function her(kind) {
     const G = TE.giants || {},
@@ -146,22 +148,30 @@
     c.drawImage(cv, -w / 2, -z * 0.75, w, h);
     c.restore();
   };
-  // Somewhere with water in it and nobody sitting on it, if there is such a place.
-  function landing(x0) {
-    const { W, H } = V;
+  // Somewhere with water in it and nobody sitting on it or in front of it, if there is such a place. If there is not, there is always a head.
+  // near: how far it may be, in pond widths.
+  function landing(x0, near = 0.62, y0) {
+    const { W, H, U } = V;
     let x = 0,
-      y = 0;
-    for (let i = 0; i < 9; i++) {
-      x = clamp(x0 + rnd(-0.62, 0.62) * W, W * 0.07, W * 0.9);
-      y = V.waterY(rnd(0.12, 1));
-      if (!TE.water.padAt(x, y) && y < H - 8) break;
+      y = 0,
+      who = null;
+    for (let i = 0; i < 14; i++) {
+      x = clamp(x0 + rnd(-near, near) * W, W * 0.07, W * 0.9);
+      y = y0 === undefined ? V.waterY(rnd(0.12, 1)) : clamp(y0 + rnd(-0.03, 0.1) * U, V.waterY(0.1), H - 9);
+      who = V.toads.find(q => q.y > y && !q.away && !q.up && Math.abs(q.x - x) < q.size * 0.62 && y > q.y - q.size * 0.9);
+      if (!who && !TE.water.padAt(x, y) && y < H - 8) break;
     }
-    return [x, y];
+    return [x, y, who];
   }
+  // Up on somebody's head, and what is on it already.
+  const crownOf = q => {
+    const p = V.topOf(q);
+    return [p.x, p.y - hatsOf(q)];
+  };
   // Out it comes. o: { x, y } where from, z how large it is going to be, up: how high it goes, and s, whose show it is.
   function jump(o) {
     if (kids.length > 60) return null;
-    const [tx, ty] = o.to || landing(o.x),
+    const [tx, ty, who] = o.on ? crownOf(o.on) : landing(o.x, o.near, o.near && o.y),
       k = {
         ...{
           x0: o.x,
@@ -183,6 +193,7 @@
         },
         ...o
       };
+    if (who && !o.on && free(who)) ((k.on = who), ([k.tx, k.ty] = crownOf(who)));
     k.up = Math.min(k.up, Math.max(V.U * 0.1, Math.min(k.y0, k.ty) - V.H * 0.1));
     k.wet = TE.water.ground(k.tx, k.ty) === 'water';
     kids.push(k);
@@ -205,14 +216,13 @@
         land(k);
       } else if (k.sat) {
         // on somebody's head. It is a good place to see from
-        const q = k.sat,
-          p = V.topOf(q);
-        k.x = p.x;
-        k.y = p.y - (q.hero ? hatsOf(q) : 0);
-        if (k.t > 0.85 || !p) {
+        const q = k.sat;
+        [k.x, k.y] = crownOf(q);
+        if (k.t > 0.85) {
           k.sat = null;
           Object.assign(k, { air: true, t: 0, x0: k.x, y0: k.y, up: U * 0.13, T: 0.6, a: 0, spin: 0 });
           [k.tx, k.ty] = landing(k.x);
+          k.wet = TE.water.ground(k.tx, k.ty) === 'water';
           q.sqv += 4;
         }
       } else if (k.wet) {
@@ -238,12 +248,12 @@
       k.sat = k.on;
       k.on.sqv += 7;
       k.on = null;
-      sfx('boing', { pan: pan(k.x) });
+      sfx('term.boing', { pan: pan(k.x) });
       return;
     }
     const q = V.toads.find(q => q.id === 'common') || V.hero;
     k.dir = Math.sign(q.x - k.x) || 1;
-    if (!k.wet) return sfx('pat', { pan: pan(k.x) });
+    if (!k.wet) return sfx('term.pat', { pan: pan(k.x) });
     TE.water.crown(k.x, k.ty, 0.55);
     V.ripple(k.x, k.ty, k.z * 0.7);
     sfx('plop', { size: 0.42, v: 0.45, pan: pan(k.x) });
@@ -255,7 +265,7 @@
       U = V.U;
     Object.assign(k, { cheered: V.t, t: 0, x0: k.x, y0: k.y, T: rnd(0.95, 1.2), spin: (Math.random() < 0.5 ? -1 : 1) * TAU });
     k.up = Math.min(U * 0.2, Math.max(U * 0.05, k.y - V.H * 0.08));
-    sfx('whee', { n, pan: pan(k.x) });
+    sfx('term.whee', { n, pan: pan(k.x) });
     V.burst(k.x, k.y, 5, [MINT, GOLD, '#ffffff'], 0.7, 0.9);
     V.pop(k.x, k.y - U * 0.03, WHEE[(n - 1 + WHEE.length) % WHEE.length], { size: U * 0.036, col: MINT, life: 0.9, weight: 800 });
     if (n === CHEERS) for (const o of kids) if (o.air && !o.cheered) o.spin *= 2; // and now all of them
@@ -285,7 +295,7 @@
     s.side = s.at.x < V.hero.x ? 1 : -1; // which side of her has the most room
     s.much = cast.auto ? 14 : V.slow || V.W < 500 ? 28 : KIDS;
     if (s.q) s.q.gone = true; // she cannot be in two places
-    sfx('surface', { pan: pan(s.at.x) });
+    sfx('term.up', { pan: pan(s.at.x) });
     V.stir(0.7);
   }
   // One of the rooms, as it is on the screen.
@@ -325,15 +335,15 @@
     }
     // something is going on in there, and two of them cannot wait
     if (s.t > 0.4 && s.t < 0.85 && !V.calm) s.sq += Math.sin(s.t * 58) * 0.09;
-    if (passed(s, 0.42)) ((s.rooms[3].who = 0.42), sfx('peek', { n: 0 }));
-    if (passed(s, 0.6)) ((s.rooms[2].who = 0.32), sfx('peek', { n: 2 }));
+    if (passed(s, 0.42)) ((s.rooms[3].who = 0.42), sfx('term.peek', { n: 0 }));
+    if (passed(s, 0.6)) ((s.rooms[2].who = 0.32), sfx('term.peek', { n: 2 }));
     // It is like popcorn: one, and one more, and then everybody
     while (s.n < s.much && s.t >= s.next) {
       const r = s.rooms[(s.n * 3 + (s.n >> 2)) % s.rooms.length],
         [rx, ry] = roomAt(s, r),
         k = s.n / s.much,
         o = { x: rx, y: ry, s };
-      if (s.n === 7 && !V.noHero) Object.assign(o, { on: V.hero, to: [V.hero.x, V.topOf(V.hero).y - hatsOf(V.hero)], up: U * 0.22 }); // the best place there is
+      if (s.n === 7 && !V.noHero) Object.assign(o, { on: V.hero, up: U * 0.22 }); // the best place there is
       if (jump(o)) out1(s, r, rx, ry);
       s.next += ((T - 2.3) / s.much) * (1.75 - 1.2 * Math.sin(Math.min(1, k * 1.1) * Math.PI));
       if (s.next < s.t - 0.1) s.next = s.t;
@@ -342,7 +352,7 @@
     if (s.n >= s.much && !s.last && s.t > s.next + 0.12) {
       s.last = s.t;
       s.rooms[0].who = 0.6;
-      sfx('peek', { n: 1 });
+      sfx('term.peek', { n: 1 });
       V.after(
         0.2,
         () =>
@@ -368,7 +378,7 @@
     r.who = 0;
     s.sqv += V.calm ? 0.5 : 2.2;
     V.smack(x, y, V.U * 0.014);
-    sfx('pop1', { n: s.n, pan: pan(x) });
+    sfx('term.pop', { n: s.n, pan: pan(x) });
   }
   function drawHer(c, W, H, U) {
     const s = on.surinam;
@@ -952,7 +962,7 @@
         ].map(p => far(p, [s.from.x, s.from.y]))
       ) * 1.12;
     s.pane = pane(s);
-    sfx('icerace', { pan: pan(s.from.x) });
+    sfx('ice.race', { pan: pan(s.from.x) });
     if (cast.auto) s.end = FREEZE + 1.6; // nobody has asked for it, so it does not stay
   }
   // Everybody it has got to so far keeps still, exactly as they were.
@@ -962,14 +972,14 @@
     const U = V.U;
     if (s.hits.some(h => far(h, [x, y]) < U * AGAIN) || !knock(s, x, y)) {
       // there is a hole there already
-      sfx('chip', { pan: pan(x) });
+      sfx('ice.chip', { pan: pan(x) });
       return V.burst(x, y, 3, ['#ffffff', '#d8f4ff'], 0.5, 0.8);
     }
     s.hits.push([x, y]);
     const n = s.hits.length;
     s.at = [x, y];
     s.kick = V.t;
-    sfx('crack', { n, pan: pan(x) });
+    sfx('ice.crack', { n, pan: pan(x) });
     V.burst(x, y, 7, ['#ffffff', '#eafaff', s.F.ice], 0.9, 1);
     if (!V.calm) V.shake = Math.max(V.shake, 0.22 + n * 0.03);
     if (n < CRACKS) s.count.push({ x: clamp(x, U * 0.05, V.W - U * 0.05), y: Math.max(y, V.hudH + U * 0.08), n: CRACKS - n, t: s.t });
@@ -983,7 +993,7 @@
     etch(s);
     s.end = s.t + (k > 0.5 ? 0.1 : 0); // for a moment nothing happens. Then
     if (k > 0.5 && !V.calm) V.stop = 0.07;
-    sfx(k > 0.5 ? 'crash' : 'slide');
+    sfx(k > 0.5 ? 'ice.burst' : 'ice.slide');
   }
   function thawed(s) {
     const { U, W, H } = V,
@@ -1007,7 +1017,8 @@
         if (i % 3 === 0) V.burst(q.x, q.y - q.size * 0.6, 3, ['#ffffff', '#bfe6f2'], 0.6, 0.9);
       })
     );
-    if (!V.calm) V.after(0.7, () => shut() || [V.hero, ...V.toads.filter(() => Math.random() < 0.2)].forEach(q => TE.water.soak(q))); // eyes shut, and a shake
+    // Everybody is wet. Eyes shut, and a shake
+    if (!V.calm) V.after(0.7, () => shut() || [V.hero, ...V.toads.filter(() => Math.random() < 0.2)].forEach(q => TE.water.soak(q)));
     sfx('thaw');
     pay(s, 0.5 + s.hits.length / (CRACKS * 2), { x: W / 2, y: Math.max(H * 0.34, V.hudH + U * 0.16) });
   }
@@ -1037,14 +1048,14 @@
       }
     }
     if (passed(s, FREEZE)) {
-      sfx('frozen');
+      sfx('ice.shut');
       if (!V.calm) V.stop = 0.05;
     }
     etch(s);
     // it is not going to hold for much longer
     const left = s.end - s.t;
     if (!s.over) {
-      for (const at of [1.7, 0.9]) if (s.end - s.was > at && left <= at) ((s.slips = (s.slips || 0) + 1), sfx('creak2', { n: s.slips }));
+      for (const at of [1.7, 0.9]) if (s.end - s.was > at && left <= at) ((s.slips = (s.slips || 0) + 1), sfx('ice.creak', { n: s.slips }));
       s.slip += ((s.slips || 0) * V.U * 0.012 - s.slip) * towards(14, dt);
       if (left <= 0) burst(s, 0.12 + 0.3 * (s.hits.length / CRACKS));
     }
@@ -1205,7 +1216,8 @@
   const TAKEN = ['typical', 'fine', 'we were looking at that', 'some of us had formed a queue', 'he said there would be some left'],
     EATEN = ['it was just lying there', 'I thought you had finished', 'what heap', 'somebody had to', 'sorry, was that yours'];
 
-  // Somebody who has turned up for this and is not one of the pond's own. He has everything that a toad in the pond has, so he can stick his tongue out.
+  // Somebody who has turned up for this and is not one of the pond's own. He has everything that a toad in the pond has, so that he can stick
+  // his tongue out.
   const extra = (id, o) => ({
     ...{
       id,
@@ -1410,7 +1422,7 @@
     s.guests = RIM.map(([a, from], i) => extra('cane', { a, from, out: 0, lips: -rnd(0.3, 1.6), name: (TE.text.NAMES.cane || [])[i % 5], v: 0.3 }));
     s.guests.forEach(q => sit(s, q));
     pile(s, HEAPS[0], 0.2);
-    sfx('dealt', { pan: pan(s.at.x) });
+    sfx('dare.deal', { pan: pan(s.at.x) });
   }
   function pile(s, n, wait = 0) {
     const had = s.heap.length;
@@ -1459,7 +1471,7 @@
     if (s.t < s.next - RUN) {
       const was = Math.floor(s.lamp);
       if (s.t > 0.7) s.lamp += (12 + s.round * 0.8) * dt;
-      if (Math.floor(s.lamp) !== was) sfx('ticker', { n: Math.floor(s.lamp) % PARTS, v: 0.35 + s.round * 0.08, pan: pan(x) });
+      if (Math.floor(s.lamp) !== was) sfx('dare.tick', { n: Math.floor(s.lamp) % PARTS, v: 0.35 + s.round * 0.08, pan: pan(x) });
     } else {
       if (!s.fate) {
         s.before = s.cast.pot;
@@ -1485,8 +1497,8 @@
     s.sum = g.rares.worth(s.cast);
     s.next += BEATS[Math.min(s.round, BEATS.length - 1)];
     pile(s, HEAPS[s.round]);
-    sfx('thump', { k: s.round / BEATS.length });
-    sfx('raise', { n: s.round, pan: pan(s.at.x) });
+    sfx('dare.heart', { k: s.round / BEATS.length });
+    sfx('dare.raise', { n: s.round, pan: pan(s.at.x) });
     if (!V.calm) {
       V.shake = Math.max(V.shake, 0.1 + s.round * 0.045);
       for (const q of [...V.toads, V.hero]) q.sqv += 1.5 + s.round * 0.5;
@@ -1519,7 +1531,7 @@
       count = () => {
         if (full) s.cast.word = 'all of it';
         pay(s, Math.min(1, s.cast.pot / 4), { x, y });
-        sfx('ours', { n: s.round, pan: pan(x) });
+        sfx('dare.ours', { n: s.round, pan: pan(x) });
         if (s.round > 2) V.burst(x, y, 6 + 5 * s.round, [GOLD, CREAM, '#ffd35a'], 1.2 + 0.1 * s.round, 1.3);
       };
     s.end = s.t + 1.5;
@@ -1542,7 +1554,7 @@
       q = s.guests[0];
     s.end = s.t + 2.2;
     s.kick = 0;
-    sfx('gone', { pan: pan(x) });
+    sfx('dare.gone', { pan: pan(x) });
     V.shoot(
       q,
       { x, y, dead: true },
@@ -1690,14 +1702,16 @@
   /* ---------- the spadefoot: Call the storm ---------- */
   // They sleep in the ground for most of the year, and what wakes them is not the rain. It is the thunder: they can feel it in their feet.
   // This one has found out that it works the other way round as well. If it is raining already there is nothing left to ask for but lightning, and
-  // that goes where the light is, and the light goes where you are pointing. Flies, on the other hand, have never been able to stay away from a light.
+  // that goes where the light is, and the light goes where you are pointing. Flies have never been able to stay away from a light.
   const STAMPS = [0.12, 0.5, 0.88],
     BOLTS = [1.5, 3.15, 4.8], // when it strikes
     AIM = 1.15, // and how long the light is on before that. Fifteen flies is as good as it gets on a phone, and in a large pond a few more
-    MANY =
-      'nobody,one,two,three,four,five,six,seven,eight,nine,ten,eleven,twelve,thirteen,fourteen,fifteen,sixteen,seventeen,eighteen,nineteen,twenty'.split(
-        ','
-      );
+    ONES = (
+      'nobody one two three four five six seven eight nine ten eleven twelve ' + 'thirteen fourteen fifteen sixteen seventeen eighteen nineteen'
+    ).split(' '),
+    TENS = '- - twenty thirty forty fifty sixty'.split(' '),
+    // in words, as nobody has ever counted that high in a storm
+    many = n => (n < 20 ? ONES[n] : n < 70 ? TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '') : 'nearly all of them');
   let falling = [], // flies who were standing in the light
     bolt = null;
   const ringR = () => V.U * 0.13;
@@ -1707,6 +1721,7 @@
       aim = cast.raining || TE.game.derived.x('never.rain') > 1,
       s = begin('spadefoot', cast, done, {
         aim,
+        q: p.q,
         from: { x: p.x, y: Math.min(p.y, V.hz * V.H) },
         n: 0,
         got: 0,
@@ -1720,6 +1735,7 @@
         end: 0
       });
     V.flash = 0; // not yet
+    cast.hint = aim ? 'Point at the flies' : '';
     s.px = V.ptr.x;
     s.py = V.ptr.y;
     sfx('rumble', { secs: aim ? 0.8 : 1.3 });
@@ -1728,7 +1744,7 @@
   function stampAt(s, k) {
     const { x, y } = s.from,
       U = V.U;
-    sfx('footfall', { k, pan: pan(x) });
+    sfx('storm.foot', { k, pan: pan(x) });
     V.stir(0.5 + 0.25 * k);
     if (s.q) s.q.sqv = 9;
     if (V.calm) return;
@@ -1752,7 +1768,7 @@
       if (passed(s, 0.98)) {
         V.flash = V.calm ? 0 : 1;
         sfx('thunder');
-        sfx('zap', { far: 1 });
+        sfx('storm.zap', { far: 1 });
         for (const q of [...V.toads, V.hero]) q.thirsty = V.t + 1.5 + rnd(0, 0.4);
       }
       if (!s.end && s.t > 1.9) {
@@ -1780,7 +1796,7 @@
     s.x += (clamp(gx, U * 0.03, V.W - U * 0.03) - s.x) * k;
     s.y += (clamp(gy, U * 0.05, V.hz * V.H + V.H * 0.12) - s.y) * k;
     if (lit) {
-      if (passed(s, at - AIM + 0.02)) sfx('charge', { secs: AIM, pan: pan(s.x) });
+      if (passed(s, at - AIM + 0.02)) sfx('storm.charge', { secs: AIM, pan: pan(s.x) });
       const R = ringR() * 1.75;
       for (const f of V.flies) {
         if (!V.plain(f) || f.perch || f.grow < 0.5) continue;
@@ -1874,7 +1890,7 @@
       });
     });
     s.got += hit.length;
-    sfx('zap', { pan: pan(x) });
+    sfx('storm.zap', { pan: pan(x) });
     V.after(0.06, () => sfx('thunder'));
     V.flash = V.calm ? 0 : 0.78;
     if (!V.calm) {
@@ -1887,7 +1903,7 @@
     if (y > V.hz * V.H && TE.water.ground(x, y) === 'water') TE.water.crown(x, y, 1.6);
     const n = hit.length;
     V.after(0.16, () =>
-      V.pop(x, Math.max(y - R * 0.2, V.hudH + U * 0.13), n ? `${MANY[n] || n}${n > 1 ? ' at once' : ''}` : 'nobody was in', {
+      V.pop(x, Math.max(y - R * 0.2, V.hudH + U * 0.13), n ? many(n) + (n > 1 && n < 70 ? ' at once' : '') : 'nobody was in', {
         size: U * (n ? 0.046 + 0.0022 * Math.min(10, n) : 0.036),
         col: n > 4 ? GOLD : CREAM,
         life: 1.2
@@ -2076,10 +2092,12 @@
   // You can see right through a glass frog: its bones, its breakfast, and its heart, which is red. If nobody touches anything for a while, you can
   // see through the others as well. It starts at the edges. Every one of them has a heart, and to begin with each keeps its own time. By the
   // fifteenth second there is only the one beat. Then somebody has to breathe out.
-  const BEAT_OF = { peeper: 2.1, dart: 2.4, redeye: 1.7, glass: 1.9, wood: 1.5, bullfrog: 0.7, goliath: 0.5, cane: 0.8, purple: 0.6 }; // small hearts are quick ones
+  // Small hearts are quick ones. In beats a second.
+  const BEAT_OF = { peeper: 2.1, dart: 2.4, redeye: 1.7, glass: 1.9, wood: 1.5, bullfrog: 0.7, goliath: 0.5, cane: 0.8, purple: 0.6 };
   let hearts = new Map(), // whose, and how far on
     dust = null;
   function hold(cast, done) {
+    if (on.glass) breathe(on.glass);
     const s = begin('glass', cast, done, {
       k: 0,
       R: 9,
@@ -2114,7 +2132,7 @@
       V.after(0.7, () => on.glass === s && !s.end && A.dip(0.2, 0, cast.time));
       V.after(1.6, () => on.glass === s && !s.end && A.dip(0.04, 0, cast.time));
     }
-    sfx('inhale1');
+    sfx('hush.in');
     for (const q of [...V.toads, V.hero]) q.sqv -= 3;
   }
   // at: where it was touched, if it was.
@@ -2132,7 +2150,7 @@
       A.resume(s.full ? 1.6 : 0.6);
       A.dip(1, 0, 0.01);
     }
-    sfx(s.full ? 'whole' : 'exhale', { k: s.k });
+    sfx(s.full ? 'hush.whole' : 'hush.out', { k: s.k });
     if (s.t > 1.5) for (const q of [...V.toads, V.hero]) V.after(rnd(0, 0.35), () => puffOut(q));
     if (s.full) s.cast.word = 'you may breathe now';
     pay(s, s.k, { x, y: y + V.U * 0.02 });
@@ -2190,7 +2208,7 @@
       if (Math.floor(s.t) > Math.floor(s.was)) {
         s.n = Math.floor(s.t + 1e-6);
         s.pulse = 0;
-        if (s.quietly) sfx('still', { n: s.n, k: s.k });
+        if (s.quietly) sfx('hush.beat', { n: s.n, k: s.k });
       }
       if (s.t >= T) return breathe(s);
     } else {
@@ -2249,7 +2267,8 @@
     }
   }
 
-  // The picture of somebody made of glass, from the picture of them: what was dark is light, what was light can be seen through, and the eyes are shut.
+  // The picture of somebody made of glass, from the picture of them: what was dark is light, what was light can be seen through, and the eyes
+  // are shut.
   const panes = new WeakMap(),
     glassy = (id, px) => {
       const base = TE.toads.bodySprite(id, px, 0, true);
@@ -2718,8 +2737,7 @@
 
   /* ---------- small versions ---------- */
   // What a hundred of them do now and then, of their own accord. A second or two, and nobody has to do anything about it.
-  const free = q => !q.dropY && !q.up && !q.on && !q.home && !q.away && !q.mood && !q.show && !q.hidden && !q.gone,
-    ours = kind => V.toads.filter(q => q.id === kind && free(q));
+  const ours = kind => V.toads.filter(q => q.id === kind && free(q));
   let frosts = [], // where it has got cold: { x, y, r, t }
     drizzle = null; // a cloud that belongs to one of them
   const small = {
@@ -2734,8 +2752,8 @@
             y = q.y - q.size * 0.04;
           q.sqv += 5;
           V.smack(x, y, V.U * 0.01);
-          sfx('pop1', { n: i, pan: pan(x) });
-          jump({ x, y, up: V.U * rnd(0.12, 0.2), T: rnd(0.7, 0.9), z: V.U * 0.04, to: landingNear(q) });
+          sfx('term.pop', { n: i, pan: pan(x) });
+          jump({ x, y, up: V.U * rnd(0.12, 0.2), T: rnd(0.7, 0.9), z: V.U * 0.04, near: 0.2 });
         });
     },
     // It gets cold round one of them, and whoever is sitting next to it has frost on their eyes
@@ -2743,11 +2761,11 @@
       const q = pick(ours('wood'));
       if (!q) return;
       frosts.push({ x: q.x, y: q.y, r: V.U * 0.17, t: 0, seed: 1 + Math.floor(rnd(0, 999)) });
-      sfx('icerace', { v: 0.4, pan: pan(q.x) });
+      sfx('ice.race', { v: 0.4, pan: pan(q.x) });
       V.after(1.25, () => {
         if (shut() || !V.toads.includes(q)) return;
         q.cracked = V.t;
-        sfx('chip', { pan: pan(q.x) });
+        sfx('ice.chip', { pan: pan(q.x) });
         V.burst(q.x, q.y - q.size * 0.5, 6, ['#ffffff', '#d8f4ff'], 0.7, 0.9);
         V.strike(q);
       });
@@ -2768,14 +2786,6 @@
       for (const q of ours('glass')) q.clear = V.t;
     }
   };
-  const landingNear = q => {
-    let p = null;
-    for (let i = 0; i < 8; i++) {
-      p = [clamp(q.x + rnd(-0.2, 0.2) * V.U, V.U * 0.04, V.W - V.U * 0.04), clamp(q.y + rnd(-0.02, 0.09) * V.U, V.hz * V.H + 6, V.H - 6)];
-      if (!TE.water.padAt(...p)) break;
-    }
-    return p;
-  };
   function stepSmall(dt) {
     for (const f of frosts) f.t += dt;
     if (frosts.length) frosts = frosts.filter(f => f.t < 1.7);
@@ -2795,7 +2805,7 @@
         f = V.flies
           .filter(f => V.plain(f) && !f.still && Math.hypot(f.x - x, f.y - y) < V.U * 0.42)
           .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-      sfx('zap', { far: 1, pan: pan(x) });
+      sfx('storm.zap', { far: 1, pan: pan(x) });
       if (!f) return;
       bolt = { t: 0, main: jag(x, y + V.U * 0.02, f.x, f.y, 5, 0.3), twigs: [], small: true };
       V.smack(f.x, f.y, f.size * 0.6);
@@ -3028,32 +3038,60 @@
   };
 
   /* ---------- without a finger ---------- */
-  // The space bar goes for whatever there is to be done before it goes for a fly. Holding it down is for flies.
+  // Where one would go next, if one had only the one key. The space bar puts your tongue there before it goes for a fly (holding it down is for
+  // flies). Whoever presses the button of the ability again, or has no tongue, gets the same without one.
+  const next = {
+    cane: s => !s.end && s.t > 0.35 && [s.at.x, s.at.y],
+    wood(s) {
+      if (s.over || s.t < FREEZE) return null;
+      let p = null;
+      for (let i = 0; i < 30; i++) {
+        p = [rnd(0.1, 0.88) * V.W, rnd(0.16, 0.9) * V.H];
+        if (s.hits.every(h => far(h, p) > V.U * (0.16 - i * 0.004))) break;
+      }
+      return p;
+    },
+    // whoever is going to be down again first
+    surinam() {
+      const k = kids.filter(k => k.air && !k.cheered && k.t > 0.12).sort((a, b) => b.t / b.T - a.t / a.T)[0];
+      return k && [k.x, k.y, k];
+    }
+  };
+  // A word in the ear of the light, and it goes to where they are.
+  function whisper(s) {
+    if (!s.aim || s.end) return;
+    s.told = busiest();
+    s.toldFor = s.n;
+  }
+  const press = {
+    cane: s => next.cane(s) && take(s),
+    wood(s) {
+      const p = next.wood(s);
+      if (p) strike(s, ...p);
+    },
+    surinam(s) {
+      const p = next.surinam(s);
+      if (p) cheer(p[2]);
+    },
+    spadefoot: whisper
+  };
   V.join(
     'lure',
     () => {
       if (V.keyHeld || shut()) return null;
-      const { cane: c, wood: w, spadefoot: s } = on;
-      if (c && !c.end && c.t > 0.35) return { x: c.at.x, y: c.at.y };
-      if (w && !w.over && w.t > FREEZE)
-        for (let i = 0; i < 30; i++) {
-          const p = [rnd(0.1, 0.88) * V.W, rnd(0.16, 0.9) * V.H];
-          if (w.hits.every(h => far(h, p) > V.U * (0.16 - i * 0.004))) return { x: p[0], y: p[1] };
-        }
-      const k = kids.filter(k => k.air && !k.cheered && k.t > 0.12).sort((a, b) => b.t / b.T - a.t / a.T)[0];
-      if (k) return { x: k.x, y: k.y };
-      if (s && s.aim && !s.end) {
-        // a word in its ear, and it goes to where they are
-        s.told = busiest();
-        s.toldFor = s.n;
+      for (const kind in next) {
+        const p = on[kind] && next[kind](on[kind]);
+        if (p) return { x: p[0], y: p[1] };
       }
+      if (on.spadefoot) whisper(on.spadefoot);
       return null;
     },
     true
   );
   if (root.addEventListener)
     root.addEventListener('keydown', e => {
-      if (e.code === 'Space' && !e.repeat && on.cane && on.cane.t > 0.35 && !g.canLick()) take(on.cane); // some of us have no tongue
+      if (e.code !== 'Space' || e.repeat || !g || g.canLick() || (e.target.closest && e.target.closest('button, a, input, select, dialog'))) return;
+      for (const kind in press) if (on[kind]) press[kind](on[kind]);
     });
 
   /* ---------- hooks ---------- */
@@ -3101,17 +3139,18 @@
   });
 
   /* ---------- sounds ---------- */
+  // They have a first name each, as the pond is full of sounds and two of them with one name would be one of them.
   const at = (d, up = 24) => hz(degree(d) + up);
   Object.assign(A.SFX, {
     // Frost, coming across in a hurry: a great many small things, each a little higher than the last.
-    icerace(d, t, o) {
+    'ice.race'(d, t, o) {
       const v = o.v || 1;
       hiss(d, t, 0.6, 0.3 * v, 700, 5200, 0.8);
       for (let i = 0; i < 16; i++)
         hit(out(d, rnd(-0.7, 0.7), t), t + 0.02 + i * 0.032, { f: at(8 + i), a: 1, d: 90 + i * 6, l: (0.05 + 0.02 * Math.random()) * v });
     },
     // Shut.
-    frozen(d, t) {
+    'ice.shut'(d, t) {
       grit(d, t, { f: 4200, f1: 1800, q: 0.7, a: 0.5, d: 60, l: 0.5 });
       for (const [g, l] of [
         [10, 0.11],
@@ -3122,7 +3161,7 @@
       hit(d, t, { type: 'triangle', f: at(0, 12), a: 2, d: 260, l: 0.24 });
     },
     // n: how many there have been. The nearer it is to giving way the higher it gets.
-    crack(d, t, o) {
+    'ice.crack'(d, t, o) {
       const n = o.n || 1;
       for (const a of [0, 0.021, 0.05]) grit(d, t + a, { f: 5200 - a * 40000, f1: 1500, q: 0.8, a: 0.4, d: 34, l: 0.5 - a * 5 });
       hit(d, t, {
@@ -3139,8 +3178,8 @@
       hit(d, t + 0.012, { f: at(4 + n, 24) * 2.76, a: 1, d: 90, l: 0.05 });
       for (let i = 0; i < 3 + n / 2; i++) grit(d, t + 0.05 + rnd(0, 0.16), { f: rnd(3500, 6500), q: 3, a: 0.3, d: 9, l: 0.2 });
     },
-    chip(d, t) {
-      grit(d, t, { f: 2600, f1: 1500, q: 1.2, a: 0.4, d: 26, l: 0.34 });
+    'ice.chip'(d, t) {
+      grit(d, t, { f: 2600, f1: 1500, q: 1.2, a: 0.4, d: 30, l: 0.6 });
       hit(d, t, {
         type: 'triangle',
         f: [
@@ -3152,7 +3191,7 @@
         l: 0.2
       });
     },
-    creak2(d, t, o) {
+    'ice.creak'(d, t, o) {
       tone(
         d,
         t,
@@ -3163,8 +3202,8 @@
           [0.3, 84]
         ],
         [
-          [0.02, 0.13],
-          [0.2, 0.1],
+          [0.02, 0.24],
+          [0.2, 0.18],
           [0.32, 0]
         ],
         { type: 'bandpass', q: 5, f: 620 }
@@ -3172,7 +3211,7 @@
       grit(d, t + 0.05, { f: 3800, f1: 2200, q: 1, a: 0.5, d: 70, l: 0.2 });
     },
     // All of it.
-    crash(d, t) {
+    'ice.burst'(d, t) {
       hit(d, t, {
         type: 'triangle',
         f: [
@@ -3198,14 +3237,14 @@
       A.duck(0.2, 0.7);
     },
     // Off the roof.
-    slide(d, t) {
+    'ice.slide'(d, t) {
       hiss(d, t, 0.8, 0.34, 1500, 300, 0.7);
       hiss(d, t + 0.62, 0.3, 0.4, 700, 260, 0.6);
     }
   });
 
   Object.assign(A.SFX, {
-    dealt(d, t) {
+    'dare.deal'(d, t) {
       for (let i = 0; i < 7; i++)
         hit(out(d, rnd(-0.3, 0.3), t), t + 0.1 + i * 0.035, {
           f: [
@@ -3219,11 +3258,11 @@
       hit(d, t + 0.02, { type: 'triangle', f: at(5, 12), a: 3, d: 300, l: 0.14 });
     },
     // The light, going round.
-    ticker(d, t, o) {
-      hit(d, t, { type: 'triangle', f: o.n === 0 ? 1650 : 1320, a: 0.5, d: 22, l: 0.1 * (o.v || 1) });
+    'dare.tick'(d, t, o) {
+      hit(d, t, { type: 'triangle', f: o.n === 0 ? 1650 : 1320, a: 0.5, d: 22, l: 0.27 * (o.v || 1) });
     },
     // Your own heart. k: how much there is to lose by now.
-    thump(d, t, o) {
+    'dare.heart'(d, t, o) {
       const k = o.k || 0;
       for (const [w, v] of [
         [0, 1],
@@ -3237,16 +3276,16 @@
           a: 6,
           h: 14,
           d: 130,
-          l: (0.5 + 0.25 * k) * v
+          l: (0.42 + 0.2 * k) * v
         });
         grit(d, t + w, { type: 'lowpass', f: 260, f1: 90, q: 0.8, a: 2, d: 60, l: 0.16 * v });
       }
     },
-    raise(d, t, o) {
+    'dare.raise'(d, t, o) {
       const n = o.n || 1;
       for (let i = 0; i < 3; i++) hit(d, t + 0.03 + i * 0.05, { type: 'triangle', f: at(3 + n + i * 2), a: 1.5, d: 190 + i * 90, l: 0.15 });
     },
-    ours(d, t, o) {
+    'dare.ours'(d, t, o) {
       const n = Math.min(7, o.n || 0);
       for (let i = 0; i < 3 + n; i++) hit(d, t + i * 0.045, { type: 'triangle', f: at(5 + i), a: 1.5, d: 260, l: 0.16 });
       hit(d, t, {
@@ -3262,7 +3301,7 @@
       A.duck(0.3, 0.8);
     },
     // And then there was none.
-    gone(d, t) {
+    'dare.gone'(d, t) {
       hit(d, t, {
         type: 'triangle',
         f: [
@@ -3277,15 +3316,15 @@
       hit(d, t + 0.02, { f: at(1, 12), a: 3, d: 500, l: 0.16 });
       A.duck(0.1, 0.9);
     },
-    pat(d, t, o) {
+    'term.pat'(d, t, o) {
       grit(d, t, { type: 'lowpass', f: 700, f1: 240, q: 0.8, a: 1, d: 46, l: 0.24 * (o.v || 1) });
     }
   });
 
   Object.assign(A.SFX, {
     // Somebody very large and flat has come up.
-    surface(d, t) {
-      hiss(d, t, 0.5, 0.42, 300, 900, 0.6);
+    'term.up'(d, t) {
+      hiss(d, t, 0.5, 0.32, 300, 900, 0.6);
       tone(
         d,
         t,
@@ -3296,8 +3335,8 @@
           [0.5, 110]
         ],
         [
-          [0.08, 0.3],
-          [0.3, 0.2],
+          [0.08, 0.22],
+          [0.3, 0.15],
           [0.55, 0]
         ]
       );
@@ -3312,7 +3351,7 @@
           l: 0.08
         });
     },
-    peek(d, t, o) {
+    'term.peek'(d, t, o) {
       hit(d, t, {
         f: [
           [0, at(12 + (o.n || 0))],
@@ -3320,11 +3359,11 @@
         ],
         a: 3,
         d: 90,
-        l: 0.12
+        l: 0.26
       });
     },
     // A lid, and somebody who has been waiting for months. n: which, and they go up and down the scale like somebody running along a fence.
-    pop1(d, t, o) {
+    'term.pop'(d, t, o) {
       const i = (o.n || 0) % 14,
         f = at(5 + (i < 7 ? i : 14 - i));
       hit(d, t, {
@@ -3340,7 +3379,7 @@
       });
       grit(d, t, { f: 1500, q: 1.2, a: 0.4, d: 12, l: 0.2 });
     },
-    whee(d, t, o) {
+    'term.whee'(d, t, o) {
       const f = at(9 + Math.min(10, o.n || 0));
       tone(
         d,
@@ -3359,7 +3398,7 @@
       );
       hit(d, t + 0.02, { type: 'triangle', f: f / 2, a: 2, d: 160, l: 0.1 });
     },
-    boing(d, t) {
+    'term.boing'(d, t) {
       tone(
         d,
         t,
@@ -3381,7 +3420,7 @@
   });
   Object.assign(A.SFX, {
     // One foot, and it is a large one.
-    footfall(d, t, o) {
+    'storm.foot'(d, t, o) {
       const k = o.k || 0;
       hit(d, t, {
         f: [
@@ -3391,13 +3430,13 @@
         a: 3,
         h: 30,
         d: 300,
-        l: 0.55 + 0.12 * k
+        l: 0.42 + 0.1 * k
       });
-      grit(d, t, { type: 'lowpass', f: 420, f1: 90, q: 0.7, a: 2, d: 200, l: 0.5 });
+      grit(d, t, { type: 'lowpass', f: 420, f1: 90, q: 0.7, a: 2, d: 200, l: 0.38 });
       hiss(d, t + 0.05, 0.3, 0.12, 1600, 420, 0.7);
     },
     // Something is about to happen, just there.
-    charge(d, t, o) {
+    'storm.charge'(d, t, o) {
       const s = o.secs || 1;
       tone(
         d,
@@ -3409,8 +3448,8 @@
           [s, at(10, 12)]
         ],
         [
-          [0.1, 0.02],
-          [s * 0.9, 0.075],
+          [0.1, 0.04],
+          [s * 0.9, 0.17],
           [s, 0]
         ],
         {
@@ -3422,10 +3461,10 @@
           ]
         }
       );
-      for (let i = 0; i < 9; i++) grit(d, t + s * (1 - Math.pow(1 - i / 9, 1.7)), { f: rnd(2600, 5200), q: 4, a: 0.3, d: 9, l: 0.1 + i * 0.02 });
+      for (let i = 0; i < 9; i++) grit(d, t + s * (1 - Math.pow(1 - i / 9, 1.7)), { f: rnd(2600, 5200), q: 4, a: 0.3, d: 9, l: 0.18 + i * 0.035 });
     },
     // far: it was not meant for anybody here.
-    zap(d, t, o) {
+    'storm.zap'(d, t, o) {
       const v = o.far ? 0.5 : 1;
       hiss(d, t, 0.06, 1.1 * v, 7000, 2600, 0.6);
       hiss(d, t + 0.03, 0.26, 0.6 * v, 3200, 500, 0.6);
@@ -3482,11 +3521,11 @@
   };
   Object.assign(A.SFX, {
     // Everybody, all the way in.
-    inhale1(d, t) {
+    'hush.in'(d, t) {
       for (const p of [-0.6, 0, 0.6]) grit(out(d, p, t), t + (p + 0.6) * 0.07, { f: 340, f1: 1300, q: 0.7, a: 520, d: 160, l: 0.2 });
     },
     // One heart, and it is yours. n: which second. The nearer the end the warmer it gets.
-    still(d, t, o) {
+    'hush.beat'(d, t, o) {
       const k = o.k || 0;
       for (const [w, v] of [
         [0, 1],
@@ -3506,15 +3545,15 @@
       if (k > 0.6) glass(d, t + 0.04, at((LADDER[(o.n - 1) % 15] || 0) - 3, 12), 0.03, 2.2);
     },
     // And out again. k: how long it has been.
-    exhale(d, t, o) {
+    'hush.out'(d, t, o) {
       const k = o.k || 0.2;
       for (const p of [-0.5, 0.1, 0.6])
         grit(out(d, p, t), t + rnd(0, 0.05), { f: 1500, f1: 420, q: 0.7, a: 24, d: 260 + 420 * k, l: 0.14 + 0.16 * k });
       [0, 2, 4].forEach((g, i) => hit(d, t + 0.03 + i * 0.03, { type: 'triangle', f: at(5 + g), a: 6, d: 400 + 500 * k, l: 0.06 + 0.07 * k }));
     },
     // All fifteen.
-    whole(d, t) {
-      [0, 5, 7, 9, 10, 12, 14, 15].forEach((g, i) => glass(out(d, ((i % 3) - 1) * 0.5, t), t + i * 0.045, at(g, 24), 0.075, 3.4));
+    'hush.whole'(d, t) {
+      [0, 5, 7, 9, 10, 12, 14, 15].forEach((g, i) => glass(out(d, ((i % 3) - 1) * 0.5, t), t + i * 0.045, at(g, 24), 0.055, 3.4));
       hit(d, t, {
         f: [
           [0, 90],
@@ -3523,16 +3562,17 @@
         a: 8,
         h: 40,
         d: 600,
-        l: 0.5
+        l: 0.36
       });
       for (const p of [-0.6, 0.6]) grit(out(d, p, t), t + 0.12, { f: 1500, f1: 380, q: 0.7, a: 40, d: 900, l: 0.26 });
     }
   });
-  const add = (kind, cast, hint) => TE.acts.add('giga.' + kind, { cast, hint, small: small[kind], icon: icons[kind] });
+  const add = (kind, cast, hint) =>
+    TE.acts.add('giga.' + kind, { cast, hint, small: small[kind], icon: icons[kind], press: () => on[kind] && press[kind] && press[kind](on[kind]) });
   add('surinam', term, 'Tap them as they fly');
   add('wood', freeze, 'Break the ice');
   add('cane', deal, 'Tap the leaf to take it');
-  add('spadefoot', storm, t => (t.raining ? 'Point at the flies' : ''));
+  add('spadefoot', storm); // it says for itself what there is to do, as that depends on the weather
   add('glass', hold, 'Touch nothing');
   TE.actsb = { on, kids: () => kids };
 })(typeof window !== 'undefined' ? window : globalThis);
