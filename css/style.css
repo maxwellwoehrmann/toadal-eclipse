@@ -777,7 +777,7 @@ h2 .all:active {
   align-items: center;
   width: 100%;
   text-align: left;
-  padding: 4px 0;
+  padding: var(--pad, 4px) 0;
   border-top: 2px solid var(--bank);
 }
 .row > span:not(.pay) {
@@ -794,7 +794,7 @@ h2 .all:active {
   justify-self: end;
 }
 .row .price {
-  min-height: 36px;
+  min-height: var(--pill, 36px);
 }
 .row .rule {
   font-size: 13.5px;
@@ -807,6 +807,9 @@ h2 .all:active {
 }
 .known .rule {
   display: none;
+}
+.known > span:not(.pay) {
+  align-self: start;
 }
 .row b {
   font-weight: 800;
@@ -866,9 +869,42 @@ h2 .all:active {
     grid-area: 2/2;
   }
 }
+@container (max-width: 389px) {
+  #toads .offer {
+    --pill: 34px;
+  }
+  .row {
+    grid-template-columns: 46px 1fr minmax(90px, auto);
+    column-gap: 8px;
+  }
+  .row canvas {
+    width: 46px !important;
+    height: 40px !important;
+  }
+  .row .price {
+    gap: 5px;
+    min-width: 80px;
+    padding: 0 8px;
+    font-size: 15.5px;
+  }
+  .row.shy {
+    grid-template-columns: 46px 1fr;
+  }
+}
+/* a phone on its side */
 @container (max-width: 299px) {
   .until span {
     display: none;
+  }
+  .row {
+    column-gap: 7px;
+  }
+  .row b {
+    font-size: 15px;
+  }
+  .row .n {
+    font-size: 17px;
+    margin-left: 4px;
   }
 }
 /* the picture gives a little as well */
@@ -964,6 +1000,7 @@ h2 .all:active {
   }
 }
 .row.shy {
+  grid-template-columns: 56px 1fr; /* nobody knows yet what they cost */
   pointer-events: none;
 }
 .row.shy > canvas {
@@ -1420,7 +1457,7 @@ em {
   }
 }
 .row ~ .saveup {
-  top: 45px;
+  top: calc(var(--pad, 4px) + var(--pill, 36px) + 5px);
 }
 .saver .row:not(.shy) {
   min-height: 74px;
@@ -1445,11 +1482,10 @@ em {
 /* on a phone, what you can afford is often just out of sight */
 .edge {
   position: absolute;
-  left: 50%;
-  translate: -50%;
+  left: 10px; /* neither on the switch nor on a price */
   z-index: 3;
-  min-height: 36px;
-  padding: 0 16px;
+  min-height: 34px;
+  padding: 0 14px;
   border-radius: 99px;
   background: var(--ink);
   color: var(--card);
@@ -1457,7 +1493,12 @@ em {
   white-space: nowrap;
 }
 #edgeUp {
-  top: 8px;
+  top: 6px;
+}
+.edge::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
 }
 .saver #edgeUp {
   top: 62px;
@@ -2959,9 +3000,6 @@ dialog.roll .big {
     top: 38px;
     right: 9px;
   }
-  .row ~ .saveup {
-    top: 43px;
-  }
   .idea canvas {
     width: 32px !important;
     height: 32px !important;
@@ -3104,25 +3142,6 @@ dialog.roll .big {
   .card > canvas {
     width: 112px !important;
   }
-  .row {
-    grid-template-columns: 46px 1fr minmax(90px, auto);
-    gap: 0 8px;
-  }
-  .row canvas {
-    width: 46px !important;
-    height: 40px !important;
-  }
-  .row .price {
-    gap: 5px;
-    min-height: 34px;
-    min-width: 80px;
-    padding: 0 8px;
-    font-size: 15.5px;
-  }
-  .row.shy canvas {
-    width: 42px !important;
-    height: 37px !important;
-  }
   #hud {
     max-width: 70%;
   }
@@ -3219,11 +3238,8 @@ dialog.roll .big {
   .idea ~ .saveup {
     top: 37px;
   }
-  .row {
-    padding: 3px 0;
-  }
-  .row ~ .saveup {
-    top: 42px;
+  #toads {
+    --pad: 3px;
   }
   .row .rule {
     font-size: 12.5px;

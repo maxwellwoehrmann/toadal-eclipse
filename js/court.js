@@ -724,8 +724,10 @@
     const Q = $('#p-pond'),
       r = box.querySelector(`.who[data-id="${id}"]`);
     if (!r) return;
-    if (r.getBoundingClientRect().top < Q.getBoundingClientRect().top + 50 || r.getBoundingClientRect().bottom > Q.getBoundingClientRect().bottom)
-      Q.scrollTo({ top: 0, behavior: quick() ? 'auto' : 'smooth' });
+    const a = r.getBoundingClientRect(),
+      b = Q.getBoundingClientRect(),
+      end = Q.scrollTop + a.bottom - b.top; // as near to the top as it can be with all of this one in sight
+    if (a.top < b.top + 50 || a.bottom > b.bottom) Q.scrollTo({ top: Math.max(0, end - Q.clientHeight + 8), behavior: quick() ? 'auto' : 'smooth' });
     light(r);
   }
   function light(n) {
