@@ -1842,7 +1842,7 @@
           leave(c, true);
         }
       };
-      if (TE.page.lick(place, { home: () => answer([u]), first: firstBite([u]) })) {
+      if (TE.page.lick(place, { home: () => answer([u], true), first: firstBite([u]) })) {
         gap = 150;
         return;
       }
@@ -1851,12 +1851,12 @@
     send(pic, at, u);
     leave(c, true);
   }
-  // It has got there, and whoever it was for can feel it. Several at once all answer together.
-  function answer(list) {
+  // It has got there, and whoever it was for can feel it. Several at once all answer together. eaten: with your tongue, just now.
+  function answer(list, eaten) {
     const V = TE.scene;
     if (S.flags.egg || V.only) return;
     TE.audio.sfx('upgrade');
-    if (firstBite(list)) voice(TE.text.SAY.reflex, { p: 5, cue: 1, tag: 'neck' });
+    if (firstBite(list)) voice(TE.text.SAY.reflex, { p: eaten ? 5 : 2, cue: eaten, tag: 'neck', keep: 1 });
     const who = {};
     for (const u of list) {
       const id = mine(u) ? 'you' : u.who,
@@ -1949,12 +1949,12 @@
     p.quick = 0.16;
     return p;
   }
-  function full() {
+  function full(eaten) {
     const got = sweep.got;
     if ($('#ideas').querySelector('.taken:not(.going)')) clear();
     sweep = null;
     refresh(true);
-    if (got.length) answer(got);
+    if (got.length) answer(got, eaten);
   }
   // What was for somebody else leaves the shop by itself.
   function send(src, at, u) {

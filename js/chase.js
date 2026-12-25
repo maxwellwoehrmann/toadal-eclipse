@@ -118,19 +118,15 @@
     V.c.restore();
     return w;
   };
+  // As large as there is room for, over the end of the tongue and under the Moon. That says how far up the tongue may go.
+  const size = () => Math.min((V.W * 0.8) / C.em, V.U * 0.075);
   function attempt() {
     const S = TE.game.state,
-      g = TE.game,
-      [, my, r] = moon(),
-      m = V.mouthOf(V.hero);
+      g = TE.game;
     C.tried = C.t;
     C.knew = S.life.moonTaps++ > 0; // that was one of your tries at the Moon, and it need not have been the first
     C.text = F.short(g.derived.reach, g.moonM());
-    // As large as there is room for, over the end of the tongue and under the Moon.
-    const em = wide(C.text);
-    C.z = Math.min((V.W * 0.8) / em, V.U * 0.075);
-    C.half = (C.z * em) / 2;
-    C.far = Math.min(0.55, (m.y - (my + r + C.z * 1.75)) / (m.y - my));
+    C.em = wide(C.text);
     V.strained = true;
     C.g = V.shoot(V.hero, { ...tip(0), dead: true }, { w: 1.75, hold: 99, out: UP, onHit: atFullStretch });
     C.g.bend = -0.05;
@@ -138,16 +134,14 @@
   }
   // The end of the tongue. more: how hard he is trying, 0 to about 1.
   function tip(more) {
-    const [mx, my] = moon(),
+    const [mx, my, r] = moon(),
       m = V.mouthOf(V.hero),
-      k = C.far + 0.022 * more;
+      k = Math.min(0.55, (m.y - my - r - size() * 1.75) / (m.y - my)) + 0.022 * more;
     return { x: lerp(m.x, mx, k), y: lerp(m.y, my, k) };
   }
   function atFullStretch() {
     if (!C) return;
     C.full = C.t;
-    const p = tip(0);
-    C.sign = [clamp(p.x, C.half + 14, V.W - C.half - (V.W > 640 ? 26 : 14)), p.y - C.z * 0.62]; // at the edge of a wide pond the bank is a little ragged
     A.sfx('creak', { k: 0.7 });
     A.sfx('miss');
     if (!C.knew) say(TE.main.moonSays(0), { p: 8, secs: 3.8 });
@@ -218,7 +212,8 @@
     C = F.now = null;
     if (!there) return;
     TE.ui.climb();
-    TE.main.voice(S.run.marks < 2 ? SAY.daisy : g.ladder[S.run.marks].fly, { p: 5, secs: 7 });
+    // Or wherever it is by now. If you have licked something in the meantime, that has a sentence of its own.
+    if (!TE.moments.next.length) TE.main.voice(S.run.marks < 2 ? SAY.daisy : g.ladder[S.run.marks].fly, { p: 5, secs: 7 });
   }
 
   /* ---------- your finger ---------- */
@@ -240,7 +235,7 @@
     if (how === 'hold' || y > V.hz * V.H || (C.off !== undefined && !it) || !TE.game.canLick()) return false;
     // There is nothing there, or not any more.
     const m = V.mouthOf(V.hero),
-      k = it ? C.far * 0.8 : 1;
+      k = it ? 0.4 : 1;
     V.shoot(V.hero, { x: lerp(m.x, x, k), y: lerp(m.y, y, k), dead: true });
     A.sfx('miss');
     return true;
@@ -299,8 +294,11 @@
       gone = C.off === undefined ? 0 : ramp(C.t, C.off, C.off + 0.35),
       k = V.calm ? 1 : t < 0.08 ? lerp(1.2, 0.95, t / 0.08) : lerp(0.95, 1, ramp(t, 0.08, 0.16));
     if (t <= 0 || gone >= 1) return;
+    const z = size(),
+      half = (z * C.em) / 2,
+      p = tip(0);
     c.globalAlpha = Math.min(1, t / (V.calm ? 0.25 : 0.04)) * (1 - gone);
-    V.text(c, C.sign[0], C.sign[1], C.text, C.z * k, CREAM);
+    V.text(c, clamp(p.x, half + 14, V.W - half - (V.W > 640 ? 26 : 14)), p.y - z * 0.62, C.text, z * k, CREAM); // the edge of a wide pond is a little ragged
     c.globalAlpha = 1;
   }
 
