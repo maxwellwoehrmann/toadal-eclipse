@@ -1518,8 +1518,14 @@
   V.join(
     'touch',
     (x, y, r, how) => {
-      if (how !== 'tap' || !onSign(x, y) || V.near(x, y, r).length) return false;
-      return unite(sign.kind);
+      if (how !== 'tap' || V.near(x, y, r).length) return false;
+      if (onSign(x, y)) return unite(sign.kind);
+      // If somebody has just eaten a fly near your finger you get one as well (ghosts, in scene.js), and late in the evening that is nearly always.
+      // Whoever has something to offer would never be reached, so then it has to have been right under the finger.
+      const q = hitAt(x, y);
+      if (q && ((q.giga && !S().cool['giga.' + q.id]) || (q.co && q.co.ready)))
+        V.ghosts = (V.ghosts || []).filter(g => Math.hypot(g.f.x - x, g.f.y - y) < Math.max(18, g.f.size * 0.6));
+      return false;
     },
     true
   );
