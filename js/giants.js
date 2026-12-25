@@ -1366,38 +1366,67 @@
     const s = cut(TE.variants.of(q), at.size, 'skin', z),
       a = c.globalAlpha,
       p = soft(ramp(t, PALE, OFF)),
-      w = at.size;
+      w = at.size,
+      thin = Math.max(0.8, w * 0.013),
+      INKY = 'rgba(70,84,62,.7)';
+    c.lineCap = c.lineJoin = 'round';
     if (t < OFF) {
-      // what is left of it: everything above this line
-      const y = at.y - w * 1.04 * p;
+      // it is rolled up from below, like a jersey: everything above the roll is still in it
+      const y = at.y + w * 0.02 - w * 1.02 * p,
+        r = w * (0.5 * Math.sqrt(1 - (p * 0.92) ** 2) + 0.1),
+        dip = r * 0.24;
       c.save();
       c.globalAlpha = a * 0.86 * ramp(t, 0, PALE);
       c.beginPath();
-      c.rect(at.x - w * 1.3, at.y - w * 1.5, w * 2.6, y - at.y + w * 1.5 + (p ? 0 : w * 0.3));
+      c.moveTo(at.x - w * 1.3, at.y - w * 1.5);
+      c.lineTo(at.x + w * 1.3, at.y - w * 1.5);
+      c.lineTo(at.x + w * 1.3, p ? y : at.y + w * 0.3);
+      if (p) c.ellipse(at.x, y, r, dip, 0, 0, Math.PI);
+      c.lineTo(at.x - w * 1.3, p ? y : at.y + w * 0.3);
       c.clip();
       dab(c, s, at.x, at.y - w * 0.03 * p, w, 1.02 + 0.05 * p, 1.02 + 0.04 * p);
       c.restore();
       if (!p) return;
-      // and where it has been rolled up
-      const r = w * (0.5 * Math.sqrt(1 - (p * 0.92) ** 2) + 0.08);
-      for (let i = 0; i < 3; i++) {
-        oval(c, at.x + Math.sin(t * 21 + i) * w * 0.012, y - i * w * 0.028, r * (1 - i * 0.07), w * 0.042);
-        c.fillStyle = i ? '#dfe6cb' : '#c6cfae';
-        c.fill();
-        c.lineWidth = Math.max(0.8, w * 0.014);
-        c.strokeStyle = 'rgba(70,84,62,.55)';
+      const x = at.x + Math.sin(t * 21) * w * 0.012,
+        fat = w * (0.062 + 0.055 * p); // there is more and more of it
+      for (const [lw, col, up] of [
+        [fat + thin * 2, INKY, 0],
+        [fat, '#d3dcb9', 0],
+        [fat * 0.36, '#eef3dc', fat * 0.18]
+      ]) {
+        c.beginPath();
+        c.ellipse(x, y - up, r, dip, 0, 0.06, Math.PI - 0.06);
+        c.lineWidth = lw;
+        c.strokeStyle = col;
+        c.stroke();
+      }
+      c.lineWidth = thin;
+      c.strokeStyle = INKY;
+      for (const [u, d] of [[0.1, 1], [0.24, -1], [0.31, 1], [0.52, -1], [0.66, 1], [0.74, 1], [0.9, -1]]) {
+        const X = x + Math.cos(u * Math.PI) * r,
+          Y = y + Math.sin(u * Math.PI) * dip;
+        c.beginPath();
+        c.moveTo(X - fat * 0.5, Y - fat * 0.12 * d);
+        c.quadraticCurveTo(X, Y + fat * 0.3 * d, X + fat * 0.42, Y - fat * 0.02 * d);
         c.stroke();
       }
       return;
     }
+    // and then it is eaten
     const k = ramp(t, OFF, EATEN),
       m = V.mouthOf(q),
-      r = w * 0.11 * (1 - k * 0.7);
-    oval(c, m.x, lerp(at.y - w * 1.02, m.y, k * k), r * 1.25, r);
-    c.fillStyle = '#dfe6cb';
+      r = w * 0.115 * (1 - k * 0.7),
+      y = lerp(at.y - w * 1.0, m.y, k * k);
+    oval(c, m.x, y, r * 1.3, r);
+    c.fillStyle = '#d3dcb9';
     c.fill();
-    c.lineWidth = Math.max(0.8, w * 0.016);
-    c.strokeStyle = 'rgba(70,84,62,.7)';
+    c.lineWidth = thin;
+    c.strokeStyle = INKY;
+    c.stroke();
+    c.beginPath();
+    c.arc(m.x - r * 0.3, y + r * 0.1, r * 0.55, -2.4, 0.4);
+    c.moveTo(m.x + r * 0.9, y - r * 0.2);
+    c.quadraticCurveTo(m.x + r * 0.3, y + r * 0.1, m.x + r * 0.5, y + r * 0.6);
     c.stroke();
   });
 
