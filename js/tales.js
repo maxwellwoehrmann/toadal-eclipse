@@ -65,7 +65,7 @@
   ];
   // You have let somebody go.
   const GONE = [
-    m => `${m} did not look back. It can see behind itself anyway.`,
+    m => `${m} did not look back. Frogs can see behind themselves anyway.`,
     m => `${m} has gone to see the world. It is mostly reeds.`,
     m => `${m} has left a note. It says ribbit.`,
     m => `${m} took the good lily pad.`
@@ -117,7 +117,8 @@
   const list = []; // what he means to say, the most important first
   let rest = 0, // he has only just said something
     beat = 0;
-  // o.p: how important, as for the narrator. o.wait: how long after everything has gone quiet. o.long: how long it is still worth saying.
+  // o.p: how important, as for the narrator. o.wait: how long after everything has gone quiet. o.long: how long it is still worth saying, not
+  // counting the time in which nobody could have heard it.
   // o.off: nobody needs to hear it any more, if this is true. id: '' if it may be said more than once.
   function soon(id, text, o = {}) {
     if (id && (said(id) || list.some(q => q.id === id))) return;
@@ -126,22 +127,20 @@
     if (list.length > 7) list.pop();
   }
   // While one of these is on nobody is listening. Whatever else is on, he can be heard over it, but not for the first few seconds.
-  const LOUD = ['pond', 'box', 'nest', 'giants', 'acts', 'glass'];
+  const LOUD = ['pond', 'box', 'nest', 'giants', 'acts', 'glass'],
+    busy = () => LOUD.some(k => V.stage[k] && V.stage[k]());
   let patience = 0;
-  function quiet(dt) {
-    if (LOUD.some(k => V.stage[k] && V.stage[k]())) patience = 0;
-    else patience = V.taken() ? patience + dt : 9;
-    return patience > 5;
-  }
   function step(dt) {
     if (rest > 0) rest -= dt;
     if (!list.length || (beat += dt) < 0.2) return;
     const by = beat,
-      ok = quiet(beat);
+      deaf = busy();
     beat = 0;
+    patience = deaf ? 0 : V.taken() ? patience + by : 9;
+    const ok = patience > 5;
     for (let i = list.length - 1; i >= 0; i--) {
       const q = list[i];
-      if ((q.long -= by) < 0 || (q.off && q.off())) list.splice(i, 1);
+      if ((q.long -= deaf ? 0 : by) < 0 || (q.off && q.off())) list.splice(i, 1);
       else if (ok && q.wait > 0) q.wait -= by;
     }
     if (!ok || rest > 0) return;
@@ -204,7 +203,7 @@
 
     // An egg. nest.js says when it can be seen (nested); without it there is only the moment when it was laid.
     const egg = () => {
-      soon('egg', SAY.egg, { p: 4 });
+      soon('egg', SAY.egg, { p: 4, off: () => !S.eggs.length });
       soon('sit', SAY.sit, { p: 3, wait: 12, long: 200, off: () => !S.eggs.some(e => e.left > 0 && !e.warm) });
     };
     g.on('laid', () => V.after(9, egg))
@@ -255,7 +254,7 @@
       if (!ready.length) V.after(1.4, talk);
       ready.push(p.kind);
     }).on('giga', p => {
-      if (p.first && GIGA[p.kind]) soon('', GIGA[p.kind](TE.fmt(p.n)), { p: 5, long: 60 });
+      if (p.lv === 1 && GIGA[p.kind]) soon('1.' + p.kind, GIGA[p.kind](TE.fmt(p.n)), { p: 5, long: 60, off: () => !S.giga[p.kind] });
       soon('twice', SAY.twice, { p: 4, wait: 5 });
       if (p.lv > 1) soon('climb', SAY.climb, { p: 3 });
     });

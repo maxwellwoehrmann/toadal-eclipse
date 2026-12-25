@@ -69,8 +69,13 @@
   V.join('step', () => {
     for (let i = 0; i < 5 && todo.length; i++) {
       const [cv, fn] = todo.shift();
-      if (cv.isConnected) fn(cv);
-      else i--;
+      if (!cv.isConnected) i--;
+      else
+        try {
+          fn(cv);
+        } catch (e) {
+          V.oops(e); // one picture less, and the pond goes on
+        }
     }
   });
   const W = 66,
@@ -230,6 +235,7 @@
         n = el('button', on ? '' : 'no', '<canvas></canvas>');
       n.dataset.b = o.id + o.key(q); // so that whoever uses the keyboard is still there after the page has been turned
       n.setAttribute('aria-label', on ? o.name(q) : 'Not yet');
+      if (on) n.title = o.name(q);
       n.setAttribute('aria-pressed', false);
       o.draw(n.firstChild, q, on);
       n.onclick = () => {
