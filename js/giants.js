@@ -1733,8 +1733,10 @@
       if (!S().marks[m.id] || m.id === 'moon' || V.aloft(i)) return;
       const p = V.play[m.id];
       if (p && !p.thud) return;
-      if (over) delete V.play[m.id];
-      else V.play[m.id] = { thud: true, hop: jump(V.spot(i)[0]) * 0.7, turn: Math.sin(V.t * 19 + i) * 0.1 * jump(V.spot(i)[0]) };
+      if (over) return void delete V.play[m.id];
+      const [x, , z] = V.spot(i),
+        k = Math.min(1, (V.U * 0.05) / z); // a tree does not jump as high as a gnome
+      V.play[m.id] = { thud: true, hop: jump(x) * 0.7 * k, turn: Math.sin(V.t * 19 + i) * 0.1 * k * jump(x) };
     });
     if (over) bounce = null;
   }
