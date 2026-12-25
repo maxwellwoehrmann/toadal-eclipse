@@ -815,7 +815,8 @@
     // Spawn is paid on every fly you have ever eaten, less what has been paid already, so only going further than before is worth anything.
     const worth = made => (made < X.META_AT ? 0 : X.SPAWN.k * Math.pow(made / X.META_AT, X.SPAWN.pow));
     const spawnFor = made => Math.max(0, Math.floor((worth(made) - S.based) * x('spawn')));
-    const madeFor = spawn => X.META_AT * Math.pow((spawn / x('spawn') + S.based) / X.SPAWN.k, 1 / X.SPAWN.pow); // flies ever eaten to get that much
+    // Flies ever eaten to get that much. Below META_AT there is none at all, however little is asked for.
+    const madeFor = spawn => X.META_AT * Math.max(1, Math.pow((spawn / x('spawn') + S.based) / X.SPAWN.k, 1 / X.SPAWN.pow));
     function metamorphose() {
       recalc();
       if (!D.canMeta) return false;

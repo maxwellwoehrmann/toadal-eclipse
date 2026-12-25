@@ -1169,5 +1169,18 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   for (let i = 0; i < 4; i++) again.tick(1);
   ok(again.state.worn.join() === 'propeller', 'and after a reload');
 }
+// 15. The first hour. How far it is to the first egg is counted down to nothing, never past it.
+{
+  const g = TE.createGame(null, 0),
+    S = g.state;
+  for (const f of [0.05, 0.3, 0.9, 0.96, 0.999]) {
+    S.life.made = S.run.made = X.META_AT * f;
+    const need = g.madeFor(g.recalc().spawnNow + 1) - S.life.made;
+    ok(!g.derived.canMeta && Math.abs(need - X.META_AT * (1 - f)) < 1, `at ${f} of the way there are ${Math.round(X.META_AT * (1 - f))} flies to go, not ${Math.round(need)}`);
+  }
+  S.life.made = S.run.made = X.META_AT;
+  g.recalc();
+  ok(g.derived.canMeta && g.derived.spawnNow > 0 && g.madeFor(g.derived.spawnNow + 1) > S.life.made, 'and then it can be laid, and the next one is still to come');
+}
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);
