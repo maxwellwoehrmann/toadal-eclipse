@@ -13,6 +13,7 @@
        clear  0 to 1: the colour going out of the jelly, just before it hatches
        z, side, dpr   as for drawToad(). calm: nothing flashes
      plan(e)   its colours, and everything else about it. Worked out once
+     bed(c, e, x, y, size, front, o)   only what it was lying on. room(name)   how much room somebody takes up, by the name they are drawn by
    What does not move is painted once for each size and stamped: one picture for what is behind whoever is inside, one for what is in front. */
 (function (root) {
   'use strict';
@@ -49,6 +50,7 @@
   function plan(e) {
     const id = e.u + '.' + e.s,
       had = plans.get(id);
+    // (two rares who have only been tried together have an egg as well, on the page, and there is nobody in that one: c is empty)
     if (had) return had;
     if (plans.size > 90) plans.clear();
     const r = seeded(e.s * 7919 + 131),
@@ -107,12 +109,12 @@
     P.split = r() * 2 - 1; // where one lot of small ones stops and the other begins
     // and about whoever is inside. As many bubbles as it is rare; what is in its blood, the stronger one first; how large it is going to be;
     // and at the very end the shape of it, and its own two eyes
-    const c = e.c,
+    const c = e.c && e.c.k ? e.c : { k: e.a.k, l: e.a.l, e: [e.a.e[0], e.b.e[0]], t: 1 },
       name = TE.variants.look({ u: 'egg' + e.u, k: c.k, l: c.l }),
       L = LOOKS[name];
     P.child = name;
     P.L = L;
-    P.air = 1 + c.t;
+    P.air = 1 + (c.t || 0);
     P.blood = [c.e[0], c.e[1] || ''];
     P.strong = c.e[0] === c.e[1] ? 1.5 : 1;
     P.big = clamp(0.86 + 0.16 * Math.sqrt(L.scale || 1), 0.9, 1.12);
@@ -958,6 +960,45 @@
     return s;
   }
 
+  // The same ball with all the colour gone out of it.
+  function clearBall(c, P) {
+    shape(c, P, 1);
+    c.fillStyle = 'rgba(236,250,244,.34)';
+    c.fill();
+    crescent(c, P, 0.98, 0.9, 5, -6, 'rgba(255,255,252,.5)');
+    shape(c, P, 1);
+    c.lineWidth = 2.6;
+    c.strokeStyle = alpha(P.ink, 0.62);
+    c.stroke();
+    c.lineCap = 'round';
+    c.beginPath();
+    c.ellipse(0, P.cy, P.rx * 0.9, P.ry * 0.9, 0, -1.08, -0.24);
+    c.lineWidth = 6;
+    c.strokeStyle = 'rgba(255,255,255,.92)';
+    c.stroke();
+  }
+  // What it was lying on, once there is nothing lying on it: the back of it, and then the front.
+  function bed(c, e, x, y, size, front, o = {}) {
+    const P = plan(e),
+      s = size / 100;
+    c.drawImage(other(P, pictures(P, size * (o.dpr || 2)), front ? 'under' : 'over', o), x + BOX.x * s, y + BOX.y * s, BOX.w * s, BOX.h * s);
+  }
+  // The pictures that are only wanted while it hatches.
+  const OTHER = { over: (c, P) => BEDS[P.bed](c, P, false), under: (c, P) => BEDS[P.bed](c, P, true), glass: clearBall };
+  function other(P, art, part, o) {
+    if (!art[part]) {
+      const cv = (art[part] = document.createElement('canvas')),
+        k = art.back.width / BOX.w,
+        q = cv.getContext('2d');
+      cv.width = art.back.width;
+      cv.height = art.back.height;
+      q.scale(k, k);
+      q.translate(-BOX.x, -BOX.y);
+      OTHER[part](q, P);
+    }
+    return o.z ? TE.light.lit('egg' + part + art.key, art[part], o.z, o.side || 1, 0, { own: 0.45, plain: 0.5 }) : art[part];
+  }
+
   /* ---------- whoever is inside ---------- */
   // When it stops being a dot, when it can swim, when it has the back legs, when it has the front ones, and when it sits up.
   const STAGE = { split: 0.1, comma: 0.24, hind: 0.58, fore: 0.73, sit: 0.88 };
@@ -971,13 +1012,13 @@
       go = clamp(f / 0.16, 0, 1);
     return { a: way * 1.15 * (n + eOut(go)) + P.seed, wag: Math.sin(go * Math.PI) + stir, way };
   }
-  function inside(c, P, t, k, o) {
+  function inside(c, P, t, k, o, px) {
     const x = 0,
       y = P.wy,
       w = P.w * P.big;
     if (k < STAGE.split) return divide(c, P, x, y + Math.sin(t * 1.1 + P.seed) * 0.8, k / STAGE.split, w);
     if (k < STAGE.sit) return tadpole(c, P, x, y, w, t, k, o);
-    froglet(c, P, x, y, w, t, k, o);
+    froglet(c, P, x, y, w, t, k, o, px);
   }
   // One, two, four, eight, and then nobody can count them. Dark on top, pale underneath.
   function divide(c, P, x, y, k, w) {
@@ -1116,8 +1157,8 @@
   }
   // How much room somebody takes up, whoever draws them: measured once, from the picture.
   const rooms = new Map();
-  function room(P) {
-    const id = LOOKS[P.child].base || P.child;
+  function room(name) {
+    const id = LOOKS[name].base || name;
     let m = rooms.get(id);
     if (m) return m;
     const n = 88,
@@ -1165,8 +1206,8 @@
     shades.set(key, s);
     return s;
   }
-  function froglet(c, P, x, y, w, t, k, o) {
-    const m = room(P),
+  function froglet(c, P, x, y, w, t, k, o, px) {
+    const m = room(P.child),
       z = Math.min((w * 1.72) / m.w, (w * 1.42) / m.h), // it fills its room by now
       up = soft(ramp(k, STAGE.sit, STAGE.sit + 0.04)),
       { wag } = swims(P, t, o.stir || 0),
@@ -1184,14 +1225,22 @@
       line(c, [[d * 14, v - 14], [d * (30 + 20 * tail), v - 9], [d * (40 + 26 * tail), v - 24]], 13 * tail + 3, P.body);
     }
     c.translate(-m.x, -m.y);
-    const s = shadeOf(P, z * 100 * o.px);
+    const s = shadeOf(P, z * 100 * px),
+      see = o.clear || 0,
+      a = c.globalAlpha;
     c.drawImage(s, -110, -125, 220, 170);
+    if (see > 0) {
+      c.globalAlpha = a * see;
+      TE.toads.drawToad(c, P.child, 0, 0, 100, { blink: o.lid === undefined ? 1 : o.lid, look: o.look }, z * px, o.z || '', o.side || 1);
+      c.globalAlpha = a;
+      if (see > 0.6) return c.restore();
+    }
     // Awake: it has been looking at you for some time.
     const awake = o.ripe || k >= 0.999,
       e = P.L.eye,
       shut = o.lid !== undefined ? o.lid : !awake ? 1 : Math.sin(t * 1.3 + P.seed) > 0.982 || Math.sin(t * 0.83 + P.seed) > 0.992 ? 1 : 0;
     if (!P.glazed) P.glazed = { ...P.L, eyeKey: '', skin: mix(P.L.skin, P.body, 0.66), light: mix(P.L.light, P.body, 0.66), ink: mix(P.L.ink, P.body, 0.5), eye: { ...e, r: Math.max(e.r, 6) } };
-    for (const d of [-1, 1]) TE.toads.eye(c, P.glazed, d, o.look || { x: 0, y: -0.1 }, Math.max(shut, e.lid * 0.3), z * o.px);
+    for (const d of [-1, 1]) TE.toads.eye(c, P.glazed, d, o.look || { x: 0, y: -0.1 }, Math.max(shut, e.lid * 0.3), z * px);
     c.restore();
   }
 
@@ -1247,7 +1296,7 @@
       c.beginPath();
       c.arc(0, 0, P.w * 1.36, -1.05, 1.05);
       c.bezierCurveTo(P.w * 0.98, P.w * 0.72, P.w * 0.98, -P.w * 0.72, Math.cos(-1.05) * P.w * 1.36, Math.sin(-1.05) * P.w * 1.36);
-      c.fillStyle = `rgba(252,249,226,${Math.min(0.95, 0.66 * m + 0.08 * Math.sin(t * 0.8))})`;
+      c.fillStyle = `rgba(252,249,226,${Math.min(0.9, 0.56 * m + 0.08 * Math.sin(t * 0.8))})`;
       c.fill();
       c.restore();
     },
@@ -1341,17 +1390,24 @@
     c.scale(s, s);
     if (o.lean) c.rotate(o.lean);
     if (q) c.scale(1 + q * 0.2, 1 - q * 0.22);
-    const a0 = c.globalAlpha;
-    c.drawImage(back, BOX.x, BOX.y, BOX.w, BOX.h);
-    P.blood.forEach((b, i) => b && BLOOD[b](c, P, t, i ? 0.62 * P.strong : P.strong, true));
+    const a0 = c.globalAlpha,
+      stamp = (cv, a) => {
+        c.globalAlpha = a0 * a;
+        c.drawImage(cv, BOX.x, BOX.y, BOX.w, BOX.h);
+        c.globalAlpha = a0;
+      };
+    if (see) stamp(other(P, art, 'over', o), 1);
+    stamp(back, 1 - see);
+    if (see) stamp(other(P, art, 'glass', o), see);
+    if (see < 0.8) P.blood.forEach((b, i) => b && BLOOD[b](c, P, t, i ? 0.62 * P.strong : P.strong, true));
     c.globalAlpha = a0;
-    inside(c, P, t, k, { ...o, px });
-    P.blood.forEach((b, i) => b && BLOOD[b](c, P, t, i ? 0.62 * P.strong : P.strong, false));
-    c.globalAlpha = a0 * (1 - see);
-    c.drawImage(front, BOX.x, BOX.y, BOX.w, BOX.h);
+    inside(c, P, t, k, o, px);
+    if (see < 0.8) P.blood.forEach((b, i) => b && BLOOD[b](c, P, t, i ? 0.62 * P.strong : P.strong, false));
     c.globalAlpha = a0;
+    stamp(front, 1 - see);
+    if (see) stamp(other(P, art, 'under', o), 1);
     c.restore();
   }
 
-  TE.eggs = { draw, plan, BEDS, MARKS };
+  TE.eggs = { draw, plan, bed, room, STAGE, BEDS, MARKS };
 })(typeof window !== 'undefined' ? window : globalThis);
