@@ -59,7 +59,7 @@
       say: !own
         ? `${better(id, m)}, once there are any.`
         : n >= to
-          ? `${better(id, m)}. There are ${fmt(n)}, and that is enough for one giga frog.`
+          ? `${better(id, m)}. There are ${fmt(n)}, enough for one giga frog.`
           : c
             ? `${better(id, m)}, and ${Math.max(1, Math.round(c))} recruits turn up a minute: ${so}`
             : `${better(id, m)}. No others will come until you buy one: ${so}`
@@ -308,9 +308,13 @@
   }
   // The box is drawn where it floats (box.js). This is what one looks like if nobody there can be asked.
   function crate(c, x, y, z) {
-    if (TE.box && TE.box.draw) return void TE.box.draw(c, x, y, z);
     c.save();
     c.translate(x, y);
+    if (TE.box && TE.box.crate) {
+      c.scale(z / 118, z / 118); // it is 100 wide, and a little more because we see a side of it
+      TE.box.crate(c);
+      return c.restore();
+    }
     c.lineJoin = 'round';
     c.lineWidth = z * 0.05;
     c.strokeStyle = '#3a2a1b';
@@ -551,62 +555,74 @@
     });
     if (r === null) shape(cv);
   }
+  // Whoever could be in charge of something as well: not you, and nobody whose kind has somebody in charge already.
+  const able = () => {
+    const taken = R.led().map(r => r.k);
+    return S.rares.filter(r => !S.lead.includes(r.u) && S.me !== r.u && !taken.includes(r.k));
+  };
+  const WHERE = '<span class="pic"><canvas class="wood"></canvas><canvas class="on"></canvas>';
   function drawLead() {
     const n = Math.max(3, D.leadSlots, S.lead.length),
       locks = [!S.life.hatched && 'your first hatched egg', !S.life.gigas && 'your first giga frog'].filter(Boolean),
-      free = S.rares.some(r => !S.lead.includes(r.u) && S.me !== r.u);
-    part('#rLead', [S.lead, S.lead.map(u => [(R.of(u) || {}).m, (R.of(u) || {}).z > 0]), D.leadSlots, locks.length, free, up], () => {
+      free = able().length;
+    part('#rLead', [S.lead.map(u => R.of(u)).map(r => r && [r.u, r.m, r.z > 0]), D.leadSlots, locks.length, free > 0, S.rares.length > 0], () => {
+      const list = [];
       stage = [];
-      const box = P.querySelector('.places'),
-        list = [];
       for (let i = 0; i < n; i++) {
-        const r = i < S.lead.length ? R.of(S.lead[i]) : null;
-        let q;
+        const r = i < S.lead.length ? R.of(S.lead[i]) : null,
+          q = el('div', 'place'),
+          on = (inner, fn) => {
+            const b = el('button', '', inner);
+            b.dataset.k = 'place' + i;
+            b.onclick = fn;
+            q.append(b);
+            return b;
+          };
         if (r) {
-          q = el(
-            'button',
-            'place' + (up === r.u ? ' up' : ''),
-            `<span class="pic"><canvas class="wood"></canvas><canvas class="on"></canvas><i class="plate">${esc(tier(r).name)}</i></span><b>${esc(r.m)}</b>${helps(r)
-              .map(() => '<span class="does"></span><span class="pips"><i></i></span>')
-              .join('')}`
-          );
+          on(`${WHERE}<i class="plate">${esc(tier(r).name)}</i></span><b>${esc(r.m)}</b>`, () => card(r.u)).setAttribute('aria-label', `${r.m}, ${low(tier(r).name)} ${kind(r)}, in charge`);
+          for (const [id] of helps(r)) {
+            q.append(el('span', 'does'), el('span', 'pips', '<i></i>'));
+            const b = el('button', 'golden', 'Become one');
+            b.dataset.k = 'one' + id;
+            b.setAttribute('aria-label', `${X.TOAD[id].many}: become one giga frog`);
+            b.onclick = () => R.merge(id) && U.refresh();
+            q.append(b);
+          }
           q.style.setProperty('--tier', tier(r).col);
-          q.onclick = () => card(r.u);
+          q.classList.toggle('up', up === r.u);
           q._r = r;
           stand(q, r);
           stage.push({ r, cv: q.querySelector('.on'), q: sitter({ asleep: r.z > 0 }) });
         } else if (i < D.leadSlots) {
-          q = el('button', 'place free', `<span class="pic"><canvas class="wood"></canvas><canvas class="on"></canvas><i class="plate">Vacant</i></span><b>${free ? 'Choose somebody' : 'Nobody yet'}</b><span class="does">${free ? 'Its kind will catch more, and others will come to join it.' : 'There is somebody in every box.'}</span>`);
-          q.onclick = () => place(i);
-          if (!free) q.disabled = true;
+          const b = on(`${WHERE}<i class="plate">Vacant</i></span><b>${free ? 'Choose somebody' : 'Nobody yet'}</b>`, () => place(i));
+          b.disabled = !free;
+          q.append(el('span', 'does', free ? 'Its kind will catch more, and others will come to join it.' : S.rares.length ? 'It takes somebody of another kind.' : 'There is somebody in every box.'));
           stand(q, null);
         } else {
           const why = locks[i - D.leadSlots];
           if (!why) continue;
-          q = el('div', 'place locked', `<span class="pic"><canvas class="wood"></canvas><canvas class="on"></canvas></span><span class="does">Opens with ${why}.</span>`);
+          q.innerHTML = `${WHERE}</span><span class="does">Opens with ${why}.</span>`;
           stand(q);
         }
-        q.dataset.k = 'place' + i;
         list.push(q);
       }
-      box.style.setProperty('--on', Math.min(3, D.leadSlots));
-      box.replaceChildren(...list);
+      P.querySelector('.places').replaceChildren(...list);
       up = 0;
     });
     for (const q of P.querySelectorAll('.places .place')) {
       if (!q._r) continue;
-      const words = q.querySelectorAll('.does'),
-        bars = q.querySelectorAll('.pips');
-      let all = `${q._r.m}, ${low(tier(q._r).name)} ${kind(q._r)}, in charge. `;
+      const [words, bars, ones] = ['.does', '.pips', '.golden'].map(c => q.querySelectorAll(c));
       helps(q._r).forEach(([id, m], i) => {
-        const a = army(id, m);
+        const a = army(id, m),
+          full = a.n >= a.to;
         set(words[i], a.say);
-        bars[i].classList.toggle('full', a.n >= a.to);
+        if (bars[i]._n === a.n + '/' + a.to) return;
+        bars[i]._n = a.n + '/' + a.to;
+        bars[i].classList.toggle('full', full);
         bars[i].hidden = !a.n;
         bars[i].firstChild.style.setProperty('--w', Math.min(100, (a.n / a.to) * 100).toFixed(1) + '%');
-        all += a.say + ' ';
+        ones[i].hidden = !full;
       });
-      if (q._say !== all) q.setAttribute('aria-label', (q._say = all));
     }
   }
 
@@ -669,9 +685,10 @@
         b.onclick = () => {
           if (!e.left) return hatch(e);
           q.v = calm() ? 0 : 9;
-          const ok = R.warm(e.u);
-          A.sfx(ok ? 'plop' : 'tick', { size: 0.6 });
-          if (ok && !calm()) warmer(b);
+          const was = e.left;
+          if (TE.nest && TE.nest.warm) TE.nest.warm(e);
+          else A.sfx(R.warm(e.u) ? 'plop' : 'tick', { size: 0.6 });
+          if (e.left < was && !calm()) warmer(b, was - e.left);
           drawNest();
         };
         if (ripe && !R.full()) n.querySelector('.leafy').onclick = () => hatch(e);
@@ -703,13 +720,13 @@
     const p = P.querySelector('.lie .empty p');
     if (p) set(p, S.eggs.length ? (why ? why : 'There is room for another.') : why || 'It is empty.');
   }
-  // Three seconds less.
-  function warmer(b) {
-    const n = el('i', 'less', '−3 s');
+  // So many seconds less.
+  function warmer(b, v) {
+    const n = el('i', 'less', `−${+(v / D.x('egg.speed')).toFixed(1)} s`);
     b.append(n);
     n.animate([{ opacity: 0, transform: 'translate(-50%,4px)' }, { opacity: 1, offset: 0.25 }, { opacity: 0, transform: 'translate(-50%,-26px)' }], { duration: 700, easing: 'ease-out' }).onfinish = () => n.remove();
   }
-  // nest.js knows how this is done properly. Whoever comes out is somebody you will want to have a look at.
+  // nest.js knows how this is done properly, in the pond. Without it, whoever comes out is somebody you will want to have a look at.
   function hatch(e) {
     if (TE.nest && TE.nest.hatch) return TE.nest.hatch(e);
     const r = R.hatchEgg(e.u);
@@ -858,17 +875,22 @@
     // what it is doing just now, and what you can do about it
     let mode = '',
       key = '';
+    const foe = () => R.led().find(q => q.k === r.k && q !== r); // there is only ever one in charge of a kind
     function news() {
       if (!R.of(u)) return;
       const on = S.lead.includes(u),
         me = S.me === u,
-        does = helps(r).map(([id, m], i) => (i ? low : cap)(better(id, m))),
-        v = pond(R.would(u, 0));
+        does = and(helps(r).map(([id, m], i) => (i ? low : cap)(better(id, m)))),
+        rival = foe(),
+        // if there is no room, then as good as it can get, depending on who makes way
+        v = !on && !rival && S.lead.length >= D.leadSlots ? Math.max(...S.lead.map((_, i) => R.would(u, i))) : R.would(u),
+        much = pond(v).slice(1),
+        than = `for the whole pond${rival && !on ? ' than with ' + rival.m : ''}`;
       set(
         $('.now'),
         me
           ? 'This one is you. It is in charge of nobody.'
-          : `${on ? 'It is in charge.' : 'In charge:'} ${on ? and(does) : low(and(does))}${v && v[0] === '+' ? `, and that is ${v.slice(1)} more for the whole pond` : ''}.`
+          : `${on ? 'It is in charge. ' + does : 'In charge: ' + low(does)}${!much || (v < 0 && !rival) ? '' : `, and that is ${much} ${v < 0 ? 'less' : 'more'} ${than}`}.`
       );
       set($('.only'), r.z > 0 ? `It is lying down for another ${span(Math.max(1, r.z))}. It has laid an egg.` : on || me ? '' : 'Everything above only counts while it is in charge, or while you are it.');
       const k = [on, me, mode, S.lead, D.leadSlots, r.z > 0].join();
@@ -880,7 +902,7 @@
       const box = $('.acts'),
         on = S.lead.includes(u),
         me = S.me === u,
-        rival = S.lead.map(R.of).find(q => q && q.k === r.k && q !== r),
+        rival = foe(),
         add = (cls, k, text, fn) => {
           const b = el('button', cls, text);
           b.dataset.k = k;
@@ -1024,7 +1046,7 @@
 
   /* ---------- who is to have this place? ---------- */
   function place(slot) {
-    const l = sorted(S.rares.filter(r => !S.lead.includes(r.u) && S.me !== r.u))
+    const l = sorted(able())
         .map(r => ({ r, v: R.would(r.u, slot) }))
         .sort((a, b) => b.v - a.v),
       d = U.dialog('<h2>Who is in charge?</h2><p class="soft">Its whole kind catches more, wears its colours, and others come from far away to join.</p><div class="folk"></div>', 'vacancy');
@@ -1045,10 +1067,20 @@
   }
 
   /* ---------- two of them ---------- */
+  // What is bought by itself eats what you are saving up for. The switch for it is in the shop, and whoever is short of flies here finds it
+  // here as well.
+  const buyers = () => ['toads', 'stretch', 'up'].filter(k => D.add('auto.' + k) > 0),
+    buying = () => (g.buying ? g.buying('') : buyers().some(k => S.auto[k] !== 0)),
+    buy = on => {
+      stopped = false;
+      if (g.setBuying) g.setBuying('', on);
+      else for (const k of buyers()) S.auto[k] = on ? 1 : 0;
+    };
+  let stopped = false;
   function breed(ua = 0, ub = 0) {
     const two = [ua, ub],
       d = U.dialog(
-        '<h2>Breed two of them</h2><div class="tub"><canvas></canvas><button data-i="0"></button><button data-i="1"></button></div><div class="both"><div></div><div class="egg0"></div><div></div></div><div class="folk line"></div><div class="out"></div><button class="lay" data-k="lay"><span><b>Lay an egg</b><small class="when"></small></span><span class="pay"><span class="price"><i></i><b></b></span><small></small></span></button>',
+        '<h2>Breed two of them</h2><div class="tub"><canvas></canvas><button data-i="0"></button><button data-i="1"></button></div><div class="both"><div></div><div class="egg0"></div><div></div></div><div class="folk line"></div><div class="out"></div><div class="till"><p class="thrift" hidden><span></span><button class="quiet" role="switch" data-k="thrift"></button></p><button class="lay" data-k="lay"><span><b>Lay an egg</b><small class="when"></small></span><span class="pay"><span class="price"><i></i><b></b></span><small></small></span></button></div>',
         'couple'
       ),
       $ = q => d.querySelector(q),
@@ -1056,6 +1088,7 @@
       line = $('.folk'),
       out = $('.out'),
       lay = $('.lay'),
+      thrift = $('.thrift'),
       sit = [sitter({ watch: true, to: { x: 0.9, y: 0 } }), sitter({ watch: true, to: { x: -0.9, y: 0 } })];
     let W = 0,
       slow = 0,
@@ -1202,19 +1235,36 @@
               ? `${(p.z > q.z ? p : q).m.split(' ')[0]} is lying down for another ${span(Math.max(1, nap))}.`
               : why === 'room'
                 ? 'There is no room for anybody else.'
-                : `It hatches in ${span(m.secs)}. Both lie down for 4 min.`
+                : `Hatches in ${span(m.secs)}. Both lie down for 4 min.`
       );
       lay.querySelector('.pay').hidden = !m;
       if (m) U.payment(lay, m.cost, !why && S.flies >= m.cost);
       if (m && why) set(lay.querySelector('.pay small'), '');
+      const short = !!m && !why && S.flies < m.cost && buyers().length > 0;
+      if (thrift.hidden === short) thrift.hidden = !short;
+      if (short) {
+        const on = buying();
+        set(thrift.firstChild, on ? 'Auto-buy is spending your flies.' : 'Nothing is bought by itself just now.');
+        set(thrift.lastChild, on ? 'Stop it' : 'Start it');
+        thrift.lastChild.setAttribute('aria-checked', on);
+        thrift.lastChild.setAttribute('aria-label', 'Auto-buy');
+      }
       for (const n of line.children) {
         const z = n._r.z > 0;
         if (z || n._shut) label(n, { under: under(n._r), tag: z ? span(n._r.z) : '' });
       }
     }
+    thrift.lastChild.onclick = () => {
+      const on = buying();
+      buy(!on);
+      stopped = on; // and once it has been paid for they may go on
+      A.sfx('tick');
+      now();
+    };
     lay.onclick = () => {
       const [p, q] = both();
       if (!m || !R.lay(p.u, q.u)) return U.refuse(lay);
+      if (stopped) buy(true);
       A.sfx('plop', { size: 1 });
       d.close();
       U.refresh();
