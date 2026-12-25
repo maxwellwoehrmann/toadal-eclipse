@@ -1,0 +1,106 @@
+/* Toadal Eclipse: the pages of the Guide with everything there has been so far. See js/album.js */
+.sofar p {
+  margin-bottom: 7px;
+}
+.sofar > span {
+  display: block;
+  height: 10px;
+  border-radius: 99px;
+  background: var(--bank);
+  overflow: hidden;
+}
+.sofar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--leaf);
+}
+.set {
+  margin-top: 20px;
+}
+.set:first-child {
+  margin-top: 0;
+}
+.set h3 {
+  font: 400 20px/1.1 var(--fat);
+}
+.set h3 small {
+  font: 600 14px/1 var(--text);
+  color: var(--soft);
+}
+.set > .soft {
+  margin-top: 5px;
+}
+.stickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 6px;
+  margin: 9px 0 8px;
+}
+.stickers button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 60px;
+  border-radius: 14px;
+  background: var(--bank);
+  overflow: hidden;
+}
+.stickers .no {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--bank);
+}
+.stickers .bit {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--bank);
+}
+.stickers .bit canvas {
+  opacity: 0.6;
+}
+.stickers [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+.stickers button:focus-visible {
+  outline-offset: 0;
+  border-radius: 14px;
+}
+.six .stickers {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.set .plaque {
+  min-height: 62px;
+  max-width: none;
+  font-weight: 500;
+}
+.set .plaque.not {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--bank);
+}
+.set .real {
+  color: var(--soft);
+}
+/* six by six, and what is in the blood along the edges */
+.thirtysix .stickers {
+  grid-template-columns: 30px repeat(6, minmax(0, 48px));
+  gap: 4px;
+  align-items: center;
+}
+.thirtysix .stickers span {
+  display: grid;
+  place-items: center;
+}
+.thirtysix .stickers button {
+  min-height: 46px;
+  border-radius: 12px;
+}
+.thirtysix .plaque {
+  min-height: 84px;
+}
+@media (hover: hover) {
+  .stickers button:hover {
+    box-shadow: inset 0 0 0 2px var(--line);
+  }
+  .stickers [aria-pressed='true']:hover {
+    box-shadow: inset 0 0 0 3px var(--ink);
+  }
+}
