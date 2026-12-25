@@ -259,6 +259,11 @@
     ['You have been sitting here for some time now. You think you have the hang of it.'],
     ['The water is exactly as wet as it was yesterday.'],
     ['Somebody hummed. It may have been a fly. It was a fly.'],
+    ['There is a box in the reeds. Something in it has sneezed.', S => S.box.reeds > 0],
+    ['The egg has turned over. It is trying to get comfortable.', S => S.eggs.some(e => e.left > 0)],
+    ['Two of the rares are sitting very close together. They both say that it means nothing.', S => S.rares.length >= 2],
+    ['One of the hills has blinked. You have decided not to look again.', S => own(S.giga)],
+    ['The giga frog has moved over a little. The water is still coming back.', S => own(S.giga)],
     ['Somebody came down to the water. They saw you moving about, and thought better of it.', S => S.life.metas && !Object.keys(S.guests).length]
   ];
   const CARDS = [

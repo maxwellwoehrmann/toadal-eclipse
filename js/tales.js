@@ -16,7 +16,7 @@
     tap: 'You could tap it, and find out.',
     tap1: 'You could tap one, and find out.',
     box2: 'Another box. Somebody is careless.',
-    stuck: 'The box is stuck in the reeds. It will wait. It is good at that.',
+    stuck: 'The box has got stuck in the reeds. It will wait.',
     dug: 'There was a box under the mud. Somebody was careless a long time ago.',
     noroom: 'There is no room for another box. The next ones will go to somebody else.',
     one: m => `There is only one ${m}.`,
@@ -29,7 +29,7 @@
     sit: 'It takes a few minutes. Fewer, if you tap it. That is you sitting on it.',
     ripe: 'The egg is moving. Somebody would like to come out.',
     hatched: 'It has the legs of one of them, and the opinions of both.',
-    second: 'There is room for a second one in charge now.',
+    second: 'Two of them can be in charge now. They need not agree.',
     odd: 'It has something that neither of its parents has. They are looking at each other.',
     army: (n, k) => `There are ${n} ${k}. They have been talking. They would like to become one.`,
     armies: 'Several kinds have had the same idea at the same time. They would each like to become one.',
@@ -50,7 +50,7 @@
   };
   // How rare it is, the first time that you see one of those. The very first one that you have is only introduced by name.
   const TIER = [
-    'Unusual. Gerald says that he is unusual as well, if anybody had asked.',
+    'Unusual. Gerald says that he is as well, not that anybody has asked.',
     'Rare. It has looked round the pond, and is trying not to compare.',
     'Very rare. It has not mentioned it yet. It is going to.',
     'Legendary. Gerald says that they were at school together.',
@@ -91,7 +91,7 @@
   const GIGA = {
     common: n => `There were ${n} toads, and now there is one. It says that it is still Gerald, mostly.`,
     peeper: () => 'They are one peeper now. It is the size of a shed. It is taking a breath.',
-    redeye: () => 'They are one tree frog now. It has opened its eyes, and you could read by it.',
+    redeye: () => 'They are one tree frog now. It has opened its eyes, and you could read by them.',
     bullfrog: () => 'There is only one bullfrog now. Nobody is asking him where the others went.',
     dart: () => 'It is one dart frog now. There is nowhere in the pond that is not next to it.',
     surinam: () => 'It is one Surinam toad. There is a great deal of room on her back. Do not think about it.',
