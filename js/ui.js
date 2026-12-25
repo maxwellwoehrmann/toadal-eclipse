@@ -619,7 +619,7 @@
             n.firstChild.classList.toggle('line', i > 0);
             tip(n.firstChild, i ? '' : X.UP[n.dataset.id].joke); // a line says what it does instead, in the same place
           });
-          if (opened && !opened.isConnected) fold();
+          fold();
           if (home) box.scrollLeft = 0;
         },
         gap
@@ -1770,15 +1770,14 @@
       if (q.dataset.id && x >= q.offsetLeft && x < q.offsetLeft + q.offsetWidth && y >= q.offsetTop && y < q.offsetTop + q.offsetHeight) return q.firstChild;
     return n;
   }
-  // Where there is little room a card shows two lines of what it does, and a line shows one. Whatever has been cut short opens when you
-  // press it and cannot pay for it, or press it for a little longer, or point at it. It lies on top of what is underneath, and nothing moves.
+  // What an improvement does is not always all there to be read. On a phone there is room for two lines of it, beside the pond for one, and
+  // with a mouse it is on a flap (style.css, .line). It opens when you press it and cannot pay for it, or press it for a little longer, or
+  // point at it. It lies on top of whatever is underneath, and nothing moves.
   let opened = null;
-  function cut(n) {
-    const t = n.querySelector('.what small');
-    return !!t && (t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1);
-  }
+  const flap = n => getComputedStyle(n.querySelector('.what')).position === 'absolute',
+    cut = n => flap(n) || [n.querySelector('b'), n.querySelector('.what small')].some(t => t.scrollHeight > t.clientHeight + 8); // by a line. The letters alone stand out by a few pixels
   function unfold(n) {
-    if (!n || n === opened || !cut(n)) return;
+    if (!n || n === opened || !n.matches('.idea') || !cut(n)) return;
     fold();
     const box = $('#ideas'),
       o = n.parentNode,
@@ -1786,18 +1785,16 @@
     opened = n;
     o.style.height = h + 'px';
     o.classList.add('open');
-    box.classList.add('over');
-    box.style.setProperty('--open', Math.max(0, n.offsetHeight - h) + 'px'); // on a phone they lie in a box that is only as high as they are
+    box.classList.add('grown');
+    box.style.setProperty('--open', Math.max(0, n.offsetHeight - h) + 'px');
   }
   function fold() {
     if (!opened) return;
-    const box = $('#ideas'),
-      o = opened.parentNode;
-    if (o) o.style.height = '';
-    if (o) o.classList.remove('open');
-    box.classList.remove('over');
-    box.style.removeProperty('--open');
+    const o = opened.parentNode;
     opened = null;
+    $('#ideas').classList.remove('grown');
+    o.classList.remove('open');
+    o.style.height = '';
   }
   // A card that has been bought stays for a moment after the list has forgotten it, so that something can be taken off it.
   function ghost(n) {
@@ -2275,11 +2272,13 @@
     };
     $('#many').children[0].setAttribute('aria-pressed', true);
     const card = e => e.target.closest('.idea.buy');
-    $('#ideas').addEventListener('pointerover', e => e.pointerType === 'mouse' && unfold(card(e)));
+    $('#ideas').addEventListener('pointerover', e => {
+      const n = e.pointerType === 'mouse' && card(e);
+      if (n && !flap(n)) unfold(n); // a flap sees to itself
+    });
     $('#ideas').addEventListener('pointerleave', e => e.pointerType === 'mouse' && fold());
     $('#ideas').addEventListener('focusin', e => e.target.matches(':focus-visible') && unfold(card(e)));
-    $('#ideas').addEventListener('focusout', fold);
-    addEventListener('pointerdown', e => opened && !opened.contains(e.target) && fold(), true);
+    for (const go of ['pointerdown', 'focusin']) addEventListener(go, e => opened && !opened.contains(e.target) && fold(), true); // you are somewhere else
     for (const how of ['wheel', 'touchmove']) $('#p-pond').addEventListener(how, () => (owed = 0), { passive: true }); // you have been somewhere yourself
     $('#ideaMore').onclick = () => {
       allIdeas = !allIdeas;
@@ -2351,7 +2350,10 @@
     voice,
     spoke: () => spokeAt,
     news,
-    roomy: () => matchMedia('(min-width: 640px) and (max-width: 979px) and (min-height: 431px), (min-width: 980px) and (min-height: 1000px)').matches, // as in style.css, .idea em
+    // Could the joke be read on its card? As in style.css, .idea em. Beside the pond only the first one is a card.
+    roomy: id =>
+      matchMedia('(min-width: 640px) and (max-width: 979px) and (min-height: 431px)').matches ||
+      (matchMedia('(min-width: 980px) and (min-height: 1000px)').matches && !$(`.line[data-id="${id}"]`)),
     show,
     refresh,
     flip,

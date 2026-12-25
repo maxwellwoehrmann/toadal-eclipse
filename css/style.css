@@ -714,11 +714,31 @@ h2 .all:active {
 }
 .idea .pay {
   gap: 1px;
+  align-self: start;
+}
+.saver .idea .pay {
+  gap: 3px;
 }
 .idea .pay small {
   font-size: 12.5px;
   line-height: 1.2;
   align-self: center;
+}
+/* Pressed, so that all of it can be read: it grows over whatever is underneath, and nothing moves (unfold() in ui.js) */
+.ideas.grown {
+  z-index: 3;
+}
+.offer.open {
+  align-items: start;
+  z-index: 2;
+}
+.open > .idea {
+  box-shadow:
+    inset 0 0 0 2px var(--line),
+    0 12px 12px -6px rgba(9, 46, 42, 0.4);
+}
+.ideas .open :is(.idea > b, .what small) {
+  -webkit-line-clamp: none;
 }
 #eggSay:focus {
   outline: none;
@@ -1313,7 +1333,7 @@ em {
 .saveup::after {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -3px 0 -15px; /* it is larger to a finger than it looks */
 }
 .saveup span {
   color: var(--soft);
@@ -1346,14 +1366,14 @@ em {
   }
 }
 .row ~ .saveup {
-  top: 47px;
+  top: 45px;
 }
 .saver .row:not(.shy) {
   min-height: 74px;
 }
 .idea ~ .saveup {
   right: 10px;
-  top: 47px;
+  top: 49px;
 }
 .saver .idea em {
   margin-top: 2px;
@@ -2565,17 +2585,11 @@ dialog.roll .big {
     --cat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 200'%3E%3Cpath d='M41 202Q39.2 90.4 32 16' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'/%3E%3Crect x='-4.7' y='-2' width='9.3' height='32.5' rx='4.7' transform='translate(32 16) rotate(-3.5)'/%3E%3Cpath d='M32 16l-.4 -9' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
   }
 }
-/* Beside the pond, the next improvement is a card and the ones after it are one line each. What they do is on a flap that comes out from
-   under a line when you point at it. It lies over the next one, and as soon as you go there it is gone again. */
+/* Beside the pond the next improvement is a card, and the ones after it are one line each. As much of what they do as there is room for
+   is under the name, and the rest when you press it. */
 @media (min-width: 980px), (max-height: 430px) and (min-width: 600px) {
   .ideas {
     gap: 4px;
-  }
-  .ideas:is(:hover, :focus-within, .over) {
-    z-index: 3; /* over the switch below it */
-  }
-  .offer:is(:hover, :focus-within, .open) {
-    z-index: 2;
   }
   .idea {
     padding: 5px 10px;
@@ -2586,74 +2600,45 @@ dialog.roll .big {
   .idea .pay {
     padding-top: 2px; /* so that it does not hang too high when there is nothing written under it */
   }
+  .idea ~ .saveup {
+    top: 46px;
+  }
   .line {
-    --tag: 92px;
-    position: relative;
-    grid-template-rows: minmax(36px, auto);
-    padding-block: 0;
+    min-height: 44px;
+    padding-block: 4px;
     border-radius: 14px;
   }
   .line > canvas {
     width: 30px !important;
     height: 30px !important;
-    grid-row: 1;
     justify-self: center;
   }
   .line > b {
-    align-self: center;
     font-size: 15px;
     line-height: 1.08;
   }
-  .line .pay {
-    grid-row: 1;
-    flex-direction: row-reverse;
-    gap: 8px;
+  .line .what small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+    font-size: 12.5px;
+    line-height: 15px;
+  }
+  .idea.line .pay {
+    gap: 2px;
     padding: 0;
   }
   .line .price {
-    width: var(--tag);
-    min-width: 0;
-    min-height: 28px;
-    padding: 0 6px;
+    min-height: 26px;
+    padding: 0 8px;
     font-size: 14px;
   }
-  .line .pay small {
-    min-height: 0;
-  }
-  .saver .line .pay small {
-    min-width: 100px;
-  }
   .line ~ .saveup {
-    top: 7px;
-    right: 110px;
+    top: 32px;
   }
-  .what {
-    pointer-events: none;
-  }
-  .line .what {
-    display: block;
-    position: absolute;
-    inset: calc(100% - 1px) 0 auto;
-    padding: 1px 12px 9px 62px;
-    border-radius: 0 0 14px 14px;
-    background: var(--lift);
-    box-shadow:
-      0 0 0 2px var(--line),
-      0 12px 12px -6px rgba(9, 46, 42, 0.4);
-    clip-path: inset(0 -14px -24px); /* one piece with the line above it */
-    opacity: 0;
-  }
-  .offer:hover > .line,
-  .line:focus-visible {
-    border-radius: 14px 14px 0 0;
-  }
-  .offer:hover > .line .what,
-  .line:focus-visible .what {
-    opacity: 1;
-  }
-  .line .what small {
-    display: block;
-    line-height: 1.25;
+  .line ~ .saveup::after {
+    inset: -2px 0 -6px;
   }
   #p-pond h2 {
     min-height: 40px;
@@ -2664,6 +2649,100 @@ dialog.roll .big {
   }
   #ideaBox:not([hidden]) {
     margin-bottom: 5px;
+  }
+}
+/* A mouse can do with less, so with a mouse more of them fit: the name, and what it does is on a flap that comes out from under the line
+   when you point at it. It lies over the next one, and as soon as you go there it is gone again. */
+@media (min-width: 980px) and (hover: hover) and (pointer: fine) {
+  .ideas:is(:hover, :focus-within) {
+    z-index: 3; /* over the switch below it */
+  }
+  .offer:is(:hover, :focus-within) {
+    z-index: 2;
+  }
+  .line {
+    --ring: 2px;
+    position: relative;
+    grid-template-rows: minmax(36px, auto);
+    min-height: 0;
+    padding-block: 0;
+  }
+  .line > canvas,
+  .idea.line .pay {
+    grid-row: 1;
+  }
+  .line > b,
+  .idea.line .pay {
+    align-self: center;
+  }
+  .idea.line .pay {
+    flex-direction: row-reverse;
+    gap: 8px;
+  }
+  .line .price {
+    width: 92px;
+    min-width: 0;
+    min-height: 28px;
+    padding: 0 6px;
+  }
+  .line .pay small {
+    min-height: 0;
+  }
+  .saver .line .pay small {
+    min-width: 100px;
+  }
+  .line ~ .saveup {
+    inset: 0 110px 0 auto;
+    margin-block: auto;
+  }
+  .line ~ .saveup::after {
+    inset: -7px 0;
+  }
+  .line .what {
+    display: block;
+    position: absolute;
+    inset: calc(100% - 1px) 0 auto;
+    padding: 1px 12px 9px 62px;
+    border-radius: 0 0 14px 14px;
+    background: var(--lift);
+    box-shadow:
+      0 0 0 var(--ring) var(--line),
+      0 12px 12px -6px rgba(9, 46, 42, 0.4);
+    clip-path: inset(1px -14px -24px); /* one piece with the line above it */
+    opacity: 0;
+    pointer-events: none;
+  }
+  .line .what small {
+    display: block;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  /* not at once, or they would all flap while you are only passing */
+  .offer:hover > .line,
+  .offer:hover > .line .what {
+    transition:
+      border-radius 0s 0.09s,
+      box-shadow 0s 0.09s,
+      opacity 0.08s 0.09s;
+  }
+  .offer:hover > .line,
+  .open > .line,
+  .line:focus-visible {
+    border-radius: 14px 14px 0 0;
+    box-shadow:
+      0 calc(var(--ring) * -1) 0 var(--line),
+      calc(var(--ring) * -1) 0 0 var(--line),
+      var(--ring) 0 0 var(--line);
+  }
+  .line:focus-visible {
+    --ring: 3px;
+    --line: var(--gold);
+    outline: none;
+  }
+  .offer:hover > .line .what,
+  .open > .line .what,
+  .line:focus-visible .what {
+    opacity: 1;
   }
 }
 @keyframes sway {
@@ -2811,12 +2890,23 @@ dialog.roll .big {
   /* two lines of what it does, and no more, so that they are all as high as each other and somebody to buy is still in sight */
   .idea {
     grid-template-columns: 32px 1fr auto;
-    grid-template-rows: 45px 30px;
+    grid-template-rows: minmax(45px, auto) minmax(30px, auto);
     gap: 0 9px;
     padding: 5px 9px 6px;
   }
   .saver .idea {
-    grid-template-rows: 55px 30px;
+    grid-template-rows: minmax(55px, auto) minmax(30px, auto);
+  }
+  .ideas.grown {
+    padding-bottom: calc(var(--open) + 16px); /* they lie in a box that is only as high as they are */
+    margin-bottom: calc(var(--open) * -1 - 16px);
+  }
+  .idea ~ .saveup {
+    top: 38px;
+    right: 9px;
+  }
+  .row ~ .saveup {
+    top: 43px;
   }
   .idea canvas {
     width: 32px !important;
@@ -2827,10 +2917,13 @@ dialog.roll .big {
     align-self: center;
     font-size: 15px;
     line-height: 1.08;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
   .idea .pay {
     grid-area: 1/3;
-    align-self: start;
   }
   .idea .pay .price {
     min-height: 30px;
@@ -2990,6 +3083,16 @@ dialog.roll .big {
     grid-template-columns: minmax(0, 1fr) 316px;
     transition: none;
   }
+  .idea {
+    column-gap: 8px;
+    padding-inline: 8px;
+  }
+  .idea ~ .saveup {
+    right: 8px;
+  }
+  .line {
+    grid-template-columns: 30px 1fr auto;
+  }
   .two {
     display: block !important;
   }
@@ -3010,9 +3113,46 @@ dialog.roll .big {
     bottom: 20px;
   }
 }
+/* most phones, as long as the browser keeps its own bars on the screen */
 @media (max-width: 639px) and (max-height: 739px) {
   #game {
     --halves: minmax(0, 55fr) minmax(0, 45fr);
+  }
+  #p-pond {
+    padding-top: 2px;
+  }
+  #autoBar {
+    top: -2px;
+    margin-top: -2px;
+  }
+  #p-pond h2 {
+    margin: 1px 0;
+    min-height: 28px;
+  }
+  h2 .all,
+  .seg button {
+    min-height: 28px;
+    height: 28px;
+  }
+  h2 .all::after,
+  .seg button::after {
+    inset: -8px 0;
+  }
+  .idea {
+    padding: 4px 9px;
+  }
+  .idea ~ .saveup {
+    top: 37px;
+  }
+  .row {
+    padding: 3px 0;
+  }
+  .row ~ .saveup {
+    top: 42px;
+  }
+  .row .rule {
+    font-size: 12.5px;
+    line-height: 1.16;
   }
 }
 @media (max-width: 639px) and (max-height: 700px) {
@@ -3038,6 +3178,11 @@ dialog.roll .big {
   .saveup {
     width: 96px;
     font-size: 12px;
+  }
+}
+@media (min-width: 980px) and (pointer: coarse) {
+  .saver .row:not(.shy) {
+    min-height: 84px; /* so that a finger finds Save up */
   }
 }
 @media (pointer: coarse) {
