@@ -161,7 +161,8 @@
     return out;
   }
   let talkMin = 0, // long enough to have been read
-    spokeAt = 0; // when he stopped, or is going to
+    spokeAt = 0, // when he stopped, or is going to
+    saying = null; // what is on the water just now
   function speak(dt) {
     talkT -= dt;
     talkMin -= dt;
@@ -169,6 +170,9 @@
     // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him.
     if (TE.scene.H < 360 && talkP < 9 && (TE.moments.now || TE.scene.welcome())) {
       v.classList.add('off');
+      // What had only just been said is said again when there is room. (The second half of it is in the queue already.)
+      if (saying && talkMin > 0) talk.unshift({ ...saying, rest: [], on: null, keep: 1, at: performance.now(), p: Math.min(8.6, saying.p + 1.1) });
+      saying = null;
       talkT = 0;
       return;
     }
@@ -188,6 +192,7 @@
           secs: clamp(q.rest[0].length * 0.062, 2.4, 7)
         }); // the second breath comes straight after the first
       if (q.on) q.on();
+      saying = q;
       v.textContent = q.text;
       spokeAt = now + q.secs * 1000;
       v.classList.toggle('grand', q.grand);
@@ -1417,7 +1422,8 @@
   function tadpole() {
     const n = $('#count'),
       cv = el('canvas', 'tad'),
-      k = Math.min(1, n.offsetHeight / 46);
+      room = $('#corner').getBoundingClientRect().left - n.getBoundingClientRect().right - 16,
+      k = Math.min(1, n.offsetHeight / 46, Math.max(0.4, room / 64)); // as large as there is room for
     n.append(cv);
     paint(cv, Math.round(64 * k), Math.round(46 * k), c => {
       c.scale(k, k);

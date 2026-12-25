@@ -350,7 +350,7 @@
     }
     // What k more of one kind would really add to the pond: the rules are worked out with them in it, and then without. 0.1 is ten per cent.
     function wouldAdd(id, k) {
-      const was = D.income,
+      const was = recalc().income, // as it is this very moment
         peak = S.life.peak,
         axo = id === 'axolotl', // who is kept somewhere else, because they stay from life to life
         own = S.toads[id];
@@ -996,8 +996,9 @@
           emit('actEnd', act.id);
         }
       } else if (off === 1 && !S.flags.moonless && D.reach >= X.MARK.moonwide.m && !D.touching && (act.next -= dt) <= 0) {
-        const n = (S.flags.acts = (S.flags.acts || 0) + 1),
-          q = X.ACTS[(n - 1) % X.ACTS.length];
+        let n = (S.flags.acts = (S.flags.acts || 0) + 1);
+        if (X.ACTS[(n - 1) % X.ACTS.length].does === 'rain' && x('never.rain') > 1) n = ++S.flags.acts; // no cloud can do anything about a desert
+        const q = X.ACTS[(n - 1) % X.ACTS.length];
         act.id = q.id;
         act.left = q.time;
         if (q.does === 'rain') rain(30);

@@ -199,7 +199,7 @@
   const waterY = v => S.H * (S.hz + (1 - S.hz) * (0.05 + 0.9 * v)),
     depthOf = y => ((y / S.H - S.hz) / (1 - S.hz) - 0.05) / 0.9; // and back: how near something is that touches the water at y
   // The king stands on the far bank, where the cows are, with his feet in the grass. Whoever needs him asks here.
-  const kingAt = () => ({ x: S.W * 0.47, y: S.hz * S.H + S.U * 0.014, z: S.U * 0.27 });
+  const kingAt = () => ({ x: S.W * 0.47, y: S.hz * S.H - S.U * 0.008, z: S.U * 0.27 });
   function seat(q) {
     const L = LOOKS[q.id],
       room = S.lane ? 40 : 0;
@@ -2091,7 +2091,9 @@
   }
   // When it may be opened it cannot keep still.
   function present(c) {
-    const fuss = S.parcel === 'now' && !S.calm ? Math.max(0, Math.sin(S.t * 1.9)) ** 6 * Math.sin(S.t * 31) * 0.09 : 0;
+    const t = S.t - (S.nudged === undefined ? -9 : S.nudged),
+      now = S.parcel === 'now' && !S.calm ? Math.max(0, Math.sin(S.t * 1.9)) ** 6 * Math.sin(S.t * 31) * 0.09 : 0,
+      fuss = t < 0.5 ? Math.sin(t * 34) * 0.16 * (1 - t * 2) : now; // it has been touched
     thing(c, 'parcel', ...parcelAt(), [-0.65, -1.15, 1.5, 1.45], parcel, { z: 'hero', rot: 0.05 + Math.sin(S.t * 1.7) * 0.012 + fuss });
   }
   function parcel(c, z) {

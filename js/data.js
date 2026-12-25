@@ -1993,7 +1993,7 @@
       say: 'It is so quiet you can hear somebody not having a heartbeat.',
       stars: [
         { m: 330, hat: 'bobble', does: 'The bobble hat' },
-        { m: 41400, does: 'Every thaw pays 25% more', fx: [x('thaw.power', 1.25)] },
+        { m: 41400, does: 'Wood frogs get 25% more out of every thaw', fx: [x('thaw.power', 1.25)] },
         { m: 3474800, does: 'All flies +50%', fx: [x('all', 1.5)] }
       ]
     },

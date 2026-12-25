@@ -628,23 +628,28 @@
     // whatever stands in front of it is cut out, and then it is hung up. What stands there does not move, so it is only looked at once.
     let paper = null,
       cutout = null,
-      seenAt = '';
+      before = null, // the same for the pond that is just fading away
+      both = null,
+      seenAt = '',
+      where = '';
     function hang(c, w, h, s, fn) {
-      if (s.moon.gone || s.moon.up) return fn(c); // there is nothing there, or it is on its way up in front of everybody
+      if (s.moon.gone || (s.moon.up && !s.moon.up.far)) return fn(c); // there is nothing there, or it is on its way up in front of everybody
       const u = Math.min(w, h * 1.15),
         d = s.dpr,
         r = s.moon.r * u * 1.7, // there is room for a lampshade
         x = Math.floor((s.moon.x * w - r) * d),
         y = Math.floor((s.moon.y * h - r) * d),
         z = Math.ceil(r * 2 * d),
-        k = [w, h, d, s.pond, s.horizon, x, y, z].join();
-      if (!paper) {
-        paper = document.createElement('canvas');
-        cutout = document.createElement('canvas');
-      }
+        size = [w, h, d, s.horizon, x, y, z].join(),
+        k = size + s.pond;
+      if (!paper) [paper, cutout, before, both] = [0, 0, 0, 0].map(() => document.createElement('canvas'));
       if (k !== seenAt) {
+        const fading = size === where && trip;
         seenAt = k;
-        paper.width = paper.height = cutout.width = cutout.height = z;
+        where = size;
+        [cutout, before] = [before, cutout];
+        if (!fading) before.width = 0;
+        for (const cv of [paper, cutout, both]) cv.width = cv.height = z;
         const f = cutout.getContext('2d');
         f.setTransform(d, 0, 0, d, -x, -y);
         ((ART[s.pond] || ART.garden).far || ART.garden.far)(f, w, s.horizon * h, u, L);
@@ -658,6 +663,19 @@
           // then the mist does, a little
         }
       }
+      let front = cutout;
+      if (before.width === z && trip && trip.k < 1) {
+        // one pond is turning into another: so much of the old trees, and so much of the new
+        const m = both.getContext('2d');
+        m.globalCompositeOperation = 'source-over';
+        m.clearRect(0, 0, z, z);
+        m.globalAlpha = 1 - trip.k;
+        m.drawImage(before, 0, 0);
+        m.globalCompositeOperation = 'lighter';
+        m.globalAlpha = trip.k;
+        m.drawImage(cutout, 0, 0);
+        front = both;
+      } else if (before.width) before.width = 0;
       const p = paper.getContext('2d');
       p.setTransform(1, 0, 0, 1, 0, 0);
       p.clearRect(0, 0, z, z);
@@ -666,7 +684,7 @@
       p.setTransform(1, 0, 0, 1, 0, 0);
       p.globalAlpha = 1;
       p.globalCompositeOperation = 'destination-out';
-      p.drawImage(cutout, 0, 0);
+      p.drawImage(front, 0, 0);
       p.globalCompositeOperation = 'source-over';
       c.drawImage(paper, x / d, y / d, z / d, z / d);
     }

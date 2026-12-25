@@ -224,6 +224,10 @@
   function calendar() {
     if (S.life.caught < 60 || S.life.secs < 210 || S.flags.egg) return;
     const come = !!season() && S.flags.parcel !== season();
+    if (!come) {
+      delete S.flags.parcelDay; // next year's has a tomorrow of its own
+      delete S.flags.parcelRead;
+    }
     if (come && S.flags.parcelDay === undefined) S.flags.parcelDay = S.life.days || 0; // the day it came, by the pond's own clock
     const may = come && mayOpen();
     if (may && V.parcel === 'not yet' && S.flags.parcelRead) voice('It is tomorrow.', { p: 3 });
@@ -243,7 +247,8 @@
     if (!mayOpen()) {
       A.sfx('tick');
       S.flags.parcelRead = 1;
-      return voice('There is a label on it. It says not until tomorrow.', { p: 4 });
+      V.nudged = V.t;
+      return voice('There is a label on it. It says not until tomorrow.', { p: 4, cue: 1 });
     }
     S.flags.parcel = season();
     delete S.flags.parcelDay;
@@ -573,7 +578,7 @@
             V.splash(V.W * 0.62, V.waterY(0.4), V.U * 0.3);
             A.sfx('thunder');
           }, 700);
-        voice(p.act.say, { p: 3 });
+        voice(p.act.say, { p: p.first ? 3 : 0 }); // after the first time only if nobody else is speaking
       })
       .on('actEnd', () => {
         V.moon.act = '';
