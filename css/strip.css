@@ -436,7 +436,8 @@
   opacity: 0;
 }
 /* the narrator sits in the same place: he is quick to leave it, and nobody takes it before he has gone */
-#pond:has(#acting:not(.off)) #voice {
+#pond:has(#acting:not(.off)) #voice,
+#game:has(#slip:not([data-how='off'], [data-how='over'])) #voice {
   opacity: 0;
   transition-duration: 0.12s;
 }
