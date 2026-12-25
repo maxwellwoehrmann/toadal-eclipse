@@ -363,7 +363,11 @@
       S.lead[slot] = u;
       // It is the place that needs the rest, and not only whoever was in it, or forty of them could take turns. Somebody who has never
       // had a go does not have to wait.
-      if (r.c) for (const k in S.cool) if (k.startsWith('rare.') && !there(k)) S.cool['rare.' + u] = Math.max(S.cool['rare.' + u] || 0, S.cool[k]);
+      if (r.c) {
+        const free = D.leadSlots - S.lead.length + 1, // places with nobody in them, before this one had. It takes the one that has had the most rest
+          tired = Object.keys(S.cool).filter(k => k.startsWith('rare.') && !there(k)).map(k => S.cool[k]).sort((a, b) => b - a)[free - 1];
+        if (tired) S.cool['rare.' + u] = Math.max(S.cool['rare.' + u] || 0, tired);
+      }
       recalc();
       emit('lead', { rare: r, slot, was: of(was) });
       return true;

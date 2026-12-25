@@ -1567,6 +1567,22 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
         if (c) used++, R.settle(c);
       }
     ok(used === 1, 'it is the place that needs the rest: ' + used);
+    S.life.hatched = 1;
+    S.cool = {};
+    g.recalc();
+    const [m, n] = many;
+    for (const r of S.lead.slice()) R.unlead(r);
+    R.lead(m.u);
+    R.settle(R.cast('rare.' + m.u));
+    R.tick(120);
+    n.k = 'cane';
+    R.lead(n.u);
+    R.settle(R.cast('rare.' + n.u));
+    for (const r of [m, n]) R.unlead(r.u);
+    ok(R.lead(m.u) && near(S.cool['rare.' + m.u], 80) && R.lead(n.u) && near(S.cool['rare.' + n.u], 200), 'nobody has to rest for longer because they have changed places');
+    S.life.hatched = 0;
+    g.recalc();
+    R.unlead(n.u);
     const fresh = rare(g, 3, 'dart', { e: ['storm', 'gold'] });
     R.lead(fresh.u, 0);
     ok(R.settle(R.cast('rare.' + fresh.u)) > 0, 'but whoever has never had a go does not have to wait');
