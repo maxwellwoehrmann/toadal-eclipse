@@ -384,6 +384,7 @@
       g = F.tongue && !F.tongue.over ? F.tongue : null, // or else a fly has needed it
       stuck = F.how === 'stuck';
     F.at += dt;
+    if (F.at > 5) return there(); // nobody has been looking, so nothing has moved. Others are waiting for this
     if (stuck && (F.at > HOLD || !g)) {
       F.how = 'pull';
       F.at = 0;
