@@ -42,28 +42,79 @@
   X.VERBS = {
     storm: { does: 'Lightning strikes eight flies, one after another.', secs: 40, time: 5 },
     frost: { does: 'Every fly stops where it is for 8 seconds, and your own catches are worth 3× as much.', secs: 8, time: 8, buff: 'chill' },
-    ember: { does: 'For 10 seconds every fly you catch sets fire to the ones next to it.', secs: 10, time: 10, buff: 'blaze' },
+    ember: { does: 'For 10 seconds your own catches are worth twice as much, and each of them sets fire to the flies next to it.', secs: 10, time: 10, buff: 'blaze' },
     moon: { does: 'Every fly in the sky is pulled into one large ball. You eat the ball.', secs: 40, time: 5 },
     gold: { does: 'For 12 seconds everything anybody catches pays double.', secs: 5, time: 12, buff: 'gilt' },
-    moss: { does: 'Ten recruits for everybody in charge, and every egg gets a minute older.', secs: 10, time: 3, recruits: 10, older: 60 }
+    moss: { does: 'Ten recruits or more for everybody in charge, and a minute or more off every egg.', secs: 10, time: 3, recruits: 10, older: 60 }
   };
   // What the second one adds.
   X.MODS = {
-    storm: { does: 'Then it happens again.', again: 0.6 },
-    frost: { does: 'It lasts longer and does more.', longer: 1.5, more: 1.4 },
-    ember: { does: 'The longer your streak, the stronger it is.', streak: 1 },
-    moon: { does: 'Twice as strong at night.', night: 2 },
+    storm: { does: 'Then it happens again, for just over half as much.', again: 0.6 },
+    frost: { does: 'It lasts 50% longer and pays 40% more.', longer: 1.5, more: 1.4 },
+    ember: { does: 'The longer your streak, the more it pays, up to twice as much.', streak: 1 },
+    moon: { does: 'It pays twice as much at night.', night: 2 },
     gold: { does: 'It also pays a minute of flies.', secs: 60 },
-    moss: { does: 'It also brings eight recruits for everybody in charge.', recruits: 8 }
+    moss: { does: 'It also brings eight recruits or more for everybody in charge.', recruits: 8 }
   };
   // The name of every two of them. The first is the verb.
   X.BLENDS = {
     storm: { storm: 'Perfect storm', frost: 'Hail', ember: 'Dry lightning', moon: 'Night storm', gold: 'Lightning rod', moss: 'April showers' },
-    frost: { storm: 'Sleet', frost: 'Absolute zero', ember: 'Freezer burn', moon: 'First frost', gold: 'Frozen assets', moss: 'Winter garden' },
+    frost: { storm: 'Sleet', frost: 'Absolute zero', ember: 'Freezer burn', moon: 'First frost', gold: 'Cold hard cash', moss: 'Winter garden' },
     ember: { storm: 'Bush fire', frost: 'Baked Alaska', ember: 'Extra hot', moon: 'Candlelight', gold: 'Lightly toasted', moss: 'Compost heap' },
-    moon: { storm: 'Spring tide', frost: 'Slow orbit', ember: 'Red moon', moon: 'Full moon', gold: 'Harvest moon', moss: 'Tide pool' },
+    moon: { storm: 'Spring tide', frost: 'Slow orbit', ember: 'Red moon', moon: 'Full moon', gold: 'Moonlighting', moss: 'Tide pool' },
     gold: { storm: 'Windfall', frost: 'Savings', ember: 'Hot money', moon: 'Night shift', gold: 'Solid gold', moss: 'Interest' },
     moss: { storm: 'Growth spurt', frost: 'Hardy perennial', ember: 'Greenhouse', moon: 'Night school', gold: 'Money tree', moss: 'Jungle' }
+  };
+  // What is said about each of them, once, after the first time (tales.js), and in the Guide.
+  X.ASIDES = {
+    storm: {
+      storm: 'Nobody had asked for perfect.',
+      frost: 'It is only rain with an opinion.',
+      ember: 'There is no rain with it. The spadefoots feel misled.',
+      moon: 'Everybody says that they were asleep.',
+      gold: 'It turns out that you can charge for this.',
+      moss: 'And in May there are more of you.'
+    },
+    frost: {
+      storm: 'It could not make up its mind.',
+      frost: 'There is nothing below it. Somebody has looked.',
+      ember: 'It was at the back, behind the peas.',
+      moon: 'You can see your breath. You did not know that you had one.',
+      gold: 'It has to be thawed before you can spend it.',
+      moss: 'Nothing is in flower. Everybody says how nice it looks.'
+    },
+    ember: {
+      storm: 'It went out by itself. Then it came back.',
+      frost: 'Hot on the outside, ice on the inside. Nobody can explain the middle.',
+      ember: 'You did say that you liked it hot.',
+      moon: 'They came for the candle. It is an old mistake.',
+      gold: 'Golden brown, and a little butter.',
+      moss: 'It is warm in the middle. Somebody has moved in.'
+    },
+    moon: {
+      storm: 'It comes in twice, and it has nothing to do with spring.',
+      frost: 'It takes its time. It has been doing this for years.',
+      ember: 'It is not angry. It is only dust.',
+      moon: 'It has eaten. So have you.',
+      gold: 'It has had a second job all along.',
+      moss: 'It went out, and left some of you behind.'
+    },
+    gold: {
+      storm: 'It was nobody\'s, and then there was a wind.',
+      frost: 'It was for a rainy day. It was for several.',
+      ember: 'Nobody has asked where it came from.',
+      moon: 'Time and a half after midnight.',
+      gold: 'It does not float. You have decided not to think about it.',
+      moss: 'It grows if you leave it alone. Nobody ever does.'
+    },
+    moss: {
+      storm: 'None of their trousers fit.',
+      frost: 'It will be back next year, whether you like it or not.',
+      ember: 'It was tomatoes, mostly, until now.',
+      moon: 'Pottery on Tuesdays. On Thursdays it is flies.',
+      gold: 'Your mother always said that there was no such thing.',
+      moss: 'You had a lawn here.'
+    }
   };
 
   /* ---------- knacks ---------- */
@@ -72,8 +123,8 @@
   const more = (id, name, key, per, say, o = {}) => ({ id, name, fx: l => [x(key, 1 + per * l)], does: l => say(pc(per * l)), ...o }),
     plus = (id, name, key, per, say, o = {}) => ({ id, name, fx: l => [p(key, per * l)], does: l => say(per * l), ...o });
   X.KNACKS = [
-    more('loud', 'Loud', 'croak.power', 0.25, v => `The Big Croak pays ${v} more.`),
-    more('quick', 'Quick', 'power.speed', 0.12, v => `Abilities are ready ${v} faster.`),
+    more('loud', 'Loud', 'croak.power', 0.25, v => `The Big Croak catches ${v} more.`),
+    more('quick', 'Quick', 'power.speed', 0.12, v => `Abilities are ready ${v} more often.`),
     more('strong', 'Strong', 'power.power', 0.12, v => `Abilities pay ${v} more.`),
     more('smelly', 'Smelly', 'special.rate', 0.1, v => `Odd flies come by ${v} more often.`),
     more('polite', 'Polite', 'special.stay', 0.2, v => `Odd flies stay ${v} longer.`),
@@ -84,43 +135,58 @@
     { id: 'thrifty', name: 'Thrifty', fx: l => [x('cost.toad', Math.pow(0.95, l))], does: l => `Toads cost ${pc(1 - Math.pow(0.95, l))} less.` },
     { id: 'bendy', name: 'Bendy', fx: l => [x('cost.stretch', Math.pow(0.94, l))], does: l => `Stretches cost ${pc(1 - Math.pow(0.94, l))} less.` },
     more('nosy', 'Nosy', 'box.rate', 0.12, v => `Boxes float by ${v} more often.`),
-    plus('lucky', 'Lucky', 'box.luck', 0.4, v => `A box is as lucky as if you had poured in ${pc(Math.pow(2, v) - 1)} more.`),
+    plus('lucky', 'Lucky', 'box.luck', 0.4, v => `Boxes are as lucky as if you had poured in ${pc(Math.pow(2, v) - 1)} more.`),
     more('broody', 'Broody', 'egg.speed', 0.15, v => `Eggs are ready ${v} faster.`),
     more('bossy', 'Bossy', 'call.speed', 0.15, v => `Recruits turn up ${v} faster.`),
     more('calm', 'Calm', 'pond', 0.1, v => `Once you have touched nothing for ten seconds, all your toads catch ${v} more.`, { when: 'quiet' }),
     plus('sleepy', 'Sleepy', 'off.rate', 0.12, v => `The pond catches ${pc(v)} more than usual while you are away.`),
-    plus('sharp', 'Sharp', 'crit', 0.015, v => `${pc(v)} more of your catches are worth five times as much.`),
+    plus('sharp', 'Sharp', 'crit', 0.015, v => `${+(v * 100).toFixed(1)}% more of your catches count five times.`),
     plus('steady', 'Steady', 'streak.cap', 15, v => `Your streaks build ${v} longer.`),
     more('motherly', 'Motherly', 'spawn', 0.02, v => `You lay ${v} more spawn.`),
-    more('generous', 'Generous', 'lead.power', 0.05, v => `Whoever is in charge is worth ${v} more.`),
+    more('generous', 'Generous', 'lead.power', 0.05, v => `Whoever is in charge makes their kind catch ${v} more.`),
     more('proud', 'Proud', 'giga.power', 0.15, v => `Giga frogs catch ${v} more.`),
     plus('hungry', 'Hungry', 'reflex', 0.5, v => `Your tongue catches ${v} more flies a second by itself.`),
-    plus('greasy', 'Slippery', 'radius', 3, v => `You can tap ${v} further from a fly and still catch it.`)
+    plus('greasy', 'Approximate', 'radius', 3, v => `You can tap ${pc(v / 34)} further from a fly and still catch it.`) // 34: how far it is without any help (core.js)
   ];
 
   /* ---------- the giga frogs ---------- */
   // Five hundred of a kind can become one, and each kind of giga frog can do something. How well you do it is worth something too: a
   // click and nothing else pays most of it, and playing along pays the rest. best: when it is twice as good.
   // cool: how long it rests. secs: what it pays, in seconds of what the pond makes. time: how long it goes on.
+  // aside: what is said about it, once, after the first time.
   X.NEED = 500;
   X.CALL = [3, 0.035, 5]; // recruits a minute: so many, and so many more for each one there is; and how many there can be for each one you have bought
   X.WORTH = 2; // how much better one giga frog is than everybody who went into it
   X.GROWN = 100; // when they are grown up, and start doing small tricks of their own accord
   X.ABILITIES = [
-    { id: 'common', name: 'All together', does: 'Every toad in the pond strikes at once. Nothing in the sky is left.', cool: 170, secs: 25, time: 3, best: 'streak' },
-    { id: 'peeper', name: 'Encore', does: 'They sing it again. Tap on the beat, and it pays more.', cool: 220, secs: 45, time: 7, best: 'night' },
-    { id: 'redeye', name: 'The stare', does: 'Every fly stops where it is for 8 seconds, and your own catches are worth 4× as much.', cool: 200, secs: 8, time: 8, buff: 'stare', best: 'night' },
-    { id: 'bullfrog', name: 'Open wide', does: 'It breathes in. Move your finger to push the flies its way.', cool: 210, secs: 38, time: 6, best: 'odd' },
-    { id: 'dart', name: 'Contagious', does: 'For 10 seconds every fly you catch takes its neighbours with it.', cool: 200, secs: 10, time: 10, buff: 'catching', best: 'day' },
-    { id: 'surinam', name: 'Full term', does: 'Forty common toads at once, and twelve recruits for everybody in charge.', cool: 240, secs: 15, time: 4, recruits: 12, born: 40, best: 'rain' },
-    { id: 'wood', name: 'Ice age', does: 'The pond freezes over. The more cracks you make before it thaws, the more flies there are.', cool: 230, secs: 50, time: 6, best: 'ice' },
-    { id: 'cane', name: 'Double or quits', does: 'The pile of flies grows and grows, until somebody eats it. Tap to take it in time.', cool: 220, secs: 40, time: 9, best: 'day' },
-    { id: 'spadefoot', name: 'Call the storm', does: 'It rains. If it is raining already, you say where the lightning goes.', cool: 240, secs: 40, time: 6, best: 'rain' },
-    { id: 'glass', name: 'Hold your breath', does: 'Touch nothing. It pays more for every second, up to fifteen.', cool: 240, secs: 55, time: 15, best: 'quiet' },
-    { id: 'flying', name: 'The long way down', does: 'It jumps, and you steer. Whatever it touches is caught.', cool: 210, secs: 45, time: 7, best: 'day' },
-    { id: 'purple', name: 'Digging', does: 'It brings up three lumps of mud, with something in each. You may have one.', cool: 260, secs: 45, time: 12, best: 'night' },
-    { id: 'goliath', name: 'Skimming', does: 'It throws a stone across the water. Tap as it lands to make it skip again.', cool: 220, secs: 50, time: 9, best: 'dry' },
-    { id: 'clawed', name: 'Same again', does: 'Does whatever ability was used last, all over again.', cool: 200, secs: 20, time: 3, best: 'after' }
+    { id: 'common', name: 'All together', does: 'Every toad in the pond strikes at once. Nothing in the sky is left.', cool: 170, secs: 25, time: 3, best: 'streak',
+      aside: 'It was very quiet afterwards. Somebody said pardon.' },
+    { id: 'peeper', name: 'Sing-along', does: 'They sing it again. Tap on the beat, and it pays more.', cool: 220, secs: 45, time: 7, best: 'night',
+      aside: 'Nobody could remember the second verse. There is no second verse.' },
+    { id: 'redeye', name: 'The stare', does: 'Every fly stops where it is for 8 seconds, and your own catches are worth 4× as much.', cool: 200, secs: 8, time: 8, buff: 'stare', best: 'night',
+      aside: 'It did not blink. It has a spare eyelid for that.' },
+    { id: 'bullfrog', name: 'Say aah', does: 'It breathes in, and you push the flies its way.', cool: 210, secs: 38, time: 6, best: 'odd',
+      aside: 'It also got one of the reeds. It says that it meant to.' },
+    { id: 'dart', name: 'Contagious', does: 'For 10 seconds every fly you catch takes its neighbours with it.', cool: 200, secs: 10, time: 10, buff: 'catching', best: 'day',
+      aside: 'It is going round.' },
+    { id: 'surinam', name: 'Full term', does: 'Forty common toads or more at once, and twelve recruits or more for everybody in charge.', cool: 240, secs: 15, time: 4, recruits: 12, born: 40, best: 'rain',
+      aside: 'She says that she feels a good deal lighter.' },
+    { id: 'wood', name: 'Ice age', does: 'The pond freezes over. The more cracks you make before it thaws, the more flies there are.', cool: 230, secs: 50, time: 6, best: 'ice',
+      aside: 'The last one took a hundred thousand years. Nobody had a hammer.' },
+    { id: 'cane', name: 'Double or quits', does: 'The pile of flies grows and grows, until somebody eats it. Tap to take it in time.', cool: 220, secs: 40, time: 9, best: 'day',
+      aside: 'There is always somebody who says one more.' },
+    { id: 'spadefoot', name: 'Call the storm', does: 'It rains. If it is raining already, you say where the lightning goes.', cool: 240, secs: 40, time: 6, best: 'rain',
+      aside: 'The storm was only calling back.' },
+    { id: 'glass', name: 'Hold your breath', does: 'Touch nothing. It pays more for every second, up to fifteen.', cool: 240, secs: 55, time: 15, best: 'quiet',
+      aside: 'You can breathe through your skin. It does not count.' },
+    { id: 'flying', name: 'The long way down', does: 'It jumps, and you steer. Whatever it touches is caught.', cool: 210, secs: 45, time: 7, best: 'day',
+      aside: 'It has not said how it is going to get back up.' },
+    { id: 'purple', name: 'Digging', does: 'It brings up three lumps of mud, with something in each. You may have one.', cool: 260, secs: 45, time: 12, best: 'night',
+      aside: 'It would like the other two back.' },
+    { id: 'goliath', name: 'Skimming', does: 'It throws a stone across the water. Tap as it lands to make it skip again.', cool: 220, secs: 50, time: 9, best: 'dry',
+      aside: 'There is a frog on the other side who would like it to stop.' },
+    { id: 'clawed', name: 'Same again', does: 'It does whatever ability was used last, all over again.', cool: 200, secs: 20, time: 3, best: 'after',
+      aside: 'You have seen this one.' }
   ];
   // When something is twice as good, in words.
   X.WHEN = {
@@ -131,7 +197,7 @@
     quiet: 'Twice as good if you have already touched nothing for ten seconds.',
     streak: 'Twice as good in a streak of 20 or more.',
     odd: 'Twice as good while there is an odd fly about.',
-    ice: 'Twice as good while the ice is more than half full.',
+    ice: 'Twice as good while the ice of your wood frogs is more than half full.',
     after: 'Twice as good within 15 seconds of another ability.'
   };
   const BUFFS = [
@@ -145,77 +211,241 @@
 
   /* ---------- what it looks like ---------- */
   // Everything in here happens to real frogs somewhere. A rare has two of each gene, one from each parent, and hands one of them on.
-  // One copy shows a little, two copies show in full, and the first in each list is what most frogs have. [name, from which tier, in words]
-  // How each of them is painted is in variants.js.
+  // One copy shows a little, two copies show in full, and the first in each list is what most frogs have.
+  // [name, from which tier, in words, in words if there is only a little of it]
+  // How each of them is painted is in variants.js, and who has it in real life is in X.FACTS. New ones go at the end of their list.
   X.GENOME = {
     // colours: what is left of the skin when there is more or less of its yellow, its red, its blue and its black
     c: [
-      ['wild', 0, ''],
-      ['dusky', 0, 'dark'],
-      ['pale', 0, 'pale'],
-      ['brick', 1, 'brick red'],
-      ['golden', 1, 'yellow'],
-      ['slate', 1, 'grey'],
-      ['blue', 2, 'blue'], // no yellow in it: a green frog without any yellow is a blue one
-      ['pied', 2, 'white patches'],
-      ['ghost', 3, 'white, with dark eyes'],
-      ['albino', 3, 'no black in it, and pink eyes']
+      ['wild', 0, '', ''],
+      ['dusky', 0, 'dark', 'a shade darker than most'],
+      ['pale', 0, 'pale', 'a shade paler than most'],
+      ['brick', 1, 'brick red', 'a touch of red'],
+      ['golden', 1, 'yellow', 'a touch of yellow'],
+      ['slate', 1, 'grey', 'a touch of grey'],
+      ['blue', 2, 'blue', 'a touch of blue'], // no yellow in it: a green frog without any yellow is a blue one
+      ['pied', 2, 'white patches', 'a white patch or two'],
+      ['ghost', 3, 'white with dark eyes', 'half way to white'],
+      ['albino', 3, 'cream with pink eyes', 'hardly any black in it']
     ],
     // pattern
     p: [
-      ['plain', 0, ''],
-      ['freckled', 0, 'freckles'],
-      ['spotted', 0, 'spots'],
-      ['blotched', 0, 'blotches'],
-      ['striped', 0, 'a pale line down the back'],
-      ['banded', 1, 'bands across the legs'],
-      ['masked', 1, 'a mask'],
-      ['marbled', 1, 'marbled'],
-      ['lined', 1, 'a line down each side'],
-      ['netted', 2, 'a net pattern'],
-      ['ringed', 2, 'false eyes'],
-      ['starry', 3, 'covered in stars']
+      ['plain', 0, '', ''],
+      ['freckled', 0, 'freckles', 'a few freckles'],
+      ['spotted', 0, 'spots', 'a few spots'],
+      ['blotched', 0, 'blotches', 'the odd blotch'],
+      ['striped', 0, 'a pale line down its back', 'a faint line down its back'],
+      ['banded', 1, 'bands on its legs', 'faint bands on its legs'],
+      ['masked', 1, 'a dark mask', 'the beginnings of a mask'],
+      ['marbled', 1, 'marbled all over', 'slightly marbled'],
+      ['lined', 1, 'a line down each side', 'a faint line down each side'],
+      ['netted', 2, 'a net pattern', 'a faint net pattern'],
+      ['ringed', 2, 'false eyes', 'the beginnings of false eyes'],
+      ['starry', 3, 'covered in stars', 'a star here and there']
     ],
     // one part of it in another colour
     a: [
-      ['none', 0, ''],
-      ['lips', 0, 'white lips'],
-      ['throat', 0, 'a yellow throat'],
-      ['flanks', 1, 'blue sides'],
-      ['thighs', 1, 'orange thighs'],
-      ['hands', 2, 'red hands and feet'],
-      ['belly', 2, 'a fire belly']
+      ['none', 0, '', ''],
+      ['lips', 0, 'white lips', 'pale lips'],
+      ['throat', 0, 'a yellow throat', 'a yellowish throat'],
+      ['flanks', 1, 'blue sides', 'bluish sides'],
+      ['thighs', 1, 'orange thighs', 'slightly orange thighs'],
+      ['hands', 2, 'red hands', 'reddish hands'],
+      ['belly', 2, 'a fire belly', 'a glow underneath']
     ],
     // skin and build
     x: [
-      ['usual', 0, ''],
-      ['warty', 0, 'more warts than usual'],
-      ['smooth', 0, 'no warts at all'],
-      ['wrinkled', 1, 'skin a size too large'],
-      ['spiny', 1, 'spines'],
-      ['fringed', 1, 'fringed legs'],
-      ['nosed', 2, 'a pointed nose'],
-      ['horned', 2, 'horns over the eyes'],
-      ['mossy', 2, 'skin like moss'],
-      ['hairy', 3, 'something like hair']
+      ['usual', 0, '', ''],
+      ['warty', 0, 'a great many warts', 'a few more warts than usual'],
+      ['smooth', 0, 'no warts at all', 'hardly any warts'],
+      ['wrinkled', 1, 'skin a size too large', 'slightly loose skin'],
+      ['spiny', 1, 'spines', 'a spine or two'],
+      ['fringed', 1, 'fringed legs', 'slightly frilly legs'],
+      ['nosed', 2, 'a pointed nose', 'a slight point to its nose'],
+      ['horned', 2, 'horns over its eyes', 'the beginnings of horns'],
+      ['mossy', 2, 'skin like moss', 'slightly mossy skin'],
+      ['hairy', 3, 'something like hair', 'a bit of fluff']
     ],
     // eyes
     e: [
-      ['usual', 0, ''],
-      ['copper', 0, 'copper eyes'],
-      ['silver', 1, 'silver eyes'],
-      ['red', 1, 'red eyes'],
-      ['black', 2, 'black eyes'],
-      ['ringed', 2, 'eyes with a blue ring']
+      ['usual', 0, '', ''],
+      ['copper', 0, 'copper eyes', 'a glint of copper in its eyes'],
+      ['silver', 1, 'silver eyes', 'a glint of silver in its eyes'],
+      ['red', 1, 'red eyes', 'a glint of red in its eyes'],
+      ['black', 2, 'black eyes', 'very dark eyes'],
+      ['ringed', 2, 'blue rings round its eyes', 'a faint blue ring round each eye']
     ]
   };
 
+  // Who has it in real life. All of this was looked up, and if you add one, make sure that it is true.
+  X.FACTS = {
+    // in the blood
+    storm:
+      'In Germany people kept a tree frog in a jar with a ladder, and asked it about the weather. A weather frog is now a person on television.',
+    frost:
+      'In the far north common frogs can be under the ice for nine months of the year. They go on moving about down there.',
+    ember:
+      'Young reed frogs in West Africa know the sound of fire. If you play it to them, they get up and leave.',
+    moon:
+      'Toads like to arrive at their ponds around the full Moon. Somebody counted, for years, in Italy and in Britain.',
+    gold:
+      'In China there is a toad with three legs and a coin in its mouth, who brings money. He must not face the door, or it goes out again.',
+    moss:
+      'The moss frogs of South Africa lay their eggs in moss, and nobody ever goes in the water. What comes out is four millimetres of frog.',
+    // colours
+    'c.dusky':
+      'Tree frogs are bright green. Around Chernobyl a good many of them are nearly black. It seems to have helped.',
+    'c.pale':
+      'When it gets to forty degrees, some of the reed frogs of Africa turn white, and go on sitting in the sun.',
+    'c.brick':
+      'The tomato frog of Madagascar is as red as one. Whoever bites it gets a mouthful of glue.',
+    'c.golden':
+      'The golden frog of Panama lives beside streams so loud that nobody can hear it. So it waves.',
+    'c.slate':
+      'There are two grey tree frogs in America that look exactly alike. One has twice as many chromosomes. They can tell by the voice.',
+    'c.blue':
+      'A green frog is a blue one with yellow on top. Once in a great while somebody leaves out the yellow.',
+    'c.pied':
+      'The pied warty frog is brown and white, and looks like something that a bird has done. That is the whole idea.',
+    'c.ghost':
+      'One that is white all over with dark eyes is leucistic. It is not an albino. It is asked about this a good deal.',
+    'c.albino':
+      'An albino has no black in it anywhere. Its eyes are pink because there is nothing in front of the blood.',
+    // patterns
+    'p.freckled':
+      'In 2017 somebody shone an ultraviolet lamp on a polka-dot tree frog, looking for something else. The whole frog lit up.',
+    'p.spotted':
+      'A new kind of leopard frog was found in New York City. It had been there the whole time. It was the croak that gave it away.',
+    'p.blotched':
+      'You tell an American toad from a Fowler\'s toad by counting the warts in each blotch. One or two, and it is American. The toad waits.',
+    'p.striped':
+      'The natterjack toad has a yellow line down its back. It runs instead of hopping, and can be heard a mile away.',
+    'p.banded':
+      'When a common frog sits down, the bands on its legs meet the ones on its body, and it stops being the shape of a frog.',
+    'p.masked':
+      'The wood frog wears a mask. It is thought to hide the eye. It has never robbed anybody.',
+    'p.marbled':
+      'The marbled reed frog moved five hundred kilometres across South Africa in about ten years. Part of that was in other people\'s pot plants.',
+    'p.lined':
+      'A green frog has a ridge down each side. A bullfrog\'s only goes round its ear. That is how you tell them apart, if they let you look.',
+    'p.netted':
+      'The back of a reticulated glass frog looks like his own eggs. He sits beside them day and night, and wasps are thought to find it confusing.',
+    'p.ringed':
+      'The Cuyaba dwarf frog has two false eyes on its bottom. If you frighten it, it lifts that up and looks at you.',
+    'p.starry':
+      'Science lost the starry night toad for nearly thirty years. The Arhuaco people of Colombia, who live next to it, had not noticed.',
+    // one part of it
+    'a.lips':
+      'The white-lipped tree frog barks like a large dog. When it is upset it mews like a cat.',
+    'a.throat':
+      'The male green frog has a bright yellow throat, and a voice like somebody plucking a loose banjo string.',
+    'a.flanks':
+      'Red-eyed tree frogs have blue sides in some places, and orange or purple ones in others. She would rather have somebody local.',
+    'a.thighs':
+      'The grey tree frog is orange on the inside of its legs. You only see it when it jumps, and by then it has jumped.',
+    'a.hands':
+      'Some harlequin toads have bright red soles. You see them one at a time, as it walks away.',
+    'a.belly':
+      'A fire-bellied toad that feels threatened bends over backwards to show you its belly. If you still have not seen it, it lies on its back.',
+    // skin and build
+    'x.warty':
+      'The dusky gopher frog is covered in warts. When it is frightened it puts its hands over its eyes.',
+    'x.smooth':
+      'The clawed frog has an antibiotic in its skin. It was found in 1987, by a man who wondered why his frogs always got better.',
+    'x.wrinkled':
+      'The Titicaca water frog breathes through its skin, so it has brought plenty. When that is not enough it does push-ups.',
+    'x.spiny':
+      'Every year the male Emei moustache toad grows a moustache of ten to sixteen spines, fights about it, and loses it again.',
+    'x.fringed':
+      'The last Rabbs\' fringe-limbed tree frog lived in Atlanta until 2016, and was called Toughie. There is one recording of him.',
+    'x.nosed':
+      'The Pinocchio frog was discovered when it sat down on somebody\'s rice. Its nose goes up when it sings.',
+    'x.horned':
+      'A horned frog\'s tongue can pull more than the whole frog weighs. Somebody has measured it, with a piece of glass.',
+    'x.mossy':
+      'The Vietnamese mossy frog looks like moss. If that does not work, it rolls into a ball and pretends to be dead.',
+    'x.hairy':
+      'What the hairy frog has is not hair, but skin, probably to breathe with. Pick him up, and he seems to break his own toes to have claws.',
+    // eyes
+    'e.copper':
+      'George Orwell wrote that a toad has about the most beautiful eye of any living creature. The toad has not replied.',
+    'e.silver':
+      'Peron\'s tree frog has silver eyes with a cross in the middle, and laughs. It is also called the maniacal cackle frog.',
+    'e.red':
+      'A red-eyed tree frog sleeps behind an eyelid that it can see through. You see nothing, and it sees you coming.',
+    'e.black':
+      'The pupils of frogs come in seven shapes. Two of them are fans, and one is a triangle. In a black eye nobody can tell.',
+    'e.ringed':
+      'Some of the tree frogs of Madagascar have a bright blue ring round the eye. It may be how they tell each other apart.'
+  };
+
   /* ---------- names ---------- */
+  // A first name nobody in the pond has (text.js, NAMES), and a second one after something about it. Not longer than 34 letters, both together.
   X.CALLED = {
-    first: ['Colin', 'Beatrice', 'Horace', 'Maud', 'Percy', 'Olive', 'Rupert', 'Enid', 'Cedric', 'Winifred', 'Basil', 'Dorothy', 'Humphrey', 'Ivy', 'Reginald', 'Mabel', 'Clarence', 'Edith', 'Monty', 'Prudence'],
-    // after what it looks like, what it is good at, or what is in its blood
-    storm: ['the Damp', 'of the Weather'], frost: ['the Cold', 'from Upstairs'], ember: ['the Warm', 'from the Kitchen'], moon: ['by Night', 'the Pale'],
-    gold: ['the Well-off', 'and Sons'], moss: ['the Green', 'of the Garden'], any: ['the Unlikely', 'the Other One', 'the Second', 'who hums']
+    first: [
+      'Ada', 'Albert', 'Alfred', 'Algernon', 'Alma', 'Ambrose', 'Amos', 'Archibald', 'Arnold', 'Arthur', 'Audrey', 'Barnaby', 'Basil', 'Beatrice',
+      'Bertram', 'Bessie', 'Betty', 'Blanche', 'Bridget', 'Cecil', 'Cedric', 'Clarence', 'Clement', 'Constance', 'Cordelia', 'Cuthbert', 'Cynthia',
+      'Cyril', 'Daphne', 'Deirdre', 'Delia', 'Dilys', 'Dora', 'Doris', 'Dorothy', 'Douglas', 'Dudley', 'Edgar', 'Edith', 'Edna', 'Edwin', 'Elsie',
+      'Enid', 'Eric', 'Ernest', 'Esme', 'Ethel', 'Eunice', 'Eustace', 'Fergus', 'Flora', 'Florence', 'Frank', 'Freda', 'Geoffrey', 'George',
+      'Gilbert', 'Gladys', 'Gloria', 'Godfrey', 'Gordon', 'Griselda', 'Gwendoline', 'Harold', 'Harriet', 'Hattie', 'Hector', 'Henrietta',
+      'Herbert', 'Hester', 'Hilda', 'Horace', 'Hubert', 'Hugh', 'Humphrey', 'Ida', 'Imelda', 'Irene', 'Iris', 'Ivor', 'Ivy', 'Jasper', 'Jemima',
+      'Joyce', 'Kenneth', 'Lavinia', 'Leopold', 'Leslie', 'Lionel', 'Lottie', 'Mabel', 'Madge', 'Margaret', 'Marmaduke', 'Martha', 'Maud',
+      'Maurice', 'Mildred', 'Millicent', 'Minnie', 'Monty', 'Mortimer', 'Muriel', 'Myrtle', 'Nellie', 'Neville', 'Nora', 'Octavia', 'Olive',
+      'Oswald', 'Patience', 'Pearl', 'Percival', 'Percy', 'Petunia', 'Phyllis', 'Prudence', 'Quentin', 'Reginald', 'Rhoda', 'Ronald', 'Rosemary',
+      'Rufus', 'Rupert', 'Sidney', 'Stanley', 'Sybil', 'Thelma', 'Ursula', 'Vera', 'Vernon', 'Violet', 'Walter', 'Wilfred', 'Winifred'
+    ],
+    // what is in its blood
+    storm: ['of the Weather', 'Thunder', 'the Overcast', 'in a Mackintosh', 'of the Met Office', 'Under a Cloud', 'with the Umbrella', 'the Rumbling'],
+    frost: ['the Cold', 'of the Back Step', 'in Two Cardigans', 'the Unheated', 'Below Zero', 'Chilblain', 'from the Fridge', 'who is always cold'],
+    ember: ['the Warm', 'from the Kitchen', 'by the Stove', 'of the Airing Cupboard', 'Cinders', 'Teacake', 'the Smouldering', 'Hot Toddy'],
+    moon: ['by Night', 'of the Small Hours', 'by Moonlight', 'the Tidal', 'of the Far Side', 'who is up late', 'High Tide', 'the Luminous'],
+    gold: ['the Well-off', 'and Sons', 'of Private Means', 'Esquire', 'and Partners', 'the Insured', 'with the Boat', 'Limited'],
+    moss: ['the Green', 'of the Garden', 'of the Compost', 'from the Shed', 'Under the Fern', 'of the Allotment', 'the Unmown', 'in the Long Grass'],
+    // what it looks like, if it has two of that gene
+    'c.dusky': ['in the Shade', 'of the Coal Shed', 'Soot', 'After Dark', 'the Unlit'],
+    'c.pale': ['the Faint', 'Buttermilk', 'of the Indoors', 'who burns easily'],
+    'c.brick': ['Brick', 'the Embarrassed', 'Paprika', 'of the Red Lion'], 'c.golden': ['Custard', 'the Mustard', 'Marigold', 'of the Yellow Pages'],
+    'c.slate': ['the Grey', 'Drizzle', 'of the Civil Service', 'Pebble'],
+    'c.blue': ['the Blue', 'Bluebottle', 'Inkpen', 'of the Deep End', 'in Royal Blue'],
+    'c.pied': ['Patch', 'the Part-time', 'Domino', 'of the Dairy', 'Badger'],
+    'c.ghost': ['the Unseen', 'of the West Wing', 'Pillowcase', 'the Draught', 'who was here before'],
+    'c.albino': ['Meringue', 'the Underdone', 'Cream Tea', 'in Pink Spectacles'], 'p.freckled': ['Speckle', 'Nutmeg', 'of the Seaside', 'Crumb'],
+    'p.spotted': ['Spot', 'Dalmatian', 'of the Dotted Line', 'Measles'], 'p.blotched': ['Inkblot', 'Gravy', 'the Unironed', 'the Map of Wales'],
+    'p.striped': ['Centre-Parting', 'of the Middle Lane', 'the Straight', 'Zip'], 'p.banded': ['Football Socks', 'in Odd Socks', 'Deckchair', 'Humbug'],
+    'p.masked': ['the Masked', 'of No Fixed Address', 'Incognito', 'the Getaway Driver'],
+    'p.marbled': ['Marbles', 'of the Grand Staircase', 'Endpaper', 'Stilton'],
+    'p.lined': ['Tramlines', 'the Underlined', 'of the Hard Shoulder', 'Pinstripe'],
+    'p.netted': ['Hairnet', 'String Vest', 'the Caught', 'of the Tennis Club'],
+    'p.ringed': ['Four-Eyes', 'who is watching', 'the Rear View', 'Two Fried Eggs'],
+    'p.starry': ['of the Milky Way', 'Twinkle', 'the Astronomical', 'Orion', 'Ursa Minor'],
+    'a.lips': ['Milk Moustache', 'the Tight-Lipped', 'Toothpaste'], 'a.throat': ['Cravat', 'of the Choir', 'Lemon Drop'],
+    'a.flanks': ['Sideways', 'in a Blue Waistcoat', 'on the Side'], 'a.thighs': ['Marmalade', 'Satsuma', 'in Orange Shorts'],
+    'a.hands': ['Red-Handed', 'Caught in the Act', 'Jam Fingers'], 'a.belly': ['Hot Water Bottle', 'Underfloor Heating', 'Tangerine'],
+    'x.warty': ['Gherkin', 'the Knobbly', 'Cobblestone', 'Bramble'], 'x.smooth': ['Butter', 'the Polished', 'of the Good Soap', 'Velvet'],
+    'x.wrinkled': ['in a Larger Size', 'Laundry', 'Hand-Me-Down', 'Rumple'], 'x.spiny': ['Thistle', 'Pincushion', 'the Prickly', 'of the Rose Bed'],
+    'x.fringed': ['Lampshade', 'Doily', 'of the Curtains', 'Tassel'], 'x.nosed': ['Nose First', 'Cyrano', 'the Pointed', 'of the Long Nose'],
+    'x.horned': ['Viking', 'the Supercilious', 'Eyebrows', 'of the Horns'], 'x.mossy': ['the Overgrown', 'of the North Face', 'Lawn', 'Underlay'],
+    'x.hairy': ['Whiskers', 'the Unshaven', 'Mutton Chops', 'of the Barber Shop'], 'e.copper': ['Tuppence', 'Penny', 'Saucepan'],
+    'e.silver': ['Sixpence', 'Teaspoon', 'Tinsel'], 'e.red': ['Brake Lights', 'who has not slept', 'Ruby'],
+    'e.black': ['Buttons', 'Liquorice', 'Currant'], 'e.ringed': ['Goggles', 'Monocle', 'Saucers'],
+    // what it is good at
+    loud: ['the Loud', 'Foghorn', 'of the Town Hall', 'Megaphone'], quick: ['the Brisk', 'in a Hurry', 'Express', 'Two Minutes'],
+    strong: ['the Load-Bearing', 'of the Piano Movers', 'Sturdy', 'who can lift that'], smelly: ['the Ripe', 'Kipper', 'Downwind', 'of the Bins'],
+    polite: ['After You', 'If You Please', 'the Civil', 'of Good Manners'], sticky: ['Treacle', 'Flypaper', 'Toffee', 'the Tacky'],
+    early: ['Before Breakfast', 'up at Five', 'the Early', 'of the Milk Round'],
+    late: ['the Late', 'up Past Bedtime', 'Owl', 'of the Midnight Snack'], damp: ['the Damp', 'Puddle', 'of the Wet End', 'Wellingtons'],
+    thrifty: ['Coupon', 'Half-Price', 'of the Jumble Sale', 'the Careful'], bendy: ['Elastic', 'Macaroni', 'the Flexible', 'of the Yoga Class'],
+    nosy: ['Behind the Curtain', 'of Number Nine', 'What Was That', 'the Interested'], lucky: ['Clover', 'of the Raffle', 'the Fortunate', 'Sevens'],
+    broody: ['Mother Hen', 'Tea Cosy', 'the Sitter', 'Clutch'], bossy: ['Clipboard', 'of the Committee', 'Right Then', 'the Boss'],
+    calm: ['Never Mind', 'Camomile', 'the Unruffled', 'of the Still Water'],
+    sleepy: ['Forty Winks', 'the Horizontal', 'Five More Minutes', 'Eiderdown'], sharp: ['Tack', 'Vinegar', 'the Sharp', 'Scissors'],
+    steady: ['As Usual', 'Nine to Five', 'the Reliable', 'Metronome'], motherly: ['Have You Eaten', 'Scones', 'the Numerous', 'of the Nursery'],
+    generous: ['My Round', 'Second Helping', 'of the Large Portions', 'the Kind'],
+    proud: ['the Magnificent', 'with the Medal', 'Portrait in Oils', 'the First'],
+    hungry: ['Elevenses', 'the Peckish', 'Before Lunch', 'of the Pudding'], greasy: ['More or Less', 'Near Enough', 'the Approximate', 'Roughly'],
+    // or nothing in particular
+    any: ['from Upstairs', 'from Next Door', 'the Unlikely', 'the Other One', 'the Second', 'the Younger', 'the Original', 'of Slough', 'who hums',
+      'whom nobody invited']
   };
 
   /* ---------- the rules ---------- */
@@ -274,14 +504,25 @@
     }
     return o;
   }
-  // The same in words, the most striking first: ['blue', 'a net pattern', 'red hands and feet'].
-  const words = l => {
-    const o = shown(l);
-    return LOCI.map(k => ({ w: X.GENOME[k].find(q => q[0] === o[k].id), k: o[k].k }))
-      .filter(q => q.w && q.w[2] && q.k)
-      .sort((a, b) => b.k - a.k || b.w[1] - a.w[1])
-      .map(q => (q.k < 0.6 ? 'a little ' + q.w[2].replace(/^a /, 'of a ') : q.w[2]));
-  };
+  // What there is to be seen of it, one line for each, the most striking first: { key: 'c.blue', k: how much, row: from X.GENOME }.
+  function signs(l) {
+    const o = shown(l),
+      list = LOCI.map(k => ({ key: k + '.' + o[k].id, k: o[k].k, row: X.GENOME[k].find(q => q[0] === o[k].id) })).filter(q => q.k && q.row && q.row[2]);
+    // An albino has the eyes of an albino, whatever else it has been given.
+    return list.filter(q => q.key[0] !== 'e' || o.c.id !== 'albino').sort((a, b) => b.k - a.k || b.row[1] - a.row[1]);
+  }
+  const whole = q => q.k > 0.6; // two copies, or one that gets its way. With one copy there is only a little of it
+  // The same in words: ['blue', 'a net pattern', 'slightly loose skin']. loud: only what shows in full.
+  const SAME = { 'a.flanks': 'c.blue', 'a.throat': 'c.golden', 'a.hands': 'c.brick' }; // blue sides are nothing special on somebody who is blue all over
+  function words(l, loud) {
+    const all = signs(l).filter(q => !loud || whole(q)),
+      has = all.filter(whole).map(q => q.key),
+      eyes = all.some(q => q.key[0] === 'e'),
+      list = all.filter(q => !has.includes(SAME[q.key]));
+    return list.map(q => (!whole(q) ? q.row[3] : q.key === 'c.ghost' && eyes ? 'white all over' : q.row[2]));
+  }
+  // And who has that in real life, one sentence or two for each thing that shows in full.
+  const facts = l => signs(l).filter(whole).map(q => X.FACTS[q.key]);
 
   function rules(core) {
     const { S, D, x, add, apply, gain, pay, seconds, buff, emit, touch, bought, steps, rain, spawnSpecial, recalc, away } = core,
@@ -609,9 +850,24 @@
     function join(r) {
       r.u = S.uid++;
       S.rares.push(r);
+      note(r);
       if (r.t > (S.life.tier || 0)) S.life.tier = r.t;
       touch();
       return r;
+    }
+    // What there has been so far, for the Guide (album.js). It is kept when they go. By name, as in X.CALLED and X.FACTS:
+    //   'c.blue'      which kind it was that had this gene in full, the first time, or '' if only a little of it has been seen
+    //   'k.dart'      how rare the best of this kind was, plus one
+    //   't.3'         how many there have been of this tier
+    //   'storm'       how many had this in their blood, and 'storm+moon' how many had both, in this order
+    function note(r) {
+      const A = (S.life.seen = S.life.seen || {}),
+        more = k => (A[k] = (A[k] || 0) + 1);
+      for (const q of signs(r.l)) if (!A[q.key]) A[q.key] = whole(q) ? r.k : '';
+      A['k.' + r.k] = Math.max(A['k.' + r.k] || 0, r.t + 1);
+      more('t.' + r.t);
+      for (const e of new Set(r.e)) more(e);
+      if (r.e.length > 1) more(r.e.join('+'));
     }
     // Let one go. It puts in a word for you with whoever loses the boxes.
     function release(u) {
@@ -772,6 +1028,7 @@
         }
         if (n >= need(q.id) && !told[q.id]) {
           told[q.id] = 1;
+          if (!loud) S.life.asleep = (S.life.asleep || 0) + 1; // it was ready while you were out
           emit('army', { kind: q.id, n });
         }
       }
@@ -804,6 +1061,7 @@
       last = null;
     }
 
+    if (!S.life.seen) S.rares.forEach(note);
     return {
       first, then, tick, meta,
       of, led, active, mass, need, ready, calls, now, leads, strength, full, room: ROOM,
@@ -815,5 +1073,5 @@
     };
   }
 
-  TE.rares = { rules, rollLook, mixLook, shown, words };
+  TE.rares = { rules, rollLook, mixLook, shown, words, facts, signs };
 })(typeof window !== 'undefined' ? window : globalThis);
