@@ -560,8 +560,9 @@
     // Somebody is buying toads: nothing above their finger moves until they stop. Nor does it while a tongue is going down the list.
     const busy = (!force && performance.now() - touched < 1500) || !!(sweep && !sweep.turn);
     // improvements. The toads underneath have to be on the screen as well, and the bar at the top takes the place of one card, and whoever wants to be king of two
+    if (!($('#p-pond').scrollTop > 4)) fewer = TE.court.open() ? 2 : 0; // only while you can see it
     const room =
-      allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : Math.max(1, (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (under() ? 1 : 0) - (TE.court.open() ? 2 : 0));
+      allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : Math.max(1, (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (under() ? 1 : 0) - fewer);
     const box = $('#ideas'),
       ups = g.upgradesOpen().sort((a, b) => a.cost - b.cost),
       shown = ups.slice(0, allIdeas ? 99 : room),
@@ -1147,7 +1148,7 @@
     L.innerHTML = '';
     if (page === 'toads') {
       if (S.life.kings || S.run.king)
-        L.append(el('p', 'soft', `Late in every life the frogs want a king, and from the second life on, a little later, a queen as well. If the two are of the same kind: all flies +${Math.round((X.COUPLE - 1) * 100)}%.`));
+        L.append(el('p', 'soft', `Late in every life the frogs want a king, and from the second life on, if there is time, a queen as well. If the two are of the same kind: all flies +${Math.round((X.COUPLE - 1) * 100)}%.`));
       for (const q of ALL) {
         const met = S.met[q.id],
           n = el(
@@ -1687,7 +1688,7 @@
     for (const p of $('#panels').children) p.hidden = p.id !== 'p-' + id;
     for (const b of $('#tabs').children) {
       b.setAttribute('aria-selected', b.dataset.tab === id);
-      if (b.dataset.tab === id) b.classList.remove('new');
+      if (b.dataset.tab === id) (b.classList.remove('new'), (b._new = false));
     }
     sig.genes = sig.you = sig.guide = '';
     $('#bank').dataset.tab = id;
@@ -2037,6 +2038,7 @@
     gap = 0;
   }
   let touched = -1e9,
+    fewer = 0, // improvements, to make room for whoever wants to be king
     owed = 0, // how far the shop has been moved from under you, to keep the same toad under your thumb
     boughtUp = -1e9;
   // And when your thumb has gone, it goes back to where it was. Otherwise it walks off down the page, one newcomer at a time.

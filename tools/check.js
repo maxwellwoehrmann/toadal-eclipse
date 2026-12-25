@@ -1293,6 +1293,11 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   }
 
   // What each of them brings, compared with the same pond without them.
+  const away = (g, h, times) => {
+    // and it is still true for somebody whose genes do the same
+    for (const q of [g, h]) (q.state.genes.kaeru = 4), q.recalc();
+    return g.derived.offRate === 2 && close(h.derived.offRate, times * g.derived.offRate);
+  };
   const DOES = {
     common: (g, h) => close(h.derived.perSecAll, 1.5 * g.derived.perSecAll),
     peeper(g, h) {
@@ -1336,7 +1341,10 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       own[X.TOADS.findIndex(q => q.id === 'dart')]++;
       return half && one && all && free().join() === own.join(); // twice as many, and whoever moves in later brings one as well
     },
-    wood: (g, h) => close(h.derived.perSecAll, 1.25 * g.derived.perSecAll) && g.derived.offRate === 1 && h.derived.offRate === 3,
+    wood(g, h) {
+      const now = close(h.derived.perSecAll, 1.25 * g.derived.perSecAll) && g.derived.offRate === 1 && h.derived.offRate === 3;
+      return now && away(g, h, 3);
+    },
     cane: (g, h) => X.TOADS.every(q => (h.state.free[q.id] || 0) === (h.bought(q.id) ? 30 : 0)),
     spadefoot(g, h) {
       for (const q of [g, h]) (q.state.toads.spadefoot = 50), q.recalc();
@@ -1367,7 +1375,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     },
     goliath: (g, h) => X.TOADS.every(q => Math.abs(h.toadCost(q.id) * 10 - g.toadCost(q.id)) <= 10),
     clawed: (g, h) => h.derived.spawnNow === Math.floor(1.25 * g.derived.x('spawn') * g.worth(g.state.life.made)) && h.derived.spawnNow > g.derived.spawnNow,
-    log: (g, h) => close(h.derived.perSecAll, 1.4 * g.derived.perSecAll) && close(h.derived.click, 1.4 * g.derived.click) && h.derived.offRate === 2,
+    log: (g, h) => close(h.derived.perSecAll, 1.4 * g.derived.perSecAll) && close(h.derived.click, 1.4 * g.derived.click) && h.derived.offRate === 2 && away(g, h, 2),
     stork(g, h) {
       const now = close(h.derived.perSecAll, 1.75 * g.derived.perSecAll) && close(h.derived.click, 1.75 * g.derived.click),
         S = h.state;
