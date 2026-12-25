@@ -94,7 +94,9 @@
     if (C.off === undefined) hang(f);
     else if (leave(f)) return end(true);
     if (dt > 0) f.rot += (clamp((f.x - was) / dt / V.U, -1, 1) * 0.5 - f.rot) * Math.min(1, dt * 9);
+    // Everybody looks at it, with both eyes open.
     V.hero.awe = { x: f.x, y: f.y, from: Math.min(V.t - 0.14, V.hero.awe ? V.hero.awe.from : V.t), until: V.t + 0.2 };
+    for (const q of V.toads) q.awake = V.t + 0.2;
     if (C.on === undefined) {
       if (C.t < IN) return;
       C.on = C.t;
@@ -135,8 +137,10 @@
     C.text = F.short(g.derived.reach, g.moonM());
     C.em = wide(C.text);
     V.strained = true;
-    C.g = V.shoot(V.hero, { ...tip(0), dead: true }, { w: 1.75, hold: 99, out: UP, onHit: atFullStretch });
-    C.g.bend = -0.05;
+    const at = tip(0),
+      m = V.mouthOf(V.hero);
+    C.g = V.shoot(V.hero, { ...at, dead: true }, { w: 1.75, hold: 99, out: UP, onHit: atFullStretch });
+    C.g.bend = clamp((at.x - m.x) / (at.y - m.y), -1, 1) * 0.1; // taut, and as far from his other eye as that allows
     C.wide = C.g.w;
   }
   // The end of the tongue. more: how hard he is trying, 0 to about 1.

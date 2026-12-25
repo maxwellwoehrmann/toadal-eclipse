@@ -354,7 +354,7 @@
     if (!quietly) arrive(at, S.cards.length < 2);
     return at;
   }
-  // first: nobody has ever written to you, so you do not know what that is on the water, and are told at once.
+  // first: nobody has ever written to you, so you do not know what that is on the water, and will certainly be told.
   function arrive(at, first) {
     const n = U.el('button', 'post', '<canvas width="96" height="72"></canvas>');
     n.setAttribute('aria-label', 'A postcard');
@@ -382,7 +382,7 @@
       n.remove();
       U.news('cards'); // it is in the Guide now
     }, 60000);
-    voice('There is a postcard for you.', { p: 2, cue: first });
+    voice('There is a postcard for you.', { p: first ? 4 : 2 });
   }
   function landOnWall() {
     const box = $('#bank').getBoundingClientRect();

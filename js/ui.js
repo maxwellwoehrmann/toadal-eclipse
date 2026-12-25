@@ -184,7 +184,7 @@
     if (only) for (const q of talk) if (q.tag !== 'chase') q.at += dt * 1000;
     if (mute()) {
       v.classList.add('off');
-      if (saying && talkMin > 0) again();
+      if (saying && talkMin > saying.min / 4) again();
       saying = null;
       talkT = 0;
       return;
