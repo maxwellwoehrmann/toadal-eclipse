@@ -30,8 +30,20 @@
   /* ---------- what there is to know about one ---------- */
   // How each kind lays them. This much is true.
   const BED = {
-      common: 'strings', cane: 'strings', peeper: 'stem', clawed: 'weed', spadefoot: 'stem', redeye: 'leaf', dart: 'litter',
-      glass: 'shade', bullfrog: 'raft', wood: 'clump', flying: 'foam', surinam: 'back', goliath: 'stones', purple: 'mud'
+      common: 'strings',
+      cane: 'strings',
+      peeper: 'stem',
+      clawed: 'weed',
+      spadefoot: 'stem',
+      redeye: 'leaf',
+      dart: 'litter',
+      glass: 'shade',
+      bullfrog: 'raft',
+      wood: 'clump',
+      flying: 'foam',
+      surinam: 'back',
+      goliath: 'stones',
+      purple: 'mud'
     },
     IRIS = { copper: '#c4622d', silver: '#cfd6d4', red: '#d8322f', black: '#1b1a1a', ringed: '#58b7d6' },
     PART = { lips: '#fbf7e6', throat: '#f2cf4a', flanks: '#3f7fd0', thighs: '#ef8a34', hands: '#e2572f', belly: '#e8502e' };
@@ -202,10 +214,12 @@
   const MARKS = {
     plain() {},
     freckled(c, P, q) {
-      for (const [rr, a, , , s] of scatter(q.r, 52 * q.k, q.lo, 0.97, 0.09)) on(c, P, q.at, rr, a, () => dot(c, 0, 0, 1 + s * 1.5, 1 + s * 1.5, q.col));
+      for (const [rr, a, , , s] of scatter(q.r, 52 * q.k, q.lo, 0.97, 0.09))
+        on(c, P, q.at, rr, a, () => dot(c, 0, 0, 1 + s * 1.5, 1 + s * 1.5, q.col));
     },
     spotted(c, P, q) {
-      for (const [rr, a, , , s] of scatter(q.r, 13 * q.k, q.lo + 0.03, 0.95, 0.26)) on(c, P, q.at, rr, a, () => dot(c, 0, 0, 3.4 + s * 3, 3.2 + s * 3, q.col));
+      for (const [rr, a, , , s] of scatter(q.r, 13 * q.k, q.lo + 0.03, 0.95, 0.26))
+        on(c, P, q.at, rr, a, () => dot(c, 0, 0, 3.4 + s * 3, 3.2 + s * 3, q.col));
     },
     blotched(c, P, q) {
       for (const [rr, a, , , s] of scatter(q.r, 7 * q.k, q.lo + 0.06, 0.94, 0.42)) on(c, P, q.at, rr, a, () => patch(c, q.r, 8 + s * 5, q.col));
@@ -222,7 +236,8 @@
     },
     banded(c, P, q) {
       const tilt = (q.r() - 0.5) * 0.5;
-      for (const [y, w] of [[-0.66, 6], [0.5, 6.5], [0.82, 4]]) band(c, P, q.at, y + (q.r() - 0.5) * 0.08, tilt, w, q.col);
+      for (const [y, w] of [[-0.66, 6], [0.5, 6.5], [0.82, 4]])
+        band(c, P, q.at, y + (q.r() - 0.5) * 0.08, tilt, w, q.col);
     },
     // over its head, down to where the eyes would be
     masked(c, P, q) {
@@ -233,7 +248,8 @@
         w = P.rx * q.at * 1.1,
         d = 4 + q.r() * 5,
         pts = [];
-      for (let i = 0; i <= 8; i++) pts.push([lerp(w, -w, i / 8), y + Math.sin((i / 8) * Math.PI) * 7 * (P.seed % 2 ? 1 : -0.6) + (i % 2 ? d : -d) * 0.5]);
+      for (let i = 0; i <= 8; i++)
+        pts.push([lerp(w, -w, i / 8), y + Math.sin((i / 8) * Math.PI) * 7 * (P.seed % 2 ? 1 : -0.6) + (i % 2 ? d : -d) * 0.5]);
       c.beginPath();
       c.moveTo(-w, P.cy - P.ry * 1.3);
       c.lineTo(w, P.cy - P.ry * 1.3);
@@ -278,7 +294,7 @@
         rows = [0.56, 0.8, 0.98],
         j = [];
       const at = (i, k) => {
-        const key = ((i % N) + N) % N + k * N,
+        const key = (((i % N) + N) % N) + k * N,
           [da, dr] = j[key] || (j[key] = [(q.r() - 0.5) * 0.22, (q.r() - 0.5) * 0.07]),
           a = ((i + (k % 2) * 0.5) / N) * TAU + da,
           rr = Math.min(0.99, rows[k] + dr);
@@ -386,7 +402,12 @@
     for (let i = 0; i < n; i++) {
       const u = n < 2 ? 0.8 : lerp(-1, 1, i / (n - 1)) + (r() - 0.5) * (0.9 / n),
         size = lerp(z[0], z[1], r());
-      list.push([u * w * (front ? 1 : 0.94), (front ? 2.5 - 6 * u * u : -9 - 3 * r()) + (r() - 0.5) * 4 - size * 0.4, size, u < P.split ? P.one : P.two]);
+      list.push([
+        u * w * (front ? 1 : 0.94),
+        (front ? 2.5 - 6 * u * u : -9 - 3 * r()) + (r() - 0.5) * 4 - size * 0.4,
+        size,
+        u < P.split ? P.one : P.two
+      ]);
     }
     spawn(c, P, list.sort((a, b) => a[1] - b[1]));
   }
@@ -415,7 +436,8 @@
     c.fillStyle = '#25322c';
     c.fill();
   }
-  const arc = (x, y, rx, ry, a, b, n = 14) => Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(lerp(a, b, i / n)) * rx, y + Math.sin(lerp(a, b, i / n)) * ry]);
+  const arc = (x, y, rx, ry, a, b, n = 14) =>
+    Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(lerp(a, b, i / n)) * rx, y + Math.sin(lerp(a, b, i / n)) * ry]);
   function leaf(c, x, y, len, wide, a, col, ink, veins = 4) {
     const rim = () => {
       c.beginPath();
@@ -542,12 +564,15 @@
         c.stroke();
       }
       c.restore();
-      if (front) spawn(c, P, [[-d * 38, -5, 8.6, P.two], [-d * 25, -1, 7, P.two], [d * 29, -3, 7.6, P.one]]);
+      if (front)
+        spawn(c, P, [[-d * 38, -5, 8.6, P.two], [-d * 25, -1, 7, P.two], [d * 29, -3, 7.6, P.one]]);
     },
     // what fell off the trees last year
     litter(c, P, front) {
       const r = seeded(P.seed * 3 + 1);
-      if (!front) for (const [x, y, len, w, a] of [[-14, -7, 62, 17, -2.75], [16, -7, 60, 16, -0.42], [-28, 0, 88, 14, 0.06]]) leaf(c, x, y, len, w, a + (r() - 0.5) * 0.14, DRY[Math.floor(r() * 4)], '#4a2b18', 5);
+      if (!front)
+        for (const [x, y, len, w, a] of [[-14, -7, 62, 17, -2.75], [16, -7, 60, 16, -0.42], [-28, 0, 88, 14, 0.06]])
+          leaf(c, x, y, len, w, a + (r() - 0.5) * 0.14, DRY[Math.floor(r() * 4)], '#4a2b18', 5);
       else {
         leaf(c, 47, 4, 80, 10, Math.PI + 0.05, DRY[P.seed % 4], '#4a2b18', 4);
         spawn(c, P, [[-35, -7, 8.4, P.one], [-24, -3, 6.6, P.two], [36, -6, 7.6, P.one]]);
@@ -603,7 +628,18 @@
         c.strokeStyle = P.ink;
         c.stroke();
       }
-      const pits = front ? [[-37, 0.5], [-19, 4.5], [0, 5.5], [19, 4.5], [38, 0.5]] : [[-45, -10], [45, -10]];
+      const pits = front
+        ? [
+            [-37, 0.5],
+            [-19, 4.5],
+            [0, 5.5],
+            [19, 4.5],
+            [38, 0.5]
+          ]
+        : [
+            [-45, -10],
+            [45, -10]
+          ];
       for (const [x, y] of pits) dot(c, x, y, 7.6, 5.2, P.A.dark);
       spawn(c, P, pits.map(([x, y], i) => [x, y - 1.6, 4.6 + ((P.seed >> i) % 3) * 0.5, i % 2 ? P.one : P.two]));
     },
@@ -643,7 +679,13 @@
         brood(c, P, true, 5, 38, [6, 9]);
         c.beginPath();
         c.moveTo(-58, -6);
-        for (let i = 1; i <= 8; i++) c.quadraticCurveTo(-58 + (i - 0.5) * 14.5, 2 + (i % 2) * 2.4 + r() * 2 - Math.abs(i - 4.5), -58 + i * 14.5, i === 8 ? -6 : 3 - Math.abs(i - 4) * 1.9);
+        for (let i = 1; i <= 8; i++)
+          c.quadraticCurveTo(
+            -58 + (i - 0.5) * 14.5,
+            2 + (i % 2) * 2.4 + r() * 2 - Math.abs(i - 4.5),
+            -58 + i * 14.5,
+            i === 8 ? -6 : 3 - Math.abs(i - 4) * 1.9
+          );
         c.bezierCurveTo(50, 14, -50, 14, -58, -6);
         c.closePath();
         c.fillStyle = '#6a5340';
@@ -652,7 +694,8 @@
         c.lineJoin = 'round';
         c.strokeStyle = '#33241a';
         c.stroke();
-        for (let i = 0; i < 6; i++) dot(c, lerp(-40, 38, i / 5) + r() * 5, 5 + r() * 2.5 - Math.abs(i - 2.5), 2.2 + r() * 2, 1.5 + r(), i % 2 ? '#8a6f56' : '#4b3a2a');
+        for (let i = 0; i < 6; i++)
+          dot(c, lerp(-40, 38, i / 5) + r() * 5, 5 + r() * 2.5 - Math.abs(i - 2.5), 2.2 + r() * 2, 1.5 + r(), i % 2 ? '#8a6f56' : '#4b3a2a');
       }
     }
   };
@@ -682,7 +725,9 @@
       c.globalAlpha = 0.34 + 0.32 * q.s.a.k;
       if (q.s.a.id === 'flanks') for (const s of [-1, 1]) dot(c, s * P.rx, P.cy + 6, 15, 30, col);
       else if (q.s.a.id === 'lips') band(c, P, 0.98, 0.3 * d, 0.1 * d, 6, col);
-      else if (q.s.a.id === 'hands') for (const [x, y] of [[-0.8, -0.5], [0.84, -0.42], [-0.72, 0.72], [0.7, 0.74]]) dot(c, x * P.rx, P.cy + y * P.ry, 12, 11, col);
+      else if (q.s.a.id === 'hands')
+        for (const [x, y] of [[-0.8, -0.5], [0.84, -0.42], [-0.72, 0.72], [0.7, 0.74]])
+          dot(c, x * P.rx, P.cy + y * P.ry, 12, 11, col);
       else dot(c, d * P.rx * 0.22, P.cy + P.ry * (q.s.a.id === 'throat' ? 0.78 : 1), P.rx * 0.9, P.ry * 0.46, col);
       c.restore();
     }
@@ -701,7 +746,14 @@
     // whatever the other parent had on its back is on the layer further in
     const at = P.layers.length ? P.layers[P.layers.length - 1] : 0.84;
     c.globalAlpha = 0.5;
-    MARKS[P.B.s.p.id](c, P, { r, at, lo: P.win / at + 0.04, col: alpha(mix(P.B.mark, P.ink, 0.25), 0.9), pale: alpha(mix(P.B.light, '#ffffff', 0.4), 0.9), k: 0.45 + 0.4 * P.B.s.p.k });
+    MARKS[P.B.s.p.id](c, P, {
+      r,
+      at,
+      lo: P.win / at + 0.04,
+      col: alpha(mix(P.B.mark, P.ink, 0.25), 0.9),
+      pale: alpha(mix(P.B.light, '#ffffff', 0.4), 0.9),
+      k: 0.45 + 0.4 * P.B.s.p.k
+    });
     c.globalAlpha = 1;
     // and in the middle it is clear
     shape(c, P, P.win);
@@ -718,7 +770,10 @@
   // What sticks out of it.
   function outskirts(c, P) {
     const r = seeded(P.seed * 3 + 41),
-      rim = (a, k = 1) => [Math.cos(a) * P.rx * k * (1 + P.sag * Math.sin(a) * 0.55), P.cy + Math.sin(a) * P.ry * k * (a > 0 && a < Math.PI ? 1 - P.sag * 0.6 : 1)];
+      rim = (a, k = 1) => [
+        Math.cos(a) * P.rx * k * (1 + P.sag * Math.sin(a) * 0.55),
+        P.cy + Math.sin(a) * P.ry * k * (a > 0 && a < Math.PI ? 1 - P.sag * 0.6 : 1)
+      ];
     if (P.has('fringed')) {
       shape(c, P, 1.09, 0, 0, 0.022);
       c.fillStyle = alpha(mix(P.one, '#f2fbf0', 0.4), 0.34 + 0.2 * P.has('fringed'));
@@ -791,7 +846,14 @@
       c.clip('evenodd');
       c.globalAlpha = 0.5 + 0.34 * q.k;
     }
-    MARKS[q.id](c, P, { r: seeded(P.seed * 5 + 77), at: 0.985, lo: back ? 0.3 : P.win + 0.06, col: mix(P.A.mark, P.ink, 0.3), pale: mix(P.A.light, '#ffffff', 0.45), k: 0.5 + 0.5 * q.k });
+    MARKS[q.id](c, P, {
+      r: seeded(P.seed * 5 + 77),
+      at: 0.985,
+      lo: back ? 0.3 : P.win + 0.06,
+      col: mix(P.A.mark, P.ink, 0.3),
+      pale: mix(P.A.light, '#ffffff', 0.45),
+      k: 0.5 + 0.5 * q.k
+    });
     c.restore();
   }
   // Something green has moved in, and is no trouble.
@@ -804,7 +866,8 @@
     c.beginPath();
     c.moveTo(-60, 10);
     c.lineTo(-60, P.cy + P.ry * (1 - 0.62 * k));
-    for (let i = 0; i < 8; i++) c.quadraticCurveTo(-60 + i * 15 + 7.5, P.cy + P.ry * (1.06 - 0.62 * k) + r() * 8, -60 + (i + 1) * 15, P.cy + P.ry * (0.94 - 0.5 * k) + r() * 8);
+    for (let i = 0; i < 8; i++)
+      c.quadraticCurveTo(-60 + i * 15 + 7.5, P.cy + P.ry * (1.06 - 0.62 * k) + r() * 8, -60 + (i + 1) * 15, P.cy + P.ry * (0.94 - 0.5 * k) + r() * 8);
     c.lineTo(60, 10);
     c.closePath();
     c.fillStyle = 'rgba(94,150,62,.42)';
@@ -944,7 +1007,7 @@
       key = P.id + '@' + step;
     let s = kept.get(key);
     if (!s) {
-      if (kept.size > 40) for (const [k, q] of [...kept].sort((a, b) => a[1].used - b[1].used).slice(0, 14)) kept.delete(k);
+      if (kept.size > 14) for (const [k] of [...kept].sort((a, b) => a[1].used - b[1].used).slice(0, 7)) kept.delete(k);
       const k = step / 100,
         make = fn => {
           const cv = document.createElement('canvas');
@@ -1190,7 +1253,12 @@
         if (y > y1) y1 = y;
       }
     const u = 100 / (n * 0.5);
-    m = { w: Math.max(20, x1 - x0 + 1) * u, h: Math.max(20, y1 - y0 + 1) * u, x: ((x0 + x1 + 1) / 2 - n / 2) * u, y: ((y0 + y1 + 1) / 2 - n * 0.76) * u };
+    m = {
+      w: Math.max(20, x1 - x0 + 1) * u,
+      h: Math.max(20, y1 - y0 + 1) * u,
+      x: ((x0 + x1 + 1) / 2 - n / 2) * u,
+      y: ((y0 + y1 + 1) / 2 - n * 0.76) * u
+    };
     rooms.set(id, m);
     return m;
   }
@@ -1248,7 +1316,15 @@
     const awake = o.ripe || k >= 0.999,
       e = P.L.eye,
       shut = o.lid !== undefined ? o.lid : !awake ? 1 : Math.sin(t * 1.3 + P.seed) > 0.982 || Math.sin(t * 0.83 + P.seed) > 0.992 ? 1 : 0;
-    if (!P.glazed) P.glazed = { ...P.L, eyeKey: '', skin: mix(P.L.skin, P.body, 0.66), light: mix(P.L.light, P.body, 0.66), ink: mix(P.L.ink, P.body, 0.5), eye: { ...e, r: Math.max(e.r, 6) } };
+    if (!P.glazed)
+      P.glazed = {
+        ...P.L,
+        eyeKey: '',
+        skin: mix(P.L.skin, P.body, 0.66),
+        light: mix(P.L.light, P.body, 0.66),
+        ink: mix(P.L.ink, P.body, 0.5),
+        eye: { ...e, r: Math.max(e.r, 6) }
+      };
     for (const d of [-1, 1]) TE.toads.eye(c, P.glazed, d, o.look || { x: 0, y: -0.1 }, Math.max(shut, e.lid * 0.3), z * px);
     c.restore();
   }

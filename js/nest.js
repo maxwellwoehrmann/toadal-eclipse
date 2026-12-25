@@ -14,7 +14,7 @@
     V = TE.scene,
     A = TE.audio,
     X = TE.data,
-    { oval, line, mix, alpha, seeded, smooth, TAU } = TE.draw,
+    { oval, line, alpha, seeded, TAU } = TE.draw,
     { LOOKS, drawToad } = TE.toads;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
@@ -39,7 +39,11 @@
   /* ---------- where ---------- */
   // To the right of your lily pad, each on a leaf of its own, and a little further back than you, because the axolotls sit in front of that and
   // are not small. NEAR: how near they count as. There is always somebody just behind them, and never anybody in front.
-  const PLACES = [[0.9, -0.1], [1.32, -0.14], [1.02, -0.46]],
+  const PLACES = [
+      [0.9, -0.1],
+      [1.32, -0.14],
+      [1.02, -0.46]
+    ],
     NEAR = [0.8, 0.798, 0.716];
   const spots = PLACES.map(() => ({ x: 0, y: 0, z: 0 })),
     wide = {}; // some of you take up more room than others
@@ -62,7 +66,26 @@
     return i;
   };
   function newEgg(e, hidden) {
-    const q = { e, i: seat(), pop: hidden ? 0 : 1, sq: 0, sqv: 0, lean: 0, leanv: 0, stir: 0, press: 0, tap: -9, saved: 0, savedAt: -9, told: -9, word: -9, asked: 0, knock: 1.2, knocks: 0, ripe: !e.left && !hidden };
+    const q = {
+      e,
+      i: seat(),
+      pop: hidden ? 0 : 1,
+      sq: 0,
+      sqv: 0,
+      lean: 0,
+      leanv: 0,
+      stir: 0,
+      press: 0,
+      tap: -9,
+      saved: 0,
+      savedAt: -9,
+      told: -9,
+      word: -9,
+      asked: 0,
+      knock: 1.2,
+      knocks: 0,
+      ripe: !e.left && !hidden
+    };
     eggs.set(e.u, q);
     return q;
   }
@@ -137,15 +160,18 @@
       if (out) line(c, pts, 4.4, INK);
       line(c, pts, 2.3, ['#a9b557', '#c9bd6a', '#5f7a35', '#8fa347', '#dccf86'][Math.floor(r() * 5)]);
     }
-    if (front) for (const [x, y] of [[-49, 2], [41, 5.5]]) for (const [dx, dy, z] of [[0, 0, 4.4], [5, 1.6, 3.4], [-4.6, 1.4, 3]]) {
-      oval(c, x + dx, y + dy, z, z * 0.8);
-      c.fillStyle = dx ? '#6fa04c' : '#86b85a';
-      c.fill();
-    }
+    if (front)
+      for (const [x, y] of [[-49, 2], [41, 5.5]])
+        for (const [dx, dy, z] of [[0, 0, 4.4], [5, 1.6, 3.4], [-4.6, 1.4, 3]]) {
+          oval(c, x + dx, y + dy, z, z * 0.8);
+          c.fillStyle = dx ? '#6fa04c' : '#86b85a';
+          c.fill();
+        }
   }
   const RIM = [-84, -34, 168, 56],
     PAD = [-108, -46, 216, 92];
-  const leafOf = (p, i) => stamp('pad' + i, p.x, p.y + p.z * 0.03, p.z, PAD, c => TE.backdrop.padFor(S.pond)(c, 0, 0, 86, { notch: [0.5, 2.3, -2.4][i] }));
+  const leafOf = (p, i) =>
+    stamp('pad' + i, p.x, p.y + p.z * 0.03, p.z, PAD, c => TE.backdrop.padFor(S.pond)(c, 0, 0, 86, { notch: [0.5, 2.3, -2.4][i] }));
   // Is there anything to see here? An empty one, once there are two who might need it.
   const built = [0, 0, 0]; // how much of each there is so far, 0 to 1
   const wanted = i => !!eggAt(i) || (i < g.derived.nests && (S.life.laid > 0 ? S.eggs.length >= i : !i && S.rares.length > 1));
@@ -172,7 +198,17 @@
       k = V.calm ? 1 : past(clamp(q.pop, 0, 1));
     if (q.pop <= 0) return;
     eyesOf(p);
-    Object.assign(how, { t: V.t, dpr: V.dpr, calm: V.calm, squash: clamp(q.sq, -1, 1), lean: clamp(q.lean, -0.4, 0.4), stir: q.stir, ripe: !e.left, clear: 0, lid: undefined });
+    Object.assign(how, {
+      t: V.t,
+      dpr: V.dpr,
+      calm: V.calm,
+      squash: clamp(q.sq, -1, 1),
+      lean: clamp(q.lean, -0.4, 0.4),
+      stir: q.stir,
+      ripe: !e.left,
+      clear: 0,
+      lid: undefined
+    });
     c.save();
     if (V.calm) c.globalAlpha *= clamp(q.pop, 0, 1);
     c.translate(p.x, p.y);
@@ -221,7 +257,13 @@
     stamp('back', p.x, p.y, p.z, RIM, k => wreath(k, false));
     if (q) {
       const ready = !q.e.left && q.pop >= 1;
-      glow(c, p.x, p.y - p.z * 0.45, p.z * (1.15 + (ready ? 0.12 * Math.sin(V.t * 3) : 0)), (0.4 * TE.light.night + (ready ? 0.42 + 0.14 * Math.sin(V.t * 3) : 0)) * clamp(q.pop, 0, 1));
+      glow(
+        c,
+        p.x,
+        p.y - p.z * 0.45,
+        p.z * (1.15 + (ready ? 0.12 * Math.sin(V.t * 3) : 0)),
+        (0.4 * TE.light.night + (ready ? 0.42 + 0.14 * Math.sin(V.t * 3) : 0)) * clamp(q.pop, 0, 1)
+      );
       c.globalAlpha = V.seen;
       if (out && out.q === q) paintOut(c, p);
       else paintEgg(c, q, p);
@@ -317,7 +359,14 @@
       else if (t < 1.4) {
         // and this is what your sitting on it has been good for
         c.globalAlpha = a * (1 - ramp(t, 1.05, 1.4));
-        V.text(c, p.x, top - z * (1.05 + 0.25 * ramp(t, 0.9, 1.4)), `−${+q.saved.toFixed(1)} s`, z * 0.92 * (V.calm ? 1 : 1 + 0.3 * Math.max(0, 1 - t / 0.14)), '#d6f7c0');
+        V.text(
+          c,
+          p.x,
+          top - z * (1.05 + 0.25 * ramp(t, 0.9, 1.4)),
+          `−${+q.saved.toFixed(1)} s`,
+          z * 0.92 * (V.calm ? 1 : 1 + 0.3 * Math.max(0, 1 - t / 0.14)),
+          '#d6f7c0'
+        );
       }
     }
     c.globalAlpha = 1;
@@ -467,7 +516,9 @@
   }
   V.join('touch', (x, y, r, what) => {
     if (what !== 'tap' || !g || V.tapT !== V.t || nobody() || (TE.game.canLick() && V.near(x, y, r).length)) return false;
-    const n = under(x, y);
+    const two = show && show.actors.find(a => !a.hero && a.k > 0 && Math.abs(x - a.x) < a.size * 0.5 && y < a.y - a.hop && y > a.y - a.hop - a.size),
+      n = !two && under(x, y);
+    if (two) return mind(two);
     if (!n) return false;
     V.grab = { q: V.hero, x, y }; // so that a held finger does not go sweeping as well
     if (out || (show && show.q === n.q)) return true; // it is busy
@@ -479,6 +530,13 @@
     } else if (!hatch(n.q.e) && R.full()) TE.ui.show('rares'); // that is where something can be done about it
     return true;
   });
+  // One of the two of them has been touched, and would rather not have been.
+  function mind(a) {
+    if (!V.calm) a.sqv = -6;
+    if (show.t > T.down + 0.1 && show.t < T.say - 0.5) V.say(a, pick(['do you mind', 'not now', 'we are busy']), a.name, 0.9);
+    sfx('ribbit', { id: a.r.k, v: 0.7, pan: pan(a.x) });
+    return true;
+  }
   // Nobody in it. The page with the rare ones on it knows what can be done about that.
   function empty(i) {
     const p = spot(i),
@@ -490,7 +548,8 @@
   }
   // E is for egg.
   addEventListener('keydown', ev => {
-    if (!g || ev.key.toLowerCase() !== 'e' || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.matches('input,textarea,select') || document.querySelector('dialog') || nobody()) return;
+    if (!g || ev.key.toLowerCase() !== 'e' || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.target.matches('input,textarea,select') || document.querySelector('dialog') || nobody()) return;
     const a = [...eggs.values()].filter(q => q.pop >= 1),
       q = a.find(q => !q.e.left) || a.sort((p, q) => p.e.left - q.e.left)[0];
     if (!q) return void (wanted(0) && !show && empty(0));
@@ -563,17 +622,46 @@
   function begin(q, a, b) {
     const times = S.life.laid || 1,
       swap = S.me === b.u; // if you are one of the two, you are the one on the left
-    show = { q, t: 0, was: 0, rate: times < 3 ? 1 : 1.45, talk: times < 3 || Math.random() < 0.6, lines: times < 2 ? LINES[0] : pick(LINES.slice(1)), actors: [actor(swap ? b : a, -1), actor(swap ? a : b, 1)], give: null };
+    show = {
+      q,
+      t: 0,
+      was: 0,
+      rate: times < 3 ? 1 : 1.45,
+      talk: times < 3 || Math.random() < 0.6,
+      lines: times < 2 ? LINES[0] : pick(LINES.slice(1)),
+      actors: [actor(swap ? b : a, -1), actor(swap ? a : b, 1)],
+      give: null
+    };
     // what each of them has given it
     const [p, r] = q.e.c.e || [],
       [l, m] = show.actors.map(n => n.r);
     show.give = l.e.includes(p) && m.e.includes(r) ? [p, r] : [r, p];
   }
+  // How large one of them is, sitting next to you. A goliath frog has to breathe in.
+  const grown = r => V.hero.size * clamp(0.46 * Math.pow(LOOKS[r.k].scale || 1, 0.34), 0.38, 0.58);
   // One of the two. d: which side of the nest is theirs.
   function actor(r, d) {
     const mine = S.me === r.u,
       home = V.toads.find(q => q.rare && q.rare.u === r.u && !q.away && !q.up && !q.on && !q.home && !q.dropY),
-      a = { r, d, id: TE.variants.look(r), hero: mine, name: r.m, size: V.hero.size * clamp(0.46 * Math.pow(LOOKS[r.k].scale || 1, 0.34), 0.38, 0.58), x: 0, y: 0, k: 0, dropY: 0, hop: 0, sq: 0, sqv: 0, puff: 0, puffT: 0, home, seed: Math.random() * 9 };
+      a = {
+        r,
+        d,
+        id: TE.variants.look(r),
+        hero: mine,
+        name: r.m,
+        size: grown(r),
+        x: 0,
+        y: 0,
+        k: 0,
+        dropY: 0,
+        hop: 0,
+        sq: 0,
+        sqv: 0,
+        puff: 0,
+        puffT: 0,
+        home,
+        seed: Math.random() * 9
+      };
     a.item = { v: 0, draw: c => paintActor(c, a) };
     if (home) home.away = { x: home.x, y: home.y, size: 0.01, v: home.v }; // it has got up, and its lily pad is empty
     return a;
@@ -707,7 +795,8 @@
   function poseOf(a, t, P) {
     const shy = soft(ramp(t, T.see - 0.1, T.see + 0.12)) * (1 - soft(ramp(t, T.egg - 0.1, T.egg + 0.05))), // it is easier if you do not look
       close = soft(ramp(t, T.two + 0.3, T.both + 0.1)) * (1 - soft(ramp(t, T.egg + 0.05, T.egg + 0.35))),
-      down = ramp(t, T.look, T.look + 0.1) * (1 - ramp(t, T.say, T.say + 0.1)) + ramp(t, T.answer + 0.9, T.answer + 1) * (1 - ramp(t, T.off, T.off + 0.1)),
+      down =
+        ramp(t, T.look, T.look + 0.1) * (1 - ramp(t, T.say, T.say + 0.1)) + ramp(t, T.answer + 0.9, T.answer + 1) * (1 - ramp(t, T.off, T.off + 0.1)),
       other = ramp(t, T.say, T.say + 0.12) * (1 - ramp(t, T.answer + 0.9, T.answer + 1));
     P.lean = (P.lean || 0) - a.d * 0.2 * close;
     P.look = { x: -a.d * (0.9 * Math.max(other, 1 - ramp(t, 0.5, T.see) * (1 - shy * 0.7)) + 0.5 * down), y: 0.15 + 0.75 * down - 0.3 * other };
@@ -718,7 +807,13 @@
   function paintActor(c, a) {
     const t = show ? show.t : 9,
       air = a.hop > a.size * 0.1,
-      P = poseOf(a, t, { squash: clamp(a.sq + Math.sin(V.t * 1.9 + a.seed) * 0.05, -1, 1) - (air ? 0.45 : 0), puff: a.puff, t: V.t, blink: Math.sin(V.t * 1.3 + a.seed) > 0.985 ? 1 : 0, dangle: air ? 1 : 0 });
+      P = poseOf(a, t, {
+        squash: clamp(a.sq + Math.sin(V.t * 1.9 + a.seed) * 0.05, -1, 1) - (air ? 0.45 : 0),
+        puff: a.puff,
+        t: V.t,
+        blink: Math.sin(V.t * 1.3 + a.seed) > 0.985 ? 1 : 0,
+        dangle: air ? 1 : 0
+      });
     c.globalAlpha = V.calm ? a.k : 1;
     drawToad(c, a.id, a.x, a.y - a.hop, a.size, P, V.dpr, 'hero', 1);
     c.globalAlpha = 1;
@@ -818,8 +913,7 @@
     const o = out,
       q = o.q,
       e = q.e,
-      p = spot(q.i),
-      h = V.hero;
+      p = spot(q.i);
     if (!S.eggs.includes(e)) {
       out = null;
       return eyesOn();
@@ -851,7 +945,8 @@
     if (now(H.pop)) {
       sfx('outegg', { pan: pan(p.x) });
       V.stop = 0.05;
-      for (let i = 0; i < 18; i++) V.burst(p.x + Math.cos(i * 0.35) * p.z * 0.46, mid + Math.sin(i * 0.35) * p.z * 0.44, 1, [P.lit, P.one, P.pale, '#ffffff'], 1, 1.5);
+      for (let i = 0; i < 18; i++)
+        V.burst(p.x + Math.cos(i * 0.35) * p.z * 0.46, mid + Math.sin(i * 0.35) * p.z * 0.44, 1, [P.lit, P.one, P.pale, '#ffffff'], 1, 1.5);
       V.ripple(p.x, p.y, p.z * 1.5);
       V.stir(0.4, p.y);
       q.sqv = 11;
@@ -884,7 +979,17 @@
     c.globalAlpha = V.seen;
     if (t < H.pop || V.calm) {
       const still = ramp(t, 0, 0.2);
-      Object.assign(how, { t: V.t, dpr: V.dpr, calm: V.calm, squash: clamp(q.sq, -1, 1), lean: clamp(q.lean, -0.45, 0.45), stir: 0.2 + 0.8 * (1 - still), ripe: true, clear: soft(ramp(t, H.hush, H.clear)), lid: ramp(t, H.hush - 0.1, H.hush + 0.06) });
+      Object.assign(how, {
+        t: V.t,
+        dpr: V.dpr,
+        calm: V.calm,
+        squash: clamp(q.sq, -1, 1),
+        lean: clamp(q.lean, -0.45, 0.45),
+        stir: 0.2 + 0.8 * (1 - still),
+        ripe: true,
+        clear: soft(ramp(t, H.hush, H.clear)),
+        lid: ramp(t, H.hush - 0.1, H.hush + 0.06)
+      });
       TE.eggs.draw(c, e, p.x, p.y, p.z, how);
       return;
     }
@@ -901,7 +1006,15 @@
       p.x - m.x * z * 0.01,
       p.y - p.z * 0.03 - Math.sin(k * Math.PI) * p.z * 0.3,
       z,
-      { wink: [lid(-1), lid(1)], look: t < H.peep ? { x: Math.sin(t * 5) * 0.4, y: -0.2 } : look, squash: clamp(q.sq + crouch * 0.8 + Math.sin(V.t * 2.4) * 0.05, -1, 1), lean: shake, puff: bump(t, H.peep, H.peep + 0.3), t: V.t, awake: t > H.eyes },
+      {
+        wink: [lid(-1), lid(1)],
+        look: t < H.peep ? { x: Math.sin(t * 5) * 0.4, y: -0.2 } : look,
+        squash: clamp(q.sq + crouch * 0.8 + Math.sin(V.t * 2.4) * 0.05, -1, 1),
+        lean: shake,
+        puff: bump(t, H.peep, H.peep + 0.3),
+        t: V.t,
+        awake: t > H.eyes
+      },
       V.dpr,
       'hero',
       1
@@ -952,16 +1065,45 @@
       same = R.led().find(q => q.k === r.k),
       room = R.led().length < D.leadSlots,
       can = r.u !== S.me && !S.lead.includes(r.u);
-    const d = TE.ui.dialog(
-      `<div class="up"><canvas aria-hidden="true"></canvas></div><div class="in"><p class="tier" style="--t:${t.col}">${t.name}</p><h2 id="bornName" tabindex="-1">${esc(r.m)}</h2><p class="what">${esc(an(kind(r.k)))}${r.w ? ', half ' + esc(kind(r.w)) : ''}.${looks.length ? ` ${esc(looks[0][0].toUpperCase() + and(looks).slice(1))}.` : ''}</p>${r.p && r.p.length ? `<p class="soft of">Out of ${esc(and(r.p))}.</p>` : ''}<div class="can"><canvas data-act="${m ? p + '+' + m : ''}" data-drop="${m ? '' : p}" data-z="46" aria-hidden="true"></canvas><p><b>${esc(act.name)}</b> ${esc(act.does)}</p></div><ul class="also">${Object.entries(r.n)
-        .filter(([k]) => X.KNACK[k])
-        .map(([k, l]) => `<li><b>${esc(X.KNACK[k].name)}.</b> ${esc(X.KNACK[k].does(l))}</li>`)
-        .join('')}</ul>${can ? `<p class="soft then">In charge, it makes all ${esc(low(X.TOAD[r.k].many))} ${Math.round(better * 100)}% better${r.w ? `, and ${esc(low(X.TOAD[r.w].many))} half as much` : ''}.</p>` : ''}<div class="ask"><button class="quiet" data-keep>Keep</button>${can ? `<button class="big" data-lead>${same ? `Put in charge instead of ${esc(same.m)}` : 'Put in charge'}</button>` : ''}</div></div>`,
-      'born t' + r.t
-    );
+    const knacks = Object.entries(r.n).filter(([k]) => X.KNACK[k]),
+      many = id => esc(low(X.TOAD[id].many)),
+      parts = [
+        '<div class="up"><canvas aria-hidden="true"></canvas></div><div class="in">',
+        `<p class="tier" style="--t:${t.col}">${t.name}</p>`,
+        `<h2 id="bornName" tabindex="-1">${esc(r.m)}</h2>`,
+        `<p class="what">${esc(an(kind(r.k)))}${r.w ? ', half ' + esc(kind(r.w)) : ''}.`,
+        looks.length ? ` ${esc(looks[0][0].toUpperCase() + and(looks).slice(1))}.</p>` : '</p>',
+        r.p && r.p.length ? `<p class="soft of">Out of ${esc(and(r.p))}.</p>` : '',
+        // the picture is painted by pictures(), or by the page with the rares on it, which goes by data-act and data-drop
+        `<div class="can"><canvas ${m ? `data-act="${p}+${m}"` : `data-drop="${p}"`} data-z="46" aria-hidden="true"></canvas>`,
+        `<p><b>${esc(act.name)}</b> ${esc(act.does)}</p></div>`,
+        `<ul class="also">${knacks.map(([k, l]) => `<li><b>${esc(X.KNACK[k].name)}.</b> ${esc(X.KNACK[k].does(l))}</li>`).join('')}</ul>`,
+        can ? `<p class="soft then">In charge, it makes all ${many(r.k)} ${Math.round(better * 100)}% better` : '',
+        can ? (r.w ? `, and ${many(r.w)} half as much.</p>` : '.</p>') : '',
+        '<div class="ask"><button class="quiet" data-keep>Keep</button>',
+        can ? `<button class="big" data-lead>Put in charge${same ? ' instead of ' + esc(same.m) : ''}</button>` : '',
+        '</div></div>'
+      ],
+      d = TE.ui.dialog(parts.join(''), 'born t' + r.t);
     d.setAttribute('aria-labelledby', 'bornName');
     d.querySelector('#bornName').focus({ preventScroll: true });
-    const me = (card = { d, r, cv: d.querySelector('.up canvas'), t: 0, sq: 0, sqv: 0, puff: 0, look: { x: 0, y: 0 }, to: null, drops: [], from, id: TE.variants.look(r), landed: V.calm || !from, at: performance.now(), blink: 0 });
+    const me = (card = {
+      d,
+      r,
+      cv: d.querySelector('.up canvas'),
+      t: 0,
+      sq: 0,
+      sqv: 0,
+      puff: 0,
+      look: { x: 0, y: 0 },
+      to: null,
+      drops: [],
+      from,
+      id: TE.variants.look(r),
+      landed: V.calm || !from,
+      at: performance.now(),
+      blink: 0
+    });
     pictures(d, r);
     // Whoever was tapping flies a moment ago does not mean any of these buttons.
     let deaf = true;
@@ -986,9 +1128,8 @@
       b.onclick = () => {
         if (same || room || R.led().length < D.leadSlots) return charge(R.led().findIndex(q => q === same));
         // somebody has to give up their place
-        d.querySelector('.ask').innerHTML = `<p>Instead of whom?</p>${R.led()
-          .map((q, i) => `<button class="quiet" data-i="${i}">${esc(q.m)}<small>${esc(kind(q.k))}</small></button>`)
-          .join('')}<button class="quiet none" data-keep>Nobody</button>`;
+        const list = R.led().map((q, i) => `<button class="quiet" data-i="${i}">${esc(q.m)}<small>${esc(kind(q.k))}</small></button>`);
+        d.querySelector('.ask').innerHTML = `<p>Instead of whom?</p>${list.join('')}<button class="quiet" data-keep>Nobody</button>`;
         d.querySelectorAll('[data-i]').forEach(n => (n.onclick = () => charge(+n.dataset.i)));
         d.querySelector('[data-keep]').onclick = () => d.close();
         d.querySelector('[data-i]').focus();
@@ -1081,7 +1222,14 @@
     for (let i = 0; i < 22; i++) {
       const a = Math.PI * (0.08 + 0.84 * Math.random()) * (Math.random() < 0.5 ? 1 : -1),
         v = 90 + Math.random() * 190;
-      me.drops.push({ x: BIG.w / 2 + Math.cos(a) * 60, y: BIG.h - BIG.foot, vx: Math.cos(a) * v, vy: -Math.abs(Math.sin(a)) * v, t: 0, z: 2 + Math.random() * 3.2 });
+      me.drops.push({
+        x: BIG.w / 2 + Math.cos(a) * 60,
+        y: BIG.h - BIG.foot,
+        vx: Math.cos(a) * v,
+        vy: -Math.abs(Math.sin(a)) * v,
+        t: 0,
+        z: 2 + Math.random() * 3.2
+      });
     }
   }
   // The one on the card. It is alive as well.
@@ -1137,7 +1285,16 @@
         c.globalAlpha = 1;
       }
       const breath = Math.sin(me.t * 1.9) * 0.05;
-      drawToad(c, me.id, w / 2 - (box.x * z) / 100, y - ((box.y + box.h / 2 - 5) * z) / 100, z, { look: up ? { x: 0, y: -0.6 } : me.look, blink: me.blink > 0 ? Math.sin((me.blink / 0.15) * Math.PI) : 0, squash: clamp((up ? -0.35 : me.sq) + breath, -1, 1), puff: Math.sin(me.puff * Math.PI) * 0.9, dangle: up ? 1 : 0, awake: up, t: me.t }, 2);
+      const pose = {
+        look: up ? { x: 0, y: -0.6 } : me.look,
+        blink: me.blink > 0 ? Math.sin((me.blink / 0.15) * Math.PI) : 0,
+        squash: clamp((up ? -0.35 : me.sq) + breath, -1, 1),
+        puff: Math.sin(me.puff * Math.PI) * 0.9,
+        dangle: up ? 1 : 0,
+        awake: up,
+        t: me.t
+      };
+      drawToad(c, me.id, w / 2 - (box.x * z) / 100, y - ((box.y + box.h / 2 - 5) * z) / 100, z, pose, 2);
       for (const q of me.drops) {
         c.globalAlpha = 1 - q.t / 0.8;
         oval(c, q.x, q.y, q.z, q.z);
@@ -1159,13 +1316,20 @@
   function goHome(r, i) {
     if (nobody() || !R.of(r.u) || S.me === r.u) return;
     const p = spot(i),
-      a = { r, i, id: TE.variants.look(r), x: p.x, y: p.y, hop: 0, size: V.hero.size * clamp(0.46 * Math.pow(LOOKS[r.k].scale || 1, 0.34), 0.38, 0.58), t: 0, was: 0 };
+      a = { r, i, id: TE.variants.look(r), x: p.x, y: p.y, hop: 0, size: grown(r), t: 0, was: 0 };
     a.item = {
       v: 0,
       draw(c) {
         const back = bump(a.t, 0.15, 0.62);
         c.globalAlpha = V.calm ? 1 - ramp(a.t, 0.5, 0.9) : 1;
-        drawToad(c, a.id, a.x, a.y - a.hop, a.size, { look: { x: -0.9 * back + 0.6 * (1 - back), y: -0.3 * back }, squash: a.hop ? -0.5 : 0.7 * ramp(a.t, 0.62, 0.78), dangle: a.hop ? 1 : 0, awake: true, t: V.t }, V.dpr, 'hero', 1);
+        const pose = {
+          look: { x: -0.9 * back + 0.6 * (1 - back), y: -0.3 * back },
+          squash: a.hop ? -0.5 : 0.7 * ramp(a.t, 0.62, 0.78),
+          dangle: a.hop ? 1 : 0,
+          awake: true,
+          t: V.t
+        };
+        drawToad(c, a.id, a.x, a.y - a.hop, a.size, pose, V.dpr, 'hero', 1);
         c.globalAlpha = 1;
       }
     };
@@ -1284,7 +1448,7 @@
         sfx('ripe');
       }
       if ((q.knock -= dt) > 0) continue;
-      q.knock = 2.2;
+      q.knock = q.knocks < 14 ? 2.2 : 4.4; // it can wait. It has had practice
       q.knocks++;
       q.knockT = V.t;
       q.stir = 1;
@@ -1298,9 +1462,11 @@
           });
         V.ripple(p.x, p.y + p.z * 0.1, p.z * 1.5);
       }
-      if (q.knocks < 4 || q.knocks % 5 === 0) sfx('knockegg', { s: e.s, v: q.knocks < 4 ? 1 : 0.55, pan: pan(p.x) });
+      if (q.knocks < 4 || (q.knocks % 6 === 0 && q.knocks < 40 && !R.full())) sfx('knockegg', { s: e.s, v: q.knocks < 4 ? 1 : 0.55, pan: pan(p.x) });
       // whoever sits nearby has heard it
-      if (!V.lookAt) for (const o of V.toads) if (Math.hypot(o.x - p.x, o.y - p.y) < V.U * 0.3 && Math.random() < 0.6) o.aimAt = { x: p.x, y: p.y - p.z * 0.5, t: V.t + 1.1 };
+      if (!V.lookAt)
+        for (const o of V.toads)
+          if (Math.hypot(o.x - p.x, o.y - p.y) < V.U * 0.3 && Math.random() < 0.6) o.aimAt = { x: p.x, y: p.y - p.z * 0.5, t: V.t + 1.1 };
     }
   });
   V.stage.nest = () => !!(show || out || card);
@@ -1325,7 +1491,9 @@
         const f = at(5 + (o.s % 5));
         K.tone(d, t, 'sine', [[0, f * 0.42], [0.06, f * 1.05], [0.1, f]], [[0.006, 0.34], [0.09, 0.2], [0.3, 0]]);
         K.hiss(d, t, 0.09, 0.14, 1300, 420, 0.8);
-        [0, 2, 4].forEach((s, i) => K.tone(d, t + 0.14 + i * 0.09, 'triangle', [[0, at(10 + s)]], [[0.008, 0.07], [0.7, 0]]));
+        [0, 2, 4].forEach((s, i) =>
+          K.tone(d, t + 0.14 + i * 0.09, 'triangle', [[0, at(10 + s)]], [[0.008, 0.07], [0.7, 0]])
+        );
       },
       sitegg(d, t) {
         K.tone(d, t, 'sine', [[0, 230], [0.09, 96]], [[0.006, 0.26], [0.08, 0.16], [0.16, 0]]);
@@ -1339,7 +1507,9 @@
         K.tone(d, t, 'triangle', [[0, f * 2]], [[0.012, 0.035], [0.2, 0]]);
       },
       warmenough(d, t) {
-        [0, 2, 4, 5].forEach((s, i) => K.tone(d, t + i * 0.055, 'triangle', [[0, at(s + 5) / 2]], [[0.008, 0.11], [0.12, 0.07], [0.6, 0]]));
+        [0, 2, 4, 5].forEach((s, i) =>
+          K.tone(d, t + i * 0.055, 'triangle', [[0, at(s + 5) / 2]], [[0.008, 0.11], [0.12, 0.07], [0.6, 0]])
+        );
       },
       // Each of them has two notes of its own, and they get louder as it does. s: whose. n: how old
       eggsays(d, t, o) {
@@ -1347,11 +1517,20 @@
           b = a + 1 + (o.s % 3);
         [a, b].forEach((s, i) => {
           const f = at(s + 5) * (o.n > 3 ? 1 : 1.5);
-          K.tone(d, t + i * 0.085, 'sine', [[0, f * 0.7], [0.03, f]], [[0.004, 0.05 + 0.014 * o.n], [0.075, 0]], { type: 'lowpass', f: 900 + 260 * o.n });
+          K.tone(
+            d,
+            t + i * 0.085,
+            'sine',
+            [[0, f * 0.7], [0.03, f]],
+            [[0.004, 0.05 + 0.014 * o.n], [0.075, 0]],
+            { type: 'lowpass', f: 900 + 260 * o.n }
+          );
         });
       },
       ripe(d, t) {
-        [4, 5, 7, 9].forEach((s, i) => K.tone(d, t + i * 0.1, 'triangle', [[0, at(s)]], [[0.01, 0.09], [0.12, 0.06], [0.8, 0]]));
+        [4, 5, 7, 9].forEach((s, i) =>
+          K.tone(d, t + i * 0.1, 'triangle', [[0, at(s)]], [[0.01, 0.09], [0.12, 0.06], [0.8, 0]])
+        );
       },
       knockegg(d, t, o) {
         [0, 0.16, 0.32].forEach((s, i) => {
@@ -1360,7 +1539,9 @@
         });
       },
       clearing(d, t) {
-        [0, 4, 7, 9].forEach((s, i) => K.tone(d, t + i * 0.16, 'sine', [[0, at(s + 5) / 2]], [[0.5, 0.045], [1.2, 0.03], [2.4, 0]]));
+        [0, 4, 7, 9].forEach((s, i) =>
+          K.tone(d, t + i * 0.16, 'sine', [[0, at(s + 5) / 2]], [[0.5, 0.045], [1.2, 0.03], [2.4, 0]])
+        );
       },
       kickegg(d, t, o) {
         K.tone(d, t, 'sine', [[0, 190 + 40 * o.n], [0.06, 88]], [[0.003, 0.4], [0.12, 0]]);
@@ -1389,7 +1570,9 @@
           K.tone(d, t + i * 0.13, 'triangle', [[0, at(s)]], [[0.012, 0.12], [0.16, 0.07], [0.9, 0]]);
           K.tone(d, t + i * 0.13, 'sine', [[0, at(s) / 2]], [[0.02, 0.09], [0.7, 0]]);
         });
-        K.triad().forEach(s => K.tone(d, t + line.length * 0.13, 'triangle', [[0, at(s + 5)]], [[0.03, 0.07], [0.5, 0.05], [1.8, 0]]));
+        K.triad().forEach(s =>
+          K.tone(d, t + line.length * 0.13, 'triangle', [[0, at(s + 5)]], [[0.03, 0.07], [0.5, 0.05], [1.8, 0]])
+        );
       }
     });
   }
