@@ -565,7 +565,7 @@
       joke: 'Elbow room. Not that you have elbows. You do have elbows.'
     },
     // royal: not for sale. They stand in the pond like a cow or a lamp, but they come when the frogs want a king (X.ROYALS).
-    { id: 'log', who: 'pond', tier: 3, name: 'King Log', royal: 1, cost: 0, fx: [x('all', 1.4), p('off.rate', 1)] },
+    { id: 'log', who: 'pond', tier: 3, name: 'King Log', royal: 1, cost: 0, fx: [x('all', 1.4), x('off.rate', 2)] },
     { id: 'stork', who: 'pond', tier: 3, name: 'King Stork', royal: 1, cost: 0, fx: [x('all', 1.75), p('stork', 1)] },
     {
       id: 'cow2',
@@ -2093,7 +2093,7 @@
       id: 'wood',
       title: 'Wood Frog',
       tag: 'toads +25%, and ×3 while you are away',
-      fx: [x('pond', 1.25), p('off.rate', 2)],
+      fx: [x('pond', 1.25), x('off.rate', 3)],
       does: 'All your toads catch 25% more, and three times as much while you are away.'
     },
     { id: 'cane', title: 'Cane Toad', tag: 'thirty more of everybody', now: 30, fx: [], does: 'Thirty more of every kind you have, at once.' },

@@ -263,7 +263,7 @@
       D.canCroak = add('croak') > 0;
       D.croakCool = 75 / x('croak.speed');
       D.croakSecs = 12 * x('croak.power');
-      D.offRate = 1 + add('off.rate');
+      D.offRate = (1 + add('off.rate')) * x('off.rate'); // the genes add up, and a king makes it all twice or three times as much
       D.offHours = 12 + add('off.hours');
       D.hatSlots = add('hat.slots');
       D.specialEvery = 100 / x('special.rate'); // it was 95 before two of them could make something, so that the way to the Moon stays as long
