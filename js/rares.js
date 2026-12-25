@@ -306,7 +306,7 @@
     'c.blue':
       'A green frog is a blue one with yellow on top. Once in a great while somebody leaves out the yellow.',
     'c.pied':
-      'The pied warty frog is brown and white, and looks like something that a bird has done. That is the inFull idea.',
+      'The pied warty frog is brown and white, and looks like something that a bird has done. That is the whole idea.',
     'c.ghost':
       'One that is white all over with dark eyes is leucistic. It is not an albino. It is asked about this a good deal.',
     'c.albino':
@@ -315,7 +315,7 @@
     'p.freckled':
       'In 2017 somebody shone an ultraviolet lamp on a polka-dot tree frog, looking for something else. The whole frog lit up.',
     'p.spotted':
-      'A new kind of leopard frog was found in New York City. It had been there the inFull time. It was the croak that gave it away.',
+      'A new kind of leopard frog was found in New York City. It had been there the whole time. It was the croak that gave it away.',
     'p.blotched':
       'You tell an American toad from a Fowler\'s toad by counting the warts in each blotch. One or two, and it is American. The toad waits.',
     'p.striped':
