@@ -604,6 +604,164 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   ok(isFinite(h.state.streak.full || 0) && isFinite(h.state.flies) && h.state.life.bestLick === 2, 'an older save can be played with the longer tongue');
   ok(h.state.flags.tune === S.flags.tune, 'the pond still knows its tune next week');
 }
+// What your own hand is worth. From the first toad on a hundredth of what the pond makes in a second is in every catch, and nothing is
+// lost in the rounding.
+{
+  const g = fresh(),
+    S = g.state;
+  ok(g.recalc().share === 0, 'before there is a toad, there is nothing to share');
+  for (let i = 0; i < 12; i++) ok(g.catchFly('fly').n === 1, 'and the first flies of all are one fly each');
+  const w0 = g.derived.x('hand'),
+    own = g.derived.click;
+  S.toads.common = 1;
+  g.recalc();
+  ok(g.derived.share === X.SHARE && Math.abs(g.derived.click - own - 0.01 * g.derived.perSecAll * w0) < 1e-9, 'then it is a hundredth');
+  g.derived.crit = 0;
+  let n = 0;
+  for (let i = 0; i < 200; i++) n += g.catchFly('fly').n;
+  const more = n / 200 / g.derived.click;
+  ok(more > 1.17 && more < 1.2, `a run that is worth a fifth more brings a fifth more, however small the numbers are: ×${more.toFixed(3)}`);
+  Object.assign(S.toads, { common: 60, peeper: 40, redeye: 20 });
+  g.recalc();
+  g.derived.crit = 0;
+  ok(g.catchFly('fly').n >= g.derived.perSecAll * 0.01, 'and it grows with the pond');
+  const near = (a, b, m) => ok(Math.abs(a - b) < 1e-9, `${m}: ${a}`),
+    share = () => g.recalc().share;
+  S.up.share1 = 1;
+  near(share(), 2 * X.SHARE, 'to eat with the family doubles it');
+  ok(X.UP.share1.does.includes(`adds ${200 * X.SHARE}% of what the pond makes`), 'as it says');
+  const bounce = g.derived.clickOn - own * g.derived.x('bounce.share');
+  ok(Math.abs(bounce / (g.derived.click - own) - 0.2) < 0.02, 'a bounce still adds a fifth of that');
+  // what a gene, a hat or a later improvement promises on top is true from the first catch of a life
+  for (const [add, on] of [
+    [0.008, v => (S.genes.table = v)],
+    [0.03, v => ((S.hats.crown = v), (S.worn = v ? ['crown'] : []))],
+    [0.02, v => (v ? (S.up.share2 = 1) : delete S.up.share2)]
+  ])
+    for (const family of [0, 1]) {
+      if (family) S.up.share1 = 1;
+      else delete S.up.share1;
+      on(0);
+      const was = share();
+      on(1);
+      near(share() - was, add, `${add * 100}% more is ${add * 100}% more, ${family ? 'with' : 'without'} the family`);
+      on(0);
+    }
+}
+// A hand that is paying for something, or a croak that has eaten the whole sky, does not end a run. Nobody is woken by either.
+{
+  const g = fresh(),
+    S = g.state;
+  S.life.caught = 100;
+  S.up.croak1 = 1;
+  g.gain(1e9);
+  g.recalc();
+  const run = (what, fn) => {
+    S.streak = { n: 30, left: 0.1 };
+    S.quiet = 77;
+    const ok1 = fn();
+    ok(ok1 && S.streak.n === 30 && S.streak.left >= g.derived.streakTime, `a run goes on when you ${what}`);
+    ok(S.quiet === 77, 'and it is as quiet as it was');
+  };
+  run('buy a toad', () => g.buyToad('common', 3));
+  run('stretch', () => g.buyStretch());
+  run('improve yourself', () => g.buyUp('spit1'));
+  run('croak', () => g.croak());
+  S.streak = { n: 0, left: 0 };
+  g.buyToad('common');
+  ok(S.streak.left === 0, 'but nobody can buy themselves a run');
+  S.genes.toadbuy = 1;
+  S.auto.toads = 1;
+  g.recalc();
+  ok(g.buying('toads'), 'an instinct goes shopping');
+  S.streak = { n: 30, left: g.derived.streakTime };
+  const had = S.toads.common;
+  for (let i = 0; i < 40; i++) g.tick(0.1);
+  ok(S.toads.common > had && S.streak.n === 0, 'and what it buys by itself keeps no run alive');
+}
+// Whoever you have paid for is sitting there, and Gerald's first fly is a scene, once ever.
+{
+  const src = fs.readFileSync(J('scene.js'), 'utf8'),
+    clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
+    show = eval('(' + src.match(/const showCount = (n => [^;]+);/)[1] + ')'),
+    seats = eval('(' + src.slice(src.indexOf('const SEATS = ') + 14, src.indexOf('};', src.indexOf('const SEATS = ')) + 1) + ')');
+  ok(clamp(9, 0, 5) === 5 && [0, 1, 2, 3, 4, 5].every(n => show(n) === n) && show(4000) === 5, 'the first five of a kind are drawn one for one');
+  ok(Object.values(seats).reduce((n, q) => n + q.length, 0) === 46, 'and there are never more than 46 of them');
+
+  // The scene itself, on a pond that is only made of cardboard.
+  const was = { scene: TE.scene, audio: TE.audio, ui: TE.ui, main: TE.main, arrivals: TE.arrivals, game: TE.game },
+    play = saved => {
+      const g = (TE.game = TE.createGame(saved, 0)),
+        did = { scenes: 0, told: 0, others: 0 };
+      let step = null;
+      const q = { id: 'common', i: 0, u: 0.4, size: 28, busy: 0, sqv: 0 },
+        V = (TE.scene = {
+          ...{ t: 0, U: 390, W: 390, H: 380, hz: 0.55, hudW: 90, hudH: 50, ptr: {}, stage: {}, owed: {}, tongues: [], BEAT: 0.03 },
+          hero: { hero: true, size: 84, gulp: 0 },
+          toads: [q],
+          flies: [{ x: 230, y: 110, size: 20, grow: 1 }],
+          join: (k, fn) => (step = fn),
+          autoLick: () => did.others++,
+          plain: f => !f.held && !f.dead,
+          taken: () => false,
+          mouthOf: () => ({ x: 153, y: 201 }),
+          shoot: (q, f, o) => (did.scenes++, o.onHit({}), o.onHome({})),
+          after: (s, fn) => fn(),
+          ...Object.fromEntries(['stick', 'hit', 'hop', 'pop', 'bang', 'above'].map(k => [k, () => 1]))
+        });
+      TE.audio = { next: s => ({ at: 0, wait: s, k: 0 }), sfx() {} };
+      TE.ui = { owe: n => () => (did.told += n) };
+      TE.main = { voice: () => true };
+      TE.arrivals = { watch() {}, face: () => [0, 0] };
+      delete require.cache[require.resolve(J('gerald.js'))];
+      require(J('gerald.js'));
+      const go = secs => {
+        for (let i = 0; i < secs * 20; i++) {
+          V.t += 0.05;
+          V.flies.forEach(f => (f.held = false));
+          step(0.05);
+          g.tick(0.05);
+        }
+      };
+      g.on('lick', p => TE.scene.autoLick(p.id, p.n));
+      return { g, V, did, go };
+    };
+  const A = play(null);
+  A.go(0.1);
+  A.g.gain(1e4);
+  A.g.state.life.caught = A.g.state.run.caught = 12;
+  A.g.buyToad('common');
+  A.go(3);
+  ok(A.did.scenes === 0, 'he has to earn it first');
+  const kept = JSON.parse(JSON.stringify(A.g.state)); // the page is reloaded just now
+  A.go(4);
+  ok(A.did.scenes === 1 && A.did.told === 1 && A.did.others === 0, `then he catches one, and it is one: ${JSON.stringify(A.did)}`);
+  A.go(20);
+  ok(A.did.scenes === 1 && A.did.others > 2, 'and after that he is one of them');
+  const B = play(kept);
+  B.go(12);
+  ok(B.did.scenes === 1, 'it is not lost if you leave before it');
+  const C = play(JSON.parse(JSON.stringify(A.g.state)));
+  C.go(12);
+  C.g.gain(1e4);
+  C.g.buyToad('common', 3);
+  C.go(12);
+  ok(C.did.scenes === 0 && C.did.others > 3, 'and does not come again');
+  // an old pond, from before any of this: in its first life, and in a later one
+  for (const metas of [0, 7]) {
+    const old = JSON.parse(JSON.stringify(A.g.state));
+    old.life.metas = metas;
+    if (metas) (old.toads = {}), (old.flies = 1e4);
+    const D = play(old);
+    D.go(1);
+    D.g.buyToad('common', 2);
+    D.go(12);
+    ok(D.did.scenes === 0, `nor on a pond that is ${metas ? 'many lives' : 'a few minutes'} old`);
+  }
+  Object.assign(TE, was);
+  const said = fs.readFileSync(J('gerald.js'), 'utf8').match(/voice\('([^']+)'/)[1];
+  ok(said.length <= 62, 'he can be quoted in one breath, on a phone as well');
+}
 // 8. Two odd flies that belong together.
 {
   const kinds = new Set(X.PAIRS.flatMap(p => [p.a, p.b])),

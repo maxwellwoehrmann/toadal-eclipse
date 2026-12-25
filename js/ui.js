@@ -1130,6 +1130,7 @@
         Object.keys(S.marks).length,
         S.cards.length,
         S.golden,
+        D.share,
         TE.guests ? TE.guests.key() : '',
         TE.pairs ? TE.pairs.key() : '',
         TE.letters ? TE.letters.key() : ''
@@ -1146,6 +1147,7 @@
     }
     L.innerHTML = '';
     if (page === 'toads') {
+      if (D.share) L.append(el('p', 'soft', `Every catch of yours also brings ${D.share === X.SHARE ? 'a hundredth' : +(D.share * 100).toFixed(1) + '%'} of what the pond makes in a second.`));
       if (S.life.kings || S.run.king)
         L.append(el('p', 'soft', `Late in every life the frogs want a king, and from the second life on, a little later, a queen as well. If the two are of the same kind: all flies +${Math.round((X.COUPLE - 1) * 100)}%.`));
       for (const q of ALL) {

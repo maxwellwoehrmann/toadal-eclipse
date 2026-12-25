@@ -26,7 +26,7 @@
     ROOM: 5, // how many flies fit on one long lick
     LICK1: 0.6, // what the first of them is worth, next to a tap; each one after it is worth a tenth more than the last
     LICKUP: 1.1,
-    SHARE: 0.01, // of what the pond makes in a second, in every catch of yours. 'Eat with the family' puts twice as much in its place
+    SHARE: 0.01, // of what the pond makes in a second, in every catch of yours, until you eat with the family
     MIDGES: 14, // what all the midges of one evening are worth between them, in seconds of flies
     MIDGES_ALL: 6, // and a little more if you get nearly all of them
     PAST: [6, 12], // all nine of a fly-past, and all nine on one lick

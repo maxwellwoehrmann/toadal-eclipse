@@ -241,9 +241,11 @@
         ? (0.03 / 60) * x('cane.rate') * (ownCane + (S.free.cane || 0)) * Math.max(0, 1 - (S.free.cane || 0) / (D.caneCap || 1))
         : 0;
 
+      // How much of what the pond makes in a second is in every catch of yours as well. From the first toad on that is a hundredth. 'Eat with
+      // the family' puts two in its place, and whatever else you have learned or are wearing comes on top.
+      D.share = add('share') + (D.total && !S.up.share1 ? X.SHARE : 0);
       const own = (1 + add('click')) * x('click') * all,
-        // from the first toad on, everything the pond makes is in your own catches as well: a hundredth of a second's worth, whatever else you have learned
-        cut = D.perSecAll * (add('share') + (D.total && !S.up.share1 ? X.SHARE : 0));
+        cut = D.perSecAll * D.share;
       D.click = (own + cut) * x('hand');
       D.clickOn = (own * x('bounce.share') + cut * Math.min(1, 0.2 * x('bounce.share'))) * x('hand');
       D.reflex = add('reflex');
