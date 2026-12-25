@@ -603,9 +603,19 @@
   }
   const WEED = [[-33, 21, 3.4], [-26, 23, 2.6], [-39, 17.5, 2.4], [38, 10.5, 3.2], [45, 9, 2.3]];
 
-  // Where they are. The one that is on its way takes a minute and a third to cross the pond, and is quicker where you sit in front of it.
-  // If nobody wants it, it ends up in the reeds on the left, and stays there.
+  // Where they are. The one that is on its way takes a minute and a third to cross the pond, and most of that where it can be seen: it is quick
+  // behind the reeds on the right, and behind you. If nobody wants it, it ends up in the reeds on the left, and stays there.
   const AFLOAT = 80,
+    WAY = [[0, 0], [0.055, 0.24], [0.4, 0.43], [0.56, 0.64], [0.9, 0.88], [1, 1]], // so much of the time, and it has come so far
+    way = k => {
+      let sum = 0;
+      for (let i = -3; i < 4; i++) {
+        const t = clamp(k + i * 0.012, 0, 1),
+          j = Math.max(1, WAY.findIndex(p => p[0] >= t));
+        sum += lerp(WAY[j - 1][1], WAY[j][1], ramp(t, WAY[j - 1][0], WAY[j][0]));
+      }
+      return sum / 7;
+    },
     LANE = 0.34, // how near us it comes by: in front of the small ones, and behind you
     LIES = [[0, 0], [0.7, -0.24], [0.05, -0.66], [0.8, -0.86], [0.2, -1.2]], // in the reeds, in crates
     PILE = [[-0.76, 0.18], [-1, 0.05], [-0.87, -0.14], [-0.66, -0.18], [-1.03, -0.26], [-0.8, -0.44]]; // on the pad, in toads: right and down
@@ -641,9 +651,9 @@
       b.lean = -0.09 + b.i * 0.07;
     } else {
       const k = clamp(1 - S().box.afloat / AFLOAT, 0, 1),
-        f = k - (0.62 * Math.sin(k * TAU)) / TAU,
+        f = way(k),
         e = Math.pow(f, 3),
-        round = Math.exp(-Math.pow((f - 0.53) / 0.17, 2)); // the current goes round behind you, so that it is not hidden by your head
+        round = Math.exp(-Math.pow((f - 0.53) / 0.17, 2)); // and round the back of your head, so that it is not hidden by it
       b.v = lerp(LANE, end.v, e) - 0.24 * round;
       b.z = lerp(size(LANE), end.z, e);
       b.x = lerp(V.W + b.z * 0.7, end.x, f);
@@ -1239,6 +1249,7 @@
   }
   const crossed = at => Q.was2 < at && Q.at >= at;
   function step(dt) {
+    if (S().flags.egg || V.only) return Q.d.close(); // it is another life
     Q.t += dt;
     Q.was2 = Q.at;
     Q.at += dt; // since this part of it began

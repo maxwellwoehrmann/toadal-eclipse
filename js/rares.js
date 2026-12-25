@@ -808,6 +808,7 @@
       S.giga = Object.fromEntries(keep.map(([k]) => [k, { n: X.NEED * X.WORTH, m: X.NEED, o: 0, k: 0, lv: 1 }]));
       S.cool = {};
       S.box.afloat = 0;
+      S.box.in = 0; // whatever has been poured into one that is still shut was flies, and flies do not
       open.length = later.length = 0;
       last = null;
     }
