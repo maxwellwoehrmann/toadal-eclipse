@@ -11,13 +11,56 @@
   const TE = (root.TE = root.TE || {});
   const X = TE.data,
     V = TE.scene,
-    { oval, mix, alpha, TAU } = TE.draw,
+    { oval, mix, TAU } = TE.draw,
     { LOOKS, drawToad } = TE.toads;
   const S = () => TE.game.state,
     seen = () => S().life.seen || {},
     cap = t => t[0].toUpperCase() + t.slice(1),
     low = t => (/^Surinam/.test(t) ? t : t[0].toLowerCase() + t.slice(1)),
     INK = '#10302b';
+
+  /* ---------- what it says ---------- */
+  // Each begins with a name, in bold, or with NOT if there has not been one yet. All of it is ours, so it may be HTML.
+  const NOT = 'Not yet.',
+    say = (name, ...more) => `<b>${TE.ui.esc(name)}</b> ${more.map(t => TE.ui.esc(t)).join(' ')}`,
+    real = t => ` <span class="real">${TE.ui.esc(t)}</span>`, // what is true, and what is said about it
+    many = id => low(X.TOAD[id].many),
+    blood = id => low(X.ELEMENT[id].name);
+  const TELL = {
+    start: 'There is somebody in every box. Whatever they have that others do not is written down here, and stays here when they go.',
+    some: (n, of) => `You have seen ${n < of ? `<b>${n}</b> of the` : 'all'} ${of} things there are to see.`,
+    // a kind, and how rare the best of them was
+    kind: (id, t) => say(X.TOAD[id].name + '.', `The best there has been was ${low(X.TIERS[t].name)}.`),
+    noKind: id =>
+      S().met[id]
+        ? say(X.TOAD[id].name + '.', 'There has not been a rare one yet.')
+        : say('Somebody you have not met.', 'Boxes only have kinds in them that you know.'),
+    // how rare, and how many of those
+    tier: (q, n) => say(q.name + '.', `You have had ${n}. In charge, it makes its kind catch ${Math.round((q.lead - 1) * 100)}% more.`),
+    noTier: q =>
+      say(NOT, q.weight ? 'The more flies you pour into a box, the better the odds.' : 'These are never in a box. They only ever come out of an egg.'),
+    blood: q => say(q.name + '.', q.does) + real(X.FACTS[q.id]),
+    noBlood: () => say(NOT, 'Everybody has one of these. Whoever comes out of an egg has two.'),
+    // a gene: { key, row }
+    gene: q => say(cap(q.row[2]) + '.', X.FACTS[q.key]),
+    bit: q => say(cap(q.row[3]) + '.', 'There has been a little of it. Two that have a little can have young with all of it.'),
+    noGene: q =>
+      say(
+        NOT,
+        q.row[1] ? `It takes one that is at least ${low(X.TIERS[q.row[1]].name)}, or somebody in the family who had it.` : 'Any of them might have it.'
+      ),
+    giants: 'Five hundred of a kind can become one, and each of those can do something. A hundred of them do a little of it now and then, unasked.',
+    giant: q => say(q.name + '.', q.does, X.WHEN[q.best]) + real(q.aside),
+    noGiant: q => say(NOT, S().met[q.id] ? `It takes five hundred ${many(q.id)}.` : 'You have not met them.'),
+    eggs:
+      'Whoever comes out of an egg has something from both sides in its blood. The first of the two (down the side) says what happens, ' +
+      'and the second (along the top) says how.',
+    pair: (p, m) => say(X.BLENDS[p][m] + '.', X.VERBS[p].does, X.MODS[m].does) + real(X.ASIDES[p][m]),
+    noPair: (p, m) =>
+      p === m
+        ? say(NOT, `It takes two parents who both have ${blood(p)} in their blood.`)
+        : say(NOT, `It takes a parent with ${blood(p)} in its blood, and one with ${blood(m)}. Which of the two comes first is up to the egg.`)
+  };
 
   /* ---------- what there is ---------- */
   const KINDS = X.TOADS.map(q => q.id),
@@ -80,6 +123,10 @@
   });
   const W = 66,
     H = 60;
+  function picture(cv, fn) {
+    TE.ui.paint(cv, W, H, () => {}); // so that it has its size from the start
+    later(cv, () => TE.ui.paint(cv, W, H, fn));
+  }
   // Somebody with nothing special about it but this one gene. k: two of them, or one.
   const looks = {};
   function like(gene, kind, two) {
@@ -167,7 +214,7 @@
     c.strokeStyle = INK;
     c.stroke();
   }
-  function blood(cv, id, z) {
+  function vial(cv, id, z) {
     cv.dataset.drop = id;
     cv.dataset.z = z;
     TE.ui.paint(cv, z, z, c => drop(c, id, z / 2, z * 0.6, z * 0.33));
@@ -192,6 +239,17 @@
       c.stroke();
     });
   }
+  // How rare the best of them was, as on the Rares page.
+  function pips(c, t) {
+    for (let i = 0; i <= t; i++) {
+      oval(c, W / 2 + (i - t / 2) * 8, H - 5.5, 3, 3);
+      c.fillStyle = X.TIERS[t].col;
+      c.fill();
+      c.lineWidth = 1.4;
+      c.strokeStyle = INK;
+      c.stroke();
+    }
+  }
   // The small picture of what it does (acts-*.js), at its shoulder.
   function badge(c, id) {
     const o = TE.acts && TE.acts.list['giga.' + id];
@@ -212,21 +270,23 @@
   /* ---------- a set of them ---------- */
   // Every one is something to press, and under all of them it says what the one you have pressed is. Which one that was, it remembers.
   const chosen = {};
-  // o: { id, title, list, on(q): has it been seen, draw(cv, q, on), name(q) for whoever cannot see it, tell(q, on): what it says (HTML, ours),
-  //   cls, count }. Says the box it has made.
+  // o: { id, title, intro, cls, list, key(q), on(q): has it been seen, draw(cv, q, on), name(q) for whoever cannot see it,
+  //   tell(q), not(q): what it says if it has been seen, and if it has not, none: what it says if there is nothing at all }. Says the box.
   function set(o) {
     const { el, esc } = TE.ui,
       got = o.list.filter(o.on),
-      box = el('section', 'set ' + (o.cls || ''), `<h3>${esc(o.title)} <small>${got.length} of ${o.list.length}</small></h3>${o.intro ? `<p class="soft">${o.intro}</p>` : ''}`),
+      head = `<h3>${esc(o.title)} <small>${got.length} of ${o.list.length}</small></h3>`,
+      box = el('section', 'set ' + (o.cls || ''), head + (o.intro ? `<p class="soft">${o.intro}</p>` : '')),
       grid = el('div', 'stickers'),
-      say = el('p', 'plaque');
-    say.setAttribute('aria-live', 'polite');
-    const first = o.list.find(q => o.id + o.key(q) === chosen[o.id]) || got[0];
+      plaque = el('p', 'plaque'),
+      first = o.list.find(q => o.id + o.key(q) === chosen[o.id]) || got[0];
+    plaque.setAttribute('aria-live', 'polite');
     const pick = (q, n) => {
+      const on = o.on(q);
       chosen[o.id] = o.id + o.key(q);
       for (const m of box.querySelectorAll('.stickers button')) m.setAttribute('aria-pressed', m === n);
-      say.innerHTML = o.tell(q, o.on(q));
-      say.classList.toggle('not', !o.on(q));
+      plaque.innerHTML = (on ? o.tell : o.not)(q);
+      plaque.classList.toggle('not', !on);
     };
     if (o.head) grid.append(...o.head());
     let now = null;
@@ -241,24 +301,26 @@
       n.onclick = () => {
         TE.audio.sfx('tick');
         pick(q, n);
-        reach(n, say);
+        reach(n, plaque);
       };
       if (o.before) grid.append(...o.before(q));
       grid.append(n);
       if (q === first) now = n;
     }
-    box.append(grid, say);
+    box.append(grid, plaque);
     if (first) pick(first, now);
-    else say.innerHTML = o.none || 'None of these yet.';
-    say.classList.toggle('not', !first);
+    else {
+      plaque.innerHTML = o.none || 'None of these yet.';
+      plaque.classList.add('not');
+    }
     arrows(grid);
     return box;
   }
   // On a phone what it says is often just out of sight. It comes up, and whoever you have pressed stays where you can see them.
-  function reach(n, say) {
+  function reach(n, plaque) {
     const P = n.closest('.panel'),
       a = P.getBoundingClientRect(),
-      by = Math.min(say.getBoundingClientRect().bottom + 12 - a.bottom, n.getBoundingClientRect().top - 8 - a.top);
+      by = Math.min(plaque.getBoundingClientRect().bottom + 12 - a.bottom, n.getBoundingClientRect().top - 8 - a.top);
     if (by > 0) P.scrollBy({ top: by, behavior: V.calm ? 'auto' : 'smooth' });
   }
   // The arrow keys go from one to the next.
@@ -280,26 +342,17 @@
       n.focus();
     });
   }
-  const b = t => `<b>${TE.ui.esc(t)}</b>`,
-    // Which of them can have it at all, if nobody has given it to them.
-    from = t => (t ? `It takes one that is at least ${low(X.TIERS[t].name)}, or somebody in the family who had it.` : 'Any of them might have it.');
 
   /* ---------- the rares ---------- */
   function rares(L) {
-    const { el, esc } = TE.ui,
+    const { el, paint } = TE.ui,
       A = seen(),
       [n, of] = sofar(),
-      nobody = !Object.keys(A).length;
+      tier = q => X.TIERS.indexOf(q);
     L.append(
-      el(
-        'div',
-        'sofar',
-        nobody
-          ? '<p class="soft">There is somebody in every box. Whatever they have that others do not is written down here, and stays here when they go.</p>'
-          : `<p>${n === of ? `You have seen all ${of} things there are to see.` : `You have seen <b>${n}</b> of the ${of} things there are to see.`}</p><span><i style="width:${((n / of) * 100).toFixed(1)}%"></i></span>`
-      )
-    );
-    L.append(
+      Object.keys(A).length
+        ? el('div', 'sofar', `<p>${TELL.some(n, of)}</p><span><i style="width:${((n / of) * 100).toFixed(1)}%"></i></span>`)
+        : el('div', 'sofar', `<p class="soft">${TELL.start}</p>`),
       set({
         id: 'k',
         title: 'Kinds',
@@ -307,30 +360,9 @@
         key: q => q,
         on: q => has('k.' + q),
         name: q => X.TOAD[q].name,
-        draw: (cv, q, on) => {
-          TE.ui.paint(cv, W, H, () => {});
-          later(cv, () =>
-            TE.ui.paint(cv, W, H, c => {
-              portrait(c, q);
-              if (!on) return shape(c);
-              const t = A['k.' + q] - 1;
-              for (let i = 0; i <= t; i++) {
-                oval(c, W / 2 + (i - t / 2) * 8, H - 5.5, 3, 3);
-                c.fillStyle = X.TIERS[t].col;
-                c.fill();
-                c.lineWidth = 1.4;
-                c.strokeStyle = INK;
-                c.stroke();
-              }
-            })
-          );
-        },
-        tell: (q, on) =>
-          on
-            ? `${b(X.TOAD[q].name + '.')} The best there has been was ${low(X.TIERS[A['k.' + q] - 1].name)}.`
-            : S().met[q]
-              ? `${b(X.TOAD[q].name + '.')} There has not been a rare one yet.`
-              : `${b('Somebody you have not met.')} Boxes only have kinds in them that you know.`,
+        draw: (cv, q, on) => picture(cv, c => (portrait(c, q), on ? pips(c, A['k.' + q] - 1) : shape(c))),
+        tell: q => TELL.kind(q, A['k.' + q] - 1),
+        not: TELL.noKind,
         none: 'Nobody yet.'
       }),
       set({
@@ -339,14 +371,11 @@
         cls: 'six',
         list: X.TIERS,
         key: q => q.id,
-        on: q => has('t.' + X.TIERS.indexOf(q)),
+        on: q => has('t.' + tier(q)),
         name: q => q.name,
-        draw: (cv, q) => {
-          const t = X.TIERS.indexOf(q);
-          TE.ui.paint(cv, SMALL, SMALL, c => lily(c, t, A['t.' + t] || 0));
-        },
-        tell: (q, on) =>
-          `${b(q.name + '.')} ${on ? `You have had ${A['t.' + X.TIERS.indexOf(q)]}. In charge, it makes its kind catch ${Math.round((q.lead - 1) * 100)}% more.` : q.weight ? 'Not yet. The more flies you pour into a box, the better the odds.' : 'Not yet. These are never in a box. They only ever come out of an egg.'}`,
+        draw: (cv, q) => paint(cv, SMALL, SMALL, c => lily(c, tier(q), A['t.' + tier(q)] || 0)),
+        tell: q => TELL.tier(q, A['t.' + tier(q)]),
+        not: TELL.noTier,
         none: 'None yet.'
       }),
       set({
@@ -358,18 +387,16 @@
         on: q => has(q.id),
         name: q => q.name,
         draw: (cv, q, on) => {
-          blood(cv, q.id, SMALL);
-          if (!on) {
-            delete cv.dataset.drop;
-            shape(cv.getContext('2d'));
-          }
+          vial(cv, q.id, SMALL);
+          if (on) return;
+          delete cv.dataset.drop;
+          shape(cv.getContext('2d'));
         },
-        tell: (q, on) => (on ? `${b(q.name + '.')} ${esc(q.does)} <span class="real">${esc(X.FACTS[q.id])}</span>` : `${b('Not yet.')} Everybody has one of these. Whoever comes out of an egg has two.`),
+        tell: TELL.blood,
+        not: TELL.noBlood,
         none: 'None yet.'
-      })
-    );
-    for (const [k, title] of SETS)
-      L.append(
+      }),
+      ...SETS.map(([k, title]) =>
         set({
           id: k,
           title,
@@ -379,84 +406,59 @@
           name: q => cap(q.row[2]),
           draw: (cv, q, on) => {
             if (!(q.key in A)) return blank(cv, W, H);
-            TE.ui.paint(cv, W, H, () => {});
             if (!on) cv.parentNode.className = 'bit';
-            later(cv, () => TE.ui.paint(cv, W, H, c => portrait(c, like(q.key, A[q.key] || 'common', on), k === 'e')));
+            picture(cv, c => portrait(c, like(q.key, A[q.key] || 'common', on), k === 'e'));
           },
-          tell: (q, on) =>
-            on
-              ? `${b(cap(q.row[2]) + '.')} ${esc(X.FACTS[q.key])}`
-              : q.key in A
-                ? `${b(cap(q.row[3]) + '.')} There has been a little of it. Two that have a little can have young with all of it.`
-                : `${b('Not yet.')} ${from(q.row[1])}`
+          tell: TELL.gene,
+          not: q => (q.key in A ? TELL.bit : TELL.noGene)(q)
         })
-      );
+      )
+    );
     if (TE.rarepage.ink) TE.rarepage.ink(L);
   }
 
   /* ---------- the giga frogs ---------- */
-  const mins = s => (s % 60 ? TE.span(s) : `${s / 60} minutes`);
   function giants(L) {
-    const { el, esc } = TE.ui,
+    const { el } = TE.ui,
       life = S().life.giga || {},
-      n = Object.keys(life).length;
+      edge = (id, cls) => {
+        const n = el('span', cls, '<canvas></canvas>');
+        vial(n.firstChild, id, 27);
+        n.title = X.ELEMENT[id].name;
+        return n;
+      };
     L.append(
       set({
         id: 'g',
         title: 'Giga frogs',
-        intro: 'Five hundred of a kind can become one, and each of those can do something. A hundred of them do a little of it now and then, without being asked.',
+        intro: TELL.giants,
         list: X.ABILITIES,
         key: q => q.id,
         on: q => !!life[q.id],
         name: q => `${X.TOAD[q.id].name}: ${q.name}`,
-        draw: (cv, q, on) => {
-          TE.ui.paint(cv, W, H, () => {});
-          later(cv, () =>
-            TE.ui.paint(cv, W, H, c => {
-              portrait(c, q.id);
-              on ? badge(c, q.id) : shape(c);
-            })
-          );
-        },
-        tell: (q, on) =>
-          on
-            ? `${b(q.name + '.')} ${esc(q.does)} ${esc(X.WHEN[q.best])} <span class="real">${esc(q.aside)}</span>`
-            : S().met[q.id]
-              ? `${b('Not yet.')} It takes five hundred ${esc(low(X.TOAD[q.id].many))}.`
-              : `${b('Not yet.')} You have not met them.`,
+        draw: (cv, q, on) => picture(cv, c => (portrait(c, q.id), on ? badge(c, q.id) : shape(c))),
+        tell: TELL.giant,
+        not: TELL.noGiant,
         none: 'None yet.'
-      })
-    );
-    const el6 = (id, cls) => {
-      const m = el('span', cls, '<canvas></canvas>');
-      blood(m.firstChild, id, 27);
-      m.title = X.ELEMENT[id].name;
-      return m;
-    };
-    L.append(
+      }),
       set({
         id: 'y',
         title: 'Out of eggs',
         cls: 'thirtysix',
-        intro: 'Whoever comes out of an egg has something from both sides in its blood. The first of the two (down the side) says what happens, and the second (along the top) says how.',
+        intro: TELL.eggs,
         list: PAIRS,
         key: q => q,
-        on: q => has(q),
+        on: has,
         name: q => X.BLENDS[q.split('+')[0]][q.split('+')[1]],
-        head: () => [el('span', 'corner'), ...BLOOD.map(id => el6(id, 'top'))],
-        before: q => (q.endsWith('+' + BLOOD[0]) ? [el6(q.split('+')[0], 'side')] : []),
-        draw: (cv, q, on) => (on ? both : blank)(cv, on ? q : 42, 42),
-        tell: (q, on) => {
-          const [p, m] = q.split('+');
-          return on
-            ? `${b(X.BLENDS[p][m] + '.')} ${esc(X.VERBS[p].does)} ${esc(X.MODS[m].does)} <span class="real">${esc(X.ASIDES[p][m])}</span>`
-            : `${b('Not yet.')} It takes ${p === m ? `two parents who both have ${low(X.ELEMENT[p].name)} in their blood.` : `a parent with ${low(X.ELEMENT[p].name)} in its blood, and one with ${low(X.ELEMENT[m].name)}. Which of the two comes first is up to the egg.`}`;
-        },
+        head: () => [el('span', 'corner'), ...BLOOD.map(id => edge(id, 'top'))],
+        before: q => (q.endsWith('+' + BLOOD[0]) ? [edge(q.split('+')[0], 'side')] : []),
+        draw: (cv, q, on) => (on ? both(cv, q, 42) : blank(cv, 42, 42)),
+        tell: q => TELL.pair(...q.split('+')),
+        not: q => TELL.noPair(...q.split('+')),
         none: 'None yet. It takes two rares, and an egg.'
       })
     );
     if (TE.rarepage.ink) TE.rarepage.ink(L);
-    return n;
   }
 
   TE.album = { rares, giants, any, huge, key, sofar, full, blends, worth };

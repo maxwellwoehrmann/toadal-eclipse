@@ -110,7 +110,8 @@
     many = id => low(X.TOAD[id].many),
     one = id => low(X.TOAD[id].name),
     // What somebody is called for short. Maud in Two Cardigans is Maud, but The Boss is The Boss.
-    nick = m => (/^(the|a|an|sir|lady|lord|dame|king|queen|prince|princess|mr|mrs|ms|miss|dr|old|little|big|saint|st)\.?$/i.test(m.split(' ')[0]) ? m : m.split(' ')[0]),
+    TITLE = /^(the|a|an|sir|lady|lord|dame|king|queen|prince|princess|mr|mrs|ms|miss|dr|old|little|big|saint|st)\.?$/i,
+    nick = m => (TITLE.test(m.split(' ')[0]) ? m : m.split(' ')[0]),
     count = n => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] || TE.fmt(n),
     OURS = 'r.', // so that nothing in here has the same name as something in text.js
     said = id => !!S.flags['b_' + OURS + id]; // as TE.main.once() writes it down
