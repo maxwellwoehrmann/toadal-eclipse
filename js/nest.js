@@ -40,11 +40,17 @@
   // are not small. NEAR: how near they count as. There is always somebody just behind them, and never anybody in front.
   const PLACES = [[0.9, -0.1], [1.32, -0.14], [1.02, -0.46]],
     NEAR = [0.8, 0.798, 0.716];
+  const spots = PLACES.map(() => ({ x: 0, y: 0, z: 0 })),
+    wide = {}; // some of you take up more room than others
   function spot(i) {
     const h = V.hero,
       p = PLACES[i] || PLACES[0],
-      wide = Math.max(...(LOOKS[h.id].torso || [[50]]).map(q => q[0])) / 100; // some of you take up more room than others
-    return { x: h.x + h.size * (i ? p[0] : clamp(wide + 0.38, 0.86, 0.95)), y: h.y + h.size * p[1], z: Math.max(h.size * 0.48, 40) };
+      q = spots[i] || spots[0],
+      w = wide[h.id] || (wide[h.id] = clamp(Math.max(...(LOOKS[h.id].torso || [[50]]).map(q => q[0])) / 100 + 0.38, 0.86, 0.95));
+    q.x = h.x + h.size * (i ? p[0] : w);
+    q.y = h.y + h.size * p[1];
+    q.z = Math.max(h.size * 0.48, 40);
+    return q;
   }
   // What can be seen of each egg: which nest it is in, and how it is wobbling. By number, and forgotten when the egg is.
   const eggs = new Map();
@@ -140,6 +146,7 @@
     PAD = [-108, -46, 216, 92];
   const leafOf = (p, i) => stamp('pad' + i, p.x, p.y + p.z * 0.03, p.z, PAD, c => TE.backdrop.padFor(S.pond)(c, 0, 0, 86, { notch: [0.5, 2.3, -2.4][i] }));
   // Is there anything to see here? An empty one, once there are two who might need it.
+  const built = [0, 0, 0]; // how much of each there is so far, 0 to 1
   const wanted = i => i < g.derived.nests && (i === 0 ? S.rares.length > 1 || S.eggs.length > 0 || S.life.laid > 0 : eggAt(i) !== null || (S.life.laid > 0 && S.eggs.length >= i));
   function eggAt(i) {
     for (const q of eggs.values()) if (q.i === i) return q;
@@ -196,8 +203,19 @@
   }
   function paintPlace(c, i) {
     const p = spot(i),
-      q = eggAt(i);
-    c.globalAlpha = V.seen;
+      q = eggAt(i),
+      up = built[i];
+    c.globalAlpha = V.seen * (V.calm ? up : 1);
+    if (up < 1 && !V.calm) {
+      c.save();
+      c.translate(p.x, p.y);
+      c.scale(Math.max(0.02, past(up)), Math.max(0.02, past(up)));
+      c.translate(-p.x, -p.y);
+      leafOf(p, i);
+      stamp('back', p.x, p.y, p.z, RIM, k => wreath(k, false));
+      stamp('front', p.x, p.y, p.z, RIM, k => wreath(k, true));
+      return c.restore();
+    }
     leafOf(p, i);
     stamp('back', p.x, p.y, p.z, RIM, k => wreath(k, false));
     if (q) {
@@ -286,7 +304,7 @@
     const z = clamp(V.U * 0.036, 15, 26),
       y = on ? p.y - p.z * 0.3 - V.hero.size * (1.08 + tall / 100) : p.y - p.z * 1.12,
       full = !e.left && R.full();
-    c.globalAlpha = a;
+    c.globalAlpha = a * V.seen;
     if (!e.left) {
       const beat = V.calm ? 0 : Math.max(0, 1 - (V.t - (q.knockT || -9)) / 0.4);
       V.text(c, p.x, y, full ? 'No room' : 'Hatch', z * 1.16 * (1 + 0.12 * beat), full ? '#fff6d6' : '#ffe27a');
@@ -455,7 +473,7 @@
     if (!n.q) empty(n.i);
     else if (n.q.pop < 1) return true;
     else if (n.q.e.left) {
-      held = { u: n.q.e.u, t: 0.45 };
+      held = { u: n.q.e.u, t: 0.45, x, y };
       warm(n.q.e);
     } else if (!hatch(n.q.e) && R.full()) TE.ui.show('rares'); // that is where something can be done about it
     return true;
@@ -933,7 +951,7 @@
       `<div class="up"><canvas aria-hidden="true"></canvas></div><div class="in"><p class="tier" style="--t:${t.col}">${t.name}</p><h2 id="bornName" tabindex="-1">${esc(r.m)}</h2><p class="what">${esc(an(kind(r.k)))}${r.w ? ', half ' + esc(kind(r.w)) : ''}.${looks.length ? ` ${esc(looks[0][0].toUpperCase() + and(looks).slice(1))}.` : ''}</p>${r.p && r.p.length ? `<p class="soft of">Out of ${esc(and(r.p))}.</p>` : ''}<div class="can"><canvas data-act="${m ? p + '+' + m : ''}" data-drop="${m ? '' : p}" data-z="46" aria-hidden="true"></canvas><p><b>${esc(act.name)}</b> ${esc(act.does)}</p></div><ul class="also">${Object.entries(r.n)
         .filter(([k]) => X.KNACK[k])
         .map(([k, l]) => `<li><b>${esc(X.KNACK[k].name)}.</b> ${esc(X.KNACK[k].does(l))}</li>`)
-        .join('')}</ul>${can ? `<p class="soft then">In charge, it makes all ${esc(low(X.TOAD[r.k].many))} ${Math.round(better * 100)}% better.</p>` : ''}<div class="ask"><button class="quiet" data-keep>Keep</button>${can ? `<button class="big" data-lead>${same ? `Put in charge instead of ${esc(same.m)}` : 'Put in charge'}</button>` : ''}</div></div>`,
+        .join('')}</ul>${can ? `<p class="soft then">In charge, it makes all ${esc(low(X.TOAD[r.k].many))} ${Math.round(better * 100)}% better${r.w ? `, and ${esc(low(X.TOAD[r.w].many))} half as much` : ''}.</p>` : ''}<div class="ask"><button class="quiet" data-keep>Keep</button>${can ? `<button class="big" data-lead>${same ? `Put in charge instead of ${esc(same.m)}` : 'Put in charge'}</button>` : ''}</div></div>`,
       'born t' + r.t
     );
     d.setAttribute('aria-labelledby', 'bornName');
@@ -1135,7 +1153,7 @@
   function goHome(r, i) {
     if (nobody() || !R.of(r.u) || S.me === r.u) return;
     const p = spot(i),
-      a = { r, id: TE.variants.look(r), x: p.x, y: p.y, hop: 0, size: V.hero.size * clamp(0.46 * Math.pow(LOOKS[r.k].scale || 1, 0.34), 0.38, 0.58), t: 0, was: 0 };
+      a = { r, i, id: TE.variants.look(r), x: p.x, y: p.y, hop: 0, size: V.hero.size * clamp(0.46 * Math.pow(LOOKS[r.k].scale || 1, 0.34), 0.38, 0.58), t: 0, was: 0 };
     a.item = {
       v: 0,
       draw(c) {
@@ -1149,7 +1167,7 @@
   }
   function stepGone(dt) {
     const a = gone,
-      p = spot(0),
+      p = spot(a.i),
       h = V.hero;
     a.was = a.t;
     a.t += dt;
@@ -1182,6 +1200,7 @@
     R = g.rares;
     eggs.clear();
     for (const e of S.eggs) newEgg(e);
+    built.forEach((_, i) => (built[i] = wanted(i) ? 1 : 0)); // it was there when you came
     g.on('laid', p => laid(p.egg, p.a, p.b));
   }
   V.join('step', dt => {
@@ -1192,6 +1211,17 @@
     // the flower stood just there, so it has moved round to the front
     const f = !away() && wanted(0) ? FRONT : EDGE;
     if (V.flower !== f) V.flower = f;
+    for (let i = 0; i < built.length; i++) {
+      const want = !away() && wanted(i);
+      if (!want) built[i] = 0;
+      else if (built[i] < 1) {
+        if (!built[i] && !nobody()) {
+          sfx('plop', { size: 0.8, pan: pan(spot(i).x) });
+          V.ripple(spot(i).x, spot(i).y, spot(i).z * 1.6);
+        }
+        built[i] = Math.min(1, built[i] + dt / 0.5);
+      }
+    }
     if (nobody()) {
       // Something larger is going on. The two of them leave quietly, and whoever was just coming out waits
       stand();
@@ -1216,6 +1246,7 @@
     if (out) stepOut(dt);
     if (gone) stepGone(dt);
     if (held && (!V.ptr.down || !S.eggs.some(e => e.u === held.u && e.left))) held = null;
+    if (held && Math.hypot(V.ptr.x - held.x, V.ptr.y - held.y) > V.U * 0.12) held = V.grab = null; // it is after flies now
     if (held && (held.t -= dt) < 0) {
       // for as long as you hold it. It knows the difference between that and somebody in a hurry
       held.t = 0.3;
@@ -1334,13 +1365,14 @@
         K.tone(d, t + 0.02, 'triangle', [[0, at(9)]], [[0.006, 0.12], [0.6, 0]]);
       },
       shakeoff(d, t) {
-        for (let i = 0; i < 9; i++) K.hiss(d, t + i * 0.052, 0.045, 0.2 * (1 - i * 0.07), 1500 + (i % 2) * 900, 2600, 1.4);
+        for (let i = 0; i < 9; i++) K.hiss(d, t + i * 0.052, 0.05, 1.1 * (1 - i * 0.07), 1300 + (i % 2) * 900, 2400, 0.9);
       },
       // very small, and in its own voice, more or less
       firstword(d, t, o) {
-        const v = K.VOICES[o.id] || K.VOICES.you;
-        v(d, t, K.degree(7) + 12, 0.42);
-        v(d, t + 0.15, K.degree(9) + 12, 0.36);
+        const say = K.VOICES[o.id] || K.VOICES.you,
+          v = 1.3 * Math.sqrt(A.even(o.id));
+        say(d, t, K.degree(7) + 12, v);
+        say(d, t + 0.15, K.degree(9) + 12, v * 0.85);
       },
       // It is about as loud as somebody humming. t: how rare; each kind of rare has one note more
       born(d, t, o) {
