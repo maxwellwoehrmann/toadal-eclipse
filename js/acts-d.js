@@ -137,24 +137,22 @@
     c.drawImage(glow(rgb), x - rx, y - ry, rx * 2, ry * 2);
     c.globalAlpha = 1;
   };
-  // The edges of the picture in one colour, and nothing in the middle.
-  const rim = (c, rgb, a, W, H) => {
+  // The edges of the picture in one colour, and in the middle only so much of it: 0 is nothing, 1 is as much as at the edges.
+  const rim = (c, rgb, a, W, H, middle = 0) => {
     if (a < 0.01) return;
-    const key = 'rim.' + rgb;
+    const key = 'rim.' + rgb + '.' + middle;
     let cv = made.get(key);
     if (!cv) {
       cv = paper(96, 96);
       const k = cv.getContext('2d'),
         g = k.createRadialGradient(48, 46, 26, 48, 48, 68);
-      g.addColorStop(0, `rgba(${rgb},0)`);
-      g.addColorStop(0.5, `rgba(${rgb},.3)`);
-      g.addColorStop(1, `rgba(${rgb},1)`);
+      for (const [at, v] of [[0, 0], [0.5, 0.3], [1, 1]]) g.addColorStop(at, `rgba(${rgb},${middle + (1 - middle) * v})`);
       k.fillStyle = g;
       k.fillRect(0, 0, 96, 96);
       made.set(key, cv);
     }
     c.globalAlpha = Math.min(1, a);
-    c.drawImage(cv, -8, -8, W + 16, H + 16);
+    c.drawImage(cv, 0, 0, W, H);
     c.globalAlpha = 1;
   };
 
@@ -220,6 +218,7 @@
     };
     for (const list of [loose, dots, snacks, rests, hops]) list.forEach(move);
     for (const s of shows) {
+      s.roofed = null;
       for (const o of [s.from, s.ball, s.b0, s.tree, s.at, s.last]) if (o) move(o);
       for (const list of [s.ice, s.piles, s.trails, s.burnt]) if (list) list.forEach(move);
       for (const ch of s.chains || []) [ch.at, ...ch.pts].forEach(move);
@@ -1122,7 +1121,7 @@
   VERB.storm = {
     start(s) {
       const more = s.grand ? 1 : 0;
-      Object.assign(s, { n: 0, hits: 0, bolts: [], flash: 0, at: null, last: null, speed: 3, roof: 0, lit: 0 });
+      Object.assign(s, { n: 0, hits: 0, bolts: [], flash: 0, at: null, last: null, speed: 3, roof: 0, roofed: null });
       s.light.dull = { storm: 1, frost: 0.6, ember: 0.25, moon: 0.5, gold: 0.6, moss: 0.35 }[s.mod];
       s.clouds = BANK.map(([x, y, z, front], i) => {
         const moon = V.moon.x;
@@ -1148,19 +1147,25 @@
       if (!s.told && s.n >= STRIKES.length && s.time > STRIKES[7] * s.T + 0.75) tell(s, s.hits / STRIKES.length);
     },
     sky(s, c, W, H, U) {
+      const up = (1 - s.roof) * -U * 0.3,
+        still = s.time > 1.1 && s.roofed;
+      // once they are all there it is one roof, and one picture
+      if (s.time > 1.1 && !s.roofed) s.roofed = roofOf(s, W, U);
+      c.globalAlpha = s.roof;
+      if (still) c.drawImage(s.roofed, Math.sin(V.t * 0.5) * U * 0.008 - U * 0.02, up, W + U * 0.04, U * 0.4);
       for (const front of [0, 1])
         for (const q of s.clouds) {
-          if (q.front !== front) continue;
+          if (q.front !== front || (still && q.lit < 0.02)) continue;
           const k = past(clamp((s.time - q.wait) / 0.75, 0, 1)),
             z = q.z * U * 1.02,
-            x = lerp(q.from, q.x, k) * W + Math.sin(V.t * 0.5 + q.seed) * U * 0.008,
-            y = q.y * U + (1 - s.roof) * -U * 0.3 + (V.calm ? 0 : q.lit * U * 0.006),
+            x = lerp(q.from, q.x, k) * W + Math.sin(V.t * 0.5) * U * 0.008,
+            y = q.y * U + up + (V.calm ? 0 : q.lit * U * 0.006),
             p = pic('cloud', s.mod, q.i);
           c.globalAlpha = Math.min(1, k * 2) * s.roof;
-          stamp(c, p, x, y, z / 1.6, 0, 1, 1, lit(p, 0.5));
+          if (!still) stamp(c, p, x, y, z / 1.6, 0, 1, 1, lit(p, 0.5));
           if (q.lit > 0.02) {
             c.globalCompositeOperation = 'lighter';
-            c.globalAlpha = 0.75 * q.lit;
+            c.globalAlpha = 0.75 * q.lit * s.roof;
             stamp(c, p, x, y, z / 1.6);
             shine(c, s.B.glow, x, y + z * 0.1, z * 0.34, z * 0.2, q.lit);
             c.globalCompositeOperation = 'source-over';
@@ -1176,11 +1181,8 @@
     // each of them lights the pond, for a blink, and most of all where it is
     front(s, c, W, H, U) {
       if (s.flash <= 0.01 || !s.at) return;
-      const a = s.flash * s.flash;
       c.globalCompositeOperation = 'lighter';
-      c.fillStyle = `rgba(${s.B.glow},${(V.calm ? 0.05 : 0.12) * a})`;
-      c.fillRect(-10, -10, W + 20, H + 20);
-      shine(c, s.B.glow, s.at.x, s.at.y, U * 0.6, U * 0.6, (V.calm ? 0.25 : 0.5) * a);
+      shine(c, s.B.glow, s.at.x, s.at.y, U * 0.95, U * 0.95, (V.calm ? 0.24 : 0.52) * s.flash * s.flash);
       c.globalCompositeOperation = 'source-over';
     },
     // everybody shuts their eyes, a moment too late, and then has them wide open
@@ -1190,6 +1192,18 @@
       else p.awake = true;
     }
   };
+  function roofOf(s, W, U) {
+    const k = Math.min(1.5, V.dpr),
+      cv = paper((W + U * 0.04) * k, U * 0.4 * k),
+      c = cv.getContext('2d');
+    c.scale(k, k);
+    for (const front of [0, 1])
+      for (const q of s.clouds) {
+        const p = pic('cloud', s.mod, q.i);
+        if (q.front === front) stamp(c, p, q.x * W + U * 0.02, q.y * U, (q.z * U * 1.02) / 1.6, 0, 1, 1, lit(p, 0.5));
+      }
+    return cv;
+  }
   // Is there a finger there? Then it is not ours to take.
   const wanted = f => V.ptr.in && apart(f, V.ptr) < V.U * 0.1;
   const inSight = f => f.x > V.W * 0.035 && f.x < V.W * 0.955 && f.y > V.H * 0.1 && f.y < V.hz * V.H && !(f.x < V.hudW + 8 && f.y < V.hudH + 10);
@@ -1218,7 +1232,9 @@
       for (let j = 0; j < 2; j++) {
         // and a few more that hit nobody in particular
         const p = puddle(V.W * (j ? rnd(0.62, 0.92) : rnd(0.08, 0.38))),
-          x = clamp(p.x + rnd(-0.1, 0.1) * V.W, 0, V.W);
+          h = V.hero;
+        if (Math.abs(p.x - h.x) < h.size) p.x = h.x + (j ? 1 : -1) * h.size * rnd(1.1, 1.7); // and certainly not you
+        const x = clamp(p.x + rnd(0, 0.12) * V.W * (j ? 1 : -1), 0, V.W);
         V.after(0.05 + j * 0.06, () => {
           bolt(s, zag(x, 0.09 * U, p.x, p.y, 9, 0.08), { w: w * 0.6, twigs: 2, a: rnd(0, 3) });
           if (TE.water.ground(p.x, p.y) === 'water') TE.water.crown(p.x, p.y, 1.2);
@@ -2030,7 +2046,7 @@
     front(s, c, W, H) {
       const beat = V.calm ? 1 : 0.88 + 0.12 * Math.sin(V.t * 5.2);
       c.globalCompositeOperation = 'lighter';
-      rim(c, '255,112,30', s.k * beat * (0.2 + 0.46 * s.hot + (s.grand ? 0.14 : 0)), W, H);
+      rim(c, s.verb === 'moon' ? '255,72,24' : '255,112,30', s.k * beat * (0.2 + 0.46 * s.hot + (s.grand ? 0.14 : 0)), W, H, s.verb === 'moon' ? 0.4 : 0);
       c.globalCompositeOperation = 'source-over';
     }
   };
@@ -2051,9 +2067,8 @@
       }
     },
     middle(s, c, W, H, U) {
-      // it is easier to see if the rest of it is not so bright
-      c.fillStyle = `rgba(16,20,70,${(s.bright < 1 ? 0.24 : 0.12) * s.k * (s.verb === 'storm' ? 1.5 : 1)})`;
-      c.fillRect(-10, -10, W + 20, H + 20);
+      // it is easier to see if the rest of the evening keeps back a little, and most of all from candles
+      rim(c, '14,18,64', s.k * (s.bright < 1 ? 0.46 : 0.42) * (s.verb === 'storm' || s.verb === 'ember' ? 1.25 : 1), W, H, 0.4);
       if (V.moon.gone) return;
       const a = moonAt(),
         R = V.moon.r * U,
@@ -2073,9 +2088,6 @@
       }
       shine(c, '236,232,255', a.x, a.y, R * 2.4, R * 2.4, 0.42 * k);
       c.globalCompositeOperation = 'source-over';
-    },
-    front(s, c, W, H) {
-      rim(c, '14,18,62', s.k * (0.16 + 0.34 * s.bright), W, H);
     }
   };
   function beamArt() {
@@ -2104,9 +2116,11 @@
   // It ends in money.
   MOD.gold = {
     front(s, c, W, H, U) {
-      c.globalCompositeOperation = 'lighter';
-      rim(c, '255,190,50', s.k * (s.grand ? 0.42 : 0.26), W, H);
-      c.globalCompositeOperation = 'source-over';
+      if (s.verb !== 'gold') {
+        c.globalCompositeOperation = 'lighter';
+        rim(c, '255,190,50', s.k * 0.26, W, H);
+        c.globalCompositeOperation = 'source-over';
+      }
       twinkle(c, W, H, U, s.k, '#fff6c8', s.grand ? 14 : 9);
     },
     close(s) {
@@ -2685,11 +2699,6 @@
     },
     // a warm light in your stomach, for as long as it lasts
     middle(s, c, W, H, U) {
-      if (s.mod === 'moon') {
-        // the evening keeps back from the candles
-        c.fillStyle = `rgba(8,12,40,${(TE.light.night > 0.5 ? 0.16 : 0.32) * s.k})`;
-        c.fillRect(-10, -10, W + 20, H + 20);
-      }
       if (!s.ablaze) return;
       const q = V.hero,
         k = Math.min(1, (s.time - s.flare) * 3) * s.k,
@@ -3133,13 +3142,6 @@
     flies(s, c, W, H, U) {
       drawBall(s, c, U);
     },
-    front(s, c, W, H, U) {
-      if (s.mod !== 'ember') return;
-      c.globalCompositeOperation = 'lighter';
-      c.fillStyle = `rgba(120,16,8,${(0.2 + 0.16 * s.hot) * s.k})`;
-      c.fillRect(-10, -10, W + 20, H + 20);
-      c.globalCompositeOperation = 'source-over';
-    },
     pose(s, q, p) {
       const b = s.ball;
       if (!s.eat && s.time > s.out && !s.end) {
@@ -3195,16 +3197,16 @@
       k = s.sway * (V.calm ? 0.35 : 1);
     for (const q of V.stems) {
       if (q.held || q.is === 'wheel' || q.is === 'rose' || q.is === 'stones') continue;
-      q.v += clamp((b.x - q.x) / V.U, -1, 1) * q.h * 5.2 * k * dt * (q.turn > 3 ? -1 : 1);
+      q.v += clamp((b.x - q.x) / V.U, -1, 1) * q.h * 27 * k * dt * (q.turn > 3 ? -1 : 1);
     }
     everybody(q => {
       if (!here(q)) return;
       const to = clamp((b.x - q.x) / V.U, -0.6, 0.6);
-      if (!q.hero && !q.blown) q.lean += (to * 0.26 * k - q.lean) * towards(5, dt);
+      if (!q.hero && !q.blown) q.lean += (to * 0.4 * k - q.lean) * towards(5, dt);
       if ((V.NO_PAD[q.id] && !q.hero) || (q.pad && !q.pad.tide)) return; // it has got a pad of its own, and that is busy (arrivals.js)
       if (k <= 0.02) return void (q.pad = null);
       if (!q.pad) q.pad = { tide: true, y: 0, vy: 0, a: 0, va: 0, k: 1, grow: 0, t: 0 };
-      q.pad.a = to * 0.13 * k;
+      q.pad.a = to * 0.17 * k;
     });
   }
   // Your tongue goes up and round it, and brings it home. If your tongue is busy, it comes by itself.
@@ -3546,26 +3548,12 @@
       sfx('d.dim');
     },
     // the Sun is low, and comes in from the side
-    middle(s, c, W, H, U) {
-      const k = s.k * (s.mod === 'moon' ? 0.25 : 1),
-        y0 = V.hz * H,
-        glow = s.mod === 'ember' ? '255,120,40' : '255,196,84';
+    middle(s, c, W, H) {
       if (s.mod === 'moon') return;
       c.globalCompositeOperation = 'lighter';
-      shine(c, glow, W * 0.01, y0 - U * 0.06, U * 0.7, U * 0.42, 0.4 * k);
-      const beam = made.get('ray') || (made.set('ray', rayArt()), made.get('ray'));
-      for (let i = 0; i < 5; i++) {
-        const a = 0.02 + i * 0.13 + (V.calm ? 0 : Math.sin(V.t * 0.35 + i * 2) * 0.02);
-        c.save();
-        c.translate(-U * 0.05, y0 - U * 0.1);
-        c.rotate(a - Math.PI / 2);
-        c.globalAlpha = (0.13 + 0.07 * Math.sin(V.t * 0.7 + i * 1.7)) * k * (s.grand ? 1.3 : 1);
-        c.drawImage(beam, -U * (0.035 + (i % 2) * 0.03), 0, U * (0.07 + (i % 2) * 0.06), W * 1.25);
-        c.restore();
-      }
-      // and on the water
+      c.globalAlpha = s.k * (V.calm ? 0.9 : 0.86 + 0.14 * Math.sin(V.t * 0.8)) * (s.grand ? 1.1 : 1);
+      c.drawImage(evening(s.mod === 'ember'), 0, 0, W, H);
       c.globalAlpha = 1;
-      shine(c, glow, W * 0.3, V.waterY(0.35), U * 0.75, U * 0.16, 0.4 * k);
       c.globalCompositeOperation = 'source-over';
     },
     flies(s, c, W, H, U) {
@@ -3636,21 +3624,31 @@
       p.blink = Math.max(p.blink || 0, (0.55 + 0.15 * Math.sin((q.seed || 0) * 7)) * s.k);
     }
   };
-  function rayArt() {
-    const cv = paper(32, 256),
-      c = cv.getContext('2d'),
-      g = c.createLinearGradient(0, 0, 0, 256),
-      h = c.createLinearGradient(0, 0, 32, 0);
-    g.addColorStop(0, 'rgba(255,206,104,1)');
-    g.addColorStop(1, 'rgba(255,190,80,0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 32, 256);
-    for (const [at, a] of [[0, 0], [0.35, 1], [0.65, 1], [1, 0]]) h.addColorStop(at, `rgba(0,0,0,${a})`);
-    c.globalCompositeOperation = 'destination-in';
-    c.fillStyle = h;
-    c.fillRect(0, 0, 32, 256);
-    return cv;
-  }
+  // Low sun: a glow behind the trees on the left, five long rays, and what is left of it on the water. Half as sharp as the rest will do.
+  const evening = red =>
+    sheet(
+      'evening' + red,
+      (c, W, H, U) => {
+        const rgb = red ? '255,120,40' : '255,196,84',
+          y0 = V.hz * H;
+        c.globalCompositeOperation = 'lighter';
+        shine(c, rgb, W * 0.01, y0 - U * 0.06, U * 0.7, U * 0.42, 0.42);
+        shine(c, rgb, W * 0.3, V.waterY(0.35), U * 0.75, U * 0.16, 0.38);
+        for (let i = 0; i < 5; i++) {
+          const wide = U * (0.07 + (i % 2) * 0.06),
+            g = c.createLinearGradient(0, 0, 0, W * 1.25);
+          c.save();
+          c.translate(-U * 0.05, y0 - U * 0.1);
+          c.rotate(0.02 + i * 0.13 - Math.PI / 2);
+          g.addColorStop(0, `rgba(${rgb},.055)`);
+          g.addColorStop(1, `rgba(${rgb},0)`);
+          c.fillStyle = g;
+          for (const k of [1, 0.72, 0.46]) c.fillRect((-wide * k) / 2, 0, wide * k, W * 1.25);
+          c.restore();
+        }
+      },
+      0.5
+    );
   // Some of it is put by. There is ice on it, so that nobody spends it.
   function drawPile(c, p, U, k) {
     if (!p.n || k <= 0) return;
@@ -3878,11 +3876,10 @@
         c.globalAlpha = 1;
       }
     },
-    front(s, c, W, H, U) {
-      if (s.mod === 'moon') return;
-      const col = { storm: '120,190,150', frost: '210,240,240', ember: '255,150,60', gold: '255,220,90', moss: '110,190,60' }[s.mod];
+    front(s, c, W, H) {
+      if (!s.grand) return;
       c.globalCompositeOperation = 'lighter';
-      rim(c, col, s.k * (s.grand ? 0.3 : 0.16), W, H);
+      rim(c, '110,190,60', s.k * 0.3, W, H);
       c.globalCompositeOperation = 'source-over';
     },
     pose(s, q, p) {
@@ -4261,7 +4258,9 @@
 
   /* ---------- hooks ---------- */
   V.join('step', step);
-  for (const id in VERB) TE.acts.add('verb.' + id, { cast: cast(id), icon: icon(id) });
+  // Whoever has only got the button can press it again, and that is a lick, as long as there is anything to lick for.
+  const LICKS = { frost: 1, ember: 1, gold: 1 };
+  for (const id in VERB) TE.acts.add('verb.' + id, { cast: cast(id), icon: icon(id), ...(LICKS[id] ? { press: () => V.keyLick() } : {}) });
   // (what every verb and every mod is called by is in rares.js)
   TE.actsD = { shows, VERB, MOD, LOOSE, PIC, BLOOD, pic, stamp, icon, loose, dots, snacks, rests, hops, calm: () => ((left = null), shows.length && step(9)) }; // for looking at them
 })(typeof window !== 'undefined' ? window : globalThis);
