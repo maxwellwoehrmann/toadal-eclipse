@@ -348,7 +348,7 @@
   // quietly: it counts as delivered, and whoever asked will bring it in a moment
   function deliver(quietly) {
     const at = S.flags.card;
-    if (!at || S.cards.includes(at) || !CARDS.some(c => c.at === at)) return;
+    if (!at || S.cards.includes(at) || TE.chase.late(S, at) || !CARDS.some(c => c.at === at)) return;
     S.flags.card = 0;
     S.cards.push(at);
     if (!quietly) arrive(at, S.cards.length < 2);

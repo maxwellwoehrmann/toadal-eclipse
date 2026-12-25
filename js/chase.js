@@ -29,8 +29,10 @@
   F.owe = S => {
     if (!S.life.metas && !S.flags.title) S.flags.title = 1;
   };
-  // Does the fly write from there? Not to somebody who has eaten a Moon, and the card from the daisy belongs to the first evening.
-  F.writes = (S, id) => !S.life.eclipses && (id !== 'daisy' || !S.life.metas);
+  // The card from the daisy belongs to the first evening. Ponds from before there was one may still be waiting for it (S.flags.card).
+  F.late = (S, id) => id === 'daisy' && S.life.metas > 0;
+  // Does the fly write from there? Not to somebody who has eaten a Moon.
+  F.writes = (S, id) => !S.life.eclipses && !F.late(S, id);
   if (!TE.scene) return;
 
   const V = TE.scene,
@@ -314,7 +316,7 @@
       k = V.calm ? 1 : t < 0.08 ? lerp(1.2, 0.95, t / 0.08) : lerp(0.95, 1, ramp(t, 0.08, 0.16));
     if (t <= 0 || gone >= 1) return;
     const z = size(),
-      half = (z * C.em) / 2,
+      half = (z * k * C.em) / 2,
       p = tip(0);
     c.globalAlpha = Math.min(1, t / (V.calm ? 0.25 : 0.04)) * (1 - gone);
     // the edge of a wide pond is a little ragged

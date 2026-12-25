@@ -1723,6 +1723,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   const old = { life: { metas: 3, eclipses: 0 }, flags: {} };
   F.owe(old);
   ok(!old.flags.title && !F.writes(old, 'daisy') && F.writes(old, 'gnome'), 'nor does an old pond get the title, or the first letter');
+  ok(F.late(old, 'daisy') && !F.late(old, 'gnome') && /TE\.chase\.late\(S, at\)/.test(fs.readFileSync(J('main.js'), 'utf8')), 'not even if it has been waiting for that all along');
   const young = { life: { metas: 0, eclipses: 0 }, flags: {} };
   F.owe(young);
   ok(young.flags.title === 1 && F.writes(young, 'daisy'), 'a young one does');
