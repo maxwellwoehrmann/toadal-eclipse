@@ -459,7 +459,7 @@
       n._shut = r.z > 0;
       later(() => face(n.firstChild, r));
     }
-    const say = `${r.m}. ${tier(r).name} ${kind(r)}. ${tag ? cap(tag) + '. ' : ''}${name._h ? name.textContent + '. ' : ''}${o.sub || ''}`;
+    const say = `${r.m}. ${tier(r).name} ${kind(r)}. ${/^\d/.test(tag) ? `Lying down for ${tag}. ` : tag && cap(tag) + '. '}${name._h ? and([...name.children].map(q => q.textContent)) + '. ' : ''}${o.sub || ''}`;
     if (n._say !== say) n.setAttribute('aria-label', (n._say = say));
   }
   // The arrow keys go from one to the next, in any direction.
@@ -505,9 +505,9 @@
   // What the two of them do together. odd: how likely that is, if it has not been born yet.
   function ability(p, q, odd = '') {
     const b = blend(p, q),
-      of = low(X.ELEMENT[p].name),
-      with_ = p === q ? `${of}, and more ${of}` : `${of}, with a bit of ${low(X.ELEMENT[q].name)}`;
-    return `<li class="act${p === q ? ' double' : ''}"><canvas data-act="${p}+${q}" data-z="48"></canvas><span><b>${esc(b.name)}</b><small>${with_}</small> ${esc(b.does)}${p === q ? ' <em>Twice the same: 50% stronger.</em>' : ''}</span>${odd && `<strong>${odd}</strong>`}</li>`;
+      of = X.ELEMENT[p].name,
+      with_ = p === q ? `${of}, and more ${low(of)}.` : `${of}, with a bit of ${low(X.ELEMENT[q].name)}.`;
+    return `<li class="act${p === q ? ' double' : ''}"><canvas data-act="${p}+${q}" data-z="48"></canvas><span><b>${esc(b.name)}</b> <small>${with_}</small> ${esc(b.does)}${p === q ? ' <em>Twice the same: 50% stronger.</em>' : ''}</span>${odd && `<strong>${odd}</strong>`}</li>`;
   }
 
   /* ---------- the page ---------- */
@@ -611,7 +611,7 @@
     return q;
   }
   function taken(i, r) {
-    const q = spot(i, up === r.u ? 'up' : '', esc(tier(r).name), esc(r.m), () => card(r.u));
+    const q = spot(i, up === r.u && !calm() ? 'up' : '', esc(tier(r).name), esc(r.m), () => card(r.u));
     q.firstChild.setAttribute('aria-label', `${r.m}, ${low(tier(r).name)} ${kind(r)}, in charge`);
     q.style.setProperty('--tier', tier(r).col);
     for (const [id] of helps(r)) {
@@ -1238,7 +1238,7 @@
       if (!q) return '';
       const [p, o] = q.blends,
         n = b => `<span class="${b.verb === b.mod ? 'alike' : ''}${b.name.length > 13 ? ' long' : ''}">${esc(b.name)}</span>`;
-      return q.blends.length < 2 ? n(p) : q.blends.length < 3 ? n(p) + n(o) : `${n(p)}<span>and ${q.blends.length - 1} more</span>`;
+      return q.blends.length < 2 ? n(p) : q.blends.length < 3 ? n(p) + n(o) : `${n(p)}<span>${q.blends.length - 1} more</span>`;
     }
     function show(fresh) {
       const [p, q] = both();
@@ -1275,7 +1275,7 @@
         A.sfx('blood', { a: first.e[0], b: m ? q.e[0] : '' });
         run = 0;
       }
-      out.classList.toggle('fresh', !!fresh && !!m);
+      out.classList.toggle('fresh', !!fresh && !!m && !calm());
       // for whoever is listening and not looking
       if (m)
         set(

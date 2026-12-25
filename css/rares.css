@@ -697,12 +697,6 @@ dialog.couple {
     scale: 1.035;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .couple .fresh .act,
-  #rLead .up canvas {
-    animation: none;
-  }
-}
 
 /* ---------- a phone lying on its side ---------- */
 /* There is no height, but there is width: the picture is on the left, and what there is to say about it on the right. */
