@@ -443,8 +443,14 @@
     F.was.unshift([V.t, V.W, V.H]);
   }
   function there() {
-    const G = $('#game');
+    const G = $('#game'),
+      g = F.tongue;
     if (F.old) F.old.remove();
+    if (!F.free) {
+      // It is here before he has let go of it, so he does that now
+      if (g && !g.over) (g.onHit = null), (g.hold = Math.max(0, g.t - g.out));
+      if (F.hit !== false) TE.main.voice(TE.text.SAY.shop, { p: 5, cue: 1, keep: 1 });
+    }
     F = V.room = null;
     G.style.gridTemplateColumns = G.style.gridTemplateRows = V.cv.style.width = V.cv.style.height = $('#bank').style.opacity = '';
     G.style.removeProperty('--shop');
@@ -454,7 +460,7 @@
   V.stage.shop = fetching;
   V.join('step', bring);
   V.join('front', () => F && (F.seen = F.k));
-  addEventListener('resize', () => F && F.how !== 'wait' && there()); // somebody has turned their phone round
+  addEventListener('resize', () => F && F.to && there()); // somebody has turned their phone round
   V.join('pose', (q, pose) => {
     if (q.hero && F && F.at !== undefined && !F.free && F.tongue && !F.tongue.over) pose.blink = Math.max(pose.blink || 0, 0.5);
   });

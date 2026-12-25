@@ -25,7 +25,8 @@
   // its own about the fly, all but your own face.
   F.where = (S, ladder, next) => (next.some(q => q.mark.fly) ? '' : S.run.marks < 2 ? TE.text.SAY.daisy : ladder[S.run.marks].fly);
   // The game says its own name twice: now, when you have just licked your own eyebrow, and at the very end. It is owed (S.flags.title is 1)
-  // from the lick until it has been shown (2), so it does not get lost if the page is closed just then. An older pond never owes it.
+  // from the moment you can reach that until it has been shown (2), so it does not get lost if the page is closed just then. An older pond
+  // never owes it.
   F.owe = S => {
     if (!S.life.metas && !S.flags.title) S.flags.title = 1;
   };
@@ -147,7 +148,7 @@
     const S = TE.game.state,
       g = TE.game;
     C.tried = C.t;
-    C.knew = S.life.moonTaps++ > 0; // that was one of your tries at the Moon, and it need not have been the first
+    C.knew = S.life.moonTaps > 0; // that is one of your tries at the Moon, and it need not have been the first. It counts once it is over: open()
     C.text = F.short(g.derived.reach, g.moonM());
     C.em = wide(C.text);
     V.strained = true;
@@ -207,6 +208,7 @@
   // And now there is something to buy, and somewhere to begin.
   function open() {
     TE.game.state.flags.bent = 1;
+    TE.game.state.life.moonTaps++;
     TE.ui.climb();
     TE.ui.refresh();
     TE.main.save();
@@ -335,6 +337,7 @@
     PAUSE = 1; // after the eyebrow, and after anything else that is on
   let title = null, // how long it has been there
     pause = PAUSE;
+  const brow = () => !!TE.moments.face || TE.moments.next.some(q => q.mark.id === 'eyebrow'); // he has still to lick it
   F.titled = () => title !== null;
   function stepTitle(dt) {
     const S = TE.game.state;
@@ -348,7 +351,7 @@
     if (S.flags.title !== 1) return;
     if (S.life.metas) return void (S.flags.title = 2);
     // It has the sky to itself, so whoever else is new goes first, and is told about, all but the eyebrow.
-    if (C || !S.flags.bent || V.taken('chase') || V.lent || TE.ui.pointing(TE.data.MARK.eyebrow.say)) return void (pause = PAUSE);
+    if (C || brow() || !S.flags.bent || V.taken('chase') || V.lent || TE.ui.pointing(TE.data.MARK.eyebrow.say)) return void (pause = PAUSE);
     if ((pause -= dt) > 0) return;
     S.flags.title = 2;
     title = 0;
@@ -449,6 +452,7 @@
       dx = Math.max(0, l.x - 26 - w - mx),
       y = Math.max(my + Math.sqrt(Math.max(0, (r + 8) ** 2 - dx * dx)), l.y + h);
     const [x, top] = Math.abs(y + h / 2 - l.next) > h * 1.2 ? [l.x - 26 - w, y] : [mx - r - 9 - w, Math.max(my - h / 2, V.hudH + 4)];
+    n.classList.toggle('aside', x < mx); // over there it is in the place of the effects, and they come first (style.css)
     Object.assign(n.style, { left: x - l.x + l.w / 2 + 'px', top: top - l.y + 'px' });
   }
   // The dots, from where the ones beside the pond leave off (style.css, .rope) to the rim of the Moon. Painted once, and again if anything moves.
@@ -490,6 +494,6 @@
   V.join('sky', drawRope);
   V.join('top', drawShort);
   V.join('top', drawTitle);
-  V.stage.chase = () => !!(C || title !== null || (TE.game.state.flags.title === 1 && TE.game.state.flags.bent));
+  V.stage.chase = () => !!(C || title !== null || (TE.game.state.flags.title === 1 && TE.game.state.flags.bent && !brow()));
   F.look = look;
 })(typeof window !== 'undefined' ? window : globalThis);

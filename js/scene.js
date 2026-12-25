@@ -1339,11 +1339,20 @@
     w.stuckAt -= dt;
     if (w.stuckAt > 0) return;
     for (const fn of hooks.touch) if (fn(w.x, w.y, r, 'hold', w)) return;
+    // The last of it lies between the tip and your finger, and whatever that goes over sticks to it as well. The nearer to the finger the
+    // closer it has to be: half as far, just there.
+    const dx = S.ptr.x - w.x,
+      dy = S.ptr.y - w.y,
+      last = S.ptr.down && !S.ptr.mouse && !S.keyHeld && !w.by && Math.hypot(dx, dy) < ABOVE * 1.6,
+      off = f => {
+        const k = last ? clamp(((f.x - w.x) * dx + (f.y - w.y) * dy) / (dx * dx + dy * dy || 1), 0, 1) : 0;
+        return Math.hypot(f.x - w.x - dx * k, f.y - w.y - dy * k) + k * r * 0.5;
+      };
     let best = null,
       bd = 0;
     for (const f of S.flies) {
       if (f.dead || f.held || f.leaving) continue;
-      const d = Math.hypot(f.x - w.x, f.y - w.y) - (f.grip || f.size) * (f.special ? 0.7 : 0.45) - r;
+      const d = off(f) - (f.grip || f.size) * (f.special ? 0.7 : 0.45) - r;
       if (d < bd && !(f.special && S.t - w.hitAt < 0.24)) {
         bd = d;
         best = f;
@@ -2949,7 +2958,7 @@
     w += z * 1.3;
     const h = z * (s.name ? 2.5 : 1.8),
       aside = rider ? (q.x < S.W / 2 ? 1 : -1) * (place(rider).size * 0.42 + w / 2) : 0,
-      x = clamp(q.x + aside, w / 2 + (S.phone && S.others.includes(q0) ? 88 : 6), S.W - w / 2 - 6), // not behind the button that croaks
+      x = clamp(q.x + aside, w / 2 + (S.phone && S.others.includes(q0) ? 88 : 6), S.W - w / 2 - (S.lane ? 48 : 6)), // not behind the button that croaks, nor the ladder
       y = Math.max(h + 6, q.y + q.dropY - q.hop - q.size * (1.12 + tallOf(q) * 0.009)),
       tail = clamp(q.x - x, z * 0.9 - w / 2, w / 2 - z * 0.9);
     c.save();

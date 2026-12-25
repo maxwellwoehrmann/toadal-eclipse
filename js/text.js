@@ -27,7 +27,14 @@
       say: 'Your tongue is longer than it was. This is not how tongues work.'
     },
     { id: 'ten', when: (S, D) => D.total >= 10, until: (S, D) => D.total > 30, say: 'There are ten of you now. Somebody has suggested a rota.' },
-    { id: 'croak', when: S => S.up.croak1, say: 'There is a button on the water. You feel you should press it.' },
+    { id: 'croak', when: S => S.up.croak1, until: S => S.life.croaks > 0, say: 'There is a button on the water. You feel you should press it.' },
+    {
+      id: 'night',
+      when: S => S.life.nights === 1 && S.time > 0.64, // it begins at 0.56 by the clock, but it takes its time to get dark
+      until: S => S.time > 0.92,
+      p: 3,
+      say: 'It has been evening this whole time. Now it is night.'
+    },
     {
       id: 'tadpole',
       when: S => S.life.made >= 1e5,

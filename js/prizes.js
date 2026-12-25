@@ -106,6 +106,7 @@
           const i = g.state.web.indexOf(it),
             r = i < 0 ? null : g.unwrap(i);
           if (!r) return; // somebody was quicker, and it was you
+          if (TE.main.once('wrapping')) TE.main.voice(TE.text.SAY.silk, { p: 4, cue: 1 }); // and what was in it is told afterwards
           const f = { id: r.type, x: w.x, y: w.y, size: w.r * 1.9, rot: 0, t: 0, silk: true },
             d = Math.hypot(tongue.m.x - w.x, tongue.m.y - w.y) || 1;
           tongue.load.push(f);
@@ -124,7 +125,6 @@
   // What it was. The same as if you had caught it yourself, only later, and with silk in your teeth.
   function opened(r, tell) {
     if (quiet()) return tell();
-    if (TE.main.once('wrapping')) TE.main.voice(TE.text.SAY.silk, { p: 2 });
     const q = V.hero,
       m = V.mouthOf(q),
       y = Math.max(crown(q) - V.U * 0.02, V.hudH + V.U * 0.09);

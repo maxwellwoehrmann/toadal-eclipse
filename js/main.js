@@ -220,6 +220,7 @@
     const k = today(d);
     return k >= '12-24' ? d.getFullYear() : k <= '01-06' ? d.getFullYear() - 1 : 0;
   }; // which year's parcel, if there is one
+  let cameAt = -1e9;
   function calendar() {
     if (S.life.caught < 60 || S.life.secs < 210 || S.flags.egg) return;
     const come = !!season() && S.flags.parcel !== season();
@@ -230,8 +231,9 @@
     if (come && S.flags.parcelDay === undefined) S.flags.parcelDay = S.life.days || 0; // the day it came, by the pond's own clock
     const may = come && mayOpen();
     if (may && V.parcel === 'not yet' && S.flags.parcelRead) voice('It is tomorrow.', { p: 3 });
+    if (come && !V.parcel) cameAt = performance.now();
     V.parcel = may ? 'now' : come ? 'not yet' : '';
-    if (performance.now() - startT < 40000) return;
+    if (performance.now() - startT < 40000 || performance.now() - cameAt < 3000) return; // first you see it. What he says lies on top of it
     const d = new Date(),
       key = d.getFullYear() + '-' + today(d);
     if (S.flags.day === key) return;
@@ -358,6 +360,7 @@
   // One letter at a time. If there is something else to look at the post is a little late, but not by more than this, and it does not come in
   // the middle of a sentence.
   function bring(at, left = 20) {
+    if (V.egg || V.leaving) return U.news('cards'); // eggs do not get any post. It is in the Guide
     const full = !!document.querySelector('.post'),
       busy = V.taken() || TE.moments.next.length > 0; // or it is just about to begin
     if (!full && (left <= 0 || !(busy || U.reading()))) return arrive(at, at === CARDS[0].at);
@@ -482,11 +485,12 @@
         if (!p.first) return p.auto || TE.lives.on || TE.moments.pass(p.mark); // on: you have hatched with it already behind you
         const to = nx && nx.m < g.moonM() ? nx : X.MARK.moon,
           post = !S.life.eclipses && S.flags.card !== to.id && deliver(true);
+        const brow = p.mark.id === 'eyebrow';
+        if (brow) TE.chase.owe(S); // after that there is the title, even if the page is closed before he has got his tongue up there
         // one thing at a time: first the lick, then what it was, then where the fly is now, and then the post, if it was still on its way
         TE.moments.reach(p.mark, cue => {
           voice(p.mark.say, { p: 4, cue, now: 1 });
-          if (p.mark.id === 'eyebrow') TE.chase.owe(S); // and then there is the title
-          else if (!S.life.eclipses) voice(to.fly, { p: 3, tag: 'fly' });
+          if (!brow && !S.life.eclipses) voice(to.fly, { p: 3, tag: 'fly' });
           if (post) bring(post);
         });
         if (!TE.chase.writes(S, to.id)) return;
@@ -509,9 +513,6 @@
         A.sfx('thunder');
         if (p.first) voice(SAY.rain, { p: 3 });
       })
-      .on('night', p => {
-        if (p.first) voice('It has been evening this whole time. Now it is night.', { p: 3 });
-      })
       .on('stork', id => {
         V.syncToads(true);
         TE.deliveries.thrill();
@@ -533,11 +534,13 @@
       .on('moonTap', moonTap)
       .on('streakEnd', p => p.pay && V.burp(p.n, p.pay))
       .on('full', p => {
-        // It keeps for a moment, if your tongue is somewhere else, or if you are just being told where the fly has gone.
-        const busy = left => V.big > 0 || V.stage.glass() || V.stage.chase() || U.telling(SAY.daisy) || (left > 7 && V.stage.pairs()),
+        // It keeps for a moment, if your tongue is somewhere else, or if you are just being told where the fly has gone. On the first evening
+        // your own eyebrow comes before it, and the title.
+        const early = () => !S.life.metas && S.flags.bent && (!S.marks.eyebrow || S.flags.title === 1),
+          busy = left => early() || V.big > 0 || V.stage.glass() || V.stage.chase() || U.telling(SAY.daisy) || (left > 7 && V.stage.pairs()),
           go = left => {
             const wait = left > 0 && busy(left);
-            if (!S.flags.b_bigburp && !U.telling(SAY.daisy)) U.hold(0.7); // and there is something to be said about the first one
+            if (!S.flags.b_bigburp && !(wait && early()) && !U.telling(SAY.daisy)) U.hold(0.7); // and there is something to be said about the first one
             wait ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true);
           };
         go(12);
@@ -618,7 +621,8 @@
       y = m.y + (V.moon.y * V.H - m.y) * k;
     if (g.canLick()) V.shoot(V.hero, { x, y, dead: true });
     A.sfx('miss');
-    if (D.reach < g.moonM()) V.pop(x, y - 10, TE.chase.short(D.reach, g.moonM()), { size: V.U * 0.036, life: 2.2 });
+    const up = $('#game').dataset.stage < 2 ? V.U * 0.08 : 10; // before there is a shop he speaks from just above your head, and in larger letters
+    if (D.reach < g.moonM()) V.pop(x, y - up, TE.chase.short(D.reach, g.moonM()), { size: V.U * 0.036, life: 2.2 });
     else voice('You are not heavy enough yet. You would go up.', { p: 4 });
     voice(moonSays(n), { p: 3, cue: 1, now: 1 });
   }
@@ -986,6 +990,23 @@
       comfort();
     };
     $('#btnMenu').onclick = options;
+    // On a phone flies come right up to these two. In the middle of a run a thumb that has come down nearer to a fly than to the middle of
+    // the button was after the fly.
+    $('#corner').addEventListener(
+      'click',
+      e => {
+        const b = V.phone && S.streak.n > 0 && e.detail && g.canLick() && e.target.closest('button');
+        if (!b) return;
+        const a = b.getBoundingClientRect(),
+          z = V.cv.getBoundingClientRect(),
+          [x, y] = [e.clientX - z.left, e.clientY - z.top],
+          [f] = V.near(x, y, V.reach());
+        if (!f || Math.hypot(f.x - x, f.y - y) > Math.hypot(a.left + a.width / 2 - e.clientX, a.top + a.height / 2 - e.clientY)) return;
+        e.stopPropagation();
+        V.snap(f);
+      },
+      true
+    );
     addEventListener('keydown', e => {
       if (dead || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,textarea,select') || document.querySelector('dialog')) return;
       const k = e.key.toLowerCase(),

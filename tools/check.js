@@ -2057,6 +2057,17 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   ok(!beat('eleven').when(S), 'the first stretch licks your eyebrow, and nobody talks about anything else');
   S.run.stretch = 2;
   ok(beat('eleven').when(S) && !beat('eleven').until(S), 'the second one makes your tongue longer');
+  // What he says about something waits until it can be seen, and is dropped if it has been seen to.
+  S.life.nights = 1;
+  const at0 = S.time;
+  ok([0.57, 0.6].every(v => ((S.time = v), !beat('night').when(S))) && ((S.time = 0.65), beat('night').when(S) && !beat('night').until(S)), 'it is night when it is dark, and not when the clock says so');
+  S.life.nights = 2;
+  ok(!beat('night').when(S), 'and that is only news the first time');
+  S.time = at0;
+  S.up.croak1 = 1;
+  ok(beat('croak').when(S) && !beat('croak').until(S) && ((S.life.croaks = 1), beat('croak').until(S)), 'nobody asks you to press a button that you have pressed');
+  // The first thing you buy must not leave the shop with nothing in it but a heading that goes away and comes back.
+  ok(X.UP.spit1.need[0] === 'caught' && X.UP.spit1.need[1] <= X.UP.reflex1.cost, 'there is something else to improve by the time that you can pay for Reflex');
 
   // It comes at the twentieth fly of the first life, and never in any other.
   const at = (caught, secs, o = {}) => F.due({ flags: o.flags || {}, life: { caught, metas: o.metas || 0 }, run: { secs } });
