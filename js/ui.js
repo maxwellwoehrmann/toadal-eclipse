@@ -1329,7 +1329,8 @@
     slots.forEach((y, k) => {
       if (L[i + k]) list.push([L[i + k], y]);
     });
-    const key = list.map(q => q[0].id).join() + C.clientHeight;
+    const sits = L[i] && !L[i].fly ? L[i + 1] : L[i], // it waits on the next one, but not on your own face, and not before it has got there
+      key = list.map(q => q[0].id).join() + C.clientHeight + !!TE.chase.now;
     if (key !== sig.climb) {
       if (sig.climb) name();
       sig.climb = key;
@@ -1355,7 +1356,7 @@
         n.className = 'stop' + (next ? ' next' : '');
         n.lastChild.textContent = next ? `${m.name}, ${dist(m.m)}` : '';
         mark(n.firstChild, 34, m.id);
-        if (next && m.fly && !S.life.eclipses) {
+        if (m === sits && !S.life.eclipses && !TE.chase.now) {
           const c = n.firstChild.getContext('2d');
           TE.scene.drawBent(c, 25, 9, 19, 0.1, 0.2, true);
         }

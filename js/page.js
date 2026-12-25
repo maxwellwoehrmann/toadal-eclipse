@@ -64,7 +64,7 @@
     HOME = 0.18,
     STUNNED = 2.4;
   let L = null;
-  const busy = () => V.whip || V.egg || V.only || V.leaving || V.noHero || (TE.finale && TE.finale.on) || !TE.game.canLick();
+  const busy = () => V.whip || V.strained || V.egg || V.only || V.leaving || V.noHero || (TE.finale && TE.finale.on) || !TE.game.canLick();
   function lick(place, o = {}) {
     const q = V.hero,
       z = V.cv.getBoundingClientRect();

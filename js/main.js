@@ -28,7 +28,6 @@
     doneAt = 0,
     quietAt = 0,
     wallFly = null,
-    bentOut = false,
     quietSaid = [];
 
   // Two tabs of the same pond would undo each other's work, so the newest one has it and the other one stops.
@@ -297,11 +296,7 @@
         voice(b.say, { p: b.p || 2, keep: 1, tag: b.tag, on: b.art === 'tadpole' ? U.tadpole : null });
         break;
       }
-    if (!S.flags.bent && !bentOut && L.caught >= 20 && S.run.secs > 25) {
-      bentOut = true;
-      V.bringBent();
-      voice(SAY.bent, { p: 4 });
-    }
+    TE.chase.look(); // is it time for the one with the bent wing?
     if (!S.flags.gold1 && S.run.secs > 105 && L.caught >= 30) {
       S.flags.gold1 = 1;
       if (!S.specials.length) g.spawnSpecial('gold');
@@ -479,12 +474,13 @@
         // one thing at a time: first the lick, then what it was, then where the fly is now, and then the post
         TE.moments.reach(p.mark, cue => {
           voice(p.mark.say, { p: 4, cue });
-          if (!S.life.eclipses && p.mark.id !== 'eyebrow') voice(to.fly, { p: 3, tag: 'fly' });
+          if (p.mark.id === 'eyebrow') TE.chase.owe(); // and then there is the title
+          else if (!S.life.eclipses) voice(to.fly, { p: 3, tag: 'fly' });
           if (post) arrive(post);
         });
-        if (S.life.eclipses) return;
+        if (S.life.eclipses || (to.id === 'daisy' && S.life.metas)) return; // that card is from the first evening, and there is only one of those
         S.flags.card = to.id;
-        cardAt = performance.now() + rnd(35, 70) * 1000;
+        cardAt = performance.now() + (to.id === 'daisy' ? rnd(30, 45) : rnd(35, 70)) * 1000;
       })
       .on('odd', p => {
         // if it has made something with the last one, that joke goes first
@@ -527,8 +523,8 @@
       .on('streakEnd', p => p.pay && V.burp(p.n, p.pay))
       .on('full', p => {
         // It keeps for a moment, if your tongue is somewhere else.
-        const go = left => (left > 0 && (V.big > 0 || V.stage.glass() || V.stage.pairs()) ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true));
-        go(5);
+        const go = left => (left > 0 && (V.big > 0 || V.stage.glass() || V.stage.pairs() || V.stage.chase()) ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true));
+        go(12);
       })
       .on('burp', b => {
         if (!b.great) return once('burp') && voice(`You have burped. It was worth ${fmt(b.pay)} ${b.pay === 1 ? 'fly' : 'flies'}.`, { p: 2 });
@@ -561,13 +557,6 @@
         if (once('inWeb')) voice('Susan has handed it back.', { p: 3 });
       })
       .on('stacked', () => voice('You have put one on top of the other. They seem to be all right with it.', { p: 3 }))
-      .on('bentGone', hit => {
-        S.flags.bent = 1;
-        if (S.life.caught < 400) {
-          voice(hit ? SAY.missed : SAY.bored, { p: 6, secs: 2.4 });
-          voice(SAY.daisy, { p: 5, secs: 7 });
-        }
-      })
       .on('noTongue', () => {
         if (performance.now() - idleT > 6000) {
           idleT = performance.now();
@@ -600,6 +589,8 @@
         if (!S.life.eclipses) TE.finale && TE.finale.gather();
       });
   }
+  // What he says about the Moon the nth time that you try to lick it.
+  const moonSays = n => (n < SAY.moon.length && !S.life.eclipses ? (n || innerWidth > 639 ? SAY.moon[n] : SAY.moonShort).replace('{reach}', dist(D.reach)) : '');
   function moonTap() {
     S.quiet = 0;
     if (g.isReady() && TE.finale) return TE.finale.play();
@@ -610,16 +601,9 @@
       y = m.y + (V.moon.y * V.H - m.y) * k;
     if (g.canLick()) V.shoot(V.hero, { x, y, dead: true });
     A.sfx('miss');
-    const short = g.moonM() - D.reach;
-    if (short > 0)
-      V.pop(
-        x,
-        y - 10,
-        'short by ' + (short < 1e9 ? short.toLocaleString('en-US', { maximumFractionDigits: D.reach < 100 ? 1 : 0 }) + ' m' : dist(short)),
-        { size: V.U * 0.036, life: 2.2 }
-      );
+    if (D.reach < g.moonM()) V.pop(x, y - 10, TE.chase.short(D.reach, g.moonM()), { size: V.U * 0.036, life: 2.2 });
     else voice('You are not heavy enough yet. You would go up.', { p: 4 });
-    if (n < SAY.moon.length && !S.life.eclipses) voice(SAY.moon[n].replace('{reach}', dist(D.reach)), { p: 3, cue: 1 });
+    voice(moonSays(n), { p: 3, cue: 1 });
   }
   // The box with your name in it has heard some of them before.
   const NAMED = {
@@ -1061,7 +1045,7 @@
     requestAnimationFrame(frame);
   }
   // once(id): true the first time it is asked, ever. voice(text, { p }): the narrator, if nothing more important is being said.
-  TE.main = { named, you, push, askMeta, hatch, save, options, pickMoon, lickPage, deliver, arrive, landOnWall, voice, once, start };
+  TE.main = { named, you, push, askMeta, hatch, save, options, pickMoon, lickPage, deliver, arrive, landOnWall, moonSays, voice, once, start };
   const hot = root.claude && root.claude.hot;
   if (hot && hot.ready) {
     hot.ready(start);

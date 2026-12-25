@@ -1,0 +1,481 @@
+/* Toadal Eclipse: the one that gets away.
+   There is one fly that you will not catch. At the twentieth all the others leave, and it hangs in front of the Moon, and you find out
+   how far away the Moon is and how long your tongue. That is the whole game, so it happens once, and nothing else goes on meanwhile.
+   Three things come of it. The game says what it is called. The fly begins to write (main.js). And the ladder beside the pond does not
+   stop at its top any more, but goes on to the Moon.
+   The rules come first, and need no screen. */
+(function (root) {
+  'use strict';
+  const TE = (root.TE = root.TE || {});
+
+  /* ---------- the rules ---------- */
+  // now: the scene, while it is on. As long as there is one the narrator speaks of nothing else (ui.js).
+  const F = (TE.chase = { now: null });
+  // The twentieth fly of the first life, and never again. Whoever has lived more than once has always known about it.
+  F.due = S => !S.flags.bent && !S.life.metas && S.life.caught >= 20 && S.run.secs > 25;
+  // How many metres it is to the Moon you are stretching for: m, unless there is none up there, because you have eaten it and have not put
+  // it back, or you can touch it already, or you do not stretch yet. Then it is 0, and nothing is shown.
+  F.far = (S, D, m) => (S.flags.moonless || S.flags.egg || !(S.flags.bent || S.life.metas) || D.reach >= m ? 0 : m);
+  // What there is missing, for a tongue that is this long.
+  F.short = (reach, m) => {
+    const n = m - reach;
+    return 'short by ' + (n < 1e9 ? n.toLocaleString('en-US', { maximumFractionDigits: reach < 100 ? 1 : 0 }) + ' m' : TE.dist(n));
+  };
+  if (!TE.scene) return;
+
+  const V = TE.scene,
+    A = TE.audio,
+    { SAY } = TE.text,
+    { TAU } = TE.draw;
+  const $ = q => document.querySelector(q),
+    clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
+    lerp = (a, b, t) => a + (b - a) * t,
+    soft = t => t * t * (3 - 2 * t),
+    ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  const CREAM = '#fff6d6',
+    INK = '#0d3a35',
+    FAT = '"Bagel Fat One","Baloo 2",sans-serif';
+  const moon = () => [V.moon.x * V.W, V.moon.y * V.H, V.moon.r * Math.min(V.W, V.H * 1.15)],
+    over = () => V.leaving || V.egg || V.only || !!(TE.finale && TE.finale.on); // there is something larger going on
+
+  /* ---------- the fly in front of the Moon ---------- */
+  const IN = 1.3, // how long it takes to get there
+    READ = 0.9, // however quick you are, the first sentence is there for this long before he tries
+    PATIENT = 4, // and if you do nothing he tries by himself
+    UP = 0.2, // half-way up the sky
+    HELD = 1.5, // at full stretch
+    HOME = 0.34,
+    OFF = 1.4, // it is in no hurry
+    WIDE = 0.125, // almost twice as large as the others
+    PUSH = [0.35, 0.75, 1.15]; // he tries harder, three times
+  let C = null;
+  // Is there anything on that should be over first?
+  function look() {
+    const S = TE.game.state;
+    if (C || !F.due(S) || S.specials.length || V.taken('chase') || V.whip || V.carry || V.lent || document.querySelector('.back,.post')) return;
+    const f = V.newFly('fly', { x: -V.U * 0.1, y: V.H * 0.42, size: V.U * WIDE, grow: 1, held: true, paint });
+    C = F.now = { t: 0, f, from: [f.x, f.y], push: -9, tap: false };
+    V.flies.push(f);
+    V.lookAt = f;
+    // The others find that they are wanted elsewhere. Whoever is still in the picture can still be caught.
+    for (const o of V.flies)
+      if (o !== f && !o.special && !o.held) Object.assign(o, { still: false, perch: null, wait: 0, flee: 2.6, wx: o.x < V.W / 2 ? -120 : V.W + 120, wy: o.y - V.H * 0.06 });
+    A.sfx('buzz'); // it is the only one that you can hear
+  }
+  // Nobody comes by in the meantime, and nobody comes back before it has gone.
+  function keepClear() {
+    const S = TE.game.state;
+    S.nextSpecial = Math.max(S.nextSpecial, 2);
+    S.guestIn = Math.max(S.guestIn, 3);
+    if (S.rain.left <= 0) S.rain.next = Math.max(S.rain.next, 3);
+    if (C.off !== undefined) return;
+    V.spawnIn = 0.2;
+    for (const o of V.flies) if (o !== C.f && !o.special && (o.x < -40 || o.x > V.W + 40 || o.y < -40)) o.dead = true;
+  }
+  const say = (text, o) => text && TE.main.voice(text, { p: 7, cue: 1, tag: 'chase', ...o });
+  function step(dt) {
+    stepTitle(dt);
+    stepRope(dt);
+    if (!C) return;
+    if (over()) return end();
+    TE.game.holdStreak(); // the run of catches is not over, there is only nothing to catch
+    keepClear();
+    if (!V.stage.pond() && !V.stage.powers()) C.t += dt; // or else there is something in front of it
+    const f = C.f,
+      was = f.x;
+    if (C.off === undefined) hang(f);
+    else if (leave(f)) return end(true);
+    if (dt > 0) f.rot += (clamp((f.x - was) / dt / V.U, -1, 1) * 0.5 - f.rot) * Math.min(1, dt * 9);
+    V.hero.awe = { x: f.x, y: f.y, from: Math.min(V.t - 0.14, V.hero.awe ? V.hero.awe.from : V.t), until: V.t + 0.2 };
+    if (C.on === undefined) {
+      if (C.t < IN) return;
+      C.on = C.t;
+      say(SAY.bent);
+    }
+    if (C.tried === undefined) return void (C.t - C.on > (C.tap ? READ : PATIENT) && free() && attempt());
+    if (C.off === undefined) stretch(dt);
+  }
+  // In from the side, over the pond, and up, with something wrong with one wing. Then it hangs there, and moves a little.
+  function hang(f) {
+    const [mx, my, r] = moon(),
+      k = soft(ramp(C.t, 0, IN)),
+      limp = V.calm ? 0 : (1 - k) * V.U * 0.022 * Math.abs(Math.sin(C.t * 7)),
+      x = mx + Math.sin(C.t * 1.9) * r * 0.05,
+      y = my + Math.sin(C.t * 2.7) * r * 0.05,
+      cx = lerp(C.from[0], mx, 0.55),
+      cy = Math.min(my, V.hudH + V.U * 0.1);
+    f.x = lerp(lerp(C.from[0], cx, k), lerp(cx, x, k), k);
+    f.y = lerp(lerp(C.from[1], cy, k), lerp(cy, y, k), k) + limp;
+  }
+
+  /* ---------- how far you get ---------- */
+  const free = () => !V.whip && !V.lent && !V.carry && !V.tongues.some(g => g.q === V.hero && !g.over);
+  const wide = text => {
+    V.c.save();
+    V.c.font = `100px ${FAT}`;
+    const w = V.c.measureText(text).width / 100;
+    V.c.restore();
+    return w;
+  };
+  function attempt() {
+    const S = TE.game.state,
+      g = TE.game,
+      [, my, r] = moon(),
+      m = V.mouthOf(V.hero);
+    C.tried = C.t;
+    C.knew = S.life.moonTaps++ > 0; // that was one of your tries at the Moon, and it need not have been the first
+    C.text = F.short(g.derived.reach, g.moonM());
+    // As large as there is room for, over the end of the tongue and under the Moon.
+    const em = wide(C.text);
+    C.z = Math.min((V.W * 0.8) / em, V.U * 0.075);
+    C.half = (C.z * em) / 2;
+    C.far = Math.min(0.55, (m.y - (my + r + C.z * 1.75)) / (m.y - my));
+    V.strained = true;
+    C.g = V.shoot(V.hero, { ...tip(0), dead: true }, { w: 1.75, hold: 99, out: UP, onHit: atFullStretch });
+    C.g.bend = -0.05;
+    C.wide = C.g.w;
+  }
+  // The end of the tongue. more: how hard he is trying, 0 to about 1.
+  function tip(more) {
+    const [mx, my] = moon(),
+      m = V.mouthOf(V.hero),
+      k = C.far + 0.022 * more;
+    return { x: lerp(m.x, mx, k), y: lerp(m.y, my, k) };
+  }
+  function atFullStretch() {
+    if (!C) return;
+    C.full = C.t;
+    const p = tip(0);
+    C.sign = [clamp(p.x, C.half + 14, V.W - C.half - (V.W > 640 ? 26 : 14)), p.y - C.z * 0.62]; // at the edge of a wide pond the bank is a little ragged
+    A.sfx('creak', { k: 0.7 });
+    A.sfx('miss');
+    if (!C.knew) say(TE.main.moonSays(0), { p: 8, secs: 3.8 });
+  }
+  const heave = t => (t < 0 || t > 0.5 ? 0 : t < 0.07 ? t / 0.07 : Math.exp((0.07 - t) * 9));
+  function stretch(dt) {
+    const g = C.g,
+      q = V.hero;
+    V.tied = true; // so nobody else sends it after a fly
+    if (g.over && C.home === undefined) C.home = C.t; // somebody has had hold of it, or it is home
+    if (C.home !== undefined) {
+      V.strained = false;
+      if (C.t - C.home > 0.12) off();
+      return;
+    }
+    if (C.full === undefined || g.loose) return;
+    const t = C.t - C.full,
+      more = V.calm ? 0 : PUSH.reduce((a, p) => a + heave(t - p), heave(V.t - C.push)),
+      p = tip(more);
+    for (const at of PUSH) if (t >= at && t - dt < at) A.sfx('creak', { k: 0.7 + at * 0.3 });
+    g.target.x = g.tx = p.x;
+    g.target.y = g.ty = p.y + (V.calm ? 0 : Math.sin(V.t * 190) * V.U * 0.0016 * (1 + more));
+    g.w = C.wide * (1 - 0.12 * more);
+    if (!V.calm) q.sq += (-0.34 - 0.3 * more - q.sq) * Math.min(1, dt * 14); // it takes all of you
+    if (t < HELD) return;
+    g.loose = true;
+    g.hold = g.t - g.out;
+    g.back = HOME;
+    A.sfx('twang', { k: 0.25 });
+  }
+  // It has seen enough, and everybody else comes back.
+  function off() {
+    C.off = C.t;
+    C.from = [C.f.x, C.f.y];
+    V.spawnIn = 0;
+    if (C.knew) say(SAY.missed, { secs: 2.4 });
+  }
+  // And now there is something to buy, and somewhere to begin.
+  function open() {
+    TE.game.state.flags.bent = 1;
+    TE.ui.climb();
+    TE.ui.refresh();
+    TE.main.save();
+  }
+  // To the daisy, which is one of the things on the ladder. It is thirty centimetres away.
+  function leave(f) {
+    if (!TE.game.state.flags.bent && C.t > C.off + 0.35) open();
+    const k = ramp(C.t, C.off, C.off + OFF),
+      e = soft(k),
+      n = $('#climb .stop[data-id="daisy"]'),
+      l = ladder(),
+      [x, y, z] = n && l ? [l.x, l.y + (l.h * parseFloat(n.style.top)) / 100 - 8, 22] : [V.W + V.U * 0.1, V.H * 0.3, V.U * 0.06],
+      [x0, y0] = C.from,
+      cx = lerp(x0, x, 0.4),
+      cy = Math.max(y0, y) + V.U * 0.14;
+    f.x = lerp(lerp(x0, cx, e), lerp(cx, x, e), e);
+    f.y = lerp(lerp(y0, cy, e), lerp(cy, y, e), e) + (V.calm ? 0 : Math.sin(C.t * 13) * V.U * 0.007 * (1 - k));
+    f.size = lerp(V.U * WIDE, z, e);
+    return k >= 1;
+  }
+  function end(there) {
+    const g = TE.game,
+      S = g.state;
+    if (C.g && !C.g.over) C.g.hold = 0;
+    if (V.lookAt === C.f) V.lookAt = null;
+    C.f.dead = true;
+    V.strained = false;
+    C = F.now = null;
+    if (!there) return;
+    TE.ui.climb();
+    TE.main.voice(S.run.marks < 2 ? SAY.daisy : g.ladder[S.run.marks].fly, { p: 5, secs: 7 });
+  }
+
+  /* ---------- your finger ---------- */
+  function touch(x, y, r, how, w) {
+    if (!C || C.off !== undefined || V.near(x, y, r).length) return false; // a fly under the finger comes first, whoever it is
+    const [mx, my, mr] = moon();
+    if (C.tried !== undefined) {
+      if (y > V.hz * V.H) return false;
+      if (C.t - C.tried > 0.1 && V.t - C.push > 0.2) C.push = V.t; // he is trying
+      return true;
+    }
+    if (Math.hypot(x - C.f.x, y - C.f.y) < Math.max(r, V.U * 0.1) || Math.hypot(x - mx, y - my) < mr * 1.15) {
+      C.tap = true; // he goes when it has got there, and you have been told about the wing
+      if (w && !w.by) V.reel(w);
+      return true;
+    }
+    if (how === 'hold' || y > V.hz * V.H || !TE.game.canLick()) return false;
+    V.shoot(V.hero, { x, y, dead: true }); // there is nothing there
+    A.sfx('miss');
+    return true;
+  }
+
+  /* ---------- what it looks like ---------- */
+  // The fly itself is drawn by the scene. In front of the Moon there is only the shape of it. Painted once for each way it holds its wings.
+  const BEATS = 4;
+  let shapes = { key: '', list: [] };
+  function shape(k) {
+    const z = V.U * WIDE,
+      key = z + '/' + V.dpr;
+    if (shapes.key !== key) shapes = { key, list: [] };
+    if (!shapes.list[k]) {
+      const cv = (shapes.list[k] = document.createElement('canvas')),
+        c = cv.getContext('2d');
+      cv.width = cv.height = Math.ceil(z * 1.9 * V.dpr);
+      c.translate(cv.width / 2, cv.height / 2);
+      c.scale(V.dpr, V.dpr);
+      V.drawBent(c, 0, 0, z, Math.asin((2 * k) / (BEATS - 1) - 1) / 55, 0);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = 'rgba(5,20,24,.9)';
+      c.fillRect(0, 0, cv.width, cv.height);
+    }
+    return shapes.list[k];
+  }
+  function paint(c, f) {
+    const [mx, my, r] = moon(),
+      d = Math.hypot(f.x - mx, f.y - my),
+      half = f.size * 0.75;
+    if (d < r + half && !V.moon.gone) {
+      const cv = shape(Math.round(((Math.sin(f.t * 55) + 1) / 2) * (BEATS - 1))),
+        w = ((cv.width / V.dpr) * f.size) / (V.U * WIDE);
+      c.save();
+      c.beginPath();
+      c.arc(mx, my, r, 0, TAU);
+      c.clip();
+      c.translate(f.x, f.y);
+      c.rotate(f.rot);
+      c.drawImage(cv, -w / 2, -w / 2, w, w);
+      c.restore();
+      if (d + half < r) return;
+    }
+    c.save();
+    c.beginPath();
+    c.rect(-99, -99, V.W + 198, V.H + 198);
+    c.arc(mx, my, r, 0, TAU);
+    c.clip('evenodd');
+    V.drawBent(c, f.x, f.y, f.size, f.t, f.rot);
+    c.restore();
+  }
+  function drawShort(c) {
+    if (!C || C.full === undefined) return;
+    const t = C.t - C.full - 0.06,
+      gone = C.off === undefined ? 0 : ramp(C.t, C.off, C.off + 0.35),
+      k = V.calm ? 1 : t < 0.08 ? lerp(1.5, 0.94, t / 0.08) : lerp(0.94, 1, ramp(t, 0.08, 0.16));
+    if (t <= 0 || gone >= 1) return;
+    c.globalAlpha = Math.min(1, t / (V.calm ? 0.25 : 0.04)) * (1 - gone);
+    V.text(c, C.sign[0], C.sign[1], C.text, C.z * k, CREAM);
+    c.globalAlpha = 1;
+  }
+
+  /* ---------- what it is called ---------- */
+  // Said twice: now, when you have just licked your own eyebrow, and at the very end. It is owed (S.flags.title is 1) from the lick until it
+  // has been shown (2), so it does not get lost if the page is closed just then. A pond from before all this never owes it.
+  const FADE = 0.5,
+    STAYS = 3,
+    PAUSE = 1; // after the eyebrow, and after anything else that is on
+  let title = null, // how long it has been there
+    pause = PAUSE;
+  F.owe = () => {
+    const S = TE.game.state;
+    if (!S.life.metas && !S.flags.title) S.flags.title = 1;
+  };
+  F.titled = () => title !== null;
+  function stepTitle(dt) {
+    const S = TE.game.state;
+    if (title !== null) {
+      title += dt;
+      if (title < FADE * 2 + STAYS && !over()) return;
+      title = null;
+      $('#pond').classList.remove('titled');
+      return;
+    }
+    if (S.flags.title !== 1) return;
+    if (S.life.metas) return void (S.flags.title = 2);
+    if (C || !S.flags.bent || V.taken('chase')) return void (pause = PAUSE);
+    if ((pause -= dt) > 0) return;
+    S.flags.title = 2;
+    title = 0;
+    $('#pond').classList.add('titled');
+    V.after(FADE, () => {
+      A.sfx('ribbit', { id: S.body, deg: 0, v: 0.5 });
+      V.hero.puffTo = 0.8;
+      V.hero.puffT = 0.3;
+    });
+  }
+  // The letters of the Big Croak (powers.js): all the outlines first and then all the faces, so that they can sit close together, on a
+  // slight curve. (0, 0) is the middle of the line, z how tall it is.
+  function letters(c, text, z) {
+    c.font = `${z}px ${FAT}`;
+    c.textAlign = 'center';
+    c.lineJoin = 'round';
+    c.lineWidth = z * 0.27;
+    c.strokeStyle = INK;
+    c.fillStyle = CREAM;
+    const all = c.measureText(text).width;
+    for (const edge of [true, false])
+      [...text].forEach((l, i) => {
+        const x = c.measureText(text.slice(0, i + 1)).width - c.measureText(l).width / 2 - all / 2,
+          u = x / (all / 2);
+        c.save();
+        c.translate(x, z * (0.36 + u * u * 0.16));
+        c.rotate(u * 0.05);
+        c[edge ? 'strokeText' : 'fillText'](l, 0, 0);
+        c.restore();
+      });
+  }
+  let sign = { key: '', cv: null };
+  function drawTitle(c, W, H, U) {
+    if (title === null) return;
+    // Right across the sky, between the Moon and whoever is sitting at the back.
+    const text = 'Toadal Eclipse',
+      [, my, r] = moon(),
+      top = my + r,
+      room = V.hz * H - U * 0.05 - top,
+      em = wide(text),
+      z = clamp(room / 1.35, (W * 0.66) / em, Math.min((W * 0.9) / em, 150)),
+      key = z + '/' + V.dpr,
+      w = z * (em + 0.7),
+      h = z * 1.7;
+    if (sign.key !== key) {
+      const cv = document.createElement('canvas'),
+        k = cv.getContext('2d');
+      cv.width = Math.ceil(w * V.dpr);
+      cv.height = Math.ceil(h * V.dpr);
+      k.scale(V.dpr, V.dpr);
+      k.translate(w / 2, h / 2);
+      letters(k, text, z);
+      sign = { key, cv };
+    }
+    const k = soft(ramp(title, 0, FADE)) * (1 - soft(ramp(title, FADE + STAYS, FADE * 2 + STAYS))),
+      s = V.calm ? 1 : 0.95 + 0.06 * Math.min(1, title / (FADE + STAYS)); // it comes a little nearer all the time, as they do
+    c.globalAlpha = k;
+    c.drawImage(sign.cv, W / 2 - (w * s) / 2, top + Math.max(room, z * 1.2) / 2 - (h * s) / 2, w * s, h * s);
+    c.globalAlpha = 1;
+  }
+
+  /* ---------- the rest of the way ---------- */
+  // Where the ladder is, in the pond's own pixels. Looked up now and then, because the page does not like being asked.
+  let L = null;
+  function ladder() {
+    if (!L || V.t - L.at > 0.5 || V.t < L.at || L.W !== V.W || L.H !== V.H || !L.h) {
+      const a = $('#climb').getBoundingClientRect(),
+        b = V.cv.getBoundingClientRect();
+      L = { at: V.t, W: V.W, H: V.H, x: a.left - b.left + a.width / 2, y: a.top - b.top, h: a.height, name: null };
+      // The name of what is next lies beside its picture for a while, and may be where I should like to write something myself.
+      const n = $('#climb .stop.next b'),
+        s = n && n.textContent && getComputedStyle(n);
+      if (s && s.opacity > 0.05 && s.visibility !== 'hidden') {
+        const q = n.getBoundingClientRect();
+        L.name = [q.left - b.left, q.top - b.top, q.right - b.left, q.bottom - b.top];
+      }
+    }
+    return L.h ? L : null;
+  }
+  // k: how much of it there is to see, tag: how much of the writing underneath.
+  let rope = { k: 0, tag: 0, key: '' };
+  function stepRope(dt) {
+    const g = TE.game,
+      m = F.far(g.state, g.derived, g.moonM()),
+      on = m > 0 && V.lane && !V.moon.gone && !V.moon.up && !over();
+    rope.k = clamp(rope.k + (on ? dt / 0.9 : -dt / 0.4), 0, 1);
+    if (on) rope.text = TE.dist(m);
+    const l = rope.k > 0 && ladder(),
+      [x0, y0, x1, y1] = (l && l.name) || [0, 0, 0, 0],
+      t = rope.at,
+      free = !t || t.x + t.w / 2 < x0 || t.x - t.w / 2 > x1 || t.y < y0 || t.y - t.z > y1;
+    rope.tag = clamp(rope.tag + (on && free ? dt / 0.9 : -dt / 0.3), 0, 1);
+  }
+  // Dots from one place to another, on a slight curve. They look like the ones beside the pond (style.css, .rope).
+  function dots(c, x0, y0, x1, y1) {
+    c.beginPath();
+    c.moveTo(x0, y0);
+    c.quadraticCurveTo(lerp(x0, x1, 0.3), Math.min(y0, y1) - Math.abs(x1 - x0) * 0.2, x1, y1);
+    c.lineCap = 'round';
+    c.lineWidth = 3;
+    c.setLineDash([0.01, 6]);
+    c.strokeStyle = 'rgba(255,246,214,.6)';
+    c.stroke();
+    c.setLineDash([]);
+  }
+  // Both are painted once, and again if anything about them changes.
+  const sheet = (x, y, w, h, paint) => {
+    const cv = document.createElement('canvas'),
+      c = cv.getContext('2d');
+    cv.width = Math.ceil(w * V.dpr);
+    cv.height = Math.ceil(h * V.dpr);
+    c.scale(V.dpr, V.dpr);
+    c.translate(-x, -y);
+    paint(c);
+    return { cv, x, y, w: cv.width / V.dpr, h: cv.height / V.dpr };
+  };
+  const stamp = (c, s, k) => {
+    if (k <= 0) return;
+    c.globalAlpha = soft(k);
+    c.drawImage(s.cv, s.x, s.y, s.w, s.h);
+    c.globalAlpha = 1;
+  };
+  function drawRope(c, W, H) {
+    const l = rope.k > 0 && rope.text && ladder();
+    if (!l) return;
+    const [mx, my, r] = moon(),
+      x0 = l.x,
+      y0 = l.y + l.h * 0.04,
+      key = [W, H, V.dpr, x0, y0, mx, my, r, rope.text].join();
+    if (rope.key !== key) {
+      const a = Math.atan2(y0 - my, x0 - mx),
+        z = clamp(V.U * 0.019, 12.5, 15),
+        w = wide(rope.text) * z,
+        x = Math.min(mx, l.x - 26 - w / 2), // not behind the ladder
+        y = my + r + z * 1.35;
+      Object.assign(rope, {
+        key,
+        at: { x, y, w, z },
+        dots: sheet(mx, 0, x0 + 4 - mx, my + r, k => dots(k, x0, y0, mx + Math.cos(a) * (r + 5), my + Math.sin(a) * (r + 5))),
+        word: sheet(x - w / 2 - 6, y - z - 4, w + 12, z * 1.7 + 4, k => V.text(k, x, y, rope.text, z, CREAM, 0.32, 700))
+      });
+    }
+    stamp(c, rope.dots, rope.k);
+    stamp(c, rope.word, rope.tag);
+  }
+
+  /* ---------- hooks ---------- */
+  V.join('step', step);
+  V.join('touch', touch, true);
+  V.join('lure', () => C && C.tried === undefined && { x: C.f.x, y: C.f.y }); // for whoever has no pointer
+  V.join('sky', drawRope);
+  V.join('top', drawShort);
+  V.join('top', drawTitle);
+  V.stage.chase = () => !!(C || title !== null || TE.game.state.flags.title === 1);
+  F.look = look;
+})(typeof window !== 'undefined' ? window : globalThis);

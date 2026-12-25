@@ -1352,6 +1352,7 @@ em {
 .reaching .stop b,
 .croaking .stop b,
 .paired .stop b,
+.titled .stop b,
 .landed .stop b {
   visibility: hidden;
 }

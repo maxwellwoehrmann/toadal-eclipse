@@ -78,8 +78,7 @@
     reflex: 'You did not do that. Your tongue did that.',
     bent: 'This one has a bent wing.',
     missed: 'It got away.',
-    bored: 'It had a look at you, and left.',
-    daisy: 'It is sitting on a daisy, 30 cm away. Your tongue is 10.',
+    daisy: 'It is sitting on a daisy, 30 cm away. You could start there.',
     night: 'It gets dark. The flies do not mind. Neither do the tree frogs.',
     rain: 'Rain. Everybody looks up.',
     wall: 'There is a fly on the wall. Not in the pond. On the wall.',
@@ -95,6 +94,7 @@
       'You would need a much longer tongue.',
       'One day.'
     ],
+    moonShort: 'The Moon. 384,400 km away. You have {reach}.', // the first of those, for a phone, where it has to be said in one breath
     noTongue: 'You have no tongue. You wave at it.',
     ready: 'You can reach it.'
   };
@@ -323,6 +323,7 @@
     }
   };
   const CARDS = [
+    { at: 'daisy', text: 'I am writing this on a daisy. It is thirty centimetres from your face. You look well. You look hungry, actually.' },
     { at: 'gnome', text: 'Nice try. The gnome says hello. He has not said it out loud, but you can tell.' },
     { at: 'cattail', text: 'You can see the whole pond from up here. You are smaller than you think.' },
     { at: 'giraffe', text: 'Have met a giraffe. Its tongue is half a metre long. It did not catch me either.' },

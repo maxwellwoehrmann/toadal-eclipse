@@ -142,7 +142,7 @@
       secs: 60,
       when: () => D().canCroak && S().croak < 25 && V.want > 16,
       say: () => 'bet you cannot croak with fifteen of them up there',
-      ears: { croak: () => (V.flies.filter(f => !f.special && !f.bent && !f.dead).length >= 15 ? 1 : 0) }
+      ears: { croak: () => (V.flies.filter(f => !f.special && !f.dead).length >= 15 ? 1 : 0) }
     },
     {
       id: 'again',
