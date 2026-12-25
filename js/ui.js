@@ -2248,11 +2248,12 @@
       here = 0; // as long as there is something in sight that can be bought, nobody needs to be sent anywhere
     if (!P.hidden && innerWidth < 640) {
       const r = P.getBoundingClientRect();
-      for (const n of P.querySelectorAll('.buy.can')) {
-        const q = n.querySelector('.price').getBoundingClientRect();
+      for (const n of P.querySelectorAll('.buy.can, .choose')) {
+        const buy = n.querySelector('.price'), // or else it is a king, and nobody is told to go back and look at him, but he counts
+          q = (buy || n).getBoundingClientRect();
         if (!q.width || q.left > r.right || q.right < r.left) continue;
-        if (q.bottom < r.top + under() + 10) a++;
-        else if (q.top > r.bottom - 10) b++;
+        if (q.bottom < r.top + under() + 10) a += buy ? 1 : 0;
+        else if (q.top > r.bottom - 10) b += buy ? 1 : 0;
         else here++;
       }
     }

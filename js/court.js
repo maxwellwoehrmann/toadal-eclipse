@@ -464,14 +464,19 @@
   }
 
   /* ---------- every frame ---------- */
-  let game = null;
+  let game = null,
+    wired = false;
   function step(dt) {
     if (game !== TE.game) {
       game = TE.game;
       show = null;
       V.stage.court = () => !!show;
       game.on('court', o => want(o)).on('crowned', crowned).on('joined', joined);
-      $('#panels').addEventListener('pointerdown', () => (pressed = performance.now()), true);
+      if (!wired) {
+        wired = true;
+        $('#panels').addEventListener('pointerdown', () => (pressed = Infinity), true);
+        for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => pressed === Infinity && (pressed = performance.now()), true);
+      }
       agree(true);
     }
     agree();
@@ -548,7 +553,7 @@
   box.id = 'court';
   let drawn = null, // what is on it: 'king log,dart,cane' while they wait
     came = -1e9, // when
-    pressed = -1e9; // when anybody last pressed anything in the shop
+    pressed = -1e9; // when anybody last pressed anything in the shop. Until they let go, that is now
   const quick = () => calm() || !box.animate;
   function face(cv, id, w, h) {
     if (THING[id]) return P.icon(cv, h, TE.icons.UPS[id]);

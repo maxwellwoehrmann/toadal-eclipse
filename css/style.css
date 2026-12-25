@@ -1414,6 +1414,7 @@ body:has(#game.dark) {
 /* the frogs want a king: one card at the top of the shop, and afterwards one line for whoever reigns. Gold is for the rare and the royal */
 .court {
   overflow: hidden;
+  container-type: inline-size;
 }
 .wanted {
   margin-bottom: 12px;
@@ -1516,6 +1517,22 @@ body:has(#game.dark) {
 }
 .reign:focus {
   outline: none;
+}
+@container (max-width: 400px) {
+  .who {
+    grid-template-columns: 52px 1fr auto;
+  }
+  .who b {
+    align-self: center;
+  }
+  .who p {
+    grid-column: 2/4;
+  }
+  .choose {
+    grid-area: 1/3/2/4;
+    min-width: 78px;
+    padding: 0 12px;
+  }
 }
 /* on a small pond the narrator stands a little higher while they wait, or he would be in front of them */
 @media (max-width: 639px), (max-height: 430px) and (min-width: 600px) {
