@@ -1010,11 +1010,11 @@
       w = U * 0.017 * b.w;
     if (a > 0.01) {
       c.globalCompositeOperation = 'lighter';
-      c.globalAlpha = a * 0.3;
+      c.globalAlpha = a * 0.24;
       c.beginPath();
       b.P.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
       c.lineCap = c.lineJoin = 'round';
-      c.lineWidth = w * 4.4;
+      c.lineWidth = w * 2.7;
       c.strokeStyle = `rgb(${B.glow})`;
       c.stroke();
       c.globalCompositeOperation = 'source-over';
@@ -1142,9 +1142,9 @@
       if (s.flash <= 0.01 || !s.at) return;
       const a = s.flash * s.flash;
       c.globalCompositeOperation = 'lighter';
-      c.fillStyle = `rgba(${s.B.glow},${(V.calm ? 0.05 : 0.17) * a})`;
+      c.fillStyle = `rgba(${s.B.glow},${(V.calm ? 0.05 : 0.12) * a})`;
       c.fillRect(-10, -10, W + 20, H + 20);
-      shine(c, s.B.glow, s.at.x, s.at.y, U * 0.62, U * 0.62, (V.calm ? 0.25 : 0.62) * a);
+      shine(c, s.B.glow, s.at.x, s.at.y, U * 0.6, U * 0.6, (V.calm ? 0.25 : 0.5) * a);
       c.globalCompositeOperation = 'source-over';
     }
   };
@@ -1154,7 +1154,9 @@
   function strike(s, i) {
     const U = V.U,
       big = i === STRIKES.length - 1,
-      list = V.flies.filter(f => V.plain(f) && f.grow > 0.5 && inSight(f) && !wanted(f)),
+      all = V.flies.filter(f => V.plain(f) && f.grow > 0.5 && inSight(f) && !wanted(f)),
+      low = all.filter(f => f.y > V.H * 0.26), // there has to be some way for it to go
+      list = low.length > 2 ? low : all,
       last = s.last || { x: V.W * rnd(0.2, 0.8), y: 0 },
       // not twice in the same place, and the last one in the middle
       f = list.sort((a, b) => (big ? Math.abs(a.x - V.W / 2) - Math.abs(b.x - V.W / 2) : Math.abs(b.x - last.x) - Math.abs(a.x - last.x)))[big ? 0 : Math.floor(Math.random() * Math.min(4, list.length))],
@@ -1185,7 +1187,7 @@
     if (big) {
       sfx('thunder');
       if (!V.calm && !s.small) {
-        V.flash = Math.max(V.flash, 0.6);
+        V.flash = Math.max(V.flash, 0.42);
         V.shake = 0.9;
         V.stop = 0.05;
         for (const q of V.toads) V.after(Math.min(0.25, apart(q, at) / (U * 4)), () => V.hop(q, 0.5));
@@ -1930,10 +1932,17 @@
       }
     },
     front(s, c, W, H) {
+      // only the edges of the sheet: there is nothing in the middle of it
       const cv = rime(s.grand ? 1 : 0),
-        far = (1 - eOut(s.k)) * V.U * 0.12;
+        far = (1 - eOut(s.k)) * V.U * 0.12,
+        k = cv.width / W,
+        e = V.U * (s.grand ? 0.3 : 0.18),
+        e2 = H - e * 2;
       c.globalAlpha = Math.min(1, s.k * 1.3) * (s.grand ? 1 : 0.92);
-      c.drawImage(cv, -far, -far, W + far * 2, H + far * 2);
+      c.drawImage(cv, 0, 0, cv.width, e * k, 0, -far, W, e);
+      c.drawImage(cv, 0, cv.height - e * k, cv.width, e * k, 0, H - e + far, W, e);
+      c.drawImage(cv, 0, e * k, e * k, e2 * k, -far, e, e, e2);
+      c.drawImage(cv, cv.width - e * k, e * k, e * k, e2 * k, W - e + far, e, e, e2);
       c.globalAlpha = 1;
     }
   };
@@ -3854,9 +3863,287 @@
     c.restore();
   }
 
+  /* ---------- for the buttons ---------- */
+  // In a circle of radius r around (0, 0): what happens, in the colours of how it happens, and how it happens once more, small, at the shoulder.
+  // who: whoever's button it is, or only what is asked for: a line of g.rares.abilities(), an ability that is going on, a rare, or 'gold'.
+  const modOf = who => (!who ? '' : typeof who === 'string' ? who : who.mod || (who.e && who.e[1]) || (who.rare && who.rare.e[1]) || '');
+  const place = (c, id, m, i, x, y, z, turn = 0) => {
+    c.save();
+    c.translate(x, y);
+    if (turn) c.rotate(turn);
+    c.scale(z / 100, z / 100);
+    c.lineJoin = c.lineCap = 'round';
+    PIC[id].fn(c, BLOOD[m], i, m);
+    c.restore();
+  };
+  const spark = (c, x, y, z, B) => {
+    poly(c, [[8, -50], [-24, 6], [-3, 6], [-14, 52], [26, -12], [4, -12], [20, -50]].map(([a, b]) => [x + (a * z) / 100, y + (b * z) / 100]));
+    fill(c, B.lit, B.ink, z * 0.12);
+  };
+  const crescent = (c, x, y, z, B) => {
+    c.beginPath();
+    c.arc(x, y, z * 0.44, 0.9, 5.2);
+    c.quadraticCurveTo(x - z * 0.2, y, x + Math.cos(0.9) * z * 0.44, y + Math.sin(0.9) * z * 0.44);
+    c.closePath();
+    fill(c, B.lit, B.ink, z * 0.1);
+  };
+  const SIGN = {
+    storm(c, r, m) {
+      place(c, 'cloud', m, 0, 0, -r * 0.22, r * 0.86);
+      spark(c, r * 0.02, r * 0.42, r * 1.02, m === 'storm' ? BLOOD.gold : BLOOD[m]);
+    },
+    frost: (c, r, m) => place(c, 'crystal', m, 0, 0, 0, r * (m === 'frost' || m === 'moss' ? 1.16 : 1.28), 0.12),
+    ember: (c, r, m) => place(c, 'flame', m, 0, 0, r * 0.74, r * 1.32),
+    moon(c, r, m) {
+      place(c, 'core', m, 0, 0, 0, r * 1.36);
+      for (const [x, y, a] of [[-0.3, -0.24, 0.5], [0.3, 0.02, -0.4], [-0.1, 0.36, 0.2]]) {
+        c.save();
+        c.translate(x * r, y * r);
+        c.rotate(a);
+        drawFly(c, 'fly', 0, 0, r * 0.42, 0, 0, 0.6);
+        c.restore();
+      }
+    },
+    gold(c, r, m) {
+      place(c, 'coin', m, 0, -r * 0.2, r * 0.16, r * 0.98);
+      place(c, 'coin', m, 0, r * 0.3, -r * 0.24, r * 0.84);
+      glint(c, r * 0.02, -r * 0.62, r * 0.24, '#fffce4');
+    },
+    moss(c, r, m) {
+      place(c, 'green', m, 0, -r * 0.2, r * 0.76, r * 0.98);
+      place(c, m === 'moss' ? 'bloom' : 'rare', m, 0, r * 0.2, r * 0.8, r * (m === 'moss' ? 1.24 : 1.12));
+    }
+  };
+  // the same thing, no larger than a freckle
+  const SMALL = {
+    storm: (c, z) => spark(c, 0, 0, z * 1.2, BLOOD.gold),
+    frost: (c, z) => place(c, 'flake', 'frost', 0, 0, 0, z * 1.16),
+    ember: (c, z) => place(c, 'flame', 'ember', 0, 0, z * 0.52, z * 0.98),
+    moon: (c, z) => crescent(c, z * 0.06, 0, z * 1.3, { lit: '#fff6d6', ink: '#2d2b5c' }),
+    gold: (c, z) => place(c, 'coin', 'gold', 0, 0, 0, z * 1.05),
+    moss: (c, z) => place(c, 'green', 'moss', 0, 0, z * 0.46, z * 1.2)
+  };
+  const icon = verb => (c, r, who) => {
+    const m = modOf(who);
+    c.save();
+    SIGN[verb](c, r, m || verb);
+    if (m) {
+      const z = r * 0.36,
+        x = r * 0.58,
+        y = r * 0.58;
+      oval(c, x, y, z, z);
+      fill(c, BLOOD[m].deep, '#fff6d6', Math.max(1, r * 0.07));
+      c.translate(x, y);
+      SMALL[m](c, z * 1.3);
+    }
+    c.restore();
+  };
+
+  /* ---------- sounds ---------- */
+  // They all have the same first name, as the pond is full of sounds, and two of them with one name would be one of them.
+  const { tone, hiss, hit, grit, rattle, hz, degree, triad } = A.kit;
+  const at = d => hz(degree(d) + 24), // the d-th note, counted from the D above middle C at 5
+    home = () => {
+      const c = triad().map(d => d + 5);
+      return [...c, c[0] + 5];
+    },
+    WANDER = [0, 2, 1, 3, 2, 4, 3, 5, 4, 2];
+  Object.assign(A.CEILING, {
+    'd.tick': [0.05, 3, 0.7],
+    'd.coin': [0.05, 3, 0.8],
+    'd.ring': [0.05, 3, 0.8],
+    'd.freeze': [0.045, 4, 0.85],
+    'd.shatter': [0.03, 4, 0.86],
+    'd.catch': [0.04, 4, 0.88],
+    'd.join': [0.04, 5, 0.88],
+    'd.sprout': [0.07, 4, 0.8],
+    'd.hop': [0.06, 4, 0.8],
+    'd.pat': [0.09, 2, 0.7],
+    'd.hiss': [0.12, 2, 0.7],
+    'd.fry': [0.1, 2, 0.8],
+    'd.toast': [0.1, 2, 0.8]
+  });
+  Object.assign(A.SFX, {
+    // Somebody large has come in at the side, and is holding on to something.
+    'd.lean'(d, t) {
+      grit(d, t, { f: 320, f1: 180, q: 1.2, a: 60, d: 240, l: 0.3 });
+      rattle(d, t + 0.05, 92, { dur: 0.3, rate: 24, from: 1.2, to: 0.8, level: 0.34, floor: 0.2, mouth: [[380, 3, 1], [820, 5, 0.3]] });
+    },
+    // Clouds, on their way to a meeting.
+    'd.gather'(d, t, o) {
+      const k = (o.secs || 0.9) * 1000;
+      grit(d, t, { type: 'lowpass', f: 110, f1: 420, q: 0.6, a: k * 0.8, h: k * 0.3, d: 500, l: 0.62 });
+      grit(d, t + 0.1, { f: 500, f1: 1100, q: 0.8, a: k * 0.7, d: 420, l: 0.1 });
+      A.duck(0.4, 4);
+    },
+    // n: which of them. Each of the eight is one higher than the last, so it can be counted with your eyes shut.
+    'd.bolt'(d, t, o) {
+      const v = o.big ? 1 : 0.62,
+        f = at(3 + (o.n || 0)),
+        cold = o.m === 'frost' ? 1.5 : o.m === 'ember' ? 0.7 : 1;
+      grit(d, t, { type: 'highpass', f: 2400 * cold, q: 0.7, a: 0.3, h: 12, d: 70, l: 0.55 * v });
+      tone(d, t, 'sawtooth', [[0, 2600 * cold], [0.05, 420], [0.13, 130]], [[0.002, 0.2 * v], [0.05, 0.12 * v], [0.14, 0]], { type: 'lowpass', f: 3200, q: 0.8 });
+      for (const z of [0.03, 0.055, 0.09]) grit(d, t + z + rnd(0, 0.012), { f: rnd(1800, 4200), q: 2, a: 0.3, d: 24, l: 0.24 * v });
+      grit(d, t + 0.02, { type: 'lowpass', f: 620, f1: 90, q: 0.6, a: 8, d: o.big ? 900 : 380, l: 0.85 * v });
+      hit(d, t + 0.02, { type: 'triangle', f, a: 3, d: 380, l: 0.13 });
+      hit(d, t + 0.02, { f: f * 2.76, a: 2, d: 130, l: 0.03 });
+    },
+    // It is nearly done.
+    'd.fry'(d, t, o) {
+      hiss(d, t, 0.34, 0.13, o.m === 'frost' ? 8000 : 5600, 2800, 0.8);
+      for (let i = 0; i < 4; i++) grit(d, t + rnd(0.02, 0.3), { f: rnd(2600, 5200), q: 3, a: 0.3, d: 8, l: 0.16 });
+      if (o.m === 'gold') hit(d, t + 0.05, { f: at(12) * 2, a: 2, d: 420, l: 0.05 });
+    },
+    'd.tick'(d, t) {
+      const f = rnd(1900, 3100);
+      hit(d, t, { f: [[0, f], [14, f * 0.8]], a: 0.5, d: 26, l: 0.07 });
+    },
+    // One more, and it is money. mine: it was you.
+    'd.ring'(d, t, o) {
+      const f = at(10 + WANDER[(o.n || 0) % 10]) * (o.m === 'moon' ? 1 : 1),
+        v = o.mine ? 1 : 0.42;
+      hit(d, t, { f, a: 1.5, d: 520, l: 0.1 * v });
+      hit(d, t, { f: f * 2.76, a: 1, d: 210, l: 0.035 * v });
+      hit(d, t, { f: f * 5.4, a: 0.6, d: 80, l: 0.014 * v });
+    },
+    'd.coin'(d, t, o) {
+      const f = at(12 + Math.floor(rnd(0, 5))) * (o.m === 'frost' ? 1.5 : 1);
+      hit(d, t, { f, a: 1, d: 160, l: 0.075 });
+      hit(d, t + 0.035, { f: f * 1.335, a: 1, d: 240, l: 0.075 });
+    },
+    // The rest of it, all at once.
+    'd.shower'(d, t, o) {
+      const n = Math.min(18, o.n || 14);
+      for (let i = 0; i < n; i++) hit(d, t + 0.2 + i * 0.052 + rnd(0, 0.02), { f: at(17 - WANDER[i % 10] - Math.floor(i / 4)), a: 1, d: 240, l: 0.05 });
+      home().forEach((g, i) => hit(d, t + 0.25 + n * 0.05 + i * 0.02, { type: 'triangle', f: at(g), a: 3, d: 800, l: 0.09 }));
+    },
+    'd.hiss'(d, t) {
+      hiss(d, t, 0.28, 0.085, 6000, 2600, 0.7);
+    },
+    // Air, very cold, on its way out.
+    'd.breath'(d, t) {
+      grit(d, t, { f: 420, f1: 1100, q: 0.8, a: 300, d: 90, l: 0.16 });
+      grit(d, t + 0.4, { f: 2600, f1: 5200, q: 0.6, a: 160, h: 260, d: 520, l: 0.2 });
+      [14, 16, 18].forEach((g, i) => hit(d, t + 0.5 + i * 0.13, { f: at(g), a: 60, d: 700, l: 0.022 }));
+      A.duck(0.45, 1.6);
+    },
+    // n: how many there are already.
+    'd.freeze'(d, t, o) {
+      const f = at(12 + WANDER[(o.n || 0) % 10]);
+      hit(d, t, { f: [[0, f * 1.02], [30, f]], a: 1, d: 190, l: 0.09 });
+      hit(d, t, { f: f * 3.1, a: 0.6, d: 50, l: 0.02 });
+      grit(d, t, { type: 'highpass', f: 5200, q: 0.8, a: 0.4, d: 30, l: 0.07 });
+    },
+    // The spoon, and then the pieces.
+    'd.shatter'(d, t, o) {
+      const f = at(10 + Math.min(9, Math.floor((o.n || 0) / 3)) + (o.n % 3));
+      grit(d, t, { type: 'highpass', f: 3400, q: 0.8, a: 0.3, d: 46, l: 0.42 });
+      hit(d, t, { type: 'triangle', f, a: 0.8, d: 150, l: 0.27 });
+      for (let i = 0; i < 4; i++) hit(d, t + 0.02 + i * 0.028 + rnd(0, 0.016), { f: f * rnd(2.1, 4.2), a: 0.5, d: 100, l: 0.055 });
+      if (o.m === 'ember') hiss(d, t + 0.02, 0.24, 0.08, 5000, 2400, 0.8);
+    },
+    'd.thaw'(d, t) {
+      for (let i = 0; i < 7; i++) {
+        const f = at(14 - i) * rnd(0.98, 1.02);
+        hit(d, t + i * 0.07 + rnd(0, 0.03), { f: [[0, f], [40, f * 1.5]], a: 2, d: 90, l: 0.055 });
+      }
+    },
+    // Something hot has gone down the wrong way.
+    'd.cough'(d, t) {
+      for (const [a, v] of [[0.06, 0.6], [0.4, 1]]) {
+        rattle(d, t + a, 150, { dur: 0.13, rate: 46, from: 1.5, to: 0.8, level: 0.55 * v, floor: 0.15, mouth: [[620, 3, 1], [1400, 5, 0.4]] });
+        grit(d, t + a, { f: 1500, f1: 600, q: 0.8, a: 2, d: 90, l: 0.24 * v });
+      }
+      grit(d, t + 0.46, { f: 900, f1: 3000, q: 0.8, a: 120, d: 300, l: 0.14 });
+    },
+    // It has caught. n: which one in the chain.
+    'd.catch'(d, t, o) {
+      const f = at(4 + (o.n || 1));
+      grit(d, t, { f: 1100, f1: 4200, q: 0.9, a: 22, d: 90, l: 0.34 });
+      hit(d, t, { type: 'triangle', f: [[0, f * 0.92], [24, f]], a: 2, d: 210, l: 0.26 });
+      if (o.m === 'frost' || o.m === 'moon') hit(d, t, { f: f * 3, a: 1, d: 120, l: 0.03 });
+    },
+    'd.toast'(d, t) {
+      hit(d, t, { type: 'triangle', f: [[0, 900], [18, 420]], a: 0.6, d: 40, l: 0.12 });
+      hit(d, t + 0.03, { f: at(14), a: 1, d: 420, l: 0.05 });
+    },
+    // It turns. secs: how long it goes on turning.
+    'd.tide'(d, t, o) {
+      const k = o.secs || 3;
+      tone(d, t, 'sine', [[0, 52], [k, 78]], [[k * 0.6, 0.13], [k * 0.95, 0.11], [k + 0.4, 0]]);
+      tone(d, t, 'triangle', [[0, at(0) / 2], [k, at(5) / 2]], [[k * 0.7, 0.055], [k, 0.045], [k + 0.3, 0]], { type: 'lowpass', q: 1, path: [[0, 300], [k, 1500]] });
+      grit(d, t, { f: 260, f1: 900, q: 0.8, a: k * 700, h: k * 200, d: 400, l: 0.11 });
+      A.duck(0.4, k);
+    },
+    // One more has given up. n: how many that makes.
+    'd.join'(d, t, o) {
+      const f = at(3 + Math.min(14, (o.n || 1) * 0.6));
+      hit(d, t, { f: [[0, f * 0.7], [36, f]], a: 2, d: 130, l: 0.19 });
+      grit(d, t, { f: 2600, q: 1, a: 0.4, d: 12, l: 0.08 });
+    },
+    'd.reach'(d, t) {
+      grit(d, t, { f: 420, f1: 2300, q: 1.2, a: 110, d: 90, l: 0.42 });
+    },
+    // The Sun, coming in through the wrong window.
+    'd.dawn'(d, t) {
+      home().forEach((g, i) => {
+        hit(d, t + 0.3 + i * 0.09, { type: 'triangle', f: at(g) / 2, a: 260, h: 420, d: 1500, l: 0.06 });
+        hit(d, t + 0.34 + i * 0.09, { f: at(g) * 2, a: 200, h: 200, d: 900, l: 0.022 });
+      });
+      A.duck(0.5, 1.4);
+    },
+    'd.dim'(d, t) {
+      home()
+        .reverse()
+        .forEach((g, i) => hit(d, t + i * 0.1, { type: 'triangle', f: at(g) / 2, a: 20, d: 620, l: 0.075 }));
+    },
+    // By night. v: how much of it there is.
+    'd.silver'(d, t, o) {
+      const v = 0.5 + 0.5 * (o.v || 0.5);
+      [0, 2, 4, 7].forEach((g, i) => hit(d, t + 0.35 + i * 0.12, { f: at(10 + g), a: 160, h: 260, d: 1700, l: 0.034 * v }));
+    },
+    // It has not finished.
+    'd.grumble'(d, t) {
+      grit(d, t, { type: 'lowpass', f: 240, f1: 80, q: 0.6, a: 180, h: 200, d: 900, l: 1 });
+      rattle(d, t + 0.1, 48, { dur: 0.7, rate: 13, from: 1, to: 0.8, level: 0.4, floor: 0.35, mouth: [[190, 2, 1], [420, 4, 0.3]] });
+    },
+    // Two hands, in wet earth.
+    'd.dig'(d, t) {
+      for (const a of [0.36, 0.58]) {
+        hit(d, t + a, { f: [[0, 170], [50, 74]], a: 2, d: 130, l: 0.36 });
+        grit(d, t + a, { f: 700, f1: 300, q: 0.8, a: 1, d: 90, l: 0.3 });
+      }
+      [3, 5, 6, 8, 10].forEach((g, i) => hit(d, t + 0.62 + i * 0.085, { type: 'triangle', f: [[0, at(g) * 0.8], [40, at(g)]], a: 4, d: 260, l: 0.08 }));
+      A.duck(0.5, 1.5);
+    },
+    'd.pat'(d, t, o) {
+      hit(d, t, { f: [[0, 210], [36, 110]], a: 1, d: 70, l: o.k ? 0.3 : 0.11 });
+    },
+    // Up it comes. n: how many have come up already.
+    'd.sprout'(d, t, o) {
+      const f = at(6 + WANDER[(o.n || 0) % 10]);
+      tone(d, t, 'sine', [[0, f * 0.6], [0.07, f], [0.1, f * 1.02]], [[0.012, 0.075], [0.08, 0.06], [0.17, 0]]);
+      grit(d, t, { f: 1700, f1: 3400, q: 1.6, a: 8, d: 40, l: 0.06 });
+    },
+    'd.hop'(d, t, o) {
+      const f = at(8 + ((o.i || 0) * 2) % 7);
+      tone(d, t, 'sine', [[0, f * 0.66], [0.06, f * 1.1], [0.1, f]], [[0.008, 0.075], [0.07, 0.05], [0.13, 0]]);
+    },
+    // A minute goes by, in no time.
+    'd.tock'(d, t) {
+      let gap = 0.12;
+      for (let i = 0; i < 9; i++) {
+        hit(d, t, { type: 'triangle', f: [[0, i & 1 ? 1250 : 1650], [14, i & 1 ? 1000 : 1320]], a: 0.5, d: 36, l: 0.13 });
+        t += gap;
+        gap *= 0.88;
+      }
+      hit(d, t + 0.02, { f: at(12), a: 2, d: 600, l: 0.07 });
+    }
+  });
+
   /* ---------- hooks ---------- */
   V.join('step', step);
-  for (const id in VERB) TE.acts.add('verb.' + id, { cast: cast(id), ...(VERB[id].hint ? { hint: VERB[id].hint } : {}) });
+  for (const id in VERB) TE.acts.add('verb.' + id, { cast: cast(id), icon: icon(id) });
   // (what every verb and every mod is called by is in rares.js)
-  TE.actsD = { shows, PIC, BLOOD, pic, stamp, loose, dots, snacks, rests, hops, calm: () => ((left = null), shows.length && step(9)) }; // for looking at them
+  TE.actsD = { shows, VERB, MOD, LOOSE, PIC, BLOOD, pic, stamp, icon, loose, dots, snacks, rests, hops, calm: () => ((left = null), shows.length && step(9)) }; // for looking at them
 })(typeof window !== 'undefined' ? window : globalThis);
