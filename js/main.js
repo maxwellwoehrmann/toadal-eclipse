@@ -733,19 +733,19 @@
       still = matchMedia('(prefers-reduced-motion:reduce)').matches,
       tick = (k, t, h, on) =>
         `<label class="tick"><input type="checkbox" data-o="${k}" id="o-${k}" ${on ? 'checked disabled' : o[k] ? 'checked' : ''}><span><b>${t}</b><small>${h}</small></span></label>`,
-      inst = ['toads', 'stretch', 'up', 'croak', 'power'].filter(k => D.add('auto.' + k)),
+      inst = ['toads', 'stretch', 'up', 'croak'].filter(k => D.add('auto.' + k)),
       names = {
         toads: ['Buys toads', 'whenever one costs less than a fifth of your flies'],
         stretch: ['Buys stretches', 'whenever one costs less than a third'],
         up: ['Buys improvements', 'whenever one costs less than half'],
-        croak: ['Croaks by itself', 'whenever it can'],
-        power: ['Uses abilities by itself', 'whenever one is ready. They pay more if you press them yourself']
+        croak: ['Croaks by itself', 'whenever it can']
       };
     const d = U.dialog(
-      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick"><input type="checkbox" data-a="${k}" id="a-${k}" ${S.auto[k] !== 0 ? 'checked' : ''}><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one.${TE.strip.keysLine()}</p><h3>Your pond, as text</h3><p class="soft">${cloud.doc ? 'It is saved in this browser and to your account.' : store.set(KEY, TE.saveText(S)) ? 'It is saved in this browser.' : 'This browser will not keep it, so take a copy.'} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
+      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick"><input type="checkbox" data-a="${k}" id="a-${k}" ${S.auto[k] !== 0 ? 'checked' : ''}><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one.</p><h3>Your pond, as text</h3><p class="soft">${cloud.doc ? 'It is saved in this browser and to your account.' : store.set(KEY, TE.saveText(S)) ? 'It is saved in this browser.' : 'This browser will not keep it, so take a copy.'} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
     );
     const box = d.querySelector('#saveText');
     box.value = TE.saveText(S);
+    TE.strip.settings(d); // whether abilities go off by themselves, and which keys they are on
     d.querySelectorAll('[data-v]').forEach(
       i =>
         (i.oninput = () => {

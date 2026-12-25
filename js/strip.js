@@ -418,6 +418,7 @@
       hide();
     } else lay(list.length);
     keysNow.forEach((k, i) => (B.get(k).n.tabIndex = i ? -1 : 0));
+    told(list.length > 0);
     if (first || still() || $('#game').matches('.between, .waking, .dark, .hushed')) return;
     // the shop makes room for them, and does not jump
     if (!had !== !list.length && mode === 'band') {
@@ -599,8 +600,30 @@
     const key = keysNow[+k - 1];
     return !!key && use(key);
   }
-  // for the settings
   const keysLine = () => (keysNow.length > 1 ? ` 1 to ${Math.min(9, keysNow.length)} use abilities, from left to right.` : keysNow.length ? ' 1 uses your ability.' : '');
+  // In the settings: the switch, next to the other instincts, and which keys they are on.
+  function settings(d) {
+    const keys = d.querySelector('p.keys');
+    if (keys) keys.append(keysLine());
+    if (!(g.derived.add('auto.power') > 0)) return;
+    const n = TE.ui.el('label', 'tick', '<input type="checkbox" id="a-power"><span><b>Uses abilities by itself</b><small>whenever one is ready. They pay more if you press them yourself</small></span>'),
+      i = n.firstChild,
+      others = [...d.querySelectorAll('.tick')].filter(q => q.querySelector('[data-a]')),
+      next = d.querySelector('h3');
+    i.checked = S.auto.power !== 0;
+    i.onchange = () => {
+      S.auto.power = i.checked ? 1 : 0;
+      draw();
+    };
+    if (others.length) others.pop().after(n);
+    else if (next) next.before(TE.ui.el('h3', '', 'Instincts'), n);
+  }
+  // Whoever cannot see the pond is told about the keys as soon as they do something.
+  let label = '';
+  function told(on) {
+    label = label || V.cv.getAttribute('aria-label') || '';
+    V.cv.setAttribute('aria-label', label + (on ? keysLine() : ''));
+  }
   // The oldest of the family answers like the others, and has a card like the others.
   const old = {};
   function croak() {
@@ -790,5 +813,5 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => (fit = '')); // the names are as wide as their letters
     document.addEventListener('pointerdown', e => open && open.how !== 'over' && !telling() && !open.n.contains(e.target) && hide(), true);
   }
-  TE.strip = { draw, use, keys, keysLine, croak, telling, dial, about, sprite, all };
+  TE.strip = { draw, use, keys, settings, croak, telling, dial, about, sprite, all };
 })(typeof window !== 'undefined' ? window : globalThis);
