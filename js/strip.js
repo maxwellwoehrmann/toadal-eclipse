@@ -239,9 +239,9 @@
       c.font = '18px "Bagel Fat One","Baloo 2",sans-serif';
       const name = c.measureText(b.q.name).width;
       c.font = '600 13.5px "Baloo 2",sans-serif';
-      const line = c.measureText('ready in 4 min 44 s').width,
-        when = one && b.q.best ? Math.min(c.measureText(X.WHEN[b.q.best]).width, 236, room - size - 10) : 0, // that may go over two lines
-        w = Math.ceil(Math.max(name, line, when)) + 2;
+      const base = Math.max(name, c.measureText('ready in 4 min 44 s').width),
+        when = one && b.q.best ? c.measureText(X.WHEN[b.q.best]).width : 0, // if that is a long story it goes over two lines
+        w = Math.ceil(Math.max(base, when < base + 30 ? when : when / 2 + 26)) + 2;
       b.n.style.setProperty('--say', w + 'px');
       sum += size + 32 + w;
     }
