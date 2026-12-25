@@ -363,7 +363,7 @@
         // He does nothing. He does it in the water, so it shows.
         const x = V.W * 0.47;
         sfx('log', { level: shy ? 0.5 : 1 });
-        if (!shy) TE.court.tell('log', x, V.waterY(0));
+        if (!shy) TE.court.tell('log');
         V.ripple(x - V.U * 0.05, V.waterY(0) + 2, V.U * 0.1);
         if (!shy) V.after(0.16, () => V.ripple(x + V.U * 0.04, V.waterY(0) + 3, V.U * 0.13));
         return go(
@@ -393,7 +393,7 @@
         }
       );
       if (shy) return;
-      TE.court.tell('stork', V.kingAt().x + V.U * 0.05, V.kingAt().y - V.U * 0.13);
+      TE.court.tell('stork');
       for (const o of V.toads)
         if (!o.up && !o.on) {
           o.happy = Math.max(o.happy || 0, 0.9 + Math.random() * 0.3);

@@ -1337,10 +1337,10 @@
           z = p.size || q.size,
           low = q.id === 'surinam' ? 0.28 : 0.1; // she lies flat
         if (Math.abs(x - p.x) < z * 0.55 && y > p.y - z && y < p.y + z * low) return q;
-        if (!q.hero) continue;
-        // your hats are part of you, and so are your feet
+        if (!q.hero && !q.at) continue;
+        // your hats are part of you, and so are your feet. And a crown is part of a king
         if (Math.abs(x - p.x) < z * 0.42 && y <= p.y - z && y > p.y - z * (1.06 + tallOf(q) / 100)) return q;
-        if (Math.abs(x - p.x) < z * feetOf(q) && y > p.y - z * 0.2 && y < p.y + z * low) return q;
+        if (q.hero && Math.abs(x - p.x) < z * feetOf(q) && y > p.y - z * 0.2 && y < p.y + z * low) return q;
       }
     return null;
   }

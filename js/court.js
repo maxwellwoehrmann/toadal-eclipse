@@ -31,10 +31,11 @@
   // Side by side they are all about as large as each other, or nobody would ever see the peeper.
   const BUILD = { peeper: 0.82, dart: 0.86, glass: 0.88, redeye: 0.98, bullfrog: 1.1, cane: 1.08, goliath: 1.2, purple: 1.06, surinam: 1.06 },
     LANE = 0.985, // how near they wait: on the open water in front of your lily pad, and clear of your feet
+    FRONT = 0.055, // and they are in front of whoever is asleep in the mud there, although he is nearer
     THRONE = 0.45; // and how near they sit afterwards: a little behind you, one on each side
   const slot = i => Math.max(90 + V.U * 0.06, V.hero.x - V.U * 0.28) + i * V.U * 0.125; // 90: the button that croaks
   const waits = i => q => {
-    Object.assign(q, { x: slot(i), v: LANE, y: V.waterY(LANE), size: V.U * 0.1 * (BUILD[q.id] || 1) });
+    Object.assign(q, { x: slot(i), v: LANE + FRONT, y: V.waterY(LANE), size: V.U * 0.1 * (BUILD[q.id] || 1) });
     q.u = q.x / V.W;
   };
   const reigns = who => q => {
@@ -126,6 +127,7 @@
     a.x += a.dx * step;
     a.y += a.dy * step;
     a.v = V.depthOf(a.y);
+    if (a.v > 0.96) a.v += FRONT;
     a.size += (k.to - a.size) * Math.min(1, dt * 2.5);
     if (!THING[q.id]) a.sunk += (H.sunkTo(q) - a.sunk) * (1 - Math.exp(-dt * 13));
     if ((a.tick = (a.tick || 0) - dt) < 0) {
@@ -148,7 +150,7 @@
   function climb(q, a) {
     q.away = null;
     q.home = { x: a.x - q.x, y: a.y - q.y, t: 0, d: 0.34, size: a.size };
-    if (q.pad && !q.pad.k) spread(q, 0.001);
+    if (q.pad && !q.pad.k) q.reigns ? spread(q, 0.001) : (q.pad.up = 0);
     const { y, sunk } = a;
     q.paint = (c, draw) => {
       const k = q.home ? ramp(q.home.t, 0, 0.13) : 1;
@@ -205,12 +207,12 @@
   const calm = () => V.calm;
   const side = i => [slot(i) - V.U * 0.09, V.waterY(LANE + 0.02)];
   function enter(q, i) {
-    if (!THING[q.id]) q.pad = { a: 0, va: 0, y: 0, vy: 0, k: 0, grow: 0, t: 0 };
+    if (!THING[q.id]) q.pad = { a: 0, k: 0 };
     if (calm()) {
       q.fade = 0;
-      return void (q.pad && spread(q, 0.001));
+      return void (q.pad && (q.pad.up = 0));
     }
-    q.away = { kind: 'court', x: -V.U * 0.12, y: V.waterY(LANE), v: LANE, size: q.size, trail: [] };
+    q.away = { kind: 'court', x: -V.U * 0.12, y: V.waterY(LANE), v: LANE + FRONT, size: q.size, trail: [] };
     const there = THING[q.id] ? [q.x, q.y] : side(i);
     send(q, [there], {
       wait: 0.2 + (2 - i) * 0.6, // whoever sits furthest goes first
@@ -224,7 +226,7 @@
     q.going = true;
     if (calm()) return void (q.out = 1);
     q.bow = V.t + 0.35 + rnd(0, 0.1);
-    V.after(wait + LEAP, () => q.pad && !q.pad.grow && (q.pad.gone = 1));
+    V.after(wait + LEAP, () => (q.pad = { a: 0, k: 1, gone: true }));
     send(q, [[q.x - V.U * 0.11, V.waterY(LANE + 0.03)], [-V.U * 0.14, V.waterY(LANE + 0.03)]], { wait, leap: true, pace: 0.4, then: off });
   }
   // The pond agrees with the rules, whatever has happened to them: a save, a new life, a night away. quietly: they have been sitting there all along.
@@ -269,19 +271,25 @@
   }
   function crowned({ who, id, couple }) {
     const q = V.others.find(q => q.id === id && !q.going),
-      rest = V.others.filter(o => o !== q);
+      rest = V.others.filter(o => o !== q).sort((a, b) => b.x - a.x);
     here = '';
     if (!q || shut()) return void (V.others = []);
     show = { t: 0, who, id, couple, q };
-    rest.forEach((o, i) => leave(o, 1 + i * 0.35));
+    rest.forEach((o, i) => leave(o, i ? 0.9 : 2.1)); // the one on the right has something to say first
     A.sfx('fanfare');
     glitter(q);
     stare(q.x, q.y - q.size * 0.6, 1.4);
-    if (rest.length && !calm()) V.after(0.75, () => V.others.includes(rest[0]) && V.say(rest[0], pick(T.LOST), X.TOAD[rest[0].id] ? X.TOAD[rest[0].id].name : titleOf(who, rest[0].id), 1.6));
+    if (rest.length && rest[0].id !== 'log') V.after(0.7, () => V.others.includes(rest[0]) && V.say(rest[0], pick(T.LOST), rest[0].id === 'stork' ? 'A stork' : X.TOAD[rest[0].id].name, 1.6));
     if (THING[id]) {
       // he goes out in front, and comes in again at the back, where he has always been
       TE.deliveries.bought(X.UP[id], calm() ? 0 : 1.5);
-      show.long = calm() ? 1 : 4.6;
+      show.long = calm() ? 1 : 1.5 + (id === 'log' ? 4.4 : 2.9);
+      V.after(show.long, () => {
+        if (shut() || S().run[who] !== id) return;
+        const [x, y] = headOf(id);
+        over(id, x, y - V.U * 0.02, 2.8);
+        if (S().flags['b_' + id]) TE.main.voice(`Long live ${titleOf(who, id)}.`, { p: 2 }); // or else he is still to be introduced (text.js, BEATS)
+      });
       if (calm()) return void (V.others = rest);
       return void send(q, [[-V.U * 0.16, V.waterY(LANE)]], { wait: 0.5, pace: 0.6, then: () => (V.others = V.others.filter(o => o !== q)) });
     }
@@ -303,7 +311,7 @@
         return V.after(0.5, () => seated(q));
       }
       q.pad = { a: 0, va: 0, y: 0, vy: 0, k: 0, grow: 0, t: 0 };
-      q.away = { kind: 'court', x: from.x, y: from.y, v: LANE, size: from.size, sunk: 0, trail: [], x0: from.x, y0: from.y, dry: true };
+      q.away = { kind: 'court', x: from.x, y: from.y, v: LANE + FRONT, size: from.size, sunk: 0, trail: [], x0: from.x, y0: from.y, dry: true };
       const h = V.hero,
         d = who === 'king' ? -1 : 1;
       send(q, [[h.x + d * h.size * 1.32, V.waterY(0.92)], [q.x + d * q.size * 0.25, q.y + q.size * 0.32]], {
@@ -361,15 +369,18 @@
     });
   }
   // What it is that they do for you, over their heads.
-  function gift(q, life = 2.4, up = 0) {
-    const [x, y] = q.id ? spot(q) : [q.x, q.y];
-    V.pop(x, y - V.U * (0.035 + up), X.ROYAL[q.id].tag, { size: Math.max(13, V.U * 0.03), col: '#ffe27a', weight: 700, life, rise: 0.03 });
+  const over = (id, x, y, life = 2.4) => V.pop(x, y, X.ROYAL[id].tag, { size: Math.max(13, V.U * 0.03), col: '#ffe27a', weight: 700, life, rise: 0.03 });
+  function gift(q, life, up = 0) {
+    const [x, y] = spot(q);
+    over(q.id, x, y - V.U * 0.035 - up, life);
   }
+  // The head of a log, and of a stork, on the far bank. The log's is the crown.
+  const headOf = id => (id === 'log' ? [V.W * 0.47, V.waterY(0) - V.U * 0.165] : [V.kingAt().x + V.U * 0.05, V.kingAt().y - V.U * 0.275]);
   // The pad that somebody has left. It goes under after a moment.
   const pads = [];
   const leftover = (p, q) => pads.push({ ...p, t: 0, notch: q.u * 9 + LANE * 5 });
   V.join('among', () =>
-    pads.map(p => ({ v: LANE, draw: c => V.pad(c, p.x, p.y - p.size * 0.03, p.size * 0.98, p.notch, 'front', 1, { a: 0, k: 1 - soft(ramp(p.t, 0.2, 0.6)) }) }))
+    pads.map(p => ({ v: LANE + FRONT, draw: c => V.pad(c, p.x, p.y - p.size * 0.03, p.size * 0.98, p.notch, 'front', 1, { a: 0, k: 1 - soft(ramp(p.t, 0.2, 0.6)) }) }))
   );
 
   /* ---------- being touched ---------- */
@@ -397,7 +408,7 @@
       if (!calm()) V.hop(q, 0.6);
       A.sfx('ribbit', { id: q.id, pan: pan(q.x) });
       V.say(q, q.id === 'peeper' ? said.toUpperCase() : said, q.name, 2);
-      gift(q, 2.4, 0.105);
+      gift(q, 2.4, bubble() + q.size * 0.28);
       glance(q.reigns);
       TE.game.emit('pet', q);
       return true;
@@ -405,12 +416,13 @@
     true
   );
   // The same for the two who are not frogs. Whoever answers for them asks here (answers-far.js).
-  function tell(id, x, y) {
-    const t = titleOf('king', id);
-    V.say({ x, y, size: V.U * 0.12, dropY: 0, hop: 0 }, pick(T.REIGN[id]), t, 2);
-    V.pop(x, y - V.U * 0.235, X.ROYAL[id].tag, { size: Math.max(13, V.U * 0.03), col: '#ffe27a', weight: 700, life: 2.4, rise: 0.03 });
+  function tell(id) {
+    const [x, y] = headOf(id);
+    V.say({ x, y: y + V.U * 0.02, size: V.U * 0.02, dropY: 0, hop: 0 }, pick(T.REIGN[id]), titleOf('king', id), 2);
+    over(id, x, y - bubble());
     glance('king');
   }
+  const bubble = () => Math.max(13, V.U * 0.03) * 2.5 + V.U * 0.025; // how much room it takes to say something
 
   /* ---------- somebody new, every few seconds ---------- */
   // They climb out of her back, whoever they are, and go and sit with the others. One at a time.
@@ -463,8 +475,11 @@
     for (const q of [...V.others, ...V.toads]) {
       if (q.fade !== undefined && (q.fade += dt / 0.5) >= 1) q.fade = undefined;
       if (q.out && (q.out -= dt / 0.5) <= 0) V.others = V.others.filter(o => o !== q);
-      if (q.pad && q.pad.gone) q.pad.k = Math.max(0, q.pad.k - dt * 3);
+      if (!q.pad) continue;
+      if (q.pad.gone) q.pad.k = Math.max(0, q.pad.k - dt * 3);
+      else if (q.pad.up < 0.3) q.pad.k = calm() ? soft(ramp((q.pad.up += dt), 0, 0.3)) : 1 + 2.7 * Math.pow(ramp((q.pad.up += dt), 0, 0.3) - 1, 3) + 1.7 * Math.pow(ramp(q.pad.up, 0, 0.3) - 1, 2);
     }
+    $('#pond').classList.toggle('court', V.others.length > 0);
     if (show && (show.t += dt) > (show.long || (show.sat ? show.sat + (show.couple ? 4 : 1.6) : 9))) show = null;
     for (const list of [pads, kids])
       for (let i = list.length - 1; i >= 0; i--) {
@@ -561,15 +576,15 @@
     return n;
   }
   function choose(id, r, keyboard) {
-    if (box.classList.contains('done') || !TE.game.crown(id)) return;
-    box.classList.add('done');
+    if (box.classList.contains('decided') || !TE.game.crown(id)) return;
+    box.classList.add('decided');
     for (const q of box.querySelectorAll('.who')) {
       q.classList.toggle('not', q !== r);
       q.lastChild.disabled = true;
     }
     // It stays where it is for a moment, so that a second tap does not buy whatever comes up from underneath.
     setTimeout(() => {
-      box.classList.remove('done');
+      box.classList.remove('decided');
       drawn = null;
       P.refresh();
       if (keyboard && box.firstChild) box.firstChild.focus({ preventScroll: true });
@@ -595,7 +610,7 @@
     const R = S().run,
       o = R.court,
       key = [o ? o.who + ' ' + o.ids : '', R.king, R.queen].join('|');
-    if (key === drawn || box.classList.contains('done')) return;
+    if (key === drawn || box.classList.contains('decided')) return;
     if (drawn !== null && performance.now() - pressed < 1500) return;
     const first = drawn === null && !box.firstChild,
       grew = !!o && !first,
