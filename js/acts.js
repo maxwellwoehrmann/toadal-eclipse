@@ -18,7 +18,7 @@
   const TE = (root.TE = root.TE || {});
   const V = TE.scene,
     A = TE.audio,
-    X = TE.data,
+    { oval } = TE.draw,
     list = {};
   const $ = q => document.querySelector(q),
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
@@ -73,7 +73,7 @@
   function plain(t, done) {
     const h = V.hero;
     for (let i = 0; i < 4; i++) V.after(i * 0.15, () => V.ripple(h.x, h.y, V.U * (0.2 + i * 0.12)));
-    for (const q of V.toads) if (q.id === t.kind) V.hop(q, 0.7);
+    for (const q of V.toads) if (q.id === t.kind) jump(q, 0.7);
     A.sfx('ribbit', { id: t.kind });
     V.after(Math.min(1.2, t.time), () => done(0.5));
   }
@@ -192,7 +192,8 @@
   // A kind that is grown up does a little of what it is going to be able to do, about once a minute, and nobody has asked it to. Whoever has
   // written an ability may have a small version of it as well. These are for the rest: a second, a few of them, and then they sit there as if
   // it had been somebody else.
-  const free = q => !q.dropY && !q.up && !q.on && !q.home && !q.away && !q.mood && !q.show && !(q.busy > 0),
+  const jump = (q, k) => (V.calm ? (q.happy = 0.4) : V.hop(q, k)),
+    free = q => !q.dropY && !q.up && !q.on && !q.home && !q.away && !q.mood && !q.show && !(q.busy > 0),
     row = q => q.sort((a, b) => a.x - b.x);
   const TRICKS = {
     // all of them, at the same moment
@@ -204,6 +205,7 @@
         q.puffT = 0.22;
         q.sqv = -4;
         A.sfx('sing', { id: 'peeper', deg: i, level: k, pan: q.u * 1.4 - 0.7 });
+        for (const t of [0, -0.12]) TE.powers.ring({ x: q.x, y: q.y, from: 0.03, to: 0.19, life: 0.6, w: 0.013, a: 0.5, t });
       };
       a.forEach((q, i) => V.after(i * 0.13, () => sing(q, i, 0.5)));
       V.after(a.length * 0.13 + 0.16, () => a.forEach((q, i) => sing(q, i * 2, 0.35)));
@@ -242,7 +244,7 @@
       V.after(0.95, () => V.strike(q));
     },
     // one of them jumps, and then the next one has it
-    dart: a => a.forEach((q, i) => V.after(i * 0.11, () => (V.hop(q, 0.95), V.ripple(q.x, q.y, q.size * 0.6)))),
+    dart: a => a.forEach((q, i) => V.after(i * 0.11, () => (jump(q, 0.95), V.ripple(q.x, q.y, q.size * 0.6)))),
     surinam(a) {
       for (const q of a) q.sqv = -6;
       V.birth();
@@ -280,29 +282,64 @@
       V.ripple(q.x, q.y, q.size * 0.8);
     },
     // now you see them
-    glass: a => a.forEach((q, i) => V.after(i * 0.12, () => (q.gone4 = V.t))),
+    glass: a => a.forEach((q, i) => V.after(i * 0.12, () => (q.faint = V.t))),
     // comes up, looks about, goes down
     purple: () => (V.purpleUp = Math.max(V.purpleUp, 1.5)),
-    // a stone, not a large one
+    // once round, for nobody in particular
+    flying: () => V.gliders.forEach((q, i) => (q.round = -i * 0.18)),
+    // a stone, and not a large one. It goes across, and everybody pretends not to have counted
     goliath(a) {
       const q = pick(a),
         d = q.x < V.W / 2 ? 1 : -1;
       q.sqv = -6;
-      for (let i = 0; i < 4; i++)
-        V.after(0.18 + i * 0.17, () => {
-          const x = q.x + d * V.U * (0.2 + i * 0.15 - i * i * 0.012),
-            y = V.waterY(0.12 + i * 0.03);
-          V.ripple(x, y, V.U * (0.05 - i * 0.008));
-          V.burst(x, y, 3, ['#e8fbf2', '#bfe9dc'], 0.45, 0.8);
-          A.sfx('plop', { size: 0.5 - i * 0.08, pan: (x / V.W) * 1.4 - 0.7 });
-        });
+      A.sfx('flick', { out: 0.12, v: 0.7 });
+      stone = { x: q.x, y: q.y - q.size * 0.3, from: q.x, d, t: 0, n: 0 };
     }
   };
+  let stone = null;
+  const SKIP = 0.19; // from one touch to the next
+  function throws(dt) {
+    const s = stone,
+      n = Math.floor((s.t += dt) / SKIP),
+      k = s.t / SKIP - n,
+      at = i => s.from + s.d * V.U * (0.17 * i - 0.011 * i * i),
+      low = i => V.waterY(0.14 + 0.03 * i);
+    s.x = at(n) + (at(n + 1) - at(n)) * k;
+    s.y = (n ? low(n) + (low(n + 1) - low(n)) * k : s.y + (low(1) - s.y) * k) - Math.sin(k * Math.PI) * V.U * 0.05 * Math.pow(0.7, n);
+    if (n === s.n) return;
+    s.n = n;
+    V.ripple(at(n), low(n), V.U * (0.055 - n * 0.007));
+    V.burst(at(n), low(n), 4, ['#e8fbf2', '#bfe9dc'], 0.45, 0.8);
+    A.sfx('plop', { size: 0.62 - n * 0.09, pan: (s.x / V.W) * 1.4 - 0.7 });
+    if (n > 4 || s.x < 0 || s.x > V.W) stone = null;
+  }
+  V.join('step', dt => {
+    if (stone) throws(dt);
+    for (const q of V.gliders) {
+      if (q.round === undefined) continue;
+      const k = (q.round += dt) / 0.85,
+        a = Math.PI * 2 * clamp(k * k * (3 - 2 * k), 0, 1);
+      if (k >= 1) {
+        delete q.round;
+        q.loop = null;
+      } else if (k > 0) q.loop = V.calm ? { x: 0, y: 0, turn: 0.22 * Math.sin(a) } : { x: Math.sin(a) * V.U * 0.05, y: (Math.cos(a) - 1) * V.U * 0.05, turn: -a * (q.d || 1) };
+    }
+  });
+  V.join('water', c => {
+    if (!stone) return;
+    const r = V.U * 0.0085;
+    oval(c, stone.x, stone.y, r * 1.5, r, stone.t * 9);
+    c.fillStyle = TE.light.col('#a3a79c', 'far');
+    c.fill();
+    c.lineWidth = Math.max(1.2, r * 0.36);
+    c.strokeStyle = '#1d2a26';
+    c.stroke();
+  });
   V.join('pose', (q, pose) => {
     if (q.wide > V.t) pose.wide = 1;
-    if (q.gone4 !== undefined) {
-      const k = (V.t - q.gone4) / 1.1;
-      if (k >= 1) delete q.gone4;
+    if (q.faint !== undefined) {
+      const k = (V.t - q.faint) / 1.1;
+      if (k >= 1) delete q.faint;
       else pose.fade = 1 - 0.85 * Math.sin(Math.PI * clamp(k, 0, 1));
     }
   });
@@ -312,7 +349,7 @@
       a = row(V.toads.filter(q => q.id === p.kind && free(q)));
     try {
       if (o && o.small) o.small(p);
-      else if (p.kind === 'flying' ? V.gliders.length : a.length) (TRICKS[p.kind] || (a => a.forEach(q => V.hop(q, 0.7))))(a);
+      else if (p.kind === 'flying' ? V.gliders.length : a.length) (TRICKS[p.kind] || (a => a.forEach(q => jump(q, 0.7))))(a);
     } catch (e) {
       V.oops(e);
     }

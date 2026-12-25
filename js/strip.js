@@ -30,6 +30,7 @@
     S = null,
     box = null, // the strip
     rail = null, // what it scrolls in
+    self = null, // whether they go off by themselves
     mode = '', // where it is: band, side or water
     fit = '', // what it was last laid out for
     z = 46, // how large a button is
@@ -181,16 +182,18 @@
     const m = where(),
       pond = V.cv.getBoundingClientRect(),
       croak = $('#btnCroak').classList.contains('on'),
-      key = [m, n, Math.round(pond.width), innerWidth, innerHeight, croak, V.lane].join();
+      own = g.derived.add('auto.power') > 0,
+      key = [m, n, Math.round(pond.width), innerWidth, innerHeight, croak, V.lane, own].join();
     if (key === fit) return;
     fit = key;
     mode = m;
+    self.hidden = !own;
     $('#game').dataset.strip = m;
     let gap = 6,
       per = n,
       few = false;
     if (m === 'water') {
-      const room = pond.width - (croak ? 94 : 14) - (V.lane ? 60 : 16);
+      const room = pond.width - (croak ? 94 : 14) - (V.lane ? 60 : 16) - (own ? 66 : 0);
       gap = 7;
       z = Math.min(56, (room + gap) / n - gap);
       if (z < 46) {
@@ -199,7 +202,7 @@
       }
     } else {
       const most = m === 'side' ? 42 : innerWidth < 640 ? 46 : 50,
-        room = (m === 'side' ? pond.width - 34 : innerWidth) - 20;
+        room = (m === 'side' ? pond.width - 34 : innerWidth) - 20 - (own ? 60 : 0);
       few = room / n >= 180;
       z = few ? most : Math.min(most, (room + gap) / n - gap);
       if (z < 44 && m === 'band') z = Math.min(most, (room + (gap = 3)) / n - gap);
@@ -213,7 +216,8 @@
       }
     }
     z = Math.round(z * 2) / 2;
-    box.className = m + (few ? ' few' : '');
+    for (const c of ['band', 'side', 'water']) box.classList.toggle(c, c === m);
+    box.classList.toggle('few', few);
     for (const [k, v] of [['--z', z + 'px'], ['--gap', gap + 'px'], ['--per', per], ['--left', (croak ? 94 : 14) + 'px']]) box.style.setProperty(k, v);
     const rows = m === 'water' ? Math.ceil(n / per) : 1;
     $('#game').style.setProperty('--strip', rows * z + (rows - 1) * gap + 'px');
@@ -241,6 +245,20 @@
     rail = document.createElement('div');
     rail.className = 'rail';
     box.append(rail);
+    for (const d of ['l', 'r']) box.append(Object.assign(document.createElement('i'), { className: 'edge-' + d }));
+    // Once they go off by themselves, the switch for that is where they are. Green is on, as in the shop.
+    self = document.createElement('button');
+    self.className = 'self';
+    self.hidden = true;
+    self.setAttribute('role', 'switch');
+    self.innerHTML = '<i></i><b>By itself</b>';
+    self.onclick = () => {
+      S.auto.power = S.auto.power === 0 ? 1 : 0;
+      A.sfx('tick');
+      draw();
+    };
+    about(self, () => ({ name: 'By themselves', does: 'Abilities go off when they are ready, and wait a little for a good moment. They pay more if you press them yourself.', rest: S.auto.power === 0 ? 'Just now this is switched off.' : 'Just now this is switched on.' }));
+    box.append(self);
     $('#game').insertBefore(box, $('#bank'));
     rail.addEventListener(
       'wheel',
@@ -284,6 +302,9 @@
       lay(seen.length);
       seen.forEach(paint);
       blinks();
+      edges();
+      const on = S.auto.power !== 0;
+      if (self._on !== on) self.setAttribute('aria-checked', (self._on = on));
     }
     first = false; // whoever was here already when you came is not making an entrance
     if (list.length > seen.length) introduce(list.find(q => !S.told[idOf(q)]));
@@ -419,15 +440,16 @@
     if (t.began === undefined) t.began = V.t;
     if (b && b.act) face(b);
   });
-  // There are more of them than you can see. If one of those is ready, or golden, the edge says so.
+  // There are more of them than you can see. If one of those is golden just now, the edge says so.
   function edges() {
-    if (!box || mode === 'water') return;
-    const x = rail.scrollLeft,
-      most = rail.scrollWidth - rail.clientWidth;
-    for (const [side, on, hid] of [['l', x > 6, b => b.n.offsetLeft + z < x + z * 0.4], ['r', x < most - 6, b => b.n.offsetLeft > x + rail.clientWidth - z * 0.4]]) {
-      const out = on ? [...B.values()].filter(hid) : [];
-      box.classList.toggle('more-' + side, on && most > 6);
-      box.classList.toggle('gold-' + side, out.some(b => b.now));
+    const wide = mode !== 'water' && keysNow.length * (z + 3) > rail.clientWidth,
+      x = wide ? rail.scrollLeft : 0,
+      to = wide ? rail.scrollWidth - rail.clientWidth - 6 : 0;
+    for (const [side, on] of [['l', x > 6], ['r', x < to]]) {
+      let gold = false;
+      if (on) for (const b of B.values()) if (b.now && !b.dim && (side === 'l' ? b.n.offsetLeft < x - z * 0.4 : b.n.offsetLeft > x + rail.clientWidth - z * 0.6)) gold = true;
+      if (box['_' + side] !== on) box.classList.toggle('more-' + side, (box['_' + side] = on));
+      if (box['_g' + side] !== gold) box.classList.toggle('gold-' + side, (box['_g' + side] = gold));
     }
   }
 

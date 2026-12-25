@@ -28,7 +28,6 @@
   width: var(--z);
   height: var(--z);
   border-radius: 50%;
-  transition: opacity 0.25s;
 }
 .abil canvas {
   width: 100%;
@@ -37,8 +36,18 @@
 .abil:active .dial {
   scale: 0.93;
 }
-.abil.dim .dial {
-  opacity: 0.45;
+/* somebody else is on: in the shade, and not see-through, because there is a pond behind it */
+.abil .dial::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(6, 34, 36, 0.62);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.abil.dim .dial::after {
+  opacity: 1;
 }
 .abil:focus-visible {
   border-radius: 99px;
@@ -94,9 +103,12 @@
   pointer-events: none;
   --turf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 154 13'%3E%3Cpath d='M0 13V10H154V13zM2 11Q1 6 -1 3Q4 6 6 11zM9 11Q9 5 12 1Q14 6 13 11zM17 11Q15 7 12 5Q19 7 21 11zM27 11Q28 6 32 3Q32 7 31 11zM36 11Q36 8 38 6Q40 8 40 11zM44 11Q42 5 38 2Q46 5 48 11zM52 11Q53 7 56 4Q57 8 56 11zM62 11Q61 8 59 6Q64 8 66 11zM71 11Q72 5 77 1Q77 6 75 11zM81 11Q80 7 78 5Q83 7 85 11zM90 11Q91 7 94 5Q95 8 94 11zM99 11Q97 5 93 1Q101 5 103 11zM108 11Q109 8 111 6Q113 8 112 11zM117 11Q118 5 122 2Q123 6 121 11zM127 11Q125 7 122 5Q129 7 131 11zM136 11Q137 6 141 3Q141 7 140 11zM145 11Q145 8 146 6Q149 8 149 11z'/%3E%3C/svg%3E");
 }
+#strip:is(.band, .side) {
+  display: flex !important;
+}
 #strip:is(.band, .side) .rail {
-  position: absolute;
-  inset: 0;
+  flex: 1;
+  height: 100%;
   padding: 0 10px;
   overflow-x: auto;
   overflow-y: hidden;
@@ -118,6 +130,117 @@
 #strip:is(.band, .side) .rail::after {
   content: '';
   margin: auto;
+}
+/* there are more of them on that side, and if the arrow is gold it is worth your while */
+#strip :is(.edge-l, .edge-r) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 26px;
+  background: linear-gradient(90deg, var(--frame) 40%, transparent);
+  color: #b5cbb6;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+#strip .edge-r {
+  left: auto;
+  right: 0;
+  scale: -1 1;
+}
+#strip:has(.self:not([hidden])) .edge-r {
+  right: 66px;
+}
+#strip.side .edge-r {
+  right: 36px;
+}
+#strip.side:has(.self:not([hidden])) .edge-r {
+  right: 102px;
+}
+#strip :is(.edge-l, .edge-r)::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: calc(50% - 9px);
+  width: 9px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 0 3px 3px;
+  border-radius: 2px;
+  rotate: 45deg;
+}
+#strip.more-l .edge-l,
+#strip.more-r .edge-r {
+  opacity: 1;
+}
+#strip.gold-l .edge-l,
+#strip.gold-r .edge-r {
+  color: #ffd35a;
+}
+#strip:is(.gold-l .edge-l, .gold-r .edge-r)::before {
+  animation: peek 1.1s ease-in-out infinite;
+}
+@keyframes peek {
+  50% {
+    translate: -4px 0;
+  }
+}
+
+/* whether they go off by themselves: green is on, and an empty outline is off */
+.self {
+  flex: none;
+  width: 60px;
+  min-height: 46px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  border-radius: 14px;
+  color: #b5cbb6;
+  font: 700 12.5px/1 var(--text);
+  white-space: nowrap;
+}
+.self b {
+  font-weight: inherit;
+}
+.self i {
+  position: relative;
+  width: 34px;
+  height: 19px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.self i::after {
+  content: '';
+  position: absolute;
+  left: 4.5px;
+  top: 4.5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1);
+}
+.self[aria-checked='true'] {
+  color: #fff6d6;
+}
+.self[aria-checked='true'] i {
+  background: #6bb45c;
+  box-shadow: none;
+}
+.self[aria-checked='true'] i::after {
+  translate: 15px;
+  scale: 1.25;
+}
+.self:focus-visible {
+  outline: 3px solid #fff;
+}
+#strip.band .self {
+  margin: 0 6px 8px 0;
+}
+#strip.side .self {
+  margin-right: 42px;
 }
 #strip.few .rail {
   gap: 22px;
@@ -157,7 +280,10 @@
   grid-area: 1 / 2 / 3 / 3;
 }
 #strip.side .rail {
-  padding-right: 44px;
+  margin-right: 36px; /* that is where the reeds are */
+}
+#strip.side:has(.self:not([hidden])) .rail {
+  margin-right: 0;
 }
 
 /* Enough room: on the water, to the right of the Croak. */
@@ -174,6 +300,15 @@
 }
 #strip.water .abil {
   pointer-events: auto;
+}
+#game[data-strip='water'] > #strip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#strip.water .self {
+  pointer-events: auto;
+  background: rgba(13, 58, 53, 0.8);
 }
 #game[data-strip='water'] #pond #voice {
   bottom: calc(var(--strip) + 30px);
