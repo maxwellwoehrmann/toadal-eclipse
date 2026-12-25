@@ -271,7 +271,7 @@
       who: 'you',
       tier: 1,
       name: 'Better spit',
-      need: ['caught', 15],
+      need: ['caught', 10], // when you can pay for Reflex, and not after it, or the shop shuts up behind the first thing you buy and opens again
       cost: 60,
       fx: [x('click', 2)],
       does: 'Your own catches are worth twice as much.',
@@ -1042,7 +1042,7 @@
       catches: 40,
       need: ['total', 1],
       text: 'Forty catches in one.',
-      joke: 'It came with the peach. You do not remember a peach.'
+      joke: 'It came with the strawberry. You do not remember a strawberry.'
     },
     {
       id: 'horse',

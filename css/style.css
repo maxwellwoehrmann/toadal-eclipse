@@ -119,6 +119,12 @@ button {
   display: grid;
   grid-template-rows: minmax(0, 100fr) minmax(0, 0fr);
   transition: grid-template-rows 0.7s cubic-bezier(0.3, 1.3, 0.5, 1);
+  user-select: none; /* a hand that comes back from the shop a moment too early would paint the count blue */
+  -webkit-user-select: none;
+}
+#game input {
+  user-select: text; /* or else you cannot write your name in it, in Safari */
+  -webkit-user-select: text;
 }
 #game[data-stage='2'] {
   grid-template-rows: minmax(0, 46fr) minmax(0, 54fr);
@@ -851,6 +857,13 @@ h2 .all:active {
   font: 700 13px/1.15 var(--text);
   white-space: nowrap;
 }
+/* one line. If there is no room for the price at the end of it, that goes down to a second one, which nobody can see */
+.row .until {
+  display: flex;
+  flex-wrap: wrap;
+  max-height: 1.15em;
+  overflow: hidden;
+}
 .until :is(b, i) {
   font: inherit;
 }
@@ -867,6 +880,7 @@ h2 .all:active {
   }
   .until {
     grid-area: 2/2;
+    margin-right: -20px; /* what is written there is not as wide as the button above it */
   }
 }
 @container (max-width: 389px) {
@@ -935,6 +949,10 @@ h2 .all:active {
   .buy:hover:not(:active) > canvas {
     translate: 0 -4px;
     scale: 1.05;
+  }
+  .until.now:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   .idea:hover,
   .saveup:hover,
@@ -1479,7 +1497,7 @@ em {
   display: none;
 }
 
-/* on a phone, what you can afford is often just out of sight */
+/* what you can afford is often just out of sight */
 .edge {
   position: absolute;
   left: 10px; /* neither on the switch nor on a price */
@@ -1494,6 +1512,10 @@ em {
 }
 #edgeUp {
   top: 6px;
+}
+.edge.off {
+  opacity: 0;
+  transition: opacity 0.2s;
 }
 .edge::after {
   content: '';
@@ -1529,7 +1551,8 @@ em {
 .paired .stop b,
 .titled .stop b,
 .landed .stop b,
-:is(.handful, .reaching, .croaking, .paired, .titled) .far {
+:is(.handful, .reaching, .croaking, .paired, .titled, .landed) .far,
+#hud:has(#buffs > li) ~ #climb .far.aside {
   visibility: hidden;
 }
 #buffs {
@@ -2161,6 +2184,12 @@ body:has(#game.dark) {
   margin: 0 -14px 10px;
   padding: 0 14px 4px;
   scrollbar-width: none;
+}
+/* a finger can push the row sideways, and a wheel cannot */
+@media (hover: hover) and (pointer: fine) {
+  .chips {
+    flex-wrap: wrap;
+  }
 }
 .chips button {
   flex: none;
@@ -2921,10 +2950,14 @@ dialog.roll .big {
   #stretchBox:not(.at) {
     display: none;
   }
+  /* as long as there is nothing else in that corner the post lies in the reeds, and not on whoever you have just bought */
+  #pond:not(:has(#btnCroak.on)) > .post {
+    bottom: 30px;
+  }
   #btnStretch.on {
     position: absolute;
     right: max(8px, env(safe-area-inset-right));
-    bottom: 16px;
+    bottom: 12px; /* what is written under it is clear of the grass */
     display: grid;
     justify-items: center;
     gap: 1px;
@@ -2937,12 +2970,17 @@ dialog.roll .big {
     -webkit-text-stroke: 5px var(--deep);
   }
   #btnStretch .price {
+    min-height: 40px;
     min-width: 84px;
     padding: 0 10px;
     font-size: 16px;
   }
   #btnStretch small {
-    display: none;
+    font: 700 12px/1 var(--text);
+    min-height: 1em;
+    color: var(--cream);
+    paint-order: stroke fill;
+    -webkit-text-stroke: 4px var(--deep);
   }
   /* there it is only offered to whoever has asked, because the water is for flies */
   #pond > .saveup:not([hidden]) {

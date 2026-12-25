@@ -682,9 +682,19 @@
     // toads, newest first, with the next one as a shape in the mist
     const vis = ALL.filter(q => g.toadShown(q.id)),
       next = X.TOADS.find(q => !g.toadShown(q.id) && !(q.id === 'common')),
-      rows = [...vis].sort((a, b) => (a.id === 'axolotl' ? 0.5 : X.TOADS.indexOf(a)) - (b.id === 'axolotl' ? 0.5 : X.TOADS.indexOf(b))).reverse(),
-      tk = rows.map(q => q.id).join() + '|' + (next && vis.length ? next.id : '');
-    if (tk !== sig.toads && !busy) {
+      short = innerWidth < 640,
+      at = q => (q.id === 'axolotl' ? (short ? -1 : 0.5) : X.TOADS.indexOf(q)),
+      rows = [...vis].sort((a, b) => at(b) - at(a)),
+      mine = rows.findIndex(q => q.id !== 'axolotl' && D.toad[q.id].n > 0);
+    // On a phone there is room for one of them and a bit. The newest you have goes first there, because that is the one you can pay for, then
+    // whoever you have none of yet, the cheapest of them first, and then everybody else.
+    if (short) rows.unshift(...rows.splice(0, mine < 0 ? rows.length : mine + 1).reverse());
+    const ids = rows.map(q => q.id),
+      tk = ids.join() + '|' + (next && vis.length ? next.id : ''),
+      // So when you have bought the first of a new kind they change places. Not under your thumb, though
+      here = tk === sig.toads ? [] : [...$('#toads').children].map(n => n.dataset.id).filter(id => ids.includes(id)),
+      swaps = here.join() !== ids.filter(id => here.includes(id)).join();
+    if (tk !== sig.toads && !busy && !(swaps && !force && thumb())) {
       sig.toads = tk;
       const box = $('#toads'),
         old = {};
@@ -708,17 +718,18 @@
           n.dataset.buy = 'toad';
           n.dataset.id = q.id;
           face(n.firstChild, q.id, 64, 56);
-          if (box.firstChild && !still()) n.classList.add('seen'); // so that is who it was
+          if (box.firstChild && !still()) n.classList.add('seen'); // so that is who it was. And once is enough, or everybody would do it again with the next one
+          n.addEventListener('animationend', e => e.animationName === 'seen' && e.currentTarget.classList.remove('seen'));
           n = offered(n);
         }
         list.push(n);
       }
       if (next && vis.length) shy();
-      // Somebody new arrives at the top. Whatever your thumb is over must not move.
+      // Somebody new arrives at the top, or just underneath. Whatever your thumb is over must not move.
       const P = $('#p-pond'),
         top = P.getBoundingClientRect().top + under(),
-        stay =
-          performance.now() - touched < 4000 && [...box.children].find(n => n.matches('.offer') && n.getBoundingClientRect().bottom > top),
+        there = n => n.getBoundingClientRect().bottom > top,
+        stay = performance.now() - touched < 4000 && (box.contains(pressed) && there(pressed) ? pressed : [...box.children].find(n => n.matches('.offer') && there(n))),
         y0 = stay && stay.getBoundingClientRect().top;
       slide([...box.children], () => {
         swap(box, list);
@@ -807,7 +818,7 @@
         $('#metaNote'),
         n
           ? `That makes all flies worth ${muchMore((n * (X.SPAWN_EACH + D.add('spawn.each'))) / D.spawnBonus)}, in every life after this one. The next is ${wait(need + S.flies)}.`
-          : `You are ${fmt(need)} flies away from feeling the urge${income() > 0 ? ', about ' + span(need / income()) : ''}.`
+          : `You are ${fmt(need)} flies away from feeling the urge${S.life.metas && income() > 0 ? ', about ' + span(need / income()) : ''}.` // the first time it comes ten times as soon as that, so there is only the percentage on the tab
       );
     }
     set($('#spawnN'), fmt(S.spawn));
@@ -1201,7 +1212,12 @@
     $('#chips [data-g=pairs]').hidden = !(TE.pairs && TE.pairs.any());
     if (page !== 'sums' && key === sig.guide && !force) return;
     sig.guide = key;
-    for (const b of $('#chips').children) b.setAttribute('aria-pressed', b.dataset.g === page);
+    const C = $('#chips');
+    for (const b of C.children) {
+      b.setAttribute('aria-pressed', b.dataset.g === page);
+      const x = b.offsetLeft - C.offsetLeft - C.scrollLeft; // on a phone they do not all fit
+      if (b.dataset.g === page && (x < 0 || x + b.offsetWidth > C.clientWidth)) C.scrollLeft += x - (C.clientWidth - b.offsetWidth) / 2;
+    }
     const L = $('#leaf');
     if (page === 'sums' && L.firstChild && L.firstChild.tagName === 'DL' && !force) {
       sums(L.firstChild);
@@ -1301,7 +1317,7 @@
       if (id === 'nose') {
         drawToad(c, S.body, 75, 176, 150 * (FIT[S.body] || 1), { look: { x: 0, y: 0.5 }, hats: S.worn }, 2);
         TE.scene.drawBent(c, 78, 73, 30, 0.2, 0, true);
-      } else TE.scene.drawBent(c, 116, 34, 30, 0.2, 0.1, true);
+      } else TE.scene.drawBent(c, 92, 28, 28, 0.2, 0.1, true); // on a phone there is only room for the middle of the picture
     });
     return n;
   }
@@ -2076,11 +2092,13 @@
     if (k) k.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.55)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
     if (p) p.animate([{ transform: 'scale(.93)' }, { transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 170, easing: 'ease-out' });
   }
-  function purchase(n) {
+  // lot: as many as it takes until all of them are twice as good
+  function purchase(n, lot) {
     const b = n.dataset.buy,
       id = n.dataset.id;
     let ok = false;
     touched = b === 'toad' ? performance.now() : -1e9;
+    if (b === 'toad') pressed = n.parentNode;
     if (b === 'stretch') {
       ok = g.buyStretch();
       const t = $('#climb .next b');
@@ -2095,7 +2113,7 @@
       if (ok) serve(n, X.UP[id]);
     } else if (b === 'toad') {
       if (performance.now() < sliding && performance.now() - boughtUp < 400) return true; // a second tap on an improvement is not an order for a toad
-      ok = g.buyToad(id, howMany(id));
+      ok = g.buyToad(id, lot ? g.toTwice(id) : howMany(id));
     }
     if (ok) {
       if (b === 'up') boughtUp = performance.now();
@@ -2128,22 +2146,26 @@
     gap = 0;
   }
   let touched = -1e9,
+    pressed = null, // whoever that was
     fewer = 0, // improvements, to make room for whoever wants to be king
     owed = 0, // how far the shop has been moved from under you, to keep the same toad under your thumb
     boughtUp = -1e9;
+  const thumb = () => performance.now() - touched < 4000 || (matchMedia('(hover: hover)').matches && $('#toads').matches(':hover')); // is it still there?
   // And when your thumb has gone, it goes back to where it was. Otherwise it walks off down the page, one newcomer at a time.
   function giveBack() {
     const P = $('#p-pond');
-    if (!owed || P.hidden || performance.now() - touched < 4000) return;
-    if (matchMedia('(hover: hover)').matches && $('#toads').matches(':hover')) return;
+    if (!owed || P.hidden || thumb()) return;
     P.scrollBy({ top: -owed, behavior: still() ? 'auto' : 'smooth' });
     owed = 0;
   }
+  const line = e => !!e.target.closest('.until.now'); // it says how many, what they bring and what they cost, so that is what you get if you press there
   function buying(host) {
     host.addEventListener(
       'pointerdown',
       e => {
-        if (e.target.closest('#toads')) touched = performance.now();
+        if (!e.target.closest('#toads')) return;
+        touched = performance.now();
+        pressed = e.target.closest('.offer');
       },
       true
     );
@@ -2156,7 +2178,8 @@
       t = 0;
     };
     host.addEventListener('pointerdown', e => {
-      const n = e.target.closest('.buy');
+      const n = e.target.closest('.buy'),
+        lot = line(e);
       held = false;
       if (!n || e.button > 0) return;
       x = e.clientX;
@@ -2165,7 +2188,7 @@
       let gap = 130;
       const go = () => {
         held = true;
-        if (!purchase(n)) return stop();
+        if (!purchase(n, lot) || lot) return stop();
         gap = Math.max(45, gap * 0.93);
         t = setTimeout(go, gap);
       };
@@ -2192,7 +2215,7 @@
       const n = aimed(e);
       if (!n) return;
       if (held) held = false;
-      else if (!purchase(n)) refuse(n);
+      else if (!purchase(n, line(e))) refuse(n);
       if (e.detail) n.blur();
     }); // so that the space bar goes back to catching flies
   }
@@ -2339,7 +2362,7 @@
       loose = true;
     }).observe($('#bank'));
   }
-  // On a phone, something you can afford is often scrolled out of sight. Say so at the edge.
+  // Something you can afford is often scrolled out of sight, or cut through by the edge. Say so there.
   function edges() {
     const P = $('#p-pond');
     if (!$('#edgeUp'))
@@ -2349,33 +2372,49 @@
       ]) {
         const n = el('button', 'edge');
         n.id = id;
+        n.hidden = n._gone = true;
         n.onclick = () => P.scrollBy({ top: s * P.clientHeight * 0.8, behavior: 'smooth' });
         $('#panels').append(n);
       }
-    let a = 0,
-      b = 0,
-      ups = 0, // improvements that have gone out at the top. They are worth going back for even if there is a cheap toad in sight
-      here = 0; // as long as there is something in sight that can be bought, nobody needs to be sent anywhere
+    const up = { n: 0, best: 0, ups: 0 },
+      down = { ...up };
+    let here = 0; // as long as there is something in sight that can be bought, nobody needs to be sent anywhere
     // not while your tongue is still pulling it in: then all of it is further down (page.js)
-    if (!P.hidden && innerWidth < 640 && !TE.page.fetching()) {
+    if (!P.hidden && !TE.page.fetching()) {
       const r = P.getBoundingClientRect();
       for (const n of P.querySelectorAll('.buy.can, .choose')) {
         const buy = n.querySelector('.price'), // or else it is a king, and nobody is told to go back and look at him, but he counts
-          q = (buy || n).getBoundingClientRect();
-        if (q.width && n.dataset.buy === 'up' && q.bottom < r.top + under() + 10) ups++;
-        if (!q.width || q.left > r.right || q.right < r.left) continue;
-        if (q.bottom < r.top + under() + 10) a += buy ? 1 : 0;
-        else if (q.top > r.bottom - 10) b += buy ? 1 : 0;
-        else here++;
+          q = (buy || n).getBoundingClientRect(),
+          k = n.dataset.buy,
+          side = q.left > r.right || q.right < r.left,
+          far = q.bottom < r.top + under() + 10 ? up : q.bottom > r.bottom + 6 ? down : null;
+        if (!q.width) continue;
+        if (!far) here += side ? 0 : 1;
+        else if (buy) {
+          if (!side) far.n++;
+          // Somebody you have none of is worth going for even if there is a cheap toad in sight. So are improvements and the next stretch, if
+          // they have gone out at the top. Unless somebody is seeing to those
+          if (!(k === 'toad' ? !n.matches('.known') : far === up) || (g.buying(k === 'toad' ? 'toads' : k) && !S.save)) continue;
+          far.best++;
+          if (k === 'up') far.ups++;
+        }
       }
     }
-    if (g.buying('up') && !S.save) ups = 0; // somebody is seeing to those
-    $('#edgeUp').hidden = !ups && (!a || !!here);
-    $('#edgeDown').hidden = !b || !!here;
-    set($('#edgeUp'), ups ? `${ups} improvement${ups > 1 ? 's' : ''} above` : 'You can afford ' + a + ' above');
-    set($('#edgeDown'), 'You can afford ' + b + ' below');
+    for (const [id, q, where] of [
+      ['#edgeUp', up, 'above'],
+      ['#edgeDown', down, 'below']
+    ]) {
+      const n = $(id),
+        some = q.best || (here ? 0 : q.n);
+      // When it goes it is only out of sight at first. Your thumb may be on its way to it already, and did not mean whoever is underneath
+      flag(n, 'off', !some);
+      n.hidden = !some && (n._gone || P.hidden);
+      n._gone = !some;
+      if (some) set(n, q.best && q.best === q.ups ? `${some} improvement${some > 1 ? 's' : ''} ${where}` : `You can afford ${some} ${where}`);
+    }
   }
   function update(dt) {
+    if (document.querySelector('dialog[open]')) g.waitStreak(); // you are reading
     if (tick % 4 === 0) {
       edges();
       giveBack();
