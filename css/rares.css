@@ -88,7 +88,9 @@
   width: 100% !important;
   max-width: 104px;
   height: auto !important;
-  transition: scale 0.2s cubic-bezier(0.3, 1.9, 0.5, 1);
+  transition:
+    scale 0.2s cubic-bezier(0.3, 1.9, 0.5, 1),
+    translate 0.2s cubic-bezier(0.3, 1.9, 0.5, 1);
   transform-origin: 50% 88%;
 }
 .somebody:active canvas {
@@ -282,6 +284,7 @@
 #rLead .on {
   top: 0;
   transform-origin: 50% 100%;
+  transition: translate 0.2s cubic-bezier(0.3, 1.9, 0.5, 1);
 }
 #rLead .plate {
   position: absolute;
@@ -695,6 +698,22 @@ dialog.couple {
 @keyframes bump {
   35% {
     scale: 1.035;
+  }
+}
+
+/* ---------- with a mouse ---------- */
+@media (hover: hover) and (pointer: fine) {
+  .somebody:hover:not(:active) canvas,
+  #rLead .place > button:hover .on {
+    translate: 0 -3px;
+  }
+  .leafy:hover:not(:active) {
+    translate: 0 -1px;
+    box-shadow: 0 4px 0 rgba(8, 40, 32, 0.45);
+  }
+  #rLead .golden:hover:not(:active) {
+    translate: 0 -1px;
+    box-shadow: 0 4px 0 #b98a1c;
   }
 }
 

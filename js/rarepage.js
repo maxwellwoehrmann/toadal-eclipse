@@ -1187,6 +1187,7 @@
     };
   let stopped = false; // by you, and here
   function breed(ua = 0, ub = 0) {
+    if (!ua && !ub && S.rares.length === 2) [ua, ub] = sorted().map(r => r.u); // if there are only two, there is nothing to choose
     const two = [ua, ub],
       d = U.dialog(
         '<h2>Breed two of them</h2><div class="tub"><canvas></canvas><button data-i="0"></button><button data-i="1"></button></div><div class="both"><div></div><div></div><div></div></div><div class="folk line"></div><p class="aloud" aria-live="polite"></p><div class="out"></div><div class="till"><p class="thrift" hidden><span></span><button class="quiet" data-k="thrift"></button></p><button class="lay" data-k="lay"><span><b>Lay an egg</b><small class="when"></small></span><span class="pay"><span class="price"><i></i><b></b></span><small></small></span></button></div>',
@@ -1418,7 +1419,7 @@
       sit.forEach(o => o.step(dt));
       if (W) tub(cv, W, innerHeight < 431 ? 100 : innerHeight < 720 ? 118 : 150, both(), sit, run);
     });
-    show();
+    show(!!ua && !!ub);
     // start from the one you came with
     if (ua) {
       const n = line.querySelector(`[data-u="${ua}"]`);
