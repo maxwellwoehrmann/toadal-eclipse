@@ -221,6 +221,7 @@
 
   /* ---------- the rules ---------- */
   X.LOST = 360; // how often somebody loses a box, in seconds, on average
+  X.VETERAN = 0.2; // how much better somebody is at being in charge for every giga frog they have seen through, up to five
   X.EGG = { cost: [60, 30], secs: [200, 80], rest: 240 }; // in seconds of flies, and in seconds: so many, and so many more for each step up
   const ROOM = 40, // how many of them there is room for
     PATIENT = 0.2,
@@ -302,7 +303,7 @@
     /* ---------- in charge ---------- */
     // What there is to add up. first: what is always true. then: what depends on the hour and the weather, once those are known.
     const strength = id => (id === 'surinam' ? 'birth.rate' : 'toad.' + id),
-      leads = r => X.TIERS[r.t].lead * (1 + 0.2 * Math.min(5, r.v || 0));
+      leads = r => X.TIERS[r.t].lead * (1 + X.VETERAN * Math.min(5, r.v || 0));
     function first() {
       D.leadSlots = 1 + (S.life.hatched ? 1 : 0) + (S.life.gigas ? 1 : 0) + add('lead.slots'); // one more for your first egg, and one for your first giga frog
       D.nests = 1 + add('nests');
@@ -603,10 +604,13 @@
       const was = {},
         peak = S.life.peak;
       for (const k of ['time', 'quiet', 'rain', 'buffs', 'act', 'cheer']) was[k] = S[k];
-      Object.assign(S, { time: 0.3, quiet: 0, rain: { left: 0 }, buffs: {}, act: { left: 0 }, cheer: { left: 0 } });
-      recalc();
-      low = Math.max(D.income, D.click * 1.2);
-      Object.assign(S, was);
+      try {
+        Object.assign(S, { time: 0.3, quiet: 0, rain: { left: 0 }, buffs: {}, act: { left: 0 }, cheer: { left: 0 } });
+        recalc();
+        low = Math.max(D.income, D.click * 1.2);
+      } finally {
+        Object.assign(S, was);
+      }
       recalc();
       S.life.peak = peak;
       turn = D.turn;
@@ -996,7 +1000,7 @@
     S.free = table(S.free);
     for (const t of [S.toads, S.free]) for (const k in t) t[k] = whole(t[k], 0, LOTS);
     for (const k of ['boxes', 'hatched', 'laid', 'gigas', 'casts', 'freed', 'tier']) if (has(S.life, k)) S.life[k] = whole(S.life[k], 0, LOTS);
-    for (const k of ['giga', 'grown']) if (has(S.life, k)) S.life[k] = table(S.life[k]);
+    for (const k of ['giga', 'grown', 'seen']) if (has(S.life, k)) S.life[k] = table(S.life[k]);
     S.run.pace = num(S.run.pace, 0, LOTS);
     S.due = num(S.due, 0, 900);
     return S;
