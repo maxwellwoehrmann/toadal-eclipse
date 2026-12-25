@@ -7,7 +7,7 @@
     V = TE.scene,
     A = TE.audio,
     { oval, mix, alpha, seeded, TAU } = TE.draw,
-    { tone, hiss, hit, grit, replay, hz, degree, out, VOICES } = A.kit;
+    { tone, hiss, hit, grit, hz, degree, out } = A.kit;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
     rnd = (a, b) => a + Math.random() * (b - a),
@@ -22,8 +22,7 @@
   const INK = '#0d3a35',
     CREAM = '#fff6d6',
     GOLD = '#ffe27a',
-    MINT = '#d6f7c0',
-    COLD = '#d8f4ff';
+    MINT = '#d6f7c0';
 
   /* ---------- what all five of them need ---------- */
   // Each of them is on for a few seconds, and then it is not there at all. t: how long it has been going on. cast: what the rules made of it.
@@ -74,7 +73,15 @@
   // toads. That is all true. Then one morning the lids go up. Every one of these stands for a good many of the ones that rares.js has counted.
   const KIDS = 36, // how many of them there are to be seen
     CHEERS = 10,
-    ROOMS = [[0, 5], [-14, -9], [14, -9], [-26, 5], [26, 5], [-13, 19], [13, 19]], // where they are, in her own units, from the middle of her back
+    ROOMS = [
+      [0, 5],
+      [-14, -9],
+      [14, -9],
+      [-26, 5],
+      [26, 5],
+      [-13, 19],
+      [13, 19]
+    ], // where they are, in her own units, from the middle of her back
     WHEE = ['whee', 'look', 'again', 'higher', 'mum', 'hello', 'yes', 'is that a fly', 'who are you', 'all of us'],
     OFF = ['you as well', 'off you go', 'it is only water', 'the others have gone', 'no'];
   let kids = []; // the ones who are out, whoever they belong to
@@ -95,7 +102,7 @@
         for (let y = 0; y < 85; y++) for (let x = 0; x < 110; x++) if (a[(y * 110 + x) * 4 + 3] > 200) fn(x * 2 - 109, y * 2 - 124);
       };
       each((x, y) => (n++, (X += x), (Y += y)));
-      (X /= n), (Y /= n);
+      ((X /= n), (Y /= n));
       let vx = 0,
         vy = 0;
       each((x, y) => ((vx += (x - X) ** 2), (vy += (y - Y) ** 2)));
@@ -112,7 +119,12 @@
     return keep('tiny' + how, [id, Z, V.dpr, TE.light.stamp ? Math.round(TE.light.night * 4) : 0].join(), () => {
       const cv = sheet(Z * 1.5 * V.dpr, Z * 1.6 * V.dpr),
         c = cv.getContext('2d'),
-        pose = { up: { dangle: 1, wide: 1, look: { x: 0.2, y: -0.5 }, open: 0.4, squash: -0.3 }, glad: { dangle: 1, blink: 1, open: 0.8, squash: -0.2 }, swim: { look: { x: 0, y: -0.3 }, wide: 0.4 }, peep: { wide: 1, look: { x: 0, y: 0 } } }[how];
+        pose = {
+          up: { dangle: 1, wide: 1, look: { x: 0.2, y: -0.5 }, open: 0.4, squash: -0.3 },
+          glad: { dangle: 1, blink: 1, open: 0.8, squash: -0.2 },
+          swim: { look: { x: 0, y: -0.3 }, wide: 0.4 },
+          peep: { wide: 1, look: { x: 0, y: 0 } }
+        }[how];
       c.scale(V.dpr, V.dpr);
       if (how === 'swim' || how === 'peep') {
         c.beginPath();
@@ -151,7 +163,24 @@
     if (kids.length > 60) return null;
     const [tx, ty] = o.to || landing(o.x),
       k = {
-        ...{ x0: o.x, y0: o.y, x: o.x, y: o.y, tx, ty, t: 0, grow: 0.45, T: rnd(1, 1.35), up: rnd(0.3, 0.52) * V.U, z: V.U * 0.062, a: 0, spin: rnd(-1, 1) * TAU, air: true, wet: true, s: null },
+        ...{
+          x0: o.x,
+          y0: o.y,
+          x: o.x,
+          y: o.y,
+          tx,
+          ty,
+          t: 0,
+          grow: 0.45,
+          T: rnd(1, 1.35),
+          up: rnd(0.3, 0.52) * V.U,
+          z: V.U * 0.062,
+          a: 0,
+          spin: rnd(-1, 1) * TAU,
+          air: true,
+          wet: true,
+          s: null
+        },
         ...o
       };
     k.up = Math.min(k.up, Math.max(V.U * 0.1, Math.min(k.y0, k.ty) - V.H * 0.1));
@@ -239,7 +268,19 @@
     return { x: (left ? 0.23 : 0.77) * (W - (V.lane ? 40 : 0)), y: V.hz * H + U * 0.1, z: U * 0.38 };
   }
   function term(cast, done) {
-    const s = begin('surinam', cast, done, { n: 0, next: 0.85, cheers: 0, last: 0, dark: 0, up: 0, sq: 0, sqv: 0, rooms: ROOMS.map(p => ({ p, open: 0, who: 0 })), q: her('surinam').q, end: 0 });
+    const s = begin('surinam', cast, done, {
+      n: 0,
+      next: 0.85,
+      cheers: 0,
+      last: 0,
+      dark: 0,
+      up: 0,
+      sq: 0,
+      sqv: 0,
+      rooms: ROOMS.map(p => ({ p, open: 0, who: 0 })),
+      q: her('surinam').q,
+      end: 0
+    });
     s.at = berth();
     s.side = s.at.x < V.hero.x ? 1 : -1; // which side of her has the most room
     s.much = cast.auto ? 14 : V.slow || V.W < 500 ? 28 : KIDS;
@@ -284,8 +325,8 @@
     }
     // something is going on in there, and two of them cannot wait
     if (s.t > 0.4 && s.t < 0.85 && !V.calm) s.sq += Math.sin(s.t * 58) * 0.09;
-    if (passed(s, 0.42)) (s.rooms[3].who = 0.42), sfx('peek', { n: 0 });
-    if (passed(s, 0.6)) (s.rooms[2].who = 0.32), sfx('peek', { n: 2 });
+    if (passed(s, 0.42)) ((s.rooms[3].who = 0.42), sfx('peek', { n: 0 }));
+    if (passed(s, 0.6)) ((s.rooms[2].who = 0.32), sfx('peek', { n: 2 }));
     // It is like popcorn: one, and one more, and then everybody
     while (s.n < s.much && s.t >= s.next) {
       const r = s.rooms[(s.n * 3 + (s.n >> 2)) % s.rooms.length],
@@ -302,7 +343,12 @@
       s.last = s.t;
       s.rooms[0].who = 0.6;
       sfx('peek', { n: 1 });
-      V.after(0.2, () => on.surinam === s && V.say({ id: 'surinam', x: x + z * 0.36 * s.side, y: y - z * 0.04, size: z * 0.26, dropY: 0, hop: 0 }, pick(OFF), '', 0.9));
+      V.after(
+        0.2,
+        () =>
+          on.surinam === s &&
+          V.say({ id: 'surinam', x: x + z * 0.36 * s.side, y: y - z * 0.04, size: z * 0.26, dropY: 0, hop: 0 }, pick(OFF), '', 0.9)
+      );
     }
     if (s.last > 0 && s.t > s.last + 0.8) {
       s.last = -s.t;
@@ -444,17 +490,17 @@
   V.join(
     'touch',
     (x, y, r, how) => {
-      if (how !== 'tap' || !kids.length) return false;
+      if (!kids.length) return false;
       let best = null,
-        bd = r * 1.15;
+        bd = how === 'tap' ? r * 1.15 : r * 0.7;
       for (const k of kids) {
         if (!k.air || k.cheered) continue;
         const d = Math.hypot(k.x - x, k.y - y) - k.z * 0.4;
-        if (d < bd) (bd = d), (best = k);
+        if (d < bd) ((bd = d), (best = k));
       }
       if (!best) return false;
       cheer(best);
-      return !V.near(x, y, r).length;
+      return how === 'tap' && !V.near(x, y, r).length;
     },
     true
   );
@@ -530,7 +576,17 @@
         X = Math.cos(h),
         Y = Math.sin(h);
       limb(c, x, y, x + X * z, y + Y * z, 0, w, w * 0.5);
-      for (const d of [-1, 1]) limb(c, x + X * z * 0.55, y + Y * z * 0.55, x + X * z * 0.55 + Math.cos(h + d) * z * 0.34, y + Y * z * 0.55 + Math.sin(h + d) * z * 0.34, 0, w * 0.8, w * 0.3);
+      for (const d of [-1, 1])
+        limb(
+          c,
+          x + X * z * 0.55,
+          y + Y * z * 0.55,
+          x + X * z * 0.55 + Math.cos(h + d) * z * 0.34,
+          y + Y * z * 0.55 + Math.sin(h + d) * z * 0.34,
+          0,
+          w * 0.8,
+          w * 0.3
+        );
     }
   }
   // The sheet, painted once. Thick at the edges and thin in the middle, or nobody could see the flies in it.
@@ -571,7 +627,14 @@
       [W, H, 3.93],
       [0, H, 5.5]
     ])
-      for (const d of [-1, 0, 1]) edge.push([x + Math.cos(a + 1.57) * d * U * 0.05, y + Math.sin(a + 1.57) * d * U * 0.05, a + d * 0.52, U * (d ? 0.23 : 0.33) * (0.85 + 0.3 * r()), 2.6 * z]);
+      for (const d of [-1, 0, 1])
+        edge.push([
+          x + Math.cos(a + 1.57) * d * U * 0.05,
+          y + Math.sin(a + 1.57) * d * U * 0.05,
+          a + d * 0.52,
+          U * (d ? 0.23 : 0.33) * (0.85 + 0.3 * r()),
+          2.6 * z
+        ]);
     for (const [len, x, y, dx, dy, a] of [
       [W, 0, -3, 1, 0, 1.57],
       [W, 0, H + 3, 1, 0, 4.71],
@@ -765,7 +828,7 @@
   let shards = [];
   // It lets go. k: how hard. At 1 it all flies apart at once; at 0 it slides off in one piece, like snow off a roof.
   function shatter(s, x, y, k) {
-    const { U, W, H } = V,
+    const { U, H } = V,
       F = s.F;
     for (const q of s.pieces) {
       const n = q.p.length,
@@ -866,12 +929,31 @@
       stiff: new Map(),
       slip: 0
     });
-    s.pieces = [{ p: [[-3, -3], [V.W + 3, -3], [V.W + 3, V.H + 3], [-3, V.H + 3]], tone: 0, t: 99 }];
+    s.pieces = [
+      {
+        p: [
+          [-3, -3],
+          [V.W + 3, -3],
+          [V.W + 3, V.H + 3],
+          [-3, V.H + 3]
+        ],
+        tone: 0,
+        t: 99
+      }
+    ];
     s.from.y -= s.from.z * 0.4;
-    s.span = Math.max(...[[0, 0], [V.W, 0], [0, V.H], [V.W, V.H]].map(p => far(p, [s.from.x, s.from.y]))) * 1.12;
+    s.span =
+      Math.max(
+        ...[
+          [0, 0],
+          [V.W, 0],
+          [0, V.H],
+          [V.W, V.H]
+        ].map(p => far(p, [s.from.x, s.from.y]))
+      ) * 1.12;
     s.pane = pane(s);
     sfx('icerace', { pan: pan(s.from.x) });
-    if (cast.auto) for (let i = 0; i < 5; i++) V.after(FREEZE + 0.5 + i * 0.6, () => on.wood === s && !s.over && strike(s, rnd(0.2, 0.8) * V.W, rnd(0.25, 0.8) * V.H));
+    if (cast.auto) s.end = FREEZE + 1.6; // nobody has asked for it, so it does not stay
   }
   // Everybody it has got to so far keeps still, exactly as they were.
   const reach = s => s.span * eOut(ramp(s.t, 0, FREEZE)),
@@ -925,6 +1007,7 @@
         if (i % 3 === 0) V.burst(q.x, q.y - q.size * 0.6, 3, ['#ffffff', '#bfe6f2'], 0.6, 0.9);
       })
     );
+    if (!V.calm) V.after(0.7, () => shut() || [V.hero, ...V.toads.filter(() => Math.random() < 0.2)].forEach(q => TE.water.soak(q))); // eyes shut, and a shake
     sfx('thaw');
     pay(s, 0.5 + s.hits.length / (CRACKS * 2), { x: W / 2, y: Math.max(H * 0.34, V.hudH + U * 0.16) });
   }
@@ -961,7 +1044,7 @@
     // it is not going to hold for much longer
     const left = s.end - s.t;
     if (!s.over) {
-      for (const at of [1.7, 0.9]) if (s.end - s.was > at && left <= at) (s.slips = (s.slips || 0) + 1), sfx('creak2', { n: s.slips });
+      for (const at of [1.7, 0.9]) if (s.end - s.was > at && left <= at) ((s.slips = (s.slips || 0) + 1), sfx('creak2', { n: s.slips }));
       s.slip += ((s.slips || 0) * V.U * 0.012 - s.slip) * towards(14, dt);
       if (left <= 0) burst(s, 0.12 + 0.3 * (s.hits.length / CRACKS));
     }
@@ -1124,8 +1207,39 @@
 
   // Somebody who has turned up for this and is not one of the pond's own. He has everything that a toad in the pond has, so he can stick his tongue out.
   const extra = (id, o) => ({
-    ...{ id, x: 0, y: 0, size: 1, v: 0.5, seed: rnd(0, 9), look: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, open: 0, puff: 0, puffTo: 0, sq: 0, sqv: 0, hop: 0, hopv: 0 },
-    ...{ busy: 0, gulp: 0, blink: 0, nextBlink: rnd(1, 3), dropY: 0, dx: 0, dip: 0, full: 0, lean: 0, leanTo: 0, wings: 0, side: 0, hats: [], thinkIn: 9 },
+    ...{
+      id,
+      x: 0,
+      y: 0,
+      size: 1,
+      v: 0.5,
+      seed: rnd(0, 9),
+      look: { x: 0, y: 0 },
+      aim: { x: 0, y: 0 },
+      open: 0,
+      puff: 0,
+      puffTo: 0,
+      sq: 0,
+      sqv: 0,
+      hop: 0,
+      hopv: 0
+    },
+    ...{
+      busy: 0,
+      gulp: 0,
+      blink: 0,
+      nextBlink: rnd(1, 3),
+      dropY: 0,
+      dx: 0,
+      dip: 0,
+      full: 0,
+      lean: 0,
+      leanTo: 0,
+      wings: 0,
+      side: 0,
+      hats: [],
+      thinkIn: 9
+    },
     ...o
   });
   function stepExtra(q, dt) {
@@ -1148,7 +1262,15 @@
     q.aim = { x: dx / m, y: dy / m };
   };
   function drawExtra(c, q, more) {
-    const pose = { look: q.look, blink: q.blink, open: q.open, squash: clamp(q.sq, -1, 1), gulp: q.gulp ? Math.sin(q.gulp * Math.PI) : 0, t: V.t, ...more };
+    const pose = {
+      look: q.look,
+      blink: q.blink,
+      open: q.open,
+      squash: clamp(q.sq, -1, 1),
+      gulp: q.gulp ? Math.sin(q.gulp * Math.PI) : 0,
+      t: V.t,
+      ...more
+    };
     TE.toads.drawToad(c, TE.variants.dress(q.id), q.x, q.y, q.size, pose, V.dpr, 'near', V.sideOf(q));
   }
   // Licking his lips. u: how far along them he has got, 0 to 1.
@@ -1257,7 +1379,15 @@
         d = 0.092 * Math.sqrt(i + 0.4),
         off = Math.abs(((h - GAP + Math.PI * 9) % TAU) - Math.PI);
       if (d > 0.16 && off < 0.5) continue;
-      a.push({ x: Math.cos(h) * d + (r() - 0.5) * 0.03, y: Math.sin(h) * d * 0.94 + (r() - 0.5) * 0.03, d, z: 0.88 + r() * 0.26, a: (r() - 0.5) * 1.6, t: r() * 9, k: r() });
+      a.push({
+        x: Math.cos(h) * d + (r() - 0.5) * 0.03,
+        y: Math.sin(h) * d * 0.94 + (r() - 0.5) * 0.03,
+        d,
+        z: 0.88 + r() * 0.26,
+        a: (r() - 0.5) * 1.6,
+        t: r() * 9,
+        k: r()
+      });
     }
     return a;
   })();
@@ -1275,6 +1405,7 @@
       tier = g.derived.flyTier;
     s.fly = tier ? 'fly' + tier : 'fly';
     s.at = table();
+    g.recalc(); // pressing a button was a noise, and some of them catch less after a noise
     s.sum = s.show = g.rares.worth(cast);
     s.guests = RIM.map(([a, from], i) => extra('cane', { a, from, out: 0, lips: -rnd(0.3, 1.6), name: (TE.text.NAMES.cane || [])[i % 5], v: 0.3 }));
     s.guests.forEach(q => sit(s, q));
@@ -1304,7 +1435,7 @@
     if (!s) return;
     if (dropped(s)) return;
     s.at = table();
-    s.dark += ((s.end ? 0 : 1) - s.dark) * towards(s.end ? 5 : 7, dt);
+    s.dark += ((s.end || s.cast.auto ? 0 : 1) - s.dark) * towards(s.end ? 5 : 7, dt);
     s.kick += dt;
     s.show += (s.sum - s.show) * towards(16, dt);
     for (const f of s.heap) f.t += dt;
@@ -1346,7 +1477,7 @@
         f === 'more' ? grow(s) : eaten(s);
       }
     }
-    if (s.cast.auto && s.round >= 4 && !s.end) take(s);
+    if (s.cast.auto && s.round >= 3 && !s.end) take(s); // nobody is looking, so nobody is being brave
   }
   function grow(s) {
     s.round++;
@@ -1389,6 +1520,7 @@
         if (full) s.cast.word = 'all of it';
         pay(s, Math.min(1, s.cast.pot / 4), { x, y });
         sfx('ours', { n: s.round, pan: pan(x) });
+        if (s.round > 2) V.burst(x, y, 6 + 5 * s.round, [GOLD, CREAM, '#ffd35a'], 1.2 + 0.1 * s.round, 1.3);
       };
     s.end = s.t + 1.5;
     if (g.canLick() && !s.cast.auto && !V.tied && !V.lent)
@@ -1406,21 +1538,25 @@
     if (Math.random() < 0.6) V.after(0.4, () => on.cane === s && V.say({ ...s.guests[0], hop: 0 }, pick(TAKEN), '', 1.1));
   }
   function eaten(s) {
-    const { x, y, r } = s.at,
+    const { x, y } = s.at,
       q = s.guests[0];
     s.end = s.t + 2.2;
     s.kick = 0;
     sfx('gone', { pan: pan(x) });
-    V.shoot(q, { x, y, dead: true }, {
-      w: 2.6,
-      hold: 0.07,
-      onHit: o => load(s, o),
-      onHome: () => {
-        q.full = q.gulp = 1;
-        q.sqv = 9;
-        sfx('glp', { big: true });
+    V.shoot(
+      q,
+      { x, y, dead: true },
+      {
+        w: 2.6,
+        hold: 0.07,
+        onHit: o => load(s, o),
+        onHome: () => {
+          q.full = q.gulp = 1;
+          q.sqv = 9;
+          sfx('glp', { big: true });
+        }
       }
-    });
+    );
     const n = g.rares.worth(s.cast);
     s.cast.told = true; // it is not a thing to be loud about. But there are always a few left over
     pay(s, 0);
@@ -1477,7 +1613,7 @@
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
     if (light && !at) part('rgba(255,140,70,.75)'); // in the gap there is nothing for it to fall on but him
-    for (let i = s.guests.length; i--; ) guest(c, s, s.guests[i], i, light && !at);
+    for (let i = s.guests.length; i--;) guest(c, s, s.guests[i], i, light && !at);
     c.save();
     c.translate(x, y);
     c.scale(m, 1);
@@ -1485,7 +1621,7 @@
     c.restore();
     if (light && at) part(s.kick < 0.3 && s.round ? 'rgba(255,244,180,.88)' : 'rgba(255,226,122,.62)', '#fff6d6');
     // the heap, and it jumps when the heart does. From the outside in, so that the middle is on top
-    for (let i = s.heap.length; i--; ) {
+    for (let i = s.heap.length; i--;) {
       const q = s.heap[i],
         p = q.p;
       if (q.t <= 0) continue;
@@ -1493,7 +1629,16 @@
         fall = ramp(q.t, 0, 0.24),
         b = beat * U * 0.012 * (1.2 - p.d) * Math.sin(p.t * 3 + s.kick * 30),
         buzz = p.k < 0.22 ? Math.abs(Math.sin(V.t * 21 + p.t)) : p.k;
-      TE.flies.drawFly(c, s.fly, lerp(x, hx, k), lerp(y, hy, k) + b - (1 - fall * fall) * U * 0.14, U * 0.05 * p.z * (0.5 + 0.5 * k), p.t, p.a * fall + (1 - fall) * 3, 0.15 + 0.35 * buzz);
+      TE.flies.drawFly(
+        c,
+        s.fly,
+        lerp(x, hx, k),
+        lerp(y, hy, k) + b - (1 - fall * fall) * U * 0.14,
+        U * 0.05 * p.z * (0.5 + 0.5 * k),
+        p.t,
+        p.a * fall + (1 - fall) * 3,
+        0.15 + 0.35 * buzz
+      );
     }
   }
   // What is in it just now, in front of everything else.
@@ -1542,13 +1687,6 @@
     },
     true
   );
-  // The space bar goes for the heap before it goes for anything else.
-  V.join('lure', () => (on.cane && !on.cane.end && on.cane.t > 0.35 ? { x: on.cane.at.x, y: on.cane.at.y } : null), true);
-  root.addEventListener &&
-    root.addEventListener('keydown', e => {
-      if (e.code === 'Space' && !e.repeat && on.cane && on.cane.t > 0.35 && !g.canLick()) take(on.cane); // some of us have no tongue
-    });
-
   /* ---------- the spadefoot: Call the storm ---------- */
   // They sleep in the ground for most of the year, and what wakes them is not the rain. It is the thunder: they can feel it in their feet.
   // This one has found out that it works the other way round as well. If it is raining already there is nothing left to ask for but lightning, and
@@ -1556,15 +1694,31 @@
   const STAMPS = [0.12, 0.5, 0.88],
     BOLTS = [1.5, 3.15, 4.8], // when it strikes
     AIM = 1.15, // and how long the light is on before that. Fifteen flies is as good as it gets on a phone, and in a large pond a few more
-    MANY = 'nobody,one,two,three,four,five,six,seven,eight,nine,ten,eleven,twelve,thirteen,fourteen,fifteen,sixteen,seventeen,eighteen,nineteen,twenty'.split(',');
+    MANY =
+      'nobody,one,two,three,four,five,six,seven,eight,nine,ten,eleven,twelve,thirteen,fourteen,fifteen,sixteen,seventeen,eighteen,nineteen,twenty'.split(
+        ','
+      );
   let falling = [], // flies who were standing in the light
     bolt = null;
   const ringR = () => V.U * 0.13;
   function storm(cast, done) {
     const p = her('spadefoot'),
       // where it never rains there may still be thunder
-      aim = cast.raining || !(TE.game.state.rain.left > 0),
-      s = begin('spadefoot', cast, done, { aim, from: { x: p.x, y: Math.min(p.y, V.hz * V.H) }, n: 0, got: 0, x: p.x, y: V.H * 0.34, on: 0, touched: false, way: rnd(0, TAU), roof: 0, seen: V.tapT, end: 0 });
+      aim = cast.raining || TE.game.derived.x('never.rain') > 1,
+      s = begin('spadefoot', cast, done, {
+        aim,
+        from: { x: p.x, y: Math.min(p.y, V.hz * V.H) },
+        n: 0,
+        got: 0,
+        x: p.x,
+        y: V.H * 0.34,
+        on: 0,
+        touched: false,
+        way: rnd(0, TAU),
+        roof: 0,
+        seen: V.tapT,
+        end: 0
+      });
     V.flash = 0; // not yet
     s.px = V.ptr.x;
     s.py = V.ptr.y;
@@ -1617,11 +1771,12 @@
     if (V.tapT !== s.seen || (V.ptr.mouse && V.ptr.in && Math.hypot(V.ptr.x - s.px, V.ptr.y - s.py) > 5)) s.touched = true;
     let gx = V.ptr.x,
       gy = V.ptr.y;
-    if (!s.touched || s.cast.auto) {
+    if (s.told && at !== undefined && s.toldFor === s.n) [gx, gy] = s.told;
+    else if (!s.touched || s.cast.auto) {
       gx = V.W * (0.5 + 0.3 * Math.sin(s.way + s.t * 0.7));
       gy = V.H * (0.3 + 0.07 * Math.sin(s.way * 2 + s.t * 1.1));
     }
-    const k = towards(s.touched ? 11 : 4, dt);
+    const k = towards(s.touched || s.toldFor === s.n ? 11 : 4, dt);
     s.x += (clamp(gx, U * 0.03, V.W - U * 0.03) - s.x) * k;
     s.y += (clamp(gy, U * 0.05, V.hz * V.H + V.H * 0.12) - s.y) * k;
     if (lit) {
@@ -1645,9 +1800,24 @@
     }
     if (!s.end && s.n >= BOLTS.length && (!falling.length || s.t > BOLTS[2] + 1.3)) {
       s.end = s.t + 0.6;
-      pay(s, Math.min(1, s.got / clamp(Math.round((V.want || 24) * 0.62), 6, 40)), { x: s.x, y: Math.max(V.hudH + U * 0.16, Math.min(s.y, V.H * 0.4)) });
+      pay(s, Math.min(1, s.got / clamp(Math.round((V.want || 24) * 0.62), 6, 40)), {
+        x: s.x,
+        y: Math.max(V.hudH + U * 0.16, Math.min(s.y, V.H * 0.4))
+      });
     }
     if (s.end && s.t > s.end) delete on.spadefoot;
+  }
+  // Where there are the most of them.
+  function busiest() {
+    const list = V.flies.filter(f => V.plain(f) && f.y < V.hz * V.H);
+    let best = [V.W / 2, V.H * 0.32],
+      most = 0;
+    for (const a of list) {
+      let n = 0;
+      for (const b of list) if (Math.hypot(a.x - b.x, a.y - b.y) < ringR()) n++;
+      if (n > most) ((most = n), (best = [a.x, a.y]));
+    }
+    return best;
   }
   // From here to there, and not by the shortest way.
   function jag(x0, y0, x1, y1, n, wild) {
@@ -1675,18 +1845,33 @@
     }
     for (const f of hit.slice(0, 14)) bolt.twigs.push(jag(x, y, f.x, f.y, 4, 0.34));
     const mouths = [...V.toads, V.hero]
-      .filter(q => TE.toads.LOOKS[q.id].mouth && !q.away && !q.up && !q.on && !q.hidden && !q.gone && !q.dropY && !(q.id === 'spadefoot' && !(V.mudK > 0.5)))
+      .filter(
+        q => TE.toads.LOOKS[q.id].mouth && !q.away && !q.up && !q.on && !q.hidden && !q.gone && !q.dropY && !(q.id === 'spadefoot' && !(V.mudK > 0.5))
+      )
       .map(q => ({ q, m: V.mouthOf(q), n: 0 }));
     hit.forEach((f, i) => {
       let best = null,
         bd = 1e9;
       for (const o of mouths) {
         const d = Math.abs(o.m.x - f.x) + Math.abs(o.m.y - f.y) * 0.35 + o.n * U * 0.16;
-        if (d < bd) (bd = d), (best = o);
+        if (d < bd) ((bd = d), (best = o));
       }
       if (best) best.n++;
       f.dead = true;
-      falling.push({ id: f.look || f.type, x: f.x, y: f.y, x0: f.x, y0: f.y, z: f.size * f.grow, q: best && best.q, t: -0.12 - i * 0.02, T: rnd(0.48, 0.62), s: f.seed, spin: rnd(4, 9) * (i & 1 ? 1 : -1), puff: 0 });
+      falling.push({
+        id: f.look || f.type,
+        x: f.x,
+        y: f.y,
+        x0: f.x,
+        y0: f.y,
+        z: f.size * f.grow,
+        q: best && best.q,
+        t: -0.12 - i * 0.02,
+        T: rnd(0.48, 0.62),
+        s: f.seed,
+        spin: rnd(4, 9) * (i & 1 ? 1 : -1),
+        puff: 0
+      });
     });
     s.got += hit.length;
     sfx('zap', { pan: pan(x) });
@@ -1701,7 +1886,13 @@
     V.burst(x, y, 12, ['#ffffff', '#dff2ff', GOLD], 1.4, 1);
     if (y > V.hz * V.H && TE.water.ground(x, y) === 'water') TE.water.crown(x, y, 1.6);
     const n = hit.length;
-    V.after(0.16, () => V.pop(x, Math.max(y - R * 0.2, V.hudH + U * 0.13), n ? `${MANY[n] || n}${n > 1 ? ' at once' : ''}` : 'nobody was in', { size: U * (n ? 0.046 + 0.0022 * Math.min(10, n) : 0.036), col: n > 4 ? GOLD : CREAM, life: 1.2 }));
+    V.after(0.16, () =>
+      V.pop(x, Math.max(y - R * 0.2, V.hudH + U * 0.13), n ? `${MANY[n] || n}${n > 1 ? ' at once' : ''}` : 'nobody was in', {
+        size: U * (n ? 0.046 + 0.0022 * Math.min(10, n) : 0.036),
+        col: n > 4 ? GOLD : CREAM,
+        life: 1.2
+      })
+    );
   }
   // Down they come, and there are mouths under every one of them.
   function stepFalling(dt) {
@@ -1887,17 +2078,28 @@
   // fifteenth second there is only the one beat. Then somebody has to breathe out.
   const BEAT_OF = { peeper: 2.1, dart: 2.4, redeye: 1.7, glass: 1.9, wood: 1.5, bullfrog: 0.7, goliath: 0.5, cane: 0.8, purple: 0.6 }; // small hearts are quick ones
   let hearts = new Map(), // whose, and how far on
-    fish = null,
     dust = null;
   function hold(cast, done) {
-    const s = begin('glass', cast, done, { k: 0, R: 9, C: null, out: 0, n: 0, sum: 0, show: 0, pulse: 9, end: 0, was0: new Map(), quietly: !cast.auto });
+    const s = begin('glass', cast, done, {
+      k: 0,
+      R: 9,
+      C: null,
+      out: 0,
+      n: 0,
+      sum: 0,
+      show: 0,
+      pulse: 9,
+      end: 0,
+      was0: new Map(),
+      quietly: !cast.auto
+    });
     hearts = new Map();
     dust = null;
-    fish = null;
     s.sum = s.show = g.rares.worth(cast, 0);
     s.stop = e => {
       // Moving is not touching, and neither is a key that is on its own: somebody may want to take a picture
-      if (on.glass !== s || s.end || s.t < 0.25 || (e.type === 'keydown' && (e.repeat || /^(Shift|Control|Alt|Meta|PrintScreen|Fn|OS)/.test(e.key)))) return;
+      if (on.glass !== s || s.end || s.t < 0.25 || (e.type === 'keydown' && (e.repeat || /^(Shift|Control|Alt|Meta|PrintScreen|Fn|OS)/.test(e.key))))
+        return;
       const b = V.cv.getBoundingClientRect(),
         x = e.clientX - b.left,
         y = e.clientY - b.top;
@@ -1940,7 +2142,8 @@
     const m = V.mouthOf(q);
     q.sqv += V.calm ? 2 : 6;
     q.busy = Math.max(q.busy, 0.16);
-    if (V.puffs.length < 50) V.puffs.push({ x: m.x, y: m.y, vx: rnd(-0.02, 0.02) * V.U, vy: -V.U * 0.06, r: q.size * 0.07, t: 0, life: 0.8, col: '226,244,246' });
+    if (V.puffs.length < 50)
+      V.puffs.push({ x: m.x, y: m.y, vx: rnd(-0.02, 0.02) * V.U, vy: -V.U * 0.06, r: q.size * 0.07, t: 0, life: 0.8, col: '226,244,246' });
   }
   const ringAt = () => {
     const { W, H, U } = V;
@@ -1964,7 +2167,16 @@
       T = s.cast.time,
       h = V.hero;
     s.C = [h.x, h.y - h.size * 0.45];
-    const far = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(p => Math.hypot(p[0] - s.C[0], p[1] - s.C[1]))) + U * 0.22;
+    const far =
+      Math.max(
+        ...[
+          [0, 0],
+          [W, 0],
+          [0, H],
+          [W, H]
+        ].map(p => Math.hypot(p[0] - s.C[0], p[1] - s.C[1]))
+      ) +
+      U * 0.22;
     s.pulse += dt;
     if (!s.end) {
       s.k = Math.min(1, s.t / T);
@@ -1988,13 +2200,15 @@
       s.on = Math.min(s.on, 1 - ramp(u, 0.7, 1));
       if (u >= 1) return done2(s);
     }
+    const S = g.state;
+    if (!s.end && s.quietly && S.croak < 0.3 && g.derived.add('auto.croak')) S.croak = 0.3; // it may come out by itself, but it can wait until then
     slow(s, dt);
     beat(s, dt);
     V.lickBank = Math.min(V.lickBank, s.end ? 1 : 0.2);
   }
   function done2(s) {
     if (on.glass === s) delete on.glass;
-    for (const q of V.gliders) if (q.size0) (q.size = q.size0), (q.size0 = 0);
+    for (const q of V.gliders) if (q.size0) ((q.size = q.size0), (q.size0 = 0));
   }
   // Whatever is in the air hangs in it, very nearly.
   function slow(s, dt) {
@@ -2005,7 +2219,7 @@
         f.x = lerp(f.x, p[0], k);
         f.y = lerp(f.y, p[1], k);
         f.t = lerp(f.t, p[2], k * 0.8);
-        (p[0] = f.x), (p[1] = f.y), (p[2] = f.t);
+        ((p[0] = f.x), (p[1] = f.y), (p[2] = f.t));
       } else s.was0.set(f, [f.x, f.y, f.t]);
     }
     for (const q of V.gliders) {
@@ -2025,7 +2239,8 @@
     for (const q of [...V.toads, V.hero, ...V.gliders]) {
       let b = hearts.get(q);
       if (!b) hearts.set(q, (b = { p: rnd(0, 1), m: (BEAT_OF[q.id] || 1.1) * rnd(0.92, 1.08) }));
-      if (q.hero) b.p = s.t; // yours is the one that they are all listening to
+      if (q.hero)
+        b.p = s.t; // yours is the one that they are all listening to
       else {
         b.p += dt * lerp(b.m, 1, sync);
         const off = b.p - s.t - Math.round(b.p - s.t);
@@ -2238,9 +2453,38 @@
   // Somebody lives under all of this. He is very old, and it has never come up.
   // His outline, nose first, in shares of his length: along the back, round the tail, and home along the belly.
   const CARP = [
-    [0, 0.012], [0.045, -0.03], [0.13, -0.078], [0.25, -0.118], [0.33, -0.13], [0.375, -0.192], [0.42, -0.198], [0.52, -0.158], [0.61, -0.142], [0.645, -0.098], [0.75, -0.062], [0.835, -0.038],
-    [0.9, -0.095], [0.985, -0.158], [0.968, -0.07], [0.925, 0.004], [0.962, 0.075], [0.985, 0.15], [0.9, 0.092], [0.835, 0.034],
-    [0.755, 0.052], [0.735, 0.112], [0.68, 0.122], [0.665, 0.076], [0.53, 0.104], [0.505, 0.168], [0.44, 0.176], [0.42, 0.117], [0.3, 0.122], [0.17, 0.1], [0.06, 0.062], [0.008, 0.036]
+    [0, 0.012],
+    [0.045, -0.03],
+    [0.13, -0.078],
+    [0.25, -0.118],
+    [0.33, -0.13],
+    [0.375, -0.192],
+    [0.42, -0.198],
+    [0.52, -0.158],
+    [0.61, -0.142],
+    [0.645, -0.098],
+    [0.75, -0.062],
+    [0.835, -0.038],
+    [0.9, -0.095],
+    [0.985, -0.158],
+    [0.968, -0.07],
+    [0.925, 0.004],
+    [0.962, 0.075],
+    [0.985, 0.15],
+    [0.9, 0.092],
+    [0.835, 0.034],
+    [0.755, 0.052],
+    [0.735, 0.112],
+    [0.68, 0.122],
+    [0.665, 0.076],
+    [0.53, 0.104],
+    [0.505, 0.168],
+    [0.44, 0.176],
+    [0.42, 0.117],
+    [0.3, 0.122],
+    [0.17, 0.1],
+    [0.06, 0.062],
+    [0.008, 0.036]
   ];
   function drawFish(c, s) {
     const { W, U } = V,
@@ -2257,7 +2501,10 @@
     c.globalAlpha = a;
     c.lineJoin = c.lineCap = 'round';
     c.beginPath();
-    TE.draw.smooth(c, CARP.map(p => at(...p)));
+    TE.draw.smooth(
+      c,
+      CARP.map(p => at(...p))
+    );
     c.fillStyle = 'rgba(96,178,208,.24)';
     c.fill();
     c.lineWidth = Math.max(1.6, U * 0.0044);
@@ -2265,20 +2512,47 @@
     c.stroke();
     // his bones, his gills, and what he has on his chin
     c.beginPath();
-    way([[0.19, -0.004], [0.4, -0.012], [0.62, -0.006], [0.84, 0]]);
+    way([
+      [0.19, -0.004],
+      [0.4, -0.012],
+      [0.62, -0.006],
+      [0.84, 0]
+    ]);
     for (let i = 0; i < 11; i++) {
       const u = 0.27 + i * 0.05,
         h = 0.085 * Math.sin(Math.PI * clamp((u - 0.02) / 0.95, 0, 1)) + 0.012;
-      way([[u, -0.008], [u + 0.022, -h * 0.62], [u + 0.05, -h]]);
-      way([[u, -0.008], [u + 0.022, h * 0.6], [u + 0.05, h * 0.96]]);
+      way([
+        [u, -0.008],
+        [u + 0.022, -h * 0.62],
+        [u + 0.05, -h]
+      ]);
+      way([
+        [u, -0.008],
+        [u + 0.022, h * 0.6],
+        [u + 0.05, h * 0.96]
+      ]);
     }
     c.lineWidth = Math.max(1, U * 0.0024);
     c.strokeStyle = 'rgba(214,247,255,.36)';
     c.stroke();
     c.beginPath();
-    way([[0.155, -0.062], [0.188, -0.03], [0.194, 0.012], [0.172, 0.062], [0.15, 0.084]]);
-    way([[0.012, 0.03], [0.022, 0.058], [0.018, 0.078]]);
-    way([[0.032, 0.04], [0.046, 0.064], [0.046, 0.084]]);
+    way([
+      [0.155, -0.062],
+      [0.188, -0.03],
+      [0.194, 0.012],
+      [0.172, 0.062],
+      [0.15, 0.084]
+    ]);
+    way([
+      [0.012, 0.03],
+      [0.022, 0.058],
+      [0.018, 0.078]
+    ]);
+    way([
+      [0.032, 0.04],
+      [0.046, 0.064],
+      [0.046, 0.084]
+    ]);
     c.lineWidth = Math.max(1.2, U * 0.003);
     c.strokeStyle = 'rgba(214,247,255,.6)';
     c.stroke();
@@ -2334,7 +2608,16 @@
         at = V.place(q),
         size = q.size0 || at.size || q.size,
         id = TE.variants.of(q.size0 ? { id: 'flying' } : q);
-      one(id, p.x + (q.dx || 0), p.y + (q.dip || 0), size, clear(s, p.x, p.y - size * 0.4), q, q, TE.toads.LOOKS[id].custom === 'surinam' ? 0.02 : 0.29);
+      one(
+        id,
+        p.x + (q.dx || 0),
+        p.y + (q.dip || 0),
+        size,
+        clear(s, p.x, p.y - size * 0.4),
+        q,
+        q,
+        TE.toads.LOOKS[id].custom === 'surinam' ? 0.02 : 0.29
+      );
     }
   }
   function drawGlass(c, W, H, U) {
@@ -2505,11 +2788,13 @@
       if (d.rose) delete q.rise;
       return void (drizzle = null);
     }
-    if (d.rose || q.rise === undefined) (d.rose = true), (q.rise = Math.max(V.mudK || 0, 0.9 * ramp(d.t, 0.35, 0.6) * (1 - ramp(d.t, 1.8, 2.1))));
+    if (d.rose || q.rise === undefined) ((d.rose = true), (q.rise = Math.max(V.mudK || 0, 0.9 * ramp(d.t, 0.35, 0.6) * (1 - ramp(d.t, 1.8, 2.1)))));
     if (was < 0.95 && d.t >= 0.95) {
       const x = q.x,
         y = q.y - V.U * 0.29,
-        f = V.flies.filter(f => V.plain(f) && !f.still && Math.hypot(f.x - x, f.y - y) < V.U * 0.42).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+        f = V.flies
+          .filter(f => V.plain(f) && !f.still && Math.hypot(f.x - x, f.y - y) < V.U * 0.42)
+          .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
       sfx('zap', { far: 1, pan: pan(x) });
       if (!f) return;
       bolt = { t: 0, main: jag(x, y + V.U * 0.02, f.x, f.y, 5, 0.3), twigs: [], small: true };
@@ -2712,7 +2997,15 @@
       c.rect(-9, -6, 19, 9);
       fill(c, '#b9cbd2', '#22333c', 3.4);
       c.beginPath();
-      [[2.5, -1], [-6, 10], [-0.5, 10], [-3.5, 20], [8, 6.5], [2.4, 6.5], [6, -1]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      [
+        [2.5, -1],
+        [-6, 10],
+        [-0.5, 10],
+        [-3.5, 20],
+        [8, 6.5],
+        [2.4, 6.5],
+        [6, -1]
+      ].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
       c.closePath();
       fill(c, GOLD, '#22333c', 3.4);
     }),
@@ -2733,6 +3026,35 @@
       fill(c, '#e5453f', '#5c1422', 3);
     })
   };
+
+  /* ---------- without a finger ---------- */
+  // The space bar goes for whatever there is to be done before it goes for a fly. Holding it down is for flies.
+  V.join(
+    'lure',
+    () => {
+      if (V.keyHeld || shut()) return null;
+      const { cane: c, wood: w, spadefoot: s } = on;
+      if (c && !c.end && c.t > 0.35) return { x: c.at.x, y: c.at.y };
+      if (w && !w.over && w.t > FREEZE)
+        for (let i = 0; i < 30; i++) {
+          const p = [rnd(0.1, 0.88) * V.W, rnd(0.16, 0.9) * V.H];
+          if (w.hits.every(h => far(h, p) > V.U * (0.16 - i * 0.004))) return { x: p[0], y: p[1] };
+        }
+      const k = kids.filter(k => k.air && !k.cheered && k.t > 0.12).sort((a, b) => b.t / b.T - a.t / a.T)[0];
+      if (k) return { x: k.x, y: k.y };
+      if (s && s.aim && !s.end) {
+        // a word in its ear, and it goes to where they are
+        s.told = busiest();
+        s.toldFor = s.n;
+      }
+      return null;
+    },
+    true
+  );
+  if (root.addEventListener)
+    root.addEventListener('keydown', e => {
+      if (e.code === 'Space' && !e.repeat && on.cane && on.cane.t > 0.35 && !g.canLick()) take(on.cane); // some of us have no tongue
+    });
 
   /* ---------- hooks ---------- */
   V.join('step', dt => {
@@ -2785,39 +3107,93 @@
     icerace(d, t, o) {
       const v = o.v || 1;
       hiss(d, t, 0.6, 0.3 * v, 700, 5200, 0.8);
-      for (let i = 0; i < 16; i++) hit(out(d, rnd(-0.7, 0.7), t), t + 0.02 + i * 0.032, { f: at(8 + i), a: 1, d: 90 + i * 6, l: (0.05 + 0.02 * Math.random()) * v });
+      for (let i = 0; i < 16; i++)
+        hit(out(d, rnd(-0.7, 0.7), t), t + 0.02 + i * 0.032, { f: at(8 + i), a: 1, d: 90 + i * 6, l: (0.05 + 0.02 * Math.random()) * v });
     },
     // Shut.
     frozen(d, t) {
       grit(d, t, { f: 4200, f1: 1800, q: 0.7, a: 0.5, d: 60, l: 0.5 });
-      for (const [g, l] of [[10, 0.11], [12, 0.08], [14, 0.06]]) hit(d, t, { f: at(g, 36), a: 1, d: 900, l });
+      for (const [g, l] of [
+        [10, 0.11],
+        [12, 0.08],
+        [14, 0.06]
+      ])
+        hit(d, t, { f: at(g, 36), a: 1, d: 900, l });
       hit(d, t, { type: 'triangle', f: at(0, 12), a: 2, d: 260, l: 0.24 });
     },
     // n: how many there have been. The nearer it is to giving way the higher it gets.
     crack(d, t, o) {
       const n = o.n || 1;
       for (const a of [0, 0.021, 0.05]) grit(d, t + a, { f: 5200 - a * 40000, f1: 1500, q: 0.8, a: 0.4, d: 34, l: 0.5 - a * 5 });
-      hit(d, t, { type: 'triangle', f: [[0, 520], [40, 130]], a: 1, d: 110, l: 0.34 });
+      hit(d, t, {
+        type: 'triangle',
+        f: [
+          [0, 520],
+          [40, 130]
+        ],
+        a: 1,
+        d: 110,
+        l: 0.34
+      });
       hit(d, t + 0.012, { f: at(4 + n, 24), a: 1, d: 240, l: 0.16 });
       hit(d, t + 0.012, { f: at(4 + n, 24) * 2.76, a: 1, d: 90, l: 0.05 });
       for (let i = 0; i < 3 + n / 2; i++) grit(d, t + 0.05 + rnd(0, 0.16), { f: rnd(3500, 6500), q: 3, a: 0.3, d: 9, l: 0.2 });
     },
     chip(d, t) {
       grit(d, t, { f: 2600, f1: 1500, q: 1.2, a: 0.4, d: 26, l: 0.34 });
-      hit(d, t, { type: 'triangle', f: [[0, 340], [22, 240]], a: 1, d: 50, l: 0.2 });
+      hit(d, t, {
+        type: 'triangle',
+        f: [
+          [0, 340],
+          [22, 240]
+        ],
+        a: 1,
+        d: 50,
+        l: 0.2
+      });
     },
     creak2(d, t, o) {
-      tone(d, t, 'sawtooth', [[0, 92 + 14 * (o.n || 0)], [0.12, 130], [0.3, 84]], [[0.02, 0.13], [0.2, 0.1], [0.32, 0]], { type: 'bandpass', q: 5, f: 620 });
+      tone(
+        d,
+        t,
+        'sawtooth',
+        [
+          [0, 92 + 14 * (o.n || 0)],
+          [0.12, 130],
+          [0.3, 84]
+        ],
+        [
+          [0.02, 0.13],
+          [0.2, 0.1],
+          [0.32, 0]
+        ],
+        { type: 'bandpass', q: 5, f: 620 }
+      );
       grit(d, t + 0.05, { f: 3800, f1: 2200, q: 1, a: 0.5, d: 70, l: 0.2 });
     },
     // All of it.
     crash(d, t) {
-      hit(d, t, { type: 'triangle', f: [[0, 240], [90, 52]], a: 1, h: 20, d: 420, l: 0.6 });
+      hit(d, t, {
+        type: 'triangle',
+        f: [
+          [0, 240],
+          [90, 52]
+        ],
+        a: 1,
+        h: 20,
+        d: 420,
+        l: 0.6
+      });
       hiss(d, t, 0.09, 0.9, 6200, 1500, 0.6);
       hiss(d, t + 0.09, 0.9, 0.4, 5200, 1100, 0.6);
       for (let i = 0; i < 22; i++) {
         const z = t + 0.09 + Math.pow(Math.random(), 1.6) * 0.9;
-        hit(out(d, rnd(-0.8, 0.8), z), z, { f: at(10 + Math.floor(rnd(0, 11)), 24) * (Math.random() < 0.3 ? 2 : 1), a: 0.6, d: rnd(60, 240), l: rnd(0.04, 0.11) });
+        hit(out(d, rnd(-0.8, 0.8), z), z, {
+          f: at(10 + Math.floor(rnd(0, 11)), 24) * (Math.random() < 0.3 ? 2 : 1),
+          a: 0.6,
+          d: rnd(60, 240),
+          l: rnd(0.04, 0.11)
+        });
       }
       A.duck(0.2, 0.7);
     },
@@ -2830,7 +3206,16 @@
 
   Object.assign(A.SFX, {
     dealt(d, t) {
-      for (let i = 0; i < 7; i++) hit(out(d, rnd(-0.3, 0.3), t), t + 0.1 + i * 0.035, { f: [[0, 520 + i * 40], [24, 300]], a: 1, d: 46, l: 0.11 });
+      for (let i = 0; i < 7; i++)
+        hit(out(d, rnd(-0.3, 0.3), t), t + 0.1 + i * 0.035, {
+          f: [
+            [0, 520 + i * 40],
+            [24, 300]
+          ],
+          a: 1,
+          d: 46,
+          l: 0.11
+        });
       hit(d, t + 0.02, { type: 'triangle', f: at(5, 12), a: 3, d: 300, l: 0.14 });
     },
     // The light, going round.
@@ -2840,8 +3225,20 @@
     // Your own heart. k: how much there is to lose by now.
     thump(d, t, o) {
       const k = o.k || 0;
-      for (const [w, v] of [[0, 1], [0.15 - 0.04 * k, 0.72]]) {
-        hit(d, t + w, { f: [[0, 84], [90, 44]], a: 6, h: 14, d: 130, l: (0.5 + 0.25 * k) * v });
+      for (const [w, v] of [
+        [0, 1],
+        [0.15 - 0.04 * k, 0.72]
+      ]) {
+        hit(d, t + w, {
+          f: [
+            [0, 84],
+            [90, 44]
+          ],
+          a: 6,
+          h: 14,
+          d: 130,
+          l: (0.5 + 0.25 * k) * v
+        });
         grit(d, t + w, { type: 'lowpass', f: 260, f1: 90, q: 0.8, a: 2, d: 60, l: 0.16 * v });
       }
     },
@@ -2852,12 +3249,31 @@
     ours(d, t, o) {
       const n = Math.min(7, o.n || 0);
       for (let i = 0; i < 3 + n; i++) hit(d, t + i * 0.045, { type: 'triangle', f: at(5 + i), a: 1.5, d: 260, l: 0.16 });
-      hit(d, t, { f: [[0, 150], [70, 73]], a: 2, h: 20, d: 260, l: 0.3 });
+      hit(d, t, {
+        f: [
+          [0, 150],
+          [70, 73]
+        ],
+        a: 2,
+        h: 20,
+        d: 260,
+        l: 0.3
+      });
       A.duck(0.3, 0.8);
     },
     // And then there was none.
     gone(d, t) {
-      hit(d, t, { type: 'triangle', f: [[0, 330], [260, 98]], a: 2, h: 20, d: 360, l: 0.3 });
+      hit(d, t, {
+        type: 'triangle',
+        f: [
+          [0, 330],
+          [260, 98]
+        ],
+        a: 2,
+        h: 20,
+        d: 360,
+        l: 0.3
+      });
       hit(d, t + 0.02, { f: at(1, 12), a: 3, d: 500, l: 0.16 });
       A.duck(0.1, 0.9);
     },
@@ -2870,40 +3286,142 @@
     // Somebody very large and flat has come up.
     surface(d, t) {
       hiss(d, t, 0.5, 0.42, 300, 900, 0.6);
-      tone(d, t, 'sine', [[0, 70], [0.3, 150], [0.5, 110]], [[0.08, 0.3], [0.3, 0.2], [0.55, 0]]);
-      for (let i = 0; i < 6; i++) hit(d, t + 0.18 + i * 0.05, { f: [[0, 280 + i * 60], [30, 520 + i * 80]], a: 2, d: 50, l: 0.08 });
+      tone(
+        d,
+        t,
+        'sine',
+        [
+          [0, 70],
+          [0.3, 150],
+          [0.5, 110]
+        ],
+        [
+          [0.08, 0.3],
+          [0.3, 0.2],
+          [0.55, 0]
+        ]
+      );
+      for (let i = 0; i < 6; i++)
+        hit(d, t + 0.18 + i * 0.05, {
+          f: [
+            [0, 280 + i * 60],
+            [30, 520 + i * 80]
+          ],
+          a: 2,
+          d: 50,
+          l: 0.08
+        });
     },
     peek(d, t, o) {
-      hit(d, t, { f: [[0, at(12 + (o.n || 0))], [40, at(14 + (o.n || 0))]], a: 3, d: 90, l: 0.12 });
+      hit(d, t, {
+        f: [
+          [0, at(12 + (o.n || 0))],
+          [40, at(14 + (o.n || 0))]
+        ],
+        a: 3,
+        d: 90,
+        l: 0.12
+      });
     },
     // A lid, and somebody who has been waiting for months. n: which, and they go up and down the scale like somebody running along a fence.
     pop1(d, t, o) {
       const i = (o.n || 0) % 14,
         f = at(5 + (i < 7 ? i : 14 - i));
-      hit(d, t, { f: [[0, f * 0.45], [16, f * 1.1], [60, f]], a: 1, h: 6, d: 90, l: 0.24 });
+      hit(d, t, {
+        f: [
+          [0, f * 0.45],
+          [16, f * 1.1],
+          [60, f]
+        ],
+        a: 1,
+        h: 6,
+        d: 90,
+        l: 0.24
+      });
       grit(d, t, { f: 1500, q: 1.2, a: 0.4, d: 12, l: 0.2 });
     },
     whee(d, t, o) {
       const f = at(9 + Math.min(10, o.n || 0));
-      tone(d, t, 'sine', [[0, f * 0.7], [0.1, f * 1.12], [0.24, f]], [[0.015, 0.15], [0.12, 0.13], [0.28, 0]]);
+      tone(
+        d,
+        t,
+        'sine',
+        [
+          [0, f * 0.7],
+          [0.1, f * 1.12],
+          [0.24, f]
+        ],
+        [
+          [0.015, 0.15],
+          [0.12, 0.13],
+          [0.28, 0]
+        ]
+      );
       hit(d, t + 0.02, { type: 'triangle', f: f / 2, a: 2, d: 160, l: 0.1 });
     },
     boing(d, t) {
-      tone(d, t, 'triangle', [[0, 150], [0.05, 330], [0.12, 210], [0.18, 290], [0.26, 230]], [[0.006, 0.26], [0.16, 0.12], [0.3, 0]]);
+      tone(
+        d,
+        t,
+        'triangle',
+        [
+          [0, 150],
+          [0.05, 330],
+          [0.12, 210],
+          [0.18, 290],
+          [0.26, 230]
+        ],
+        [
+          [0.006, 0.26],
+          [0.16, 0.12],
+          [0.3, 0]
+        ]
+      );
     }
   });
   Object.assign(A.SFX, {
     // One foot, and it is a large one.
     footfall(d, t, o) {
       const k = o.k || 0;
-      hit(d, t, { f: [[0, 105 + 12 * k], [150, 40]], a: 3, h: 30, d: 300, l: 0.55 + 0.12 * k });
+      hit(d, t, {
+        f: [
+          [0, 105 + 12 * k],
+          [150, 40]
+        ],
+        a: 3,
+        h: 30,
+        d: 300,
+        l: 0.55 + 0.12 * k
+      });
       grit(d, t, { type: 'lowpass', f: 420, f1: 90, q: 0.7, a: 2, d: 200, l: 0.5 });
       hiss(d, t + 0.05, 0.3, 0.12, 1600, 420, 0.7);
     },
     // Something is about to happen, just there.
     charge(d, t, o) {
       const s = o.secs || 1;
-      tone(d, t, 'sawtooth', [[0, at(0, 12)], [s * 0.8, at(7, 12)], [s, at(10, 12)]], [[0.1, 0.02], [s * 0.9, 0.075], [s, 0]], { type: 'bandpass', q: 3, path: [[0, 400], [s, 2600]] });
+      tone(
+        d,
+        t,
+        'sawtooth',
+        [
+          [0, at(0, 12)],
+          [s * 0.8, at(7, 12)],
+          [s, at(10, 12)]
+        ],
+        [
+          [0.1, 0.02],
+          [s * 0.9, 0.075],
+          [s, 0]
+        ],
+        {
+          type: 'bandpass',
+          q: 3,
+          path: [
+            [0, 400],
+            [s, 2600]
+          ]
+        }
+      );
       for (let i = 0; i < 9; i++) grit(d, t + s * (1 - Math.pow(1 - i / 9, 1.7)), { f: rnd(2600, 5200), q: 4, a: 0.3, d: 9, l: 0.1 + i * 0.02 });
     },
     // far: it was not meant for anybody here.
@@ -2912,16 +3430,55 @@
       hiss(d, t, 0.06, 1.1 * v, 7000, 2600, 0.6);
       hiss(d, t + 0.03, 0.26, 0.6 * v, 3200, 500, 0.6);
       for (let i = 0; i < 5; i++) grit(d, t + 0.04 + i * 0.024, { f: rnd(3000, 6500), q: 2, a: 0.3, d: 14, l: 0.34 * v });
-      hit(d, t, { type: 'triangle', f: [[0, 900], [60, 70]], a: 0.6, d: 160, l: 0.4 * v });
+      hit(d, t, {
+        type: 'triangle',
+        f: [
+          [0, 900],
+          [60, 70]
+        ],
+        a: 0.6,
+        d: 160,
+        l: 0.4 * v
+      });
       if (!o.far) A.duck(0.25, 0.7);
     }
   });
   // Fifteen notes, one for every second, going up like somebody on a ladder who stops now and then to look.
   const LADDER = [0, 5, 7, 9, 10, 9, 12, 10, 12, 14, 12, 14, 15, 17, 19];
   const glass = (d, t, f, l, secs) => {
-    tone(d, t, 'sine', [[0, f]], [[0.09, l], [secs * 0.4, l * 0.5], [secs, 0]]);
-    tone(d, t, 'sine', [[0, f * 2.003]], [[0.14, l * 0.34], [secs * 0.3, l * 0.12], [secs * 0.7, 0]]);
-    tone(d, t, 'triangle', [[0, f * 0.5]], [[0.12, l * 0.3], [secs * 0.5, l * 0.15], [secs, 0]]);
+    tone(
+      d,
+      t,
+      'sine',
+      [[0, f]],
+      [
+        [0.09, l],
+        [secs * 0.4, l * 0.5],
+        [secs, 0]
+      ]
+    );
+    tone(
+      d,
+      t,
+      'sine',
+      [[0, f * 2.003]],
+      [
+        [0.14, l * 0.34],
+        [secs * 0.3, l * 0.12],
+        [secs * 0.7, 0]
+      ]
+    );
+    tone(
+      d,
+      t,
+      'triangle',
+      [[0, f * 0.5]],
+      [
+        [0.12, l * 0.3],
+        [secs * 0.5, l * 0.15],
+        [secs, 0]
+      ]
+    );
   };
   Object.assign(A.SFX, {
     // Everybody, all the way in.
@@ -2931,20 +3488,43 @@
     // One heart, and it is yours. n: which second. The nearer the end the warmer it gets.
     still(d, t, o) {
       const k = o.k || 0;
-      for (const [w, v] of [[0, 1], [0.17, 0.66]]) hit(d, t + w, { f: [[0, 72], [110, 40]], a: 9, h: 16, d: 170, l: (0.3 + 0.22 * k) * v });
+      for (const [w, v] of [
+        [0, 1],
+        [0.17, 0.66]
+      ])
+        hit(d, t + w, {
+          f: [
+            [0, 72],
+            [110, 40]
+          ],
+          a: 9,
+          h: 16,
+          d: 170,
+          l: (0.3 + 0.22 * k) * v
+        });
       glass(out(d, ((o.n % 3) - 1) * 0.4, t), t + 0.02, at(LADDER[(o.n - 1) % 15] || 0, 24), 0.05 + 0.025 * k, 2.6);
       if (k > 0.6) glass(d, t + 0.04, at((LADDER[(o.n - 1) % 15] || 0) - 3, 12), 0.03, 2.2);
     },
     // And out again. k: how long it has been.
     exhale(d, t, o) {
       const k = o.k || 0.2;
-      for (const p of [-0.5, 0.1, 0.6]) grit(out(d, p, t), t + rnd(0, 0.05), { f: 1500, f1: 420, q: 0.7, a: 24, d: 260 + 420 * k, l: 0.14 + 0.16 * k });
+      for (const p of [-0.5, 0.1, 0.6])
+        grit(out(d, p, t), t + rnd(0, 0.05), { f: 1500, f1: 420, q: 0.7, a: 24, d: 260 + 420 * k, l: 0.14 + 0.16 * k });
       [0, 2, 4].forEach((g, i) => hit(d, t + 0.03 + i * 0.03, { type: 'triangle', f: at(5 + g), a: 6, d: 400 + 500 * k, l: 0.06 + 0.07 * k }));
     },
     // All fifteen.
     whole(d, t) {
       [0, 5, 7, 9, 10, 12, 14, 15].forEach((g, i) => glass(out(d, ((i % 3) - 1) * 0.5, t), t + i * 0.045, at(g, 24), 0.075, 3.4));
-      hit(d, t, { f: [[0, 90], [200, 46]], a: 8, h: 40, d: 600, l: 0.5 });
+      hit(d, t, {
+        f: [
+          [0, 90],
+          [200, 46]
+        ],
+        a: 8,
+        h: 40,
+        d: 600,
+        l: 0.5
+      });
       for (const p of [-0.6, 0.6]) grit(out(d, p, t), t + 0.12, { f: 1500, f1: 380, q: 0.7, a: 40, d: 900, l: 0.26 });
     }
   });
