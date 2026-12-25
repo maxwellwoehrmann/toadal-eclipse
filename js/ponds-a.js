@@ -95,7 +95,7 @@
   /* ---------- the storm drain: a circle of sky, and the water makes it whole ---------- */
   const AMBER = '#ffb851',
     LAMPS = [0.21, 0.335, 0.46, 0.585, 0.71, 0.9],
-    moonAt = () => TE.scene.moon.x; // on a phone it is further to the left
+    moonAt = () => (TE.scene ? TE.scene.moon.x : 0.79); // on a phone it is further to the left
   // The end of the tunnel stands half in the water, and is always big enough to hold the Moon.
   function mouth(w, h, hz, u) {
     const x = w * 0.54,

@@ -794,12 +794,80 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
         ['soft', 'lift'],
         ['soft', 'bank'],
         ['leaf', 'card'], // and the other way round, on a switch that is on
-        ['news', 'bank']
+        ['news', 'bank'],
+        ['news', 'card'] // eight more, and you can have them all now
       ]) {
         const r = ratio(colour(text, dark, tint, all), colour(on, dark, tint, all));
         ok(r >= 4.5, `${text} on ${on} at ${name}, ${dark ? 'dark' : 'light'} device: ${r.toFixed(2)}`);
       }
   }
+}
+// 10a. The shop. What it says about a doubling, a stretch or a wait is true to the last fly.
+{
+  const g = fresh(),
+    S = g.state,
+    D = g.derived,
+    m = TE.missing;
+  for (const T of X.TOADS.concat(X.AXOLOTL))
+    for (const own of [1, 9, 10, 24, 49, 160, 299, 300, 399, 1000]) {
+      const axo = T.id === 'axolotl';
+      if (axo) S.axo = own;
+      else S.toads[T.id] = own;
+      g.recalc();
+      const k = g.toTwice(T.id);
+      if (axo || !T.rate) ok(k === 0, `${T.id} never doubles, so nobody says so`);
+      else ok(k > 0 && g.steps(own + k) === g.steps(own) + 1 && g.steps(own + k - 1) === g.steps(own), `${own} ${T.id}: ${k} more, and not one fewer`);
+    }
+  ok(X.TOADS.filter(T => !T.rate).map(T => T.id).join() === 'surinam', 'only one of them catches nothing');
+}
+{
+  const g = fresh(),
+    S = g.state,
+    D = g.derived;
+  g.gain(1e6);
+  g.buyToad('common', 23);
+  const k = g.toTwice('common'),
+    each = D.toad.common.each,
+    was = D.income,
+    said = g.wouldAdd('common', k),
+    cost = g.toadCost('common', k),
+    had = S.flies;
+  ok(k === 2 && g.buyToad('common', k), 'two more common toads, and there are twenty-five');
+  ok(Math.abs(D.toad.common.each / each - 2) < 1e-9, 'and every one of them is twice as good');
+  ok(Math.abs(D.income / was - 1 - said) < 1e-9 && had - S.flies === cost, `for the price it said, and with what it said: +${Math.round(said * 100)}%`);
+  // so many to go, and with the last of them you are there
+  S.flags.bent = 1;
+  for (let i = 0, last = 0; i < 6; i++) {
+    const n = g.stretchesTo(g.ladder[S.run.marks].m),
+      at = S.run.marks;
+    S.flies = 1e30;
+    if (n > 1) g.buyStretch(n - 1);
+    ok(n > 0 && S.run.marks === at && g.stretchesTo(g.ladder[at].m) === 1, `${n} to go to the ${g.ladder[at].id}, and one before that you are not there`);
+    g.buyStretch();
+    ok(S.run.marks > at, 'and then it gets there');
+  }
+}
+{
+  // as long as you can count along, it counts; after that it tells the time; and it never gives up on ten flies
+  const m = TE.missing;
+  ok(m(4, 0.2, 0.2) === '4 more flies' && m(3.2, 0, 0) === '4 more flies' && m(1, 0, 0) === '1 more fly' && m(30, 2.9, 40) === '30 more flies', 'thirty flies can be counted');
+  ok(m(31, 2.9, 2.9) === 'in ' + TE.span(31 / 2.9) && m(4, 3, 3) === 'in ' + TE.span(4 / 3), 'and after that it is a matter of time');
+  for (const pond of [0, 0.2, 2.9]) for (let n = 1; n <= 30; n++) ok(!/while|in /.test(m(n, pond, pond)), `${n} flies at ${pond} a second are not a while`);
+  ok(m(1e12, 1, 1) === 'a while yet' && !/NaN|Inf/.test(m(1e300, 5, 0)), 'only what is not coming this month is');
+}
+{
+  // The page itself needs a screen, so this only reads it. Nothing in the list may take up more room, or less, because you can suddenly pay.
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'style.css'), 'utf8').replace(/\/\*[^]*?\*\//g, ''),
+    room = /(^|[;\s])((min-|max-)?(height|width)|padding|margin|display|font|line-height|grid|gap|border(-width)?|position|flex)[\w-]*:/;
+  for (const [, who, what] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+    if (/\.(can|now)\b/.test(who)) ok(!room.test(what), 'being able to pay moves something: ' + who.trim().replace(/\s+/g, ' '));
+  const ui = fs.readFileSync(J('ui.js'), 'utf8');
+  for (const c of ['line', 'open', 'grown', 'known', 'now', 'until', 'plus', 'name', 'what', 'taken'])
+    ok(new RegExp(`['" .]${c}['" ]`).test(ui) && new RegExp(`\\.${c}\\b`).test(css), 'the shop and its stylesheet use the same word: ' + c);
+  ok(/60fr\) minmax\(0, 40fr\)/.test(css) && /max-height: 739px\) \{\s*#game \{\s*--halves: minmax\(0, 55fr\) minmax\(0, 45fr\)/.test(css), 'three fifths of a phone are the pond, and a little less where it is short');
+  // where the Moon stands on a phone, and the town in the drain that is lower there
+  const drain = fs.readFileSync(J('ponds-a.js'), 'utf8');
+  ok(/S\.moon\.x = S\.W < 500 \? 0\.64 : 0\.79/.test(fs.readFileSync(J('scene.js'), 'utf8')) && (drain.match(/moonAt\(\)/g) || []).length === 2 && !/[*-] 0\.79\b/.test(drain), 'the skyline follows the Moon');
 }
 // 11. What happens in the sky: js/swarms.js moves it about, but what it is worth is decided here.
 {
@@ -1574,6 +1642,11 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     S.life.made = S.run.made = X.META_AT * f;
     const need = g.madeFor(g.recalc().spawnNow + 1) - S.life.made;
     ok(!g.derived.canMeta && Math.abs(need - X.META_AT * (1 - f)) < 1, `at ${f} of the way there are ${Math.round(X.META_AT * (1 - f))} flies to go, not ${Math.round(need)}`);
+  }
+  // and the same in hundredths, on the tab
+  for (const [f, says] of [[0.04, 4], [0.12, 12], [0.5, 50], [0.99999, 99]]) {
+    S.life.made = S.run.made = X.META_AT * f;
+    ok(Math.floor(g.ripe() * 100) === says && !g.recalc().canMeta, `Genes ${says}%, and no egg yet`);
   }
   S.life.made = S.run.made = X.META_AT;
   g.recalc();
