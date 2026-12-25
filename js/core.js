@@ -320,7 +320,7 @@
       if (!row(id) || n < 1 || !toadShown(id)) return false;
       const before = bought(id);
       if (!pay(toadCost(id, n))) return false;
-      got('toad', id);
+      got('toad', id, n);
       if (id === 'axolotl') S.axo += n;
       else S.toads[id] = before + n;
       const first = !S.met[id];
@@ -434,7 +434,7 @@
     function toadShown(id) {
       const q = row(id);
       if (q.need && !met(q.need)) return false;
-      if (bought(id) > 0) return true;
+      if (bought(id) > 0 || (S.save && S.save.k === 'toad' && S.save.id === id)) return true; // whoever you are saving up for does not leave because a price changes
       return id === 'common' ? S.run.caught >= 3 || S.life.metas > 0 : S.run.made >= q.cost * D.toadMul * 0.4;
     }
     const upgradesOpen = () => X.UPGRADES.filter(upOpen);
@@ -1115,9 +1115,10 @@
       return true;
     }
     const stopSaving = () => (S.save = null);
-    // It has been bought, by whoever it was.
-    function got(k, id) {
-      if (S.save && S.save.k === k && S.save.id === id) S.save = null;
+    // It has been bought, by whoever it was. If that was only some of them, you go on saving for the rest.
+    function got(k, id, n = 1) {
+      const q = S.save;
+      if (q && q.k === k && q.id === id) S.save = q.n > n ? { ...q, n: q.n - n } : null;
     }
     function saveUp() {
       const q = S.save,
@@ -1263,9 +1264,7 @@
       touch
     });
     recalc();
-    const q = S.save;
-    S.save = null;
-    if (q) saveFor(q.k, q.id, q.n); // whatever was saved, it has to be something that can be had here
+    if (S.save && !saveFor(S.save.k, S.save.id, S.save.n)) S.save = null; // whatever was saved, it has to be something that can be had here
     return g;
   }
 

@@ -358,10 +358,19 @@
     while (n && !n.matches('.saveup')) n = n.nextElementSibling;
     if (!n) return;
     const { k, id } = n.dataset,
-      mine = !!S.save && S.save.k === k && S.save.id === id,
+      goalN = k === 'toad' ? many || 1 : 1,
+      mine = !!S.save && S.save.k === k && S.save.id === id && S.save.n === goalN,
       left = (cost - S.flies) / Math.max(1e-9, income()),
-      asked = box.id !== 'btnStretch' || performance.now() - (box._asked || -1e9) < 7000, // on the water there is only room for it if you have asked
-      on = !ok && asked && g.instincts().length > 0 && (mine || (left > (n.hidden ? 6 : 3) && left < LONG));
+      now = performance.now(),
+      asked = box.id !== 'btnStretch' || now - (box._asked || -1e9) < 7000; // on the water there is only room for it if you have asked
+    // "In a moment", and it has been saying so for six seconds: somebody keeps spending it on other things. That is when this is wanted most.
+    if (!ok && left <= 6) {
+      box._near = box._near || now;
+      box._far = 0;
+    } else if (!box._far) box._far = now;
+    else if (now - box._far > 3000) box._near = 0;
+    const late = box._near > 0 && now - box._near > 6000 && g.buying(),
+      on = !ok && asked && g.instincts().length > 0 && (mine || ((late || left > (n.hidden ? 6 : 3)) && left < LONG)) && g.goalCost({ k, id, n: goalN }) > 0;
     if (n.hidden === on) {
       if (!on && document.activeElement === n) box.focus({ preventScroll: true });
       n.hidden = !on;
@@ -372,10 +381,11 @@
     n._many = many;
     set(n.firstChild, mine ? 'Saving up' : 'Save up');
     set(n.lastChild, mine ? '' : brief(left));
-    if (n._mine !== mine) {
+    if (n._mine !== mine || n._goalN !== goalN) {
       n._mine = mine;
+      n._goalN = goalN;
       n.setAttribute('aria-pressed', mine);
-      n.setAttribute('aria-label', 'Save up for ' + goal({ k, id }, 'a'));
+      n.setAttribute('aria-label', 'Save up for ' + goal({ k, id, n: goalN }, 'a'));
       n.title = mine ? 'Nothing else is bought by itself until you have it. Press to stop.' : 'Nothing else is bought by itself until you have it.';
     }
   }
@@ -617,7 +627,7 @@
         n = o.firstChild;
       if (!u || n.classList.contains('taken')) continue;
       const c = g.upCost(u);
-      payment(n, c, S.flies >= c);
+      payment(n, c, S.flies >= c, g.buying('up') && !S.save ? 'by itself at ' + fmt(c * 2) : ''); // the instinct wants to have twice the price
     }
     // toads, newest first, with the next one as a shape in the mist
     const vis = ALL.filter(q => g.toadShown(q.id)),
@@ -1988,7 +1998,7 @@
       if (performance.now() < sliding && performance.now() - boughtUp < 400) return true; // a second tap on an improvement is not an order for a toad
       const k = howMany(id);
       ok = g.buyToad(id, k);
-      if (!ok && many !== 1) {
+      if (!ok && many !== 1 && !(S.save && S.save.k === 'toad' && S.save.id === id)) { // not with what you are saving up
         const m = g.toadMax(id);
         ok = m > 0 && g.buyToad(id, m);
       }

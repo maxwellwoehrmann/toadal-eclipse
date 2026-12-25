@@ -33,7 +33,7 @@
   // edge of the water, in front of the cows. Row 1 is what is tall in real life: it stands behind the cows and looks over them. Row 2 is
   // whatever flies, and hangs in the air over the cows, moving about a little. Whoever stands nearer is always painted later (scenery()).
   const SPOTS = [
-    [0.03, 0], [0.322, 0], [0.133, 0], [0.28, 0], [0.775, 1, 0, 0.155], [0.603, 1, 0, 0.165], [0.715, 1, 0, 0.175], [0.862, 0], [0.165, 2, 0.17], [0.907, 0],
+    [0.03, 0], [0.322, 0], [0.133, 0], [0.28, 0], [0.8, 1, 0, 0.18], [0.603, 1, 0, 0.165], [0.715, 1, 0, 0.175], [0.862, 0], [0.165, 2, 0.17], [0.907, 0],
     [0.657, 2, 0.24], [0.232, 2, 0.145], [0.668, 2, 0.18], [0.078, 0], [0.765, 2, 0.21], [0.955, 0], [0.9, 2, 0.215], [0.35, 2, 0.155], [0.818, 0], [0.296, 2, 0.195]
   ];
   // How far each row stands from the edge of the bank. The cows are between the first two.

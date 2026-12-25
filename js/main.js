@@ -738,7 +738,7 @@
       rest = ['croak'].filter(k => D.add('auto.' + k)), // what does itself, but does not buy anything
       inst = [...(buys.length ? ['', ...buys] : []), ...rest],
       names = {
-        '': ['Auto-buy', 'all of it at once. The same switch is at the top of the shop'],
+        '': ['Auto-buy', S.save ? `waiting until you have ${U.goal(S.save, 'a')}. The same switch is at the top of the shop` : 'all of it at once. The same switch is at the top of the shop'],
         toads: ['Buys toads', 'whenever one costs less than a fifth of your flies'],
         stretch: ['Buys stretches', 'whenever one costs less than a third'],
         up: ['Buys improvements', 'whenever one costs less than half'],
@@ -1003,8 +1003,9 @@
       if (S.flags.egg) return;
       if (k === 'c') g.croak();
       else if (k === 'a') {
+        if (e.repeat) return; // held a little too long is still one press
         const on = U.flip('');
-        if (on !== undefined && U.tab !== 'pond') voice(`Auto-buy is ${on ? 'on' : 'off'}.`, { p: 4, tag: 'auto', cue: 1 }); // or else you can see it
+        if (on !== undefined && U.tab !== 'pond') voice(on && S.save ? `Auto-buy is on again once you have ${U.goal(S.save, 'a')}.` : `Auto-buy is ${on ? 'on' : 'off'}.`, { p: 4, tag: 'auto', cue: 1 }); // or else you can see it
       } else if (k === 's') {
         if (S.flags.bent || S.life.metas) g.buyStretch();
       } else if (k === 'm') {
