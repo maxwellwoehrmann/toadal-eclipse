@@ -52,6 +52,7 @@ What it looks and sounds like:
 | `js/sounds.js` | Every single sound, your own catch first among them. Files with noises of their own keep them at the bottom. |
 | `js/band.js` | What the pond tells the sound, and what the toads do in time with it. |
 | `js/propeller.js` | The propeller beanie, which spins faster the more flies you get. |
+| `js/sheets.js`, `sheet-table.js` | Pictures that have been cut out of paper beforehand: how they are fetched and laid down, and where each of them lies on its sheet. The table is written by `tools/sheets.js`. |
 | `js/toads.js`, `flies.js`, `hats.js`, `props.js`, `icons-*.js`, `ponds-*.js`, `backdrop.js`, `art.js` | The drawings. |
 
 ## Changing the numbers

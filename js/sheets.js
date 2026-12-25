@@ -1,0 +1,282 @@
+/* Toadal Eclipse: the sheets.
+   Whatever has been cut out of paper beforehand lies on sheets, many pictures on each, and sheet-table.js says where. Here a sheet is fetched
+   when somebody is going to want it, and its pictures are laid down. While a sheet is not there, or if it never comes, has() says no, and
+   whoever asked goes on painting the thing by hand, as they always did.
+   A page may be opened from a folder, and then the browser lets nobody look at the dots of a picture. So nothing here ever reads one.
+
+   A thing has a middle, its (0, 0), and that is what is laid down at x, y. size is how long its longer side is on the screen; or, if units is
+   given, how long so many of its own units are: { units: 100 } is the measure of a toad. */
+(function (root) {
+  'use strict';
+  const TE = (root.TE = root.TE || {}),
+    T = () => TE.sheetTable;
+  const FOLDER = 'sheets/',
+    TRIES = 3,
+    KEEP = 24 * 1048576, // so many bytes of pictures that have been cut to size
+    PLAIN = {};
+
+  /* ---------- fetching them ---------- */
+  const kept = {}, // by name: { pic: the sheet, unpacked, tries, slot, turn: how many had been asked for before }
+    told = [];
+  let off = false,
+    fine = null,
+    asked = 0;
+  // There are two of every sheet, and one of them will do. The pictures of the coarse one are 1.25 dots for every pixel of a pond that is a
+  // thousand pixels wide, which is enough for a telephone and for most screens. It is decided once, by the screen and not by the window,
+  // because a window can be made larger at any moment.
+  function which(list) {
+    if (fine === null) fine = Math.min(root.screen.width, root.screen.height * 1.15) * Math.min(root.devicePixelRatio || 1, 2) > 1400;
+    return list[Math.min(list.length - 1, fine ? 1 : 0)];
+  }
+  // Somebody is going to need this one. In a slot there is only room for one, so whatever was in it goes as soon as this one has come: nobody
+  // is more than one large animal at a time.
+  function want(name, slot) {
+    if (!T().sheets[name]) return;
+    const q = kept[name] || { pic: null, tries: 0, slot },
+      fresh = !kept[name];
+    q.turn = ++asked;
+    kept[name] = q;
+    if (fresh) bring(name, q);
+    else clear(slot);
+  }
+  function clear(slot) {
+    if (!slot) return;
+    const here = Object.keys(kept).filter(n => kept[n].slot === slot && kept[n].pic);
+    here.sort((a, b) => kept[b].turn - kept[a].turn);
+    for (const n of here.slice(1)) drop(n);
+  }
+  // Unpacking a large one takes a tenth of a second. If it is fetched as data the browser does that on the side, and nobody notices. Out of
+  // a folder it can only be had as a picture, and then everything stands still for that long, once. Either way it stays unpacked: otherwise
+  // that would be done by whichever frame needs it first, and again later on.
+  const asData = file =>
+      fetch(file)
+        .then(r => (r.ok ? r.blob() : Promise.reject(r.status)))
+        .then(b => root.createImageBitmap(b)),
+    asPicture = file => {
+      const img = new Image();
+      img.src = file;
+      return img.decode().then(() => (root.createImageBitmap ? root.createImageBitmap(img) : img));
+    },
+    unpack = file => (root.createImageBitmap && location.protocol !== 'file:' ? asData(file).catch(() => asPicture(file)) : asPicture(file));
+  function bring(name, q) {
+    unpack(FOLDER + which(T().sheets[name])[0]).then(
+      pic => {
+        q.pic = pic;
+        clear(q.slot);
+        if (kept[name] === q) tell(name);
+      },
+      () => {
+        if (++q.tries < TRIES) setTimeout(() => bring(name, q), 2000 * q.tries);
+      }
+    );
+  }
+  function drop(name) {
+    const { pic } = kept[name];
+    delete kept[name];
+    if (pic.close) pic.close();
+    for (const [key, s] of cuts) if (s.of === name) forget(key);
+  }
+  // on(fn): fn(name) is called when a sheet has come, and without a name when all of them have been switched on or off. Whoever has kept a
+  // picture made of the old drawings throws it away then.
+  const on = fn => told.push(fn),
+    tell = name => told.forEach(fn => fn(name));
+  const ready = name => !off && !!kept[name] && !!kept[name].pic,
+    has = id => !off && !!T().things[id] && ready(T().things[id].in);
+
+  /* ---------- laying them down ---------- */
+  // Which picture of a thing: a number, or the name the artist has given it.
+  const nth = (t, frame) => (typeof frame === 'string' ? Math.max(0, (t.names || []).indexOf(frame)) : frame || 0),
+    // how much larger than it was painted
+    scale = (t, size, units) => size / (units ? units * t.unit : t.px);
+  // One picture, with its middle at x, y. z: pixels on the canvas for each pixel it was painted at.
+  function lay(c, t, n, x, y, z) {
+    const { pic } = kept[t.in],
+      d = which(T().sheets[t.in])[1],
+      [sx, sy, w, h, ax, ay] = which(t.at)[n];
+    z /= d;
+    c.drawImage(pic, sx, sy, w, h, x - ax * z, y - ay * z, w * z, h * z);
+  }
+  // Some things have one whole picture, and the others are only what is different, to be laid over it.
+  function whole(c, t, n, x, y, z) {
+    if (t.patch && n) lay(c, t, 0, x, y, z);
+    lay(c, t, n, x, y, z);
+  }
+  // o: { frame, turn, k (so many times as large), alpha, units, keep }. keep: it will be wanted at this size again, so it is cut to that size
+  // once and copied dot by dot from then on, which costs a tenth as much. Not for anything that is growing.
+  // Says whether there was anything to lay down.
+  function draw(c, id, x, y, size, o = PLAIN) {
+    if (!has(id)) return false;
+    const t = T().things[id],
+      n = nth(t, o.frame),
+      long = size * (o.k || 1),
+      a = c.globalAlpha;
+    if (o.alpha !== undefined) c.globalAlpha = a * o.alpha;
+    if (!o.keep || !copy(c, id, x, y, long, o)) {
+      if (o.turn) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(o.turn);
+        whole(c, t, n, 0, 0, scale(t, long, o.units));
+        c.restore();
+      } else whole(c, t, n, x, y, scale(t, long, o.units));
+    }
+    c.globalAlpha = a;
+    return true;
+  }
+  // Dot on dot, if nothing is turned.
+  function copy(c, id, x, y, size, o) {
+    const m = c.getTransform();
+    if (o.turn || m.b || m.c || m.a <= 0 || Math.abs(m.a - m.d) > 1e-6) return false;
+    const s = cut(id, size * m.a, o.frame, o.units);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(s.cv, Math.round(m.e + x * m.a) + s.x, Math.round(m.f + y * m.d) + s.y);
+    c.setTransform(m);
+    return true;
+  }
+
+  /* ---------- cut to size ---------- */
+  // Making sixty pictures smaller in every frame costs more than copying them, so each is made as large as it is going to be, once, and kept.
+  // px is size in real pixels. x and y say where its upper left corner is, seen from its middle, in whole dots, so that several pictures of
+  // the same animal fit together. Whatever has not been wanted for longest goes first.
+  const cuts = new Map();
+  let bytes = 0;
+  function cut(id, px, frame, units) {
+    if (!has(id)) return null;
+    const t = T().things[id],
+      n = nth(t, frame),
+      key = id + '#' + n + '@' + px.toFixed(2) + (units || '');
+    let s = cuts.get(key);
+    if (s) {
+      cuts.delete(key);
+      cuts.set(key, s);
+      return s;
+    }
+    const z = scale(t, px, units),
+      d = which(T().sheets[t.in])[1],
+      box = i => {
+        const [, , w, h, ax, ay] = which(t.at)[i],
+          k = z / d;
+        return [-ax * k, -ay * k, (w - ax) * k, (h - ay) * k];
+      },
+      a = box(n),
+      b = t.patch && n ? box(0) : a,
+      x = Math.floor(Math.min(a[0], b[0])),
+      y = Math.floor(Math.min(a[1], b[1])),
+      cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.ceil(Math.max(a[2], b[2])) - x);
+    cv.height = Math.max(1, Math.ceil(Math.max(a[3], b[3])) - y);
+    const c = cv.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    whole(c, t, n, -x, -y, z);
+    cuts.set(key, (s = { cv, x, y, of: t.in, bytes: cv.width * cv.height * 4 }));
+    bytes += s.bytes;
+    for (const old of cuts.keys()) {
+      if (bytes <= KEEP || old === key) break;
+      forget(old);
+    }
+    return s;
+  }
+  function forget(key) {
+    bytes -= cuts.get(key).bytes;
+    cuts.delete(key);
+  }
+
+  /* ---------- things in several parts ---------- */
+  // x.leg1 hangs at the point leg1 of x.body, and turns there: joints = { leg1: 0.3 }, in radians, or { head: { turn: 0.1, frame: 'shut' } }.
+  // They are laid down in the order in which they were painted, back first, and whatever hangs on a part goes where that part goes. size is
+  // that of the part everything hangs on.
+  const plans = {};
+  function plan(name) {
+    const S = T().things,
+      own = Object.keys(S).filter(id => id.startsWith(name + '.')),
+      parts = own.map(id => ({ id, t: S[id], joint: id.slice(name.length + 1), on: null }));
+    for (const p of parts) p.on = parts.find(q => q !== p && q.t.points && q.t.points[p.joint]) || null;
+    return parts;
+  }
+  function puppet(c, name, x, y, size, joints = PLAIN) {
+    const parts = plans[name] || (plans[name] = plan(name)),
+      trunk = parts.find(p => !p.on);
+    if (!trunk || !parts.every(p => has(p.id))) return false;
+    const u = scale(trunk.t, size) * trunk.t.unit, // one unit of the drawing, on the screen
+      go = p => {
+        if (p.on) {
+          go(p.on);
+          const at = p.on.t.points[p.joint],
+            k = u / p.on.t.unit;
+          c.translate(at[0] * k, at[1] * k);
+        }
+        const j = joints[p.joint];
+        if (j) c.rotate(j.frame === undefined ? j : j.turn || 0);
+      };
+    for (const p of parts) {
+      c.save();
+      c.translate(x, y);
+      go(p);
+      whole(c, p.t, nth(p.t, (joints[p.joint] || PLAIN).frame), 0, 0, u / p.t.unit);
+      c.restore();
+    }
+    return true;
+  }
+
+  /* ---------- changing the colour ---------- */
+  const like = cv => {
+    const q = document.createElement('canvas');
+    q.width = cv.width;
+    q.height = cv.height;
+    return q;
+  };
+  // A picture that is laid over itself a few times has no shadows that one can half see through any more, only what is cut out of paper, in
+  // its own colours. A new colour must not be laid over anything else: where there is only half a shadow, it would shine through it, and there
+  // would be a pale halo round everybody at night.
+  function solid(c, cv) {
+    c.globalCompositeOperation = 'copy';
+    c.drawImage(cv, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 4; i++) c.drawImage(cv, 0, 0);
+  }
+  // The same picture in the light of a colour. much: 0 to 1.
+  function tint(cv, colour, much = 1) {
+    const q = like(cv),
+      c = q.getContext('2d');
+    solid(c, cv);
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = TE.draw.mix('#ffffff', colour, much);
+    c.fillRect(0, 0, q.width, q.height);
+    c.globalCompositeOperation = 'destination-in';
+    c.drawImage(cv, 0, 0);
+    return q;
+  }
+  // Only the shape of it. Each time it is cut out with itself the shadow gets thinner, and after five times there is none.
+  function shape(cv, colour) {
+    const q = like(cv),
+      c = q.getContext('2d');
+    c.drawImage(cv, 0, 0);
+    c.globalCompositeOperation = 'destination-in';
+    for (let i = 0; i < 5; i++) c.drawImage(cv, 0, 0);
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = colour;
+    c.fillRect(0, 0, q.width, q.height);
+    return q;
+  }
+
+  TE.sheets = {
+    want,
+    has,
+    ready,
+    on,
+    draw,
+    cut,
+    puppet,
+    shape,
+    tint,
+    solid,
+    // true: everything is painted by hand, as it used to be. For comparing the two on the same machine.
+    get off() {
+      return off;
+    },
+    set off(v) {
+      off = !!v;
+      tell();
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
