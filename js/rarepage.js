@@ -841,6 +841,7 @@
     wink = 1;
   V.join('step', dt => {
     work(4);
+    if (stopped && buying()) stopped = false; // you have switched it on again yourself, in the shop
     for (const [d, q] of cards) d.isConnected ? q(dt) : cards.delete(d);
     if (!P || P.hidden || (beat += dt) < 0.066) return;
     const h = Math.min(0.2, beat);
@@ -1184,7 +1185,7 @@
       if (g.setBuying) g.setBuying('', on);
       else for (const k of buyers()) S.auto[k] = on ? 1 : 0;
     };
-  let stopped = false;
+  let stopped = false; // by you, and here
   function breed(ua = 0, ub = 0) {
     const two = [ua, ub],
       d = U.dialog(
@@ -1376,7 +1377,14 @@
       thrift.lastChild.hidden = goal;
       if (goal) set(thrift.firstChild, `You are saving up for ${U.goal(S.save, 'a')}.`);
       if (poor) {
-        set(thrift.firstChild, buying() ? 'Auto-buy is spending your flies.' : 'Nothing is bought by itself just now.');
+        set(
+          thrift.firstChild,
+          buying()
+            ? 'Auto-buy is spending your flies.'
+            : stopped
+              ? 'Nothing is bought by itself until there is an egg.'
+              : 'Nothing is bought by itself just now.'
+        );
         set(thrift.lastChild, buying() ? 'Stop it' : 'Start it');
       }
       for (const n of line.children) {
@@ -1387,14 +1395,14 @@
     thrift.lastChild.onclick = () => {
       const on = buying();
       buy(!on);
-      stopped = on; // and once it has been paid for they may go on
+      stopped = on; // and that is what it says: they go on again as soon as this has been paid for
       A.sfx('tick');
       now();
     };
     lay.onclick = () => {
       const [p, q] = both();
       if (!m || !R.lay(p.u, q.u)) return U.refuse(lay);
-      if (stopped) buy(true);
+      if (stopped && !buying()) buy(true);
       A.sfx('plop', { size: 1 });
       d.close();
       U.refresh();
