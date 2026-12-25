@@ -791,7 +791,7 @@
           drawEgg(true);
         };
       B.innerHTML = `<h2>What will you be?</h2><div class="picks">${X.BODIES.filter(b => b.id === 'you' || (S.genes.bodies && S.met[b.id]))
-        .map(b => `<button data-b="${b.id}" aria-pressed="${!me && choice.body === b.id}" aria-label="${esc(b.name)}"><canvas></canvas></button>`)
+        .map(b => `<button data-b="${b.id}" aria-pressed="${!me && choice.body === b.id}" aria-label="${esc(b.name)}"><canvas></canvas>${S.genes.bodies ? '' : `<b>${esc(b.name)}</b>`}</button>`)
         .join('')}</div>${me ? TE.rarepage.being(me) : `<p class="chosen"><b>${esc(X.BODY[choice.body].name)}.</b> ${esc(X.BODY[choice.body].rule)}</p>`}`;
       for (const n of B.querySelectorAll('[data-b]')) {
         face(n.firstChild, n.dataset.b, 66, 58);
@@ -893,12 +893,13 @@
   }
   function youPage(force) {
     const me = g.rares.of(S.me), // or somebody there is only one of
-      key = [D.warts, S.worn, D.hatSlots, Object.keys(S.hats).length, S.body, S.pond, S.life.eclipses, S.me, me && me.m].join('|');
+      key = [D.warts, S.worn, D.hatSlots, Object.keys(S.hats).length, S.body, S.pond, S.life.eclipses, S.me, me && me.m + !!S.name].join('|');
     if (key !== sig.you || force) {
       sig.you = key;
       if (document.activeElement !== $('#myName')) $('#myName').value = S.name;
       $('#myName').placeholder = me ? me.m : 'A toad';
-      $('#myBody').innerHTML = `<b>${esc(me ? me.m : S.body === 'you' ? 'A toad' : X.BODY[S.body].name)}.</b> ${me ? esc(TE.rarepage.short(me)) + ' ' : ''}${esc(X.BODY[S.body].rule)}`;
+      // its name is where yours would be, so it is only said again if you have one yourself
+      $('#myBody').innerHTML = `${me && S.name ? `<b>${esc(me.m)}.</b> ` : ''}<b>${esc(me ? TE.rarepage.short(me) : S.body === 'you' ? 'A toad.' : X.BODY[S.body].name + '.')}</b> ${esc(X.BODY[S.body].rule)}`;
       $('#myBlood').innerHTML = me ? TE.rarepage.told(me) : '';
       TE.rarepage.ink($('#myBlood'));
       $('#myPond').innerHTML = `<b>${esc(X.POND[S.pond].name)}.</b> ${esc(X.POND[S.pond].rule)}`;
@@ -1555,6 +1556,7 @@
     }
     sig.genes = sig.you = sig.guide = '';
     $('#bank').dataset.tab = id;
+    if (id === 'rares') TE.rarepage.turn(); // it opens where the news is, like the Guide
     refresh(true);
   }
   const DRAW = {
