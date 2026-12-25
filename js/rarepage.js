@@ -942,7 +942,7 @@
       key = '';
     const foe = () => R.led().find(q => q.k === r.k && q !== r); // there is only ever one in charge of a kind
     function tell() {
-      if (!R.of(u)) return;
+      if (!R.of(u)) return d.close(); // it has left
       const on = S.lead.includes(u),
         me = S.me === u,
         does = and(helps(r).map(([id, m], i) => (i ? low : cap)(better(id, m)))),
@@ -1241,6 +1241,7 @@
         })
     );
     function choose(r) {
+      if (!R.of(r.u)) return now();
       const i = two.indexOf(r.u);
       if (i >= 0) two[i] = 0;
       else two[!two[0] ? 0 : 1] = r.u;
@@ -1362,6 +1363,13 @@
     }
     // The price goes by what the pond makes, so it is looked up all the time. And somebody may have got up.
     function now() {
+      // whoever has left the pond in the meantime is not to be chosen any more
+      const left = [...line.children].filter(n => !R.of(n._r.u));
+      if (left.length) {
+        left.forEach(n => n.remove());
+        two.forEach((u, i) => (two[i] = R.of(u) ? u : 0));
+        return show();
+      }
       const [p, q] = both();
       if (p && q) m = R.match(p, q);
       const why = !m ? '' : m.why,
@@ -1415,7 +1423,7 @@
     };
     lay.onclick = () => {
       const [p, q] = both();
-      if (!m || !R.lay(p.u, q.u)) return U.refuse(lay);
+      if (!p || !q || !R.lay(p.u, q.u)) return U.refuse(lay);
       if (stopped && !buying()) buy(true);
       A.sfx('plop', { size: 1 });
       d.close();
