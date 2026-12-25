@@ -38,9 +38,10 @@
   const shows = [];
   let wide = 0,
     high = 0;
+  // A copy of somebody (t.copy) is not there until the light has been over the original: see again(). Until then nobody asks it anything.
   function open(o) {
     if (!shows.length) [wide, high] = [V.W, V.H];
-    shows.push(Object.assign(o, { t: 0, was: -1, over: false }));
+    shows.push(Object.assign(o, { t: 0, was: -1, over: false, hold: o.cast && o.cast.copy && o.at ? lightAt(o.at.x) : 0 }));
     return o;
   }
   const passed = (o, at) => o.was < at && o.t >= at; // has this moment just come?
@@ -52,27 +53,31 @@
       [wide, high] = [V.W, V.H];
     }
     for (const o of shows) {
-      o.was = o.t;
-      o.t += dt;
+      const early = o.hold > 0;
+      if (early) o.hold -= dt;
+      else {
+        o.was = o.t;
+        o.t += dt;
+      }
       // somebody else has decided that it is over (acts.js), so it winds up by itself
       if (o.cast && o.cast.done && !o.told) {
         o.told = true;
-        if (o.quit) o.quit();
+        if (o.quit && !early) o.quit();
         else o.over = true;
       }
       if (shut()) o.over = true;
-      else o.step(dt);
+      else if (!early) o.step(dt);
       if (o.over && o.close) o.close();
     }
     for (let i = shows.length; i--; ) if (shows[i].over) shows.splice(i, 1);
   });
   for (const layer of ['sky', 'water', 'middle', 'flies', 'front', 'top'])
     V.join(layer, (c, W, H, U) => {
-      for (const o of shows) if (o[layer]) o[layer](c, W, H, U);
+      for (const o of shows) if (o[layer] && !(o.hold > 0)) o[layer](c, W, H, U);
     });
-  V.join('among', () => shows.flatMap(o => (o.among ? o.among() : [])));
+  V.join('among', () => shows.flatMap(o => (o.among && !(o.hold > 0) ? o.among() : [])));
   V.join('pose', (q, P) => {
-    for (const o of shows) if (o.pose) o.pose(q, P);
+    for (const o of shows) if (o.pose && !(o.hold > 0)) o.pose(q, P);
   });
 
   /* ---------- the giga frogs themselves ---------- */
@@ -120,6 +125,42 @@
     }
     return key;
   }
+  // What the painters have put on it that is not in its LOOK (the webs of the flying frog) has to go as well, once for each picture there is of it.
+  const bleached = new WeakSet();
+  function bleach(name, px) {
+    for (const mouth of [true, false]) {
+      const cv = TE.toads.bodySprite(name, px, 0, mouth);
+      if (bleached.has(cv)) continue;
+      bleached.add(cv);
+      const was = document.createElement('canvas'),
+        c = cv.getContext('2d');
+      was.width = cv.width;
+      was.height = cv.height;
+      was.getContext('2d').drawImage(cv, 0, 0);
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'color';
+      c.globalAlpha = 0.85;
+      c.fillStyle = '#93a39c';
+      c.fillRect(0, 0, cv.width, cv.height);
+      c.globalCompositeOperation = 'destination-in';
+      c.globalAlpha = 1;
+      c.drawImage(was, 0, 0);
+      c.restore();
+    }
+  }
+  // Somebody who is up and about: like drawToad(), and in black and white if it is only a copy. on: the size it is painted in. A new size means
+  // painting all of it again, and it is large, so while it grows or shrinks it is always the same picture.
+  function put(c, name, x, y, z, P, zone, on = z) {
+    if (LOOKS[name].from) bleach(name, on * V.dpr);
+    c.save();
+    c.translate(x, y);
+    c.scale(z / on, z / on);
+    drawToad(c, name, 0, 0, on, P, V.dpr, zone, V.sideOf({ x }));
+    c.restore();
+  }
+  // The two pictures there are of it (mouth shut, mouth open), before it moves.
+  const ready = (name, z) => [true, false].forEach(shut => TE.toads.bodySprite(name, z * V.dpr, 0, shut));
   // The shape of somebody, in one colour. Painted once.
   const flats = new Map();
   function flat(name, px, col) {
@@ -281,7 +322,7 @@
   V.join('hand', (what, x, y, e) => {
     if (what !== 'up') Object.assign(hand, { x, y, at: V.t, touch: e.pointerType !== 'mouse' });
     let mine = false;
-    for (const o of shows) if (o.hand && o.hand(what, x, y)) mine = true;
+    for (const o of shows) if (o.hand && !(o.hold > 0) && o.hand(what, x, y)) mine = true;
     return mine;
   }, true);
   root.addEventListener(
@@ -289,7 +330,7 @@
     e => {
       if (!shows.length || typing(e)) return;
       for (const o of shows)
-        if (o.key && o.key(e)) {
+        if (o.key && !(o.hold > 0) && o.key(e)) {
           e.preventDefault();
           e.stopImmediatePropagation();
           return;
@@ -302,7 +343,7 @@
   // A tap that nobody else has a use for. A fly under the finger is always a fly.
   V.join('touch', (x, y, r, how) => {
     if (how !== 'tap') return false;
-    for (const o of shows) if (o.tap && o.tap(x, y, r)) return !V.near(x, y, r).length;
+    for (const o of shows) if (o.tap && !(o.hold > 0) && o.tap(x, y, r)) return !V.near(x, y, r).length;
     return false;
   });
 
@@ -317,10 +358,13 @@
       name = t.copy ? copied(base) : base,
       U = V.U,
       z = U * 0.25, // how large it is in the middle of the sky. It is smaller at the top of it, and larger at the bottom
-      big = 1.2; // so much larger
+      big = 1.2, // so much larger
+      on = z * big;
+    ready(name, on);
     const o = {
       id: 'flying',
       cast: t,
+      at,
       told: false,
       born: V.t,
       x: V.W * (at.x < V.W / 2 ? 0.7 : 0.3),
@@ -538,7 +582,7 @@
             y = at.y - (at.y + at.z * 1.4) * Math.pow(u, 1.4),
             P = { look: { x: 0, y: -0.9 }, squash: u ? -1 : 0.9 * soft(ramp(o.t, 0, FLY.crouch)), awake: true };
           if (t.copy) c.globalAlpha = ramp(o.t, 0, 0.15);
-          drawToad(c, name, at.x, y, at.z, P, V.dpr, 'far', V.sideOf({ x: at.x }));
+          put(c, name, at.x, y, at.z, P, 'far', on);
           c.globalAlpha = 1;
         },
         middle(c) {
@@ -550,12 +594,14 @@
             k = grow(),
             P = { look: { x: clamp(o.vx / U, -0.8, 0.8), y: 0.45 }, open: Math.min(1, o.open), wide: 1, squash: -0.5 * ramp(T, FLY.flare, FLY.land), t: V.t, glide: 1 };
           streaks(c, k);
-          // it is painted once, at one size, and stretched from then on
           c.save();
           c.translate(o.x, o.y);
           c.rotate(o.turn);
           c.scale(k * (1 + flap), k * (1 - flap - 0.08 * Math.abs(o.turn)));
-          drawToad(c, name, 0, z * 0.44, z, P, V.dpr, 'near', V.sideOf(o));
+          if (t.copy) bleach(name, on * V.dpr);
+          c.scale(1 / big, 1 / big);
+          drawToad(c, name, 0, on * 0.44, on, P, V.dpr, 'near', V.sideOf(o));
+          c.scale(big, big);
           tally(c, 0, z * 0.33);
           c.restore();
           bites(c, k);
@@ -585,7 +631,7 @@
       c.translate(o.x, lerp(V.waterY(0.5), water(), Math.pow(k, 1.6)));
       c.rotate(o.turn * 0.3);
       c.scale(s, s * 0.36);
-      c.drawImage(flat(name, z * V.dpr, '#04262c'), -110, -80, 220, 170);
+      c.drawImage(flat(name, on * V.dpr, '#04262c'), -110, -80, 220, 170);
       c.restore();
     }
     // How many it has had is written where they are.
@@ -638,7 +684,7 @@
         there = spouts.includes(o.sheet);
       if (there) curtain(c, o.sheet, false);
       if (t.copy) c.globalAlpha = 1 - ramp(u, 0.75, 1); // it was never really here
-      drawToad(c, name, x, y, lerp(z * big, at.z, go), P, V.dpr, zone, V.sideOf({ x }));
+      put(c, name, x, y, lerp(on, at.z, go), P, zone, on);
       if (!u) tally(c, x, y - z * 0.12 * big);
       c.globalAlpha = 1;
       if (there) curtain(c, o.sheet, true);
@@ -715,6 +761,7 @@
     const o = {
       id: 'goliath',
       cast: t,
+      at,
       told: false,
       gone: false,
       n: 0, // how often it has skipped
@@ -735,6 +782,7 @@
       feet = () => V.waterY(sv) + z * deep, // it is standing in the water
       dip = T => 0.68 * soft(ramp(T, SKIM.there + 0.04, SKIM.dive)) * (1 - soft(ramp(T, SKIM.find, SKIM.rise))),
       lip = () => [sx + o.lean * up + d * z * 0.04, feet() + dip(o.t) * z - up];
+    ready(name, z);
     const X = places();
     // Where it will come down each time. Nowhere where you, or your hat, would be in front of it.
     function places() {
@@ -1041,11 +1089,11 @@
           t: V.t
         };
       if (t.copy) c.globalAlpha = out ? ramp(u, 0, 0.4) : ramp(T, SKIM.up, SKIM.up + 0.15);
-      if (flying) drawToad(c, name, x, y, lerp(at.z, z, k), P, V.dpr, zone, V.sideOf({ x }));
+      if (flying) put(c, name, x, y, lerp(at.z, z, k), P, zone, z);
       else {
         const there = spouts.includes(o.sheet);
         if (there) curtain(c, o.sheet, false);
-        wading(c, x, V.waterY(sv), z, deep + under, () => drawToad(c, name, x, V.waterY(sv) + (deep + under) * z, z, P, V.dpr, zone, V.sideOf({ x })));
+        wading(c, x, V.waterY(sv), z, deep + under, () => put(c, name, x, V.waterY(sv) + (deep + under) * z, z, P, zone));
         if (there) curtain(c, o.sheet, true);
       }
       c.globalAlpha = 1;
@@ -1087,7 +1135,7 @@
   // A lump of mud, about a hundred across, with whatever was growing on it still growing on it. There is a number in it, by somebody with one finger.
   const LUMP = [-66, -98, 132, 118],
     SOD = [[-49, -58], [-20, -66], [16, -65], [48, -57], [55, -34], [53, -8], [40, 9], [12, 14], [-18, 13], [-43, 8], [-55, -10], [-56, -36]];
-  function lump(c, n) {
+  function lump(c, n, sign = n) {
     const r = seeded(n * 71 + 3),
       edge = '#23170d',
       flip = n === 2 ? -1 : 1,
@@ -1179,9 +1227,9 @@
     c.textAlign = 'center';
     c.lineWidth = 5;
     c.strokeStyle = 'rgba(48,32,18,.75)';
-    c.strokeText(n, 0, 0.6);
+    c.strokeText(sign, 0, 0.6);
     c.fillStyle = '#e2c597';
-    c.fillText(n, 0, 0);
+    c.fillText(sign, 0, 0);
   }
   // Which way it breaks.
   const CRACK = [[1, -96], [-6, -72], [7, -52], [-6, -35], [8, -17], [-3, 0], [1, 20]];
@@ -1197,7 +1245,8 @@
       seen = { x: 0, y: 0, wow: true };
     const spots = places(), // where they come up
       list = t.lumps.map((l, i) => ({ i, l, x: spots[i], up: 0, open: 0, kind: '', lift: 0, seed: rnd(0, 9) })),
-      o = { id: 'purple', cast: t, list, told: false, gone: false, dug: -1, dugAt: 0, ends: 1e9, x: at.x, crumbs: 0, hopped: new Set(), shown: false };
+      o = { id: 'purple', cast: t, at, list, told: false, gone: false, dug: -1, dugAt: 0, ends: 1e9, x: at.x, crumbs: 0, hopped: new Set(), shown: false };
+    ready(name, z);
     const ground = () => V.waterY(near);
     // Where there is somebody or something in front of them the least, and not all in a heap.
     function places() {
@@ -1255,7 +1304,8 @@
       o.dug = q.i;
       o.dugAt = o.t;
       t.hint = '';
-      t.at = { x: clamp(q.x, U * 0.2, W - U * 0.2), y: ground() - U * 0.3 };
+      t.word = FOUND[l.what];
+      t.at = { x: clamp(q.x, U * 0.24, W - U * 0.24), y: ground() - U * 0.3 };
       crack(q, l.what);
       V.after(0.24, finish);
       return true;
@@ -1320,7 +1370,7 @@
               o.shown = true;
               for (const q of list) if (!q.open) crack(q, q.l.what, true);
             }
-            if (S > 1.5 && !o.up) {
+            if (S > (list[o.dug].kind === 'worm' ? 2 : 1.5) && !o.up) {
               o.up = T;
               A.sfx('mudopen', { v: 1, pan: pan(list[o.dug].x) });
               crumbs(list[o.dug].x, ground(), 12, 0.9);
@@ -1365,7 +1415,7 @@
           c.rect(at.x - at.z * 1.4, 0, at.z * 2.8, bank() + 2);
           c.clip();
           c.globalAlpha = t.copy ? ramp(T, 0, 0.15) * (1 - ramp(T, o.ends, o.ends + 0.1)) : 1;
-          drawToad(c, name, at.x, at.y + at.z * 1.02 * soft(u), at.z, { look: { x: 0, y: 0.6 }, squash: 0.4, t: V.t }, V.dpr, 'far', V.sideOf(at));
+          put(c, name, at.x, at.y + at.z * 1.02 * soft(u), at.z, { look: { x: 0, y: 0.6 }, squash: 0.4, t: V.t }, 'far', z);
           c.restore();
         },
         among() {
@@ -1539,7 +1589,7 @@
       c.rect(q.x - z * 1.5, y - z * 2, z * 3, z * 2);
       c.clip();
       if (t.copy) c.globalAlpha = 0.96;
-      drawToad(c, name, q.x, y + z * (1.02 - 0.66 * k), z, P, V.dpr, 'mid', V.sideOf(q));
+      put(c, name, q.x, y + z * (1.02 - 0.66 * k), z, P, 'mid');
       c.restore();
       for (const [w, col] of [[0.5, MUD[0]], [0.36, MUD[1]]]) {
         oval(c, q.x, y + z * (w > 0.4 ? 0 : -0.012), z * w * Math.min(1, k * 1.6), z * w * 0.2 * Math.min(1, k * 1.6));
@@ -1548,6 +1598,7 @@
       }
     }
   }
+  const FOUND = { flies: 'mostly flies', odd: 'somebody odd', box: 'a box', worm: 'a worm' };
   // What there may be in a lump of mud. O: how long it has been open. q.quiet: it is only being shown.
   const SHOWN = {
     // a great many of them, all at once
@@ -1597,7 +1648,7 @@
       if (up <= 0.02) return;
       if (!q.quiet && !q.said && O > 0.42) {
         q.said = true;
-        V.say({ x: q.x, y: y + V.U * 0.02, size: V.U * 0.17, dropY: 0, hop: 0, v: 0.03 }, 'sorry', 'A worm', 1.3);
+        V.say({ x: q.x, y: y + V.U * 0.02, size: V.U * 0.17, dropY: 0, hop: 0, v: 0.03 }, 'sorry', 'A worm', 1.2);
         A.sfx('worm', { pan: pan(q.x) });
       }
       worm(c, q.x, y + V.U * 0.012, (V.U * (q.quiet ? 0.1 : 0.125)) / 100, up, q.quiet ? 0 : soft(ramp(O, 0.4, 0.62)) * (1 - soft(ramp(O, 1, 1.2))), q.seed);
@@ -1687,7 +1738,10 @@
   /* ---------- the clawed frog: same again ---------- */
   // She puts up a claw: one moment. She has a look at whoever did it last. Then a light goes over the pond, from one side to the other, the way it
   // does under the lid of a photocopier, and there it is again. She was the first frog ever to be copied, so she knows how it is done.
-  const AGAIN = { up: 0.18, light: 0.2, over: 1.05, down: 1.25, end: 1.6 };
+  const AGAIN = { up: 0.18, light: 0.2, over: 1.05, down: 1.25, end: 1.6 },
+    // how far across it is by then, and when it gets there
+    lightOn = t => lerp(-0.12, 1.12, ramp(t, AGAIN.light, AGAIN.over)) * V.W,
+    lightAt = x => lerp(AGAIN.light, AGAIN.over, (x / V.W + 0.12) / 1.24);
   // t.copy: somebody else is doing it, and all of this is only her part. Otherwise nothing has been done yet, and she copies you.
   function again(t, done) {
     const at = home('clawed'),
@@ -1696,9 +1750,7 @@
       who = t.copy ? home(t.kind) : null,
       o = { id: 'clawed', cast: done ? t : null, told: !done, gone: false, n: 0, line: [], next: 0 };
     const z = at.z,
-      raised = () => past(ramp(o.t, 0, AGAIN.up)) * (1 - soft(ramp(o.t, AGAIN.down, AGAIN.end - 0.05))),
-      // how far across it is
-      light = () => lerp(-0.12, 1.12, ramp(o.t, AGAIN.light, AGAIN.over));
+      raised = () => past(ramp(o.t, 0, AGAIN.up)) * (1 - soft(ramp(o.t, AGAIN.down, AGAIN.end - 0.05)));
     const finish = () => {
       if (o.told) return;
       o.told = true;
@@ -1714,12 +1766,12 @@
           }
           if (at.q && TE.giants.watch) {
             if (T < AGAIN.light) TE.giants.watch(at.q, who ? who.x : V.hero.x, who ? who.y - who.z * 0.7 : V.hero.y - V.hero.size, 0.2);
-            else TE.giants.watch(at.q, light() * W, bank(), 0.2);
+            else TE.giants.watch(at.q, lightOn(T), bank(), 0.2);
           }
           if (passed(o, AGAIN.light)) A.sfx('copier', { secs: AGAIN.over - AGAIN.light });
           // it is brighter than they are used to
           if (T > AGAIN.light && T < AGAIN.over) {
-            const x = light() * W;
+            const x = lightOn(T);
             for (const q of others()) if (Math.abs(q.x - x) < U * 0.04 && !(q.happy > 0)) q.happy = 0.2;
           }
           if (o.cast) copy(T, dt);
@@ -1732,7 +1784,7 @@
           const T = o.t;
           if (T < AGAIN.light || T > AGAIN.over) return;
           const w = U * 0.34,
-            x = light() * W,
+            x = lightOn(T),
             a = bump(T, AGAIN.light - 0.12, AGAIN.over + 0.12);
           c.save();
           c.globalCompositeOperation = 'lighter';
@@ -1768,35 +1820,8 @@
         c.strokeStyle = col;
         c.stroke();
       };
-      const F = [-0.8, -0.27, 0.25, 0.76].map((b, i) => {
-        const a = up + (b + wag * 0.012 * i) * (0.5 + 0.5 * k),
-          n = [17, 21, 21, 17][i];
-        return [W[0] + Math.cos(a) * n, W[1] + Math.sin(a) * n, a];
-      });
-      const fingers = (w, col) => {
-        c.beginPath();
-        for (const [x, y] of F) {
-          c.moveTo(...W);
-          c.lineTo(x, y);
-        }
-        c.lineWidth = w;
-        c.strokeStyle = col;
-        c.stroke();
-      };
       limb(19, L.ink);
-      fingers(9.6, L.ink);
-      for (const [x, y, a] of F) {
-        // that is what she is called after
-        c.beginPath();
-        c.moveTo(x + Math.cos(a + 1.5) * 3.4, y + Math.sin(a + 1.5) * 3.4);
-        c.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9);
-        c.lineTo(x + Math.cos(a - 1.5) * 3.4, y + Math.sin(a - 1.5) * 3.4);
-        c.closePath();
-        c.fillStyle = '#1d211b';
-        c.fill();
-      }
-      limb(12.4, L.skin);
-      fingers(4.6, L.skin);
+      claw(c, W[0], W[1], up, 0.5 + 0.5 * k, wag * 0.012, L, () => limb(12.4, L.skin));
       c.translate(-1.6 * side, -1);
       limb(3.6, L.light);
       c.restore();
@@ -1881,6 +1906,38 @@
       c.globalAlpha = 1;
     }
   }
+  // Four long fingers, and what she is called after. x, y: her wrist. a: which way it points. open: how far. then(): what is painted between
+  // the outline and the rest of it.
+  function claw(c, x, y, a, open, wag, L, then) {
+    const F = [-0.8, -0.27, 0.25, 0.76].map((b, i) => {
+        const k = a + (b + wag * i) * open,
+          n = [17, 21, 21, 17][i];
+        return [x + Math.cos(k) * n, y + Math.sin(k) * n, k];
+      }),
+      fingers = (w, col) => {
+        c.beginPath();
+        for (const f of F) {
+          c.moveTo(x, y);
+          c.lineTo(f[0], f[1]);
+        }
+        c.lineWidth = w;
+        c.strokeStyle = col;
+        c.stroke();
+      };
+    c.lineCap = c.lineJoin = 'round';
+    fingers(9.6, L.ink);
+    c.fillStyle = '#1d211b';
+    for (const [fx, fy, k] of F) {
+      c.beginPath();
+      c.moveTo(fx + Math.cos(k + 1.5) * 3.4, fy + Math.sin(k + 1.5) * 3.4);
+      c.lineTo(fx + Math.cos(k) * 9, fy + Math.sin(k) * 9);
+      c.lineTo(fx + Math.cos(k - 1.5) * 3.4, fy + Math.sin(k - 1.5) * 3.4);
+      c.closePath();
+      c.fill();
+    }
+    if (then) then();
+    fingers(4.6, L.skin);
+  }
   const TWENTY = 20,
     // what scene.js wants to know about anybody who has a tongue
     PLAIN = () => ({ rise: 1, look: { x: 0, y: -0.6 }, aim: { x: 0, y: -0.6 }, dx: 0, dip: 0, dropY: 0, hop: 0, lean: 0, sq: 0, sqv: 0, busy: 0, gulp: 0, seed: 1 });
@@ -1913,11 +1970,203 @@
     asked = null;
   });
 
+  /* ---------- small ones ---------- */
+  // What a hundred of them do now and then, a second or two of it, and nobody has to do anything. o: { id, step(dt) ... }, like the large ones.
+  // Three come over together, and each of them goes round once, one after another.
+  function looping() {
+    const { U, H } = V,
+      d = Math.random() < 0.5 ? 1 : -1,
+      top = (V.hudH + U * 0.16) / H,
+      list = [0, 1, 2].map(i => ({ id: 'flying', d, t: 0.02 - 0.15 * i, y0: top + 0.035 * i, size: U * 0.09, life: 3, aim: { x: 0, y: 0 }, look: { x: 0, y: 0 }, open: 0 })),
+      o = { id: 'three' };
+    if (V.gliders.length > 2) return;
+    V.gliders.push(...list);
+    A.sfx('leap', { v: 0.3 });
+    open(
+      Object.assign(o, {
+        step() {
+          list.forEach((q, i) => {
+            const k = ramp(o.t, 0.9 + i * 0.34, 1.6 + i * 0.34),
+              a = soft(k) * TAU,
+              r = U * 0.085;
+            q.loop = V.calm || k <= 0 || k >= 1 ? null : { x: d * Math.sin(a) * r, y: (Math.cos(a) - 1) * r, turn: -d * a };
+            if (k <= 0 || q.fed) return;
+            // there is always one about, up there
+            q.fed = true;
+            q.open = 1;
+            const f = V.flies.find(f => V.plain(f) && !f.still && Math.hypot(f.x - q.x, f.y - q.y) < U * 0.3);
+            if (!f) return;
+            f.dead = true;
+            V.smack(f.x, f.y, f.size * 0.5);
+            A.sfx('bead', { i: i * 2 + 2, pan: pan(f.x) });
+          });
+          if (o.t > 4) o.over = true;
+        }
+      })
+    );
+  }
+  const idle = id => V.toads.filter(q => q.id === id && !q.up && !q.on && !q.home && !q.away && !q.dropY && !q.show);
+  // It has found something down there, and nobody else has asked for it.
+  function molehill() {
+    const q = pick(idle('purple'));
+    if (!q) return;
+    const { U } = V,
+      s = (U * 0.075) / 100,
+      x = clamp(q.x + (q.x < V.W / 2 ? 1 : -1) * q.size * 0.72, U * 0.12, V.W - U * 0.14),
+      o = { id: 'molehill', out: 0 };
+    V.purpleUp = Math.max(V.purpleUp, 1.9);
+    open(
+      Object.assign(o, {
+        step() {
+          if (passed(o, 0.35)) A.sfx('mudup', { n: 1, v: 0.5, pan: pan(x) });
+          if (passed(o, 1)) {
+            A.sfx('mudopen', { v: 0.5, pan: pan(x) });
+            for (let i = 0; i < 3 && V.flies.length < 56 && !V.noFlies; i++) {
+              const f = V.newFly('fly', { x: x + (i - 1) * 8 * s, y: q.y - 30 * s, grow: 0.3, look: tierFly() });
+              f.vx = (i - 1) * 0.3 * U;
+              f.vy = -U * rnd(1.4, 2);
+              V.flies.push(f);
+            }
+          }
+          if (o.t > 1.75) o.over = true;
+        },
+        among: () => [
+          {
+            v: q.v + 0.002,
+            draw(c) {
+              const k = o.t < 1 ? past(ramp(o.t, 0.35, 0.6)) : 1 - 0.7 * eOut(ramp(o.t, 1, 1.12)) - 0.3 * soft(ramp(o.t, 1.4, 1.75));
+              if (k <= 0.02) return;
+              c.save();
+              c.translate(x, q.y + 3 * s);
+              c.scale(1 + 0.3 * (1 - k) * (o.t > 1 ? 1 : 0), k * (1 + 0.05 * bump(o.t, 0.7, 0.98) * Math.sin(o.t * 60)));
+              print(c, 'hill', 0, 0, s, LUMP, c => lump(c, 2, ''));
+              c.restore();
+            }
+          }
+        ]
+      })
+    );
+  }
+  // A pebble, by its own standards.
+  function pebble() {
+    const q = pick(idle('goliath'));
+    if (!q) return;
+    const { U } = V,
+      d = q.x < V.W / 2 ? 1 : -1,
+      r = U * 0.017,
+      v = clamp(q.v + 0.05, 0, 0.9),
+      m = V.mouthOf(q),
+      G0 = U * 1.7,
+      T = [0.42, 0.34, 0.28, 0.23, 0.19],
+      o = { id: 'pebble', n: 0, x: m.x, h: V.waterY(v) - m.y, left: 0.22, from: m.x, h0: 0 };
+    q.sqv = -6;
+    q.busy = 0.42;
+    A.sfx('hurl', { v: 0.35, pan: pan(q.x) });
+    const land = () => V.waterY(v),
+      go = () => Object.assign(o, { from: o.x, h0: o.h, up: (G0 * T[o.n]) / 2 - o.h / T[o.n], left: o.t });
+    open(
+      Object.assign(o, {
+        step() {
+          if (o.t < 0.22) return;
+          if (passed(o, 0.22)) go();
+          if (o.gone) {
+            if (o.t > o.gone + 0.3) o.over = true;
+            return;
+          }
+          const s = o.t - o.left;
+          o.x = o.from + d * U * 0.42 * Math.min(s, T[o.n]);
+          o.h = Math.max(0, o.h0 + o.up * s - (G0 * s * s) / 2);
+          if (s < T[o.n]) return;
+          V.ripple(o.x, land(), U * 0.03);
+          spatter(o.x, land(), r, 3, 0.42);
+          o.h = 0;
+          if (++o.n >= T.length) {
+            o.gone = o.t;
+            return A.sfx('blub', { f: 330, pan: pan(o.x) });
+          }
+          A.sfx('skip', { n: o.n, v: 0.4, pan: pan(o.x) });
+          go();
+        },
+        among: () => (o.gone || o.t < 0.22 ? [] : [{ v, draw: c => stone(c, o.x, land() - o.h - r * 0.36, r, o.t * 19, 0) }])
+      })
+    );
+  }
+  // One of them does something, and then another one does exactly that.
+  function echo() {
+    const [a, b] = idle('clawed');
+    for (const [q, wait] of [[a, 0], [b, 0.5]])
+      if (q)
+        V.after(wait, () => {
+          V.hop(q, 0.9);
+          q.tips = V.t;
+          A.sfx('ribbit', { id: 'clawed', deg: 4, pan: pan(q.x) });
+        });
+  }
+
+  /* ---------- for the buttons ---------- */
+  // Each in a circle of radius r, in plain colours.
+  const LINE = '#0d3a35';
+  function outlined(c, w, col, path) {
+    c.lineCap = c.lineJoin = 'round';
+    for (const [k, s] of [[w * 2.4, LINE], [w, col]]) {
+      path();
+      c.lineWidth = k;
+      c.strokeStyle = s;
+      c.stroke();
+    }
+  }
+  const ICON = {
+    flying(c, r) {
+      for (const x of [-0.34, 0.03, 0.4])
+        outlined(c, r * 0.075, CREAM, () => {
+          c.beginPath();
+          c.moveTo(r * (x - 0.1), -r * (0.84 - Math.abs(x) * 0.2));
+          c.quadraticCurveTo(r * (x + 0.04), -r * 0.68, r * (x - 0.04), -r * 0.52);
+        });
+      drawToad(c, 'flying', 0, r * 0.5, r * 0.76, { look: { x: 0, y: 0.5 }, open: 0.5 }, 2);
+    },
+    purple(c, r) {
+      c.save();
+      c.scale(r / 74, r / 74);
+      c.translate(0, 38);
+      lump(c, 1, '?');
+      c.restore();
+    },
+    goliath(c, r) {
+      const hops = [[-0.8, 0.5], [-0.3, 0.5], [0.16, 0.5]];
+      for (const [x, k] of [[-0.3, 0.3], [0.16, 0.24]])
+        outlined(c, r * 0.05, '#e8fbf2', () => {
+          c.beginPath();
+          c.ellipse(r * x, r * 0.56, r * k, r * k * 0.34, 0, 0, TAU);
+        });
+      outlined(c, r * 0.07, CREAM, () => {
+        c.beginPath();
+        c.moveTo(r * hops[0][0], r * 0.05);
+        c.quadraticCurveTo(-r * 0.5, -r * 0.1, r * hops[1][0], r * hops[1][1]);
+        c.quadraticCurveTo(-r * 0.08, -r * 0.32, r * hops[2][0], r * hops[2][1]);
+        c.quadraticCurveTo(r * 0.24, r * 0.1, r * 0.34, -r * 0.02);
+      });
+      stone(c, r * 0.38, -r * 0.28, r * 0.42, 0.4, -0.3);
+    },
+    clawed(c, r) {
+      const L = LOOKS.clawed;
+      for (const [x, y, k] of [[0.26, -0.02, LOOKS[copied('clawed')]], [-0.2, 0.2, L]]) {
+        c.save();
+        c.translate(r * x, r * y);
+        c.scale(r / 42, r / 42);
+        const limb = (w, col) => line(c, [[2, 19], [1, 9], [0, 0]], w, col);
+        limb(19, k.ink);
+        claw(c, 0, 0, -Math.PI / 2, 1, 0, k, () => limb(12, k.skin));
+        c.restore();
+      }
+    }
+  };
+
   /* ---------- here they are ---------- */
-  TE.acts.add('giga.flying', { cast: flying });
-  TE.acts.add('giga.goliath', { cast: skimming });
-  TE.acts.add('giga.purple', { cast: digging });
-  TE.acts.add('giga.clawed', { cast: again });
+  TE.acts.add('giga.flying', { cast: flying, small: looping, icon: ICON.flying });
+  TE.acts.add('giga.purple', { cast: digging, small: molehill, icon: ICON.purple });
+  TE.acts.add('giga.goliath', { cast: skimming, small: pebble, icon: ICON.goliath });
+  TE.acts.add('giga.clawed', { cast: again, small: echo, icon: ICON.clawed });
   TE.acts.c = { shows }; // what is going on, for the test bench
 
   /* ---------- what it sounds like ---------- */
@@ -1925,9 +2174,10 @@
     deg = d => degree(d, A.state.night > 0.5);
   Object.assign(A.SFX, {
     // Up, and gone.
-    leap(d, t) {
-      hiss(d, t, 0.4, 0.5, 300, 2600, 0.8);
-      tone(d, t, 'sine', [[0, 120], [0.3, 460]], [[0.02, 0.2], [0.34, 0]]);
+    leap(d, t, o) {
+      const v = o.v || 1;
+      hiss(d, t, 0.4, 0.5 * v, 300, 2600, 0.8);
+      tone(d, t, 'sine', [[0, 120], [0.3, 460]], [[0.02, 0.2 * v], [0.34, 0]]);
     },
     // Wind, in something the size of a tablecloth. They overlap, so it is one long sound.
     sail(d, t, o) {
@@ -1938,7 +2188,7 @@
     skip(d, t, o) {
       const n = o.n || 1,
         f = hz(deg(4 + n) + 24),
-        v = o.neat ? 1 : 0.72;
+        v = (o.neat ? 1 : 0.72) * (o.v || 1);
       if (o.of === 'ice') tone(d, t, 'sine', [[0, 2600 + n * 200], [0.03, 900 + n * 60], [0.2, 240]], [[0.002, 0.3 * v], [0.24, 0]]); // which is what a lake says when you do this to it
       else hiss(d, t, 0.05 + 0.02 * n, 0.5 * v, 2600, 900, 0.7);
       hit(d, t, { type: 'triangle', f: [[0, f * 1.6], [9, f]], a: 1, d: 300 + n * 40, l: 0.3 * v });
@@ -1954,9 +2204,10 @@
     },
     // One more lump. Each of the three is a little higher than the last.
     mudup(d, t, o) {
-      const f = hz(deg(1 + (o.n || 1)) + 12);
-      tone(d, t, 'sine', [[0, f * 0.5], [0.07, f * 1.1], [0.12, f]], [[0.01, 0.4], [0.16, 0]]);
-      hiss(d, t, 0.14, 0.3, 700, 240, 0.8);
+      const f = hz(deg(1 + (o.n || 1)) + 12),
+        v = o.v || 1;
+      tone(d, t, 'sine', [[0, f * 0.5], [0.07, f * 1.1], [0.12, f]], [[0.01, 0.4 * v], [0.16, 0]]);
+      hiss(d, t, 0.14, 0.3 * v, 700, 240, 0.8);
     },
     mudcrack(d, t, o) {
       for (let i = 0; i < 4; i++) hiss(d, t + i * 0.036, 0.03, (0.3 + i * 0.1) * (o.v || 1), 1900 - i * 260, 700, 1);
@@ -2002,9 +2253,10 @@
     heave(d, t) {
       rattle(d, t, hz(4), { dur: 0.34, rate: 38, from: 0.8, to: 1.15, level: 0.7, floor: 0.3, mouth: [[240, 2, 1], [620, 4, 0.35]] });
     },
-    hurl(d, t) {
-      hiss(d, t, 0.3, 0.6, 500, 2200, 0.8);
-      rattle(d, t, hz(7), { dur: 0.16, rate: 50, from: 1.2, to: 0.8, level: 0.8, floor: 0.3, mouth: [[300, 2, 1], [800, 4, 0.4]] });
+    hurl(d, t, o) {
+      const v = o.v || 1;
+      hiss(d, t, 0.3, 0.6 * v, 500, 2200, 0.8);
+      rattle(d, t, hz(7), { dur: 0.16, rate: 50, from: 1.2, to: 0.8, level: 0.8 * v, floor: 0.3, mouth: [[300, 2, 1], [800, 4, 0.4]] });
     },
     // All of it, flat on the water.
     belly(d, t) {
