@@ -164,6 +164,7 @@
     spokeAt = 0, // when he stopped, or is going to
     saying = null; // what is on the water just now
   function speak(dt) {
+    if (TE.box.showing()) return; // nobody can see him, so he waits
     talkT -= dt;
     talkMin -= dt;
     const v = $('#voice');

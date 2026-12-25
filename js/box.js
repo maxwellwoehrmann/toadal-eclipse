@@ -969,7 +969,7 @@
         <button class="hold"><i></i><span>Hold to pour in flies</span></button>
         <input type="range" min="0" max="1000" value="0" aria-label="How many flies">
         <p class="ask"><button class="quiet" data-back>Take it back</button><button class="gold" data-open>Open it</button></p>
-        <p class="tell" role="status"></p></div>
+        <p class="tell"><span role="status"></span> <span aria-hidden="true"></span></p></div>
       <div class="who" hidden></div>
     </div>
     <button class="x" aria-label="Not now">×</button>`;
@@ -1155,14 +1155,18 @@
     i.setAttribute('aria-valuetext', n ? `${flies(n)}. ${X.TIERS.slice(0, 5).map((t, j) => `${t.name} ${pct(o[j])}`).join(', ')}` : 'nothing');
     $('[data-back]').disabled = !n;
     $('[data-open]').disabled = !(n >= least);
+    const [say, soon] = $('.tell').children;
     set(
-      $('.tell'),
+      say,
       poor
-        ? `It takes at least ${flies(least)}, and you have ${fmt(all)}.${wait > 0 && wait < 86400 ? ` There will be enough in ${TE.span(Math.max(1, wait))}.` : ''}`
-        : saving
-          ? `You are saving up for something that costs ${fmt(saving)}.`
-          : ''
+        ? `It takes at least ${flies(least)}, and you have ${fmt(all)}.`
+        : n && n < least
+          ? `The pond catches more than it did, and that is not enough any longer. The least is ${flies(least)}.`
+          : saving
+            ? `You are saving up for something that costs ${fmt(saving)}.`
+            : ''
     );
+    set(soon, poor && wait > 0 && wait < 86400 ? `There will be enough in ${TE.span(Math.max(1, wait))}.` : '');
   }
   function noRoom() {
     if (Q.d.classList.contains('noroom')) return;
@@ -1623,7 +1627,7 @@
       more = g.state.box.have && !RR.full();
     Q.phase = 'who';
     w.innerHTML = `<p class="tier" style="--c:${tint(r.t)}">${X.TIERS[r.t].name}</p>
-      <h2 tabindex="-1">${esc(r.m)}</h2>
+      <h2 tabindex="-1" aria-label="${esc(`${r.m}. ${X.TIERS[r.t].name} ${low(K.name)}.`)}">${esc(r.m)}</h2>
       <p class="kind">${esc(K.name)}. ${looks.length ? esc(cap(looks.join(looks.some(q => q.includes(',')) ? '; ' : ', '))) + '.' : ''}</p>
       <h3>When it is in charge</h3>
       <ul>

@@ -133,6 +133,40 @@ for (const r of rows.concat(X.TOADS, X.SPECIALS, X.PAIRS))
   }
 }
 
+// The box: what is on its page is what happens, and nobody loses a fly by looking in.
+{
+  const g = TE.createGame(null, 1e9),
+    R = g.rares,
+    S = g.state,
+    sum = a => a.reduce((x, y) => x + y, 0);
+  S.met.common = S.met.peeper = 1;
+  g.gain(1e9);
+  g.recalc();
+  ok(R.odds(R.least())[0] === 0 && !R.openBox(R.least()), 'the first box is never less than rare, and without a box there is nothing to open');
+  S.box.have = 1;
+  ok(R.openBox(R.least() - 1) === null && S.box.have === 1, 'a box can be opened with less than the least');
+  const f = S.flies,
+    r = R.openBox(R.least());
+  ok(r && r.t >= 1 && S.flies === f - R.least() && !S.box.have && S.rares.includes(r), 'the first box');
+  for (const n of [1, 10, 1e3, 1e5].map(k => k * R.minute())) {
+    const a = R.odds(n),
+      b = R.odds(n * 2);
+    ok(a.length === 6 && Math.abs(sum(a) - 1) < 1e-9 && a[5] === 0, 'the odds add up to all of it, and the rarest never comes out of a box');
+    ok(b[0] < a[0] && b[4] > a[4] && b[3] + b[4] > a[3] + a[4], 'twice as many flies, and it is not any luckier');
+  }
+  // In the reeds, out of the reeds, and never more there than there are.
+  Object.assign(S.box, { have: 0, reeds: 0, afloat: 0.5, on: 1, next: 1e9 });
+  g.tick(1);
+  ok(S.box.have === 1 && S.box.reeds === 1 && !S.box.afloat, 'one that nobody takes gets stuck in the reeds');
+  ok(R.fetchBox() && S.box.have === 1 && S.box.reeds === 0 && !R.fetchBox(), 'and can be fetched out of them, once');
+  R.keepBox('away');
+  S.box.afloat = 9;
+  R.keepBox('tap');
+  ok(S.box.have === 3 && S.box.reeds === 1 && !R.keepBox('tap'), 'three of them, and there is no room for a fourth');
+  for (let i = 0; i < 3; i++) R.openBox(R.least());
+  ok(S.box.have === 0 && S.box.reeds === 0, 'there are more boxes in the reeds than there are boxes');
+}
+
 // 3. A life, start to finish.
 let seed = 1;
 Math.random = () => {
