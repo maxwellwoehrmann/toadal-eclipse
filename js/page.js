@@ -272,32 +272,50 @@
   /* ---------- the tongue that fetches the shop ---------- */
   // In the beginning there is no shop. When your sixth fly is down your tongue goes out to the edge of the picture, and something sticks to it,
   // and you pull. This happens once ever: with an old pond, after a reload and in every other life the shop is simply there.
-  // A tap on a fly has the tongue at once, as always, and then the shop comes the rest of the way by itself.
+  // A tap on a fly has the tongue at once, as always. If it had not touched the edge yet it tries again, straight on from that fly, and
+  // otherwise the shop comes the rest of the way by itself.
   const $ = q => document.querySelector(q),
     HOLD = 0.2, // it does not come at once
     GIVES = 20, // but it gives a little, so many pixels
+    QUICK = 0.6, // whoever taps as often as that will not wait until he has swallowed
     MOST = 24; // and nobody moves by much more than that from one picture to the next, however slow the machine is
-  let F = null;
+  let F = null,
+    tapped = 0, // when, and how long after the one before
+    pace = 9;
   const fetching = () => !!F;
   // Where he licks: in the middle of the edge if it is underneath, and a little higher up if it is beside him.
   const edge = () => (F.side ? [V.W - 3, V.H * 0.36] : [V.W * 0.5, V.H - 3]);
   function bring(dt) {
+    if (V.tapT > tapped) {
+      pace = V.tapT - tapped;
+      tapped = V.tapT;
+    }
     if (!F) {
       const L = TE.game.state.life;
-      if (L.caught >= 6 && !L.metas && $('#game').dataset.stage === '1') F = { t: 0, how: 'wait' };
+      if (L.caught < 5 || L.metas || $('#game').dataset.stage !== '1') return;
+      if (!TE.ui.reading()) TE.ui.quiet(0.4); // it is nearly time, so nobody begins to say anything
+      if (L.caught >= 6) F = { t: 0, how: 'wait' };
       return;
     }
     F.t += dt;
+    const read = F.how !== 'wait' || F.to || !TE.ui.reading(); // what he is saying just now may be finished
+    if (read && !F.free) TE.ui.quiet(0.4); // and then nobody says anything until it is here
     if (F.how === 'wait') {
-      const busy = V.whip || V.tongues.some(o => o.q === V.hero && !o.over),
-        read = !TE.ui.reading();
-      if (read) TE.ui.quiet(0.4);
-      if ((!busy && read) || F.t > 1.5) lickEdge(busy);
+      const out = V.tongues.filter(o => o.q === V.hero && !o.over),
+        busy = V.whip || (F.to || pace < QUICK ? out.some(o => !o.hit) : out.length > 0);
+      if ((!busy && read) || F.t > 3) lickEdge(busy);
     } else if (F.how !== 'out') pull(dt);
   }
-  // How large it is going to be, and how far everybody has to move up for it. All of it is made now, while he is still swallowing and nothing
-  // else moves, and stands just outside. Then he licks, if he is not licking something else.
+  // Everything is made ready before he licks, and stands just outside.
   function lickEdge(busy) {
+    if (!F.to) prepare();
+    F.how = 'out';
+    if (busy) return come(); // he has not got a tongue to spare
+    const [x, y] = edge();
+    F.tongue = V.shoot(V.hero, { x, y, dead: true }, { w: 1.8, out: 0.13, hold: 9, onHit: come });
+  }
+  // How large it is going to be, and how far everybody has to move up for it.
+  function prepare() {
     const G = $('#game'),
       { W, H } = V,
       look = to => {
@@ -315,24 +333,23 @@
     F.to = look({ width: b.width, height: b.height });
     F.from = look({ width: W, height: H });
     V.room = null;
-    Object.assign(F, { how: 'out', soft: V.calm, k: 0, seen: 0, v: 0, was: [], far: Math.hypot(F.to.at[0] - F.from.at[0], F.to.at[1] - F.from.at[1]) }); // seen: how far it was in the last picture
-    if (!F.soft) {
-      V.cv.style.width = W + 'px';
-      V.cv.style.height = H + 'px';
-      G.style.setProperty('--shop', F.side ? F.size + 'px' : '0');
-      lay();
-      TE.ui.stage(2);
-    }
-    const [x, y] = edge();
-    if (busy) come();
-    else F.tongue = V.shoot(V.hero, { x, y, dead: true }, { w: 1.8, out: 0.13, hold: 9, onHit: come });
+    Object.assign(F, { soft: V.calm, k: 0, seen: 0, v: 0, was: [], far: Math.hypot(F.to.at[0] - F.from.at[0], F.to.at[1] - F.from.at[1]) }); // seen: how far it was in the last picture
+    if (F.soft) return;
+    V.cv.style.width = W + 'px';
+    V.cv.style.height = H + 'px';
+    G.style.setProperty('--shop', F.side ? F.size + 'px' : '0');
+    lay();
+    TE.ui.stage(2);
   }
-  // It has stuck to something. Or a fly has needed it on the way, and then the shop has to come by itself.
+  // It has stuck to something. Half of the time is nearly all of the way, so if a fly needs it then, it has just touched it.
   function come(g) {
-    Object.assign(F, { how: 'stuck', at: 0, hit: !!g && g.t >= g.out });
-    if (F.hit) {
+    const hit = !!g && g.t > g.out * 0.5;
+    if (g && !hit) return (F.how = 'wait');
+    Object.assign(F, { how: 'stuck', at: 0, hit });
+    if (hit) {
+      [g.x, g.y] = edge();
       A.sfx('slap');
-      V.smack(...edge(), V.U * 0.034);
+      V.smack(g.x, g.y, V.U * 0.034);
       V.hero.sqv += V.calm ? 0 : 5;
     }
     if (!F.soft) return;

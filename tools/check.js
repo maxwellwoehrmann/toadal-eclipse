@@ -867,7 +867,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   // The first shop comes in on the end of your tongue, once ever. Whoever has a pond already never sees that, and in Calm nothing slides.
   const page = fs.readFileSync(J('page.js'), 'utf8'),
     main = fs.readFileSync(J('main.js'), 'utf8');
-  ok(/caught >= 6 && !L\.metas && \$\('#game'\)\.dataset\.stage === '1'/.test(page), 'the tongue only goes for a shop that is not there yet, and only in the first life');
+  ok(/L\.metas \|\| \$\('#game'\)\.dataset\.stage !== '1'\) return;[^]{0,200}L\.caught >= 6\) F = /.test(page), 'the tongue only goes for a shop that is not there yet, and only in the first life');
   ok(/if \(stage > 1 && TE\.page\.fetching\(\)\) return;[^\n]*\n\s*U\.stage\(stage\);/.test(main), 'and the story waits for it');
   ok(/soft: V\.calm/.test(page) && /if \(!F\.soft\) return;/.test(page) && /'resize', \(\) => F/.test(page), 'in Calm it comes up slowly, and it does not mind being turned round');
   ok(TE.text.SAY.shop.length <= 62 && /SAY\.shop/.test(page), 'and what he says about it fits on a phone in one breath');
