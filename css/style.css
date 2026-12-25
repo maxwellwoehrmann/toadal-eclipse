@@ -998,7 +998,7 @@ em {
   opacity: 0;
 }
 /* everybody is holding their breath (acts-b.js), and that goes for the buttons. The count stays where it is */
-#game.still :is(#climb, #btnCroak, #btnStretch, #strip, #corner, #buffs) {
+#game.still :is(#climb, #btnCroak, #btnStretch, #strip, #slip, #corner, #buffs, .post, .back) {
   opacity: 0;
   transition: opacity 1.8s 0.3s;
 }

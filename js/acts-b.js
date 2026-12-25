@@ -2163,6 +2163,7 @@
       breathe(s, x > 0 && x < V.W && y > 0 && y < V.H ? [x, y] : null);
     };
     if (s.quietly) {
+      overAll();
       for (const n of ['pointerdown', 'keydown']) root.addEventListener(n, s.stop, { capture: true, passive: true });
       TE.ui.hush();
       document.querySelector('#game').classList.add('still');
@@ -2194,7 +2195,7 @@
     if (!s.quietly) return pay(s, 0.5);
     sfx(s.full ? 'hush.whole' : 'hush.out', { k: s.k });
     if (s.t > 1.5) for (const q of [...V.toads, V.hero]) V.after(rnd(0, 0.35), () => puffOut(q));
-    if (s.full) s.cast.word = 'you may breathe now';
+    if (s.full) s.cast.word = ''; // we say it ourselves, or it would be in the dark
     pay(s, s.k, { x, y: y + V.U * 0.02 });
   }
   function puffOut(q) {
@@ -2258,7 +2259,7 @@
       const u = ramp(s.t, s.end, s.end + (s.full ? 1.3 : 0.6));
       s.R = lerp(s.R0, far, u * u * (s.full ? 1 : 2 - u));
       s.on = Math.min(s.on, 1 - ramp(u, 0.7, 1));
-      if (u >= 1) return done2(s);
+      if (s.t > s.end + (s.full ? 2.1 : 0.6)) return done2(s);
     }
     const S = g.state;
     if (!s.end && s.quietly && S.croak < 0.3 && g.derived.add('auto.croak')) S.croak = 0.3; // it may come out by itself, but it can wait until then
@@ -2598,16 +2599,17 @@
   ];
   function drawFish(c, s) {
     const { W, U } = V,
-      t = s.t - 3.4,
-      L = U * 0.72;
-    if (t < 0 || TE.water.ground(W / 2, V.waterY(0.55)) === 'mud') return;
-    const x0 = W + L * 0.05 - t * U * 0.145,
-      y0 = V.waterY(0.6) + Math.sin(t * 0.35) * U * 0.03,
+      L = U * 0.72,
+      // by the time that you are made of glass he is right under you, however far it is
+      t = s.t - s.cast.time + 2.6,
+      x0 = V.hero.x - L * 0.5 - t * U * 0.145;
+    if (x0 > W + L * 0.1 || TE.water.ground(W / 2, V.waterY(0.55)) === 'mud') return;
+    const y0 = V.waterY(0.6) + Math.sin(t * 0.35) * U * 0.03,
       a = clear(s, clamp(x0 + L * 0.35, 0, W), y0),
       // he is in no hurry. It starts at his nose and gets to his tail a good deal later
       at = (u, v) => [x0 + u * L, y0 + (v + Math.sin(t * 1.7 - u * 3.4) * 0.055 * u * u) * L],
       way = pts => pts.forEach((p, i) => (i ? c.lineTo(...at(...p)) : c.moveTo(...at(...p))));
-    if (a < 0.05 || x0 < -L) return;
+    if (a < 0.05 || x0 < -L * 1.05) return;
     c.save();
     if (s.R > 0) {
       // you are not made of glass yet, and he is under your lily pad
@@ -2680,8 +2682,7 @@
     c.fill();
     beating(c, ...at(0.245, 0.03), L * 0.085, lub(lerp(s.t * 0.5, s.t, soft(ramp(s.t, 8, 13)))), a);
     c.restore();
-    if (x0 + L * 0.3 < W * 0.5 && s.quietly && !s.end && TE.main.once('carp'))
-      TE.main.voice('There is somebody down there. There always has been.', { p: 4 });
+    if (t > -1.6 && s.quietly && !s.end && TE.main.once('carp')) TE.main.voice('There is somebody down there. There always has been.', { p: 4 });
   }
   const beating = (c, x, y, z, b, a) => {
     const f = z * (1.5 + 0.55 * b);
@@ -2775,6 +2776,24 @@
       c.stroke();
     }
   }
+  // Until then it is over everything that anybody has put there, crates and cards and numbers, and so it joins in last of all.
+  let late = false;
+  function overAll() {
+    if (late) return;
+    late = true;
+    V.join('top', (c, W, H, U) => {
+      const s = on.glass;
+      if (!s || !s.quietly) return;
+      const k = s.end ? 1 - ramp(s.t, s.end, s.end + (V.slow ? 0.01 : 0.3)) : 1,
+        was = s.on;
+      if (k > 0) {
+        s.on *= k;
+        drawGlass(c, W, H, U);
+        s.on = was;
+      }
+      drawRing(c, W, H, U);
+    });
+  }
   // One light for every second. In the middle of them, very quietly, what it is worth so far.
   function drawRing(c, W, H, U) {
     const s = on.glass;
@@ -2786,6 +2805,12 @@
       a = ramp(s.t, 0.5, 1.6) * (1 - out),
       R = r * (1 + 0.03 * b + 0.25 * eOut(out)),
       gap = 0.075;
+    if (s.full) {
+      const k = ramp(s.t, s.end + 0.1, s.end + 0.4) * (1 - ramp(s.t, s.end + 1.7, s.end + 2.1));
+      c.globalAlpha = k;
+      if (k > 0) V.text(c, x, y - U * (0.055 + 0.012 * eOut(ramp(s.t, s.end, s.end + 2))), 'you may breathe now', clamp(U * 0.05, 19, 44), GOLD);
+      c.globalAlpha = 1;
+    }
     if (a <= 0.01) return;
     c.lineCap = 'round';
     for (const [w, fill] of [
@@ -3217,10 +3242,9 @@
     drawGone(c, W, H, U);
     drawBolt(c, W, H, U);
   });
-  // The glass is over everything in the pond, but under everybody's numbers.
-  V.join('top', drawGlass, true);
+  // Once somebody has breathed out the glass is over the pond, but under everybody's numbers: the sum is there before the colours are.
+  V.join('top', (...a) => on.glass && (on.glass.end || !on.glass.quietly) && drawGlass(...a), true);
   V.join('top', (c, W, H, U) => {
-    drawRing(c, W, H, U);
     drawBorn(c, W, H, U);
     drawPot(c, W, H, U);
     drawWood(c, W, H, U);
