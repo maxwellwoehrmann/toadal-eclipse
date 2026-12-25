@@ -89,7 +89,7 @@
     lampK: 0,
     flash: 0,
     purpleUp: 0,
-    bent: null,
+    strained: false, // your tongue is as far out as it goes, and there is nothing else it could do (chase.js)
     wrapping: new Set(), // parcels that belong to Susan already and are not in the web yet
     jig: { x: 0, y: 0, lx: 0, ly: 0 }, // Susan, when something is pulling at her, and where she is looking
     hover: false,
@@ -376,7 +376,7 @@
     else {
       for (const f of S.flies) {
         if (f.dead || (f.still && !q.hero)) continue;
-        const d = Math.hypot(f.x - hx, f.y - hy) * (f.special ? 0.25 : f.bent ? 0.1 : 1);
+        const d = Math.hypot(f.x - hx, f.y - hy) * (f.special ? 0.25 : 1);
         if (d < bd) {
           bd = d;
           best = f;
@@ -409,7 +409,10 @@
         q.puffT = dur;
       }
   }
-  const mouthOf = q => {
+  // Where a tongue starts. If the rest of it is round somebody's own face just now, that is the far end of it (q.curl, moments.js), unless it
+  // is the mouth itself you want.
+  const mouthOf = (q, mouth) => {
+    if (q.curl && !mouth) return q.curl;
     const m = mouthPoint(q.id),
       p = place(q),
       k = (p.size || q.size) / 100;
@@ -545,7 +548,7 @@
       f.vx += ((dx / d) * sp - f.vx) * k;
       f.vy += ((dy / d) * sp - f.vy) * k;
       if (d < S.U * 0.05 && !f.perch) {
-        if (!f.special && !f.bent && Math.random() < 0.16) {
+        if (!f.special && Math.random() < 0.16) {
           perch(f);
           if (!f.perch) wander(f);
         } else wander(f);
@@ -961,9 +964,9 @@
   function near(x, y, r) {
     const a = [];
     for (const f of S.flies) {
-      if (f.dead || f.held || (f.leaving && !f.bent)) continue;
-      const d = Math.hypot(f.x - x, f.y - y) - (f.grip || f.size) * (f.special || f.bent ? 0.7 : 0.45);
-      if (d < r) a.push([d - (f.special || f.bent ? r * 0.5 : f.still ? r * 0.2 : 0), f]);
+      if (f.dead || f.held || f.leaving) continue;
+      const d = Math.hypot(f.x - x, f.y - y) - (f.grip || f.size) * (f.special ? 0.7 : 0.45);
+      if (d < r) a.push([d - (f.special ? r * 0.5 : f.still ? r * 0.2 : 0), f]);
     }
     return a.sort((p, q) => p[0] - q[0]).map(p => p[1]);
   }
@@ -982,7 +985,6 @@
     for (const fn of hooks.touch) if (fn(x, y, reach(), 'tap')) return true;
     const hits = near(x, y, reach());
     if (hits.length) {
-      if (hits[0].bent) return dodge(hits[0]);
       if (g.canLick()) {
         // whatever was behind it feels it as well
         if (!sweeping) for (const fn of hooks.poke) fn(x, y, true);
@@ -1205,7 +1207,7 @@
   // Hold, and the tongue stays out at your finger, and whatever it touches sticks to it. It comes home when it is full, when you
   // let go, or when the first fly has been stuck there for a while. Then it goes out again.
   const LONG = { wait: 1.2, home: 0.17, rest: 0.09 };
-  const plain = f => !(f.dead || f.held || f.special || f.bent || f.leaving || f.past);
+  const plain = f => !(f.dead || f.held || f.special || f.leaving || f.past);
   function uncoil() {
     const q = S.hero,
       m = mouthOf(q),
@@ -1272,7 +1274,7 @@
       let best = null,
         bd = 1e9;
       for (const f of S.flies) {
-        if (f.dead || f.held || f.leaving || f.bent) continue;
+        if (f.dead || f.held || f.leaving) continue;
         const d = Math.hypot(f.x - w.x, f.y - w.y) * (f.special ? 0.3 : 1);
         if (d < bd) {
           bd = d;
@@ -1338,15 +1340,14 @@
     let best = null,
       bd = 0;
     for (const f of S.flies) {
-      if (f.dead || f.held || (f.leaving && !f.bent)) continue;
-      const d = Math.hypot(f.x - w.x, f.y - w.y) - (f.grip || f.size) * (f.special || f.bent ? 0.7 : 0.45) - r;
+      if (f.dead || f.held || f.leaving) continue;
+      const d = Math.hypot(f.x - w.x, f.y - w.y) - (f.grip || f.size) * (f.special ? 0.7 : 0.45) - r;
       if (d < bd && !(f.special && S.t - w.hitAt < 0.24)) {
         bd = d;
         best = f;
       }
     }
     if (!best) return;
-    if (best.bent) return dodge(best);
     if (best.special) {
       // something odd ends the lick, and rides home on the tip
       w.hitAt = S.t;
@@ -1869,30 +1870,6 @@
     return q;
   }
 
-  // One fly will not be caught. Not today.
-  function bringBent() {
-    S.bent = newFly('fly', { bent: true, x: -20, y: S.H * 0.3, size: S.U * 0.07 });
-    S.bent.wx = S.W * 0.42;
-    S.bent.wy = S.H * 0.3;
-    S.bent.until = S.t + 14;
-    S.flies.push(S.bent);
-  }
-  function dodge(f) {
-    if (f.leaving) return false;
-    const x = f.x,
-      y = f.y;
-    f.leaving = true;
-    f.vx = S.U * 1.6;
-    f.vy = -S.U * 1.2;
-    f.wx = S.W * 0.96;
-    f.wy = -S.H * 0.3;
-    f.flee = 5;
-    shoot(S.hero, { x, y, dead: true });
-    TE.audio.sfx('miss');
-    setTimeout(() => G().emit('bentGone', true), 500);
-    return true;
-  }
-
   // A toad you own catches something by itself. n is how many flies it was worth.
   function autoLick(id, n) {
     if (S.leaving) return;
@@ -2022,24 +1999,11 @@
     S.t += dt;
     for (const f of S.flies) stepFly(f, dt);
     S.flies = S.flies.filter(f => !f.dead);
-    if (S.bent) {
-      if (!S.bent.leaving && S.t > S.bent.until) {
-        S.bent.leaving = true;
-        S.bent.flee = 1.6;
-        S.bent.wx = S.W * 1.1;
-        S.bent.wy = -S.H * 0.2;
-        g.emit('bentGone', false);
-      }
-      if (S.bent.leaving && (S.bent.x > S.W + 30 || S.bent.y < -30)) {
-        S.bent.dead = true;
-        S.bent = null;
-      }
-    }
     let about = 0; // how many ordinary ones there are
-    for (const f of S.flies) if (!f.special && !f.bent) about++;
+    for (const f of S.flies) if (!f.special) about++;
     if (S.noFlies)
       for (const f of S.flies)
-        if (!f.leaving && !f.held && !f.bent) {
+        if (!f.leaving && !f.held) {
           f.leaving = true;
           f.still = false;
           f.perch = null;
@@ -2166,7 +2130,7 @@
     } else if (!D.sweep && S.sweepIn <= 0 && ((S.hover && S.ptr.in && S.ptr.mouse) || (S.keyHeld && !S.egg))) {
       if (S.keyHeld ? keyLick() : tap(S.ptr.x, S.ptr.y, true)) S.sweepIn = 0.45;
     }
-    const able = D.sweep && S.sweepIn <= 0 && !S.egg && !S.only && !S.carry && !S.noHero && !S.leaving && g.canLick(),
+    const able = D.sweep && S.sweepIn <= 0 && !S.egg && !S.only && !S.carry && !S.noHero && !S.leaving && !S.strained && g.canLick(),
       finger = S.ptr.down && !S.ptr.wet && !(S.grab && S.grab.q), // a finger in the water is only a finger
       hovering = S.hover && S.ptr.in && S.ptr.mouse && (S.whip ? S.whip.t < 0.7 || S.whip.on.length : near(S.ptr.x, S.ptr.y, reach()).length || lured(S.ptr.x, S.ptr.y, reach()));
     if (S.whip || able) stepLong(dt, able && (finger || S.keyHeld || hovering));
@@ -2192,7 +2156,7 @@
       q.aim.y = 0.2;
       q.look = q.aim;
       if (Math.random() < dt * 0.8) {
-        const f = S.flies.find(f => !f.held && !f.special && !f.bent && !f.past && !f.still && Math.hypot(f.x - q.x, f.y - q.y) < S.U * 0.25);
+        const f = S.flies.find(f => !f.held && !f.special && !f.past && !f.still && Math.hypot(f.x - q.x, f.y - q.y) < S.U * 0.25);
         if (f) {
           f.dead = true;
           burst(f.x, f.y, 3, ['#eefaff', '#5d6c7b']);
@@ -2872,7 +2836,7 @@
             c.stroke();
             c.setLineDash([]);
           }
-          if (f.bent) TE.scene.drawBent(c, f.x, f.y, f.size * f.grow, f.t, f.rot);
+          if (f.paint) f.paint(c, f); // one that is not like the others (chase.js)
           else drawFly(c, f.look || f.type, f.x, f.y, f.size * f.grow, f.t, f.rot, f.still ? 0.06 : undefined, f.deep < 0 ? mist : '');
         }
       paint('flies', c);
@@ -2940,7 +2904,7 @@
     for (const s of S.says) bubble(c, s);
     if (!S.over) paint('top', c);
     if (S.ptr.in && S.ptr.mouse && !hidden) {
-      const r = S.carry || (S.whip && S.whip.by) ? 0 : S.whip ? stickAt() : reach(), // a hand that is full does not catch flies
+      const r = S.carry || S.strained || (S.whip && S.whip.by) ? 0 : S.whip ? stickAt() : reach(), // a hand that is full does not catch flies
         first = st.life.caught < 1;
       c.beginPath();
       c.arc(S.ptr.x, S.ptr.y, r, 0, TAU);
@@ -3045,7 +3009,7 @@
         // One hand is full, and the other one can still catch.
         const [x, y] = at(e),
           [f] = e.pointerId === S.finger ? [] : near(x, y, reach());
-        if (f && !f.bent && G().canLick()) {
+        if (f && G().canLick()) {
           e.preventDefault();
           snap(f);
         }
@@ -3101,7 +3065,7 @@
       bd = 1e9;
     for (const f of S.flies) {
       if (f.dead || f.held || f.leaving) continue;
-      const d = Math.hypot(f.x - S.hero.x, f.y - S.hero.y) * (f.special || f.bent ? 0.1 : f.still ? 0.5 : 1);
+      const d = Math.hypot(f.x - S.hero.x, f.y - S.hero.y) * (f.special ? 0.1 : f.still ? 0.5 : 1);
       if (d < bd) {
         bd = d;
         best = f;
@@ -3109,7 +3073,7 @@
     }
     const l = lured(S.hero.x, S.hero.y, bd);
     if (l) return tap(l.x, l.y);
-    return best ? (best.bent ? dodge(best) : snap(best)) : false;
+    return best ? snap(best) : false;
   }
 
   function init(canvas) {
@@ -3172,8 +3136,6 @@
     ripple,
     keyLick,
     snap,
-    dodge,
-    bringBent,
     drawBent,
     near,
     shoot,

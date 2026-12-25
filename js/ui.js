@@ -129,17 +129,22 @@
   const ALL = X.TOADS.concat(X.AXOLOTL);
 
   /* ---------- the voice: one line at a time, never stacked ---------- */
+  // p: how much it matters, and what matters more is said first. cue: it belongs to something you are looking at, so it is said now, and
+  // before anything else, however much that matters. What it cuts short and nobody can have read yet is said again afterwards. Two that
+  // belong to what you are looking at take turns, unless they are about the same thing (tag): then only the later one is of any interest.
   function voice(text, o = {}) {
     const p = o.p === undefined ? 1 : o.p;
     if ((TE.finale && TE.finale.on && p < 9) || (TE.guests && TE.guests.now && p < 3)) return;
     if (talk.some(q => q.full === text) || (p < 1 && talk.length) || (p === 0 && !document.querySelector('#voice').classList.contains('off'))) return;
     if (o.tag) talk = talk.filter(q => q.tag !== o.tag); // only the latest news of the same thing
+    if (o.cue && saying && !saying.cue && talkMin > saying.min / 4 && !(o.tag && saying.tag === o.tag)) again();
     const bits = p < 9 && innerWidth < 640 ? breaths(text) : [text];
     talk.push({
       text: bits[0],
       rest: bits.slice(1),
       full: text,
       p,
+      cue: o.cue ? 1 : 0,
       tag: o.tag,
       keep: o.keep,
       on: o.on, // something that belongs to it, and happens when it is said
@@ -147,10 +152,16 @@
       at: performance.now(),
       secs: (bits.length < 2 && o.secs) || clamp(bits[0].length * 0.062, 2.4, 7)
     });
-    talk.sort((a, b) => b.p - a.p);
+    talk.sort((a, b) => b.cue - a.cue || b.p - a.p);
     for (let i = talk.length - 1; talk.length > 6 && i >= 0; i--) if (!talk[i].keep) talk.splice(i, 1);
-    if (p >= 3) talkT = Math.min(talkT, p >= 8 || o.cue ? 0 : Math.max(0.05, talkMin)); // cue: it belongs to something you are looking at, so now
+    const turns = saying && saying.cue && !(o.tag && saying.tag === o.tag);
+    if (p >= 3 || o.cue) talkT = Math.min(talkT, p >= 8 || (o.cue && !turns) ? 0 : Math.max(0.05, talkMin));
     return true;
+  }
+  // What had only just been said is said again when there is room. (The second half of it is in the queue already, and comes after it.)
+  function again() {
+    talk.unshift({ ...saying, rest: [], on: null, keep: 1, cue: 0, at: performance.now(), p: Math.min(8.6, saying.p + 1.1) });
+    talkMin = 0;
   }
   // On a phone there is room for about two lines between the buttons, so a long remark is made in two breaths.
   function breaths(t) {
@@ -166,15 +177,17 @@
   let talkMin = 0, // long enough to have been read
     spokeAt = 0, // when he stopped, or is going to
     saying = null; // what is on the water just now
+  // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him. The card is larger.
+  const mute = () => talkP < 9 && ((TE.scene.H < 300 && !!TE.moments.now) || (TE.scene.H < 360 && TE.scene.welcome()));
   function speak(dt) {
     talkT -= dt;
     talkMin -= dt;
-    const v = $('#voice');
-    // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him.
-    if (TE.scene.H < 360 && talkP < 9 && (TE.moments.now || TE.scene.welcome())) {
+    const v = $('#voice'),
+      only = TE.chase && TE.chase.now; // while that goes on nobody speaks of anything else (chase.js), and having to wait for it is not being late
+    if (only) for (const q of talk) if (q.tag !== 'chase') q.at += dt * 1000;
+    if (mute()) {
       v.classList.add('off');
-      // What had only just been said is said again when there is room. (The second half of it is in the queue already.)
-      if (saying && talkMin > 0) talk.unshift({ ...saying, rest: [], on: null, keep: 1, at: performance.now(), p: Math.min(8.6, saying.p + 1.1) });
+      if (saying && talkMin > saying.min / 4) again();
       saying = null;
       talkT = 0;
       return;
@@ -182,8 +195,10 @@
     if (talkT > 0) return;
     const now = performance.now();
     talk = talk.filter(q => q.p >= 4 || q.keep || now - q.at < (q.p < 3 ? 7000 : 18000)); // a remark that has missed its moment is not made
-    if (talk.length) {
-      const q = talk.shift();
+    const i = only ? talk.findIndex(q => q.tag === 'chase') : 0;
+    if (talk[i]) {
+      const [q] = talk.splice(i, 1);
+      if (q.cue) for (const o of talk) o.at += q.secs * 1000; // nor is it, if somebody has pushed in
       if (q.rest.length)
         talk.unshift({
           ...q,
@@ -202,7 +217,7 @@
       v.classList.remove('off');
       talkT = q.secs;
       talkP = q.p;
-      talkMin = Math.min(q.secs, 0.8 + q.text.length * 0.042);
+      talkMin = q.min = Math.min(q.secs, 0.8 + q.text.length * 0.042);
     } else if (talkP < 9) v.classList.add('off');
   }
 
@@ -1344,7 +1359,8 @@
     slots.forEach((y, k) => {
       if (L[i + k]) list.push([L[i + k], y]);
     });
-    const key = list.map(q => q[0].id).join() + C.clientHeight;
+    const sits = L[i] && !L[i].fly ? L[i + 1] : L[i], // it waits on the next one, but not on your own face, and not before it has got there
+      key = list.map(q => q[0].id).join() + C.clientHeight + !!TE.chase.now;
     if (key !== sig.climb) {
       if (sig.climb) name();
       sig.climb = key;
@@ -1370,7 +1386,7 @@
         n.className = 'stop' + (next ? ' next' : '');
         n.lastChild.textContent = next ? `${m.name}, ${dist(m.m)}` : '';
         mark(n.firstChild, 34, m.id);
-        if (next && m.fly && !S.life.eclipses) {
+        if (m === sits && !S.life.eclipses && !TE.chase.now) {
           const c = n.firstChild.getContext('2d');
           TE.scene.drawBent(c, 25, 9, 19, 0.1, 0.2, true);
         }
@@ -1859,7 +1875,9 @@
 
   // An improvement to you is food: your tongue comes out of the pond and takes the picture off its card. One to somebody else goes to
   // them by itself. Either way it is yours from the moment you press.
-  const mine = u => u.who === 'you' || u.who === 'croak';
+  const mine = u => u.who === 'you' || u.who === 'croak',
+    // Is this the very first thing you have ever eaten off a card?
+    firstBite = list => !S.life.metas && list.some(mine) && X.UPGRADES.filter(u => S.up[u.id] && mine(u)).length === list.filter(mine).length;
   function serve(n, u) {
     const at = sight(n.querySelector('canvas')),
       c = ghost(n),
@@ -1880,7 +1898,7 @@
           leave(c, true);
         }
       };
-      if (TE.page.lick(place, { home: () => answer([u]) })) {
+      if (TE.page.lick(place, { home: () => answer([u], true), first: firstBite([u]) })) {
         gap = 150;
         return;
       }
@@ -1889,11 +1907,12 @@
     send(pic, at, u);
     leave(c, true);
   }
-  // It has got there, and whoever it was for can feel it. Several at once all answer together.
-  function answer(list) {
+  // It has got there, and whoever it was for can feel it. Several at once all answer together. eaten: with your tongue, just now.
+  function answer(list, eaten) {
     const V = TE.scene;
     if (S.flags.egg || V.only) return;
     TE.audio.sfx('upgrade');
+    if (firstBite(list)) voice(TE.text.SAY.reflex, { p: eaten ? 5 : 2, cue: eaten, tag: 'neck', keep: 1 });
     const who = {};
     for (const u of list) {
       const id = mine(u) ? 'you' : u.who,
@@ -1986,12 +2005,12 @@
     p.quick = 0.16;
     return p;
   }
-  function full() {
+  function full(eaten) {
     const got = sweep.got;
     if ($('#ideas').querySelector('.taken:not(.going)')) clear();
     sweep = null;
     refresh(true);
-    if (got.length) answer(got);
+    if (got.length) answer(got, eaten);
   }
   // What was for somebody else leaves the shop by itself.
   function send(src, at, u) {
@@ -2357,6 +2376,7 @@
     update,
     voice,
     spoke: () => spokeAt,
+    telling: text => !mute() && (talk.some(q => q.full === text) || (!!saying && saying.full === text && talkMin > 0)), // is there still something of this that nobody can have read yet?
     news,
     roomy: () => matchMedia('(min-width: 640px) and (max-width: 979px) and (min-height: 431px), (min-width: 980px) and (min-height: 1000px)').matches, // as in style.css, .idea em
     show,

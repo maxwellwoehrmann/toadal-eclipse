@@ -8,16 +8,21 @@
 
   const BEATS = [
     { id: 'more', when: S => S.life.caught >= 2, until: S => S.life.caught > 14, say: 'There are more flies.' },
-    { id: 'twitch', when: S => S.life.caught >= 6, until: S => S.life.caught > 40, say: 'Something in your neck has started to twitch.' },
-    { id: 'reflex', when: S => S.up.reflex1, until: S => S.life.caught > 80, say: 'You did not do that. Your tongue did that.' },
+    {
+      id: 'twitch',
+      tag: 'neck', // SAY.reflex has the same one, so if this is still waiting to be said by then, it is not said
+      when: S => S.life.caught >= 6,
+      until: S => S.up.reflex1 || S.life.caught > 40,
+      say: 'Something in your neck has started to twitch.'
+    },
     {
       id: 'still',
-      when: S => S.flags.bent && S.life.settled >= 1,
+      when: S => S.flags.bent && S.life.settled >= 1 && S.run.secs > 70, // there is enough to look at before that
       say: 'It was sitting still. Your other toads cannot see a fly unless it moves. You can.'
     },
     {
       id: 'eleven',
-      when: S => S.run.stretch >= 1,
+      when: S => S.run.stretch >= 2, // the first one licks your eyebrow, and that is quite enough for one stretch
       until: S => S.run.stretch > 5,
       say: 'Your tongue is longer than it was. This is not how tongues work.'
     },
@@ -70,10 +75,10 @@
   const SAY = {
     start: 'You are a toad. There is a fly.',
     first: 'You are a toad. There was a fly.',
+    reflex: 'You did not do that. Your tongue did that.',
     bent: 'This one has a bent wing.',
     missed: 'It got away.',
-    bored: 'It had a look at you, and left.',
-    daisy: 'It is sitting on a daisy, 30 cm away. Your tongue is 10.',
+    daisy: 'It is sitting on a daisy, 30 cm away. You could start there.',
     night: 'It gets dark. The flies do not mind. Neither do the tree frogs.',
     rain: 'Rain. Everybody looks up.',
     wall: 'There is a fly on the wall. Not in the pond. On the wall.',
@@ -90,6 +95,7 @@
       'You would need a much longer tongue.',
       'One day.'
     ],
+    moonShort: 'The Moon. 384,400 km away. You have {reach}.', // the first of those, for a phone, where it has to be said in one breath
     noTongue: 'You have no tongue. You wave at it.',
     ready: 'You can reach it.'
   };
@@ -318,6 +324,7 @@
     }
   };
   const CARDS = [
+    { at: 'daisy', text: 'I am writing this on a daisy. It is thirty centimetres from your face. You look well. You look hungry, actually.' },
     { at: 'gnome', text: 'Nice try. The gnome says hello. He has not said it out loud, but you can tell.' },
     { at: 'cattail', text: 'You can see the whole pond from up here. You are smaller than you think.' },
     { at: 'giraffe', text: 'Have met a giraffe. Its tongue is half a metre long. It did not catch me either.' },

@@ -200,7 +200,7 @@
     c.globalAlpha = 1;
   }
 
-  // The eclipse, and the only time the game says its own name.
+  // The eclipse, and the second time the game says its own name. The first was hours ago (chase.js).
   let shape = null;
   function silhouette(Un) {
     if (shape) return shape;

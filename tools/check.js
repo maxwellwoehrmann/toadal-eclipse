@@ -1830,5 +1830,199 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   g.recalc();
   ok(g.derived.canMeta && g.derived.spawnNow > 0 && g.madeFor(g.derived.spawnNow + 1) > S.life.made, 'and then it can be laid, and the next one is still to come');
 }
+// 17. The narrator. ui.js needs a page, so he is cut out of it and given a clock and somebody to talk to.
+{
+  const t = fs.readFileSync(J('ui.js'), 'utf8'),
+    code = t.slice(t.indexOf('/* ---------- the voice'), t.indexOf('  // Change what is in a box without losing')),
+    narrator = (wide, tall = 500) => {
+      let now = 1e6;
+      const off = new Set(['off']),
+        v = { textContent: '', classList: { add: k => off.add(k), remove: k => off.delete(k), contains: k => off.has(k), toggle: () => 0 } },
+        W = { scene: { H: tall, welcome: () => false }, moments: { now: null }, chase: { now: null } },
+        f = new Function(
+          'TE, $, clamp, document, performance, innerWidth',
+          `let talk = [], talkT = 0, talkP = 0; ${code}; return { voice, speak, breaths, mute, queue: () => talk }`
+        )(W, () => v, (a, b, c) => Math.max(b, Math.min(c, a)), { querySelector: () => v }, { now: () => now }, wide),
+        heard = []; // what there was to read, and for how long
+      const go = secs => {
+        for (let i = 0; i < secs * 10; i++) {
+          now += 100;
+          f.speak(0.1);
+          const s = off.has('off') ? '' : v.textContent,
+            last = heard[heard.length - 1];
+          if (last && last[0] === s) last[1] += 0.1;
+          else heard.push([s, 0.1]);
+        }
+      };
+      return { ...f, W, heard, go, said: () => heard.map(h => h[0]).filter(Boolean).join(' | ') };
+    },
+    enough = s => 0.75 * (0.8 + s.length * 0.042); // for this long, and it has been read
+  const words = 'fly toad pond moon tongue reed gnome daisy nobody somebody quietly again never wet green spoon cow hat evening'.split(' '),
+    line = (id, long) => {
+      let s = 'Number ' + id;
+      while (s.length < long) s += ' ' + words[Math.floor(Math.random() * words.length)];
+      return (s.length > 62 ? s.replace(/^(.{20,50}?) /, '$1. ') : s) + '.';
+    };
+  let said = 0,
+    lost = '',
+    twice = '',
+    mixed = '',
+    again = 0;
+  for (let k = 0; k < 500; k++) {
+    const him = narrator(k % 2 ? 390 : 1280),
+      all = [];
+    for (let i = 0; i < 9; i++) {
+      const cue = Math.random() < 0.3,
+        q = { text: line(i, 18 + Math.random() * 80), p: 1 + Math.floor(Math.random() * 4), cue, keep: Math.random() < 0.4 };
+      if (him.queue().length < 5 && him.voice(q.text, q)) all.push(q);
+      him.go(Math.random() * Math.random() * 9);
+    }
+    him.go(120);
+    for (const q of all) {
+      const bits = k % 2 ? him.breaths(q.text) : [q.text];
+      said++;
+      let last = -1;
+      for (const b of bits) {
+        const times = him.heard.filter(h => h[0] === b);
+        if (times.length > 1) again++;
+        if ((q.cue || q.keep || q.p > 3) && !times.some(h => h[1] > enough(b) - 0.21)) lost = b;
+        if (times.filter(h => h[1] > enough(b) + 0.21).length > 1) twice = b;
+        const at = him.heard.findIndex(h => h[0] === b && h[1] > enough(b) - 0.21);
+        if (at >= 0 && at < last) mixed = b;
+        last = at;
+      }
+    }
+  }
+  ok(said > 3000 && again > 100, `he has been interrupted often enough: ${again} times in ${said} remarks`);
+  ok(!lost, 'nothing that matters is lost, whoever has pushed in: ' + lost);
+  ok(!twice, 'and nothing is said twice that could be read the first time: ' + twice);
+  ok(!mixed, 'and nobody hears the end of it first: ' + mixed);
+  const talk = (list, wide = 1280) => {
+    const him = narrator(wide);
+    for (const [text, o, secs] of list) {
+      him.voice(text, o);
+      him.go(secs);
+    }
+    him.go(40);
+    return him.said();
+  };
+  ok(talk([['A wart.', { p: 1 }, 0], ['A king.', { p: 6 }, 0], ['Look.', { p: 1, cue: 1 }, 0]]) === 'Look. | A king. | A wart.', 'what belongs to the picture goes first, however little it matters');
+  ok(talk([['A long story about a cow and a hat.', { p: 6 }, 0.5], ['Look.', { p: 2, cue: 1 }, 0]]) === 'A long story about a cow and a hat. | Look. | A long story about a cow and a hat.', 'at once, and what nobody could read is said again');
+  ok(talk([['A long story about a cow and a hat.', { p: 6 }, 2.1], ['Look.', { p: 2, cue: 1 }, 0]]) === 'A long story about a cow and a hat. | Look.', 'but not what everybody could');
+  ok(talk([['Look here, there is a fly on the wall.', { p: 3, cue: 1 }, 0.5], ['And here.', { p: 3, cue: 1 }, 0]]) === 'Look here, there is a fly on the wall. | And here.', 'two pictures take turns');
+  {
+    const him = narrator(1280),
+      tag = { p: 3, cue: 1, tag: 'wall' };
+    him.voice('Look here, there is a fly on the wall.', tag);
+    him.go(0.5);
+    him.voice('It has gone.', tag);
+    him.go(0.3);
+    ok(him.said().endsWith('| It has gone.'), 'unless they are the same picture');
+    ok(narrator(390, 290).mute() === false && (him.W.moments.now = {}) && him.mute() === false, 'he may speak beside a glass');
+  }
+  {
+    // while the one with the bent wing is here
+    const him = narrator(390);
+    him.voice('You have a new wart. Peckish. All flies +1%.', { p: 1 });
+    him.go(0.4);
+    him.W.chase.now = {};
+    him.voice(TE.text.SAY.bent, { p: 7, cue: 1, tag: 'chase' });
+    him.voice('It gets dark.', { p: 4 });
+    him.voice('There is something else.', { p: 2 });
+    him.go(12);
+    ok(him.said().endsWith('| ' + TE.text.SAY.bent) && him.heard[him.heard.length - 1][0] === '', 'nobody speaks of anything else in the meantime');
+    him.W.chase.now = null;
+    him.voice(TE.text.SAY.daisy, { p: 5 });
+    him.go(30);
+    ok(him.said().endsWith(`| ${TE.text.SAY.daisy} | It gets dark. | You have a new wart. Peckish. All flies +1%. | There is something else.`), 'and it is all said afterwards: ' + him.said());
+  }
+  // Every landmark has its glass open for four seconds at most, and by then the last thing about it has been there for one, or nearly.
+  const him = narrator(390),
+    first = s => him.breaths(s).slice(0, -1).reduce((a, b) => a + Math.max(2.4, b.length * 0.062), 0);
+  for (const m of X.MARKS.concat(X.BEYOND)) ok(first(m.say) < 3.05, `can be read while there is something to see: ${m.id}, ${first(m.say).toFixed(1)} s`);
+  for (const s of [X.MARK.eyebrow.say, TE.text.SAY.reflex, TE.text.SAY.wall, TE.text.SAY.wallGot, TE.text.SAY.bent, TE.text.SAY.daisy, TE.text.SAY.moonShort.replace('{reach}', '10 cm')])
+    ok(him.breaths(s).length === 1, 'is said in one breath, also on a phone: ' + s);
+}
+// 18. The first evening: what is said when, and the one that gets away.
+{
+  require(J('chase.js')); // the rules of it. The rest needs a pond
+  const T = TE.text,
+    F = TE.chase,
+    beat = id => T.BEATS.find(b => b.id === id),
+    g = TE.createGame(null, 0),
+    S = g.state;
+  S.life.caught = 7;
+  ok(beat('twitch').when(S, g.derived) && !beat('twitch').until(S, g.derived), 'something twitches after the sixth fly');
+  S.up.reflex1 = 1;
+  ok(beat('twitch').until(S, g.derived) && !beat('reflex'), 'but not when it is a reflex already. That has its own moment, when you have eaten the card');
+  ok(fs.readFileSync(J('ui.js'), 'utf8').includes(`SAY.reflex, { p: eaten ? 5 : 2, cue: eaten, tag: '${beat('twitch').tag}'`), 'and what is still waiting to be said about the twitch is not said then');
+  S.flags.bent = 1;
+  S.life.settled = 1;
+  S.run.secs = 69;
+  ok(!beat('still').when(S), 'whoever sits still can wait until there is less to look at');
+  S.run.secs = 71;
+  ok(beat('still').when(S), 'which is after a minute and ten seconds');
+  S.run.stretch = 1;
+  ok(!beat('eleven').when(S), 'the first stretch licks your eyebrow, and nobody talks about anything else');
+  S.run.stretch = 2;
+  ok(beat('eleven').when(S) && !beat('eleven').until(S), 'the second one makes your tongue longer');
+
+  // It comes at the twentieth fly of the first life, and never in any other.
+  const at = (caught, secs, o = {}) => F.due({ flags: o.flags || {}, life: { caught, metas: o.metas || 0 }, run: { secs } });
+  ok(at(20, 26) && !at(19, 99) && !at(20, 20) && at(5000, 9000), 'at the twentieth, or as soon after that as there is time');
+  ok(!at(20, 26, { flags: { bent: 1 } }) && !at(20, 26, { metas: 1 }) && !at(5000, 60, { metas: 17 }), 'and only on the first evening');
+  const old = { life: { metas: 3, eclipses: 0 }, flags: {} };
+  F.owe(old);
+  ok(!old.flags.title && !F.writes(old, 'daisy') && F.writes(old, 'gnome'), 'nor does an old pond get the title, or the first letter');
+  ok(F.late(old, 'daisy') && !F.late(old, 'gnome') && /TE\.chase\.late\(S, at\)/.test(fs.readFileSync(J('main.js'), 'utf8')), 'not even if it has been waiting for that all along');
+  const young = { life: { metas: 0, eclipses: 0 }, flags: {} };
+  F.owe(young);
+  ok(young.flags.title === 1 && F.writes(young, 'daisy'), 'a young one does');
+  young.flags.title = 2;
+  F.owe(young);
+  ok(young.flags.title === 2, 'once');
+  ok(T.CARDS[0].at === 'daisy' && new Set(T.CARDS.map(c => c.at)).size === T.CARDS.length, 'the first letter comes from the daisy, and there is only one from anywhere');
+  // Afterwards you are told where it is now, however quick you are.
+  const L = X.MARKS.concat([X.MARK.moon]),
+    where = (marks, ...got) => F.where({ run: { marks } }, L, got.map(id => ({ mark: X.MARK[id] })));
+  ok(where(0) === T.SAY.daisy && where(1) === T.SAY.daisy && where(1, 'eyebrow') === T.SAY.daisy, 'it is on the daisy, and licking your own eyebrow first does not say that');
+  ok(where(2) === L[2].fly && where(2, 'eyebrow', 'daisy') === '', 'or further on, and nobody says so twice');
+  ok(F.short(0.1, X.MARK.moon.m) === 'short by 384,399,999.9 m' && F.short(1e6, X.MARK.moon.m) === 'short by 383,400,000 m', 'he is short by what it says: ' + F.short(0.1, X.MARK.moon.m));
+
+  // The line from the ladder to the Moon is there for as long as that is the Moon you are stretching for, and says how far it is.
+  let seen = 0;
+  for (const type of ['', ...X.MOONS.map(m => m.id)])
+    for (let n = type ? 1 : 0; n < 34; n += type ? 4 : 1) {
+      const g = TE.createGame(null, 0),
+        S = g.state,
+        line = () => F.far(S, g.recalc(), g.moonM());
+      S.life.eclipses = n;
+      S.life.metas = n;
+      ok(n || line() === 0, 'not before there is a ladder');
+      S.flags.bent = 1;
+      S.moonType = type;
+      const m = g.recalc() && g.moonM();
+      ok(line() === m && Math.abs(m / (X.MARK.moon.m * 2 ** n * g.derived.x('moon.near')) - 1) < 1e-9 && !/NaN|undefined|e\+/.test(TE.dist(line())), `after ${n} of them it is ${TE.dist(m)} away ${type}`);
+      S.run.lift = Math.ceil(Math.log(m / g.derived.reach) / Math.log(g.derived.ratio)) + 2;
+      ok(g.recalc().reach >= m && line() === 0, 'until you can touch it');
+      S.flags.moonless = 1;
+      S.run.lift = 0;
+      ok(line() === 0, 'and not while it is in your stomach');
+      S.flags.moonless = 0;
+      S.flags.egg = 1;
+      ok(line() === 0, 'and an egg does not stretch');
+      seen++;
+    }
+  ok(seen > 60, 'every Moon has been tried');
+
+  // How long things take. They are written down where they happen.
+  const read = f => fs.readFileSync(J(f), 'utf8'),
+    B = eval('(' + read('moments.js').match(/const BROW = (\{[^}]+\})/)[1] + ')'),
+    [, out, , stick, home] = read('page.js').match(/const OUT = ([\d.]+),\s+NEXT = ([\d.]+),\s+STICK = ([\d.]+),\s+HOME = ([\d.]+)/).map(Number);
+  ok(B.wait === 1.5 && Math.abs(B.off - B.hit - 1.5) < 1e-9 && B.home > B.off, 'your tongue is on your eyebrow for a second and a half, and waits for as long at most');
+  ok(Math.abs((out + stick + home) * 3 - 1) < 0.05 && /slow: o\.first \? 3 :/.test(read('page.js')), 'the first thing off a card takes a second');
+  const sounds = new Set(fs.readdirSync(J('')).flatMap(f => [...read(f).matchAll(/^ +(\w+)\(\w+, t(?:, \w+)?\) \{/gm)].map(m => m[1])));
+  for (const [, id] of read('chase.js').matchAll(/sfx\('(\w+)'/g)) ok(sounds.has(id), 'there is no such sound: ' + id);
+}
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

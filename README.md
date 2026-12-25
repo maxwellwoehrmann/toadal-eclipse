@@ -34,6 +34,7 @@ What it feels like. None of these change a number, and each can be read by itsel
 | `js/answers.js`, `answers-far.js`, `answers-you.js`, `answers-hats.js` | What everything does when you tap it: the rule, the sky, the house and the tune; the far bank and the other ponds; your own face; your hats. |
 | `js/water.js` | What the pond does under a finger: drops, wakes, lily pads that rock, tadpoles, reeds, the strings of the web. |
 | `js/bets.js` | Somebody says that you cannot do something. |
+| `js/chase.js` | The one that gets away: a fly in front of the Moon, once, at the twentieth catch. What comes of it: the title, and the line from the ladder to the Moon. |
 | `js/court.js` | Late in every life the frogs want a king, and from the second life on, if there is time, a queen as well: the three who offer, the card on which you choose, and whoever sits beside you afterwards. What each of them brings is in `X.ROYALS` in `data.js`. |
 | `js/lives.js` | Between two lives: the farewell, the egg and the hatch. |
 | `js/guests.js`, `callers.js` | Who comes down to the water when you sit still: the rules and words, and the drawings. |
