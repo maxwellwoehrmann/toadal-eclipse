@@ -427,6 +427,7 @@
   function stepCroak(dt) {
     if (!C) return;
     if (quiet()) return settle();
+    TE.game.waitStreak(); // there is not a fly left in the sky, so a run waits until there is
     const c = C,
       was = c.t,
       q = V.hero,
@@ -1445,6 +1446,7 @@
       thump = V.calm ? 0 : Math.max(0, 1 - (V.t - beatAt) / 0.2),
       R = Math.max(24, U * 0.046) * (0.7 + 0.3 * gone) * (1 + 0.13 * kick + 0.2 * thump),
       w = Math.max(4, R * 0.17);
+    V.disc = { x, y, r: R + w, t: V.t }; // numbers keep out of its way
     if (soon) shine(c, '255,226,122', x, y, R * 1.9, R * 1.9, 0.45 + 0.4 * thump);
     c.beginPath();
     c.arc(x, y, R + w * 0.8, 0, TAU);

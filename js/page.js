@@ -153,7 +153,7 @@
       l.y = l.from[1] + (p.y - l.from[1]) * e;
       if (k >= 1) {
         l.on.push({ art: p.art, size: p.size || 42, x: p.x, y: p.y, t: 0 });
-        l.smacks.push({ x: p.x, y: p.y, r: (p.size || 42) * 0.5, big: false, t: 0, a: l.on.length });
+        l.smacks.push({ x: p.x, y: p.y, r: (p.size || 42) * 0.7, big: false, star: true, t: 0, a: l.on.length });
         const next = p.hit(false) || l.more.shift();
         if (l !== L) return;
         if (next) go(l, next);
@@ -220,6 +220,7 @@
       my = l.my - oy,
       cx = l.cx - ox,
       cy = l.cy - oy;
+    for (const q of l.smacks) if (q.t < V.lasts(q)) V.drawSmack(c, { ...q, x: q.x - ox, y: q.y - oy });
     V.tonguePath(
       c,
       w,
@@ -255,7 +256,6 @@
       c.drawImage(b.art, -s / 2, -s / 2, s, s);
       c.restore();
     }
-    for (const q of l.smacks) if (q.t < 0.13) V.drawSmack(c, { ...q, x: q.x - ox, y: q.y - oy });
   }
   V.join('step', step);
   V.join('front', c => {

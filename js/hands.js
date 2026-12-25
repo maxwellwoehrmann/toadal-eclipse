@@ -263,6 +263,7 @@
     w.on.push({ id: f.look || f.type, x: f.x, y: f.y, size: f.size * f.grow, t: 0, seed: f.t, still, u });
     w.next = GAP;
     TE.game.holdStreak();
+    V.hit(f.x, f.y, V.bang(f) * 0.5);
     A.sfx('bead', { i: w.on.length - 1, pan: panOf(f.x) });
   }
   // Hold it still for long enough and it is somewhere to sit.

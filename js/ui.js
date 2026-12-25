@@ -1156,6 +1156,7 @@
         Object.keys(S.marks).length,
         S.cards.length,
         S.golden,
+        D.share,
         TE.guests ? TE.guests.key() : '',
         TE.pairs ? TE.pairs.key() : '',
         TE.letters ? TE.letters.key() : ''
@@ -1172,6 +1173,8 @@
     }
     L.innerHTML = '';
     if (page === 'toads') {
+      const part = D.share === X.SHARE ? 'a hundredth' : +(D.share * 100).toFixed(1) + '%';
+      if (D.share) L.append(el('p', 'soft', `Every catch of yours also brings ${part} of what the pond makes in a second.`));
       if (S.life.kings || S.run.king)
         L.append(el('p', 'soft', `Late in every life the frogs want a king, and from the second life on, if there is time, a queen as well. If the two are of the same kind: all flies +${Math.round((X.COUPLE - 1) * 100)}%.`));
       for (const q of ALL) {
@@ -1528,7 +1531,7 @@
     if (n > 0) road.add(q);
     return (x, y, o = {}) => {
       if (!road.has(q)) return;
-      const many = clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16),
+      const many = Math.min(n, clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16)), // one fly is one fly
         land = (k, first) => arrive(q, k, first);
       if (x === undefined || !TE.moments.stream(x, y, many, { text: '+' + fmt(n), ...o, sum: n, land })) road.delete(q);
     };

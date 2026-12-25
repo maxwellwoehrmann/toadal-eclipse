@@ -30,6 +30,7 @@ What it feels like. None of these change a number, and each can be read by itsel
 | `js/pairs.js` | Two odd flies that belong together, and what the two of them make. |
 | `js/swarms.js` | What happens in the sky: the midges in the evening, and the fly-past. |
 | `js/arrivals.js`, `deliveries.js`, `crowd.js` | Everybody who moves in, everything you have delivered, and what they all do when nothing is happening. |
+| `js/gerald.js` | The first fly that somebody else catches. Once ever, and it takes about as long as a blink. |
 | `js/answers.js`, `answers-far.js`, `answers-you.js`, `answers-hats.js` | What everything does when you tap it: the rule, the sky, the house and the tune; the far bank and the other ponds; your own face; your hats. |
 | `js/water.js` | What the pond does under a finger: drops, wakes, lily pads that rock, tadpoles, reeds, the strings of the web. |
 | `js/bets.js` | Somebody says that you cannot do something. |

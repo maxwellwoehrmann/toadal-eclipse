@@ -244,8 +244,11 @@
         ? (0.03 / 60) * x('cane.rate') * (ownCane + (S.free.cane || 0)) * Math.max(0, 1 - (S.free.cane || 0) / (D.caneCap || 1))
         : 0;
 
+      // How much of what the pond makes in a second is in every catch of yours as well. From the first toad on that is a hundredth. 'Eat with
+      // the family' puts two in its place, and whatever else you have learned or are wearing comes on top.
+      D.share = add('share') + (D.total && !S.up.share1 ? X.SHARE : 0);
       const own = (1 + add('click')) * x('click') * all,
-        cut = D.perSecAll * add('share');
+        cut = D.perSecAll * D.share;
       D.click = (own + cut) * x('hand');
       D.clickOn = (own * x('bounce.share') + cut * Math.min(1, 0.2 * x('bounce.share'))) * x('hand');
       D.reflex = add('reflex');
@@ -464,9 +467,12 @@
     function eat(still, bounced, k) {
       const st = chew(),
         crit = Math.random() < D.crit,
-        v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + (k === 1 ? 0 : st.rest || 0),
+        // half a fly is kept for the next one, or a good run would be worth nothing to begin with. Before there is a toad, a fly is a fly
+        keep = D.total > 0 || k !== 1,
+        rest = keep ? st.rest || 0 : 0,
+        v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + rest,
         n = Math.max(1, Math.floor(v));
-      if (k !== 1) st.rest = Math.max(0, Math.min(1, v - n)); // half a fly is kept for the next one
+      if (keep) st.rest = Math.max(0, Math.min(1, v - n));
       gain(n);
       st.sum = (st.sum || 0) + n;
       S.run.hand += n;
@@ -520,6 +526,10 @@
     const holdStreak = () => {
       if (S.streak.n) S.streak.left = Math.max(S.streak.left, D.streakTime);
       S.quiet = 0;
+    };
+    // Nor is it while you are paying for something, or while everybody croaks and there is not a fly left in the sky. Neither of those wakes anybody.
+    const waitStreak = () => {
+      if (S.streak.n) S.streak.left = Math.max(S.streak.left, D.streakTime);
     };
     function fill() {
       const st = S.streak;
@@ -712,6 +722,7 @@
       if (!D.canCroak || S.croak > 0) return false;
       const n = Math.max(1, Math.floor(seconds(D.croakSecs) + D.click * D.swarm * x('croak.power')));
       gain(n);
+      waitStreak();
       S.croak = D.croakCool;
       S.run.croaks++;
       S.life.croaks++;
@@ -1154,6 +1165,7 @@
     // It has been bought, by whoever it was. If that was only some of them, you go on saving for the rest.
     function got(k, id, n = 1) {
       const q = S.save;
+      if (!auto) waitStreak(); // a hand that is paying cannot catch anything
       if (q && q.k === k && q.id === id) S.save = q.n > n ? { ...q, n: q.n - n } : null;
     }
     function saveUp() {
@@ -1262,6 +1274,7 @@
       catchString,
       mouthful,
       holdStreak,
+      waitStreak,
       catchSpecial,
       canLick,
       cheer,
