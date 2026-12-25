@@ -47,25 +47,25 @@
     return [[r.k, m]].concat(r.w ? [[r.w, 1 + (m - 1) / 2]] : []);
   };
   const better = (id, m) => (id === 'surinam' ? `${more(m, 'many')} toads climb out of the Surinam toads` : `${X.TOAD[id].many} catch ${more(m)}`);
-  // The same, and how its army is getting on.
+  // The same, and how its army is getting on: how many there are, how many it takes, and all of it in words.
   function army(id, m) {
-    const own = S.toads[id] || 0,
-      n = R.mass(id),
+    const n = R.mass(id),
       to = R.need(id),
       c = R.calls(id),
       so = `${fmt(n)} of ${fmt(to)}`;
-    return {
-      n,
-      to,
-      say: !own
-        ? `${better(id, m)}, once there are any.`
-        : n >= to
-          ? `${better(id, m)}. There are ${fmt(n)}, enough for one giga frog.`
-          : c
-            ? `${better(id, m)}, and ${Math.max(1, Math.round(c))} recruits turn up a minute: ${so}`
-            : `${better(id, m)}. No others will come until you buy one: ${so}`
-    };
+    let say = better(id, m);
+    if (!n && S.giga[id]) say += ', the giga frog as well. Buy one, and others will come.';
+    else if (!n) say += ', once there are any.';
+    else if (n >= to) say += `. There are ${fmt(n)}, enough for one giga frog.`;
+    else if (c) say += `, and ${Math.max(1, Math.round(c))} recruits turn up a minute: ${so}`;
+    else say += `. No others will come until you buy one: ${so}`; // five for each one you have bought, and no more
+    return { n, to, say };
   }
+  // What somebody is called for short. A Percy from Upstairs is Percy, but The Boss is The Boss.
+  const nick = m =>
+    /^(the|a|an|sir|lady|lord|dame|king|queen|prince|princess|mr|mrs|ms|miss|dr|old|little|big|saint|st)\.?$/i.test(m.split(' ')[0])
+      ? m
+      : m.split(' ')[0];
 
   /* ---------- pictures ---------- */
   // How much room each kind takes up, measured once: a flying frog is all hands, and a purple frog is all middle. In a toad's own units.
@@ -107,12 +107,7 @@
     c.fillStyle = '#f7ecc4';
     c.fill();
     c.fillStyle = '#e9d9a4';
-    for (const [dx, dy, k] of [
-      [-0.52, -0.3, 0.17],
-      [0.5, -0.46, 0.12],
-      [0.66, 0.14, 0.15],
-      [-0.7, 0.22, 0.1]
-    ]) {
+    for (const [dx, dy, k] of [[-0.52, -0.3, 0.17], [0.5, -0.46, 0.12], [0.66, 0.14, 0.15], [-0.7, 0.22, 0.1]]) {
       oval(c, x + dx * r, y + dy * r, k * r, k * r * 0.9);
       c.fill();
     }
@@ -133,13 +128,7 @@
   const SIGN = {
     storm(c) {
       c.moveTo(0.16, -0.86);
-      for (const [x, y] of [
-        [-0.5, 0.14],
-        [-0.06, 0.14],
-        [-0.18, 0.86],
-        [0.52, -0.2],
-        [0.06, -0.2]
-      ])
+      for (const [x, y] of [[-0.5, 0.14], [-0.06, 0.14], [-0.18, 0.86], [0.52, -0.2], [0.06, -0.2]])
         c.lineTo(x, y);
       c.closePath();
     },
@@ -295,13 +284,7 @@
     c.fillStyle = '#a9835a';
     c.fillRect(x + r * 0.42, y, r, h * 2.4);
     c.beginPath();
-    for (const [a, b, d] of [
-      [-0.62, 0.3, 0.8],
-      [-0.24, 0.5, 1],
-      [0.2, 0.4, 0.7],
-      [0.62, 0.34, 1],
-      [0.84, 0.5, 0.8]
-    ]) {
+    for (const [a, b, d] of [[-0.62, 0.3, 0.8], [-0.24, 0.5, 1], [0.2, 0.4, 0.7], [0.62, 0.34, 1], [0.84, 0.5, 0.8]]) {
       c.moveTo(x + r * a, y + h * b + ry * 0.4);
       c.lineTo(x + r * a * 1.06, y + h * (b + d));
     }
@@ -319,21 +302,12 @@
     c.stroke();
     c.lineWidth = Math.max(0.8, r * 0.026);
     c.strokeStyle = '#c7a469';
-    for (const [d, o] of [
-      [0.8, 0],
-      [0.58, 0.03],
-      [0.36, 0.05],
-      [0.14, 0.06]
-    ]) {
+    for (const [d, o] of [[0.8, 0], [0.58, 0.03], [0.36, 0.05], [0.14, 0.06]]) {
       oval(c, x - r * o, y - ry * o, r * d, ry * d);
       c.stroke();
     }
     // moss, on the side where it is damp
-    for (const [a, d] of [
-      [-0.98, 0.13],
-      [-0.8, 0.17],
-      [-0.6, 0.12]
-    ]) {
+    for (const [a, d] of [[-0.98, 0.13], [-0.8, 0.17], [-0.6, 0.12]]) {
       const px = x + r * a,
         py = y + ry * Math.sqrt(1 - a * a) * 0.95;
       oval(c, px, py + r * 0.05, r * d, r * d * 0.8);
@@ -537,7 +511,8 @@
   }
 
   /* ---------- the page ---------- */
-  const seen = new Set(); // whom you have had a look at
+  const met = new Set(), // who has been on this page while you were looking at it
+    seen = new Set(); // and who is not new here any more
   let looked = 0, // how many boxes were waiting when you were last here
     begun = false,
     up = 0, // who has just stepped up
@@ -548,7 +523,7 @@
     S = g.state;
     D = g.derived;
     R = g.rares;
-    for (const r of S.rares) seen.add(r.u);
+    for (const r of S.rares) met.add(r.u) && seen.add(r.u);
     P = el('div', 'panel');
     P.innerHTML =
       '<div id="rFirst"></div><div id="rLead"><h2>In charge</h2><div class="places"></div></div><div class="side"><div id="rBox"><h2>Boxes</h2><div class="waits"></div></div><div id="rNest"><h2>The nest</h2><div class="lie"></div></div></div><div id="rAll"><h2>Everybody <small></small></h2><div class="folk"></div></div>';
@@ -563,17 +538,28 @@
     sigs[id] = key;
     hold(P.querySelector(id), fn);
   }
-  // Somebody has turned to this page. If there was a dot on the tab, this is what it was about.
+  // What there is on it that you do not know about yet: an egg that wants to come out, a box, or somebody.
+  function news() {
+    looked = Math.min(looked, S.box.have); // some of them have been opened since
+    return S.eggs.some(e => !e.left) ? '#rNest' : S.box.have > looked ? '#rBox' : S.rares.some(r => !met.has(r.u)) ? '#rAll h2' : '';
+  }
+  // You have turned to this page. If there was a dot on the tab, it opens at what that was about.
   function turn() {
-    const to = S.eggs.some(e => !e.left) ? '#rNest' : S.box.have > looked ? '#rBox' : S.rares.some(r => !seen.has(r.u)) ? '#rAll h2' : '';
+    const to = news();
+    for (const u of met) seen.add(u);
     draw();
-    if (to) P.querySelector(to).scrollIntoView({ block: 'nearest' });
+    if (!to) return;
+    const a = P.querySelector(to).getBoundingClientRect(),
+      b = P.getBoundingClientRect(),
+      by = Math.min(a.bottom - b.bottom, a.top - b.top) + 12;
+    if (by > 0) P.scrollTop += by;
   }
   function draw() {
     const first = !S.rares.length && !S.life.boxes; // there is one thing to do, so there is one thing on the page
     for (const id of ['#rLead', '#rBox', '#rNest', '#rAll']) P.querySelector(id).hidden = first;
     P.querySelector('#rFirst').hidden = !first;
     looked = S.box.have;
+    for (const r of S.rares) met.add(r.u);
     if (first) return drawFirst();
     drawLead();
     drawBoxes();
@@ -614,65 +600,62 @@
     return S.rares.filter(r => !S.lead.includes(r.u) && S.me !== r.u && !taken.includes(r.k));
   };
   const WHERE = '<span class="pic"><canvas class="wood"></canvas><canvas class="on"></canvas>';
+  // plate: what it says on the stump. inner: what is under it, on the button as well.
+  function spot(i, cls, plate, inner, fn) {
+    const q = el('div', 'place ' + cls),
+      b = el('button', '', `${WHERE}<i class="plate">${plate}</i></span><b>${inner}</b>`);
+    b.dataset.k = 'place' + i;
+    b.onclick = fn;
+    q.append(b);
+    return q;
+  }
+  function taken(i, r) {
+    const q = spot(i, up === r.u ? 'up' : '', esc(tier(r).name), esc(r.m), () => card(r.u));
+    q.firstChild.setAttribute('aria-label', `${r.m}, ${low(tier(r).name)} ${kind(r)}, in charge`);
+    q.style.setProperty('--tier', tier(r).col);
+    for (const [id] of helps(r)) {
+      const b = el('button', 'golden', 'Become one');
+      b.dataset.k = 'one' + id;
+      b.setAttribute('aria-label', `${X.TOAD[id].many}: become one giga frog`);
+      b.onclick = () => R.merge(id) && U.refresh();
+      q.append(el('span', 'does'), el('span', 'pips', '<i></i>'), b);
+    }
+    q._r = r;
+    stand(q, r);
+    stage.push({ r, cv: q.querySelector('.on'), q: sitter({ asleep: r.z > 0 }) });
+    return q;
+  }
+  function vacant(i, free) {
+    const q = spot(i, 'free', 'Vacant', free ? 'Choose somebody' : 'Nobody yet', () => place(i));
+    q.firstChild.disabled = !free;
+    q.append(
+      el(
+        'span',
+        'does',
+        free
+          ? 'Its kind will catch more, and others will come to join it.'
+          : S.rares.length
+            ? 'It takes somebody of another kind.'
+            : 'There is somebody in every box.'
+      )
+    );
+    stand(q, null);
+    return q;
+  }
+  function shut(why) {
+    const q = el('div', 'place locked', `${WHERE}</span><span class="does">Opens with ${why}.</span>`);
+    stand(q);
+    return q;
+  }
   function drawLead() {
     const locks = [!S.life.hatched && 'your first hatched egg', !S.life.gigas && 'your first giga frog'].filter(Boolean),
-      n = Math.max(D.leadSlots, S.lead.length) + locks.length,
-      free = able().length;
-    part('#rLead', [S.lead.map(u => R.of(u)).map(r => r && [r.u, r.m, r.z > 0]), D.leadSlots, locks.length, free > 0, S.rares.length > 0], () => {
+      led = S.lead.map(R.of),
+      free = able().length > 0;
+    part('#rLead', [led.map(r => r && [r.u, r.m, r.z > 0]), D.leadSlots, locks, free, S.rares.length > 0], () => {
       const list = [];
       stage = [];
-      for (let i = 0; i < n; i++) {
-        const r = i < S.lead.length ? R.of(S.lead[i]) : null,
-          q = el('div', 'place'),
-          on = (inner, fn) => {
-            const b = el('button', '', inner);
-            b.dataset.k = 'place' + i;
-            b.onclick = fn;
-            q.append(b);
-            return b;
-          };
-        if (r) {
-          on(`${WHERE}<i class="plate">${esc(tier(r).name)}</i></span><b>${esc(r.m)}</b>`, () => card(r.u)).setAttribute(
-            'aria-label',
-            `${r.m}, ${low(tier(r).name)} ${kind(r)}, in charge`
-          );
-          for (const [id] of helps(r)) {
-            q.append(el('span', 'does'), el('span', 'pips', '<i></i>'));
-            const b = el('button', 'golden', 'Become one');
-            b.dataset.k = 'one' + id;
-            b.setAttribute('aria-label', `${X.TOAD[id].many}: become one giga frog`);
-            b.onclick = () => R.merge(id) && U.refresh();
-            q.append(b);
-          }
-          q.style.setProperty('--tier', tier(r).col);
-          q.classList.toggle('up', up === r.u);
-          q._r = r;
-          stand(q, r);
-          stage.push({ r, cv: q.querySelector('.on'), q: sitter({ asleep: r.z > 0 }) });
-        } else if (i < D.leadSlots) {
-          const b = on(`${WHERE}<i class="plate">Vacant</i></span><b>${free ? 'Choose somebody' : 'Nobody yet'}</b>`, () => place(i));
-          b.disabled = !free;
-          q.append(
-            el(
-              'span',
-              'does',
-              free
-                ? 'Its kind will catch more, and others will come to join it.'
-                : S.rares.length
-                  ? 'It takes somebody of another kind.'
-                  : 'There is somebody in every box.'
-            )
-          );
-          stand(q, null);
-        } else {
-          const why = locks[i - n + locks.length];
-          if (!why) continue;
-          q.innerHTML = `${WHERE}</span><span class="does">Opens with ${why}.</span>`;
-          stand(q);
-        }
-        list.push(q);
-      }
-      P.querySelector('.places').replaceChildren(...list);
+      for (let i = 0; i < Math.max(D.leadSlots, led.length); i++) list.push(led[i] ? taken(i, led[i]) : vacant(i, free));
+      P.querySelector('.places').replaceChildren(...list, ...locks.map(shut));
       up = 0;
     });
     for (const q of P.querySelectorAll('.places .place')) {
@@ -744,7 +727,7 @@
           n = el(
             'div',
             'one',
-            `<button class="warm" data-k="egg${e.u}"><canvas></canvas></button><div><b>${ripe ? 'It is moving' : esc(and((e.c.p || []).map(m => m.split(' ')[0])) || 'An egg')}</b><p></p>${ripe ? '' : '<span class="pips"><i></i></span>'}</div>${ripe && !R.full() ? `<button class="leafy" data-k="hatch${e.u}">Hatch it</button>` : ''}`
+            `<button class="warm" data-k="egg${e.u}"><canvas></canvas></button><div><b>${ripe ? 'It is moving' : esc(and((e.c.p || []).map(nick)) || 'An egg')}</b><p></p>${ripe ? '' : '<span class="pips"><i></i></span>'}</div>${ripe && !R.full() ? `<button class="leafy" data-k="hatch${e.u}">Hatch it</button>` : ''}`
           ),
           q = { e, n, cv: n.querySelector('canvas'), sq: 0, v: 0 },
           b = n.querySelector('.warm');
@@ -764,9 +747,7 @@
       });
       if (!S.eggs.length || S.eggs.length < D.nests) {
         const n = el('div', 'one empty', `${S.eggs.length ? '' : '<canvas></canvas>'}<p></p>`);
-        if (!S.eggs.length) {
-          U.paint(n.firstChild, 64, 56, c => lily(c, 32, 42, 29));
-        }
+        if (!S.eggs.length) U.paint(n.firstChild, 64, 56, c => lily(c, 32, 42, 29));
         box.append(n);
       }
       if (S.rares.length > 1) {
@@ -785,7 +766,7 @@
       }
     }
     const p = P.querySelector('.lie .empty p');
-    if (p) set(p, S.eggs.length ? (why ? why : 'There is room for another.') : why || 'It is empty.');
+    if (p) set(p, why || (S.eggs.length ? 'There is room for another.' : 'It is empty.'));
   }
   // So many seconds less.
   function warmer(b, v) {
@@ -860,7 +841,7 @@
   V.join('step', dt => {
     work(4);
     for (const [d, q] of cards) d.isConnected ? q(dt) : cards.delete(d);
-    if (!P || P.hidden || !P.offsetParent || (beat += dt) < 0.066) return;
+    if (!P || P.hidden || (beat += dt) < 0.066) return;
     const h = Math.min(0.2, beat);
     beat = 0;
     for (const o of stage) {
@@ -950,7 +931,7 @@
         slow = 0.12;
         W = $('.pic').clientWidth;
         q.asleep = r.z > 0;
-        news();
+        tell();
       }
       q.step(dt);
       if (W)
@@ -960,7 +941,7 @@
     let mode = '',
       key = '';
     const foe = () => R.led().find(q => q.k === r.k && q !== r); // there is only ever one in charge of a kind
-    function news() {
+    function tell() {
       if (!R.of(u)) return;
       const on = S.lead.includes(u),
         me = S.me === u,
@@ -979,7 +960,7 @@
       set(
         $('.only'),
         r.z > 0
-          ? `It is lying down for another ${span(Math.max(1, r.z))}. It has laid an egg.`
+          ? `It is lying down for another ${span(Math.max(1, r.z))}. There has been an egg.`
           : on || me
             ? ''
             : 'Everything above only counts while it is in charge, or while you are it.'
@@ -1003,8 +984,7 @@
         },
         go = m => {
           mode = m;
-          news();
-          box.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+          tell();
         };
       box.innerHTML = '';
       box.className = 'acts ' + mode;
@@ -1037,7 +1017,7 @@
         });
       } else {
         if (!me && !on)
-          add('leafy', 'lead', rival ? `Put in charge, instead of ${esc(rival.m.split(' ')[0])}` : 'Put in charge', () => {
+          add('leafy', 'lead', rival ? `Put in charge, instead of ${esc(nick(rival.m))}` : 'Put in charge', () => {
             if (rival || S.lead.length < D.leadSlots) take();
             else go('swap');
           });
@@ -1046,7 +1026,7 @@
             R.unlead(u);
             A.sfx('plop', { size: 0.5 });
             U.refresh();
-            news();
+            tell();
           });
         if (S.rares.length > 1)
           add('quiet', 'breed', 'Breed', () => {
@@ -1061,7 +1041,7 @@
       d.close();
       stepUp(u);
     }
-    news();
+    tell();
     return d;
   }
   // How much luckier the next box would be for letting it go (see release() in rares.js).
@@ -1146,14 +1126,7 @@
       }
     c.lineCap = 'round';
     c.strokeStyle = c.fillStyle = reed;
-    for (const [x, tall, lean] of [
-      [0.03, 0.62, 5],
-      [0.075, 0.86, 9],
-      [0.125, 0.5, 13],
-      [0.88, 0.56, -12],
-      [0.93, 0.8, -8],
-      [0.975, 0.6, -4]
-    ]) {
+    for (const [x, tall, lean] of [[0.03, 0.62, 5], [0.075, 0.86, 9], [0.125, 0.5, 13], [0.88, 0.56, -12], [0.93, 0.8, -8], [0.975, 0.6, -4]]) {
       const sway = calm() ? 0 : Math.sin(t * 0.9 + x * 9) * 2,
         x0 = w * x,
         y1 = h * (1 - tall);
@@ -1214,7 +1187,7 @@
   function breed(ua = 0, ub = 0) {
     const two = [ua, ub],
       d = U.dialog(
-        '<h2>Breed two of them</h2><div class="tub"><canvas></canvas><button data-i="0"></button><button data-i="1"></button></div><div class="both"><div></div><div class="egg0"></div><div></div></div><div class="folk line"></div><div class="out"></div><div class="till"><p class="thrift" hidden><span></span><button class="quiet" role="switch" data-k="thrift"></button></p><button class="lay" data-k="lay"><span><b>Lay an egg</b><small class="when"></small></span><span class="pay"><span class="price"><i></i><b></b></span><small></small></span></button></div>',
+        '<h2>Breed two of them</h2><div class="tub"><canvas></canvas><button data-i="0"></button><button data-i="1"></button></div><div class="both"><div></div><div></div><div></div></div><div class="folk line"></div><p class="aloud" aria-live="polite"></p><div class="out"></div><div class="till"><p class="thrift" hidden><span></span><button class="quiet" data-k="thrift"></button></p><button class="lay" data-k="lay"><span><b>Lay an egg</b><small class="when"></small></span><span class="pay"><span class="price"><i></i><b></b></span><small></small></span></button></div>',
         'couple'
       ),
       $ = q => d.querySelector(q),
@@ -1281,7 +1254,7 @@
         n.innerHTML = r
           ? `<span class="in">${r.e.map(e => `<span>${dot(e, 24)}${X.ELEMENT[e].name}</span>`).join('')}</span><b>${esc(r.m)}</b>`
           : `<b class="soft">${two[1 - i] ? 'With whom?' : 'Who?'}</b>`;
-        b.setAttribute('aria-label', r ? `${r.m}. Somebody else` : 'Nobody yet');
+        b.setAttribute('aria-label', r ? `Put ${r.m} back` : 'Nobody yet');
         b.disabled = !r;
         sit[i].asleep = !!r && r.z > 0;
       });
@@ -1302,6 +1275,12 @@
         run = 0;
       }
       out.classList.toggle('fresh', !!fresh && !!m);
+      // for whoever is listening and not looking
+      if (m)
+        set(
+          $('.aloud'),
+          `${nick(p.m)} and ${nick(q.m)}: ${and(m.blends.map(b => `${b.name}, ${odds(b.p)}`))}. ${m.tiers.map((v, t) => (v > 0.0005 ? `${X.TIERS[t].name}, ${odds(v)}.` : '')).join(' ')}`
+        );
       now();
     }
     // Whose legs it will have.
@@ -1381,7 +1360,7 @@
               ? `The nest is full for another ${span(Math.max(1, next))}.`
               : 'The nest is full. One in there wants to come out.'
             : why === 'rest'
-              ? `${(p.z > q.z ? p : q).m.split(' ')[0]} is lying down for another ${span(Math.max(1, nap))}.`
+              ? `${nick((p.z > q.z ? p : q).m)} is lying down for another ${span(Math.max(1, nap))}.`
               : why === 'room'
                 ? 'There is no room for anybody else.'
                 : `Hatches in ${span(m.secs)}. Both lie down for 4 min.`
@@ -1389,14 +1368,15 @@
       lay.querySelector('.pay').hidden = !m;
       if (m) U.payment(lay, m.cost, !why && S.flies >= m.cost);
       if (m && why) set(lay.querySelector('.pay small'), '');
-      const short = !!m && !why && S.flies < m.cost && buyers().length > 0;
-      if (thrift.hidden === short) thrift.hidden = !short;
-      if (short) {
-        const on = buying();
-        set(thrift.firstChild, on ? 'Auto-buy is spending your flies.' : 'Nothing is bought by itself just now.');
-        set(thrift.lastChild, on ? 'Stop it' : 'Start it');
-        thrift.lastChild.setAttribute('aria-checked', on);
-        thrift.lastChild.setAttribute('aria-label', 'Auto-buy');
+      // You may have set your heart on something else already, or somebody may be spending what you need for this.
+      const goal = !!m && !why && !!S.save && !!U.goal,
+        poor = !!m && !why && !goal && S.flies < m.cost && buyers().length > 0;
+      if (thrift.hidden === (goal || poor)) thrift.hidden = !(goal || poor);
+      thrift.lastChild.hidden = goal;
+      if (goal) set(thrift.firstChild, `You are saving up for ${U.goal(S.save, 'a')}.`);
+      if (poor) {
+        set(thrift.firstChild, buying() ? 'Auto-buy is spending your flies.' : 'Nothing is bought by itself just now.');
+        set(thrift.lastChild, buying() ? 'Stop it' : 'Start it');
       }
       for (const n of line.children) {
         const z = n._r.z > 0;
@@ -1460,7 +1440,7 @@
         k = calm() ? 1 : clamp(run / MEET, 0, 1);
       [p, q].forEach((o, i) => {
         lily(c, xs[i], y, r);
-        if (o) portrait(c, TE.variants.look(o), xs[i], y + r * 0.1, w * 0.36, h * 0.74, { ...sit[i].pose(), flip: false });
+        if (o) portrait(c, TE.variants.look(o), xs[i], y + r * 0.1, w * 0.36, h * 0.74, sit[i].pose());
         else {
           // nobody yet
           c.save();
@@ -1579,11 +1559,6 @@
 
   /* ---------- for the shop ---------- */
   const when = () => S.rares.length > 0 || S.box.have > 0 || S.life.boxes > 0;
-  // A box you have not seen, an egg that wants to come out, or somebody you have not had a look at.
-  const news = () => {
-    looked = Math.min(looked, S.box.have); // some of them have been opened since
-    return S.box.have > looked || S.eggs.some(e => !e.left) || S.rares.some(r => !seen.has(r.u));
-  };
 
   /* ---------- sounds ---------- */
   // Each thing that can be in its blood is a note, and two of them are a chord. Two of the same are the same note, and an octave above it.
@@ -1594,92 +1569,24 @@
       blood(d, t, o) {
         const f = e => K.hz(K.degree(5 + NOTE[e]) + 12),
           play = (f, at, v) => {
-            K.tone(
-              d,
-              at,
-              'triangle',
-              [
-                [0, f * 1.5],
-                [0.025, f]
-              ],
-              [
-                [0.006, v],
-                [0.12, v * 0.55],
-                [0.6, 0]
-              ]
-            );
-            K.tone(
-              d,
-              at,
-              'sine',
-              [[0, f * 2]],
-              [
-                [0.004, v * 0.5],
-                [0.3, 0]
-              ]
-            );
+            K.tone(d, at, 'triangle', [[0, f * 1.5], [0.025, f]], [[0.006, v], [0.12, v * 0.55], [0.6, 0]]);
+            K.tone(d, at, 'sine', [[0, f * 2]], [[0.004, v * 0.5], [0.3, 0]]);
           };
         play(f(o.a), t, 0.12);
         if (!o.b) return;
         play(f(o.b) * (o.a === o.b ? 2 : 1), t + 0.09, 0.12);
         // and that is them running together
-        K.tone(
-          d,
-          t + 0.34,
-          'sine',
-          [
-            [0, 180],
-            [0.09, 420],
-            [0.13, 460]
-          ],
-          [
-            [0.01, 0.16],
-            [0.06, 0.1],
-            [0.16, 0]
-          ]
-        );
+        K.tone(d, t + 0.34, 'sine', [[0, 180], [0.09, 420], [0.13, 460]], [[0.01, 0.16], [0.06, 0.1], [0.16, 0]]);
       },
       stepup(d, t) {
         [0, 2, 4].forEach((s, i) =>
-          K.tone(
-            d,
-            t + i * 0.075,
-            'triangle',
-            [[0, K.hz(K.degree(5 + s) + 12)]],
-            [
-              [0.006, 0.095],
-              [0.09, 0.06],
-              [0.42, 0]
-            ]
-          )
+          K.tone(d, t + i * 0.075, 'triangle', [[0, K.hz(K.degree(5 + s) + 12)]], [[0.006, 0.095], [0.09, 0.06], [0.42, 0]])
         );
-        K.tone(
-          d,
-          t + 0.3,
-          'sine',
-          [
-            [0, 150],
-            [0.06, 74]
-          ],
-          [
-            [0.003, 0.19],
-            [0.12, 0]
-          ]
-        );
+        K.tone(d, t + 0.3, 'sine', [[0, 150], [0.06, 74]], [[0.003, 0.19], [0.12, 0]]);
       },
       letgo(d, t) {
         [4, 2, 1].forEach((s, i) =>
-          K.tone(
-            d,
-            t + i * 0.11,
-            'sine',
-            [[0, K.hz(K.degree(5 + s) + 12)]],
-            [
-              [0.01, 0.1],
-              [0.1, 0.06],
-              [0.5, 0]
-            ]
-          )
+          K.tone(d, t + i * 0.11, 'sine', [[0, K.hz(K.degree(5 + s) + 12)]], [[0.01, 0.1], [0.1, 0.06], [0.5, 0]])
         );
         K.hiss(d, t + 0.3, 0.16, 0.14, 900, 300, 0.8);
       }
