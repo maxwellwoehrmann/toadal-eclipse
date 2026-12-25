@@ -60,7 +60,8 @@
       ...{ x: 0, y: 0, size: 0, base: 0, hide: 0.13, broad: 0, dx: 0, dip: 0, dropY: 0, hop: 0, hopv: 0, vy: 0, lean: 0 },
       ...{ look: { x: 0, y: 0.2 }, aim: { x: 0, y: 0.2 }, at: null, atT: 0, blink: 0, blinkT: -1, nextBlink: rnd(1, 5) },
       ...{ open: 0, busy: 0, puff: 0, puffTo: 0, puffT: 0, sq: 0, sqv: 0, gulp: 0, side: 0, gulps: [], wide: 0, glow: 0, gone: false },
-      ...{ breath: 0, wings: 0, full: 0, happy: 0, key: '', cv: null, light: null, stale: 0, co: null }
+      ...{ breath: 0, wings: 0, full: 0, happy: 0, key: '', cv: null, light: null, stale: 0, co: null, licks: false, P: null, jaw: null },
+      ...{ gape: 0, strike: 0, aimed: 0, aimA: 0, aimTo: 0, nod: 0 } // how a toad of scene.js goes for a fly. It has to be a number, or V.mouthOf() is lost
     };
   }
 
@@ -73,8 +74,13 @@
     TWO = [[], [0.63], [0.36, 0.64], [0.2, 0.5, 0.8], [0.17, 0.39, 0.61, 0.83]],
     LARGE = [0, 0.335, 0.33, 0.31, 0.285, 0.25], // how large, as a share of the pond, if there are so many
     across = (list, n, i) => (list[n] ? list[n][i] : lerp(0.045 + 0.03 * (list === TWO ? 3 : 1), 0.955 - 0.03 * (list === TWO ? 3 : 1), i / (n - 1))),
-    TALL = 0.985; // how much of its size is above its feet
+    TALL = 0.985; // how much of its size a hill goes up
   const grownBy = lv => 1.36 - 0.36 * Math.pow(0.74, Math.max(0, lv - 1)); // every five hundred more make it larger, each time by a little less
+  // How far up each kind goes, and how much of it may be behind the bank before its face is as well. Its picture is asked (see outline).
+  const shapes = {},
+    shape = id => shapes[id] || (shapes[id] = { top: Math.max(...outline(id)), deep: clamp(-(LOOKS[id].eye || { y: -80 }).y / 100 - 0.22, 0.04, 0.34) }),
+    tall = q => (q.giga ? shape(q.id).top : TALL),
+    stout = id => clamp(Math.pow(TALL / shape(id).top, 0.8), 0.9, 1.3); // whoever is low and broad may be a little larger for it
   // How high up somebody may reach just there: never in front of the Moon, and never behind the count.
   function roof(x, half) {
     const m = V.moon,
@@ -87,8 +93,8 @@
     if (Math.abs(x - m.x * V.W) < r * 1.12 + half) y = Math.max(y, m.y * V.H + r * 1.1 + V.U * 0.012);
     return y;
   }
-  // list: [{ id, spot, k }], k: how much larger than usual. Says for each where its feet are, how large it is (z), and how much of it is behind
-  // the bank (hide, a share of its size). Whoever would be too tall for its place sits lower down, and only if that is not enough it is smaller.
+  // list: [{ id, spot, k, hill }], k: how much larger than usual. Says for each where its feet are, how large it is (z), and how much of it is
+  // behind the bank (hide, a share of its size). Whoever would be too tall for its place sits lower down, and only if that is not enough it is smaller.
   function places(list) {
     const n = list.length,
       { W, U } = V,
@@ -98,19 +104,20 @@
       two = rows[1].length > 0,
       ground = V.hz * V.H,
       out = {};
-    for (const { id, spot, k } of list) {
-      const front = FRONT.includes(spot),
+    for (const { id, spot, k, hill } of list) {
+      const { top: up, deep } = hill ? { top: TALL, deep: 0.34 } : shape(id),
+        front = FRONT.includes(spot),
         row = rows[front ? 1 : 0],
         at = across(front ? TWO : ONE, row.length, row.indexOf(spot)),
         x = at * (W - room * at),
         base = ground - U * (two ? (front ? 0.012 : 0.086) : 0.004),
-        want = U * (LARGE[n] || 0.262 - 0.0095 * (n - 6)) * k,
+        want = U * (LARGE[n] || 0.262 - 0.0095 * (n - 6)) * k * (hill ? 1 : stout(id)),
         top = roof(x, want * 0.4) + (front ? U * 0.066 : 0),
         high = Math.max(U * 0.08, base - top);
       let z = want,
-        hide = 0.12;
-      if ((TALL - hide) * z > high) hide = Math.min(0.34, TALL - high / z);
-      if ((TALL - hide) * z > high) z = high / (TALL - hide);
+        hide = Math.min(0.12, deep);
+      if ((up - hide) * z > high) hide = Math.min(deep, up - high / z);
+      if ((up - hide) * z > high) z = high / (up - hide);
       out[id] = { x: clamp(x, z * 0.4, W - z * 0.4), y: base + hide * z, z, hide, front, base, broad: z * 0.84 };
     }
     // and nobody has more than its share of the horizon
@@ -160,7 +167,7 @@
       if (g && !q.giga && !(show && show.kind === id) && !queue.some(e => e.kind === id)) q.giga = true;
       q.lv = g ? g.lv : 0;
     }
-    const P = places(list.map(id => ({ id, spot: sitting.get(id).spot, k: sitting.get(id).giga || s.giga[id] ? BUILD[id] * grownBy(s.giga[id].lv) : 1 })));
+    const P = places(list.map(id => ({ id, spot: sitting.get(id).spot, hill: !s.giga[id], k: s.giga[id] ? BUILD[id] * grownBy(s.giga[id].lv) : 1 })));
     for (const id of list) {
       const q = sitting.get(id);
       q.to = P[id];
@@ -234,9 +241,9 @@
   /* ---------- how a giga frog is painted ---------- */
   // Each on a sheet of its own, and only again when it has moved its eyes or the light has changed. In between it breathes, and that is only the
   // picture getting a little larger and smaller. What it sits behind is on another sheet, and does not breathe.
-  const WIDE = 1.94, // from one side of the sheet to the other, as a share of its size
+  const WIDE = 2.2, // from one side of the sheet to the other, as a share of its size
     MOST = 440; // no larger than this in real pixels. It is far away, and there is some mist
-  const high = q => TALL - q.hide + 0.18, // how far up the sheet goes from the edge of the bank. At night there is some light round the eyes
+  const high = q => tall(q) - q.hide + 0.14, // how far up the sheet goes from the edge of the bank. At night there is some light round the eyes
     step = (v, n) => Math.round(v * n) / n;
   let budget = 0,
     digging = 0;
@@ -246,9 +253,23 @@
       ...{ blink: step(q.blink, 9), wide: step(q.wide, 5), open: step(q.open, 12), puff: step(q.puff, 10) },
       ...{ gulp: q.gulp ? step(Math.sin(q.gulp * Math.PI), 8) : 0, side: q.side, glow: step(q.glow, 14), squash: 0, lean: 0, t: V.t }
     };
+    // a frog that has a jaw opens its mouth another way when it is after something (see toads.js)
+    if (q.licks && TE.toads.drawJaw) Object.assign(P, { strike: P.open, aim: step(q.aimed, 14), open: 0 });
     V.posed(q, P);
     if (pose[q.id]) pose[q.id](P, q);
     return P;
+  }
+  // What breathing does to it, and to everybody who stands on it: how much broader and taller it is just now, seen from the edge of the bank.
+  const swelling = q => {
+    const s = q.sq + (q.giga ? q.breath * 1.6 : 0);
+    return [1 + s * 0.07, 1 - s * 0.11];
+  };
+  // Where its tongue starts, in the picture that is there just now.
+  function mouth(q) {
+    const at = (TE.toads.mouthAt || TE.toads.mouthPoint)(TE.variants.dress(q.id), q.P || {}),
+      [kx, ky] = swelling(q),
+      z = q.size / 100;
+    return { x: q.x + q.dx + at.x * z * kx, y: q.base - q.hop + (q.hide * q.size + at.y * z) * ky };
   }
   const sheet = (cv, w, h) => {
     if (!cv) return paper(w, h);
@@ -266,7 +287,7 @@
       light = TE.light.stamp(),
       z = q.size,
       px = Math.min(z * V.dpr, MOST),
-      key = [name, Math.round(px / 5), Math.round(q.hide * 40), q.front, P.look.x, P.look.y, P.blink, P.wide, P.open, P.puff, P.gulp, P.side, P.glow, P.wink, P.squash, P.cheeks, P.tongue].join();
+      key = [name, Math.round(px / 5), Math.round(q.hide * 40), q.front, P.look.x, P.look.y, P.blink, P.wide, P.open, P.puff, P.gulp, P.side, P.glow, P.wink, P.squash, P.cheeks, P.tongue, P.strike, P.aim].join();
     if (light !== q.light) {
       q.light = light;
       q.stale = 3; // the light reaches everybody within a few frames, and not all at once
@@ -276,12 +297,18 @@
     budget--;
     if (key === q.key) q.stale--;
     q.key = key;
-    const d = px / z;
-    q.cv = sheet(q.cv, Math.ceil(z * WIDE * d), Math.ceil(z * high(q) * d));
-    const c = q.cv.getContext('2d');
-    c.setTransform(d, 0, 0, d, (z * WIDE * d) / 2, z * high(q) * d); // (0, 0) is the edge of the bank under it
-    drawToad(c, name, 0, q.hide * z, z, P, d, 'far', V.sideOf(q));
-    misty(c, z, V.bg.light(), q.front ? 0.13 : 0.24);
+    q.P = P;
+    const d = px / z,
+      on = (cv, paint) => {
+        cv = sheet(cv, Math.ceil(z * WIDE * d), Math.ceil(z * high(q) * d));
+        const c = cv.getContext('2d');
+        c.setTransform(d, 0, 0, d, (z * WIDE * d) / 2, z * high(q) * d); // (0, 0) is the edge of the bank under it
+        paint(c, name, 0, q.hide * z, z, P, d, 'far', V.sideOf(q));
+        misty(c, z, V.bg.light(), q.front ? 0.13 : 0.24);
+        return cv;
+      };
+    q.cv = on(q.cv, drawToad);
+    if (P.strike > 0.02) q.jaw = on(q.jaw, TE.toads.drawJaw); // the lower lip once more, to go in front of the tongue
     return q.cv;
   }
   // The bank under it, down to where the water starts, or the whole hill if there is nobody yet.
@@ -707,14 +734,13 @@
       if (q.gone || q.rose <= 0) continue;
       const z = q.size,
         x = q.x + q.dx,
-        s = q.sq + (q.giga ? q.breath * 1.6 : 0),
-        kx = 1 + s * 0.07,
-        ky = (1 - s * 0.11) * (q.rose < 1 && !q.giga ? past(q.rose) : 1),
+        [kx, k] = swelling(q),
+        ky = k * (q.rose < 1 && !q.giga ? past(q.rose) : 1),
         cv = q.giga && !away[q.id] ? stamp(q) : null,
-        gr = place(q);
+        gr = place(q),
+        w = z * WIDE * kx,
+        h = z * high(q) * ky;
       if (cv) {
-        const w = z * WIDE * kx,
-          h = z * high(q) * ky;
         if (q.rose < 1) {
           // it is still coming up from behind the bank
           c.save();
@@ -728,7 +754,10 @@
       const up = z * q.lip * (q.giga ? 1 : ky);
       c.drawImage(gr, q.x - z * 1.25, q.base - up, z * 2.5, up + q.low);
       if (q.co && !away[q.id]) drawCompany(c, q, kx, ky);
-      if (great.length) drawGreat(c, q);
+      if (great.some(g => g.q === q)) {
+        drawGreat(c, q);
+        if (cv && q.P.strike > 0.02) c.drawImage(q.jaw, x - w / 2, q.base - q.hop - h, w, h);
+      }
     }
   }
 
@@ -783,7 +812,10 @@
     look(q, dt);
     const out = q.busy > 0;
     q.open += ((out ? 1 : 0) - q.open) * Math.min(1, dt * (out ? 9 : 8));
-    if (q.open < 0.03 && !out) q.open = 0;
+    if (q.open < 0.03 && !out) {
+      q.open = 0;
+      q.licks = false;
+    }
     if (q.busy > 0) q.busy -= dt;
     q.puff += (q.puffTo - q.puff) * Math.min(1, dt * (q.puffTo > q.puff ? 5 : 3));
     if (q.puff < 0.03 && !q.puffTo) q.puff = 0;
@@ -969,7 +1001,7 @@
     pulled = []; // flies on their way into a mouth without a tongue
   const able = q => q && q.giga && !q.gone && !away[q.id] && !pose[q.id] && !(q.busy > 0) && !show && !V.leaving && !V.noFlies && q.id !== 'surinam';
   function prey(q) {
-    const m = V.mouthOf(q),
+    const m = mouth(q),
       far = V.U * (V.NO_TONGUE[q.id] ? 0.3 : 0.62),
       p = V.ptr.in || V.t - (V.tapT || -9) < 2 ? V.ptr : null;
     let best = null,
@@ -1004,6 +1036,9 @@
     V.after(0.42, () => {
       if (!V.plain(f) || !able(q)) return;
       startle(q);
+      const m = mouth(q);
+      q.aimed = Math.atan2(f.x - m.x, m.y - f.y);
+      q.licks = !V.NO_TONGUE[q.id];
       q.busy = 0.35;
       A.sfx('jaw', { id: q.id, pan: pan(q.x) });
     });
@@ -1056,11 +1091,11 @@
   function drawGreat(c, q) {
     for (const g of great) {
       if (g.q !== q) continue;
-      const m = V.mouthOf(q);
-      m.y += q.size * 0.05 * q.open; // it grows on the floor of the mouth
+      const m = mouth(q);
+      if (!TE.toads.drawJaw) m.y += q.size * 0.05 * q.open; // it grows on the floor of the mouth
       const k = g.k,
         M = LOOKS[q.id].mouth || { x: 30 },
-        w = (q.size * clamp(M.x, 24, 60)) / 100,
+        w = (q.size * clamp(M.x, 26, 40)) / 100,
         x1 = lerp(m.x, g.x, k),
         y1 = lerp(m.y, g.y, k),
         dx = x1 - m.x,
@@ -1131,7 +1166,7 @@
   function stepPulled(dt) {
     for (const p of pulled) {
       p.t += dt / 0.62;
-      const m = V.mouthOf(p.q),
+      const m = mouth(p.q),
         k = Math.min(1, p.t * p.t);
       p.f.x = lerp(p.x, m.x, k) + Math.sin(p.t * 16) * V.U * 0.012 * (1 - k);
       p.f.y = lerp(p.y, m.y, k) + Math.cos(p.t * 13) * V.U * 0.012 * (1 - k);
@@ -1309,7 +1344,7 @@
       y = V.H * 0.4;
     if (q && !q.gone) {
       x = q.x;
-      y = q.base - (TALL - q.hide) * q.size - V.U * (q.flag ? 0.075 : 0.02);
+      y = q.base - (tall(q) - q.hide) * q.size - V.U * (q.flag ? 0.075 : 0.02);
     } else {
       const list = V.toads.filter(o => o.id === sign.kind);
       if (list.length) {
@@ -1414,7 +1449,7 @@
       hurrah(co);
       A.sfx('ribbit', { id: q.id, pan: pan(q.x), v: 0.6 });
       if (co.ready) return void offer(q.id, 7);
-      V.pop(q.x, q.base - (TALL - q.hide) * q.size - V.U * 0.05, `${TE.fmt(R().mass(q.id))} of ${TE.fmt(R().need(q.id))}`, { size: V.U * 0.036, life: 1.5, rise: 0.04 });
+      V.pop(q.x, q.base - (tall(q) - q.hide) * q.size - V.U * 0.05, `${TE.fmt(R().mass(q.id))} of ${TE.fmt(R().need(q.id))}`, { size: V.U * 0.036, life: 1.5, rise: 0.04 });
     }
   });
   TE.answers.inOrder();
@@ -1429,7 +1464,8 @@
     FIRST = { heap: [0.62, 1.66], down: [1.76, 2.1], dome: [2.38, 2.84], rise: [2.74, 3.44], eyes: 3.52, left: 3.82, right: 4.1, crouch: 4.4, leap: [4.56, 5.04], end: 5.6 },
     NEXT = { on: [0.35, 1.5], shut: 1.3, swell: 1.95, end: 2.9 },
     AT = [0.445, 0.165]; // where they go under: across the pond, and down the water
-  const blocked = () => V.stage.pond() || V.stage.glass() || V.stage.powers() || (V.stage.acts && V.stage.acts());
+  // For these it waits, but not for ever: you have asked for it.
+  const blocked = () => ['pond', 'glass', 'powers', 'acts', 'box', 'nest'].some(k => V.stage[k] && V.stage[k]());
   function begin(e) {
     const id = e.kind,
       q = sitting.get(id),
@@ -1437,8 +1473,8 @@
       U = V.U,
       z = U * 0.074;
     show = {
-      ...{ kind: id, e, T, t: 0, was: 0, rate: 1, q, list: [], name: TE.variants.dress(id), x: V.W * AT[0], y: V.waterY(AT[1]), z: 0, zz: z },
-      ...{ look: { x: 0, y: 0.8 }, blink: 1, wide: 0, squash: 0, wink: null, cv: null, film: null, key: '', kick: 0, heard: -9 }
+      ...{ kind: id, e, T, t: 0, was: 0, rate: e.quick ? 2.4 : 1 + Math.min(1, queue.length * 0.25), q, list: [], name: TE.variants.dress(id), x: V.W * AT[0], y: V.waterY(AT[1]), z: 0, zz: z },
+      ...{ look: { x: 0, y: 0.8 }, blink: 1, wide: 0, squash: 0, wink: null, cv: null, film: null, key: '', kick: 0, heard: -9, crowns: [] }
     };
     sign = null;
     if (V.carry && V.carry.id === id) V.letGo();
@@ -1585,7 +1621,7 @@
   function count(q, big) {
     const n = G().derived.toad[q.id] ? G().derived.toad[q.id].giga : 0,
       U = V.U,
-      y = q.base - (TALL - q.hide) * q.size - U * 0.03;
+      y = q.base - (tall(q) - q.hide) * q.size - U * 0.03;
     if (q.id === 'surinam') return V.pop(q.x, y, `${TE.fmt(G().derived.births)} toads a second`, { size: U * 0.05, col: GOLD, life: 2.8, rise: 0.02 });
     if (n >= 1) V.pop(q.x, y, `${TE.fmt(n)} a second`, { size: U * (big ? 0.066 : 0.056), col: GOLD, life: 3, rise: 0.02 });
   }
@@ -1609,7 +1645,8 @@
     if (V.calm) return calmly(s, q);
     s.T === NEXT ? growing(s, q) : making(s, q);
   }
-  const just = (s, at) => s.was < at && s.t >= at;
+  const just = (s, at) => s.was < at && s.t >= at,
+    down = s => TE.game.emit('gigaDown', { kind: s.kind, lv: s.e.lv, first: s.e.first }); // it sits, and has said what it catches
   // Whoever sits behind it does not put out a tongue in front of it, and at the best moment nobody else does either.
   const spellbound = everybody => {
     for (const o of V.toads) if (everybody || o.v < AT[1]) o.soon = Math.max(o.soon || 0, V.t + 0.15);
@@ -1628,8 +1665,21 @@
     if (just(s, 1.4)) {
       count(q, true);
       A.sfx('greatvoice', { id: q.id, pan: pan(q.x) });
+      down(s);
     }
     if (s.t > 2) done();
+  }
+  // The water stands up in a ring round whoever went in or came out. It is a long way behind you, and so it is painted there (see drawAmong):
+  // V.splash() is for whoever is in front.
+  function crown(s, r, h) {
+    s.crowns.push({ t: s.t, r, h, a: rnd(0, 6) });
+    V.ripple(s.x, s.y + V.U * 0.01, r * 1.7);
+    V.ripple(s.x, s.y + V.U * 0.01, r * 1.1);
+    V.stir(1);
+    for (let i = 0; i < 16; i++) {
+      const a = rnd(-1, 1);
+      V.bits.push({ x: s.x + a * r, y: s.y - h * 0.4, vx: a * V.U * rnd(0.15, 0.4), vy: -V.U * rnd(0.25, 0.7), t: 0, life: rnd(0.45, 0.85), s: V.U * rnd(0.004, 0.009), col: pick(['#e8fbf2', '#bfe9dc']), spin: rnd(-4, 4) });
+    }
   }
   function hopAlong(s, w) {
     const p = clamp((s.t - w.at) / w.d, 0, 1),
@@ -1672,7 +1722,7 @@
     if (just(s, T.down[0])) A.sfx('allunder');
     if (t > T.down[0] && t < T.down[1] && Math.random() < 0.5) V.ripple(s.x + rnd(-0.18, 0.18) * U, s.y + U * 0.01, U * rnd(0.05, 0.12));
     if (just(s, T.down[1])) {
-      V.splash(s.x, s.y, U * 0.3);
+      crown(s, U * 0.2, U * 0.13);
       for (const w of s.list) w.over = true;
       // for a moment nobody says anything
       s.eye.y = s.y;
@@ -1681,7 +1731,7 @@
     if (just(s, T.down[1] + 0.12)) A.sfx('rumble', { secs: T.rise[0] - T.down[1] });
     if (t > T.down[1] + 0.1 && t < T.rise[1]) V.shake = Math.max(V.shake, 0.34 * ramp(t, T.down[1], T.rise[0]));
     if (t > T.dome[0] && t < T.rise[0] && Math.random() < 0.4) V.ripple(s.x + rnd(-0.2, 0.2) * U, s.y + U * 0.012, U * rnd(0.08, 0.2));
-    s.z = Math.min(U * 0.5, (s.y - Math.max(V.hudH * 0.86, V.H * 0.1)) / 0.86) * clamp(0.9 + BUILD[s.kind] * 0.1, 0.9, 1.04);
+    s.z = Math.min(U * 0.5 * stout(s.kind), (s.y - Math.max(V.hudH * 0.86, V.H * 0.1)) / (shape(s.kind).top - 0.13)) * clamp(0.9 + BUILD[s.kind] * 0.1, 0.9, 1.04);
     const up = ramp(t, ...T.rise);
     s.up = up < 1 ? past(up) : 1;
     if (just(s, T.rise[0] + 0.05)) {
@@ -1710,8 +1760,7 @@
     s.look.y = lerp(0.85, -0.5, soft(c));
     if (just(s, T.leap[0])) {
       A.sfx('greatleap', { pan: pan(q.to.x) });
-      V.splash(s.x, s.y, U * 0.34);
-      for (let i = 0; i < 14; i++) V.bits.push({ x: s.x + rnd(-0.2, 0.2) * U, y: s.y, vx: rnd(-0.3, 0.3) * U, vy: -U * rnd(0.3, 0.8), t: 0, life: rnd(0.5, 0.9), s: U * rnd(0.005, 0.011), col: pick(['#e8fbf2', '#bfe9dc']), spin: rnd(-4, 4) });
+      crown(s, s.z * 0.42, U * 0.17);
     }
     if (t > T.leap[0]) {
       const k = ramp(t, ...T.leap);
@@ -1723,7 +1772,7 @@
       q.look.y = 0.6;
       thud(q);
       count(q, true);
-      TE.game.emit('gigaDown', { kind: s.kind, lv: s.e.lv, first: s.e.first });
+      down(s);
     }
     if (t > T.end) done();
   }
@@ -1763,18 +1812,25 @@
     if (just(s, T.swell + 0.34)) {
       thud(q, 0.6);
       count(q, false);
-      TE.game.emit('gigaDown', { kind: s.kind, lv: s.e.lv, first: s.e.first });
+      down(s);
     }
     if (t > T.end) done();
   }
   // Anybody who has seen it, or has something else to do.
   function hurry() {
-    if (!show || show.rate > 1 || show.t < 0.35) return false;
+    if (!show || show.over || show.t < 0.35) return false;
+    show.over = true;
     show.rate = 6;
+    for (const e of queue) e.quick = true; // and the ones after it need not take their time either
     return true;
   }
   V.join('hand', (what, x, y) => what === 'down' && !V.near(x, y, V.reach()).length && !onSign(x, y) && hurry());
-  if (root.addEventListener) root.addEventListener('keydown', e => (e.key === 'Escape' || e.key === 'Enter') && !document.querySelector('dialog') && hurry());
+  if (root.addEventListener)
+    root.addEventListener('keydown', e => {
+      // Enter only if there is nothing else that it could be meant for
+      const free = e.key === 'Escape' || (e.key === 'Enter' && !e.repeat && !(document.activeElement && document.activeElement.closest('button, input, a')));
+      if (free && !document.querySelector('dialog')) hurry();
+    });
 
   /* ---------- and how it is painted ---------- */
   const SHEET = { w: 2.7, x: 1.35, h: 1.85, y: 1.26 };
@@ -1814,6 +1870,50 @@
       c.restore();
       if (t > T.dome[0] && t < T.rise[1]) water(c, s, U);
       if (t > T.rise[0] && t < (T.leap[0] + T.leap[1]) / 2) large(c, s, U);
+      if (s.crowns.length) crowns(c, s, U);
+    }
+  }
+  // Fingers of water, some longer than others, each with a drop that has just left it.
+  function crowns(c, s, U) {
+    for (const q of s.crowns) {
+      const p = (s.t - q.t) / 0.55;
+      if (p >= 1) continue;
+      const up = Math.sin(Math.pow(p, 0.62) * Math.PI) * q.h,
+        r = q.r * (1 + p * 0.5),
+        n = 9,
+        y = s.y + U * 0.006,
+        tips = [],
+        at = (i, k, h) => [s.x + Math.cos(Math.PI + (i / n) * Math.PI) * r * k, y - h + Math.sin(Math.PI + (i / n) * Math.PI) * r * 0.07];
+      if (up < 1) continue;
+      c.beginPath();
+      c.ellipse(s.x, y, r, r * 0.15, 0, 0, Math.PI);
+      let [x0, y0] = [s.x - r, y];
+      for (let i = 0; i < n; i++) {
+        const [tx, ty] = at(i + 0.5, 1.2, up * (0.66 + 0.34 * Math.sin(i * 2.4 + q.a))),
+          [x1, y1] = i === n - 1 ? [s.x + r, y] : at(i + 1, 1.03, up * 0.32),
+          w = r * 0.045;
+        c.bezierCurveTo(x0, lerp(y0, ty, 0.5), tx - w * 1.6, ty, tx, ty);
+        c.bezierCurveTo(tx + w * 1.6, ty, x1, lerp(y1, ty, 0.5), x1, y1);
+        tips.push([tx + (tx - s.x) * 0.12 * p, ty - up * 0.24 - q.h * 0.3 * p, w * (1.1 - 0.5 * p)]);
+        [x0, y0] = [x1, y1];
+      }
+      c.closePath();
+      const g = c.createLinearGradient(0, y - up, 0, y + r * 0.1);
+      g.addColorStop(0, wet(0));
+      g.addColorStop(1, wet(1));
+      c.globalAlpha = 0.86 * (1 - p * p * p);
+      c.fillStyle = g;
+      c.fill();
+      c.lineWidth = Math.max(1.4, U * 0.004);
+      c.strokeStyle = 'rgba(236,255,244,.9)';
+      c.stroke();
+      c.fillStyle = wet(0);
+      for (const [x, y, w] of tips) {
+        oval(c, x, y, w * 0.85, w * 1.15);
+        c.fill();
+        c.stroke();
+      }
+      c.globalAlpha = 1;
     }
   }
   // Everybody who is on the way, or in the heap. far: those who are still behind the bank.
@@ -1919,7 +2019,7 @@
     const dry = ramp(t, T.rise[0] + 0.2, T.rise[1] + 0.5);
     if (dry < 1) {
       const o = outline(s.kind),
-        top = feet - z * 0.98,
+        top = feet - z * shape(s.kind).top,
         edge = lerp(top - z * 0.1, s.y + z * 0.3, soft(dry));
       if (!s.film || s.filmKey !== s.key) {
         s.filmKey = s.key;
@@ -1983,8 +2083,9 @@
     const p = s.q.to,
       z = lerp(s.z, p.z, 1 - Math.pow(1 - k, 1.7)),
       x = lerp(s.x, p.x, k),
-      top = lerp(s.y - s.z * 0.855, p.y - p.z * TALL, k * k) - Math.sin(k * Math.PI) * U * 0.035,
-      y = top + z * TALL,
+      head = shape(s.kind).top,
+      top = lerp(s.y - s.z * (head - 0.13), p.y - p.z * head, k * k) - Math.sin(k * Math.PI) * U * 0.035,
+      y = top + z * head,
       cv = portrait(s, k < 0.5 ? 'mid' : 'far');
     c.save();
     if (k > 0.5) {
@@ -2261,6 +2362,6 @@
     });
   }
 
-  TE.giants = { row, lick, seat, all, of, watch, pose, away, thud, bed, offer, places, sitting, outline, standing, grownBy };
+  TE.giants = { row, lick, seat, all, of, watch, pose, away, thud, bed, offer, places, sitting, outline, standing, grownBy, shape };
   TE.giants.signAt = () => (sign && sign.w ? [sign.x, sign.y] : null); // for the tests
 })(typeof window !== 'undefined' ? window : globalThis);

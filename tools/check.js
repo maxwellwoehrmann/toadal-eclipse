@@ -900,12 +900,12 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       mr = 0.1 * U;
     for (let k = 1; k <= 14; k++)
       for (const lv of [1, 2, 9]) {
-        const P = TE.giants.places(kinds.slice(0, k).map((id, spot) => ({ id, spot, k: 1.2 * TE.giants.grownBy(lv) }))),
-          list = Object.values(P);
+        const P = TE.giants.places(kinds.slice(0, k).map((id, spot) => ({ id, spot, hill: spot % 4 === 3, k: spot % 4 === 3 ? 1 : 1.2 * TE.giants.grownBy(lv) }))),
+          list = Object.entries(P).map(([id, p]) => ({ ...p, up: kinds.indexOf(id) % 4 === 3 ? 0.985 : TE.giants.shape(id).top }));
         ok(list.length === k, `${at}: there is a place for each of ${k}`);
         ok(new Set(list.map(p => Math.round(p.x) + (p.front ? 'f' : 'b'))).size === k, `${at}: ${k} giga frogs, and no two in one place`);
         for (const p of list) {
-          const top = p.base - (0.985 - p.hide) * p.z,
+          const top = p.base - (p.up - p.hide) * p.z,
             dx = Math.max(0, Math.abs(p.x - mx) - p.z * 0.4),
             dy = Math.max(0, top - my);
           ok(Math.hypot(dx, dy) >= mr, `${at}, ${k} of them: nobody is in front of the Moon (${Math.round(p.x)}, ${Math.round(top)})`);
@@ -915,7 +915,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
         }
       }
     for (const giga of [false, true]) {
-      const p = TE.giants.places([{ id: 'common', spot: 0, k: 1 }]).common,
+      const p = TE.giants.places([{ id: 'common', spot: 0, k: 1, hill: !giga }]).common,
         room = TE.giants.standing({ id: 'common', giga, to: p });
       ok(room.length >= (giga ? 40 : X.NEED), `${at}: room for ${room.length} on ${giga ? 'its head' : 'the hill'}`);
       ok(room.every(q => q.every(isFinite) && q[1] < 1), `${at}: and all of them above the ground`);
