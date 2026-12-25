@@ -65,11 +65,14 @@
   }
 
   /* ---------- where they sit ---------- */
-  // Whoever comes first has the best place, and everybody keeps the one they have. As long as there are no more than five they sit in one row.
-  // After that some of them have to go in front.
-  const ONE = [0.27, 0.75, 0.5, 0.07, 0.94], // across the pond, for the first, the second ...
-    BACK = { 3: 0.065, 0: 0.21, 9: 0.355, 2: 0.5, 10: 0.645, 1: 0.79, 4: 0.935 },
-    FRONT = { 7: 0.14, 12: 0.26, 5: 0.38, 11: 0.5, 6: 0.62, 13: 0.74, 8: 0.86 },
+  // Everybody has a number, and keeps it, and the numbers are always in the same order from left to right. As long as there are no more than five
+  // of them they sit in one row. After that some have to go in front, as in a photograph.
+  const BACK = [3, 0, 9, 2, 10, 1, 4],
+    FRONT = [7, 12, 5, 11, 6, 13, 8],
+    ONE = [[], [0.3], [0.27, 0.74], [0.18, 0.49, 0.8], [0.12, 0.37, 0.63, 0.87], [0.095, 0.3, 0.5, 0.7, 0.905]],
+    TWO = [[], [0.63], [0.36, 0.64], [0.2, 0.5, 0.8], [0.17, 0.39, 0.61, 0.83]],
+    LARGE = [0, 0.335, 0.33, 0.31, 0.285, 0.25], // how large, as a share of the pond, if there are so many
+    across = (list, n, i) => (list[n] ? list[n][i] : lerp(0.045 + 0.03 * (list === TWO ? 3 : 1), 0.955 - 0.03 * (list === TWO ? 3 : 1), i / (n - 1))),
     TALL = 0.985; // how much of its size is above its feet
   const grownBy = lv => 1.36 - 0.36 * Math.pow(0.74, Math.max(0, lv - 1)); // every five hundred more make it larger, each time by a little less
   // How high up somebody may reach just there: never in front of the Moon, and never behind the count.
@@ -90,16 +93,18 @@
     const n = list.length,
       { W, U } = V,
       room = V.lane ? 24 : 0,
-      two = list.some(q => q.spot >= ONE.length),
-      full = list.some(q => q.spot > 8),
+      here = list.map(q => q.spot),
+      rows = [BACK, FRONT].map(row => row.filter(i => here.includes(i))),
+      two = rows[1].length > 0,
       ground = V.hz * V.H,
       out = {};
     for (const { id, spot, k } of list) {
-      const front = two && spot in FRONT,
-        at = !two ? ONE[spot] : full ? (front ? FRONT : BACK)[spot] : front ? { 7: 0.165, 5: 0.39, 6: 0.62, 8: 0.85 }[spot] : ONE[spot],
+      const front = FRONT.includes(spot),
+        row = rows[front ? 1 : 0],
+        at = across(front ? TWO : ONE, row.length, row.indexOf(spot)),
         x = at * (W - room * at),
         base = ground - U * (two ? (front ? 0.012 : 0.086) : 0.004),
-        want = U * (0.185 + 0.15 * Math.pow((14 - Math.min(14, n)) / 13, 1.3)) * k,
+        want = U * (LARGE[n] || 0.262 - 0.0095 * (n - 6)) * k,
         top = roof(x, want * 0.4) + (front ? U * 0.066 : 0),
         high = Math.max(U * 0.08, base - top);
       let z = want,
@@ -182,7 +187,7 @@
   function seat(i) {
     const ids = all(),
       q = sitting.get(ids[clamp(i, 0, ids.length - 1)]);
-    return q ? { x: q.x, y: q.y, z: q.size } : { x: V.W * ONE[0], y: V.hz * V.H, z: V.U * 0.3 };
+    return q ? { x: q.x, y: q.y, z: q.size } : { x: V.W * 0.3, y: V.hz * V.H, z: V.U * 0.3 };
   }
 
   /* ---------- small pictures ---------- */
@@ -2108,7 +2113,7 @@
     // one more, up on the hill
     turnup(d, t, o) {
       const f = hz(degree(5 + ((o.i || 0) % 5)) + 24);
-      slip(d, t, 'sine', f * 0.75, f, 0.03, 0.08, 0.045);
+      slip(d, t, 'sine', f * 0.75, f, 0.03, 0.08, 0.095);
     },
     // somebody has been put in charge, and there is a flag
     raised(d, t) {
@@ -2116,7 +2121,7 @@
       hiss(d, t + 0.36, 0.22, 0.12, 900, 2200, 0.8);
     },
     peel(d, t) {
-      hiss(d, t, 0.5, 0.12, 900, 3600, 2.4);
+      hiss(d, t, 0.5, 0.4, 900, 3600, 2.4);
     },
     // everybody at once: come here
     allofus(d, t, o) {
@@ -2136,8 +2141,8 @@
       for (let i = 0; i < 5; i++) slip(d, t + 0.42 + i * 0.09, 'sine', 240 + i * 30, 520 + i * 50, 0.05, 0.06, 0.1, 0.006);
     },
     surface(d, t) {
-      slip(d, t, 'sine', 46, 118, 0.5, 0.75, 0.5, 0.08);
-      hiss(d, t, 1.25, 0.5, 420, 2600, 0.6);
+      slip(d, t, 'sine', 46, 118, 0.5, 0.75, 0.4, 0.08);
+      hiss(d, t, 1.25, 0.42, 420, 2600, 0.6);
       hiss(d, t + 0.35, 1.5, 0.2, 5200, 1500, 0.7);
       for (let i = 0; i < 9; i++) slip(d, t + 0.7 + i * 0.11 + Math.random() * 0.05, 'sine', 700 + Math.random() * 900, 1500, 0.03, 0.05, 0.05);
     },
@@ -2155,7 +2160,7 @@
     },
     greatthud(d, t, o) {
       const k = o.k || 1;
-      slip(d, t, 'sine', 82, 30, 0.22, 0.62 * k, 0.8 * k, 0.003);
+      slip(d, t, 'sine', 82, 30, 0.22, 0.62 * k, 0.68 * k, 0.003);
       hiss(d, t, 0.26, 0.62 * k, 260, 70, 0.6, 'lowpass');
       hiss(d, t + 0.02, 0.6 * k, 0.22 * k, 1500, 300, 0.6);
       for (let i = 0; i < 5; i++) slip(d, t + 0.12 + i * 0.06, 'triangle', 380 + Math.random() * 380, 300, 0.03, 0.07, 0.06 * k, 0.002);
@@ -2166,8 +2171,8 @@
       hiss(d, t, 0.18, 0.06, 500, 900, 1.4);
     },
     greatlick(d, t) {
-      hiss(d, t, 0.34, 0.2, 260, 1200, 1.6);
-      slip(d, t, 'sawtooth', 58, 132, 0.28, 0.34, 0.05, 0.04);
+      hiss(d, t, 0.34, 0.4, 260, 1200, 1.6);
+      slip(d, t, 'sawtooth', 58, 132, 0.28, 0.34, 0.06, 0.04);
     },
     greatslap(d, t) {
       slip(d, t, 'sine', 260, 90, 0.05, 0.12, 0.3, 0.002);
@@ -2175,8 +2180,8 @@
     },
     greatgulp(d, t) {
       for (const a of [0, 0.42]) {
-        slip(d, t + a, 'sine', 190, 58, 0.16, 0.22, 0.26, 0.01);
-        slip(d, t + a + 0.15, 'sine', 74, 130, 0.07, 0.09, 0.12, 0.008);
+        slip(d, t + a, 'sine', 190, 58, 0.16, 0.22, 0.14, 0.01);
+        slip(d, t + a + 0.15, 'sine', 74, 130, 0.07, 0.09, 0.07, 0.008);
       }
     }
   });
@@ -2255,6 +2260,6 @@
     });
   }
 
-  TE.giants = { row, lick, seat, all, of, watch, pose, away, thud, bed, offer, places, sitting, outline };
+  TE.giants = { row, lick, seat, all, of, watch, pose, away, thud, bed, offer, places, sitting, outline, standing, grownBy };
   TE.giants.signAt = () => (sign && sign.w ? [sign.x, sign.y] : null); // for the tests
 })(typeof window !== 'undefined' ? window : globalThis);

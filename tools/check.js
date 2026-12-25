@@ -881,5 +881,46 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   };
   ok(heads('garden') === 4 && heads('golf') === 8 && heads('frozen') === 4, 'the cattails have their heads on');
 }
+// 13. Where the giga frogs sit. Whoever there are, and however large the pond is: nobody is in front of the Moon or behind the count, both eyes of
+// everybody are in the picture, nobody has the place of somebody else, and an army has room on its hill, or on its giga frog.
+{
+  const none = () => {};
+  TE.scene = { join: none, stage: {}, puffUp: none, dpr: 1 };
+  TE.audio = { SFX: {}, kit: {} };
+  TE.answers = { THINGS: [], inOrder: none };
+  for (const f of ['toads', 'giants']) require(J(f + '.js'));
+  const V = TE.scene,
+    kinds = X.ABILITIES.map(q => q.id);
+  for (const [W, H, hudW, hudH] of [[390, 380, 230, 62], [360, 300, 240, 62], [840, 800, 390, 93], [760, 414, 390, 93], [476, 390, 300, 62], [1400, 1100, 420, 93]]) {
+    const U = Math.min(W, H * 1.15),
+      at = `${W} by ${H}`;
+    Object.assign(V, { W, H, U, hz: H / W > 1.25 ? 0.6 : 0.55, lane: true, hudW, hudH, moon: { x: 0.79, y: Math.min(0.25, Math.max(0.17, 0.115 + (0.1 * U) / H)), r: 0.1 } });
+    const mx = 0.79 * W,
+      my = V.moon.y * H,
+      mr = 0.1 * U;
+    for (let k = 1; k <= 14; k++)
+      for (const lv of [1, 2, 9]) {
+        const P = TE.giants.places(kinds.slice(0, k).map((id, spot) => ({ id, spot, k: 1.2 * TE.giants.grownBy(lv) }))),
+          list = Object.values(P);
+        ok(list.length === k, `${at}: there is a place for each of ${k}`);
+        ok(new Set(list.map(p => Math.round(p.x) + (p.front ? 'f' : 'b'))).size === k, `${at}: ${k} giga frogs, and no two in one place`);
+        for (const p of list) {
+          const top = p.base - (0.985 - p.hide) * p.z,
+            dx = Math.max(0, Math.abs(p.x - mx) - p.z * 0.4),
+            dy = Math.max(0, top - my);
+          ok(Math.hypot(dx, dy) >= mr, `${at}, ${k} of them: nobody is in front of the Moon (${Math.round(p.x)}, ${Math.round(top)})`);
+          ok(!(p.x - p.z * 0.4 < hudW) || top >= hudH, `${at}, ${k} of them: nobody is behind the count`);
+          ok(p.x - p.z * 0.38 >= 0 && p.x + p.z * 0.38 <= W, `${at}, ${k} of them: both eyes are in the picture`);
+          ok(p.z >= U * 0.09 && p.hide <= 0.341, `${at}, ${k} of them: it is large, and its face is not under the ground (${(p.z / U).toFixed(2)}, ${p.hide.toFixed(2)})`);
+        }
+      }
+    for (const giga of [false, true]) {
+      const p = TE.giants.places([{ id: 'common', spot: 0, k: 1 }]).common,
+        room = TE.giants.standing({ id: 'common', giga, to: p });
+      ok(room.length >= (giga ? 40 : X.NEED), `${at}: room for ${room.length} on ${giga ? 'its head' : 'the hill'}`);
+      ok(room.every(q => q.every(isFinite) && q[1] < 1), `${at}: and all of them above the ground`);
+    }
+  }
+}
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);
