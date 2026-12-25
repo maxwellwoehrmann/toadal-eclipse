@@ -1002,7 +1002,10 @@
       }
       if (S.flags.egg) return;
       if (k === 'c') g.croak();
-      else if (k === 's') {
+      else if (k === 'a') {
+        const on = U.flip('');
+        if (on !== undefined && U.tab !== 'pond') voice(`Auto-buy is ${on ? 'on' : 'off'}.`, { p: 4, tag: 'auto', cue: 1 }); // or else you can see it
+      } else if (k === 's') {
         if (S.flags.bent || S.life.metas) g.buyStretch();
       } else if (k === 'm') {
         if (S.flags.moonless) pickMoon();
@@ -1011,10 +1014,6 @@
         const w = (V.webAt || [])[0];
         if (w) V.openWeb(w);
       } else if (k === 'f' && TE.pairs) TE.pairs.ask();
-      else if (k === 'a') {
-        const on = U.flip('');
-        if (on !== undefined && U.tab !== 'pond') voice(`Auto-buy is ${on ? 'on' : 'off'}.`, { p: 4, tag: 'auto', cue: 1 }); // or else you can see it
-      }
     });
     document.addEventListener(
       'pointerup',
