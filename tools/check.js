@@ -522,6 +522,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   ok(g.catchString([0, 2, 2, 1]).over === 2, 'the ones that were upside down are counted');
 }
 // The words about the rares: everybody can be described, everybody has a name, and whatever is said is so.
+const dice = seed; // whoever is checked after this has the same luck as before
 {
   const T = TE.text,
     C = X.CALLED,
@@ -665,6 +666,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     for (const s of t.split(/(?<=[.?]) /)) ok(s.length <= 78, `in one breath, on a phone: ${s.length} ${s}`);
   }
 }
+seed = dice;
 // 7. The long lick, the full stomach and what comes of it.
 {
   const g = fresh(),
