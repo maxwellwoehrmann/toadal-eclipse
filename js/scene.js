@@ -716,7 +716,16 @@
   // What a tongue is made of. Pink, unless something it caught has got into it (powers.js). k: how thick.
   const PINK = { edge: '#a82a4c', mid: '#ff6d8a', core: 'rgba(255,214,222,.75)', wet: 'rgba(255,230,235,.9)', k: 1 },
     inkOf = q => (S.ink && S.ink(q)) || PINK;
-  function tonguePath(c, w, path, ex, ey, ink = inkOf(S.hero)) {
+  // line: where it goes, from the mouth of q outwards. [x, y] is a point, and [cx, cy, x, y] a curve to x, y.
+  function tonguePath(c, w, line, q = S.hero) {
+    const ink = inkOf(q),
+      [ex, ey] = line[line.length - 1].slice(-2),
+      path = () => {
+        c.beginPath();
+        c.moveTo(...line[0]);
+        for (const p of line.slice(1)) p.length > 2 ? c.quadraticCurveTo(...p) : c.lineTo(...p);
+      };
+    if (TE.toads.cutOut(q)) return TE.tongue.strip(c, line, w, ink);
     w *= ink.k;
     c.lineCap = c.lineJoin = 'round';
     path();
@@ -761,23 +770,8 @@
       b = g.bend * (1 - g.k * 0.55) + wob,
       cx = (m.x + g.x) / 2 - dy * b,
       cy = (m.y + g.y) / 2 + dx * b,
-      chain = g.hit && g.chain,
-      at = p => [lerp(m.x, p.x, g.k), lerp(m.y, p.y, g.k)],
-      end = chain && chain.length ? at(chain[chain.length - 1]) : [g.x, g.y],
-      ink = inkOf(g.q);
-    tonguePath(
-      c,
-      g.w,
-      () => {
-        c.beginPath();
-        c.moveTo(m.x, m.y);
-        c.quadraticCurveTo(cx, cy, g.x, g.y);
-        if (chain) for (const p of chain) c.lineTo(...at(p));
-      },
-      end[0],
-      end[1],
-      ink
-    );
+      chain = (g.hit && g.chain) || [];
+    tonguePath(c, g.w, [[m.x, m.y], [cx, cy, g.x, g.y], ...chain.map(p => [lerp(m.x, p.x, g.k), lerp(m.y, p.y, g.k)])], g.q);
     for (const b of g.riders) {
       const u = 1 - clamp(b.t / 0.17, 0, 1),
         v = 1 - u;
@@ -811,7 +805,7 @@
       if (f.silk) silk(c, 0, 0, z * 0.5);
       c.restore();
       // the end of the tongue is flat against it at first, and then it is wrapped round it
-      knob(c, x - Math.cos(a) * z * 0.24, y - Math.sin(a) * z * 0.24, Math.min(g.w * 1.5, z * 0.34), a, clamp(1.4 - p / 0.06, 0, 1), ink);
+      knob(c, x - Math.cos(a) * z * 0.24, y - Math.sin(a) * z * 0.24, Math.min(g.w * 1.5, z * 0.34), a, clamp(1.4 - p / 0.06, 0, 1), inkOf(g.q));
     }
   }
 
@@ -1440,17 +1434,7 @@
   function drawLong(c) {
     const w = S.whip;
     if (!w) return;
-    tonguePath(
-      c,
-      S.U * 0.0145 * clamp(S.hero.size / (S.U * 0.23), 0.8, 1.2) * (w.fat || 1),
-      () => {
-        c.beginPath();
-        c.moveTo(w.m.x, w.m.y);
-        c.quadraticCurveTo(w.cx, w.cy, w.x, w.y);
-      },
-      w.x,
-      w.y
-    );
+    tonguePath(c, S.U * 0.0145 * clamp(S.hero.size / (S.U * 0.23), 0.8, 1.2) * (w.fat || 1), [[w.m.x, w.m.y], [w.cx, w.cy, w.x, w.y]]);
     if (w.tip) w.tip(c, w);
     for (let i = w.on.length - 1; i >= 0; i--) {
       const b = w.on[i],

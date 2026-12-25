@@ -269,7 +269,6 @@
     puppet,
     shape,
     tint,
-    solid,
     // true: everything is painted by hand, as it used to be. For comparing the two on the same machine.
     get off() {
       return off;

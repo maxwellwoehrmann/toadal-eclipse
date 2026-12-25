@@ -567,7 +567,7 @@
       heat: [bx, by, rx * 1.25, ry * 1.6],
       heart: [bx, by],
       meal: [bx, by],
-      toe: q.ankles[1].slice(0, 2),
+      toe: [q.ankles[1][0] - 14, q.low - 4], // the hands are in front, and point inwards
       all: [0, (top + q.low) / 2 - 4, q.half, (q.low - top) / 2 + 4],
       half: q.half * 0.8,
       neck: r[0] * 1.15,
@@ -588,7 +588,7 @@
       belly: q.belly,
       stomach: [bx, by, Math.min(rx, ry)],
       feet: q.half,
-      toes: [q.ankles[1][0] + 16, 8, 26, 22],
+      toes: [q.ankles[1][0] - 14, q.low * 0.45, 28, q.low * 0.55],
       floor: -10,
       sunk: -q.water
     };
@@ -604,6 +604,9 @@
     }
   }
   if (TE.sheets) TE.sheets.on(arrived);
+  // Has this one been cut out of paper? who: a toad of the pond, or only a kind, and then the large one of it.
+  const paperRow = who => (typeof who === 'string' || who.hero ? large : small)[who.id || who],
+    cutOut = who => !!paperRow(who);
   // Where something is on somebody. who: a toad of the pond, or only a kind. p: where the ground under it is, and how large it is there
   // ({ x, y, size }), if that is not where it sits; for a kind without a place the answer is in units. up: so many units higher. lean: how far
   // it leans just now. A place comes back as { x, y, rx, ry }, both eyes as two of those, and a number as a number. Nothing, if it has not got
@@ -612,10 +615,9 @@
     ONE = { x: 0, y: 0, size: 1 }; // or in shares of its size, for whoever has to remember it while that changes
   function at(who, what, p = typeof who === 'string' ? UNITS : who, up = 0, lean = 0) {
     const id = typeof who === 'string' ? who : who.id,
-      seated = id !== who && !who.hero,
-      R = (seated ? small : large)[id] || rows[id] || row(id),
+      R = paperRow(who) || rows[id] || row(id),
       v = R[what],
-      z = p === UNITS ? 1 : (p.size || who.size) * (seated ? R.fit : 1),
+      z = p === UNITS ? 1 : (p.size || who.size) * (id === who || who.hero ? 1 : R.fit),
       u = p === UNITS ? 1 : 100,
       place = ([x, y, rx = 0, ry = rx]) => {
         y -= up;
@@ -2265,5 +2267,5 @@
     }
     c.restore();
   }
-  TE.toads = { LOOKS, HATS, HAT_TALL, BOX, ONE, at, tall, stackOf, drawToad, eye, bodySprite, cache };
+  TE.toads = { LOOKS, HATS, HAT_TALL, BOX, ONE, at, tall, cutOut, stackOf, drawToad, eye, bodySprite, cache };
 })(typeof window !== 'undefined' ? window : globalThis);

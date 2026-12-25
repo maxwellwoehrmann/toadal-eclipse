@@ -333,19 +333,8 @@
       m = V.mouthOf(q),
       k = slap.t < OVER ? eOut(slap.t / OVER) : 1 - Math.pow(ramp(slap.t - FLAT, IN), 2),
       x = lerp(m.x, q.x + (e.x - q.x) * 1.1 - q.lean * (e.y - q.y), k),
-      y = lerp(m.y, e.y - q.hop - q.size * 0.03, k),
-      w = V.U * 0.0185;
-    V.tonguePath(
-      c,
-      w,
-      () => {
-        c.beginPath();
-        c.moveTo(m.x, m.y);
-        c.quadraticCurveTo(m.x + slap.side * q.size * 0.05, lerp(m.y, y, 0.75), x, y);
-      },
-      x,
-      y
-    );
+      y = lerp(m.y, e.y - q.hop - q.size * 0.03, k);
+    V.tonguePath(c, V.U * 0.0185, [[m.x, m.y], [m.x + slap.side * q.size * 0.05, lerp(m.y, y, 0.75), x, y]]);
   }
   // The end of it, flat against your finger, and what is left in between when you pull harder than it will go.
   function pad(c, w) {

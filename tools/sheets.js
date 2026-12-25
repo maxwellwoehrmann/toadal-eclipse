@@ -79,8 +79,20 @@ const mine = name => !families.length || families.some(k => name === k || name.s
       };
     }
   }
+  // There are notes in between, for whoever reads it. The game does not.
+  const note = v => typeof v === 'string' && v.split(' ').length > 3,
+    plain = v =>
+      Array.isArray(v)
+        ? v.map(plain)
+        : v && typeof v === 'object'
+          ? Object.fromEntries(
+              Object.entries(v)
+                .filter(([, q]) => !note(q))
+                .map(([k, q]) => [k, plain(q)])
+            )
+          : v;
   for (const n of list('things', '.data.json').filter(mine)) {
-    const { kinds = {}, frames, ...rest } = json('things', n + '.data.json');
+    const { kinds = {}, frames, ...rest } = plain(json('things', n + '.data.json'));
     for (const id in kinds) T.casts[id] = { of: n, ...kinds[id] };
     if (Object.keys(rest).length) T.data[n] = rest;
   }

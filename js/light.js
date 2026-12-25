@@ -4,7 +4,8 @@
    on the side towards it, and a little mist if it is sitting far away. The result is kept and stamped, so it costs
    nothing until the light changes, and then only a few pictures are repainted in each frame.
    Two rules. The bright edge goes inside the dark outline and never on it. And nobody turns grey: whatever the air does
-   to them, some of everybody's own colour is put back, so a blue frog is still blue at midnight. */
+   to them, some of everybody's own colour is put back, so a blue frog is still blue at midnight.
+   Whatever has been cut out of paper gets none of that. It has an edge and a shadow already, and only needs a veil. */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
@@ -129,14 +130,61 @@
     return L;
   }
 
+  /* ---------- paper ---------- */
+  // It was cut in the light of the evening, from the upper right, and that is how it stays. At any other hour a veil of one colour lies over it, over
+  // its own shadow as well, but not beside it: [red, green, blue, how much of it]. Whoever sits further from the Moon has a thicker one. How thick at
+  // which hour the artists have measured (sheet-table.js). These two come on top of it, when it rains and when it has just stopped.
+  const NONE = [0, 0, 0, 0],
+    RAIN = [96, 124, 130, 0.12],
+    SHINE = [240, 200, 124, 0.08];
+  // so much of one, and so much of another
+  const both = (p, i, q, j) => {
+    const a = p[3] * i + q[3] * j;
+    return a > 0.002 ? [...[0, 1, 2].map(n => (p[n] * p[3] * i + q[n] * q[3] * j) / a), a] : NONE;
+  };
+  // z: which row, or bank, for whatever stands over there. x: how far across the pond, 0 to 1. The Moon is on the right.
+  function veil(z, x = 1) {
+    const { data } = TE.sheetTable;
+    if (!zones || !data.light) return NONE;
+    const step = z === 'hero' ? 0 : Math.round(clamp(x, 0, 1) * 4), // five are enough, or everybody would need one of his own
+      key = 'veil' + z + step;
+    let v = looks.get(key);
+    if (v) return v;
+    v = NONE;
+    let sum = 0;
+    for (const h of M.gone ? ['gone'] : HOURS) {
+      const k = M.gone ? 1 : lamp[h],
+        q = data.light.veils[h][z === 'front' ? 'near' : z],
+        side = clamp((step / 4 - 0.12) / 0.7, 0, 1);
+      if (!k) continue;
+      sum += k;
+      v = both(v, 1 - k / sum, q.left ? both(q.left, 1 - side, q.right, side) : q, k / sum);
+    }
+    for (const [q, k] of [
+      [RAIN, M.rain],
+      [SHINE, M.after]
+    ])
+      if (k) v = both(v, 1 - q[3] * k, q, k);
+    looks.set(key, v);
+    return v;
+  }
+  // One plain colour under it: an eyelid, a tongue.
+  const veiled = (h, z, x) => {
+    const v = veil(z, x);
+    return hex(hexToRgb(h).map((c, i) => c + (v[i] - c) * v[3]));
+  };
+
   // The same picture, standing in the light of the hour. u: pixels in one drawing unit. side: which side the lamp is on, 1 right, -1 left.
   // o.eye: the look's eye, for the light around it at night. o.own: keeps more of its own colour in the evening.
   // o.fresh: anything that changes when the picture itself has been repainted.
   // o.tall: the bright edge goes all the way down (hats), and not only to the shoulders. o.plain: how much of it is left as it was.
+  // o.paper: it has been cut out of paper, and stands so far across the pond, 0 to 1. Then there is only a veil, and o.fresh is all that counts.
   function lit(key, base, z, side, u, o = {}) {
     if (!zones || !z) return base;
     if (!o || o.iris) o = { eye: o }; // or only the eye, for short
-    key += '|' + z + side + base.width;
+    const V = o.paper === undefined ? null : veil(z, o.paper);
+    if (V && V[3] < 0.004) return base; // it was made for this hour
+    key += '|' + z + (V ? 'p' + Math.round(clamp(o.paper, 0, 1) * 4) : side) + base.width;
     let s = kept.get(key);
     if (s) s.used = frame;
     if (s && s.base === base && s.fresh === o.fresh && (s.now === now || left <= 0)) return s.cv;
@@ -158,6 +206,13 @@
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'copy';
     c.drawImage(base, 0, 0);
+    if (V) {
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = `rgba(${V})`;
+      c.fillRect(0, 0, w, h);
+      c.globalCompositeOperation = 'source-over';
+      return s.cv;
+    }
     // the colour of the air
     c.globalCompositeOperation = 'multiply';
     c.fillStyle = Z.air;
@@ -324,6 +379,6 @@
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
   }
-  Object.assign(M, { set, zone, look, lit, wash, col, glow, belly, pool, stamp: () => now, all: () => (hurry = true) });
+  Object.assign(M, { set, zone, look, lit, veil, veiled, wash, col, glow, belly, pool, stamp: () => now, all: () => (hurry = true) });
   TE.light = M;
 })(typeof window !== 'undefined' ? window : globalThis);

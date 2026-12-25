@@ -2130,7 +2130,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
 // What has been cut out of paper: the table belongs to these sheets, and to no older ones.
 {
   require(J('sheet-table.js'));
-  const { sheets, things } = TE.sheetTable;
+  const { sheets, things, casts, data } = TE.sheetTable;
   for (const [name, both] of Object.entries(sheets))
     for (const [f] of both) ok(fs.existsSync(path.join(__dirname, '..', 'sheets', f)), `the sheet is there: ${f}, of ${name}`);
   for (const [id, q] of Object.entries(things)) {
@@ -2139,6 +2139,12 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     q.at.forEach((list, i) => ok(list.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= both[i][2] && y + h <= both[i][3]), id + ' lies within its sheet'));
     ok(!q.names || q.names.length === q.at[0].length, id + ' has a name for each of its pictures');
   }
+  // an animal says where everything is on it, and there is a veil for every hour and every row, or it would sit in the evening at midnight
+  const HAS = ['fit', 'eyes', 'mouth', 'nose', 'belly', 'hat', 'pad', 'water', 'half', 'low', 'top', 'ankles'];
+  for (const [id, q] of Object.entries(casts)) ok(HAS.every(k => q[k] !== undefined) && q.mouth.corners && q.mouth.root, id + ' says where everything is on it');
+  const ROWS = ['hero', 'near', 'mid', 'far', 'bank'];
+  if (Object.keys(casts).length)
+    ok(data.light && ['dawn', 'noon', 'dusk', 'night', 'gone'].every(h => ROWS.every(z => data.light.veils[h][z])), 'light has been taken in as well');
 }
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

@@ -535,6 +535,7 @@
     if (P.length < 2) return;
     const n = P.length,
       ink = (V.ink && V.ink(V.hero)) || PINK; // it is not always pink (powers.js)
+    if (TE.toads.cutOut(V.hero)) return TE.tongue.strip(c, P, w, ink);
     w *= ink.k;
     for (const [k, col] of [
       [0.875, ink.edge],

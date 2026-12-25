@@ -45,6 +45,7 @@ What it looks and sounds like:
 | File | What is in it |
 | --- | --- |
 | `js/light.js` | One light for the whole pond, so that everybody sits in the same evening. |
+| `js/tongue.js` | The tongue, cut out of paper afresh in every frame. Only for toads who are out of paper themselves: the others have theirs from `scene.js`. |
 | `js/mirror.js` | What the water shows: everybody, upside down, and the Moon in slices. |
 | `js/weather.js` | Rain, lightning, snow, and what comes afterwards. |
 | `js/sky.js` | Tonight's real Moon, its phases and eclipses. |

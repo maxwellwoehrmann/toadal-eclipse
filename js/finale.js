@@ -76,13 +76,8 @@
         V.tonguePath(
           c,
           V.U * (q.hero ? 0.014 : 0.007),
-          () => {
-            c.beginPath();
-            c.moveTo(m.x, m.y);
-            c.quadraticCurveTo(lerp(m.x, x, 0.5) + (m.y - y) * 0.06 * Math.sin(q.seed), lerp(m.y, y, 0.5), x, y);
-          },
-          x,
-          y
+          [[m.x, m.y], [lerp(m.x, x, 0.5) + (m.y - y) * 0.06 * Math.sin(q.seed), lerp(m.y, y, 0.5), x, y]],
+          q
         );
     }
   }
