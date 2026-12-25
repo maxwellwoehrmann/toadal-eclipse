@@ -88,7 +88,7 @@
     for (let i = 0; i < 4; i++) V.after(i * 0.15, () => V.ripple(h.x, h.y, V.U * (0.2 + i * 0.12)));
     for (const q of V.toads) if (q.id === t.kind) jump(q, 0.7);
     A.sfx('ribbit', { id: t.kind });
-    V.after(Math.min(1.2, t.time), () => done(0.5));
+    V.after(t.q.row.buff ? t.time : Math.min(1.2, t.time), () => done(0.5)); // as long as there is something going on
   }
   // It is over, whoever says so: the act, the rules, or time.
   function end(n) {

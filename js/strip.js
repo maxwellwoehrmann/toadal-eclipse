@@ -148,11 +148,14 @@
     sprites.set(key, cv);
     return cv;
   }
-  // What it does, as small as it goes: a badge at the shoulder of whoever does it, if there is a picture of it (acts-*.js).
+  // What it does, as small as it goes: a badge at the shoulder of whoever does it, if there is a picture of it (acts-*.js). If there is none,
+  // whoever has come out of an egg has a drop of its blood there, the same one as on the Rares page (rarepage.js).
   const iconOf = q => {
-    const o = TE.acts.list[q.verb ? 'verb.' + q.verb : 'giga.' + q.kind];
-    return o && o.icon;
-  };
+      const o = TE.acts.list[q.verb ? 'verb.' + q.verb : 'giga.' + q.kind];
+      return o && o.icon;
+    },
+    blood = q => !!q.verb && !iconOf(q) && !!TE.rarepage && !!TE.rarepage.ink,
+    marked = q => !!iconOf(q) || blood(q);
   function badge(q, r, asleep) {
     const d = Math.min(3, root.devicePixelRatio || 1),
       key = ['badge', q.verb || q.kind, Math.round(r * 4), asleep, d].join('|');
@@ -162,6 +165,17 @@
     const c = cv.getContext('2d');
     c.scale(d, d);
     c.translate(r, r);
+    sprites.set(key, cv);
+    if (blood(q)) {
+      const n = document.createElement('div');
+      n.innerHTML = `<canvas data-drop="${q.verb}" data-z="${r * 2}"></canvas>`;
+      TE.rarepage.ink(n);
+      c.drawImage(n.firstChild, -r, -r, r * 2, r * 2);
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = 'rgba(8,40,42,.5)';
+      if (asleep) c.fillRect(-r, -r, r * 2, r * 2);
+      return cv;
+    }
     const disc = (rad, col) => {
       c.beginPath();
       c.arc(0, 0, rad, 0, TAU);
@@ -181,7 +195,6 @@
     }
     c.restore();
     if (asleep) disc(r - 1.6, 'rgba(8,40,42,.5)');
-    sprites.set(key, cv);
     return cv;
   }
   // The rim, the picture, and the ring that fills up. (0, 0) is the middle, R the outside. o: { art(c, r), k: how far it has got (1 is ready),
@@ -515,7 +528,7 @@
         run,
         secs,
         now: b.now,
-        badge: iconOf(q) && badge(q, R * SMALL, k < 1 && !b.act),
+        badge: marked(q) && badge(q, R * SMALL, k < 1 && !b.act),
         art: (c, r) => {
           const s = sprite(q, r, mood === 'shut' && k >= 1 ? 'blink' : mood);
           c.drawImage(s, -r, -r, r * 2, r * 2);
@@ -710,7 +723,7 @@
       rests = mins(Math.round(q.secs / 5) * 5);
     return {
       name: q.name,
-      pic: iconOf(q),
+      pic: marked(q),
       who: q.rare ? q.rare.m : q.lv > 1 ? `Level ${q.lv}, ${25 * Math.min(4, q.lv - 1)}% stronger` : '',
       key: i >= 0 && i < 9 ? i + 1 : '',
       does: q.does,
@@ -851,7 +864,7 @@
       open = { b };
       const again = S.told.ab ? '' : matchMedia('(pointer: coarse)').matches ? 'Hold it to read this again.' : 'Point at it to read this again.';
       S.told.ab = 1;
-      put(b.n, 'new', full({ name: q.name, pic: iconOf(q), does: q.does, rest: again }), ms() + (again ? 8500 : 7000));
+      put(b.n, 'new', full({ name: q.name, pic: marked(q), does: q.does, rest: again }), ms() + (again ? 8500 : 7000));
     };
     setTimeout(tell, still() ? 0 : 420);
   }
