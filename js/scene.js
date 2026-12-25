@@ -29,19 +29,23 @@
     axolotl: [[0.777, 0.991], [0.878, 1.03], [0.711, 1.03]],
     purple: [[0.242, 0.761]]
   };
-  // Where the things you have licked are kept, in the order of data.js: [across, row]. The toads on the log sit in front of them, so
-  // the ones on the far bank are arranged like people in a photograph: in the gaps, and behind, a little higher up. Whatever flies
-  // hangs in the air over the cows, [across, 2, how high], and moves about a little.
+  // Where the things you have licked are kept, in the order of data.js: [across, row, how high it hangs, how large it is]. Row 0 stands at the
+  // edge of the water, in front of the cows. Row 1 is what is tall in real life: it stands behind the cows and looks over them. Row 2 is
+  // whatever flies, and hangs in the air over the cows, moving about a little. Whoever stands nearer is always painted later (scenery()).
   const SPOTS = [
-    [0.03, 0], [0.322, 0], [0.448, 1], [0.222, 0], [0.672, 1], [0.272, 0], [0.784, 1], [0.56, 1], [0.165, 2, 0.17], [0.902, 0],
-    [0.612, 2, 0.19], [0.232, 2, 0.145], [0.688, 2, 0.15], [0.078, 0], [0.765, 2, 0.195], [0.955, 0], [0.84, 2, 0.15], [0.35, 2, 0.155], [0.126, 1], [0.296, 2, 0.195]
+    [0.03, 0], [0.322, 0], [0.133, 0], [0.28, 0], [0.775, 1, 0, 0.155], [0.603, 1, 0, 0.165], [0.715, 1, 0, 0.175], [0.862, 0], [0.165, 2, 0.17], [0.907, 0],
+    [0.657, 2, 0.24], [0.232, 2, 0.145], [0.668, 2, 0.18], [0.078, 0], [0.765, 2, 0.21], [0.955, 0], [0.9, 2, 0.215], [0.35, 2, 0.155], [0.818, 0], [0.296, 2, 0.195]
   ];
+  // How far each row stands from the edge of the bank. The cows are between the first two.
+  const FOOT = [0.012, -0.022],
+    COWS = -0.002;
   // The middle of one of them, and its size.
   const spot = i => {
-    const [x, row, up = 0] = SPOTS[i],
-      z = S.U * [0.052, 0.05, 0.044][row],
+    const [x, row, up = 0, big] = SPOTS[i],
+      z = S.U * (big || [0.052, 0.05, 0.044][row]),
       drift = up && !S.calm ? Math.sin(S.t * 0.7 + i * 2.1) * S.U * 0.0035 : 0;
-    return [x * (S.W - (S.lane ? 40 : 0)), S.hz * S.H - S.U * (up || [-0.006, 0.024][row]) - z * 0.475 + drift, z];
+    return [x * (S.W - (S.lane && row !== 1 ? 40 : 0)), // row 1 keeps to its cow, wherever that is
+      S.hz * S.H + S.U * (row < 2 ? FOOT[row] : -up) - z * 0.475 + drift, z];
   };
   const aloft = i => !!SPOTS[i] && SPOTS[i][1] === 2;
   const PLUMP = { goliath: 0.6, bullfrog: 0.72, cane: 0.74, axolotl: 0.86, surinam: 0.86, spadefoot: 0.86 };
@@ -2470,12 +2474,14 @@
     else draw(c, p);
     c.restore();
   }
+  // Everybody on the far bank, from the back to the front: whoever has their feet lower down is nearer, and is painted later.
+  const queue = [];
   function scenery(c, W, H, U) {
-    // cows, kings and souvenirs on the far bank
     const s = G().state,
       hz = S.hz * H,
       I = TE.icons || {},
       cows = s.up.cow3 ? 5 : s.up.cow2 ? 2 : s.up.cow ? 1 : 0;
+    queue.length = 0;
     S.cowAt = [];
     if (I.drawCow)
       for (let i = 0; i < cows; i++) {
@@ -2488,10 +2494,10 @@
         ][i];
         const p = way('cow', i),
           x = k[0] * W + p.x,
-          y = hz + U * 0.012 + p.y,
+          y = hz + U * COWS + p.y,
           play = S.play['cow' + i];
         if (p.gone) continue;
-        I.drawCow(c, x, y, U * k[1], S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p);
+        queue.push([y, () => I.drawCow(c, x, y, U * k[1], S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p)]);
         S.cowAt.push([x, y, U * k[1]]);
       }
     if (!S.cowAt.length) S.cowSeat = null;
@@ -2502,27 +2508,35 @@
         size: S.cowAt[0][2] * 0.94
       });
     if (TE.props)
-      for (let row = 2; row >= 0; row--)
-        TE.data.MARKS.forEach((m, i) => {
-          if (!s.marks[m.id] || m.id === 'moon' || S.coming[m.id] || SPOTS[i][1] !== row) return;
-          const [x, y, z] = spot(i);
-          if (row < 2) {
-            oval(c, x, y + z * 0.47, z * 0.44, z * 0.08);
-            c.fillStyle = 'rgba(16,58,46,.3)';
-            c.fill();
+      TE.data.MARKS.forEach((m, i) => {
+        if (!s.marks[m.id] || m.id === 'moon' || S.coming[m.id]) return;
+        const [x, y, z] = spot(i),
+          up = aloft(i),
+          foot = y + z * 0.47;
+        queue.push([
+          up ? -1 : foot, // whatever flies is behind everybody
+          () => {
+            if (!up) {
+              oval(c, x, foot, z * 0.44, z * 0.08);
+              c.fillStyle = 'rgba(16,58,46,.3)';
+              c.fill();
+            }
+            stand(c, m.id, x, foot, z, c => TE.props.drawMark(c, m.id, x, y, z, 0));
           }
-          stand(c, m.id, x, y + z * 0.47, z, c => TE.props.drawMark(c, m.id, x, y, z, 0));
-        });
+        ]);
+      });
     if (s.up.log && I.drawLog) {
       const p = way('log'),
         x = W * 0.47 + p.x,
         y = waterY(0) + p.y;
-      if (!p.gone) stand(c, 'log', x, y, U * 0.2, c => I.drawLog(c, x, y, U * 0.2, S.t, p));
+      if (!p.gone) queue.push([waterY(0), () => stand(c, 'log', x, y, U * 0.2, c => I.drawLog(c, x, y, U * 0.2, S.t, p))]);
     }
     if (s.up.stork && I.drawStork && !way('stork').gone) {
       const { x, y, z } = kingAt();
-      stand(c, 'stork', x, y, z, (c, p) => I.drawStork(c, x, y, z, S.t, { ...p, dry: 1 }));
+      queue.push([y, () => stand(c, 'stork', x, y, z, (c, p) => I.drawStork(c, x, y, z, S.t, { ...p, dry: 1 }))]);
     }
+    queue.sort((a, b) => a[0] - b[0]);
+    for (const q of queue) q[1]();
     paint('bank', c);
     if (s.mum && !S.only) {
       const x = W * 0.175,

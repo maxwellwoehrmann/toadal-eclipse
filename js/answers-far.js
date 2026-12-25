@@ -239,10 +239,10 @@
     id: 'mark',
     at(x, y) {
       let best = null,
-        bd = Math.max(18, V.U * 0.029);
+        bd = 1;
       for (const q of souvenirs()) {
-        const [mx, my] = standing(q.i),
-          d = Math.hypot(x - mx, (y - my) * 0.9);
+        const [mx, my, z] = standing(q.i),
+          d = Math.hypot(x - mx, (y - my) * 0.9) / Math.max(18, z * 0.56);
         if (d < bd) {
           bd = d;
           best = q;
