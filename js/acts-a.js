@@ -250,6 +250,121 @@
     c.globalAlpha = 1;
   }
 
+  /* ---------- coming forward ---------- */
+  // Behind the bank there are cows in the way. Whoever has a solo comes over it, sits down in the shallow water behind everybody else, and goes
+  // home afterwards. For as long as it is out it is painted here (TE.giants.away), in the light that is out there.
+  //   q: a toad like any other, only larger. size: as a share of the pond. pose(q, p): what it is doing. deep: how much of it stays under water,
+  //   as a share of its size; whoever is not only paddling comes up from below, and does not hop. back() sends it home.
+  const LEAP = 0.46;
+  let out_ = []; // whoever is out just now
+  function forward(kind, size, pose, deep = 0) {
+    const G = TE.giants || {},
+      own = star(kind),
+      o = { q: own, u: 1, back() {} };
+    if (!own.giga || !G.away || out_.some(o => o.kind === kind)) return o; // it is you, and you are here already
+    const q = { ...{ id: kind, giga: true, u: own.x / V.W, v: 0, seed: 1, hats: [], look: { x: 0, y: 0.2 }, aim: { x: 0, y: 0 } }, ...{ x: own.x, y: own.y, size: V.U * size, lean: 0, dx: 0, dip: 0, hop: 0, dropY: 0, sq: 0, sqv: 0, breath: 0, blink: 0, busy: 0 } };
+    Object.assign(o, { kind, q, pose, deep, own, size, u: 0, d: 1, k: own.size / q.size, next: rnd(1, 3), t: 0 });
+    o.back = () => (o.d = -1);
+    G.away[kind] = true;
+    out_.push(o);
+    if (!deep) A.sfx('leap');
+    walk(o, 0);
+    return o;
+  }
+  function gohome(o, cut) {
+    const G = TE.giants;
+    out_ = out_.filter(q => q !== o);
+    delete G.away[o.kind];
+    const q = G.of && G.of(o.kind);
+    if (!cut && !o.deep && q && G.thud) G.thud(q);
+  }
+  // Where it is by now.
+  function walk(o, dt) {
+    const { q, own } = o,
+      was = o.u,
+      line = V.waterY(o.deep ? 0.1 : 0.05);
+    o.t += dt;
+    o.u = clamp(o.u + (o.d * dt) / (o.deep ? 0.4 : LEAP), 0, 1);
+    q.size = V.U * o.size;
+    const e = o.u,
+      x = V.W * clamp(own.x / V.W, 0.36, 0.42);
+    if (o.deep) {
+      o.k = 1;
+      q.x = x;
+      q.y = line + q.size * (o.deep + (1 - o.deep + 0.1) * (1 - eOut(e)));
+      o.line = line;
+    } else {
+      q.x = lerp(own.x, x, e);
+      q.y = lerp(own.y, line, e) - Math.sin(e * Math.PI) * V.U * 0.17 * (V.calm ? 0.3 : 1);
+      o.k = lerp(own.size / q.size, 1, soft(e));
+      if (e < 1) q.sq = -0.9 * Math.sin(e * Math.PI);
+      if (was < 1 && e >= 1) {
+        // it is heavy
+        V.splash(q.x, line, q.size * 0.6);
+        A.sfx('thump', { pan: panOf(q.x) });
+        q.sqv = V.calm ? 4 : 17;
+        if (!V.calm) {
+          V.shake = Math.max(V.shake, 0.55);
+          for (const t of V.toads) if (away(t, q) < V.U * 0.42) V.hop(t, 0.6);
+        }
+      }
+    }
+    if (e >= 1)
+      for (let n = Math.ceil(dt / 0.016), i = 0; i < n; i++) {
+        q.sqv += ((-q.sq * 150 - q.sqv * 10) * dt) / n;
+        q.sq = clamp(q.sq + (q.sqv * dt) / n, -1.2, 1.3);
+      }
+    q.breath = Math.sin(V.t * 1.3) * 0.05;
+    if ((o.next -= dt) < 0) o.next = rnd(2, 5);
+    q.blink = o.next < 0.22 ? Math.sin((o.next / 0.22) * Math.PI) : 0;
+    const f = V.ptr.in ? V.ptr : nearest(V.flies, q);
+    if (f) {
+      const dx = f.x - q.x,
+        dy = f.y - q.y + q.size * 0.8,
+        m = Math.hypot(dx, dy) || 1,
+        k = towards(5, dt);
+      q.look.x += (dx / m - q.look.x) * k;
+      q.look.y += (dy / m - q.look.y) * k;
+    }
+    if (o.d < 0 && o.u <= 0) gohome(o);
+  }
+  V.join('step', dt => {
+    for (const o of out_.slice()) gone() ? gohome(o, true) : walk(o, dt);
+  });
+  V.join('water', (c, W, H, U) => {
+    for (const o of out_) {
+      const { q } = o,
+        p = { look: q.look, blink: q.blink, open: 0, puff: 0, squash: clamp(q.sq + q.breath, -1, 1), t: V.t };
+      if (o.pose) o.pose(q, p);
+      c.save();
+      if (o.deep || o.u < 0.35) {
+        // from behind the bank, or out of the water
+        c.beginPath();
+        c.rect(0, 0, W, o.deep ? o.line : o.own.base || V.hz * H);
+        c.clip();
+      } else {
+        c.beginPath();
+        c.ellipse(q.x, V.waterY(0.05) + q.size * 0.02, q.size * 0.72 * o.u, q.size * 0.13 * o.u, 0, 0, TAU);
+        c.fillStyle = 'rgba(3,40,42,.4)';
+        c.fill();
+      }
+      // always from the same picture, however far away it is
+      c.translate(q.x + (p.x || 0), q.y - q.hop + (p.y || 0));
+      c.scale(o.k || 1, o.k || 1);
+      TE.toads.drawToad(c, TE.variants.dress(q.id), 0, 0, q.size, p, V.dpr, 'mid', V.sideOf(q));
+      c.restore();
+      if (!o.deep) continue;
+      for (let i = 0; i < 2; i++) {
+        // and the water closes round its neck
+        c.beginPath();
+        c.ellipse(q.x, o.line, q.size * (0.55 + 0.12 * i + 0.012 * Math.sin(V.t * 2 + i)) * Math.min(1, o.u * 2), q.size * (0.05 + 0.03 * i), 0, 0, TAU);
+        c.lineWidth = Math.max(1.4, U * 0.004) * (1 - 0.4 * i);
+        c.strokeStyle = `rgba(232,251,242,${0.55 - 0.25 * i})`;
+        c.stroke();
+      }
+    }
+  });
+
   /* ---------- the common toad: all together ---------- */
   // They lean back and hold their breath, all the way across the pond, and strike on the same beat. How full the sky was is how well it went.
   const OUT = 0.085, // how long forty tongues are in the air
@@ -416,8 +531,9 @@
     cane: { on: [0], up: 0, v: 0.5, pan: 0.4, every: 4 }
   };
   function encore(s, t, done) {
-    const q = star('peeper'),
-      first = A.next(1.2, 4),
+    const solo = forward('peeper', 0.4, (q, p) => s.sings(q, p)),
+      q = solo.q,
+      first = A.next(1.3, 4),
       gap = A.BEAT * 4,
       list = Array.from({ length: BEATS }, (_, i) => ({ i, at: first.at + i * gap, got: 0, shy: 0, sung: false, been: false, end: 0 })),
       D = TE.game.derived,
@@ -430,11 +546,13 @@
       note = null, // 'early', or 'late'
       closed = 0;
     const green = (S().flags.encore || 0) < 2, // has not got the hang of it yet
-      r = clamp(q.size * 0.5, 40, V.U * 0.22);
-    s.r = r;
+      r = clamp(q.size * 0.5, 40, V.U * 0.22),
+      middle = () => {
+        s.x = clamp(q.x, r * 1.3 + 6, V.W - r * 1.3 - 6);
+        s.y = q.y - q.size * 0.55;
+      };
+    middle();
     s.beatAt = -9;
-    s.x = clamp(q.x, r * 1.3 + 6, V.W - r * 1.3 - 6);
-    s.y = q.y - q.size * 0.6;
     s.beats = list;
     const notes = [],
       joined = o => crew.includes(o.id) || (o.id === 'peeper' && q.giga);
@@ -482,6 +600,7 @@
       if (notes.length < 40) notes.push({ x: m.x, y: m.y - o.size * 0.2, t: 0, z: V.U * (big ? 0.08 : 0.05), side: Math.random() < 0.5 ? -1 : 1, col: big ? GOLD : CREAM });
     };
     s.step = dt => {
+      middle();
       // somebody has switched the sound on or off, and that is another clock
       const now = A.clock();
       if (A.running() !== live) {
@@ -518,15 +637,21 @@
         t.word = n >= 0 ? `${word(n)} out of ${word(BEATS)}` : '';
         if (n === BEATS) for (const o of V.toads) V.after((o.x / V.W) * 0.3, () => V.hop(o, 0.9));
       }
-      return closed && V.t > closed + 0.55;
+      if (closed && !s.last && V.t > closed + 0.35) {
+        s.last = true;
+        pay();
+      }
+      return closed && V.t > closed + 1.1; // it takes a bow
     };
     // Whoever only listens gets the middle, and whoever tries gets at least as much.
+    const pay = () => done(t.auto || !tried ? 0.5 : Math.max(0.5, hits / BEATS));
     s.end = cut => {
       if (cut) A.resume();
-      done(t.auto || !tried ? 0.5 : Math.max(0.5, hits / BEATS));
+      solo.back();
+      pay();
     };
-    s.pose = (o, p) => {
-      if (o !== q) return;
+    s.sings = (o, p) => {
+      if (solo.u < 1) return;
       const l = list.reduce((a, b) => (Math.abs(left(b)) < Math.abs(a) ? left(b) : a), 9),
         k = l > 0 ? soft(ramp(-l, -0.13, 0)) : 1 - soft(ramp(-l, 0.05, 0.34));
       p.puff = Math.max(p.puff || 0, 0.25 + 0.75 * k);
@@ -535,7 +660,8 @@
       p.look = { x: 0, y: 0.2 };
       if (!V.calm) p.squash = (p.squash || 0) + 0.25 * k;
     };
-    const fade = () => (closed ? 1 - ramp(V.t, closed + 0.25, closed + 0.5) : ramp(s.time, 0, 0.3));
+    if (q === V.hero) s.pose = (o, p) => o === q && s.sings(o, p);
+    const fade = () => (closed ? 1 - ramp(V.t, closed + 0.25, closed + 0.5) : ramp(s.time, LEAP, LEAP + 0.25));
     s.middle = (c, W, H) => {
       spotlight(c, s.x, s.y, r * 1.25, 0.5 * fade(), W, H);
       const k = fade() * (V.calm ? 0.34 : 0.2 + 0.42 * (1 - ramp(V.t, s.beatAt, s.beatAt + 0.4)));
@@ -612,16 +738,18 @@
   // It opens its eyes, and that is that. Whatever it can see hangs where it is for as long as the effect lasts (S.buffs.stare), and so does
   // whatever comes to see what is going on. When it has to blink, they all go on as if nothing had happened.
   const SPREAD = 1.9; // how fast it goes across the pond
+  const SHUT = 0.42; // until it has come up
   function stare(s, t, done) {
-    const q = star('redeye'),
-      E = eyesOf(q),
-      from = { x: (E[0].x + E[1].x) / 2, y: E[0].y };
-    let open = 0,
+    const solo = forward('redeye', 0.5, (q, p) => s.looks(q, p), 0.42),
+      q = solo.q,
+      from = { x: q.x, y: q.y };
+    let E = eyesOf(q),
+      open = 0,
       k = 0,
       beatIn = 0,
       seen = 0;
     A.hold(t.time + 0.2);
-    A.sfx('stare', { secs: t.time });
+    A.sfx('surface');
     const time = () => S().buffs.stare || 0;
     const release = f => {
       const h = f.hung;
@@ -635,8 +763,14 @@
     };
     s.step = dt => {
       const left = time(),
-        wave = (s.time - 0.16) * SPREAD * V.U;
-      open = left > 0.9 ? soft(ramp(s.time, 0.05, 0.16)) : Math.min(open, soft(clamp(left / 0.9, 0, 1)));
+        wave = (s.time - SHUT - 0.1) * SPREAD * V.U;
+      E = eyesOf(q);
+      Object.assign(from, { x: (E[0].x + E[1].x) / 2, y: E[0].y });
+      if (!s.opened && s.time > SHUT) {
+        s.opened = true;
+        A.sfx('stare', { secs: t.time });
+      }
+      open = left > 0.9 ? soft(ramp(s.time, SHUT, SHUT + 0.1)) : Math.min(open, soft(clamp(left / 0.9, 0, 1)));
       k += ((left > 0.35 ? ramp(wave / V.U, 0, 0.6) : 0) - k) * towards(9, dt);
       V.lickBank = Math.min(V.lickBank, 0); // nobody else so much as blinks
       for (const o of S().specials) o.left = Math.min(o.stay, o.left + dt);
@@ -646,14 +780,14 @@
         if (f.dead || f.held || f.past || f.bent || f.loose || (f.leaving && !f.special)) continue;
         if (!f.hung) {
           // those who come later hurry in to see what is going on, and get some of the way before they are noticed
-          if (s.time > 0.9 && !f.see && !f.still) {
+          if (s.time > SHUT + 0.9 && !f.see && !f.still) {
             f.see = V.t + rnd(0.25, 1.35);
             f.flee = f.special ? 1.4 : 2.7;
           }
           if (f.see > V.t || away(f, from) > wave || f.grow < 0.95 || f.x < V.W * 0.03 || f.x > V.W * 0.95 || f.y < V.H * 0.07 || behind(f)) continue;
           f.hung = { x: f.x, y: f.y, t: f.t, rot: f.rot, still: f.still, at: V.t };
           seen++;
-          if (tinks++ < 2 && (s.time < 1 || Math.random() < 0.5)) A.sfx('hang', { n: seen, pan: panOf(f.x) });
+          if (tinks++ < 2 && (s.time < SHUT + 0.8 || Math.random() < 0.5)) A.sfx('hang', { n: seen, pan: panOf(f.x) });
         }
         const h = f.hung;
         if (f.still) f.stay += dt;
@@ -675,20 +809,27 @@
       for (const f of V.flies) if (f.hung || f.see) release(f);
       A.resume();
       if (!cut) A.sfx('blink');
+      solo.back();
       done(0.5);
     };
+    s.looks = (o, p) => {
+      p.wide = open;
+      p.blink = 1 - open;
+      p.look = { x: 0, y: 0 };
+    };
     s.pose = (o, p) => {
-      if (o === q || o.id === 'redeye') {
+      if (o === q) return s.looks(o, p);
+      if (s.time < SHUT) return;
+      if (o.id === 'redeye') {
         p.wide = open;
-        p.blink = o === q ? (s.time < 0.05 ? 1 : 1 - open) : 0;
-        p.look = o === q ? { x: 0, y: 0 } : p.look;
-      } else if (s.time > 0.3) {
+        p.blink = 0;
+      } else if (open > 0.5) {
         p.awake = true;
         p.blink = 0;
         const d = away(o, from) || 1;
         p.look = { x: clamp((from.x - o.x) / d, -1, 1), y: clamp((from.y - o.y) / d, -1, 1) };
       }
-      if (s.time > 0.3) p.squash = clamp(o.sq || 0, -1, 1);
+      p.squash = clamp(o.sq || 0, -1, 1); // nobody so much as breathes
     };
     s.middle = (c, W, H, U) => {
       if (k < 0.01) return;
@@ -724,7 +865,7 @@
       for (const f of V.flies) if (f.hung && !f.dead) shine(c, '255,220,164', f.x, f.y, f.size * 0.95, 0.7 * late);
     };
     s.flies = (c, W, H, U) => {
-      const p = (s.time - 0.16) * SPREAD;
+      const p = (s.time - SHUT - 0.1) * SPREAD;
       if (p <= 0 || p > 1.7) return;
       c.save();
       c.beginPath();
@@ -738,30 +879,33 @@
 
   /* ---------- the bullfrog: open wide ---------- */
   // It breathes in, and goes on breathing in. Flies can hold their own against it, mostly, until a hand goes past and they lose their footing.
-  const YAWN = 0.35, // how long it takes to open
+  const YAWN = 0.5, // when it begins to open
     ROOM = 20, // how many it has room for
-    TAKES = 0.56; // how often one lets go by itself
+    TAKES = 0.5; // how often one lets go by itself
   function wide(s, t, done) {
-    const q = star('bullfrog'),
+    const solo = forward('bullfrog', 0.44, (q, p) => s.gapes(q, p)),
+      q = solo.q,
       last = { x: V.ptr.x, y: V.ptr.y, on: false },
-      wisps = Array.from({ length: V.W < 500 ? 14 : 22 }, () => ({ a: rnd(0, TAU), d: Math.random(), v: rnd(0.8, 1.3), bend: rnd(-0.5, 0.5) }));
+      wisps = Array.from({ length: V.W < 500 ? 22 : 34 }, (_, i) => ({ a: i * 2.4, d: Math.random(), v: rnd(0.8, 1.3) })),
+      cloud = [];
     let n = 0,
       wind = 0,
-      nextIn = YAWN + 0.25,
+      nextIn = YAWN + 0.6,
       shut = 0,
       burp = 0,
       kick = -9,
-      loose = [];
+      loose = [],
+      gusts = [],
+      gustIn = 0;
     A.hold(t.time + 1.4);
-    A.sfx('inhale', { secs: t.time });
     const mouth = () => V.mouthOf(q),
-      size = () => Math.max(q.size * 0.2, V.U * 0.045);
+      size = () => Math.max(q.size * 0.2, V.U * 0.05);
     // Off its feet: vx, vy is which way it was pushed.
     function tip(f, vx = 0, vy = 0) {
       let L = f.loose;
       if (!L) {
         if (n + loose.length > ROOM + 6) return;
-        L = f.loose = { f, x: f.x, y: f.y, vx: f.vx || 0, vy: f.vy || 0, a: f.rot || 0, w: rnd(5, 11) * (Math.random() < 0.5 ? -1 : 1), side: Math.random() < 0.5 ? -1 : 1, z: f.size, t: 0 };
+        L = f.loose = { f, x: f.x, y: f.y, px: f.x, py: f.y, vx: f.vx || 0, vy: f.vy || 0, a: f.rot || 0, w: rnd(6, 12) * (Math.random() < 0.5 ? -1 : 1), side: Math.random() < 0.5 ? -1 : 1, z: f.size };
         f.hung = f.perch = null;
         f.still = false;
         loose.push(L);
@@ -802,22 +946,28 @@
     }
     function push(dt) {
       const P = V.ptr,
-        on = P.in && (P.mouse || P.down);
-      if (on && last.on && wind > 0.3) {
-        const vx = (P.x - last.x) / Math.max(dt, 0.008),
-          vy = (P.y - last.y) / Math.max(dt, 0.008),
-          v = Math.hypot(vx, vy),
-          R = Math.max(34, V.U * 0.085);
-        if (v > V.U * 0.12)
-          for (const f of flies(true)) {
-            // how near it went past
-            const dx = P.x - last.x,
-              dy = P.y - last.y,
-              u = clamp(((f.x - last.x) * dx + (f.y - last.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-            if (Math.hypot(f.x - last.x - dx * u, f.y - last.y - dy * u) > R) continue;
-            const k = Math.min(1, (V.U * 0.9) / v) * 0.55;
-            tip(f, vx * k, vy * k);
-          }
+        on = P.in && (P.mouse || P.down),
+        dx = P.x - last.x,
+        dy = P.y - last.y,
+        vx = dx / Math.max(dt, 0.008),
+        vy = dy / Math.max(dt, 0.008),
+        v = Math.hypot(vx, vy);
+      if (on && last.on && wind > 0.3 && v > V.U * 0.12) {
+        const R = Math.max(34, V.U * 0.085);
+        let some = false;
+        for (const f of flies(true)) {
+          // how near it went past
+          const u = clamp(((f.x - last.x) * dx + (f.y - last.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+          if (Math.hypot(f.x - last.x - dx * u, f.y - last.y - dy * u) > R) continue;
+          const k = Math.min(1, (V.U * 0.9) / v) * 0.55;
+          if (!f.loose) some = true;
+          tip(f, vx * k, vy * k);
+        }
+        if (some) A.sfx('waft', { pan: panOf(P.x) });
+        if ((gustIn -= dt) < 0 && v > V.U * 0.35) {
+          gustIn = 0.09;
+          gusts.push({ x: P.x, y: P.y, a: Math.atan2(vy, vx), r: R, t: 0 });
+        }
       }
       Object.assign(last, { x: P.x, y: P.y, on });
       if (P.down) P.wet = true; // a finger that is pushing is only a finger
@@ -825,18 +975,26 @@
     s.gust = () => {
       // for whoever has only a keyboard
       const m = mouth();
+      if (shut || wind < 0.3) return;
       for (const f of flies()
         .filter(f => !f.loose)
         .sort((a, b) => away(a, m) - away(b, m))
         .slice(0, 2))
         tip(f);
+      A.sfx('waft', { pan: panOf(m.x) });
     };
     s.step = dt => {
       const m = mouth(),
         r = size();
       V.lickBank = Math.min(V.lickBank, 0);
+      for (const g of gusts) g.t += dt;
+      while (gusts.length && gusts[0].t > 0.24) gusts.shift();
+      if (!s.began && s.time > YAWN) {
+        s.began = true;
+        A.sfx('inhale', { secs: t.time - YAWN });
+      }
       if (!shut) {
-        wind = soft(ramp(s.time, YAWN * 0.6, YAWN + 0.5));
+        wind = soft(ramp(s.time, YAWN + 0.15, YAWN + 0.7));
         push(dt);
         if ((nextIn -= dt) < 0) {
           nextIn = TAKES;
@@ -857,11 +1015,12 @@
             v = V.U * (0.4 + 0.75 * (1 - clamp(d / (V.U * 0.75), 0, 1))) * wind,
             side = L.side * 0.55 * clamp(d / (V.U * 0.4), 0, 1),
             k = towards(d < r * 2 ? 14 : 3.4, dt);
-          L.t += dt;
           L.vx += (((dx - dy * side) / d) * v - L.vx) * k;
           L.vy += (((dy + dx * side) / d) * v - L.vy) * k;
           L.x += L.vx * dt;
           L.y += L.vy * dt;
+          L.px += (L.x - L.px) * towards(13, dt);
+          L.py += (L.y - L.py) * towards(13, dt);
           L.a += (V.calm ? 0.15 : 1) * L.w * dt;
           f.x = L.x;
           f.y = L.y;
@@ -878,7 +1037,7 @@
           loose.forEach(drop);
           loose = [];
           A.sfx('snap', { pan: panOf(m.x) });
-          q.sqv = 9;
+          q.sqv = V.calm ? 4 : 13;
           if (!V.calm) V.shake = Math.max(V.shake, 0.35);
         }
         return false;
@@ -891,8 +1050,9 @@
         A.sfx('burp', { k: 0.25 + 0.75 * k });
         if (!V.calm) V.shake = Math.max(V.shake, 0.7 * k);
         V.stir(k);
-        for (let i = 0; i < 4 + Math.round(8 * k); i++)
-          V.puffs.push({ x: m.x + rnd(-0.03, 0.03) * V.U, y: m.y, vx: rnd(-0.16, 0.16) * V.U, vy: -rnd(0.05, 0.2) * V.U, r: rnd(0.014, 0.026) * V.U * (1 + k), t: -i * 0.03, life: rnd(0.8, 1.3) });
+        q.sqv = V.calm ? 3 : 10;
+        if (TE.powers.ring) TE.powers.ring({ x: q.x, y: V.waterY(0.06), from: 0.2, to: 0.5 + 0.7 * k, life: 0.8, a: 0.5, w: 0.03, col: '222,246,206' });
+        for (let i = 0; i < 6 + Math.round(7 * k); i++) cloud.push({ a: rnd(-2.7, -0.45), v: rnd(0.16, 0.4) * (0.6 + 0.6 * k), r: rnd(0.03, 0.055) * (0.6 + 0.6 * k), t: -i * 0.022 });
         for (const f of flies())
           if (away(f, m) < V.U * 0.5) {
             const d = away(f, m) || 1;
@@ -901,78 +1061,132 @@
           }
         for (const o of V.toads)
           if (!V.calm && here(o) && !V.NO_PAD[o.id]) {
-            o.blown = 0.24 * k * Math.sign(o.x - q.x || 1) * (1 - 0.6 * clamp(away(o, q) / V.U, 0, 1));
+            o.blown = 0.26 * k * Math.sign(o.x - q.x || 1) * (1 - 0.6 * clamp(away(o, q) / V.U, 0, 1));
             o.happy = 0.4;
           }
+      }
+      if (burp && !s.last && s.time > burp + 0.34) {
+        s.last = true; // what comes now is only good manners
+        t.at = { x: q.x, y: q.y - q.size * 0.86 };
+        if (n >= ROOM) t.word = 'pardon';
         done(clamp(n / ROOM, 0, 1));
       }
-      return burp && s.time > burp + 0.9;
+      for (const p of cloud) p.t += dt;
+      return burp && s.time > burp + 1.15;
     };
     s.end = cut => {
       for (const L of loose) drop(L);
       if (cut) A.resume();
       A.sfx('still');
+      solo.back();
       done(clamp(n / ROOM, 0, 1));
     };
-    s.pose = (o, p) => {
-      if (o === q) {
-        const k = soft(ramp(s.time, 0, YAWN));
-        p.awake = true;
-        if (!shut) {
-          p.open = k;
-          p.blink = 0;
-          p.squash = -0.45 * k + (V.calm ? 0 : Math.sin(V.t * 31) * 0.03 * wind);
-          p.look = { x: 0, y: -0.5 };
-          p.full = Math.min(7, Math.floor(n / 3));
-          return;
-        }
-        const u = s.time - shut;
-        p.open = burp ? 0.5 + 0.5 * Math.sin(ramp(s.time, burp, burp + 0.5) * Math.PI) : 0;
-        if (burp && s.time > burp + 0.5) p.open = 0;
-        p.cheeks = burp ? 0 : 0.95;
-        p.full = burp ? 3 : 7;
-        // to the left, to the right, and up
-        p.look = u < 0.3 ? { x: 0, y: 0 } : u < 0.52 ? { x: -1, y: 0.1 } : u < 0.74 ? { x: 1, y: 0.1 } : { x: 0, y: -0.8 };
-        p.blink = burp && s.time < burp + 0.45 ? 1 : u < 0.14 ? 1 : 0;
-        p.squash = burp ? 0.1 : 0.35;
+    s.gapes = (o, p) => {
+      const k = soft(ramp(s.time, YAWN, YAWN + 0.3));
+      if (s.time < YAWN) return;
+      p.awake = true;
+      if (!shut) {
+        p.open = k;
+        p.blink = 0;
+        p.squash = -0.35 * k + (V.calm ? 0 : Math.sin(V.t * 31) * 0.03 * wind);
+        p.look = { x: 0, y: -0.5 };
+        p.full = n >= 14 ? 6 : n >= 6 ? 3 : 0;
         return;
       }
+      const u = s.time - shut;
+      p.full = burp ? 3 : 6;
+      p.cheeks = burp ? 0 : 1;
+      p.open = burp ? Math.sin(ramp(s.time, burp, burp + 0.45) * Math.PI) : 0;
+      // to the left, to the right, and up
+      p.look = u < 0.24 ? { x: 0, y: 0 } : u < 0.48 ? { x: -1, y: 0.1 } : u < 0.72 ? { x: 1, y: 0.1 } : { x: 0, y: -0.8 };
+      p.blink = burp ? (s.time < burp + 0.42 ? 1 : 0) : u < 0.12 ? 1 : 0;
+    };
+    s.pose = (o, p) => {
+      if (o === q) return s.gapes(o, p);
       if (wind <= 0 || V.calm) return;
-      p.lean = (p.lean || 0) + clamp((q.x - o.x) / V.U, -0.7, 0.7) * 0.24 * wind * (1 + 0.12 * Math.sin(V.t * 9 + o.x));
+      p.lean = (p.lean || 0) + clamp((q.x - o.x) / V.U, -0.7, 0.7) * 0.26 * wind * (1 + 0.12 * Math.sin(V.t * 9 + o.x));
       if (o.hero && p.hats && p.hats.length) p.lift = (5 + 3 * Math.sin(V.t * 21)) * wind;
     };
+    s.middle = (c, W, H, U) => {
+      const k = shut ? Math.max(0, 1 - (s.time - shut) * 4) : soft(ramp(s.time, YAWN, YAWN + 0.5)),
+        m = mouth();
+      if (k > 0.01) spotlight(c, m.x, m.y - q.size * 0.1, q.size * 0.62, 0.42 * k, W, H);
+    };
+    // You cannot see the wind, only what is in it.
     s.flies = (c, W, H, U) => {
       const m = mouth(),
         r = size();
       if (wind > 0.02) {
-        // you cannot see the wind, only what is in it
-        c.beginPath();
-        for (const w of wisps) {
-          w.d -= (V.calm ? 0.4 : 0.9) * w.v * 0.016;
-          if (w.d < 0.04) Object.assign(w, { a: rnd(0, TAU), d: rnd(0.75, 1), bend: rnd(-0.5, 0.5) });
-          const at = d => {
-            const a = w.a + w.bend * d * 2.2,
-              R = r * 0.6 + d * d * U * 0.62;
-            return [m.x + Math.cos(a) * R * 1.2, m.y + Math.sin(a) * R * 0.8];
+        const way = new Path2D(),
+          // round and round and in, like water down a drain. d: how far off it is, from 1 to 0
+          at = (w, d) => {
+            const a = w.a + 1.5 * Math.sqrt(d),
+              R = r * 0.7 + Math.pow(d, 1.5) * U * 0.62;
+            return [m.x + Math.cos(a) * R * 1.3, m.y + Math.sin(a) * R * 0.85];
           };
-          const l = 0.09 + 0.1 * (1 - w.d),
-            [x0, y0] = at(w.d),
-            [x1, y1] = at(Math.min(1, w.d + l / 2)),
-            [x2, y2] = at(Math.min(1, w.d + l));
-          c.moveTo(x0, y0);
-          c.quadraticCurveTo(x1, y1, x2, y2);
+        for (const w of wisps) {
+          w.d -= (V.calm ? 0.3 : 0.75) * w.v * (V.t - (w.t || V.t));
+          w.t = V.t;
+          if (w.d < 0) Object.assign(w, { a: rnd(0, TAU), d: rnd(0.45, 1) });
+          const l = Math.min(0.24, (1.06 - w.d) * 0.7);
+          way.moveTo(...at(w, w.d));
+          for (let i = 1; i < 7; i++) way.lineTo(...at(w, w.d + (l * i) / 6));
         }
-        c.lineCap = 'round';
-        c.lineWidth = Math.max(1.6, U * 0.0042);
-        c.strokeStyle = `rgba(240,250,246,${0.5 * wind})`;
-        c.stroke();
+        for (const L of loose) {
+          way.moveTo(L.x, L.y);
+          way.lineTo(L.px, L.py);
+        }
+        c.lineCap = c.lineJoin = 'round';
+        c.lineWidth = Math.max(4, U * 0.0105);
+        c.strokeStyle = `rgba(13,58,53,${0.32 * wind})`;
+        c.stroke(way);
+        c.lineWidth = Math.max(2, U * 0.0052);
+        c.strokeStyle = `rgba(240,250,246,${0.85 * wind})`;
+        c.stroke(way);
+      }
+      if (cloud.length) {
+        // It has been in there for a while.
+        const p = ramp(s.time, burp, burp + 1.1);
+        c.globalAlpha = 1 - soft(ramp(p, 0.45, 1));
+        for (const [w, col] of [
+          [Math.max(2.5, U * 0.005), INK],
+          [0, TE.light.col('#cfe9b0', 'near')]
+        ]) {
+          c.beginPath();
+          for (const g of cloud) {
+            if (g.t <= 0) continue;
+            const e = eOut(Math.min(1, g.t / 1.1)),
+              R = g.r * U * (0.5 + 0.8 * e) + w,
+              x = m.x + Math.cos(g.a) * (r * 0.8 + g.v * U * e),
+              y = m.y + Math.sin(g.a) * (r * 0.4 + g.v * U * e * 0.8);
+            c.moveTo(x + R, y);
+            c.arc(x, y, R, 0, TAU);
+          }
+          c.fillStyle = col;
+          c.fill();
+        }
+        c.globalAlpha = 1;
+      }
+      // and what your hand does to it
+      for (const g of gusts) {
+        const p = g.t / 0.24;
+        for (const [w, col] of [
+          [2.1, `rgba(13,58,53,${0.4 * (1 - p)})`],
+          [1, `rgba(240,250,246,${0.9 * (1 - p)})`]
+        ]) {
+          c.beginPath();
+          c.arc(g.x, g.y, g.r * (0.6 + 0.5 * p), g.a - 0.75, g.a + 0.75);
+          c.lineCap = 'round';
+          c.lineWidth = Math.max(2, U * 0.0055) * w;
+          c.strokeStyle = col;
+          c.stroke();
+        }
       }
     };
     s.front = (c, W, H, U) => {
-      if (!n || (burp && s.time > burp + 0.1)) return;
-      const m = mouth(),
-        z = U * (0.055 + 0.03 * Math.min(1, n / ROOM)) * (1 + 0.3 * Math.max(0, 1 - (V.t - kick) / 0.12));
-      V.text(c, m.x, Math.max(V.hudH + z, q.y - q.size * 1.08), String(n), z, n >= ROOM ? GOLD : CREAM);
+      if (!n || burp) return;
+      const z = U * (0.06 + 0.04 * Math.min(1, n / ROOM)) * (1 + 0.3 * Math.max(0, 1 - (V.t - kick) / 0.12));
+      V.text(c, q.x, Math.max(V.hudH + z, q.y - q.size * 1.06), String(n), z, n >= ROOM ? GOLD : CREAM);
     };
   }
   if (root.addEventListener)
@@ -987,9 +1201,11 @@
 
   /* ---------- the dart frog: contagious ---------- */
   // Your tongue has gone blue. Whatever you catch passes it on to the nearest one, and that one does the same, and so on for a dozen of them.
-  const REACH = 0.25, // how close they have to be
+  // One chain for each lick, however many flies were on it, or nobody could follow it.
+  const REACH = 0.2, // how close they have to be, as a share of the pond
     MOST = 12,
-    STEP = 0.042; // a dozen in half a second
+    STEP = 0.042, // a dozen in half a second
+    HOP = 0.055; // how long a spark is in the air
   const BLUE = { edge: '#17418a', mid: '#3f9cf0', core: 'rgba(214,240,255,.8)', wet: 'rgba(240,250,255,.95)', k: 1.12 };
   let game = null,
     byHand = false, // you have caught something in this frame, and not only your tongue has
@@ -1003,34 +1219,29 @@
   function contagious(s, t, done) {
     const q = star('dart');
     let chains = [],
-      sparks = [],
-      coming = [],
-      best = 0;
+      onWhip = null, // the chain of whatever is on the long tongue
+      flash = 0;
     const time = () => S().buffs.catching || 0;
     A.sfx('catching');
-    s.infect = (p, by) => {
-      if (chains.length > 14) return;
-      chains.push({ n: 0, sum: 0, next: STEP, at: [{ x: p.x, y: p.y }], x: p.x, y: p.y, t: 0, by, over: 0 });
-    };
-    // it begins with somebody who has done nothing wrong
-    const E = eyesOf(q),
-      p0 = { x: (E[0].x + E[1].x) / 2, y: E[0].y };
+    if (q.giga) q.sqv = 9;
+    // A chain is a string of flies: list has the first of them in it, which are on their way down already, and pass() adds the others.
+    // go: how long it has been on its way into your mouth. Until then they hang there, and are blue.
+    function infect(from) {
+      if (chains.length > 8 || !from.length) return null;
+      const ch = { n: 0, sum: 0, next: STEP * 0.7, from: from.map(p => ({ x: p.x, y: p.y })), list: [], t: 0, go: -1 };
+      chains.push(ch);
+      return ch;
+    }
     function pass(ch) {
-      let to = null,
-        from = null,
-        far = (ch.n ? REACH : 0.6) * V.U;
-      for (const f of V.flies) {
-        if (!V.plain(f) || f.grow < 0.6 || f.x < 4 || f.x > V.W - 4) continue;
-        for (const p of ch.at) {
-          const d = Math.hypot(f.x - p.x, f.y - p.y) * (p === ch.at[ch.at.length - 1] ? 0.7 : 1); // it would rather go on than back
-          if (d < far) {
-            far = d;
-            to = f;
-            from = p;
-          }
-        }
-      }
+      const list = ch.list,
+        near = list.length ? list : ch.from,
+        last = near[near.length - 1],
+        crowd = V.flies.filter(f => V.plain(f) && f.grow > 0.6 && f.x > 4 && f.x < V.W - 4),
+        far = (s.begun ? (crowd.length < 14 ? 1.6 : 1) * REACH : 0.6) * V.U,
+        // it would rather go on than back, but if it has to it goes back
+        to = least(crowd, f => away(f, last), far) || least(crowd, f => Math.min(...ch.from.concat(list).map(p => away(f, p))), far);
       if (!to) return false;
+      const by = least(ch.from.concat(list), p => away(p, to) * (p === last ? 0.7 : 1));
       let r = { n: 0 };
       if (!t.auto) {
         mine = true;
@@ -1038,67 +1249,88 @@
         mine = false;
       }
       to.dead = true;
+      s.begun = true;
       ch.n++;
       ch.sum += r.n;
       ch.t = 0;
-      ch.x = to.x;
-      ch.y = to.y;
-      ch.at.push({ x: to.x, y: to.y });
-      sparks.push({ x0: from.x, y0: from.y, x1: to.x, y1: to.y, t: 0, s: Math.random() * 9 });
-      if (coming.length < 60) coming.push({ id: to.look || to.type, x: to.x, y: to.y, z: to.size * to.grow, t: -0.09, life: 0.3 + (away(to, V.hero) / V.U) * 0.22, seed: to.t, bend: rnd(-0.22, 0.22), last: ch });
+      list.push({ ...{ by, x: to.x, y: to.y, x0: to.x, y0: to.y, z: to.size * to.grow, id: to.look || to.type, seed: to.t }, ...{ b: (ch.n % 2 ? 1 : -1) * rnd(0.3, 0.55), bend: rnd(-0.16, 0.16), t: 0, e: 0 } });
       A.sfx('spark', { n: ch.n, pan: panOf(to.x) });
       return true;
     }
-    s.step = dt => {
-      if (!s.gave && s.time > 0.45) {
-        s.gave = true;
-        s.infect(p0, true);
+    // Whatever has stuck to your tongue since the last time.
+    function look() {
+      for (const g of V.tongues) {
+        if (!g.q.hero) continue;
+        if (byHand && g.hit && g.load.length > (g.given || 0)) infect(g.load.slice(g.given || 0));
+        g.given = g.load.length;
       }
-      if (byHand) {
-        for (const g of V.tongues)
-          if (g.q.hero && g.hit) {
-            for (let i = g.given || 0; i < g.load.length; i++) s.infect(g.load[i]);
-            g.given = g.load.length;
-          }
-      } else for (const g of V.tongues) if (g.q.hero) g.given = g.load.length;
       const w = V.whip;
-      if (w) {
-        for (let i = w.given || 0; i < w.on.length; i++) if (!w.on[i].paid) s.infect(w.on[i]);
-        w.given = w.on.length;
+      if (!w) onWhip = null;
+      else if (w.on.length > (w.given || 0)) {
+        const had = w.on.slice(w.given || 0).filter(b => !b.paid);
+        if (onWhip && onWhip.go < 0 && onWhip.n < MOST - 2) onWhip.from.push(...had.map(b => ({ x: b.x, y: b.y })));
+        else if (had.length) onWhip = infect(had);
       }
+      if (w) w.given = w.on.length;
+    }
+    // Home, one after the other, like spaghetti.
+    const SLURP = 0.036,
+      WAY = 0.3;
+    function slurp(ch, dt) {
+      const m = V.mouthOf(V.hero),
+        was = ch.go;
+      ch.go += dt;
+      let left = 0;
+      ch.list.forEach((f, i) => {
+        const u = clamp((ch.go - i * SLURP) / WAY, 0, 1),
+          j = f.bend * Math.sin(u * Math.PI);
+        f.e = u * u * (1.5 - 0.5 * u);
+        f.x = lerp(f.x0, m.x, f.e) - (m.y - f.y0) * j;
+        f.y = lerp(f.y0, m.y, f.e) + (m.x - f.x0) * j;
+        if (u < 1) left++;
+        else if (!f.down) {
+          f.down = true;
+          if (!(V.hero.gulp > 0.45)) V.hero.gulp = 1;
+          V.hero.sqv += 1.2;
+          A.sfx('glp');
+        }
+      });
+      for (const p of ch.from) Object.assign(p, m);
+      if (left) V.hero.busy = Math.max(V.hero.busy, 0.06);
+      if (was < 0) A.sfx('slurp', { n: ch.n });
+      if (!left && !ch.done) {
+        ch.done = V.t;
+        TE.game.emit('swallow');
+      }
+    }
+    s.step = dt => {
+      if (!s.gave && s.time > 0.4) {
+        // it begins with somebody who has done nothing wrong
+        const E = eyesOf(q);
+        s.gave = true;
+        flash = V.t;
+        infect([{ x: (E[0].x + E[1].x) / 2, y: E[0].y }]);
+      }
+      if (time() > 0) look();
       for (const ch of chains) {
         ch.t += dt;
-        if (ch.over) {
-          ch.over += dt;
+        for (const f of ch.list) f.t += dt;
+        if (ch.go >= 0) {
+          slurp(ch, dt);
           continue;
         }
         ch.next -= dt;
-        while (ch.next <= 0 && !ch.over) {
+        while (ch.next <= 0 && !ch.whole) {
           ch.next += STEP;
           if (ch.n >= MOST || !pass(ch)) {
-            ch.over = 0.001;
-            best = Math.max(best, ch.n);
+            ch.whole = true;
+            ch.next = 0.14; // long enough to see what you have done
           }
         }
+        if (ch.whole && ch.next <= 0) ch.go = 0;
       }
-      chains = chains.filter(ch => ch.over < 0.8 && (ch.n || !ch.over));
-      for (const p of sparks) p.t += dt;
-      sparks = sparks.filter(p => p.t < 0.2);
-      let home = false;
-      for (const f of coming) {
-        f.t += dt;
-        if (f.t > f.life - 0.12) V.hero.busy = Math.max(V.hero.busy, 0.06);
-        if (f.t < f.life) continue;
-        f.done = home = true;
-      }
-      if (home) {
-        coming = coming.filter(f => !f.done);
-        if (!(V.hero.gulp > 0.4)) V.hero.gulp = 1;
-        V.hero.sqv += 1.5;
-        A.sfx('glp');
-        TE.game.emit('swallow');
-      }
-      return time() <= 0 && s.time > 0.3 && !chains.length && !coming.length;
+      chains = chains.filter(ch => !ch.done || V.t < ch.done + 0.45);
+      return time() <= 0 && s.time > 0.6 && !chains.length;
     };
     s.end = () => {
       A.sfx('cured');
@@ -1106,10 +1338,8 @@
     };
     s.pose = (o, p) => {
       if (o === q) {
-        const k = Math.sin(clamp(s.time / 0.7, 0, 1) * Math.PI);
-        p.glow = Math.max(p.glow || 0, 0.4 * k);
+        p.glow = Math.max(p.glow || 0, 0.45 * Math.sin(clamp(s.time / 0.8, 0, 1) * Math.PI));
         p.awake = true;
-        if (!V.calm) p.squash = (p.squash || 0) + 0.5 * Math.sin(clamp(s.time / 0.5, 0, 1) * TAU) * (1 - ramp(s.time, 0.3, 0.6));
       } else if (o.hero && time() > 0) p.tongue = BLUE.mid;
     };
     // who would have it from whom
@@ -1118,71 +1348,64 @@
       if (k <= 0) return;
       const list = V.flies.filter(f => V.plain(f) && f.grow > 0.6);
       c.beginPath();
-      for (let i = 0; i < list.length; i++) {
-        let a = null,
-          ad = REACH * 0.8 * U;
-        for (let j = 0; j < list.length; j++) {
-          if (i === j) continue;
-          const d = away(list[i], list[j]);
-          if (d < ad) {
-            ad = d;
-            a = list[j];
-          }
-        }
-        if (!a) continue;
-        c.moveTo(list[i].x, list[i].y);
-        c.lineTo(a.x, a.y);
+      for (const f of list) {
+        const o = least(list, o => (o === f ? 1e9 : away(o, f)), REACH * U);
+        if (!o) continue;
+        c.moveTo(f.x, f.y);
+        c.lineTo(o.x, o.y);
       }
-      c.lineWidth = Math.max(1.2, U * 0.003);
-      c.strokeStyle = `rgba(120,200,255,${0.5 * k})`;
+      c.lineWidth = Math.max(1.4, U * 0.0034);
+      c.strokeStyle = `rgba(110,190,255,${0.55 * k})`;
+      c.setLineDash([U * 0.004, U * 0.011]);
+      c.lineCap = 'round';
       c.stroke();
+      c.setLineDash([]);
     };
     s.flies = (c, W, H, U) => {
-      if (sparks.length) {
-        // the way it went, never quite straight
-        for (const [w, col] of [
-          [0.016, 'rgba(23,65,138,.55)'],
-          [0.0085, '#7cc8ff'],
-          [0.0035, '#ffffff']
-        ]) {
-          c.beginPath();
-          for (const p of sparks) {
-            const k = ramp(p.t, 0, 0.035),
-              a = p.t < 0.1 ? 1 : 1 - ramp(p.t, 0.1, 0.2);
-            if (a < 0.3 && w < 0.008) continue;
-            const dx = p.x1 - p.x0,
-              dy = p.y1 - p.y0;
-            c.moveTo(p.x0, p.y0);
-            for (let i = 1; i < 5; i++) {
-              const u = (i / 5) * k,
-                j = V.calm ? 0 : Math.sin(p.s * 7 + i * 2.6 + Math.floor(p.t * 45) * 1.7) * 0.13 * a;
-              c.lineTo(p.x0 + dx * u - dy * j, p.y0 + dy * u + dx * j);
-            }
-            c.lineTo(p.x0 + dx * k, p.y0 + dy * k);
-          }
-          c.lineCap = c.lineJoin = 'round';
-          c.lineWidth = U * w;
-          c.strokeStyle = col;
-          c.stroke();
+      const p = (V.t - flash) / 0.4;
+      if (flash && p < 1) {
+        const E = eyesOf(q);
+        hoop(c, (E[0].x + E[1].x) / 2, E[0].y, q.size * (0.2 + 0.5 * eOut(p)), U * 0.008 * (1 - p), BLUE.mid, 1 - p);
+      }
+      if (!chains.length) return;
+      // from each to whoever has it from them: a hop through the air, and then it is a string
+      const way = new Path2D();
+      for (const ch of chains)
+        for (const f of ch.list) {
+          if (f.down) continue;
+          const u = ramp(f.t, 0, HOP),
+            b = f.b * 2 * (1 - f.e) * (1 - 0.45 * ramp(f.t, 0.1, 0.5)),
+            at = v => [lerp(f.by.x, f.x, v) - (f.y - f.by.y) * b * v * (1 - v), lerp(f.by.y, f.y, v) + (f.x - f.by.x) * b * v * (1 - v)];
+          way.moveTo(f.by.x, f.by.y);
+          for (let i = 1; i < 7; i++) way.lineTo(...at((u * i) / 6));
         }
+      c.lineCap = c.lineJoin = 'round';
+      for (const [w, col] of [
+        [0.0145, 'rgba(18,52,116,.8)'],
+        [0.0078, '#58b4ff'],
+        [0.0028, '#f2fbff']
+      ]) {
+        c.lineWidth = Math.max(1.2, U * w);
+        c.strokeStyle = col;
+        c.stroke(way);
       }
-      const m = coming.length && V.mouthOf(V.hero);
-      for (const f of coming) {
-        const u = clamp(f.t / f.life, 0, 1),
-          e = u * u * (1.6 - 0.6 * u),
-          x = lerp(f.x, m.x, e) - (m.y - f.y) * f.bend * Math.sin(e * Math.PI),
-          y = lerp(f.y, m.y, e) + (m.x - f.x) * f.bend * Math.sin(e * Math.PI);
-        shine(c, '90,180,255', x, y, f.z * 1.15, 0.8 * (1 - 0.4 * u));
-        drawFly(c, f.id, x, y, f.z * (1 - 0.45 * e), V.t + f.seed, f.t < 0 ? 0 : u * 5 * Math.sign(f.bend), f.t < 0 ? 0.5 : undefined);
-      }
+      for (const ch of chains)
+        for (const f of ch.list) {
+          if (f.down || f.t < HOP) continue;
+          const u = (f.t - HOP) / 0.22;
+          shine(c, '70,170,255', f.x, f.y, f.z * (0.95 + 0.5 * Math.max(0, 1 - u)), 0.85);
+          drawFly(c, f.id, f.x, f.y, f.z * (1 - 0.4 * f.e), V.t + f.seed, f.e * 4 * Math.sign(f.bend), ch.go < 0 ? 0.3 + 0.2 * Math.sin(V.t * 40 + f.seed) : undefined);
+          if (u < 1) hoop(c, f.x, f.y, f.z * (0.4 + 0.5 * eOut(u)), Math.max(1, U * 0.0055 * (1 - u)), '#8fd2ff', 1 - u);
+        }
     };
     s.front = (c, W, H, U) => {
       for (const ch of chains) {
         if (!ch.n || !ch.sum) continue;
-        const a = 1 - ramp(ch.over, 0.5, 0.8),
-          z = U * (0.034 + 0.0026 * ch.n) * (1 + 0.25 * Math.max(0, 1 - ch.t / 0.09));
-        c.globalAlpha = a;
-        V.text(c, clamp(ch.x, 40, W - 70), Math.max(V.hudH + z, ch.y - U * 0.045 - ch.over * U * 0.05), '+' + TE.fmt(ch.sum), z, ch.n >= MOST ? GOLD : '#d9efff');
+        const f = ch.list[ch.list.length - 1],
+          z = U * (0.036 + 0.0026 * ch.n) * (1 + 0.25 * Math.max(0, 1 - ch.t / 0.09)),
+          up = Math.max(0, ch.go);
+        c.globalAlpha = 1 - ramp(up, 0.55, 0.95);
+        V.text(c, clamp(f.x0, z * 2.2, W - z * 2.2 - 40), Math.max(V.hudH + z, f.y0 - U * 0.045 - up * U * 0.05), '+' + TE.fmt(ch.sum), z, ch.n >= MOST ? GOLD : '#d9efff');
       }
       c.globalAlpha = 1;
     };
@@ -1426,6 +1649,26 @@
       hit(d, t, { type: 'triangle', f, a: 1, d: 190, l: 0.2 });
       hit(d, t, { f: f * 2, a: 1, d: 110, l: 0.06 });
       if (o.last) [0, 2, 4].forEach((g, i) => hit(d, t + 0.03 + i * 0.05, { f: at(10 + g) * 2, a: 2, d: 500, l: 0.07 }));
+    },
+    // Something very large leaves the ground.
+    leap(d, t) {
+      grit(d, t, { f: 220, f1: 900, q: 0.8, a: 120, d: 160, l: 0.3 });
+      hit(d, t, { f: [[0, 60], [160, 130]], a: 20, d: 200, l: 0.3 });
+    },
+    // And comes down.
+    thump(d, t) {
+      hit(d, t, { f: [[0, 120], [90, 38]], a: 1, h: 20, d: 420, l: 0.75 });
+      grit(d, t, { f: 900, f1: 260, q: 0.6, a: 1, d: 260, l: 0.55 });
+      grit(d, t + 0.05, { f: 2600, f1: 1100, q: 0.7, a: 30, d: 320, l: 0.2 });
+    },
+    // Something very large comes up, and would rather not be heard.
+    surface(d, t) {
+      grit(d, t, { f: 300, f1: 1300, q: 0.9, a: 260, d: 240, l: 0.2 });
+      for (let i = 0; i < 4; i++) hit(d, t + 0.1 + i * 0.07, { f: [[0, 300 + i * 70], [30, 620 + i * 120]], a: 3, d: 60, l: 0.05 });
+    },
+    // A hand going past.
+    waft(d, t) {
+      grit(d, t, { f: 600, f1: 1500, q: 1.3, a: 50, d: 90, l: 0.12 });
     },
     pipe(d, t, o) {
       VOICES.peeper(d, t, degree(o.g), 1);
