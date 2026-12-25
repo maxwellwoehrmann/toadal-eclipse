@@ -152,6 +152,7 @@
       full: text,
       p,
       cue,
+      now: o.now,
       tag: o.tag,
       keep: o.keep,
       until: o.until,
@@ -172,9 +173,11 @@
     talk = talk.filter(q => q.full !== saying.full);
     talk.unshift({ ...saying, i: 0, again: 1, on: null, keep: 1, cue: 0, at: performance.now(), p: Math.min(8.6, saying.p + 1.1) });
   }
-  // firm: nobody should cut this short. halfway: there is a second half to come.
+  // firm: nobody should cut this short. halfway: there is a second half to come. soon: there is something on the screen that he is just about
+  // to speak of (he looks up from time to time, and not in every frame).
   const firm = q => !!q.cue || q.i > 0 || !!q.again,
-    halfway = () => !!talk[0] && talk[0].i > 0;
+    halfway = () => !!talk[0] && talk[0].i > 0,
+    soon = () => talk.some(q => q.cue);
   // On a phone there is room for about two lines between the buttons, so a long remark is made in two breaths.
   function breaths(t) {
     if (t.length <= 62) return [t];
@@ -187,14 +190,16 @@
     return out;
   }
   const NOW = ['chase', 'neck']; // while the fly is in front of the Moon he speaks of that, or of the first thing you have eaten off a price
-  // Something is about to happen that has a sentence of its own, or there is a title in the sky. So for a moment nobody begins to talk about
-  // anything that is not on the screen. Whoever has begun finishes, or not even that (hush).
-  let held = 0,
-    hushed = 0;
-  const hold = (secs, hush) => {
-    held = Math.max(held, performance.now() + secs * 1000);
-    if (hush) hushed = held;
-  };
+  // Something is about to happen that has a sentence of its own. So for a moment nobody begins to talk about anything that is not on the
+  // screen. Whoever has begun finishes, or not even that (how: 'hush'). Or there is a title in the sky, and then nobody begins at all, but for
+  // what cannot wait ('alone').
+  const rests = { hold: 0, hush: 0, alone: 0 }; // until when
+  function hold(secs, how) {
+    const t = performance.now() + secs * 1000;
+    rests.hold = Math.max(rests.hold, t);
+    if (how) rests[how] = Math.max(rests[how], t);
+  }
+  const may = (q, now) => (q.i > 0 ? now >= rests.hush : now < rests.alone ? q.now : q.cue);
   let talkMin = 0, // long enough to have been read
     spokeAt = 0, // when he stopped, or is going to
     saying = null; // what is on the water just now
@@ -205,7 +210,7 @@
     talkMin -= dt;
     const v = $('#voice'),
       only = TE.chase.now, // while that goes on nobody speaks of anything else (chase.js), and having to wait for it is not being late
-      still = performance.now() < held;
+      still = performance.now() < rests.hold;
     if (only || still) for (const q of talk) if (q.tag !== 'chase') q.at += dt * 1000;
     if (mute()) {
       v.classList.add('off');
@@ -218,7 +223,7 @@
     const now = performance.now();
     // a remark that has missed its moment is not made
     talk = talk.filter(q => !(q.until && q.until()) && (q.p >= 4 || q.keep || now - q.at < (q.p < 3 ? 7000 : 18000)));
-    const i = only ? talk.findIndex(q => NOW.includes(q.tag)) : still ? talk.findIndex(q => q.cue || (q.i > 0 && now >= hushed)) : 0;
+    const i = only ? talk.findIndex(q => NOW.includes(q.tag)) : still ? talk.findIndex(q => may(q, now)) : 0;
     if (talk[i]) {
       const [q] = talk.splice(i, 1),
         text = q.bits[q.i],
@@ -1928,7 +1933,7 @@
     const V = TE.scene;
     if (S.flags.egg || V.only) return;
     TE.audio.sfx('upgrade');
-    if (firstBite(list)) voice(TE.text.SAY.reflex, { p: eaten ? 5 : 2, cue: eaten, tag: 'neck', keep: 1, now: 1 });
+    if (firstBite(list)) voice(TE.text.SAY.reflex, { p: eaten ? 5 : 2, cue: eaten, tag: 'neck', keep: 1 });
     const who = {};
     for (const u of list) {
       const id = mine(u) ? 'you' : u.who,
@@ -2351,7 +2356,8 @@
       b = 0,
       ups = 0, // improvements that have gone out at the top. They are worth going back for even if there is a cheap toad in sight
       here = 0; // as long as there is something in sight that can be bought, nobody needs to be sent anywhere
-    if (!P.hidden && innerWidth < 640) {
+    // not while your tongue is still pulling it in: then all of it is further down (page.js)
+    if (!P.hidden && innerWidth < 640 && !TE.page.fetching()) {
       const r = P.getBoundingClientRect();
       for (const n of P.querySelectorAll('.buy.can, .choose')) {
         const buy = n.querySelector('.price'), // or else it is a king, and nobody is told to go back and look at him, but he counts
@@ -2428,10 +2434,11 @@
     get tab() {
       return tab;
     },
-    reading: () => talkMin > 0 || halfway(), // what he has said has only just been said
+    reading: () => talkMin > 0 || halfway() || soon(), // what he has said has only just been said
     hold,
-    showing: () => (talkMin > 0 && !!saying && firm(saying)) || halfway(), // and nobody should cut it short, so whatever is new waits
-    pointing: () => (talkMin > 0 && !!saying && !!saying.cue) || (halfway() && !!talk[0].cue), // it is about something on the screen
+    showing: () => (talkMin > 0 && !!saying && firm(saying)) || halfway() || soon(), // and nobody should cut it short, so whatever is new waits
+    // it is about something on the screen, and not about this
+    pointing: but => (talkMin > 0 && !!saying && !!saying.cue && saying.full !== but) || talk.some(q => q.cue && q.full !== but),
     quiet: secs => {
       talkT = Math.max(talkT, secs); // he has finished, and for so long he does not begin
       $('#voice').classList.add('off');

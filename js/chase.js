@@ -106,7 +106,9 @@
     else if (leave(f)) return end(true);
     if (dt > 0) f.rot += (clamp((f.x - was) / dt / V.U, -1, 1) * 0.5 - f.rot) * Math.min(1, dt * 9);
     // Everybody looks at it, with both eyes open.
-    V.hero.awe = { x: f.x, y: f.y, from: C.seen, until: V.t + 0.2 };
+    const a = V.hero.awe,
+      away = a && a.says && V.t < a.until; // he is still looking at the shop (page.js)
+    if (!away) V.hero.awe = { x: f.x, y: f.y, from: C.seen, until: V.t + 0.2 };
     for (const q of V.toads) q.awake = V.t + 0.2;
     if (C.on === undefined) {
       if (C.t < IN || elsewhere()) return;
@@ -338,14 +340,15 @@
     const S = TE.game.state;
     if (title !== null) {
       title += dt;
-      if (title < FADE * 2 + STAYS && !over()) return void TE.ui.hold(0.2); // it has the sky to itself
+      if (title < FADE * 2 + STAYS && !over()) return void TE.ui.hold(0.2, 'alone');
       title = null;
       $('#pond').classList.remove('titled');
       return;
     }
     if (S.flags.title !== 1) return;
     if (S.life.metas) return void (S.flags.title = 2);
-    if (C || !S.flags.bent || V.taken('chase')) return void (pause = PAUSE);
+    // It has the sky to itself, so whoever else is new goes first, and is told about, all but the eyebrow.
+    if (C || !S.flags.bent || V.taken('chase') || V.lent || TE.ui.pointing(TE.data.MARK.eyebrow.say)) return void (pause = PAUSE);
     if ((pause -= dt) > 0) return;
     S.flags.title = 2;
     title = 0;

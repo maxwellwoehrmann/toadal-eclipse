@@ -334,7 +334,7 @@
   // where it is, and comes back there.
   const BROW = {
     wait: 1.5,
-    turn: 3, // if he is just talking about something else that has happened for the first time, that is told first
+    turn: 3.6, // if something else is just happening for the first time, that is told first
     out: 0.06,
     hit: 0.2,
     along: 0.42,
@@ -342,7 +342,7 @@
     home: 1.88,
     down: 0.2 // how long a fly takes from there to your mouth
   };
-  const first = () => V.stage.gerald() || TE.ui.showing(); // somebody else is doing something for the first time, or it is just being told
+  const first = () => V.stage.gerald() || V.stage.arrivals() || TE.ui.showing(); // it is happening, or just being told
   function ownFace(mark, say) {
     M.face = { t: 0, waited: 0, say, mark, down: [] };
   }
@@ -447,7 +447,7 @@
     if (quiet() || V.leaving) return end();
     const was = L.t,
       q = V.hero;
-    if (!L.said && !M.next.length) TE.ui.hold(0.2, true); // he will have something to say about that in a moment
+    if (!L.said && !M.next.length) TE.ui.hold(0.2, 'hush'); // he will have something to say about that in a moment
     if (V.hushed > V.t) {
       // You are about to say something, and it is loud. If nothing has been licked yet, all of this can wait.
       if (was < T.hit && !L.said) {

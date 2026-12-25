@@ -1969,19 +1969,21 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     him.go(1);
     him.voice(TE.text.SAY.daisy, { p: 5 });
     him.voice('You have a new wart. Peckish. All flies +1%.', { p: 1 });
-    him.hold(4.1);
+    him.hold(4.1, 'alone');
+    him.voice(X.TOAD.common.hello, { p: 3, cue: 1 });
     him.go(4);
     ok(him.said() === X.MARK.eyebrow.say && him.heard[him.heard.length - 1][0] === '', 'he finishes, and then the title has the sky to itself');
-    him.voice('Look, there is one.', { p: 3, cue: 1 });
+    him.hold(1, 'alone');
+    him.voice('Still the Moon.', { p: 3, cue: 1, now: 1 });
     him.go(0.2);
-    ok(him.said().endsWith('| Look, there is one.'), 'unless you have just done something');
+    ok(him.said().endsWith('| Still the Moon.'), 'unless you have just done something to the sky');
     him.go(30);
-    ok(him.said().endsWith(`| ${TE.text.SAY.daisy} | You have a new wart. Peckish. All flies +1%.`), 'and nothing has got lost by waiting: ' + him.said());
+    ok(him.said().endsWith(`| ${X.TOAD.common.hello} | ${TE.text.SAY.daisy} | You have a new wart. Peckish. All flies +1%.`), 'and nothing has got lost by waiting: ' + him.said());
     const two = narrator(390),
       long = 'This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.';
     two.voice(long, { p: 4 });
     two.go(1);
-    two.hold(6.1);
+    two.hold(6.1, 'alone');
     two.go(6);
     ok(two.said() === two.breaths(long).join(' | ') && two.breaths(long).length === 2, 'nor does he stop in the middle of a remark');
   }
@@ -1998,7 +2000,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     const two = narrator(390);
     two.voice(`${a} ${b}`, { p: 2, keep: 1 });
     two.go(1);
-    two.hold(3, true);
+    two.hold(3, 'hush');
     two.go(2.8);
     ok(two.said() === a, 'he does not start on the second half when there is a glass on the water');
     two.voice('A daisy.', glass);

@@ -359,7 +359,7 @@
   // the middle of a sentence.
   function bring(at, left = 20) {
     const full = !!document.querySelector('.post'),
-      busy = V.taken();
+      busy = V.taken() || TE.moments.next.length > 0; // or it is just about to begin
     if (!full && (left <= 0 || !(busy || U.reading()))) return arrive(at, at === CARDS[0].at);
     if (!full && !busy) U.hold(0.6);
     V.after(0.5, () => bring(at, left - (full ? 0 : 0.5)));
@@ -620,7 +620,7 @@
     A.sfx('miss');
     if (D.reach < g.moonM()) V.pop(x, y - 10, TE.chase.short(D.reach, g.moonM()), { size: V.U * 0.036, life: 2.2 });
     else voice('You are not heavy enough yet. You would go up.', { p: 4 });
-    voice(moonSays(n), { p: 3, cue: 1 });
+    voice(moonSays(n), { p: 3, cue: 1, now: 1 });
   }
   // The box with your name in it has heard some of them before.
   const NAMED = {
