@@ -722,7 +722,7 @@
     [
       '102',
       [x('cane.cap', 2), x('cane.rate', 1.5)],
-      'Twice as many cane toads fit in the pond, and sooner.',
+      'Twice as many cane toads fit in the pond, and they multiply 50% faster.',
       'That was all there were. A hundred and two.'
     ],
     ['It is their pond now', by('cane', 5), 'Cane toads catch five times as much.', 'You may stay.']
@@ -1221,7 +1221,7 @@
     { id: 'fire', name: 'Hot tongue: ×7', fly: 'fire', fx: [x('hand', 7)] },
     { id: 'dance', name: 'Dancing: toads ×1.5', fly: 'dance', fx: [x('pond', 1.5)] },
     { id: 'bot', name: 'Robot help: 8 a second', fly: 'bot', fx: [p('reflex', 8)] },
-    { id: 'awake', name: 'False alarm: spadefoots awake', fly: 'fly', fx: [] }
+    { id: 'awake', name: 'Spadefoots awake', fly: 'fly', fx: [] }
   ];
 
   /* ---------- two odd flies that belong together ---------- */
@@ -1589,7 +1589,7 @@
       at: [0, -2],
       from: ['bodies'],
       fx: [x('night.power', 1.4), x('night.len', 1.1)],
-      does: 'Nights are 10% longer and help your toads 40% more. Your own catches still prefer the day.',
+      does: 'Nights are 10% longer, and the extra your toads catch at night grows by 40%.',
       joke: 'You are not a person either.',
       love: 1.5
     },
@@ -1602,7 +1602,7 @@
       at: [1, -2],
       from: ['bodies', 'ponds'],
       fx: [x('rain.rate', 1.2), x('rain.power', 1.25)],
-      does: 'It rains more often and does you more good.',
+      does: 'It rains 20% more often, and the extra your toads catch in the rain grows by 25%.',
       joke: 'In Vietnam the toad is the uncle of Heaven. He went up there once and complained.',
       love: 1.5
     },

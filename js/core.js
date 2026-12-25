@@ -352,10 +352,13 @@
     function wouldAdd(id, k) {
       const was = D.income,
         peak = S.life.peak,
+        axo = id === 'axolotl', // who is kept somewhere else, because they stay from life to life
         own = S.toads[id];
-      S.toads[id] = (own || 0) + k;
+      if (axo) S.axo += k;
+      else S.toads[id] = (own || 0) + k;
       const now = recalc().income;
-      if (own === undefined) delete S.toads[id];
+      if (axo) S.axo -= k;
+      else if (own === undefined) delete S.toads[id];
       else S.toads[id] = own;
       recalc();
       S.life.peak = peak;

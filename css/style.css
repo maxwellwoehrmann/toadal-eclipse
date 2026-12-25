@@ -260,6 +260,10 @@ button {
   width: 28px;
   height: 28px;
 }
+#buffs li > :last-child {
+  white-space: nowrap; /* 11 s is one word */
+  flex: none;
+}
 #buffs li:not(:has(canvas)) {
   padding-left: 12px;
 }

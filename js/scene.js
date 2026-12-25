@@ -919,7 +919,7 @@
       S.flies.push(f);
       return snap(f);
     }
-    if (S.parcel) {
+    if (S.parcel && !S.welcome()) {
       const [px, py, z] = parcelAt();
       if (Math.hypot(x - px, y - py + z * 0.5) < Math.max(24, z * 0.75)) {
         g.emit('parcel');

@@ -235,7 +235,7 @@
     S.flags.day = key;
     const age = Math.floor((Date.now() - S.born) / 864e5),
       t = TE.text.DAYS[today(d)] || TE.text.AGES[age];
-    if (t) voice(t, { p: 3 });
+    if (t && !(today(d) === '12-25' && S.flags.parcel === season())) voice(t, { p: 3 }); // it has been opened already
   }
   // Not until tomorrow. That is Christmas Day for you, and for a toad it is the next morning.
   const mayOpen = () => today() !== '12-24' || (S.life.days || 0) > S.flags.parcelDay;

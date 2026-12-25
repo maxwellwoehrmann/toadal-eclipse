@@ -306,7 +306,7 @@
   const worths = {};
   function worth(id, k) {
     const q = worths[id] || (worths[id] = { at: -1e9 }),
-      own = S.toads[id] || 0;
+      own = id === 'axolotl' ? S.axo : S.toads[id] || 0;
     if (performance.now() - q.at > 1100 || q.k !== k || q.own !== own) Object.assign(q, { at: performance.now(), k, own, v: g.wouldAdd(id, k) });
     return q.v;
   }
@@ -518,9 +518,9 @@
       set(n.querySelector('.live'), liveLine(id, d));
       if (RULE[id]) set(n.querySelector('.rule'), RULE[id](D.x));
       let more = '';
-      if (ok && id !== 'axolotl' && D.income > 0) {
+      if (ok && D.income > 0) {
         const pct = worth(id, k) * 100;
-        more = pct >= 0.1 ? 'pond +' + (pct >= 10 ? Math.round(pct) : pct.toFixed(1)) + '%' : '';
+        more = pct >= 0.01 ? 'pond +' + (pct >= 10 ? Math.round(pct) : pct >= 0.1 ? pct.toFixed(1) : pct.toFixed(2)) + '%' : '';
       }
       payment(n, c, ok, k > 1 ? `for ${k}` : more);
       const pip = n.querySelector('.pips'),
@@ -1228,7 +1228,7 @@
     else shown += gap * (1 - Math.exp(-dt * (gap < 0 ? DRAIN : pace)));
     pace += (RUN - pace) * Math.min(1, dt * 0.6);
     const more = D.income - rate;
-    if (Math.abs(more) < D.income * 0.004) rate = D.income;
+    if (S.flags.egg || Math.abs(more) < Math.max(0.04, D.income * 0.004)) rate = D.income; // an egg has nothing a second, and that from the first second
     else rate += more * (1 - Math.exp(-dt * 6));
     flag($('#rate'), 'up', more > D.income * 0.02);
     if (jolt || joltV) {
