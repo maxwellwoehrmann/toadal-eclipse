@@ -926,7 +926,7 @@
     };
     let W = 0,
       slow = 0;
-    const H = innerHeight < 560 ? 130 : 168;
+    const H = matchMedia('(max-height: 430px) and (min-width: 600px)').matches ? innerHeight * 0.92 : innerHeight < 560 ? 130 : 168; // see rares.css
     cards.set(d, dt => {
       if ((slow -= dt) < 0) {
         slow = 0.12;
@@ -1408,7 +1408,7 @@
       }
       run += dt;
       sit.forEach(o => o.step(dt));
-      if (W) tub(cv, W, innerHeight < 720 ? 118 : 150, both(), sit, run);
+      if (W) tub(cv, W, innerHeight < 431 ? 100 : innerHeight < 720 ? 118 : 150, both(), sit, run);
     });
     show();
     // start from the one you came with

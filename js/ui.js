@@ -1515,7 +1515,7 @@
       set(b.lastElementChild, D.canMeta ? '+' + fmt(D.spawnNow) : '');
     }
     if (r) flag(r, 'new', tab !== 'rares' && TE.rarepage.news());
-    fitTabs(key + (b ? b.textContent.length : 0));
+    fitTabs(key, b ? b.textContent : '');
     if (b)
       flag(
         b,
@@ -1526,12 +1526,15 @@
             : D.spawnNow >= S.laid * 0.5 || X.GENES.some(q => (S.genes[q.id] || 0) < (q.max || 1) && g.geneOpen(q) && S.spawn >= g.geneCost(q)))
       );
   }
-  // All of them have to be on it, however narrow the bank is: they move up first, and then they get smaller (rares.css).
-  function fitTabs(key) {
-    if (key === sig.fit) return;
-    sig.fit = key;
+  // All of them have to be on it, however narrow the bank is: they move up first, and then they get smaller (rares.css). The number on one of
+  // them keeps growing, and for that nobody has to move back again first.
+  function fitTabs(key, text) {
+    if (key + text.length === sig.fit && text === sig.fitted) return;
     const T = $('#tabs');
-    for (let i = 0; i < 4; i++) {
+    let i = key + text.length === sig.fit ? +T.dataset.fit : 0;
+    sig.fit = key + text.length;
+    sig.fitted = text;
+    for (; i < 4; i++) {
       T.dataset.fit = i;
       if (T.scrollWidth <= T.clientWidth) break;
     }

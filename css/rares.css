@@ -216,6 +216,15 @@
 }
 
 /* ---------- the page ---------- */
+/* whatever somebody has been called, it stays where it belongs */
+#p-rares,
+.onecard,
+.couple,
+.vacancy,
+#eggBody,
+#myBody {
+  overflow-wrap: anywhere;
+}
 #p-rares h2 {
   margin: 20px 0 8px;
 }
@@ -294,7 +303,6 @@
   overflow: hidden;
   margin: 4px 0 3px;
   font: 800 15px/1.12 var(--text);
-  overflow-wrap: anywhere;
 }
 #rLead .does {
   color: var(--soft);
@@ -314,11 +322,12 @@
 #rLead .golden {
   min-height: 40px;
   margin: 2px 0 8px;
-  padding: 4px 14px;
+  padding: 4px 12px;
   border-radius: 99px;
   background: #ffd35a;
   color: #3c2c00;
   font: 400 15px/1.1 var(--fat);
+  white-space: nowrap;
   box-shadow: 0 3px 0 #b98a1c;
 }
 #rLead .golden:active {
@@ -376,7 +385,7 @@
 }
 #rNest .one {
   display: grid;
-  grid-template-columns: 64px 1fr auto;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
   gap: 6px 12px;
   align-items: center;
   width: 100%;
@@ -513,6 +522,12 @@ dialog.onecard {
   flex: 1 1 auto;
 }
 
+@media (max-width: 359px), (max-height: 430px) and (min-width: 600px) {
+  #rLead .golden {
+    padding: 4px 9px;
+    font-size: 13.5px;
+  }
+}
 @media (max-width: 359px) {
   .onecard .acts button {
     padding: 0 9px;
@@ -558,7 +573,6 @@ dialog.couple {
 .couple .both b {
   display: block;
   font: 800 15px/1.15 var(--text);
-  overflow-wrap: anywhere;
 }
 .couple .in {
   display: flex;
@@ -586,6 +600,7 @@ dialog.couple {
   grid-template-rows: repeat(var(--rows, 1), auto);
   grid-auto-flow: column;
   grid-auto-columns: 94px;
+  align-content: start;
   gap: 12px 8px;
   margin: 8px -18px 0;
   padding: 8px 18px;
@@ -686,6 +701,89 @@ dialog.couple {
   .couple .fresh .act,
   #rLead .up canvas {
     animation: none;
+  }
+}
+
+/* ---------- a phone lying on its side ---------- */
+/* There is no height, but there is width: the picture is on the left, and what there is to say about it on the right. */
+@media (max-height: 430px) and (min-width: 600px) {
+  dialog.onecard[open] {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 0 18px;
+    width: min(96vw, 700px);
+  }
+  .onecard > :not(.pic, .x) {
+    grid-column: 2;
+  }
+  .onecard .pic {
+    grid-area: 1/1/12/2;
+    position: sticky;
+    top: -18px;
+    align-self: start;
+    width: calc(100% + 18px);
+    margin: -18px 0 -16px -18px;
+  }
+  .onecard .pic,
+  .onecard .pic canvas {
+    border-radius: 26px 0 0 26px;
+  }
+  .onecard .name {
+    padding-right: 36px;
+  }
+  .onecard .name input {
+    margin-top: 0;
+  }
+  .onecard .x {
+    color: var(--soft) !important;
+  }
+  .onecard .acts {
+    margin-left: 0;
+    padding-left: 0;
+  }
+  dialog.couple[open] {
+    display: grid;
+    grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 20px;
+    width: min(96vw, 860px);
+    height: 92dvh;
+    padding: 10px 16px;
+    overflow: hidden;
+  }
+  .couple > :is(h2, .tub, .both, .line) {
+    grid-column: 1;
+  }
+  .couple h2 {
+    margin-bottom: 6px;
+  }
+  .couple .line {
+    grid-row: 4/6;
+    margin: 0;
+    padding: 5px 3px 0;
+  }
+  .couple .line .somebody {
+    padding: 4px 4px 5px;
+  }
+  .couple .both b {
+    -webkit-line-clamp: 1;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .couple .out {
+    grid-area: 1/2/5/3;
+    padding-right: 38px;
+    overflow-y: auto;
+  }
+  .couple .odds {
+    margin-top: 2px;
+  }
+  .couple .till {
+    grid-area: 5/2/6/3;
+    position: relative;
+    bottom: 0;
+    margin: 0;
+    padding: 8px 0 0;
   }
 }
 
