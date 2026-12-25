@@ -1017,6 +1017,24 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     wait(g, 2);
     ok(!S.save && grown(g, a) === all && g.got.length === 1, 'and you may think better of it');
   }
+  {
+    const g = pond(),
+      S = g.state,
+      T = g.data.TOADS.find(q => !g.toadShown(q.id) && q.cost > S.run.made);
+    S.run.made = T.cost * g.derived.toadMul * 0.35; // not quite in the shop yet
+    S.flies = 0;
+    g.recalc();
+    ok(!g.toadShown(T.id), 'she is not in the shop yet: ' + T.id);
+    g.buff('butter', 25);
+    g.recalc();
+    ok(g.toadShown(T.id) && g.saveFor('toad', T.id), 'a butterfly brings her nearer, and you save up for her');
+    for (const k in S.buffs) delete S.buffs[k];
+    g.touch();
+    g.tick(0.5);
+    ok(g.toadShown(T.id) && S.save && S.save.id === T.id, 'and she does not leave when the prices go up again');
+    const again = TE.createGame(JSON.parse(JSON.stringify(S)), 0);
+    ok(again.state.save && again.state.save.id === T.id, 'nor when you come back later');
+  }
   for (const [k, id, buy] of [
     ['toad', 'bullfrog', g => g.buyToad('bullfrog')],
     ['toad', 'redeye', g => g.buyToad('redeye', 25)],
@@ -1027,9 +1045,10 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       S = g.state;
     g.saveFor(k, id, k === 'toad' ? 3 : 1);
     S.flies = 1e12;
-    ok(buy(g) && !S.save, 'buying it yourself is the end of it: ' + k + ' ' + id);
+    const some = id === 'bullfrog'; // one of the three
+    ok(buy(g) && (some ? S.save && S.save.n === 2 : !S.save), some ? 'buying one of three yourself leaves two to save up for' : 'buying it yourself is the end of it: ' + k + ' ' + id);
     g.tick(0.01);
-    ok(!g.got.length, 'and nobody tells you what you have just done');
+    ok(some ? g.got.length === 1 && g.got[0].n === 2 && !S.save : !g.got.length, some ? 'and the other two come as soon as they can' : 'and nobody tells you what you have just done');
   }
   {
     // one of two that shut each other out

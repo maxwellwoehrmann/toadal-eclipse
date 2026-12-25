@@ -2400,6 +2400,9 @@ dialog.roll .big {
     box-shadow: 0 0 0 3px var(--deep);
     transform-origin: 100% 50%;
   }
+  #pond > .saveup[aria-pressed='true']:not([hidden]) {
+    color: var(--card);
+  }
   #climb {
     bottom: 88px;
   }
