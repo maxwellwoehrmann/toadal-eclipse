@@ -530,7 +530,7 @@
       if (l.what === 'odd') l.fly = (spawnSpecial('') || {}).uid;
       return l;
     }
-    // What it would pay if it were over now, and had gone this well.
+    // What it will pay if it goes so well. Whoever is showing it may want to say so before it is over.
     function worth(t, score = 0.5) {
       let k = 0.4 + 0.8 * clamp(+score || 0, 0, 1);
       if (t.q.row.id === 'cane') k = !t.mine ? 0.8 : t.pot ? Math.min(4, t.pot) : 0.15;

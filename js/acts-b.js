@@ -28,26 +28,27 @@
   /* ---------- what all five of them need ---------- */
   // Each of them is on for a few seconds, and then it is not there at all. t: how long it has been going on. cast: what the rules made of it.
   const on = {};
-  let g = null,
-    paid = 0; // what the last one was worth
+  let g = null;
   const shut = () => V.only || V.egg || V.leaving || V.noHero || !!(TE.finale && TE.finale.on);
   const passed = (s, at) => s.was < at && s.t >= at;
   function begin(kind, cast, done, o) {
-    if (g !== TE.game) {
-      g = TE.game;
-      g.on('castEnd', p => (paid = p.n));
-    }
+    g = TE.game;
     if (on[kind]) pay(on[kind]); // somebody has said the same thing twice
-    return (on[kind] = { kind, cast, done, t: 0, was: 0, score: 0.5, paid: false, ...o });
+    return (on[kind] = { kind, cast, done, t: 0, was: 0, paid: false, ...o });
   }
-  // It has gone this well. What comes back is what it was worth, for whoever would like to show it.
-  function pay(s, score = s.score) {
-    if (s.paid) return 0;
+  // It has gone this well, from 0 to 1. at: where the sum comes from.
+  function pay(s, score = 0.5, at) {
+    if (s.paid) return;
     s.paid = true;
-    s.cast.told = true; // nobody else has to say the number
-    paid = 0;
+    if (at) s.cast.at = at;
     s.done(score);
-    return paid;
+  }
+  // Nobody is looking any more, or the rules have decided that it is over: whatever it was, it is not there now.
+  function dropped(s) {
+    if (!shut() && !(s.cast.done && !s.paid)) return false;
+    delete on[s.kind];
+    pay(s);
+    return true;
   }
   // The labels at the side make room while there is something on (style.css).
   let acting = false;
@@ -56,24 +57,15 @@
     for (const k in on) some = some || !!k;
     if (some !== acting) document.querySelector('#pond').classList.toggle('acting', (acting = some));
   }
-  // The sum: it hangs there for as long as it takes to read, and goes to be counted.
-  const tell = (n, x, y, o = {}) => n > 0 && TE.ui.travel(n, x, y, { size: V.U * 0.074, wait: 0.55, ...o });
-  // Where the giga frog of a kind is sitting: its feet, and how large it is.
+  // The giga frog of a kind: its feet, and how large it is.
   function her(kind) {
     const G = TE.giants || {},
-      all = G.all ? G.all() : [],
+      q = G.of && G.of(kind);
+    if (q) return { x: q.x, y: q.y, z: q.size, q };
+    const all = G.all ? G.all() : [],
       i = all.indexOf(kind),
-      p = (G.at && G.at(kind)) || (i >= 0 && G.seat && G.seat(i, all.length));
-    return p ? { x: p.x, y: p.y, z: p.z || p.size || V.U * 0.3 } : { x: V.W * 0.3, y: V.hz * V.H + V.U * 0.03, z: V.U * 0.3 };
-  }
-  // How it is played, in two words, for whoever has never done it. Once they have, nobody mentions it again.
-  const knows = kind => !!g.state.flags['a_' + kind],
-    learnt = kind => (g.state.flags['a_' + kind] = 1);
-  function cue(c, text, x, y, a, z = clamp(V.U * 0.036, 15, 27)) {
-    if (a <= 0) return;
-    c.globalAlpha = Math.min(1, a);
-    V.text(c, x, y, text, z, CREAM, 0.26, 800);
-    c.globalAlpha = 1;
+      p = i >= 0 && G.seat && G.seat(i, all.length);
+    return p ? { x: p.x, y: p.y, z: p.z } : { x: V.W * 0.3, y: V.hz * V.H + V.U * 0.03, z: V.U * 0.3 };
   }
   const sheet = (w, h) => {
     const cv = document.createElement('canvas');
@@ -487,7 +479,7 @@
       W: V.W,
       H: V.H,
       F: frosty(),
-      end: FREEZE + cast.time,
+      end: cast.time,
       stiff: new Map(),
       slip: 0
     });
@@ -517,7 +509,6 @@
     if (!V.calm) V.shake = Math.max(V.shake, 0.22 + n * 0.03);
     if (n < CRACKS) s.count.push({ x: clamp(x, U * 0.05, V.W - U * 0.05), y: Math.max(y, V.hudH + U * 0.08), n: CRACKS - n, t: s.t });
     if (n >= CRACKS) burst(s, 1);
-    else if (n > 2) learnt('wood');
   }
   // It goes, all at once.
   function burst(s, k) {
@@ -528,7 +519,6 @@
     s.end = s.t + (k > 0.5 ? 0.1 : 0); // for a moment nothing happens. Then
     if (k > 0.5 && !V.calm) V.stop = 0.07;
     sfx(k > 0.5 ? 'crash' : 'slide');
-    if (k > 0.5) learnt('wood');
   }
   function thawed(s) {
     const { U, W, H } = V,
@@ -553,8 +543,7 @@
       })
     );
     sfx('thaw');
-    const n = pay(s, 0.5 + s.hits.length / (CRACKS * 2));
-    tell(n, W / 2, Math.max(H * 0.34, V.hudH + U * 0.12), { size: U * (0.066 + 0.03 * k), col: COLD });
+    pay(s, 0.5 + s.hits.length / (CRACKS * 2), { x: W / 2, y: Math.max(H * 0.34, V.hudH + U * 0.16) });
   }
   let gone = null; // nobody has touched it, so it comes off in one piece, like snow off a roof. (Or it only melts, if things are to be calm.)
   function stepWood(dt) {
@@ -567,11 +556,7 @@
     }
     const s = on.wood;
     if (!s) return;
-    if (shut() || s.paid) {
-      V.hushed = 0;
-      delete on.wood;
-      return void pay(s);
-    }
+    if (dropped(s)) return void (V.hushed = 0);
     if (s.W !== V.W || s.H !== V.H) refit(s);
     if (s.t < s.end) {
       V.hushed = Math.max(V.hushed || 0, V.t + 0.1);
@@ -688,7 +673,6 @@
       V.text(c, q.x, q.y - U * (0.03 + 0.04 * eOut(ramp(t, 0, 0.8))), String(q.n), z, '#ffffff');
     }
     c.globalAlpha = 1;
-    if (!knows('wood') && !s.over && s.hits.length < 3) cue(c, 'Break it', W / 2, V.hz * H - U * 0.1, ramp(s.t, FREEZE, FREEZE + 0.2));
   }
   // What has settled on them: a little on top of each eye, as those are what sticks out.
   V.join('worn', (c, q, pose, foot, z) => {
@@ -934,10 +918,7 @@
   function stepCane(dt) {
     const s = on.cane;
     if (!s) return;
-    if (shut() || (s.paid && !s.end)) {
-      delete on.cane;
-      return void pay(s, 0.5);
-    }
+    if (dropped(s)) return;
     s.at = table();
     s.dark += ((s.end ? 0 : 1) - s.dark) * towards(s.end ? 5 : 7, dt);
     s.kick += dt;
@@ -1015,19 +996,17 @@
     V.smack(x, y, r * 0.4, true);
     if (!V.calm) V.stop = 0.06;
   }
-  // all: nobody dared to go on, because there was nowhere to go.
-  function take(s, all) {
+  // full: nobody dared to go on, because there was nowhere to go.
+  function take(s, full) {
     if (s.end || s.paid) return;
     if (s.fate === 'none') s.cast.pot = s.before; // nobody has seen him move yet, so it is yours
     const { x, y } = s.at,
-      n = pay(s, Math.min(1, s.cast.pot / 4)),
-      big = Math.min(0.11, 0.074 + 0.005 * s.round);
-    learnt('cane');
+      count = () => {
+        if (full) s.cast.word = 'all of it';
+        pay(s, Math.min(1, s.cast.pot / 4), { x, y });
+        sfx('ours', { n: s.round, pan: pan(x) });
+      };
     s.end = s.t + 1.5;
-    const count = () => {
-      tell(n, x, y, { size: V.U * big, wait: all ? 0.8 : 0.55 });
-      sfx('ours', { n: s.round, pan: pan(x) });
-    };
     if (g.canLick() && !s.cast.auto && !V.tied && !V.lent)
       V.shoot(V.hero, { x, y, dead: true }, { w: 1.9, hold: 0.09, onHit: q => (load(s, q), (q.feast = true), count()) });
     else {
@@ -1058,8 +1037,10 @@
         sfx('glp', { big: true });
       }
     });
-    const n = pay(s, 0);
-    V.after(0.6, () => V.pop(x, y, '+' + TE.fmt(n), { size: V.U * 0.042, life: 1.4 })); // there are always a few left over
+    const n = g.rares.worth(s.cast);
+    s.cast.told = true; // it is not a thing to be loud about. But there are always a few left over
+    pay(s, 0);
+    V.after(0.6, () => V.pop(x, y, '+' + TE.fmt(n), { size: V.U * 0.042, life: 1.4 }));
     V.after(0.65, () => on.cane === s && V.say(q, pick(EATEN), q.name, 1.4));
     s.guests.forEach((o, i) => {
       o.gone = s.t + (i ? 1 + i * 0.1 : 2);
@@ -1141,7 +1122,6 @@
     c.globalAlpha = ramp(s.t, 0.4, 0.55);
     V.text(c, x, y + r * 1.02 + z * 0.92, '+' + TE.fmt(Math.max(1, Math.round(s.show))), z, GOLD);
     c.globalAlpha = 1;
-    if (!knows('cane')) cue(c, 'Tap it to take it', x, y - r * 0.56, ramp(s.t, 0.8, 1));
   }
   function guest(c, s, q, i, lit) {
     if (q.out < 0.04) return;
@@ -1297,8 +1277,7 @@
     }
   });
 
-  TE.acts.add('giga.wood', { cast: freeze });
-  TE.acts.add('giga.cane', { cast: deal });
-  // for the test bench: what there is to hit
-  TE.acts.peek = what => (what === 'pile' && on.cane && !on.cane.end ? { x: on.cane.at.x, y: on.cane.at.y } : null);
+  TE.acts.add('giga.wood', { cast: freeze, hint: 'Break the ice' });
+  TE.acts.add('giga.cane', { cast: deal, hint: 'Tap the leaf to take it' });
+  TE.actsb = { on };
 })(typeof window !== 'undefined' ? window : globalThis);
