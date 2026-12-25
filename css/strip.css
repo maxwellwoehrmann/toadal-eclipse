@@ -79,6 +79,13 @@
   opacity: 0;
   animation: none;
 }
+.still .abil.now:not(.dim) .dial::before {
+  opacity: 0.8;
+  animation: none;
+}
+#strip.still i::before {
+  animation: none;
+}
 .abil .say {
   display: none;
 }

@@ -191,11 +191,12 @@
     const at = t.at || crown(),
       U = V.U;
     if (t.auto) return V.pop(at.x, at.y, '+' + TE.fmt(p.n), { size: U * 0.045, col: GOLD, life: 1.4 });
-    const size = U * 0.078,
+    const rise = V.calm ? 0.12 : 0.02, // in Calm the sum goes up instead of away, and the words go with it
+      size = U * 0.078,
       word = t.word !== undefined ? t.word : p.score >= 0.97 ? pick(BEST) : p.score >= 0.8 ? pick(GOOD) : '';
     TE.ui.owe(p.n)(at.x, at.y, { size, wait: 0.62, up: 0.03 });
-    if (word) V.pop(at.x, at.y - size * 1.05, word, { size: U * 0.05, col: GOLD, life: 1.9, rise: 0.02 });
-    if (t.best && t.q.best && WHY[t.q.best]) V.pop(at.x, at.y + size * 0.72, '×2 ' + WHY[t.q.best], { size: Math.max(14, U * 0.036), col: CREAM, life: 1.5, rise: 0.02 });
+    if (word) V.pop(at.x, at.y - size * 1.05, word, { size: U * 0.05, col: GOLD, life: V.calm ? 1.6 : 1.9, rise });
+    if (t.best && t.q.best && WHY[t.q.best]) V.pop(at.x, at.y + size * 0.72, '×2 ' + WHY[t.q.best], { size: Math.max(14, U * 0.036), col: CREAM, life: 1.5, rise });
   }
 
   /* ---------- small tricks ---------- */
