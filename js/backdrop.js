@@ -579,10 +579,13 @@
       const gone = s.moon.gone ? 1.5 : 1,
         dark = Math.min(1, (L.night + (s.moon.gone ? L.dusk * 0.4 : 0)) * gone);
       if (dark > 0.02) {
+        const roof = skyline(w, h, s);
         for (let i = 0; i < (s.moon.gone ? stars.length : 90); i++) {
           const q = stars[i];
           if (q[4] > s.t) continue; // that one has been knocked down
-          const y = q[1] * hz * (i < 90 ? 0.8 : 0.6),
+          const y = q[1] * hz * (i < 90 ? 0.8 : 0.6);
+          if (y > roof[Math.min(199, Math.floor(q[0] * 200))] * hz) continue; // it is behind a tree
+          const
             z = q[2] * (s.moon.gone ? (i % 23 ? 1.3 : 2) : 1);
           c.globalAlpha = dark * (0.55 + 0.45 * Math.sin(s.t * 1.7 + q[3])) * (1 - q[1] * 0.7);
           c.drawImage(round, q[0] * w, y, z * 1.2, z * 1.2);
@@ -619,6 +622,66 @@
           c.drawImage(q, x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
         }
       c.globalAlpha = 1; // art: how it looks tonight, full: how far it has filled up
+    }
+    // The Moon is further away than the trees. So it is painted on a piece of paper of its own, with everything that is on it, then
+    // whatever stands in front of it is cut out, and then it is hung up. What stands there does not move, so it is only looked at once.
+    let paper = null,
+      cutout = null,
+      seenAt = '';
+    function hang(c, w, h, s, fn) {
+      if (s.moon.gone || s.moon.up) return fn(c); // there is nothing there, or it is on its way up in front of everybody
+      const u = Math.min(w, h * 1.15),
+        d = s.dpr,
+        r = s.moon.r * u * 1.7, // there is room for a lampshade
+        x = Math.floor((s.moon.x * w - r) * d),
+        y = Math.floor((s.moon.y * h - r) * d),
+        z = Math.ceil(r * 2 * d),
+        k = [w, h, d, s.pond, s.horizon, x, y, z].join();
+      if (!paper) {
+        paper = document.createElement('canvas');
+        cutout = document.createElement('canvas');
+      }
+      if (k !== seenAt) {
+        seenAt = k;
+        paper.width = paper.height = cutout.width = cutout.height = z;
+        const f = cutout.getContext('2d');
+        f.setTransform(d, 0, 0, d, -x, -y);
+        ((ART[s.pond] || ART.garden).far || ART.garden.far)(f, w, s.horizon * h, u, L);
+      }
+      const p = paper.getContext('2d');
+      p.setTransform(1, 0, 0, 1, 0, 0);
+      p.clearRect(0, 0, z, z);
+      p.setTransform(d, 0, 0, d, -x, -y);
+      fn(p);
+      p.setTransform(1, 0, 0, 1, 0, 0);
+      p.globalAlpha = 1;
+      p.globalCompositeOperation = 'destination-out';
+      p.drawImage(cutout, 0, 0);
+      p.globalCompositeOperation = 'source-over';
+      c.drawImage(paper, x / d, y / d, z / d, z / d);
+    }
+    // So are the stars. How far down the sky goes, across the pond: 200 places, each a share of the way to the horizon.
+    let roofs = null,
+      roofKey = '';
+    function skyline(w, h, s) {
+      const k = [w, h, s.pond, s.horizon].join();
+      if (k === roofKey) return roofs;
+      roofKey = k;
+      roofs = new Float32Array(200).fill(1);
+      try {
+        const cv = shapes(w, h, s, 200 / w),
+          H = cv.height,
+          a = cv.getContext('2d').getImageData(0, 0, 200, H).data;
+        for (let x = 0; x < 200; x++)
+          for (let y = 0; y < H; y++)
+            if (a[(y * 200 + x) * 4 + 3] > 110) {
+              roofs[x] = y / H;
+              break;
+            }
+      } catch (_) {
+        // somebody does not let us look at our own picture. Then a star may be in front of a tree
+      }
+      return roofs;
     }
     // Where a cloud is just now, and half its width.
     function cloudAt(i, w, h, s) {
@@ -739,7 +802,7 @@
       const A = ART[s.pond];
       if (A && A.extra) A.extra(c, w, h, s.horizon * h, Math.min(w, h * 1.15), L, s.t);
     }
-    return { back, moon, sky, glints, front, shade, extra, shapes, travel, light: () => L, stars, clouds, cloudAt };
+    return { back, moon, hang, sky, glints, front, shade, extra, shapes, travel, light: () => L, stars, clouds, cloudAt };
   }
 
   // Is there water at this place, across the pond and down it (0 to 1)? Most ponds are nothing else. The ones where the water does not

@@ -1252,7 +1252,8 @@
     if (loose) fit();
     const r = rank(n);
     if (r > (S.life.word || 0)) newWord(r);
-    set($('#rate'), D.income >= 0.05 && S.life.caught > 5 && !S.flags.egg ? `${fmt(rate)} a second` : '');
+    // from the first toad on it is always there. An egg, or somebody at the start of another life, has 0 a second
+    set($('#rate'), (D.income >= 0.05 || S.life.metas > 0) && S.life.caught > 5 ? `${fmt(rate)} a second` : '');
   }
   // On a narrow phone the long ones have to breathe in, so as not to end up behind the buttons.
   function fit() {
@@ -1279,12 +1280,11 @@
     if (still()) return;
     const cells = [...$('#flies').children],
       go = (n, i) =>
-        n.animate([{ transform: 'translateY(.85em)', opacity: 0 }, { transform: 'none', opacity: 1 }], {
-          duration: 280,
+        n.animate([{ transform: 'none' }, { transform: 'translateY(-.34em) scale(1.12)' }, { transform: 'none' }], {
+          duration: 340,
           delay: i * 42,
-          easing: 'cubic-bezier(.3,1.6,.5,1)',
-          fill: 'backwards'
-        });
+          easing: 'cubic-bezier(.3,1.3,.5,1)'
+        }); // each of them hops, and can be read all the time
     cells.reverse().forEach((n, i) => go(n, i + (r > 2 ? 3 : 0)));
     if (r > 2) go($('#unit'), 0);
   }
@@ -1398,9 +1398,11 @@
   // In ancient Egypt the sign for a hundred thousand was one tadpole.
   function tadpole() {
     const n = $('#count'),
-      cv = el('canvas', 'tad');
-    n.prepend(cv);
-    paint(cv, 64, 46, c => {
+      cv = el('canvas', 'tad'),
+      k = Math.min(1, n.offsetHeight / 46);
+    n.append(cv);
+    paint(cv, Math.round(64 * k), Math.round(46 * k), c => {
+      c.scale(k, k);
       c.translate(24, 23);
       c.lineCap = 'round';
       c.beginPath();
@@ -1426,11 +1428,7 @@
         c.fill();
       }
     });
-    n.classList.add('tadpole');
-    setTimeout(() => {
-      cv.remove();
-      n.classList.remove('tadpole');
-    }, 6500);
+    setTimeout(() => cv.remove(), 6500);
   }
 
   /* ---------- tabs ---------- */

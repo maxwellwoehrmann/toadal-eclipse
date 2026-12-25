@@ -205,7 +205,7 @@
   ];
 
   /* ---------- coming and going ---------- */
-  const F = (TE.guests = { WHO, now: null, step, back, front, left, page, call }),
+  const F = (TE.guests = { WHO, now: null, step, back, among, front, left, page, call }),
     $ = q => document.querySelector(q),
     ramp = (t, a, b) => soft(clamp((t - a) / (b - a), 0, 1)),
     many = o => {
@@ -351,6 +351,8 @@
   };
 
   /* ---------- how each of them does it ---------- */
+  // back: on the far bank. mid: across the water, as near as v says. front: large, and right in front of us.
+  const LANE = 0.95; // how near the open water is that lies between your lily pad and the axolotls
   const WAYS = {
     fox: {
       step(n, dt, t) {
@@ -435,7 +437,7 @@
         const W = V.W,
           U = V.U,
           v = t < 1.6 ? 0 : ((W + U * 1.05) / 15.5) * (n.fled ? 4 : n.wary ? 0.15 : 1) * dt,
-          stop = W * 0.5 + U * 0.25;
+          stop = V.hero.x + U * 0.03; // right in front of you
         if (n.at === undefined) {
           n.at = W + U * 0.12;
           n.last = W + U * 0.72;
@@ -447,11 +449,13 @@
           if (!n.wait) TE.audio.sfx('ribbit', { id: 'wood' });
           n.wait += dt;
         } else n.last = Math.max(n.at + U * 0.6, n.last - v * (n.wait ? 2.4 : 1));
-        eyes(n.wait ? n.last : n.at, V.waterY(0.8));
+        eyes(n.wait ? n.last : n.at, V.waterY(LANE) - U * 0.05);
       },
-      front(c, W, H, U, n, t) {
+      // On the open water in front of your lily pad, and behind whoever sits nearer than that.
+      v: () => LANE,
+      mid(c, W, H, U, n, t) {
         const k = U * 0.0019,
-          y = V.waterY(0.84);
+          y = V.waterY(LANE);
         for (let i = 4; i >= 0; i--) {
           const x = i === 4 ? n.last : n.at + (i ? U * (0.1 + i * 0.125) : 0);
           if (x < -U * 0.2 || x > W + U * 0.2) continue;
@@ -467,22 +471,26 @@
       step(n, dt, t) {
         if (n.fx > 0) eyes(n.fx, n.fy);
       },
-      front(c, W, H, U, n, t) {
+      v: n => V.depthOf(n.y || V.waterY(LANE)),
+      mid(c, W, H, U, n, t) {
+        // it comes along the open water in front, and puts its chin on the nearest part of the edge
         const h = V.hero,
           k = U * 0.0023,
-          edge = h.x - h.size * 1.02 - 34 * k,
-          y0 = h.y + h.size * 0.06,
+          edge = h.x - h.size * 0.62 - 34 * k,
+          y0 = h.y + h.size * 0.36,
+          lane = V.waterY(LANE),
           a = ramp(t, 1.6, 7.6),
           b = ramp(t, 15.4, 23.4);
         let x = lerp(-U * 0.16, edge, a),
-          y = y0 + (1 - a) * U * 0.035;
+          y = lerp(lane, y0, soft(ramp(a, 0.72, 1)));
         if (b > 0) {
           x = lerp(edge, W + U * 0.2, b);
-          y = y0 + ramp(b, 0, 0.14) * U * 0.085;
+          y = lerp(y0, lane, soft(ramp(b, 0, 0.12)));
         }
         if (n.f) {
           x -= n.f * U * 0.5;
         }
+        n.y = y;
         const rest = a > 0.97 && b === 0 && !n.f;
         n.fx = x;
         n.fy = y - U * 0.03;
@@ -540,6 +548,12 @@
   };
   function back(...a) {
     paintBy('back')(...a);
+  }
+  // Whoever comes across the water is in among the toads, and is painted in their turn.
+  function among() {
+    const n = F.now,
+      w = n && WAYS[n.w.way];
+    return w && w.mid ? [{ v: w.v(n), draw: paintBy('mid') }] : [];
   }
   function front(...a) {
     paintBy('front')(...a);

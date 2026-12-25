@@ -223,13 +223,22 @@ button {
 #game:not([data-stage='0']) #count {
   opacity: 1;
 }
-#count .tad {
-  display: inline-block;
-  vertical-align: -10px;
+/* the count is always there. A tadpole may come and sit beside it, but not on it */
+#count {
+  position: relative;
 }
-#count.tadpole b,
-#count.tadpole span {
-  display: none;
+#count .tad {
+  position: absolute;
+  left: 100%;
+  bottom: 0;
+  margin-left: 0.3em;
+  animation: tad 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes tad {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
 }
 #buffs {
   display: flex;
@@ -1722,8 +1731,9 @@ textarea {
 #btnStretch {
   transition: opacity 0.5s;
 }
-#game.shy :is(#hud, #corner, #climb, #btnCroak, #btnStretch, .post) {
-  opacity: 0;
+/* the buttons step back a little. The count does not */
+#game.shy :is(#corner, #climb, #btnCroak, #btnStretch, .post) {
+  opacity: 0.3;
   transition: opacity 1.4s;
 }
 

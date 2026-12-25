@@ -101,7 +101,7 @@
     spider: null // what Susan is doing, if she is doing something: { x, y, wipe, rub, shut }
   };
   // Other files join in here. Each layer is a list of functions (c, W, H, U), painted in this order:
-  //   sky: behind the far bank. water: on the water, under the lily pads. middle: over the toads, under the flies and tongues.
+  //   moon: on the Moon, and like the Moon behind the trees. sky: behind the far bank. water: on the water, under the lily pads. middle: over the toads, under the flies and tongues.
   //   flies: with the flies. front: over the pond, under the numbers. top: over everything.
   //   bank: with the cows. Only refreshed nine times a second, but it gets the air of the far bank, and lies in the water.
   // join('step', dt => ...)              every frame, with the time gone by
@@ -123,6 +123,7 @@
   //                                      w is the long tongue, if it was that one, and w.on is what was stuck to it
   // join('lure', (x, y, far) => ...)     something nearer than far that is not a fly but wants licking: { x, y }, for whoever is not pointing
   // A third argument of true puts you first in the line.
+  // Something that is in among the toads (a present, a swimmer) is none of these: see among(), which has it painted in its turn.
   // stir(k, y): the water shakes (mirror.js), from 0 to 1, near y or everywhere.
   // Smaller things: q.dx is how far a toad has slid on its pad, q.dip how far it has sunk with it. S.stare: until when everybody looks at you.
   // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
@@ -133,7 +134,7 @@
   // q.paint = (c, draw) => ...           turns, stretches or cuts off a toad, and calls draw()
   // S.whip.by = (whip, dt) => ...        somebody else has hold of the long tongue, and says where it goes until they reel() it in
   // q.pad = { a, k } is how its lily pad is lying just now: tilted by a, and k times its size. q.hidden: nobody is there yet.
-  const layers = { sky: [], bank: [], water: [], middle: [], flies: [], front: [], top: [] },
+  const layers = { moon: [], sky: [], bank: [], water: [], middle: [], flies: [], front: [], top: [] },
     hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [] };
   const join = (where, fn, first) => (hooks[where] || layers[where])[first ? 'unshift' : 'push'](fn);
   // What is on. Every file that sometimes has something large going on says so in here, under a name of its own, and whoever was only
@@ -195,7 +196,10 @@
     }
     if (S.alive) draw(); // changing a canvas's size wipes it, so paint again before anybody sees
   }
-  const waterY = v => S.H * (S.hz + (1 - S.hz) * (0.05 + 0.9 * v));
+  const waterY = v => S.H * (S.hz + (1 - S.hz) * (0.05 + 0.9 * v)),
+    depthOf = y => ((y / S.H - S.hz) / (1 - S.hz) - 0.05) / 0.9; // and back: how near something is that touches the water at y
+  // The king stands on the far bank, where the cows are, with his feet in the grass. Whoever needs him asks here.
+  const kingAt = () => ({ x: S.W * 0.47, y: S.hz * S.H + S.U * 0.014, z: S.U * 0.27 });
   function seat(q) {
     const L = LOOKS[q.id],
       room = S.lane ? 40 : 0;
@@ -2052,10 +2056,40 @@
   }
 
   // Once a year. A fly wrapped in a lily leaf and tied with straw, by somebody with no thumbs.
+  // It is at the front of your lily pad, by your foot, where nobody is ever sitting in front of it.
   const parcelAt = () => {
     const h = S.hero;
-    return [h.x + h.size * 0.68, h.y + h.size * 0.11, h.size * 0.36];
+    return [h.x - h.size * 0.4, h.y + h.size * 0.25, h.size * 0.36];
   };
+  // One of the small ones who climb out of the Surinam toad, on its way to wherever they go.
+  function baby(c, b) {
+    const k = b.t / 1.6;
+    drawToad(
+      c,
+      'common',
+      b.x + b.dx * k,
+      b.y - Math.abs(Math.sin(k * Math.PI * 2)) * S.U * 0.07 * (1 - k),
+      b.s * (k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 1),
+      {},
+      S.dpr,
+      'near',
+      sideOf(b)
+    );
+  }
+  // Whoever or whatever is in among the toads and is not one of them, each with how near it is: { v, draw }. They are painted in their
+  // turn with everybody else, so whoever sits nearer to you is in front of them.
+  function among() {
+    if (S.only || S.egg) return [];
+    const list = S.babies.map(b => ({ v: depthOf(b.y) + 0.001, draw: c => baby(c, b) }));
+    if (S.parcel) list.push({ v: S.hero.v + 0.001, draw: present });
+    if (TE.guests) list.push(...TE.guests.among());
+    return list;
+  }
+  // When it may be opened it cannot keep still.
+  function present(c) {
+    const fuss = S.parcel === 'now' && !S.calm ? Math.max(0, Math.sin(S.t * 1.9)) ** 6 * Math.sin(S.t * 31) * 0.09 : 0;
+    thing(c, 'parcel', ...parcelAt(), [-0.65, -1.15, 1.5, 1.45], parcel, { z: 'hero', rot: 0.05 + Math.sin(S.t * 1.7) * 0.012 + fuss });
+  }
   function parcel(c, z) {
     c.save();
     c.scale(z / 40, z / 40);
@@ -2478,7 +2512,10 @@
         y = waterY(0) + p.y;
       if (!p.gone) stand(c, 'log', x, y, U * 0.2, c => I.drawLog(c, x, y, U * 0.2, S.t, p));
     }
-    if (s.up.stork && I.drawStork && !way('stork').gone) stand(c, 'stork', W * 0.47, waterY(0.2), U * 0.3, (c, p) => I.drawStork(c, W * 0.47, waterY(0.2), U * 0.3, S.t, p || {}));
+    if (s.up.stork && I.drawStork && !way('stork').gone) {
+      const { x, y, z } = kingAt();
+      stand(c, 'stork', x, y, z, (c, p) => I.drawStork(c, x, y, z, S.t, { ...p, dry: 1 }));
+    }
     paint('bank', c);
     if (s.mum && !S.only) {
       const x = W * 0.175,
@@ -2556,8 +2593,11 @@
       TE.light.set(B.light(), lit, S.air.rain, S.air.after);
       B.back(c, W, H, env);
       R.behind(c, W, H, U);
-      if (S.moon.act !== 'off') B.moon(c, W, H, env);
-      moonFace(c, W, H, U);
+      B.hang(c, W, H, env, k => {
+        if (S.moon.act !== 'off') B.moon(k, W, H, env);
+        moonFace(k, W, H, U);
+        paint('moon', k);
+      });
       if (S.overSky) S.overSky(c, W, H, U);
       B.sky(c, W, H, env);
       R.over(c, W, H, U);
@@ -2584,7 +2624,7 @@
       const pad = (k, x, y, r, o) => padStamp(k, x, y, r, o.notch, o.z, o.s, o.now),
         allIce = g.derived.x('all.ice') > 1,
         deepAt = q => (q.away && q.away.v !== undefined ? q.away.v : q.v),
-        all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), S.hero].sort((a, b) => deepAt(a) - deepAt(b));
+        all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), S.hero, ...among()].sort((a, b) => deepAt(a) - deepAt(b));
       paint('water', c);
       if (S.egg) {
         pad(c, S.hero.x, S.hero.y, S.hero.size * 1.06, { notch: -0.5 });
@@ -2600,6 +2640,10 @@
             if (q.rock) c.restore();
           }
       for (const q of all) {
+        if (q.draw) {
+          q.draw(c, W, H, U); // not a toad
+          continue;
+        }
         if (q.hidden) continue;
         if (!q.hero && (q.id === 'spadefoot' || q.id === 'purple')) {
           mud(c, q, risen(q), q.id === 'spadefoot');
@@ -2642,21 +2686,6 @@
         stacked.sort((a, b) => deep(a) - deep(b));
         for (const q of stacked) if (!S.carry || !below(q, S.carry)) put(c, q);
         if (S.carry) for (const q of [S.carry, ...stacked]) if (below(q, S.carry)) put(c, q);
-      }
-      if (S.parcel && !S.egg && !S.only) thing(c, 'parcel', ...parcelAt(), [-0.65, -1.15, 1.5, 1.45], parcel, { z: 'hero', rot: 0.05 + Math.sin(S.t * 1.7) * 0.012 });
-      for (const b of S.babies) {
-        const k = b.t / 1.6;
-        drawToad(
-          c,
-          'common',
-          b.x + b.dx * k,
-          b.y - Math.abs(Math.sin(k * Math.PI * 2)) * S.U * 0.07 * (1 - k),
-          b.s * (k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 1),
-          {},
-          S.dpr,
-          'near',
-          sideOf(b)
-        );
       }
       if (S.overWater) S.overWater(c, W, H, U);
       c.save();
@@ -3008,6 +3037,9 @@
     bank,
     spot,
     aloft,
+    kingAt,
+    parcelAt,
+    depthOf,
     SEATS,
     NO_PAD,
     // a tap that found nothing, for whoever wants it

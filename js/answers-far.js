@@ -341,7 +341,10 @@
       const u = V.U,
         dx = (x - V.W * 0.47) / u;
       if (st().up.stork) {
-        const dy = (y - V.waterY(0.2)) / u;
+        const K = V.kingAt(),
+          s = K.z / 0.3, // these were measured on one who was a little larger
+          dx = (x - K.x) / s,
+          dy = (y - K.y) / s;
         if (
           (Math.abs(dx + 0.03) < 0.1 && dy > -0.2 && dy < -0.1) ||
           (dx > -0.01 && dx < 0.1 && dy > -0.3 && dy <= -0.15) ||

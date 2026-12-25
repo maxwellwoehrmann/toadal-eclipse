@@ -157,14 +157,12 @@
     });
   }
 
-  // King Stork. Down out of the evening, with his legs out in front of him. Everybody makes themselves small.
+  // King Stork. Down out of the evening, with his legs out in front of him, on to the far bank. Everybody makes themselves small.
   const DOWN = 1.45;
   const storkAt = t => {
-    const k = ramp(t, 0, DOWN);
-    return [
-      lerp(-V.U * 0.25, V.W * KING, 1 - Math.pow(1 - k, 1.7)),
-      lerp(V.hz * V.H - V.U * 0.12, V.waterY(0.2), k * k) - Math.sin(k * Math.PI) * V.U * 0.03
-    ];
+    const k = ramp(t, 0, DOWN),
+      { x, y } = V.kingAt();
+    return [lerp(-V.U * 0.25, x, 1 - Math.pow(1 - k, 1.7)), lerp(y - V.U * 0.2, y, k * k) - Math.sin(k * Math.PI) * V.U * 0.03];
   };
   function stepStork(L, t, dt) {
     const U = V.U;
@@ -176,8 +174,8 @@
     }
     if (now(L, DOWN)) {
       const [x, y] = storkAt(DOWN);
-      V.splash(x, y, U * 0.12);
-      A.sfx('plop', { size: 1.7 });
+      V.burst(x, y, 10, ['#8fb56a', '#6d8f4e', '#d9cf9c'], 0.6, 1); // some grass
+      A.sfx('thud', { size: 0.8, pan: pan(x) });
       A.sfx('crowned');
       stare(x + U * 0.06, y - U * 0.25, 1.4);
       for (const f of V.flies)
@@ -230,7 +228,7 @@
       fold = ramp(t, DOWN, DOWN + 0.28),
       near = ramp(t, DOWN - 0.5, DOWN),
       flap = V.calm ? 0.2 : Math.sin(t * lerp(8, 27, near)) * lerp(0.5, 0.75, near) - 0.15,
-      z = U * 0.3,
+      z = V.kingAt().z,
       [x, y] = storkAt(t),
       at = [x - z * 0.06, y - z * 0.56];
     if (fold >= 1) return;

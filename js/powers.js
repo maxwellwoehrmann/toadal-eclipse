@@ -1630,7 +1630,7 @@
     if (live.fire) Object.assign(o, { size: o.size * 1.25, col: '#ffd36b' });
     if (rush && (o.lick.over || o.lick.still === 2)) Object.assign(o, { size: o.size * 1.2, col: GOLD });
   });
-  V.join('sky', drawBall);
+  V.join('moon', drawBall);
   V.join('water', drawRings);
   V.join('water', drawPrints);
   V.join('middle', drawHeat);

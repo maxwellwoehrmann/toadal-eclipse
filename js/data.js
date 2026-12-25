@@ -381,7 +381,7 @@
       need: ['made', M],
       cost: 3 * M,
       fx: [x('hand', 1.5)],
-      does: 'Your own catches are worth half as much again.',
+      does: 'Your own catches are worth 50% more.',
       joke: 'Five times quicker. Somebody timed it.'
     },
     {
@@ -573,7 +573,7 @@
       rival: 'stork',
       cost: 250 * M,
       fx: [x('all', 1.3), p('off.rate', 0.5)],
-      does: 'The frogs want a king. A log: all flies +30%, and half as much again while you are away. You can have only one king.',
+      does: 'The frogs want a king. A log: all flies +30%, and 50% more while you are away. You can have only one king.',
       joke: 'He does nothing. He does it every day.',
       feel: 0.3
     },
@@ -661,7 +661,7 @@
   ]);
   line('redeye', [
     ['Eyes shut', by('redeye', 2), 'Tree frogs catch twice as much.', 'A leaf.'],
-    ['Eyes open', [x('redeye.night', 1.5)], 'Tree frogs catch half as much again at night.', 'Not a leaf.'],
+    ['Eyes open', [x('redeye.night', 1.5)], 'Tree frogs catch 50% more at night.', 'Not a leaf.'],
     ['Suction toes', by('redeye', 2), 'Tree frogs catch twice as much.', 'Can hang upside down. Does.'],
     ['Hatch early', by('redeye', 2.5), 'Tree frogs catch two and a half times as much.', 'The eggs can feel a snake coming, and leave.'],
     ['Shake the branch', [x('redeye.night', 2)], 'Tree frogs catch twice as much at night.', 'It is how they argue. It is all they do up there.'],
@@ -703,7 +703,7 @@
   ]);
   line('wood', [
     ['Mostly sugar', by('wood', 2), 'Wood frogs catch twice as much.', 'It stops the ice getting anywhere important.'],
-    ['Frozen assets', [x('thaw.power', 1.5)], 'Every thaw pays half as much again.', 'The bank would not take them.'],
+    ['Frozen assets', [x('thaw.power', 1.5)], 'Every thaw pays 50% more.', 'The bank would not take them.'],
     ['Heart, brain, legs', by('wood', 2), 'Wood frogs catch twice as much.', 'They come back on in that order. For a moment he is only love.'],
     [
       '193 days',
@@ -716,7 +716,7 @@
   ]);
   line('cane', [
     ['Beetles, you said', by('cane', 2), 'Cane toads catch twice as much.', 'They looked at the beetles. They looked at everything else.'],
-    ['Longer legs', [x('cane.rate', 1.5)], 'Cane toads multiply half as fast again.', 'The ones at the front are better at being at the front.'],
+    ['Longer legs', [x('cane.rate', 1.5)], 'Cane toads multiply 50% faster.', 'The ones at the front are better at being at the front.'],
     ['Somebody left the dog food out', by('cane', 2), 'Cane toads catch twice as much.', 'The dog has decided to say nothing.'],
     ['Come and look at my toe', by('cane', 2.5), 'Cane toads catch two and a half times as much.', 'It is a nice toe. Do not go and look at it.'],
     [
@@ -729,7 +729,7 @@
   ]);
   line('spadefoot', [
     ['Dig down', by('spadefoot', 2), 'Spadefoots catch twice as much.', 'Backwards. Bottom first.'],
-    ['Ear to the ground', [x('rain.rate', 1.5)], 'It rains half as often again.', 'They hear thunder through the mud and get dressed.'],
+    ['Ear to the ground', [x('rain.rate', 1.5)], 'It rains 50% more often.', 'They hear thunder through the mud and get dressed.'],
     ['His cousin smells of peanut butter', by('spadefoot', 2), 'Spadefoots catch twice as much.', 'It is true. It is not an invitation.'],
     ['One big lunch a year', [x('spade.rain', 1.8)], 'Spadefoots catch even more in the rain.', 'He has been thinking about the menu since March.'],
     ['Eight-day childhood', by('spadefoot', 3.5), 'Spadefoots catch three and a half times as much.', 'Egg on Monday. Mortgage by Tuesday week.'],
@@ -740,7 +740,7 @@
     [
       'Hide the red bits',
       [x('glass.power', 1.5)],
-      'Glass frogs gain half as much again from being left alone.',
+      'Glass frogs gain 50% more from being left alone.',
       'The blood goes in the liver. The rest of him goes away.'
     ],
     ['Push-ups', by('glass', 2), 'Glass frogs catch twice as much.', 'All four legs. You can see the muscles. You can see everything.'],
@@ -753,7 +753,7 @@
     [
       'Fifteen metres, tree to tree',
       [x('glide.power', 1.5)],
-      'Every landmark counts for half as much again.',
+      'Every landmark counts for 50% more.',
       'Technically falling. Beautifully falling.'
     ],
     ['Soft landing', by('flying', 2), 'Flying frogs catch twice as much.', 'On the cow.'],
@@ -784,7 +784,7 @@
     [
       'Move the bigger rock',
       [x('goliath.power', 1.5)],
-      'Goliath frogs help the others half as much again.',
+      'Goliath frogs help the others 50% more.',
       'It was fine where it was. He knows that.'
     ],
     ['The weight of a small cat', by('goliath', 2), 'Goliath frogs catch twice as much.', 'The cat would like it known that she is big-boned.'],
@@ -1137,7 +1137,7 @@
       buff: 'dance',
       time: 20,
       need: ['toad', 'peeper', 10],
-      text: 'Streaks never run out and all toads catch half as much again, for 20 seconds.',
+      text: 'Streaks never run out and all toads catch 50% more, for 20 seconds.',
       joke: 'The males bring a present wrapped in silk. Sometimes there is nothing in it.'
     },
     {
@@ -1394,7 +1394,7 @@
       at: [2, 2],
       from: ['wrist', 'rhythm'],
       fx: [p('bounce', 1), x('bounce.share', 1.5)],
-      does: 'Your tongue bounces on to one more fly, and what it bounces on to is worth half as much again.',
+      does: 'Your tongue bounces on to one more fly, and what it bounces on to is worth 50% more.',
       joke: 'There was a snake in the family. We do not discuss it.',
       love: 2
     },
@@ -1665,7 +1665,7 @@
       at: [2, 3],
       from: ['springy', 'fork'],
       fx: [x('axolotl.power', 1.5)],
-      does: 'Your axolotls do half as much good again.',
+      does: 'Your axolotls do 50% more good.',
       joke: 'She says you can borrow them.',
       love: 2
     },
@@ -1738,7 +1738,7 @@
     {
       id: 'wood',
       name: 'Wood frog',
-      rule: 'Every thaw pays double, and the pond catches half as much again while you are away.',
+      rule: 'Every thaw pays double, and the pond catches 50% more while you are away.',
       say: 'You cannot feel your legs. You did not expect to.',
       fx: [x('thaw.power', 2), p('off.rate', 0.5)]
     },
@@ -1806,7 +1806,7 @@
     {
       id: 'party',
       name: 'Party hat',
-      does: 'The Big Croak comes round half as often again.',
+      does: 'The Big Croak is ready 50% more often.',
       fx: [x('croak.speed', 1.5)],
       joke: 'Happy birthday, again.'
     },
@@ -1933,7 +1933,7 @@
       say: 'You can see a circle of sky about this big.',
       stars: [
         { m: 25, hat: 'cone', does: 'The traffic cone' },
-        { m: 5400, does: 'Nights are worth half as much again', fx: [x('night.power', 1.5)] },
+        { m: 5400, does: 'Nights are worth 50% more', fx: [x('night.power', 1.5)] },
         { m: 4e5, does: 'All flies +40%', fx: [x('all', 1.4)] }
       ]
     },
@@ -1957,7 +1957,7 @@
       say: 'Everything here is somebody.',
       stars: [
         { m: 116, hat: 'toucan', does: 'The toucan' },
-        { m: 10700, does: 'Rain does half as much good again', fx: [x('rain.power', 1.5)] },
+        { m: 10700, does: 'Rain does 50% more good', fx: [x('rain.power', 1.5)] },
         { m: 3474800, does: 'All flies +50%', fx: [x('all', 1.5)] }
       ]
     },

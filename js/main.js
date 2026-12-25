@@ -224,7 +224,11 @@
   }; // which year's parcel, if there is one
   function calendar() {
     if (S.life.caught < 60 || S.life.secs < 210 || S.flags.egg) return;
-    V.parcel = !!season() && S.flags.parcel !== season();
+    const come = !!season() && S.flags.parcel !== season();
+    if (come && S.flags.parcelDay === undefined) S.flags.parcelDay = S.life.days || 0; // the day it came, by the pond's own clock
+    const may = come && mayOpen();
+    if (may && V.parcel === 'not yet' && S.flags.parcelRead) voice('It is tomorrow.', { p: 3 });
+    V.parcel = may ? 'now' : come ? 'not yet' : '';
     if (performance.now() - startT < 40000) return;
     const d = new Date(),
       key = d.getFullYear() + '-' + today(d);
@@ -234,19 +238,25 @@
       t = TE.text.DAYS[today(d)] || TE.text.AGES[age];
     if (t) voice(t, { p: 3 });
   }
+  // Not until tomorrow. That is Christmas Day for you, and for a toad it is the next morning.
+  const mayOpen = () => today() !== '12-24' || (S.life.days || 0) > S.flags.parcelDay;
   function openParcel() {
-    if (today() === '12-24') {
+    if (!mayOpen()) {
       A.sfx('tick');
+      S.flags.parcelRead = 1;
       return voice('There is a label on it. It says not until tomorrow.', { p: 4 });
     }
     S.flags.parcel = season();
-    V.parcel = false;
+    delete S.flags.parcelDay;
+    delete S.flags.parcelRead;
+    V.parcel = '';
+    const [bx, by] = V.parcelAt();
     const n = Math.max(25, Math.floor(g.seconds(120))),
       h = V.hero;
     g.gain(n);
     A.sfx('gold');
-    V.burst(h.x + h.size * 0.68, h.y, 26, ['#8cc466', '#e2c069', '#fff6d6', '#6fae4f'], 1.3, 1.5);
-    U.travel(n, h.x + h.size * 0.68, h.y - h.size * 0.3);
+    V.burst(bx, by - h.size * 0.1, 26, ['#8cc466', '#e2c069', '#fff6d6', '#6fae4f'], 1.3, 1.5);
+    U.travel(n, bx, by - h.size * 0.4);
     voice('It was for you. It is a fly.', { p: 5 });
     save();
   }

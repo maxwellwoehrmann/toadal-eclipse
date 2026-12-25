@@ -582,6 +582,7 @@
       if (q.does === 'warp') {
         const was = S.time;
         S.time = (was + 0.12) % 1;
+        if (S.time < was) S.life.days = (S.life.days || 0) + 1;
         if (was < 0.5 && S.time >= 0.5) emit('dusk'); // nobody should miss an evening because they were eating
       }
       n = luck ? Math.max(1, Math.floor(n)) : 0;
@@ -851,6 +852,7 @@
       const was = isNight(),
         clock = S.time;
       S.time = (S.time + (dt / X.DAY) * (was ? 1 / x('night.len') : S.flags.night ? 1 : 0.26)) % 1;
+      if (S.time < clock) S.life.days = (S.life.days || 0) + 1; // it is morning
       if (loud && clock < 0.5 && S.time >= 0.5) emit('dusk');
       if (isNight() !== was) {
         const first = !S.flags.night;

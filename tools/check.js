@@ -51,13 +51,12 @@ const WORDS = [
   [/three times|triple|3×/, 3],
   [/four times|4×/, 4],
   [/five times|5×/, 5],
-  [/six times|6×/, 6],
-  [/half as (?:much|often) again|half as (?:much|often|fast)? ?again/, 1.5]
+  [/six times|6×/, 6]
 ];
 for (const r of rows)
   if (r.does && r.fx && r.fx.length === 1 && r.fx[0][1] === 'x') {
     const v = r.fx[0][2],
-      pct = r.does.match(/(\d+)% (?:more|better|sooner|again)|\+(\d+)%/),
+      pct = r.does.match(/(\d+)% (?:more|better|sooner|faster|longer)|\+(\d+)%/),
       less = r.does.match(/(\d+)% less/);
     if (pct) ok(Math.abs(1 + +(pct[1] || pct[2]) / 100 - v) < 0.011, `${r.id}: says "${r.does}" but is ×${v}`);
     else if (less) ok(Math.abs(1 - less[1] / 100 - v) < 0.011, `${r.id}: says "${r.does}" but is ×${v}`);
@@ -113,6 +112,11 @@ for (const f of fs.readdirSync(J(''))) {
   }
   for (const s of said) ok(!/[a-z]!(?!=)|^!+$/i.test(s) && !/\w ?— ?\w/.test(s), `${f} raises its voice: ${s.slice(0, 90)}`);
 }
+
+// "Half as much again" is half as much more, and nobody who reads it in a hurry thinks so. Improvements say by how much, in per cent.
+for (const r of rows.concat(X.TOADS, X.SPECIALS, X.PAIRS))
+  for (const k of ['does', 'rule', 'text'])
+    if (r[k]) ok(!/\b(?:as (?:much|many|often|fast|long|good|far)|a third|a quarter|half)(?: \w+)? again\b/.test(r[k]), `${r.id}.${k} sounds like a loss: ${r[k]}`);
 
 // Whatever you tap answers: every hat but one, in the right order, with sounds that exist, and without raising its voice.
 {
