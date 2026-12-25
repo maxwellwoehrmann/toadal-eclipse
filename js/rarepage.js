@@ -1073,7 +1073,7 @@
   function from(r) {
     const p = (r.p || []).filter(Boolean).map(esc),
       v = r.v || 0;
-    return `${p.length ? `Out of an egg. ${and(p)} ${p.length > 1 ? 'were its parents' : 'was its parent'}.` : 'Out of a box. Nobody knows who its parents were.'}${v ? ` It has seen ${v > 1 ? v + ' giga frogs' : 'a giga frog'} through, and is ${v * 20}% better at being in charge for it.` : ''}`;
+    return `${p.length ? `Out of an egg. ${and(p)} ${p.length > 1 ? 'were its parents' : 'was its parent'}.` : 'Out of a box. Nobody knows who its parents were.'}${v ? ` It has seen ${v > 1 ? v + ' giga frogs' : 'a giga frog'} through, and is ${Math.round((R.leads(r) / tier(r).lead - 1) * 100)}% better at being in charge for it.` : ''}`;
   }
   // Up on the stump, where everybody can see it.
   function stepUp(u) {

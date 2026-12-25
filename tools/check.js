@@ -924,6 +924,23 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   g.hatch('', '', a.u);
   ok(S.me === a.u && S.body === 'bullfrog', 'and a rare bullfrog is a bullfrog, with or without the gene for it');
 }
+// Two rules are written out in words on that page (breed() and ability() in rarepage.js). Whoever changes the rule has to change the words.
+{
+  const g = fresh(),
+    S = g.state,
+    R = g.rares,
+    [a, b] = ['bullfrog', 'peeper'].map(k => R.join(R.make(2, k))),
+    power = (p, q) => {
+      a.e = [p, q];
+      S.cool = {};
+      return R.cast('rare.' + a.u).power;
+    };
+  S.time = 0.3;
+  S.flies = 1e30;
+  R.lead(a.u);
+  ok(Math.abs(power('storm', 'storm') / power('storm', 'gold') - 1.5) < 1e-9, 'twice the same is 50% stronger, as the page says');
+  ok(R.lay(a.u, b.u) && a.z === 240 && b.z === 240, 'both lie down for 4 min, as the page says');
+}
 {
   const css = f => fs.readFileSync(path.join(__dirname, '..', 'css', f + '.css'), 'utf8'),
     rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)),
