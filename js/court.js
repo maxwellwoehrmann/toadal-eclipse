@@ -644,7 +644,7 @@
       const n = el('p', 'reign', `<canvas></canvas><span><b>${esc(t)}:</b> ${esc(does)}</span>`);
       n.dataset.who = k;
       n.tabIndex = -1;
-      if (k !== 'couple') face(n.firstChild, R[k], 34, 32);
+      if (k !== 'couple') face(n.firstChild, R[k], 30, 28);
       else n.firstChild.remove();
       return n;
     });
