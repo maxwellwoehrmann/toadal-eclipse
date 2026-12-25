@@ -1241,8 +1241,12 @@
         const y = V.waterY(0.06),
           big = 0.6 + 0.6 * k;
         if (TE.powers.ring) TE.powers.ring({ x: q.x, y, from: 0.2, to: 0.5 + 0.7 * k, life: 0.8, a: 0.5, w: 0.03, col: '222,246,206' });
-        for (let i = 0; i < 6 + Math.round(7 * k); i++)
-          cloud.push({ a: rnd(-2.7, -0.45), v: rnd(0.16, 0.4) * big, r: rnd(0.03, 0.055) * big, t: -i * 0.022 });
+        // side by side, or else it is not a cloud but a lot of balls
+        const many = 7 + Math.round(8 * k);
+        for (let i = 0; i < many; i++) {
+          const a = -0.45 - (2.25 * (i + rnd(0.1, 0.9))) / many;
+          cloud.push({ a, v: rnd(0.15, 0.36) * big, r: rnd(0.045, 0.068) * big, t: -((i * 5) % many) * 0.018 });
+        }
         for (const f of flies())
           if (away(f, m) < V.U * 0.5) {
             const d = away(f, m) || 1;
