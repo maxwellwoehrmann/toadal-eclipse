@@ -408,20 +408,25 @@
       q.x = x;
       q.y = line + q.size * (o.deep + (1 - o.deep + 0.1) * (1 - eOut(e)));
       o.line = line;
+      o.wet = TE.backdrop.wetAt(S().pond, x / V.W, (line / V.H - V.hz) / (1 - V.hz));
+    } else if (V.calm) {
+      // no jumping about: it is not there, and then it is
+      Object.assign(q, { x, y: line });
+      o.k = 1;
     } else {
       q.x = lerp(own.x, x, e);
-      q.y = lerp(own.y, line, e) - Math.sin(e * Math.PI) * V.U * 0.17 * (V.calm ? 0.3 : 1);
+      q.y = lerp(own.y, line, e) - Math.sin(e * Math.PI) * V.U * 0.17;
       o.k = lerp(own.size / q.size, 1, soft(e));
       if (e < 1) q.sq = -0.9 * Math.sin(e * Math.PI);
-      if (was < 1 && e >= 1) {
-        // it is heavy
-        V.splash(q.x, line, q.size * 0.6);
-        A.sfx('thump', { pan: panOf(q.x) });
-        q.sqv = V.calm ? 4 : 17;
-        if (!V.calm) {
-          V.shake = Math.max(V.shake, 0.55);
-          for (const t of V.toads) if (away(t, q) < V.U * 0.42) V.hop(t, 0.6);
-        }
+    }
+    if (!o.deep && was < 1 && e >= 1) {
+      // it is heavy
+      if (!V.calm) V.splash(q.x, line, q.size * 0.6);
+      A.sfx('thump', { pan: panOf(q.x) });
+      q.sqv = V.calm ? 0 : 17;
+      if (!V.calm) {
+        V.shake = Math.max(V.shake, 0.55);
+        for (const t of V.toads) if (away(t, q) < V.U * 0.42) V.hop(t, 0.6);
       }
     }
     if (e >= 1)
@@ -451,11 +456,21 @@
       const { q } = o,
         p = { look: q.look, blink: q.blink, open: 0, puff: 0, squash: clamp(q.sq + q.breath, -1, 1), t: V.t };
       if (o.pose) o.pose(q, p);
+      const rx = q.size * 0.56 * Math.min(1, o.u * 2),
+        ry = q.size * 0.055;
+      if (o.deep && !o.wet) {
+        // on the ice, or on dried mud, there has to be a hole first
+        oval(c, q.x, o.line, rx * 1.16, ry * 1.7);
+        c.fillStyle = TE.light.col('#1d2b2c', 'mid');
+        c.fill();
+      }
       c.save();
-      if (o.deep || o.u < 0.35) {
-        // from behind the bank, or out of the water
+      if (V.calm && !o.deep) c.globalAlpha = o.u;
+      if (o.deep || (o.u < 0.35 && !V.calm)) {
+        // from behind the bank, or out of the water, which goes round it
         c.beginPath();
         c.rect(0, 0, W, o.deep ? o.line : o.own.base || V.hz * H);
+        if (o.deep) c.ellipse(q.x, o.line, rx, ry, 0, 0, TAU);
         c.clip();
       } else {
         c.beginPath();
@@ -468,13 +483,12 @@
       c.scale(o.k || 1, o.k || 1);
       TE.toads.drawToad(c, TE.variants.dress(q.id), 0, 0, q.size, p, V.dpr, 'mid', V.sideOf(q));
       c.restore();
-      if (!o.deep) continue;
+      if (!o.deep || !o.wet) continue;
       for (let i = 0; i < 2; i++) {
-        // and the water closes round its neck
         c.beginPath();
-        c.ellipse(q.x, o.line, q.size * (0.55 + 0.12 * i + 0.012 * Math.sin(V.t * 2 + i)) * Math.min(1, o.u * 2), q.size * (0.05 + 0.03 * i), 0, 0, TAU);
-        c.lineWidth = Math.max(1.4, U * 0.004) * (1 - 0.4 * i);
-        c.strokeStyle = `rgba(232,251,242,${0.55 - 0.25 * i})`;
+        c.ellipse(q.x, o.line, rx * (1 + 0.2 * i + 0.02 * Math.sin(V.t * 2 + i)), ry * (1 + 0.6 * i), 0, 0, i ? TAU : Math.PI);
+        c.lineWidth = Math.max(1.6, U * 0.0045) * (1 - 0.4 * i);
+        c.strokeStyle = `rgba(232,251,242,${0.7 - 0.35 * i})`;
         c.stroke();
       }
     }
