@@ -1566,7 +1566,7 @@
     rares: force => TE.rarepage.draw(force),
     genes: drawGenes,
     you: drawYou,
-    guide: drawGuide,
+    guide: force => keep($('#p-guide'), () => drawGuide(force)),
     egg: () => {
       drawEgg();
       drawGenes();

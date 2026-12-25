@@ -81,7 +81,7 @@
 }
 /* six by six, and what is in the blood along the edges */
 .thirtysix .stickers {
-  grid-template-columns: 30px repeat(6, minmax(0, 48px));
+  grid-template-columns: 27px repeat(6, minmax(0, 48px));
   gap: 4px;
   align-items: center;
 }

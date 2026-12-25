@@ -10,7 +10,7 @@
   let g, S, D, R;
 
   /* ---------- what he says ---------- */
-  // m: what somebody is called, k: a kind, n: how many
+  // m: what somebody is called (the first time all of it, and after that only the first name), k: a kind, n: how many
   const SAY = {
     box: 'Something is floating on the water. It has a lid.',
     tap: 'You could tap it, and find out.',
@@ -189,13 +189,13 @@
     })
       .on('lead', p => {
         const r = p.rare,
-          k = many(r.k);
-        soon('lead', () => (S.lead.includes(r.u) ? (g.count(r.k) || S.giga[r.k] ? SAY.lead : SAY.leadNone)(r.m, k) : ''), { p: 4, wait: 1 });
-        if (r.w && said('lead')) soon('lead2', () => (S.lead.includes(r.u) ? SAY.leadTwo(r.m, many(r.w)) : ''), { p: 3, wait: 1 });
+          off = () => !S.lead.includes(r.u);
+        if (r.w && said('lead')) soon('lead2', () => SAY.leadTwo(nick(r.m), many(r.w)), { p: 3, wait: 1, off });
+        soon('lead', () => (R.mass(r.k) || S.giga[r.k] ? SAY.lead : SAY.leadNone)(nick(r.m), many(r.k)), { p: 4, wait: 1, off });
       })
       .on('recruit', p => {
         const r = p.by && R.of(p.by);
-        if (r && !gone) soon('recruit', () => SAY.recruit(r.m, one(p.kind)), { p: 3, wait: 1, long: 30 });
+        if (r && !gone) soon('recruit', () => SAY.recruit(nick(r.m), one(p.kind)), { p: 3, wait: 1, long: 30 });
       })
       .on('released', p => {
         const i = GONE.findIndex((_, i) => !said('gone' + i));

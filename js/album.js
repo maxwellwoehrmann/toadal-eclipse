@@ -423,7 +423,7 @@
     );
     const el6 = (id, cls) => {
       const m = el('span', cls, '<canvas></canvas>');
-      blood(m.firstChild, id, 30);
+      blood(m.firstChild, id, 27);
       m.title = X.ELEMENT[id].name;
       return m;
     };

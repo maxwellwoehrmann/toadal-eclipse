@@ -19,6 +19,21 @@ The game itself:
 | `js/scene.js` | The pond: flies, tongues, the long lick, and what is drawn in which order. The top of the file says how to join in from another file. |
 | `js/finale.js` | The ending. Do not read this one before you have seen it. |
 
+Rares, boxes, eggs, armies and giga frogs, from the inside to the outside:
+
+| File | What is in it |
+| --- | --- |
+| `js/rares.js` | All of it as tables: how rare, what is in the blood, knacks, genes, names, who has that gene in real life, abilities. Under the tables, the rules. No drawing, so it runs without a screen as well. |
+| `js/variants.js` | What one of them looks like. Its genes become a look with a name of its own, and everything that can draw a toad can draw that. |
+| `js/box.js` | The box: how it floats by, how flies are poured in, and who is in it. |
+| `js/rarepage.js` | The Rares page: who is in charge, who might get on with whom, letting go, and being one of them yourself. |
+| `js/eggs.js`, `nest.js` | The eggs, no two of them alike, and the nest: laying, keeping warm, hatching. |
+| `js/giants.js` | Recruits, armies on their hills, five hundred becoming one, and the giga frogs behind the far bank. |
+| `js/strip.js`, `acts.js` | The row of abilities and its keys; and who shows an ability, one at a time. |
+| `js/acts-a.js`, `-b`, `-c`, `-d` | What each of them does, and how you can play along: fourteen giga frogs, and the six times six that come out of eggs. |
+| `js/tales.js` | What the narrator says about all this. Nearly every line once ever. |
+| `js/album.js` | Two pages of the Guide: everything there has been so far, as a collection, and what the giga frogs and the eggs can do. |
+
 What it feels like. None of these change a number, and each can be read by itself:
 
 | File | What is in it |
@@ -61,12 +76,29 @@ Each row in `data.js` has a list of effects, `fx`. An effect is a name, `x` (mul
 After a change, run these two. They need Node, and nothing else.
 
 ```
-node tools/check.js              # about fourteen thousand checks: every promise is kept, no save is lost
+node tools/check.js              # some thirty thousand checks: every promise is kept, no save is lost
 node tools/bot.js active 1 7     # a bot plays for an hour and prints when each new thing happens
 ```
 
 The bot styles are `active`, `mixed` and `idle`. As it stands, an attentive player needs roughly three to five hours to
 reach the Moon, and someone who mostly leaves it running needs a few days of looking in.
+
+## Changing the rares
+
+The tables at the top of `rares.js` say what each column is. Some things have more than one place, and `tools/check.js` says so if one of
+them has been forgotten:
+
+- **A gene** is a row in `X.GENOME`: a name, the tier from which it turns up, what it is called when it shows in full, and what when there is
+  only a little of it. Then it needs a sentence in `X.FACTS` about a real frog that has it (look it up), a few second names in `X.CALLED`,
+  and somebody to paint it, in `variants.js` and `toads.js`. The Guide finds it by itself.
+- **A knack** is a row in `X.KNACKS`. Its words are made from the same number as its effect, so they cannot disagree. It needs second names too.
+- **Something in the blood** comes in six kinds, and any two of them make an ability: `X.VERBS` for what happens, `X.MODS` for how, `X.BLENDS`
+  for its name, `X.ASIDES` for what is said about it afterwards. A seventh would be thirteen more of each.
+- **A giga frog** has a row in `X.ABILITIES`, a show in one of the `acts-*.js` files, a line in `HUNDRED` and one in `GIGA` in `tales.js`.
+- **A name** is a first name that nobody in the pond has, and a second one after something about its owner. Both together fit in 34 letters.
+- **What the narrator says** is at the top of `tales.js`. A sentence that is longer than about 75 letters does not fit on a phone.
+
+What has been seen is kept by name (`life.seen` in the save), so rows can be moved about, but not renamed.
 
 ## Hands and keys
 
@@ -74,5 +106,6 @@ Tap a fly to lick it. Once you have learned to, hold instead, and your tongue st
 full. You can also take hold of your own tongue, or of somebody else, and most things in the pond have an opinion about being tapped.
 
 Space does the same as a finger, for the nearest fly: tap it, or hold it. C croaks, S stretches, M licks the Moon, W opens what Susan
-has wrapped, and F asks her to fetch one. All of it can be played without a mouse, and Calm in the settings turns off the shaking, the
-falling and the flashing.
+has wrapped, and F asks her to fetch one. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it. 1 to 9 use the
+abilities, from left to right. A switches auto-buy on and off; the same switch is at the top of the shop, so nothing is bought while you are
+saving up. All of it can be played without a mouse, and Calm in the settings turns off the shaking, the falling and the flashing.
