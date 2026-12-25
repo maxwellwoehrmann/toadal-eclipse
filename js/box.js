@@ -78,9 +78,9 @@
     },
     NONE = [0, 0, 0, 0],
     REACH = HD * 2 + LIP + 4; // from the hinge to the front edge of the lid
-  // o.lid: how far it is open. o.glow: how much light there is in it, 0 to 1, and o.col which. o.big: how far it has swollen.
-  // o.fall: how far each side has fallen over. o.lidless: the lid is somewhere else. o.inside(c): whoever is in it. o.eyes(c, x, y, i): behind the
-  // holes. o.dusk: how dark it is out here, 0 to 1.
+  // o.lid: how far it is open. o.lidless: the lid is somewhere else. o.fall: how far each side has fallen over. o.wet: it is afloat.
+  // o.glow: how much light there is in it, 0 to 1, and o.col which. o.big: how far it has swollen. o.dusk: how dark it is out here, 0 to 1.
+  // o.eyes(c, x, y, i): whoever is behind the holes.
   function crate(c, o = {}) {
     const fall = o.fall || NONE,
       up = fall[FRONT] < 0.01;
@@ -90,11 +90,10 @@
       wall(c, BACK, o);
       wall(c, RIGHT, o);
       if (up) bright(() => opening(c, o));
-      if (o.inside) o.inside(c);
     }
     wall(c, LEFT, o);
     wall(c, FRONT, o);
-    if (up) moss(c, FOOT, (u, v) => on(FRONT, u, v, 4, 0));
+    if (up && !o.wet) moss(c, FOOT, (u, v) => on(FRONT, u, v, 4, 0));
     if (!o.lidless) lidOf(c, o);
     dusk = 0;
   }
@@ -227,9 +226,10 @@
   }
   // The gaps between the planks, which is where the light comes out.
   function gaps(c, side, o, a, U, to) {
-    const g = o.glow || 0;
+    const g = o.glow || 0,
+      col = o.col || GOLD;
     c.lineCap = 'butt';
-    for (const [w, s] of g > 0.05 ? [[7, alpha(o.col || GOLD, 0.22 * g)], [4.2, alpha(o.col || GOLD, 0.45 * g)], [2, shine(o)], [0.9, core(o)]] : [[2, shine(o)]])
+    for (const [w, s] of g > 0.05 ? [[7, alpha(col, 0.22 * g)], [4.2, alpha(col, 0.45 * g)], [2, shine(o)], [0.9, core(o)]] : [[2, shine(o)]])
       for (let i = 1; i < 3; i++) {
         along(c, side, o, a, U, -to, to, 6, (TALL * i) / 3);
         draw(c, w, s);
@@ -364,7 +364,8 @@
       h = top ? THICK : 0,
       R = i => lerp(-2, REACH, i / 3);
     for (let i = 0; i < 3; i++) {
-      shape([[-E, R(i), h], [E, R(i), h], [E, R(i + 1), h], [-E, R(i + 1), h]], top ? WOOD.lid[i] : mix(WOOD.under[i], o.col || GOLD, 0.42 * (o.glow || 0)), 0);
+      const wood = top ? WOOD.lid[i] : mix(WOOD.under[i], o.col || GOLD, 0.42 * (o.glow || 0));
+      shape([[-E, R(i), h], [E, R(i), h], [E, R(i + 1), h], [-E, R(i + 1), h]], wood, 0);
       if (!top) continue;
       stroke([[-E * 0.6, R(i + 0.4), h], [-E * 0.1, R(i + 0.5), h], [E * 0.35, R(i + 0.42), h]], 0.9, 'rgba(110,68,30,.36)');
       stroke([[E * 0.05, R(i + 0.74), h], [E * 0.75, R(i + 0.7), h]], 0.9, 'rgba(110,68,30,.36)');
@@ -373,7 +374,7 @@
     shape([[-E, -2, h], [E, -2, h], [E, REACH, h], [-E, REACH, h]], '', 3.2);
     shape([[-E, -2, 0], [-E, -2, THICK], [-E, REACH, THICK], [-E, REACH, 0]], '#8d6740');
     shape([[-E, REACH, 0], [-E, REACH, THICK], [E, REACH, THICK], [E, REACH, 0]], '#d2a66e', 3.2);
-    shape([[2 - E, REACH, THICK - 3.8], [2 - E, REACH, THICK - 1.4], [E - 2, REACH, THICK - 1.4], [E - 2, REACH, THICK - 3.8]], 'rgba(255,240,204,.4)', 0);
+    stroke([[3 - E, REACH, THICK - 2.6], [E - 3, REACH, THICK - 2.6]], 2.3, 'rgba(255,240,204,.4)');
     for (const x of [8 - E, E - 8]) {
       onLid(x, REACH + 0.2, THICK * 0.46, a);
       nail(c);
@@ -443,7 +444,7 @@
     afloatedge: (c, u) => edge(c, u * 3.4, PARTS.afloat),
     lidedge: (c, u) => edge(c, u * 3.4, PARTS.lid),
     afloat(c) {
-      crate(c, { lidless: 1 });
+      crate(c, { lidless: 1, wet: 1 });
       // whatever is under water is not to be seen
       c.globalCompositeOperation = 'destination-out';
       c.beginPath();
@@ -574,12 +575,21 @@
     part(c, 'lid', z, zone, side);
     c.restore();
     if (b.lid > 0.03) {
-      c.globalCompositeOperation = 'screen';
-      c.globalAlpha = Math.min(1, b.lid * 7) * (0.6 + 0.4 * dark);
+      c.globalAlpha = Math.min(1, b.lid * 7) * 0.8;
       part(c, 'beam', z);
       c.globalAlpha = 1;
-      c.globalCompositeOperation = 'source-over';
     }
+    // it is worth having, and it says so in the only way a box can
+    if (!V.calm && TE.views)
+      for (let j = b.kind === 'float' ? 1 : 0; j >= 0; j--) {
+        const n = V.t / 1.9 + j * 0.47 + b.i * 0.31,
+          p = n % 1;
+        if (p > 0.32) continue;
+        const [x, y] = STARS[(Math.floor(n) * 5 + j * 3 + b.i) % STARS.length],
+          r = 13 * Math.sin((p / 0.32) * Math.PI);
+        TE.views.glint(c, x, y, r, '#ffcf4a');
+        TE.views.glint(c, x, y, r * 0.62, '#fffbe6');
+      }
     if (b.wet) {
       // the water, licking at it
       c.lineCap = c.lineJoin = 'round';
@@ -595,7 +605,8 @@
     }
     c.restore();
   }
-  const WEED = [[-33, 21, 3.4], [-26, 23, 2.6], [-39, 17.5, 2.4], [38, 10.5, 3.2], [45, 9, 2.3]];
+  const STARS = [[-62, -58], [56, -64], [60, -28], [-34, -80], [14, -74], [-64, -20], [36, -78]],
+    WEED = [[-33, 21, 3.4], [-26, 23, 2.6], [-39, 17.5, 2.4], [38, 10.5, 3.2], [45, 9, 2.3]];
 
   // Where they are. The one that is on its way takes a minute and a third to cross the pond, and most of that where it can be seen: it is quick
   // behind the reeds on the right, and behind you. If nobody wants it, it ends up in the reeds on the left, and stays there.
@@ -711,8 +722,8 @@
     const key = kind + i;
     let b = boxes.get(key);
     if (!b) {
-      b = { kind, i, x: 0, y: 0, z: 40, v: 0, dy: 0, lean: 0, roll: 0, sq: 0, sqv: 0, lid: 0, glow: 0, look: 0, shut: 0, next: rnd(0.6, 2.5), up: 0, t: 0, wake: 0, wet: false };
-      b.draw = c => show(c, b);
+      b = { kind, i, x: 0, y: 0, z: 40, v: 0, dy: 0, lean: 0, roll: 0, sq: 0, sqv: 0, wake: 0, wet: false };
+      Object.assign(b, { lid: 0, glow: 0, look: 0, shut: 0, next: rnd(0.6, 2.5), up: 0, t: 0, draw: c => show(c, b) }); // next: when it has a look
       boxes.set(key, b);
     }
     return b;
@@ -967,7 +978,10 @@
     if (Q || !G() || !s.box.have || s.flags.egg || V.egg || V.only || (TE.finale && TE.finale.on)) return false;
     const d = TE.ui.el('dialog', 'boxing dark', HTML()),
       $ = q => d.querySelector(q);
-    Q = { d, $, cv: $('canvas'), stage: $('.stage'), from, t: 0, a: 0, at: 0, phase: 'pour', cam: null, flies: [], bits: [], rings: [], eyes: [], k: 0, lid: 0, shake: 0, sq: 0, sqv: 0, col: GOLD, snail: 1, crawl: 0, held: 0, owe: 0, purse: '' };
+    // a: how much of the page there is. t: how old it is. cam: where the box is on it, and how large; to: where that is going
+    Q = { d, $, cv: $('canvas'), stage: $('.stage'), from, a: 0, t: 0, cam: null, to: null, purse: '' };
+    Object.assign(Q, { flies: [], bits: [], rings: [], sq: 0, sqv: 0, shake: 0, held: 0, owe: 0 });
+    fresh();
     Q.c = Q.cv.getContext('2d');
     d.setAttribute('aria-label', 'A box');
     document.body.append(d);
@@ -988,6 +1002,10 @@
     Q.raf = requestAnimationFrame(frame);
     return true;
   }
+
+  // A box that nobody has touched. phase: 'pour', then 'climb' (the light), 'burst' (the lid is off) and 'who' (the card), and at: since when.
+  // k: how much light there is in it, col: which, and goal: how much there ought to be.
+  const fresh = () => Object.assign(Q, { phase: 'pour', at: 0, r: null, k: 0, goal: 0, lid: 0, col: GOLD, snail: 1, crawl: 0, eyes: [] });
 
   /* what can be pressed */
   function wireUp(d, $) {
@@ -1160,7 +1178,9 @@
   function noRoom() {
     if (Q.d.classList.contains('noroom')) return;
     Q.d.classList.add('noroom');
-    Q.$('.pour').innerHTML = `<p class="room">There is no room for anybody else. You have ${R().room} rares already, and one of them would have to go first.</p><p class="ask"><button class="gold" data-rares>To the Rares</button></p>`;
+    Q.$('.pour').innerHTML = `<p class="room">There is no room for anybody else.
+      You have ${R().room} rares already, and one of them would have to go first.</p>
+      <p class="ask"><button class="gold" data-rares>To the Rares</button></p>`;
     Q.$('[data-rares]').onclick = () => leave(() => TE.ui.show('rares'));
   }
   const focus = () => {
@@ -1169,6 +1189,7 @@
   };
 
   /* where everything is */
+  const MOST = 460; // on a very large screen there is room round it
   function layout() {
     if (!Q) return;
     const W = (Q.W = innerWidth),
@@ -1186,14 +1207,14 @@
       top = Q.phase === 'who' ? 6 : Math.min(46, r.height * 0.13), // the count is up there
       [x, y, w, h] = all ? [0, 0, Q.W, Q.H] : [r.left, r.top + top, r.width, r.height - top];
     if (all) {
-      const z = Math.min(w / 1.75, h / 2.1);
+      const z = Math.min(w / 1.75, h / 2.1, MOST);
       Q.to = { x: w / 2, y: h * 0.5 + z * 0.4, z };
     } else if (Q.phase === 'who') {
-      const z = Math.min(w / 1.6, h / 1.38);
+      const z = Math.min(w / 1.6, h / 1.38, MOST);
       Q.to = { x: x + w / 2, y: y + h * 0.5 + z * 0.42, z };
       Q.right = x + w;
     } else {
-      const z = Math.min(w / 1.9, h / 1.7);
+      const z = Math.min(w / 1.9, h / 1.7, MOST);
       Q.to = { x: x + w / 2, y: y + h * 0.5 + z * 0.46, z };
     }
   }
@@ -1230,21 +1251,22 @@
   function frame(now) {
     if (!Q) return;
     Q.raf = requestAnimationFrame(frame);
-    const dt = clamp((now - Q.last) / 1000, 0, 0.1) * (root.__slow || 1);
+    const real = clamp((now - Q.last) / 1000, 0, 0.5) * (root.__slow || 1);
     Q.last = now;
     try {
-      step(dt);
+      step(Math.min(real, 0.1), real);
       if (Q) picture();
     } catch (e) {
       V.oops(e);
     }
   }
   const crossed = at => Q.was2 < at && Q.at >= at;
-  function step(dt) {
+  // dt: for whatever moves. real: how long it has really been, because on a slow machine nobody is to be kept waiting any longer.
+  function step(dt, real) {
     if (S().flags.egg || V.only) return Q.d.close(); // it is another life
     Q.t += dt;
     Q.was2 = Q.at;
-    Q.at += dt; // since this part of it began
+    Q.at += real; // since this part of it began
     const calm = V.calm;
     if (Q.off !== undefined) {
       // on the way out
@@ -1299,7 +1321,9 @@
       if (Q.snail > 0.9 && Q.crawl < 44 && !calm) Q.crawl += dt * (0.55 + 0.45 * Math.sin(Q.t * 2.1)); // it has somewhere to be
     }
     Q.k += ((Q.goal || 0) - Q.k) * Math.min(1, dt * (calm ? 3 : 7));
-    const up = Q.pouring || Q.flies.some(f => f.in || f.t < 0.3) ? 0.42 + 0.2 * Q.k : 0.03 + 0.07 * Q.k + (calm ? 0 : Math.max(0, Math.sin(Q.t * 2.3)) ** 9 * 0.09);
+    // the lid is up for whoever is on their way in or out, and otherwise it rattles
+    const busy = Q.pouring || Q.flies.some(f => f.in || f.t < 0.3),
+      up = busy ? 0.42 + 0.2 * Q.k : 0.03 + 0.07 * Q.k + (calm ? 0 : Math.max(0, Math.sin(Q.t * 2.3)) ** 9 * 0.09);
     Q.lid += (up - Q.lid) * Math.min(1, dt * (up > Q.lid ? 13 : 20));
     Q.shake = calm ? 0 : (Q.pouring ? 0.5 : 0.15) * Q.k + (Q.k > 0.7 ? (Q.k - 0.7) * 2 : 0);
     if ((Q.tick = (Q.tick || 0) - dt) < 0) {
@@ -1313,7 +1337,9 @@
   }
 
   /* flies, on their way in */
-  const FLIES = 64;
+  const FLIES = 64,
+    // bx, by: which way round it goes. z: how large it is
+    send = o => Q.flies.push({ id: 'fly', seed: rnd(0, 9), z: rnd(0.8, 1.2), ...o });
   function mouthAt() {
     at(2, TALL, 4);
     const k = Q.cam.z / 100;
@@ -1324,8 +1350,10 @@
     while (Q.owe >= 1 && Q.phase === 'pour') {
       Q.owe--;
       if (Q.flies.length >= FLIES) continue;
-      const tier = Math.max(0, G().derived.flyTier - (Math.random() < 0.3 ? 1 : 0));
-      Q.flies.push({ in: true, x: p[0] + rnd(-0.5, 0.5) * p[2], y: p[1] + rnd(-6, 8), t: rnd(-0.05, 0), life: rnd(0.52, 0.74) - 0.2 * Math.min(1, Q.held / 3), bx: rnd(-0.16, 0.3), by: rnd(0.05, 0.34), id: tier ? 'fly' + tier : 'fly', seed: rnd(0, 9), z: rnd(0.8, 1.2) });
+      const tier = Math.max(0, G().derived.flyTier - (Math.random() < 0.3 ? 1 : 0)),
+        life = rnd(0.52, 0.74) - 0.2 * Math.min(1, Q.held / 3);
+      send({ in: true, x: p[0] + rnd(-0.5, 0.5) * p[2], y: p[1] + rnd(-6, 8), t: rnd(-0.05, 0), life, bx: rnd(-0.16, 0.3), by: rnd(0.05, 0.34) });
+      if (tier) Q.flies[Q.flies.length - 1].id += tier;
     }
     stepBite(dt);
     let home = 0;
@@ -1395,7 +1423,7 @@
   function spill(n) {
     const [x, y] = mouthAt(),
       many = clamp(Math.round(5 + 2.4 * Math.log2(1 + (60 * n) / R().minute())), 5, 26);
-    for (let i = 0; i < many; i++) Q.flies.push({ in: false, x, y, t: -i * 0.018, life: rnd(0.55, 0.8), bx: rnd(-0.3, 0.3), by: rnd(0.1, 0.4), id: 'fly', seed: rnd(0, 9), z: rnd(0.8, 1.2) });
+    for (let i = 0; i < many; i++) send({ in: false, x, y, t: -i * 0.018, life: rnd(0.55, 0.8), bx: rnd(-0.3, 0.3), by: rnd(0.1, 0.4) });
     A.sfx('boxout');
     Q.sqv += V.calm ? 0 : 6;
   }
@@ -1564,12 +1592,14 @@
     sparks(14 + t * 8, Q.col, 1.2);
     if (!V.calm)
       for (let i = 0; i < 9; i++) {
-        const a = rnd(-2.7, -0.4),
-          v = Q.cam.z * rnd(1.4, 2.8);
-        Q.bits.push({ kind: 'chip', x: Q.cam.x, y: Q.cam.y - Q.cam.z * 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: Q.cam.z * 5, t: 0, life: 1.1, s: Q.cam.z * rnd(0.03, 0.06), a: rnd(0, 6), spin: rnd(-14, 14), col: pick(WOOD.out) });
+        const { x, y, z } = Q.cam,
+          from = { x, y: y - z * 0.6, ...off(rnd(-2.7, -0.4), z * rnd(1.4, 2.8)), g: z * 5 };
+        bit('chip', { ...from, life: 1.1, s: z * rnd(0.03, 0.06), a: rnd(0, 6), spin: rnd(-14, 14), col: pick(WOOD.out) });
       }
   }
-  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const pick = a => a[Math.floor(Math.random() * a.length)],
+    off = (a, v) => ({ vx: Math.cos(a) * v, vy: Math.sin(a) * v }), // in that direction, that fast
+    bit = (kind, o) => Q.bits.length < 140 && Q.bits.push({ kind, t: 0, a: 0, ...o }); // g: how heavy it is, s: how large
   // Now everybody may say something. The rarer it is, the more there is to say, and the more have come to see.
   function greet() {
     const t = Q.r.t;
@@ -1583,7 +1613,7 @@
     Q.eyes = Array.from({ length: kinds.length ? n : 0 }, (_, i) => {
       const side = i % 2 ? 1 : -1,
         L = kinds[Math.floor(r() * kinds.length)];
-      return { side, x: r(), y: 1.2 - 1.15 * ((i * 0.31 + 0.2 * r()) % 1), z: 0.65 + 0.6 * r(), iris: L.eye.iris, pupil: L.eye.pupil, t: -i * 0.12 - r() * 0.1, seed: r() * 9 };
+      return { ...L.eye, side, x: r(), y: 1.2 - 1.15 * ((i * 0.31 + 0.2 * r()) % 1), z: 0.65 + 0.6 * r(), t: -i * 0.12, seed: r() * 9 };
     });
     if (t > 1) for (let i = 0; i < (V.calm ? 4 : t * 12); i++) petal(t, true);
     Q.rings.push({ t: 0, k: 1.2 + t * 0.25 }, { t: -0.18, k: 1.1 + t * 0.25 });
@@ -1591,17 +1621,18 @@
   function sparks(n, col, k) {
     const { x, y, z } = Q.cam;
     if (V.calm) n = Math.ceil(n / 3);
-    for (let i = 0; i < n && Q.bits.length < 140; i++) {
+    for (let i = 0; i < n; i++) {
       const a = rnd(-Math.PI, 0),
-        v = z * rnd(0.3, 1.5) * k;
-      Q.bits.push({ kind: 'mote', x: x + Math.cos(a) * z * 0.5, y: y - z * 0.3 + Math.sin(a) * z * 0.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: z * 0.5, t: 0, life: rnd(0.5, 1.2), s: z * rnd(0.008, 0.02), a: 0, col });
+        from = { x: x + Math.cos(a) * z * 0.5, y: y - z * 0.3 + Math.sin(a) * z * 0.3 };
+      bit('mote', { ...from, ...off(a, z * rnd(0.3, 1.5) * k), g: z * 0.5, life: rnd(0.5, 1.2), s: z * rnd(0.008, 0.02), col });
     }
   }
   // Something light comes down from somewhere. Nobody has ordered it.
   function petal(t, first) {
-    if (Q.bits.length > 130) return;
-    const z = Q.cam.z;
-    Q.bits.push({ kind: 'petal', x: Q.cam.x + rnd(-1.5, 1.5) * z, y: first ? rnd(-0.2, 0.7) * Q.H * 0.6 : -10, vx: rnd(-0.08, 0.08) * z, vy: z * rnd(0.25, 0.5), t: 0, life: rnd(2.4, 4.2), s: z * rnd(0.022, 0.04), a: rnd(0, 6), spin: rnd(-2, 2), col: pick([tint(t), mix(tint(t), '#ffffff', 0.5), '#fff6d6']) });
+    const z = Q.cam.z,
+      from = { x: Q.cam.x + rnd(-1.5, 1.5) * z, y: first ? rnd(-0.12, 0.42) * Q.H : -10, vx: rnd(-0.08, 0.08) * z, vy: z * rnd(0.25, 0.5) },
+      col = pick([tint(t), mix(tint(t), '#ffffff', 0.5), '#fff6d6']);
+    bit('petal', { ...from, life: rnd(2.4, 4.2), s: z * rnd(0.022, 0.04), a: rnd(0, 6), spin: rnd(-2, 2), col });
   }
 
   /* what it says on the card */
@@ -1618,18 +1649,25 @@
       led = RR.led(),
       same = led.find(q => q.k === r.k),
       last = same || (led.length >= D.leadSlots ? led.reduce((a, b) => (RR.leads(b) < RR.leads(a) ? b : a)) : null), // whose place it would take
-      more = g.state.box.have && !RR.full();
+      more = g.state.box.have && !RR.full(),
+      here = g.bought(r.k),
+      good = r.k === 'surinam' ? `Your Surinam toads have ${k}× as many young` : `All your ${many} catch ${k}× as much`,
+      any = here ? ', and more of them turn up by themselves.' : `. There ${g.state.giga[r.k] ? 'is only the one' : 'are none'} in this life so far.`;
     Q.phase = 'who';
     w.innerHTML = `<p class="tier" style="--c:${tint(r.t)}">${X.TIERS[r.t].name}</p>
       <h2 tabindex="-1" aria-label="${esc(`${r.m}. ${X.TIERS[r.t].name} ${low(K.name)}.`)}">${esc(r.m)}</h2>
       <p class="kind">${esc(K.name)}. ${looks.length ? esc(cap(looks.join(looks.some(q => q.includes(',')) ? '; ' : ', '))) + '.' : ''}</p>
       <h3>When it is in charge</h3>
       <ul>
-        <li>${r.k === 'surinam' ? `Your Surinam toads have ${k}× as many young` : `All your ${esc(many)} catch ${k}× as much`}${g.bought(r.k) ? ', and more of them turn up by themselves.' : `. There ${S().giga[r.k] ? 'is only the one' : 'are none'} in this life so far.`}</li>
+        <li>${esc(good + any)}</li>
         ${r.e.map(e => X.ELEMENT[e]).map(e => `<li style="--c:${e.col}"><b>${e.name}</b> in its blood. ${esc(e.does)}</li>`).join('')}
         ${Object.entries(r.n).map(([id, l]) => `<li><b>${X.KNACK[id].name}${l > 1 ? ' ' + l : ''}.</b> ${esc(X.KNACK[id].does(l))}</li>`).join('')}
       </ul>
-      <p class="ask"><button class="gold" data-lead>Put it in charge${last ? `<small>instead of ${esc(last.m)}</small>` : ''}</button><button class="quiet" data-keep>Keep it</button>${more ? `<button class="quiet" data-more>Open another (${g.state.box.have})</button>` : ''}</p>`;
+      <p class="ask">
+        <button class="gold" data-lead>Put it in charge${last ? `<small>instead of ${esc(last.m)}</small>` : ''}</button>
+        <button class="quiet" data-keep>Keep it</button>
+        ${more ? `<button class="quiet" data-more>Open another (${g.state.box.have})</button>` : ''}
+      </p>`;
     const at = performance.now(),
       sure = fn => () => performance.now() - at > 350 && fn(); // whoever was only tapping to get on with it has not chosen anything
     w.querySelector('[data-keep]').onclick = sure(() => leave());
@@ -1679,7 +1717,8 @@
     A.sfx('boxknock');
   }
   function again() {
-    Object.assign(Q, { phase: 'pour', r: null, from: null, k: 0, goal: 0, lid: 0, eyes: [], snail: 1, crawl: 0, col: GOLD, at: 0, drop: Q.t, purseAt: null });
+    fresh();
+    Object.assign(Q, { from: null, drop: Q.t, purseAt: null }); // drop: when it was let go of, somewhere up there
     const f = Q.$('.who');
     f.hidden = true;
     f.innerHTML = '';
@@ -1717,7 +1756,8 @@
       TE.main.save();
       // Now you are back, and whoever has something to say about it can be heard. Those it is in charge of have noticed.
       G().emit('boxShut', { rare: q.r, lead: s.lead.includes(q.r.u) });
-      if (s.lead.includes(q.r.u) && !V.calm) V.toads.filter(t => t.id === q.r.k || t.id === q.r.w).forEach((t, i) => V.after(0.15 + i * 0.09, () => V.hop(t, 0.9)));
+      if (s.lead.includes(q.r.u) && !V.calm)
+        V.toads.filter(t => t.id === q.r.k).forEach((t, i) => V.after(0.15 + i * 0.09, () => V.hop(t, 0.9)));
     }
     if (q.then) q.then();
     if (q.keys) V.cv.focus({ preventScroll: true });
@@ -1785,7 +1825,7 @@
   }
   // The lily pad it is on: the same as yours. Painted once, as large as it is ever going to be.
   function leaf(c, x, y, r) {
-    const R = (Math.min(Q.W, Q.H * 1.1) * 0.62) | 0;
+    const R = Math.min(MOST, Math.min(Q.W, Q.H * 1.1) * 0.62) | 0;
     if (!Q.leaf || Q.leaf.R !== R) {
       const s = (Q.leaf = paper(R * 2.4 * Q.dpr, R * 1.2 * Q.dpr)),
         g = s.getContext('2d');
@@ -2290,8 +2330,12 @@
       if (k < 3) return;
       // and whoever you have joins in
       const kinds = Object.keys(A.state.counts).filter(q => A.state.counts[q] > 0 && VOICES[q]).slice(0, k > 3 ? 6 : 3);
-      kinds.forEach((id, i) => VOICES[id](out(d, [-0.5, 0.5, 0, -0.8, 0.8, 0.2][i], end), end + 0.1 + i * 0.07, degree([0, 2, 4, 5, 7, 9][i]), 0.7 * A.even(id)));
-      for (let i = 0; i < (k > 3 ? 14 : 7); i++) hit(out(d, rnd(-0.8, 0.8), end), end + 0.15 + rnd(0, 1.1), { f: note(15 + Math.floor(rnd(0, 6))), a: 1, d: 340, l: 0.045 });
+      kinds.forEach((id, i) => {
+        const side = [-0.5, 0.5, 0, -0.8, 0.8, 0.2][i];
+        VOICES[id](out(d, side, end), end + 0.1 + i * 0.07, degree([0, 2, 4, 5, 7, 9][i]), 0.7 * A.even(id));
+      });
+      for (let i = 0; i < (k > 3 ? 14 : 7); i++)
+        hit(out(d, rnd(-0.8, 0.8), end), end + 0.15 + rnd(0, 1.1), { f: note(15 + Math.floor(rnd(0, 6))), a: 1, d: 340, l: 0.045 });
     }
   });
 
