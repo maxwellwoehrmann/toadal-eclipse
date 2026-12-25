@@ -380,11 +380,11 @@
       nail(c);
     }
     moss(c, EDGE, (x, r) => (r > REACH + 1 ? onLid(x, REACH + 1, THICK - (r - REACH), a) : onLid(x, r, THICK, a)));
-    if (o.snail !== 0) snail(c, a, o.snail === undefined ? 1 : o.snail);
+    if (o.snail !== 0) snail(c, a, o.snail === undefined ? 1 : o.snail, o.gone || 0);
   }
-  // Somebody else has been living on it. k: how far out it is. When the lid goes up it moves to the edge, where it can see.
-  function snail(c, a, k) {
-    onLid(30, lerp(56, REACH - 3, clamp(a / 0.5, 0, 1)), THICK, a);
+  // Somebody else has been living on it. k: how far out it is, and far: how far it has got. When the lid goes up it holds on at the edge.
+  function snail(c, a, k, far) {
+    onLid(30 - far, lerp(56, REACH - 3, clamp(a / 0.5, 0, 1)), THICK, a);
     c.save();
     c.translate(px, py);
     if (k > 0.05) {
@@ -969,7 +969,7 @@
     if (Q || !G() || !s.box.have || s.flags.egg || V.egg || V.only || (TE.finale && TE.finale.on)) return false;
     const d = TE.ui.el('dialog', 'boxing dark', HTML()),
       $ = q => d.querySelector(q);
-    Q = { d, $, cv: $('canvas'), stage: $('.stage'), from, t: 0, a: 0, at: 0, phase: 'pour', cam: null, flies: [], bits: [], rings: [], eyes: [], k: 0, lid: 0, shake: 0, sq: 0, sqv: 0, col: '#ffe27a', snail: 1, held: 0, owe: 0, purse: '' };
+    Q = { d, $, cv: $('canvas'), stage: $('.stage'), from, t: 0, a: 0, at: 0, phase: 'pour', cam: null, flies: [], bits: [], rings: [], eyes: [], k: 0, lid: 0, shake: 0, sq: 0, sqv: 0, col: GOLD, snail: 1, crawl: 0, held: 0, owe: 0, purse: '' };
     Q.c = Q.cv.getContext('2d');
     d.setAttribute('aria-label', 'A box');
     document.body.append(d);
@@ -1001,12 +1001,15 @@
       if (S().flies + inside() < R().least()) return refuse();
       Q.pouring = true;
       Q.held = 0;
-      Q.want = Math.max(R().least(), inside() * 1.05); // even a tap is enough for the smallest there is
+      Q.before = inside();
+      Q.owe = Math.min(9, Q.owe + 3);
+      put((Q.want = Math.max(R().least(), Q.before * 1.03))); // even a tap is enough for the smallest there is
       hold.classList.add('on');
     };
     const stop = () => {
       if (!Q || !Q.pouring) return;
       Q.pouring = false;
+      if (Q.held < 0.2) put(Math.max(inside(), Q.before * 1.25)); // only a tap: a quarter more
       hold.classList.remove('on');
       A.sfx('boxclap', { k: Q.k });
       refresh();
@@ -1062,6 +1065,7 @@
       else if (Q.phase === 'who') poke(e.clientX, e.clientY);
       else if (Q.phase === 'pour') knock(e.clientX, e.clientY);
     });
+    for (const k of ['pointerdown', 'keydown']) d.addEventListener(k, () => (Q.keys = k === 'keydown'), true);
     d.addEventListener('keydown', e => {
       if ((Q.phase === 'climb' || Q.phase === 'burst') && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault();
@@ -1224,7 +1228,7 @@
   function frame(now) {
     if (!Q) return;
     Q.raf = requestAnimationFrame(frame);
-    const dt = clamp((now - Q.last) / 1000, 0, 0.05) * (root.__slow || 1);
+    const dt = clamp((now - Q.last) / 1000, 0, 0.1) * (root.__slow || 1);
     Q.last = now;
     try {
       step(dt);
@@ -1287,9 +1291,12 @@
       put(Q.want);
       if (inside() < total()) Q.owe = Math.min(9, Q.owe + dt * (12 + 46 * Math.min(1, Q.held / 2.4)));
       if (Q.snail > 0.05) Q.snail = Math.max(0.05, Q.snail - dt * 4); // it does not like the draught
-    } else Q.snail = Math.min(1, Q.snail + dt * 0.7);
+    } else {
+      Q.snail = Math.min(1, Q.snail + dt * 0.7);
+      if (Q.snail > 0.9 && Q.crawl < 44 && !calm) Q.crawl += dt * (0.55 + 0.45 * Math.sin(Q.t * 2.1)); // it has somewhere to be
+    }
     Q.k += ((Q.goal || 0) - Q.k) * Math.min(1, dt * (calm ? 3 : 7));
-    const up = Q.pouring || Q.flies.some(f => f.in) ? 0.42 + 0.2 * Q.k : 0.03 + 0.07 * Q.k + (calm ? 0 : Math.max(0, Math.sin(Q.t * 2.3)) ** 9 * 0.09);
+    const up = Q.pouring || Q.flies.some(f => f.in || f.t < 0.3) ? 0.42 + 0.2 * Q.k : 0.03 + 0.07 * Q.k + (calm ? 0 : Math.max(0, Math.sin(Q.t * 2.3)) ** 9 * 0.09);
     Q.lid += (up - Q.lid) * Math.min(1, dt * (up > Q.lid ? 13 : 20));
     Q.shake = calm ? 0 : (Q.pouring ? 0.5 : 0.15) * Q.k + (Q.k > 0.7 ? (Q.k - 0.7) * 2 : 0);
     if ((Q.tick = (Q.tick || 0) - dt) < 0) {
@@ -1317,6 +1324,7 @@
       const tier = Math.max(0, G().derived.flyTier - (Math.random() < 0.3 ? 1 : 0));
       Q.flies.push({ in: true, x: p[0] + rnd(-0.5, 0.5) * p[2], y: p[1] + rnd(-6, 8), t: rnd(-0.05, 0), life: rnd(0.52, 0.74) - 0.2 * Math.min(1, Q.held / 3), bx: rnd(-0.16, 0.3), by: rnd(0.05, 0.34), id: tier ? 'fly' + tier : 'fly', seed: rnd(0, 9), z: rnd(0.8, 1.2) });
     }
+    stepBite(dt);
     let home = 0;
     for (const f of Q.flies) if ((f.t += dt) >= f.life) home += f.in ? 1 : 0;
     if (home) {
@@ -1325,6 +1333,60 @@
       if (Q.rings.length < 5 && Math.random() < 0.2) Q.rings.push({ t: 0, k: 0.8 + 0.5 * Q.k });
     }
     Q.flies = Q.flies.filter(f => f.t < f.life);
+  }
+  // Whoever is in there has not eaten for some time. Now and then one of the flies does not get as far as the lid.
+  const BITE = [0.075, 0.14]; // out, and home
+  function holeAt() {
+    on(FRONT, HOLES[2], TALL * 0.84, 1 + swell({ big: 9 * Q.k }, HOLES[2], HW, TALL * 0.84), 0);
+    const k = (Q.cam.z / 100) * (1 + 0.11 * Q.k);
+    return [Q.cam.x + px * k, Q.cam.y + py * k];
+  }
+  function stepBite(dt) {
+    const L = Q.bite;
+    if (!L) {
+      if (!Q.pouring || V.calm || (Q.biteIn = (Q.biteIn === undefined ? 0.7 : Q.biteIn) - dt) > 0) return;
+      const f = Q.flies.find(f => f.in && f.x1 && f.t / f.life > 0.5 && f.t / f.life < 0.72);
+      if (!f) return;
+      Q.biteIn = rnd(1.1, 2.4);
+      Q.bite = { t: 0, x: f.x1, y: f.y1, f: null, fly: f };
+      A.sfx('flick', { out: BITE[0], v: 0.5 });
+      return;
+    }
+    const was = L.t;
+    L.t += dt;
+    if (was < BITE[0] && L.t >= BITE[0]) {
+      if (Q.flies.includes(L.fly)) {
+        L.x = L.fly.x1;
+        L.y = L.fly.y1;
+        Q.flies = Q.flies.filter(f => f !== L.fly);
+      }
+      L.f = L.fly;
+      A.sfx('lap', {});
+    }
+    if (L.t >= BITE[0] + BITE[1]) {
+      Q.bite = null;
+      Q.sqv += 2.5;
+    }
+  }
+  function drawBite(c) {
+    const L = Q.bite;
+    if (!L || Q.phase !== 'pour') return;
+    const [x, y] = holeAt(),
+      e = L.t < BITE[0] ? eOut(L.t / BITE[0]) : 1 - Math.pow(ramp(L.t, BITE[0], BITE[0] + BITE[1]), 2),
+      X1 = lerp(x, L.x, e),
+      Y1 = lerp(y, L.y, e);
+    V.tonguePath(
+      c,
+      Q.cam.z * 0.021,
+      () => {
+        c.beginPath();
+        c.moveTo(x, y);
+        c.quadraticCurveTo((x + X1) / 2 + (Y1 - y) * 0.14, (y + Y1) / 2, X1, Y1);
+      },
+      X1,
+      Y1
+    );
+    if (L.f) drawFly(c, L.f.id, X1, Y1, clamp(Q.cam.z * 0.12, 18, 34) * (0.4 + 0.6 * e), Q.t, 0.4);
   }
   // And out again, all of them, a little ruffled.
   function spill(n) {
@@ -1349,6 +1411,8 @@
         x = v * v * x0 + 2 * v * e * cx + e * e * x1 + Math.sin(f.seed + f.t * 17) * 4 * v,
         y = v * v * y0 + 2 * v * e * cy + e * e * y1 + Math.cos(f.seed + f.t * 13) * 4 * v,
         k = f.in ? Math.min(1, 0.4 + u * 4) * (1 - 0.45 * ramp(u, 0.75, 1)) : 1 - 0.4 * u;
+      f.x1 = x;
+      f.y1 = y;
       drawFly(c, f.id, x, y, size * f.z * k, f.t + f.seed, clamp((x1 - x0) / Q.W, -0.4, 0.4));
     }
   }
@@ -1504,7 +1568,6 @@
     Q.puff = 1;
     A.sfx('ribbit', { id: Q.r.k, v: 1 });
     if (!V.calm) Q.sqv -= 4;
-    Q.bloom = 0.0001;
     const kinds = [...new Set(V.toads.map(q => q.id))].map(id => TE.toads.LOOKS[id]).filter(L => L && L.eye && L.eye.r > 6),
       n = [1, 3, 5, 9, 14][t],
       r = seeded(Q.r.u + 5);
@@ -1607,7 +1670,7 @@
     A.sfx('boxknock');
   }
   function again() {
-    Object.assign(Q, { phase: 'pour', r: null, from: null, k: 0, goal: 0, lid: 0, eyes: [], bloom: 0, snail: 1, col: '#ffe27a', at: 0, drop: Q.t, purseAt: null });
+    Object.assign(Q, { phase: 'pour', r: null, from: null, k: 0, goal: 0, lid: 0, eyes: [], snail: 1, crawl: 0, col: GOLD, at: 0, drop: Q.t, purseAt: null });
     const f = Q.$('.who');
     f.hidden = true;
     f.innerHTML = '';
@@ -1641,9 +1704,14 @@
       s.box.in = 0;
     }
     A.resume();
-    if (q.r) TE.main.save();
+    if (q.r) {
+      TE.main.save();
+      // Now you are back, and whoever has something to say about it can be heard. Those it is in charge of have noticed.
+      G().emit('boxShut', { rare: q.r, lead: s.lead.includes(q.r.u) });
+      if (s.lead.includes(q.r.u) && !V.calm) V.toads.filter(t => t.id === q.r.k || t.id === q.r.w).forEach((t, i) => V.after(0.15 + i * 0.09, () => V.hop(t, 0.9)));
+    }
     if (q.then) q.then();
-    V.cv.focus({ preventScroll: true });
+    if (q.keys) V.cv.focus({ preventScroll: true });
   }
 
   /* ---------- painting it ---------- */
@@ -1853,6 +1921,7 @@
         col,
         big: 9 * Q.k,
         snail: Q.snail,
+        gone: Q.crawl,
         eyes: Q.k < 0.7 && !climb ? peepers : null,
         dusk: climb ? 0.1 + 0.44 * ramp(Q.at, 0, 0.25) : 0.05 + 0.22 * Q.k
       });
@@ -1860,6 +1929,7 @@
       if (Q.lid > 0.12) shaft(c, x, y, k, col);
     }
     drawFlies(c);
+    drawBite(c);
     drawBits(c, z);
     c.globalAlpha = 1;
     if (Q.flash > 0) {
@@ -2090,11 +2160,11 @@
   Object.assign(A.SFX, {
     // Something wooden has come round the corner.
     boxcome(d, t) {
-      wood(d, t, 330, 0.22);
-      wood(d, t + 0.16, 290, 0.16);
-      hiss(d, t + 0.05, 0.3, 0.09, 500, 1100, 0.8);
-      bell(d, t + 0.34, 7, 0.09);
-      bell(d, t + 0.5, 9, 0.09);
+      wood(d, t, 330, 0.3);
+      wood(d, t + 0.16, 290, 0.22);
+      hiss(d, t + 0.05, 0.3, 0.12, 500, 1100, 0.8);
+      bell(d, t + 0.34, 7, 0.13);
+      bell(d, t + 0.5, 9, 0.13);
     },
     boxlid(d, t, o) {
       const v = o.v || 1;
@@ -2175,9 +2245,10 @@
       });
     },
     boxpop(d, t) {
-      hit(d, t, { f: [[0, 190], [46, 780]], a: 1, d: 75, l: 0.42 });
-      grit(d, t, { f: 2400, f1: 900, q: 0.8, a: 0.4, d: 60, l: 0.5 });
-      hiss(d, t + 0.01, 0.34, 0.26, 600, 5600, 0.9);
+      hit(d, t, { f: [[0, 190], [46, 780]], a: 1, h: 6, d: 85, l: 0.6 });
+      hit(d, t, { f: [[0, 120], [70, 55]], a: 1, d: 150, l: 0.4 });
+      grit(d, t, { f: 2400, f1: 900, q: 0.8, a: 0.4, d: 60, l: 0.7 });
+      hiss(d, t + 0.01, 0.36, 0.42, 600, 5600, 0.9);
     },
     boxwalls(d, t) {
       [[0, 165], [0.05, 190], [0.085, 150]].forEach(([a, f]) => wood(d, t + a, f, 0.34));
@@ -2189,7 +2260,7 @@
       const k = o.t || 0,
         run = [[5, 7, 9], [5, 7, 9, 10], [5, 7, 9, 10, 12], [5, 7, 9, 10, 12, 14, 15], [0, 5, 7, 9, 10, 12, 14, 15, 17]][k],
         gap = k > 2 ? 0.075 : 0.09;
-      run.forEach((g, i) => bell(d, t + i * gap, g, 0.13 + 0.012 * k, 520 + 90 * k));
+      run.forEach((g, i) => bell(d, t + i * gap, g, k < 2 ? 0.19 : 0.13 + 0.012 * k, 620 + 80 * k));
       const end = t + run.length * gap;
       if (k < 2) return;
       triad().forEach((g, i) => {
