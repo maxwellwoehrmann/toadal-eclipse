@@ -3,7 +3,7 @@
    ground of their own, between the pond and the shop. Where there is more room they lie on the water, next to the Croak.
    Whoever is having a rest is asleep. Whoever is ready looks at you, and has a golden rim for as long as it is twice as good.
      draw()     from ui.js, eight times a second
-     use(key)   press one, wherever the press comes from. True if it has gone off. If it cannot, it says so, kindly
+     use(key)   press one, wherever the press comes from. True if it has gone off, or is on already. If it cannot, it says so, kindly
      keys(k)    '1' to '9', from left to right
      dial()     how each of them is painted
      about(n, fn)   any other button that would like a card of its own when it is held, pointed at or focused. fn says what is on it */
@@ -508,12 +508,20 @@
   function use(key) {
     if (!g || !here()) return false;
     const q = all().find(q => q.key === key),
-      b = B.get(key);
+      b = B.get(key),
+      on = TE.acts.now;
     if (!q) return false;
+    if (on && whose(on) === key) return again(b);
     if (q.left > 0) return rest(q, b);
     if (TE.acts.full()) return busy(b);
     hide();
     return !!g.rares.cast(key);
+  }
+  // It is on already. Some of them are played by pressing it again, and the others do not mind.
+  function again(b) {
+    TE.acts.press();
+    if (b && !still()) b.dial.animate([{ scale: 0.9 }, { scale: 1.05 }, { scale: 1 }], { duration: 160, easing: 'ease-out' });
+    return true;
   }
   // It cannot, just now. It opens one eye and says when.
   const NOT = [

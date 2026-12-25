@@ -9,6 +9,7 @@
    and if you like:
      hint            what there is to do, in a few words: 'Tap on the beat'. It is on the water with the time that is left, for as long as the
                      ability goes on. Or a function of t. t.hint = '...' changes it on the way, and '' leaves only the time.
+     press(t)        its button, or its number on the keyboard, has been pressed again while it goes on. For whoever cannot tap on the pond.
      stop(t)         called once when it is over, however it ended. Put away what you have brought.
    What you may say on t: t.at = { x, y } is where the sum comes from, instead of over your head. t.word: what is said over it, if it is not to be
    one of ours. t.told = true: you have shown the sum yourself. t.auto: nobody pressed anything, so make less of it.
@@ -92,6 +93,16 @@
     if (n.o && n.o.stop)
       try {
         n.o.stop(n.t);
+      } catch (e) {
+        V.oops(e);
+      }
+  }
+  // Its own button again, while it goes on.
+  function press() {
+    const n = now;
+    if (n && n.o && n.o.press)
+      try {
+        n.o.press(n.t);
       } catch (e) {
         V.oops(e);
       }
@@ -386,6 +397,7 @@
     of,
     wire,
     full,
+    press,
     speaking,
     get now() {
       return now && now.t;
