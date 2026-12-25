@@ -17,7 +17,8 @@
     shut = () => V.only || V.egg || V.leaving;
   let hush = 0, // from the moment he moves in until he catches one nobody talks about anything else, but not for longer than this
     due = null, // his first fly, which has been earned and not been seen yet. tell: how to say so, at last. told: how long he has been listening
-    now = null; // the fly they are both looking at, and since when
+    now = null, // the fly they are both looking at, and since when
+    out = -9; // until when his tongue is on its way there. Then he is told about, and until then nothing else may begin
 
   // Not one that is close to your hand. A good one is in the sky, and a little way off, so that everybody can see how far he gets, and
   // not right beside the count, so that what it was worth has some way to go.
@@ -88,18 +89,19 @@
   }
   // How thick a tongue is, next to the others: it goes by the size of whoever it belongs to.
   const thick = q => Math.min(1.2, Math.max(0.42, q.size / (V.U * 0.23)));
-  function lick(q, f, out) {
+  function lick(q, f, secs) {
     const { n, tell } = due,
       late = due.t > 5, // the count has given up waiting for it
       { beat } = now;
     delete flags().gerald; // that was it, whatever happens to the page
     due = now = null;
+    out = V.t + secs + 0.15;
     f.held = true;
     (V.ghosts = V.ghosts || []).push({ f, t: V.t }); // if you were just about to tap it, there was another one behind it
     A.sfx('tiny', { id: q.id, at: beat.at, k: 0, pan: q.u * 1.4 - 0.7 });
     V.shoot(q, f, {
       w: thick(V.hero) / thick(q),
-      out,
+      out: secs,
       hold: 0.12,
       quiet: true,
       onHit(g) {
@@ -148,5 +150,5 @@
     if (due) V.owed[id] = (V.owed[id] || 0) + n; // one thing at a time
     else due = { n, t: 0, told: 0, tell: TE.ui.owe(n) };
   };
-  V.stage.gerald = () => !!now;
+  V.stage.gerald = () => !!now || V.t < out;
 })(typeof window !== 'undefined' ? window : globalThis);
