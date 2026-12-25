@@ -164,7 +164,9 @@
     for (const id of list) {
       const q = sitting.get(id),
         g = s.giga[id];
-      if (g && !q.giga && !(show && show.kind === id) && !queue.some(e => e.kind === id)) q.giga = true;
+      const waits = (show && show.kind === id) || queue.some(e => e.kind === id);
+      if (g && !q.giga && !waits) q.giga = true;
+      if (!waits || q.fresh) q.gone = !q.giga && !q.flag; // there is nothing to be seen yet where it is going to sit
       q.lv = g ? g.lv : 0;
     }
     const P = places(list.map(id => ({ id, spot: sitting.get(id).spot, hill: !s.giga[id], k: s.giga[id] ? BUILD[id] * grownBy(s.giga[id].lv) : 1 })));
@@ -1593,6 +1595,7 @@
     V.toads = V.toads.filter(q => !mine.includes(q));
     if (V.calm) {
       show.gone = mine.map(q => ({ ...V.place(q), size: q.size }));
+      if (q && q.co) q.co.leaving = 0.0001;
       return;
     }
     A.sfx('allofus', { id });
@@ -1672,7 +1675,7 @@
     placed = '';
     gather();
     settle(q);
-    if (q.co) Object.assign(q.co, { key: '', n: 0, painted: 0, walk: [] });
+    if (q.co) Object.assign(q.co, { key: '', n: 0, painted: 0, walk: [], flag: 0, leaving: 0 });
   }
   // It has sat down. That is felt everywhere. k: how hard.
   let bounce = null;
@@ -1704,7 +1707,7 @@
     for (const o of inLine) if (o !== q) V.after(0.12, () => (o.sqv += 5 * k));
     bounce = { t: V.t, k, x: q.x };
   }
-  // Cows, kings and souvenirs as well.
+  // Cows, the log and the souvenirs as well. The king has seen worse.
   const jump = x => {
     const t = bounce ? V.t - bounce.t - Math.abs(x - bounce.x) / (V.U * 3.2) : 9;
     return bounce.k * (bump(t, 0.02, 0.34) + 0.25 * bump(t, 0.34, 0.5));
@@ -1744,6 +1747,7 @@
       e.t += dt;
       if (V.only || V.leaving) return void queue.splice(0).forEach(e => sitting.get(e.kind) && arrive(sitting.get(e.kind)));
       if (blocked() && e.t < 9) return;
+      if (!sitting.has(e.kind)) gather(); // nobody was in charge of these, so they have no place yet
       queue.shift();
       return begin(e);
     }
@@ -1761,23 +1765,25 @@
   const spellbound = everybody => {
     for (const o of V.toads) if (everybody || o.v < AT[1]) o.soon = Math.max(o.soon || 0, V.t + 0.15);
   };
-  // Nobody jumps, and nothing shakes: they are not there any more, and it is.
+  // Nobody jumps, and nothing shakes. The hill goes down, with everybody on it, and then somebody comes up.
   function calmly(s, q) {
     if (s.was === 0) {
       s.eye = V.lookAt = { x: q.x, y: q.base - q.size * 0.5 };
-      if (!q.giga) {
+      A.sfx('rumble', { secs: 1.4 });
+    }
+    if (!q.giga) {
+      q.rose = Math.min(q.rose, 1 - soft(ramp(s.t, 0.1, 0.8)));
+      if (s.t > 0.8) {
         arrive(q);
         q.rose = 0.001;
-        q.slow = 1;
       }
-      A.sfx('rumble', { secs: 1 });
     }
-    if (just(s, 1.4)) {
+    if (just(s, 2)) {
       count(q, true);
       A.sfx('greatvoice', { id: q.id, pan: pan(q.x) });
       down(s);
     }
-    if (s.t > 2) done();
+    if (s.t > 2.6) done();
   }
   // The water stands up in a ring round whoever went in or came out. It is a long way behind you, and so it is painted there (see drawAmong):
   // V.splash() is for whoever is in front.
@@ -1807,7 +1813,6 @@
     const { T, t } = s,
       U = V.U;
     if (s.was === 0) {
-      q.gone = false; // the hill is still there
       s.eye = V.lookAt = { x: s.x, y: s.y - U * 0.1 };
     }
     for (const w of s.list) {
@@ -2109,8 +2114,7 @@
   }
   function large(c, s, U) {
     const { T, t } = s,
-      leap = t > T.leap[0],
-      q = s.q;
+      leap = t > T.leap[0];
     if (leap) return leaping(c, s, U, ramp(t, ...T.leap));
     const z = s.z,
       feet = s.y + z * (0.13 + 1.02 * (1 - s.up)),
@@ -2186,7 +2190,6 @@
       c.strokeStyle = `rgba(236,255,244,${0.6 * (1 - k)})`;
       c.stroke();
     }
-    if (q) q.gone = false;
   }
   // Up, over, and away from us: so it gets smaller, and comes down behind the cows.
   function leaping(c, s, U, k) {
