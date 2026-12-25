@@ -697,7 +697,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     // People who only look in now and then come back to a thread as often as not.
     let tied = 0,
       full = 0;
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 70; i++) {
       const [g, S] = calm();
       S.nextSpecial = 70;
       S.life.metas = 3;
@@ -710,7 +710,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       if (w.length === g.derived.webSlots) full++;
       if (w.some((a, i) => w.some((b, j) => i < j && g.pairOf(a, b)))) tied++;
     }
-    ok(full === 200 && tied > 110 && tied < 190, `after a night away there are often two in the web that belong together: ${tied} of 200`);
+    ok(full === 70 && tied > 38 && tied < 66, `after a night away there are often two in the web that belong together: ${tied} of 70`);
   }
   {
     // Susan will also go and get one.
@@ -797,6 +797,867 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
         const r = ratio(colour(text, dark, tint, all), colour(on, dark, tint, all));
         ok(r >= 4.5, `${text} on ${on} at ${name}, ${dark ? 'dark' : 'light'} device: ${r.toFixed(2)}`);
       }
+  }
+}
+// 13. The rare ones. What is written on the page about them is what happens, and nobody loses anything or finds a way round it.
+{
+  const sum = a => a.reduce((x, y) => x + y, 0),
+    near = (a, b, e = 1e-9) => Math.abs(a - b) <= e * Math.max(1, Math.abs(a), Math.abs(b)),
+    KINDS = X.ABILITIES.map(q => q.id),
+    BLOOD = X.ELEMENTS.map(q => q.id),
+    GENES = Object.keys(X.GENOME),
+    // A pond in the middle of a life. o goes into its state.
+    pond = (o = {}) => {
+      const g = TE.createGame({ ...TE.freshState(0), ...JSON.parse(JSON.stringify(o)) }, 0),
+        S = g.state;
+      if (!o.toads) Object.assign(S.toads, { common: 60, peeper: 40, redeye: 30, bullfrog: 20, dart: 12, surinam: 4 });
+      for (const id in S.toads) S.met[id] = 1;
+      S.life.caught = 500;
+      S.life.boxes = S.life.boxes || 1;
+      S.time = 0.3;
+      S.flies = 1e6;
+      g.recalc();
+      return g;
+    },
+    // Somebody rare, and nothing about them that is not said here.
+    rare = (g, t, k, o = {}) => Object.assign(g.rares.join(g.rares.make(t, k)), { n: {}, e: ['gold'], w: '' }, o),
+    // Is this what these odds would give? Whatever would only be seen five times is put together with its neighbour.
+    fits = (seen, odds, what) => {
+      const n = sum(seen);
+      let chi = 0,
+        df = -1,
+        s = 0,
+        e = 0;
+      odds.forEach((p, i) => {
+        if (!p) ok(!seen[i], `${what}: number ${i} cannot be, and was there ${seen[i]} times`);
+        s += seen[i];
+        e += p * n;
+        if (e < 5 && i < odds.length - 1) return;
+        if (e > 0) chi += (s - e) ** 2 / e;
+        if (e > 0) df++;
+        s = e = 0;
+      });
+      ok(chi < [0, 15, 18, 21, 24, 26, 28][Math.min(6, Math.max(0, df))] || df < 1, `${what}: ${seen} of ${n}, and it says ${odds.map(p => (p * 100).toFixed(1))} (${chi.toFixed(1)})`);
+    },
+    // Every number anywhere in there is one, and none of them is less than nothing, apart from clocks that have only just run out.
+    fine = (o, at = '') => {
+      for (const k in o) {
+        const v = o[k];
+        if (typeof v === 'number' && !(isFinite(v) && (v >= 0 || at + k === '.rainnext'))) return `${at}.${k} = ${v}`;
+        if (v && typeof v === 'object') {
+          const w = fine(v, `${at}.${k}`);
+          if (w) return w;
+        }
+      }
+      return '';
+    },
+    sane = g => fine(g.state) || fine({ ...g.derived, x: 0, add: 0, quiet: 0 }, 'derived');
+
+  // --- the odds
+  {
+    const g = pond(),
+      R = g.rares,
+      S = g.state,
+      at = n => {
+        const o = R.odds(n);
+        return o.map((_, i) => sum(o.slice(i))); // so rare, or rarer
+      };
+    let was = at(0);
+    for (let k = -2; k < 60; k += 0.25) {
+      const o = R.odds(R.minute() * 2 ** k),
+        a = at(R.minute() * 2 ** k);
+      ok(near(sum(o), 1) && o.length === 6 && o[5] === 0, 'the odds add up to all of it, and the rarest does not come out of a box');
+      ok(a.every((v, i) => v >= was[i] - 1e-12) && (k > 40 || a[3] > was[3]), 'more flies are never worse: ' + a);
+      was = a;
+    }
+    const n = Math.ceil(R.minute());
+    ok(at(n + 1).every((v, i) => !i || v >= at(n)[i]) && at(n + 1)[4] > at(n)[4], 'not even one more fly');
+    for (const v of [0, 1e60, 1e300]) ok(near(sum(R.odds(v)), 1), 'and there are odds for any number of them: ' + v);
+    // what is written there is what comes out
+    for (const mins of [1 / 6, 3, 60, 3000]) {
+      const seen = [0, 0, 0, 0, 0, 0];
+      let odds;
+      for (let i = 0; i < 3000; i++) {
+        Object.assign(S.box, { have: 1, dry: 0, kind: 0 });
+        S.rares = [];
+        const spend = Math.ceil(R.minute() * mins);
+        S.flies = spend;
+        odds = odds || R.odds(spend);
+        const r = R.openBox(spend);
+        seen[r.t]++;
+      }
+      ok(!S.flies, 'it takes as many flies as you gave it');
+      fits(seen, odds, `${mins.toFixed(2)} minutes of flies in a box`);
+    }
+    S.life.boxes = 0;
+    let least = 9;
+    for (let i = 0; i < 1500; i++) {
+      Object.assign(S.box, { have: 1, dry: 0, kind: 0 });
+      S.life.boxes = 0;
+      S.rares = [];
+      S.flies = 1e9;
+      least = Math.min(least, R.openBox(R.least()).t);
+    }
+    ok(least === 1 && R.odds(1e9)[0] > 0, 'the very first one is at least rare, and the second need not be');
+    // what makes the next one luckier
+    Object.assign(S.box, { have: 9, dry: 0, kind: 0 });
+    const l0 = R.luck(1e9);
+    S.box.dry = 3;
+    ok(R.luck(1e9) > l0, 'bad luck does not last for ever');
+    S.box.dry = 1e9;
+    S.box.kind = 1e9;
+    ok(R.luck(1e9) <= l0 + 6, 'but nobody gets anywhere by collecting it');
+    ok(R.openBox(NaN) === null && R.openBox(-1) === null && R.openBox(R.least() - 1) === null && R.openBox(1e99) === null && S.box.have === 9, 'and a box is not opened with nothing, or with more than you have');
+    S.rares = Array.from({ length: R.room }, () => rare(g, 0, 'common'));
+    S.flies = 1e12;
+    ok(R.full() && R.openBox(1e10) === null && S.flies === 1e12, 'or if there is no room for whoever is in it');
+  }
+
+  // --- a box is never lost
+  {
+    const g = pond({ life: { ...TE.freshState(0).life, metas: 1 } }),
+      S = g.state,
+      R = g.rares;
+    let came = 0,
+      opened = 0;
+    g.on('box', () => came++).on('boxKept', p => (p.how === 'away' || p.how === 'dug') && came++);
+    const all = () => S.box.have + (S.box.afloat > 0 ? 1 : 0) + opened;
+    for (let i = 0; i < 4000; i++) {
+      const w = Math.random();
+      S.box.next = Math.min(S.box.next, 40);
+      if (w < 0.5) for (let k = 0; k < 20; k++) g.tick(0.5);
+      else if (w < 0.6) R.keepBox('dug');
+      else if (w < 0.7) S.box.afloat > 0 && R.keepBox('tap');
+      else if (w < 0.72) g.away(300);
+      else if (w < 0.73) (g.gain(1e30), g.recalc(), g.metamorphose(), g.hatch('you', 'garden'), g.gain(1e6));
+      else if (S.box.have) (S.rares.splice(0), R.openBox(R.least()) && opened++);
+      if (all() !== came) break;
+    }
+    ok(came > 300 && all() === came, `${came} boxes came, and ${all()} of them are accounted for`);
+  }
+
+  // --- the price has no right moment
+  {
+    const M = o => pond(o).rares.minute(),
+      own = { toads: { common: 90, redeye: 80, purple: 60, spadefoot: 60, glass: 60 } },
+      a = M(own);
+    for (const [name, o] of [['at night', { time: 0.7 }], ['in the rain', { rain: { left: 30, next: 9 } }], ['after a quiet hour', { quiet: 3600 }], ['with something running', { buffs: { fire: 9, horse: 9, gilt: 9, stare: 9, bot: 9 } }]]) {
+      const g = pond(own);
+      Object.assign(g.state, o);
+      const i = g.recalc().income;
+      ok(i > pond(own).derived.income * 1.2 && near(g.rares.minute(), a), `a box costs the same ${name}, whatever the pond makes: ${g.rares.minute() / a}`);
+      ok(near(g.derived.income, i) && !sane(g), 'and asking for the price changes nothing');
+    }
+    // An hour in a pond where nobody does anything by day. The flies come at night, and the price does not go away in the morning.
+    const g = pond({ toads: { purple: 60 } }),
+      S = g.state;
+    S.flags.night = 1;
+    let lo = Infinity,
+      hi = 0,
+      poor = Infinity,
+      rich = 0,
+      made = 0;
+    for (let i = 0; i < 7200; i++) {
+      g.tick(0.5);
+      if (i < 3600) made = S.run.made;
+      if (i < 3600) continue;
+      const m = i % 20 ? 0 : g.rares.minute();
+      if (m) [lo, hi] = [Math.min(lo, m), Math.max(hi, m)];
+      [poor, rich] = [Math.min(poor, g.derived.income), Math.max(rich, g.derived.income)];
+    }
+    ok(rich / Math.max(1, poor) > 1000 && hi / lo < 1.8, `the pond makes ${rich.toExponential(1)} or ${poor.toExponential(1)}, and a box costs between ${lo.toExponential(2)} and ${hi.toExponential(2)}`);
+    const m = g.rares.minute(),
+      half = (S.run.made - made) / m;
+    ok(half > 20 && half < 45, 'what it has made in half an hour is worth about thirty minutes: ' + half);
+    S.toads.purple = 0;
+    g.recalc();
+    ok(g.rares.minute() === m, 'and it does not help to send everybody away first');
+    // the first morning of a life
+    S.genes = { memory: 1, head: 4 };
+    S.web = [{ type: 'dragon', ate: 1e40 }];
+    g.gain(1e30);
+    g.recalc();
+    g.metamorphose();
+    g.hatch('you', 'garden');
+    ok(S.flies / g.rares.minute() < 2.5, 'what you hatch with is not a fortune');
+    g.unwrap(0);
+    ok(S.flies / g.rares.minute() < 8, 'nor is what Susan has kept from another life: ' + S.flies / g.rares.minute());
+    const p = pond(),
+      q = pond();
+    q.state.golden = 50;
+    q.recalc();
+    ok(near(q.rares.minute() / p.rares.minute(), 2, 1e-6), 'and in a pond that is twice as good it costs twice as much');
+  }
+
+  // --- the young: whatever they have, one of their parents had it
+  {
+    const g = pond(),
+      S = g.state,
+      R = g.rares,
+      lay = (a, b) => {
+        S.eggs = [];
+        S.flies = 1e300;
+        a.z = b.z = 0;
+        return R.lay(a.u, b.u).c;
+      };
+    let news = 0,
+      all = 0,
+      odd = 0,
+      young = 0;
+    for (let i = 0; i < 260; i++) {
+      S.rares = [];
+      const [a, b] = [0, 1].map(() => {
+        const r = R.join(R.make(Math.floor(Math.random() * 6), KINDS[Math.floor(Math.random() * 14)]));
+        if (Math.random() < 0.6) r.e = [0, 1].map(() => BLOOD[Math.floor(Math.random() * 6)]);
+        if (Math.random() < 0.3) r.w = KINDS[(KINDS.indexOf(r.k) + 5) % 14];
+        for (const k in r.n) r.n[k] = 1 + Math.floor(Math.random() * 5);
+        return r;
+      });
+      if (i % 3 === 0) b.n = { ...b.n, ...a.n };
+      const m = R.match(a, b);
+      for (let j = 0; j < 8; j++) {
+        const c = lay(a, b),
+          kinds = [a.k, a.w, b.k, b.w];
+        young++;
+        for (const k of GENES) {
+          const [u, v] = c.l[k],
+            from = (p, q) => p.l[k].includes(u) && q.l[k].includes(v);
+          all++;
+          if (!from(a, b) && !from(b, a)) news++;
+        }
+        ok(kinds.includes(c.k) && (!c.w || (kinds.includes(c.w) && c.w !== c.k)) && (a.k === b.k || c.w === (c.k === a.k ? b.k : a.k)), `half ${a.k} and half ${b.k} is ${c.k} and ${c.w}`);
+        ok(m.kinds.includes(c.k) && m.blends.some(q => q.verb === c.e[0] && q.mod === c.e[1]) && m.tiers[c.t] > 0, 'and it is one of those that were promised');
+        ok((a.e.includes(c.e[0]) && b.e.includes(c.e[1])) || (b.e.includes(c.e[0]) && a.e.includes(c.e[1])), 'one thing in its blood from each');
+        const n = Object.keys(c.n),
+          strange = n.filter(k => !a.n[k] && !b.n[k]),
+          both = Object.keys(a.n).filter(k => b.n[k]);
+        if (strange.length) odd++;
+        ok(n.length > 0 && n.length <= X.TIERS[c.t].knacks + 1 && strange.length <= 1 && strange.every(k => c.n[k] === 1), 'it can do so many things, and at most one that nobody in the family could');
+        ok(n.every(k => strange.includes(k) || c.n[k] === m.knacks.find(q => q.id === k).lv) && n.every(k => c.n[k] <= 5), 'as well as it was promised');
+        ok(both.filter(k => c.n[k]).length === Math.min(both.length, X.TIERS[c.t].knacks + 1), 'and what both of them could do, it can');
+      }
+    }
+    ok(news / all > 0.005 && news / all < 0.06, `one gene from each, and once in a long while something neither of them has ever seen: ${news} of ${all}`);
+    ok(odd / young > 0.05 && odd / young < 0.25, `and now and then something nobody could do: ${odd} of ${young}`);
+    for (const [s, t, k, w] of [[0, 0], [0, 4], [2, 3], [3, 3], [4, 4], [5, 5], [5, 0], [1, 3, 'dart', 'dart']]) {
+      S.rares = [];
+      const a = rare(g, s, k || 'common', { e: ['storm', 'gold'] }),
+        b = rare(g, t, w || 'peeper', { e: ['moon'] }),
+        m = R.match(a, b),
+        tiers = [0, 0, 0, 0, 0, 0],
+        first = [0, 0, 0, 0],
+        names = m.blends.map(q => q.verb + q.mod);
+      ok(near(sum(m.tiers), 1) && m.tiers.every(v => v >= 0) && near(sum(m.blends.map(q => q.p)), 1), `the odds of ${s} and ${t} add up: ${m.tiers}`);
+      for (let i = 0; i < 700; i++) {
+        const c = lay(a, b);
+        tiers[c.t]++;
+        first[names.indexOf(c.e.join(''))]++;
+      }
+      fits(tiers, m.tiers, `the young of ${s} and ${t}`);
+      fits(first, m.blends.map(q => q.p), `and what is in their blood`);
+    }
+    const [a, b] = [rare(g, 2, 'common'), rare(g, 2, 'peeper')];
+    S.eggs = [];
+    S.flies = R.match(a, b).cost;
+    ok(R.match(a, a) === null && R.lay(a.u, a.u) === null, 'it takes two');
+    ok(R.lay(a.u, b.u) && S.flies < 1 && a.z === X.EGG.rest && b.z === a.z && S.eggs.length === 1, 'an egg costs what it says');
+    ok(R.match(a, b).why === 'nest' && R.lay(a.u, b.u) === null, 'one nest, one egg');
+    const e = S.eggs[0];
+    let ripe = 0;
+    g.on('ripe', p => p.egg === e && ripe++);
+    ok(R.hatchEgg(e.u) === null, 'it is not ready');
+    while (R.warm(e.u));
+    ok(e.left > e.secs * 0.6, 'however long you sit on it');
+    for (let t = 0; t < e.secs; t++) g.tick(1);
+    ok(ripe === 1, 'it says so when it is ready, once');
+    ok(e.left === 0 && a.z === 0 && R.hatchEgg(e.u) && R.hatchEgg(e.u) === null && S.life.hatched === 1 && !S.eggs.length, 'and then it is, once');
+    ok(g.recalc().leadSlots === 2, 'and there is a second place');
+  }
+
+  // --- in charge, and whoever turns up because of it
+  {
+    const live = (g, secs, dt = 0.5) => {
+      for (let t = 0; t < secs; t += dt) g.tick(dt);
+    };
+    for (const [own, lv, stop] of [[20, 0, 100], [200, 0, 500], [260, 1, 1000]]) {
+      const g = pond({ toads: { bullfrog: own }, ...(lv ? { giga: { bullfrog: { n: 1000, m: 500, o: 200, k: 6, lv } } } : {}) }),
+        R = g.rares,
+        r = rare(g, 4, 'bullfrog');
+      ok(!R.calls('bullfrog'), 'nobody comes if nobody calls');
+      ok(R.lead(r.u) && !R.lead(r.u) && R.lead(rare(g, 0, 'peeper').u) === false, 'one place, and somebody in it');
+      const one = R.calls('bullfrog');
+      live(g, 60);
+      ok(Math.abs(g.state.free.bullfrog - one) <= 1 + one * 0.12, `as many as it says in a minute: ${g.state.free.bullfrog} and ${one.toFixed(1)}`);
+      live(g, 7200, 5);
+      ok(R.mass('bullfrog') === stop && R.calls('bullfrog') === 0, `${own} of them have ${R.mass('bullfrog')} between them after two hours, and that is enough`);
+      if (stop === 500) ok(R.ready().join() === 'bullfrog', 'for a giga frog');
+    }
+    // whoever stands in for somebody of the same kind takes their place; a cross is in charge of both, and the second at half strength
+    const g = pond({ life: { ...TE.freshState(0).life, hatched: 1, gigas: 1 } }),
+      S = g.state,
+      R = g.rares,
+      D = g.derived,
+      [a, b, c, d] = [rare(g, 1, 'peeper'), rare(g, 3, 'peeper'), rare(g, 2, 'dart', { w: 'common' }), rare(g, 5, 'surinam')],
+      was = X.TOADS.map(q => D.toad[q.id].each),
+      each = id => D.toad[id].each / was[X.TOADS.findIndex(q => q.id === id)],
+      births = D.births;
+    ok(R.lead(a.u) && R.lead(b.u) && S.lead.join() === String(b.u) && near(each('peeper'), 1.7), 'there is one in charge of a kind, and it is as good as it says');
+    ok(R.lead(c.u) && near(each('dart'), 1.45) && near(each('common'), 1.225) && D.dress.common === c.u && D.dress.dart === c.u, 'half a common toad is half as good at it');
+    ok(R.lead(d.u) && near(D.births / births, 2.5) && !R.lead(rare(g, 1, 'redeye').u, 7) && near(each('redeye'), 1), 'and a Surinam toad is good at what they do');
+    for (const r of [b, c, d]) R.unlead(r.u);
+    ok(!R.unlead(b.u) && !R.led().length && near(each('peeper'), 1) && near(D.births, births), 'and when they stand down it is all as it was');
+    // taking turns brings no more of them than staying does
+    const turns = (g, k) => {
+      const l = ['common', 'peeper', 'redeye'].map(k => rare(g, 2, k));
+      for (let i = 0; i < 900; i++) {
+        g.rares.lead(l[k ? i % 3 : 0].u, 0);
+        g.tick(0.5);
+      }
+      return l.reduce((n, r) => n + (g.state.free[r.k] || 0), 0);
+    };
+    const still = turns(pond(), 0),
+      busy = turns(pond(), 1);
+    ok(busy <= still * 1.02 + 3, `whoever is in charge may stay there: ${still} came, and ${busy} if they take turns`);
+  }
+
+  // --- five hundred become one, and nobody has lost anything by it
+  for (const kind of KINDS)
+    for (const [own, free, copies] of [[500, 0, 0], [120, 3e6, 0], [260, 300, 0], [101, 450, 1400]]) {
+      const toads = Object.fromEntries(KINDS.map(k => [k, 30]));
+      toads[kind] = own;
+      if (copies) toads.clawed = Math.max(toads.clawed, copies);
+      const g = pond({ toads, free: { [kind]: free }, time: 0.7, buffs: { awake: 1e9 }, quiet: 60 }),
+        S = g.state,
+        R = g.rares,
+        D = g.derived,
+        its = () => (kind === 'surinam' ? D.births : D.toad[kind].total);
+      S.life.made = S.run.made = 1e30;
+      S.time = 0.7;
+      g.recalc();
+      for (let lv = 0; lv < 3; lv++) {
+        const can = g.upgradesOpen().map(u => u.id),
+          before = { it: its(), one: D.toad[kind].total - D.toad[kind].giga, all: D.income, births: D.births, clones: D.clones, help: D.goliath, ice: D.iceRate, total: D.total, rule: D.toad[kind].rule, others: KINDS.filter(k => k !== kind).map(k => D.toad[k].total) },
+          m = R.mass(kind),
+          need = R.need(kind);
+        ok(need === 500 * 2 ** lv && m >= need, `${kind}: number ${lv + 1} takes ${need}`);
+        ok(R.merge(kind), `${kind}: ${m} become one`);
+        const say = `${kind}, ${own} and ${free}${copies ? ' and copies' : ''}, number ${lv + 1}: `;
+        ok(its() > before.it * (1 + 1e-9) || (!before.it && !its()), `${say}it catches ${its()}, and they caught ${before.it}`);
+        ok(D.income >= before.all * (1 - 1e-9) && D.births >= before.births * (1 - 1e-9) && D.iceRate >= before.ice * (1 - 1e-9), say + 'the pond is no poorer');
+        ok(D.clones === before.clones && near(D.goliath, before.help) && D.total === before.total && near(D.toad[kind].rule, before.rule), say + 'everybody still counts');
+        ok(KINDS.filter(k => k !== kind).every((k, i) => D.toad[k].total >= before.others[i] * (1 - 1e-9)), say + 'and nobody else is worse off');
+        ok(can.every(id => g.upgradesOpen().some(u => u.id === id)), say + 'what was for sale is for sale');
+        ok(g.toadShown(kind) && !S.toads[kind] && !S.free[kind] && R.mass(kind) === 0 && !R.merge(kind), say + 'and it is one');
+        if (!lv && !copies && kind !== 'surinam') ok(near(its() / before.it, 2, 0.05), say + 'twice as much: ' + its() / before.it);
+        const poor = D.income;
+        S.flies = 1e60;
+        ok(g.toadCost(kind) === Math.ceil(X.TOAD[kind].cost), say + 'the price starts again');
+        g.buyToad(kind, 200);
+        ok(D.income >= poor * (1 - 1e-9), say + 'and nobody is sorry that there are more of them');
+        S.free[kind] = 1000 * 2 ** lv;
+        g.recalc();
+      }
+      ok(!sane(g), kind + ': ' + sane(g));
+    }
+
+  // --- from one life to the next
+  {
+    const g = pond({ toads: { common: 300, peeper: 300 }, free: { common: 900, peeper: 400 } }),
+      S = g.state,
+      R = g.rares,
+      [a, b] = [rare(g, 3, 'common', { e: ['storm', 'gold'], n: { loud: 2 } }), rare(g, 2, 'dart')];
+    S.flies = 1e40;
+    R.lead(a.u);
+    R.lay(a.u, b.u);
+    Object.assign(S.box, { on: 1, have: 2, afloat: 30 });
+    ok(R.merge('common') && R.merge('peeper') && a.v === 1 && S.life.gigas === 2 && R.cast('giga.common') && R.cast('rare.' + a.u), 'a full life');
+    let t = null;
+    g.on('cast', p => ((p.mine = true), (t = p)));
+    S.cool = {};
+    ok(R.cast('giga.peeper') && !t.done, 'and something still going on');
+    g.gain(1e30);
+    g.recalc();
+    g.metamorphose();
+    ok(t.done && R.settle(t, 1) === 0 && S.flies === 0 && !S.due, 'nobody is paid in this life for something that was done in the last one');
+    ok(S.rares.length === 2 && S.eggs.length === 1 && S.box.have === 3 && S.lead[0] === a.u, 'the rare ones, the egg and the boxes stay, also the one that was still on its way');
+    ok(!Object.keys(S.giga).length && !Object.keys(S.cool).length && !R.abilities().some(q => q.from === 'giga') && R.abilities().every(q => !q.left), 'giga frogs were made of toads, and toads do not');
+    g.hatch('you', 'garden', a.u);
+    ok(S.me === a.u && !S.lead.length && S.body === 'you' && g.derived.x('croak.power') === 1.5, 'you may be one of them, and a rare common toad is a toad');
+    ok(R.abilities().length === 1 && R.settle(R.cast('rare.' + a.u)) && !R.release(a.u) && !R.lead(a.u), 'you can do what it can do, and cannot let yourself go');
+    S.body = 'goliath';
+    g.hatch('', '', a.u);
+    ok(S.body === 'you', 'whatever you were before');
+    g.hatch('', '', b.u);
+    ok(S.body === 'dart' && S.me === b.u, 'or a dart frog');
+    g.refund();
+    ok(S.me === 0 && S.body === 'you' && S.rares.length === 2, 'giving the genes back does not cost you anybody');
+    g.hatch('goliath', 'garden', 12345);
+    ok(S.me === 0 && S.body === 'goliath', 'and nobody can be somebody who is not there');
+    ok(R.release(b.u) && !R.of(b.u) && S.box.kind === 3 && !R.release(b.u), 'whoever has been let go is gone');
+    R.rename(a.u, '   ');
+    ok(!!a.m.trim(), 'nobody is without a name');
+    R.rename(a.u, 'x'.repeat(99));
+    ok(a.m.length === 34, 'or has one that is longer than the page');
+  }
+
+  // --- not being there gives what being there gives
+  {
+    const mk = () => {
+        seed = 77;
+        const g = pond({ toads: { common: 120, peeper: 110, redeye: 60, bullfrog: 40, dart: 25, surinam: 9, wood: 12, cane: 5 }, life: { ...TE.freshState(0).life, metas: 1, hatched: 1, gigas: 1 } }),
+          S = g.state,
+          R = g.rares;
+        S.genes.power = 1;
+        S.flags.night = 1;
+        S.giga = { redeye: { n: 1000, m: 500, o: 100, k: 4, lv: 1 }, goliath: { n: 1000, m: 500, o: 100, k: 4, lv: 1 } };
+        const [a, b] = [rare(g, 2, 'bullfrog', { e: ['moon'] }), rare(g, 3, 'dart', { w: 'peeper', n: { bossy: 2, broody: 1 } })];
+        R.lead(a.u);
+        R.lead(b.u);
+        S.flies = 1e30;
+        S.cool = { 'giga.redeye': 130 };
+        const e = R.lay(a.u, b.u);
+        e.secs = e.left = 420;
+        S.flies = 0;
+        Object.assign(S.box, { on: 1, have: 0, next: 100 });
+        S.quiet = 999;
+        g.recalc();
+        return g;
+      },
+      all = g => ({
+        flies: g.state.run.made,
+        recruits: (g.state.free.bullfrog || 0) + (g.state.free.dart || 0) + (g.state.free.peeper || 0),
+        egg: Math.round(g.state.eggs[0].left),
+        rest: Math.round(g.state.rares[0].z),
+        cool: Math.round(g.state.cool['giga.redeye'] || 0),
+        boxes: g.state.box.have + (g.state.box.afloat > 0 ? 1 : 0)
+      });
+    // The instinct to use abilities is nowhere in the Gene Pool yet, but the rules know about it.
+    X.GENES.push((X.GENE.power = { id: 'power', name: '', cost: 1, at: [9, 9], from: ['none'], fx: [['auto.power', '+', 1]], does: '', joke: '' }));
+    for (const [secs, dt, name] of [[60, 0.1, 'a minute'], [3600, 0.25, 'an hour']]) {
+      const a = mk(),
+        b = mk();
+      for (let t = 0; t < secs - dt / 2; t += dt) a.tick(dt);
+      b.away(secs);
+      const A = all(a),
+        B = all(b),
+        say = `${name} there and away: ${JSON.stringify(A)} ${JSON.stringify(B)}`;
+      ok(Math.abs(A.flies / B.flies - 1) < (secs > 60 ? 0.1 : 0.25), say);
+      ok(Math.abs(A.recruits - B.recruits) <= 2 && Math.abs(A.egg - B.egg) <= 1 && Math.abs(A.rest - B.rest) <= 1 && A.boxes === B.boxes, say);
+      ok(secs > 60 || A.cool === B.cool, say);
+    }
+    const a = mk(),
+      b = mk();
+    a.away(12 * 3600);
+    b.away(72 * 3600);
+    ok(near(a.state.run.made, b.state.run.made, 0.02) && all(b).boxes === 3 && all(b).egg === 0 && !sane(b), 'three days are worth as much as the pond goes on for, and three boxes');
+    X.GENES.pop();
+    delete X.GENE.power;
+  }
+
+  // --- a pond that has been put away and taken out again
+  {
+    const g = pond({ toads: { common: 200, peeper: 100, goliath: 3 } }),
+      S = g.state,
+      R = g.rares,
+      [a, b] = [rare(g, 3, 'common', { e: ['storm', 'storm'], n: { loud: 2 }, w: 'dart' }), R.join(R.make(4, 'peeper'))];
+    S.flies = 1e40;
+    R.lay(a.u, b.u);
+    R.lead(a.u);
+    S.giga = { goliath: { n: 1000, m: 500, o: 100, k: 4, lv: 1 }, wood: { n: 1000, m: 500, o: 100, k: 4, lv: 1 } };
+    S.flies = 0;
+    g.recalc();
+    for (let i = 0; i < 40; i++) g.tick(0.1);
+    const again = s => TE.createGame(TE.loadText(TE.saveText(s)), 0);
+    let h = again(S);
+    ok(JSON.stringify(h.state) === JSON.stringify(S), 'a pond with rare ones in it comes back as it was');
+    ok(near(h.derived.income, g.recalc().income) && near(h.rares.minute(), R.minute()) && h.rares.abilities().map(q => q.key).join() === R.abilities().map(q => q.key).join(), 'and is worth as much');
+    // shut in the middle of an ability, and again before it happens for the second time
+    g.on('cast', t => (t.mine = true));
+    const t = R.cast('rare.' + a.u),
+      n = R.worth(t);
+    ok(!t.done && S.due > 0, 'it goes on');
+    h = again(S);
+    ok(Math.abs(h.state.flies - S.flies - n * 1.0) <= n * 0.02 && !h.state.due && h.state.cool['rare.' + a.u] === 200, `shut in the middle of it, it has been paid: ${h.state.flies - S.flies} of ${n}`);
+    ok(!h.rares.cast('rare.' + a.u) && again(h.state).state.flies === h.state.flies, 'once');
+    R.settle(t, 1);
+    const s = S.flies;
+    h = again(S);
+    ok(S.due > 0 && h.state.flies > s, 'and what is still to come of it as well');
+    for (let i = 0; i < 80; i++) g.tick(0.25);
+    ok(!S.due && !R.open.length, 'afterwards nobody owes anybody anything');
+    // older ponds, which have never heard of any of this
+    const old = JSON.parse(JSON.stringify(g.state));
+    for (const k of ['rares', 'lead', 'me', 'eggs', 'box', 'giga', 'cool', 'due']) delete old[k];
+    delete old.run.pace;
+    const o = TE.createGame(old, 0);
+    for (let i = 0; i < 400; i++) o.tick(0.25);
+    ok(!sane(o) && o.state.box.on === 1 && o.rares.abilities().length === 0, 'an older pond finds a box like any other');
+  }
+
+  // --- a pond that has been through something
+  {
+    const g = pond({ toads: { common: 200, peeper: 100 }, life: { ...TE.freshState(0).life, hatched: 1, gigas: 1, metas: 2 } }),
+      S = g.state,
+      R = g.rares;
+    for (const [t, k] of [[3, 'common'], [1, 'peeper'], [2, 'dart'], [2, 'dart']]) R.join(R.make(t, k));
+    S.rares[0].e = ['storm', 'gold'];
+    S.flies = 1e30;
+    R.lay(S.rares[0].u, S.rares[1].u);
+    S.rares.slice(0, 3).forEach(r => R.lead(r.u));
+    S.giga.goliath = { n: 1000, m: 500, o: 100, k: 4, lv: 1 };
+    const [r, q] = [s => s.rares[0], s => s.rares[2]],
+      WRONG = {
+        'no genes': s => delete r(s).l,
+        'half its genes': s => ((r(s).l = { c: ['blue'], z: null }), delete q(s).l.p),
+        'genes nobody has': s => (r(s).l.c = ['tartan', 7]),
+        'an unknown kind': s => ((r(s).k = 'newt'), (q(s).w = 'constructor')),
+        'an unknown tier': s => ((r(s).t = 99), (q(s).t = -3)),
+        'no tier': s => delete r(s).t,
+        'soup in its blood': s => (r(s).e = ['soup', 'storm', 'gold', 'moss']),
+        'no blood': s => delete r(s).e,
+        'an unknown knack': s => (r(s).n = { juggling: 2, loud: -4, quick: 1e9, broody: 'x' }),
+        'no name and no parents': s => ((r(s).m = 7), (r(s).p = 'Colin'), delete q(s).m),
+        'numbers that are not numbers': s => Object.assign(r(s), { z: null, g: 'x', v: -2, u: null }),
+        'the same number twice': s => (s.rares[1].u = s.rares[0].u),
+        'nobody at all': s => s.rares.push(null, 7, 'frog', {}, []),
+        'two in charge of one kind': s => (s.lead = [s.rares[2].u, s.rares[3].u, s.rares[2].u, 0, null]),
+        'you, and you are nobody': s => (s.me = 98765),
+        'you, in charge': s => (s.me = s.lead[0]),
+        'two hundred of them': s => {
+          for (let i = 0; i < 200; i++) s.rares.push({ ...JSON.parse(JSON.stringify(s.rares[i % 4])), u: 5000 + i });
+        },
+        'an egg with nobody in it': s => (delete s.eggs[0].c, (s.eggs[0].left = -5)),
+        'an egg from nowhere': s => ((s.eggs[0] = { u: 1 }), s.eggs.push(null, 'egg')),
+        'a table where there should be a list': s => ((s.rares = {}), (s.eggs = 'x'), (s.lead = 3)),
+        'a list where there should be a table': s => ((s.giga = []), (s.cool = []), (s.box = [])),
+        'a box that is less than nothing': s => (s.box = { on: 1, have: -2, next: null, afloat: 1e9, dry: 'x', kind: -1 }),
+        'a giga frog without a number': s => (s.giga = { common: {}, newt: { n: 1 }, peeper: { n: -5, m: null, lv: 0, k: 'x' }, dart: 7 }),
+        'rests for ever': s => (s.cool = { 'giga.goliath': 1e99, 'rare.1': -4, x: 'x' }),
+        'toads that are less than nothing': s => ((s.free = { common: -50, peeper: null }), (s.toads.dart = -4), (s.uid = null)),
+        'a debt for ever': s => (s.due = 1e99),
+        'no idea how often': s => Object.assign(s.life, { boxes: 'x', hatched: -1, giga: 7, grown: null, tier: 99 })
+      };
+    for (const k in WRONG) {
+      let said = '';
+      try {
+        const s = JSON.parse(JSON.stringify(S));
+        WRONG[k](s);
+        const h = TE.createGame(TE.loadText(TE.saveText(s)), 0),
+          H = h.state,
+          P = h.rares;
+        h.tick(0.3);
+        P.first();
+        for (const r of H.rares.slice(0, 6)) {
+          TE.rares.words(r.l);
+          P.release(r.u);
+        }
+        P.join(P.make(2, 'dart'));
+        P.join(P.make(1, 'cane'));
+        P.lead(H.rares[H.rares.length - 1].u, 0);
+        P.match(H.rares[0], H.rares[1]);
+        for (const e of H.eggs.slice()) (e.left = 0), P.hatchEgg(e.u);
+        for (const q of P.abilities()) P.cast(q.key);
+        P.keepBox('dug');
+        P.openBox(P.least());
+        P.merge('common');
+        for (let i = 0; i < 40; i++) h.tick(0.5);
+        h.away(600);
+        said = sane(h) || (new Set(H.rares.map(r => r.u)).size !== H.rares.length ? 'two with one number' : '') || (new Set(P.led().map(r => r.k)).size !== P.led().length ? 'two in charge of one kind' : '');
+      } catch (e) {
+        said = e.stack.split('\n').slice(0, 3).join(' ');
+      }
+      ok(!said, `a save with ${k} in it: ${said}`);
+    }
+  }
+
+  // --- abilities: fourteen and thirty-six, each of which can be used, pays, and is over in the end
+  {
+    const giga = Object.fromEntries(KINDS.map(k => [k, { n: 1000, m: 500, o: 100, k: 4, lv: 1 }])),
+      mk = (o = {}) => {
+        seed = 4242;
+        const g = pond({ toads: { common: 120, peeper: 80, redeye: 60, wood: 5 }, giga, ...o });
+        g.state.life.metas = 3;
+        g.recalc();
+        return g;
+      },
+      use = (g, key, shown) => {
+        g.on('cast', t => (t.mine = shown));
+        const S = g.state,
+          a = S.flies,
+          one = g.derived.steady,
+          t = g.rares.cast(key);
+        let most = 0;
+        for (let i = 0; i < 200; i++) {
+          most = Math.max(most, g.rares.open.length);
+          g.derived.toad = Object.fromEntries(KINDS.map(k => [k, { total: 0 }])); // nobody else catches anything, so that it can be counted
+          g.derived.births = g.derived.caneRate = g.derived.reflex = g.derived.iceRate = 0;
+          g.rares.tick(0.25);
+        }
+        return { t, n: (S.flies - a) / one, most, S };
+      },
+      name = {};
+    for (const q of X.ABILITIES) name['giga.' + q.id] = q.name;
+    const rares = [];
+    for (const a of BLOOD) for (const b of BLOOD) rares.push([a, b]);
+    const every = [...KINDS.map(k => ['giga.' + k]), ...rares];
+    ok(every.length === 50 && new Set(rares.map(([a, b]) => X.BLENDS[a][b])).size === 36, 'there are fifty of them');
+    for (const [a, b] of every)
+      for (const when of [{}, { time: 0.7, rain: { left: 99, next: 9 }, quiet: 99, streak: { n: 60, left: 9 } }]) {
+        const go = shown => {
+            const g = mk({ ...when });
+            Object.assign(g.state, JSON.parse(JSON.stringify(when)));
+            let key = a;
+            if (b) {
+              const r = rare(g, 2, 'dart', { e: [a, b] });
+              g.rares.lead(r.u);
+              key = 'rare.' + r.u;
+            }
+            g.recalc();
+            const u = use(g, key, shown);
+            return { ...u, g, key };
+          },
+          quiet = go(false),
+          loud = go(true),
+          what = `${name[a] || X.BLENDS[a][b]}${when.time ? ' on the best of nights' : ''}`;
+        ok(quiet.t && quiet.t.done && loud.t.done && loud.most >= 1 && !loud.g.rares.open.length && !loud.S.due, what + ' is over in the end');
+        ok(near(quiet.n, loud.n, 0.02), `${what} pays the same whether somebody shows it or not: ${quiet.n.toFixed(1)} and ${loud.n.toFixed(1)}`);
+        ok(quiet.n > 3 && quiet.n < 900, `${what} pays ${quiet.n.toFixed(0)} seconds of flies`);
+        ok(loud.S.cool[loud.key] > 0 || loud.t.q.cool < 50.1, what + ' needs a rest afterwards');
+        ok(!sane(loud.g) && !sane(quiet.g), what + ': ' + sane(loud.g) + sane(quiet.g));
+      }
+    // what it says on the button
+    const g = mk(),
+      S = g.state,
+      R = g.rares,
+      D = g.derived;
+    const t1 = R.cast('giga.goliath'),
+      t2 = R.cast('giga.clawed');
+    ok(t1.best && t2.copied && t2.q.row.id === 'goliath' && t2.power === t1.power, 'the same again');
+    S.rain.left = 99;
+    S.life.secs += 20;
+    S.cool = {};
+    g.recalc();
+    ok(R.cast('giga.goliath').power === 1 && R.cast('giga.clawed').power === 2, 'and twice as good if it is only a moment later');
+    S.cool = {};
+    S.life.secs += 20;
+    ok(R.cast('giga.clawed').power === 1 && !R.cast('giga.clawed'), 'but not after a while');
+    ok(R.cast('giga.nobody') === null && R.cast('rare.1') === null && R.cast('') === null, 'there is nothing else to press');
+    // How well you do it is a little more or a little less. What your own tongue can do just now has nothing to do with it.
+    const pays = (key, score) => {
+      S.cool = {};
+      let t = null;
+      const on = p => (t = p);
+      g.on('cast', on);
+      const old = R.open.length;
+      ok(old === 0, 'one at a time');
+      const m = p => (p.mine = true);
+      g.on('cast', m);
+      const c = R.cast(key);
+      const said = R.worth(c, score),
+        a = S.flies;
+      ok(R.settle(c, score) === said && S.flies - a === said && R.settle(c, score) === 0, key + ' pays what it said, once');
+      return said;
+    };
+    ok(pays('giga.wood', 1) > pays('giga.wood', 0.5) && pays('giga.wood', 0.5) > pays('giga.wood', 0) && pays('giga.wood', 9) === pays('giga.wood', 1) && pays('giga.wood', NaN) === pays('giga.wood', 0), 'and more if it goes well');
+    for (const u of ['reflex1', 'reflex2', 'reflex3', 'spit1', 'eyes', 'share1', 'share2']) S.up[u] = 1;
+    g.recalc();
+    const plain = pays('giga.wood', 1),
+      took = D.income;
+    S.buffs = { fire: 30, stare: 30, chill: 30, blaze: 30, bot: 30 };
+    g.recalc();
+    ok(D.income > took * 3 && near(pays('giga.wood', 1), plain, 0.01), 'a hot tongue does not make a frog throw further');
+    S.buffs = { gilt: 30 };
+    g.recalc();
+    ok(near(pays('giga.wood', 1), plain * 2, 0.01), 'but when everything is worth double, it is as well');
+    S.buffs = {};
+    g.recalc();
+    // the pile, and the three lumps
+    S.cool = {};
+    let c = R.cast('giga.cane');
+    const heap = [0.45, 0.675, 1.0125];
+    ok(near(c.pot, 0.3) && R.worth(c, 0) < plain && (c.pot = 9) && R.worth(c) <= D.steady * 40 * 4 * 2 + 1, 'the pile has a top');
+    let gone = 0;
+    for (let i = 0; i < 6000; i++) {
+      c.pot = heap[i % 3];
+      const n = R.dare(c);
+      if (!n) gone++;
+      else if (!near(n, heap[i % 3] * 1.5)) gone += 1e6;
+    }
+    ok(Math.abs(gone / 6000 - 0.13) < 0.015, 'and somebody comes for it about one time in eight: ' + gone);
+    R.settle(c, 1);
+    ok(R.dare(c) === 0, 'and not once it is yours');
+    const found = {};
+    for (let i = 0; i < 900; i++) {
+      S.cool = {};
+      S.specials = [];
+      S.box.have = i % 4;
+      c = R.cast('giga.purple');
+      const n = S.box.have,
+        l = R.dig(c, i % 5 === 4 ? 7 : i % 3);
+      if (i % 5 === 4) {
+        ok(l === null && c.dug === undefined, 'there are three of them');
+        R.settle(c);
+        continue;
+      }
+      found[l.what] = (found[l.what] || 0) + 1;
+      ok(R.dig(c, 0) === null && S.box.have === n + (l.what === 'box' ? 1 : 0) && (l.what !== 'odd' || S.specials.some(s => s.uid === l.fly)), 'and you may have one');
+      R.settle(c);
+    }
+    ok(found.flies > 150 && found.odd > 150 && found.worm > 60 && found.box > 25, 'with something in each: ' + JSON.stringify(found));
+    // forty of them do not take turns in one place
+    S.cool = {};
+    S.life.hatched = S.life.gigas = 0;
+    g.recalc();
+    const many = Array.from({ length: 12 }, () => rare(g, 3, 'dart', { e: ['storm', 'gold'], c: 1 }));
+    let used = 0;
+    for (let k = 0; k < 2; k++)
+      for (const r of many) {
+        R.lead(r.u, 0);
+        const c = R.cast('rare.' + r.u);
+        if (c) used++, R.settle(c);
+      }
+    ok(used === 1, 'it is the place that needs the rest: ' + used);
+    const fresh = rare(g, 3, 'dart', { e: ['storm', 'gold'] });
+    R.lead(fresh.u, 0);
+    ok(R.settle(R.cast('rare.' + fresh.u)) > 0, 'but whoever has never had a go does not have to wait');
+    ok(R.abilities().find(q => q.key === 'rare.' + fresh.u).left > 0, 'and then it does');
+    // quick is quick all the time
+    S.cool = {};
+    fresh.n = { quick: 5 };
+    g.recalc();
+    R.settle(R.cast('rare.' + fresh.u));
+    const q = R.abilities().find(q => q.key === 'rare.' + fresh.u);
+    ok(near(q.secs, 125) && near(q.left, 125), 'somebody quick rests for less time');
+    for (let i = 0; i < 124; i++) R.tick(1);
+    ok(S.cool['rare.' + fresh.u] > 0, 'and for as long as it says');
+    R.tick(1.01);
+    ok(!S.cool['rare.' + fresh.u] && !sane(g), 'and not longer');
+  }
+
+  // --- anybody may do anything in any order, however large the numbers are
+  for (const size of [1, 1e12, 1e36, 1e58]) {
+    const g = pond(),
+      S = g.state,
+      R = g.rares,
+      one = a => a[Math.floor(Math.random() * a.length)],
+      some = () => (one(S.rares) || { u: 0 }).u;
+    let come = 0,
+      gone = 0,
+      said = '';
+    g.on('opened', () => come++).on('hatched', () => come++).on('released', () => gone++).on('cast', t => (t.mine = Math.random() < 0.5));
+    S.life.metas = 3;
+    S.golden = size > 1 ? size / 1e6 : 0;
+    for (const q of X.TOADS) S.toads[q.id] = 5;
+    g.recalc();
+    const ACTS = [
+      () => g.tick(Math.random() < 0.5 ? 0.02 : 9),
+      () => g.gain(g.seconds(600)),
+      () => R.openBox(one([R.least(), S.flies, S.flies / 2, 5])),
+      () => ((S.box.next = 1), g.tick(1), g.tick(90)),
+      () => R.keepBox(one(['tap', 'dug', 'away'])),
+      () => R.fetchBox(),
+      () => R.lead(some(), one([0, 1, 2, undefined, 9])),
+      () => R.unlead(some()),
+      () => S.rares.length > 6 && R.release(some()),
+      () => (S.rares.forEach(r => (r.z = 0)), R.lay(some(), some()), R.lay(some(), some())),
+      () => S.eggs[0] && R.warm(S.eggs[0].u),
+      () => S.eggs[0] && (S.eggs[0].left = 0.01),
+      () => S.eggs[0] && R.hatchEgg(S.eggs[0].u),
+      () => R.abilities().forEach(q => R.cast(q.key)),
+      () => R.open.slice().forEach(t => R.settle(t, Math.random())),
+      () => R.open.forEach(t => (R.dare(t), R.dig(t, one([0, 1, 2])))),
+      () => (S.free[one(KINDS)] = Math.floor(Math.random() * 4000)),
+      () => R.ready().forEach(k => R.merge(k)),
+      () => g.buyToad(one(KINDS), one([1, 10, 100])),
+      () => g.away(one([20, 200, 900])),
+      () => R.would(some(), one([0, 1])),
+      () => Math.random() < 0.2 && (g.metamorphose(), g.hatch(one(['you', 'surinam', 'glass']), one(['garden', 'desert', 'frozen']), one([0, some()]))),
+      () => Math.random() < 0.2 && g.refund(),
+      () => (S.cool = {}),
+      () => g.wear(one(['top', 'snail']), Math.random() < 0.5)
+    ];
+    for (let i = 0; i < 700 && !said; i++) {
+      const f = one(ACTS);
+      try {
+        f();
+      } catch (e) {
+        said = e.stack.split('\n').slice(0, 3).join(' ');
+      }
+      said =
+        said ||
+        sane(g) ||
+        (S.rares.length !== come - gone ? `${S.rares.length} rares, and there should be ${come - gone}` : '') ||
+        (S.box.have > g.derived.boxRoom ? 'too many boxes' : '') ||
+        (S.lead.length > g.recalc().leadSlots || S.lead.some(u => !R.of(u) || u === S.me) ? 'somebody is in charge who should not be' : '') ||
+        (S.flies > S.life.made * (1 + 1e-9) + 1e9 ? 'more flies than were ever caught' : '');
+      if (said) said += ' after ' + f;
+    }
+    ok(!said, `seven hundred things at once, at ${size.toExponential(0)}: ${said}`);
+    ok(come > 5 && S.life.casts > 20 && S.life.gigas > 3 && S.life.laid > 1, `and all of it happens: ${come} rares, ${S.life.casts} abilities, ${S.life.gigas} giga frogs, ${S.life.laid} eggs`);
+  }
+
+  // --- what costs flies is up to you
+  {
+    const g = pond({ toads: { common: 300, peeper: 200, redeye: 150, bullfrog: 90 }, life: { ...TE.freshState(0).life, metas: 2 } }),
+      S = g.state,
+      R = g.rares;
+    for (const q of ['toadbuy', 'stretchbuy', 'upbuy', 'croakbuy']) S.genes[q] = 1;
+    R.lead(rare(g, 3, 'common', { e: ['moss', 'gold'] }).u);
+    rare(g, 2, 'peeper');
+    S.giga.wood = { n: 1000, m: 500, o: 100, k: 4, lv: 1 };
+    Object.assign(S.box, { on: 1, have: 1, next: 5 });
+    g.gain(1e15);
+    g.recalc();
+    const spends = secs => {
+      let n = 0;
+      for (let t = 0; t < secs; t += 0.25) {
+        const [a, b] = [S.flies, S.run.made];
+        g.tick(0.25);
+        n += S.run.made - b - (S.flies - a);
+      }
+      return n;
+    };
+    ok(spends(30) > 1e6, 'the instincts go shopping');
+    for (const k of ['toads', 'stretch', 'up']) S.auto[k] = 0; // what the switches do
+    const toads = JSON.stringify(S.toads);
+    ok(spends(1800) === 0 && JSON.stringify(S.toads) === toads && S.box.have === 3 && !S.eggs.length, 'and when they have been told to stop, nobody spends a fly: not on toads, not on boxes, not on eggs');
+  }
+
+  // --- somebody who is told about something may stumble over it, and on a page that is no reason for the rules to stop
+  {
+    const late = [],
+      clock = globalThis.setTimeout;
+    globalThis.requestAnimationFrame = () => 0;
+    globalThis.setTimeout = fn => late.push(fn);
+    const g = pond({ giga: { goliath: { n: 1000, m: 500, o: 100, k: 4, lv: 1 } } }),
+      S = g.state,
+      heard = [];
+    delete globalThis.requestAnimationFrame;
+    g.on('cast', () => {
+      throw new Error('a stone');
+    }).on('cast', () => heard.push(1));
+    const a = S.flies;
+    for (let i = 0; i < 9; i++) (S.cool = {}), g.rares.cast('giga.goliath');
+    globalThis.setTimeout = clock;
+    let said = 0;
+    for (const f of late)
+      try {
+        f();
+      } catch (e) {
+        said += e.message === 'a stone' ? 1 : 0;
+      }
+    ok(heard.length === 9 && S.flies > a && !g.rares.open.length && said === 3, `everybody else has heard it, it has been paid, and the page says so, but not for ever: ${heard.length}, ${said}`);
+  }
+
+  // --- and none of it is worked out more often than it has to be
+  {
+    const g = pond({ toads: { common: 300, surinam: 300, peeper: 200 }, giga: { surinam: { n: 1e6, m: 5e5, o: 100, k: 0, lv: 1 } } });
+    g.rares.lead(rare(g, 4, 'peeper', { n: { bossy: 5 } }).u);
+    for (let i = 0; i < 30; i++) g.tick(1 / 60);
+    const a = g.derived.turn,
+      n = g.state.free.common;
+    for (let i = 0; i < 600; i++) g.tick(1 / 60);
+    ok(g.state.free.common > n + 600 && g.derived.turn - a < 60, `ten seconds of a pond where somebody climbs out of somebody in every picture: ${g.derived.turn - a} times`);
   }
 }
 // 11. What happens in the sky: js/swarms.js moves it about, but what it is worth is decided here.

@@ -14,12 +14,14 @@ for (const f of ['art-free', 'data', 'rares', 'core']) {
 const TE = globalThis.TE;
 
 // catches per second, share of time at the screen; susan: how often it asks her to keep an odd fly until the other half of the pair turns up;
-// casts: how often in a second it notices that an ability is ready
+// casts: how often in a second it notices that an ability is ready; keen: for how many seconds it will put flies aside for a box or an egg;
+// pour: how many minutes of flies it would like to put into a box
 const STYLES = {
-  active: { lps: 1.8, from: 1, specials: 0.85, croak: 1, pay: 1, susan: 0.5, casts: 0.5 },
-  mixed: { lps: 1.6, from: 0.35, specials: 0.5, croak: 0.4, pay: 1, susan: 0.2, casts: 0.2 },
-  idle: { lps: 1.5, from: 0.06, specials: 0.1, croak: 0.05, pay: 1, susan: 0, casts: 0.02 }
+  active: { lps: 1.8, from: 1, specials: 0.85, croak: 1, pay: 1, susan: 0.5, casts: 0.5, keen: 45, pour: 2 },
+  mixed: { lps: 1.6, from: 0.35, specials: 0.5, croak: 0.4, pay: 1, susan: 0.2, casts: 0.2, keen: 45, pour: 3 },
+  idle: { lps: 1.5, from: 0.06, specials: 0.1, croak: 0.05, pay: 1, susan: 0, casts: 0.02, keen: 0, pour: 5 }
 };
+// What it can be told to leave alone, to see what each of them is good for: no: ['box', 'egg', 'lead', 'recruit', 'giga', 'cast']
 function seedRandom(seed) {
   let s = seed >>> 0 || 1;
   Math.random = () => {
@@ -61,37 +63,52 @@ function play(o) {
   g.on('rain', p => p.first && say('rain', ''));
   g.on('star', p => say('star', p.pond.id + (p.i + 1)));
   const R = g.rares,
+    no = Object.fromEntries((o.no || []).map(k => [k, 1])),
     spent = { box: 0, egg: 0 }; // in minutes of what the pond made at the time
   g.on('opened', p => say('box', `${X.TIERS[p.rare.t].name} ${p.rare.k}`));
   g.on('hatched', p => say('egg', `${X.TIERS[p.rare.t].name} ${p.rare.k}${p.rare.w ? '/' + p.rare.w : ''}: ${X.BLENDS[p.rare.e[0]][p.rare.e[1]]}`));
   g.on('giga', p => say('giga', p.kind + ' ' + p.lv));
   g.on('grown', p => p.first && say('grown', p.kind));
-  // Opens a box with some of what it has, puts the best in charge of whoever earns the most, breeds the best two, and lets five hundred become one.
+  g.on('castEnd', p => say('cast', p.cast.q.name));
+  if (no.recruit) X.CALL = [0, 0, 5];
+  // The next thing it wants for its rares: a box, if there is one, or an egg, if there is room for one and two who feel like it.
+  function wants() {
+    if (S.box.have && !no.box && !R.full()) return { box: 1, c: Math.max(R.least(), R.minute() * st.pour) };
+    if (S.eggs.length >= g.derived.nests || no.egg) return null;
+    const [a, b] = S.rares.filter(r => !(r.z > 0)).sort((a, b) => b.t - a.t),
+      m = R.match(a, b);
+    return m && !m.why ? { a, b, c: m.cost } : null;
+  }
+  // Does it put flies aside just now, instead of buying another toad?
+  const saving = () => {
+    const w = !o.plain && st.keen ? wants() : null;
+    return !!w && w.c > S.flies && w.c - S.flies < g.derived.income * st.keen;
+  };
+  // Opens a box, breeds the best two, puts in charge whoever does the most for the pond, and lets five hundred become one.
   function rares() {
     if (S.box.afloat > 0) R.keepBox('tap');
     if (S.box.have && R.full()) {
       const worst = S.rares.filter(r => !S.lead.includes(r.u) && r.u !== S.me).sort((a, b) => a.t - b.t)[0];
       if (worst) R.release(worst.u);
     }
-    if (S.box.have) {
-      const c = Math.max(R.least(), Math.min(S.flies * 0.5, R.minute() * 3));
-      if (c <= S.flies && R.openBox(c)) spent.box += c / R.minute();
-    }
     for (const e of S.eggs.slice()) if (!e.left) R.hatchEgg(e.u);
-    if (S.eggs.length < g.derived.nests) {
-      const free = S.rares.filter(r => !(r.z > 0)).sort((a, b) => b.t - a.t),
-        m = R.match(free[0], free[1]);
-      if (m && !m.why && m.cost <= S.flies && R.lay(free[0].u, free[1].u)) spent.egg += m.cost / R.minute();
+    const w = wants();
+    if (w && w.box && S.flies >= R.least() && (S.flies >= w.c || !saving())) {
+      const c = Math.floor(Math.max(R.least(), Math.min(S.flies * (S.flies >= w.c ? 1 : 0.5), w.c)));
+      if (c <= S.flies && R.openBox(c)) spent.box += c / R.minute();
+    } else if (w && w.a && w.c <= S.flies && R.lay(w.a.u, w.b.u)) spent.egg += w.c / R.minute();
+    if (!no.lead && S.rares.length) {
+      for (const u of S.lead.slice()) R.unlead(u);
+      const list = S.rares.filter(r => r.u !== S.me).sort((a, b) => b.t - a.t).slice(0, 14);
+      while (S.lead.length < g.derived.leadSlots) {
+        const best = list
+          .filter(r => !R.led().some(q => q.k === r.k))
+          .map(r => ({ r, v: R.would(r.u) + 0.02 * X.TIERS[r.t].call * (S.toads[r.k] ? 1 : 0) + (r.e.length > 1 && !no.cast ? 0.05 : 0) }))
+          .sort((a, b) => b.v - a.v)[0];
+        if (!best || !R.lead(best.r.u)) break;
+      }
     }
-    const D = g.derived,
-      share = id => (id === 'surinam' ? D.toad.common.total * 0.5 : D.toad[id].total) / Math.max(1, D.perSecAll),
-      good = r => R.leads(r) * (share(r.k) + (r.w ? share(r.w) / 2 : 0)) + r.t * 0.01,
-      best = S.rares.filter(r => r.u !== S.me).sort((a, b) => good(b) - good(a)),
-      want = [];
-    for (const r of best) if (want.length < D.leadSlots && !want.some(q => q.k === r.k)) want.push(r);
-    for (const u of S.lead.slice()) if (!want.some(r => r.u === u)) R.unlead(u);
-    for (const r of want) R.lead(r.u);
-    for (const id of R.ready()) R.merge(id);
+    if (!no.giga) for (const id of R.ready()) R.merge(id);
   }
   const income = () =>
     g.derived.perSecAll +
@@ -229,7 +246,7 @@ function play(o) {
     }
     if (g.derived.canCroak && !S.croak && here && Math.random() < st.croak) g.croak();
     if (here && !o.plain) {
-      if (Math.random() < st.casts * dt) {
+      if (!no.cast && Math.random() < st.casts * dt) {
         const q = R.abilities().find(q => !q.left);
         if (q) R.cast(q.key);
       }
@@ -238,7 +255,7 @@ function play(o) {
         rares();
       }
     }
-    if (t >= next && here) {
+    if (t >= next && here && !saving()) {
       let bought = 0;
       for (let i = 0; i < 25; i++) {
         const L = options();

@@ -220,6 +220,8 @@
   };
 
   /* ---------- the rules ---------- */
+  X.LOST = 360; // how often somebody loses a box, in seconds, on average
+  X.EGG = { cost: [60, 30], secs: [200, 80], rest: 240 }; // in seconds of flies, and in seconds: so many, and so many more for each step up
   const ROOM = 40, // how many of them there is room for
     PATIENT = 0.2,
     KIND = 0.1; // what a box without anything special in it, and a rare you have let go, do for the next box
@@ -323,7 +325,7 @@
     }
     r.g = whole(r.g, 0, 1e6);
     r.v = whole(r.v, 0, 5);
-    r.z = num(r.z, 0, 240);
+    r.z = num(r.z, 0, X.EGG.rest);
     r.p = list(r.p).filter(q => typeof q === 'string');
     if (typeof r.m !== 'string' || !r.m.trim()) r.m = pick(X.CALLED.first) + ' ' + pick(X.CALLED.any);
     return r;
@@ -356,7 +358,7 @@
       const r = S.rares.find(r => r.u === u);
       return r && u !== S.me && !kinds.has(r.k) && kinds.add(r.k); // the second one of a kind stands down
     });
-    S.box = table(S.box);
+    S.box = { on: 0, have: 0, next: 30, afloat: 0, dry: 0, kind: 0, ...table(S.box) };
     for (const k in S.box) S.box[k] = num(S.box[k], 0, { have: 99, afloat: 80, next: 1e4 }[k] || LOTS);
     S.giga = table(S.giga);
     for (const k in S.giga) {
@@ -798,6 +800,7 @@
     }
 
     /* ---------- eggs ---------- */
+    const lasts = t => X.EGG.secs[0] + X.EGG.secs[1] * t;
     // What two of them could have, before they have it: the odds of each tier, the kinds, the abilities, what it costs and how long it takes.
     function match(a, b) {
       if (!a || !b || a === b) return null;
@@ -824,8 +827,8 @@
           .map(([k, v]) => ({ verb: k.split('+')[0], mod: k.split('+')[1], name: X.BLENDS[k.split('+')[0]][k.split('+')[1]], p: v }))
           .sort((m, n) => n.p - m.p),
         knacks: Object.keys({ ...a.n, ...b.n }).map(k => ({ id: k, lv: a.n[k] && b.n[k] ? Math.min(5, Math.max(a.n[k], b.n[k]) + 1) : a.n[k] || b.n[k], p: a.n[k] && b.n[k] ? 1 : 0.6 })),
-        cost: Math.ceil((minute() / 60) * (60 + 30 * (a.t + b.t))),
-        secs: (200 + 80 * hi) / x('egg.speed'),
+        cost: Math.ceil((minute() / 60) * (X.EGG.cost[0] + X.EGG.cost[1] * (a.t + b.t))),
+        secs: lasts(hi) / x('egg.speed'),
         why: S.eggs.length >= D.nests ? 'nest' : a.z > 0 || b.z > 0 ? 'rest' : full() ? 'room' : ''
       };
     }
@@ -838,7 +841,7 @@
         both = k => (a.n[k] && b.n[k] ? 1 : 0),
         most = X.TIERS[t].knacks + 1;
       for (const k of m.knacks) if (Math.random() < k.p) n[k.id] = k.lv;
-      if (!Object.keys(n).length || Math.random() < 0.12) n[pick(X.KNACKS.filter(k => !n[k.id])).id] = 1; // something nobody in the family could do
+      if (!Object.keys(n).length || Math.random() < 0.12) n[pick(X.KNACKS.filter(k => !a.n[k.id] && !b.n[k.id])).id] = 1; // something nobody in the family could do
       const keep = Object.entries(n)
           .sort((c, d) => both(d[0]) - both(c[0]) || d[1] - c[1]) // what both of them could do comes first
           .slice(0, most),
@@ -851,9 +854,9 @@
         b = of(ub),
         m = match(a, b);
       if (!m || m.why || !pay(m.cost)) return null;
-      const secs = 200 + 80 * Math.max(a.t, b.t),
+      const secs = lasts(Math.max(a.t, b.t)),
         e = { u: S.uid++, c: young(a, b), a: { k: a.k, l: a.l, e: a.e }, b: { k: b.k, l: b.l, e: b.e }, secs, left: secs, warm: 0, s: 1 + Math.floor(Math.random() * 99999) };
-      a.z = b.z = 240;
+      a.z = b.z = X.EGG.rest;
       S.eggs.push(e);
       S.life.laid = (S.life.laid || 0) + 1;
       emit('laid', { egg: e, a, b });
@@ -912,7 +915,7 @@
         B.next = 30;
       }
       if (B.on && !(B.afloat > 0) && B.have < D.boxRoom && (B.next -= dt * x('box.rate')) <= 0) {
-        B.next = 360 * (0.5 + Math.random());
+        B.next = X.LOST * (0.5 + Math.random());
         if (loud) {
           B.afloat = 80;
           emit('box', { first: !S.life.boxes });
