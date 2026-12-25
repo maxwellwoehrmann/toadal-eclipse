@@ -1534,7 +1534,13 @@ body:has(#game.dark) {
     padding: 0 12px;
   }
 }
-/* on a small pond the narrator stands a little higher while they wait, or he would be in front of them */
+/* while they wait the narrator keeps to their feet, in one line if he can. On a small pond he stands behind them, a little higher */
+#pond.court #voice {
+  bottom: 5px;
+}
+#pond.court:has(#btnCroak.on) #voice {
+  width: min(calc(100% - 192px), 760px);
+}
 @media (max-width: 639px), (max-height: 430px) and (min-width: 600px) {
   #pond.court #voice {
     bottom: 48px;
