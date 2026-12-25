@@ -4,7 +4,8 @@
    for every pond, and puts what comes back in g.rares.
 
    A rare is { u: number, k: kind, w: the other kind it has in it, t: tier, e: [elements], n: { knack: level }, l: look, g: generation,
-   m: name, v: how many giga frogs it has seen through, z: how long it still needs to lie down, p: [names of its parents] }. */
+   m: name, v: how many giga frogs it has seen through, z: how long it still needs to lie down, p: [names of its parents],
+   c: 1 once it has used what it can do }. */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {}),
@@ -283,13 +284,105 @@
       .map(q => (q.k < 0.6 ? 'a little ' + q.w[2].replace(/^a /, 'of a ') : q.w[2]));
   };
 
+  /* ---------- a save that has been through something ---------- */
+  // Whatever it says in there, what comes out of here can be played: everybody has a kind, genes and a number of their own, nobody is in two
+  // places, and nothing is less than nothing. Nobody is thrown out for having something wrong with them.
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k),
+    num = (v, a, b, or = a) => (typeof v === 'number' && v === v ? clamp(v, a, b) : or),
+    whole = (v, a, b, or) => Math.floor(num(v, a, b, or)),
+    list = v => (Array.isArray(v) ? v : []),
+    table = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}),
+    LOTS = 1e300;
+  function mendLook(l) {
+    l = table(l);
+    l.z = [0, 1].map(i => num(list(l.z)[i], 0, 1, 0.5));
+    l.s = whole(l.s, 1, 99999);
+    for (const k of LOCI) l[k] = [0, 1].map(i => (X.GENOME[k].some(q => q[0] === list(l[k])[i]) ? l[k][i] : usual(k)));
+    return l;
+  }
+  // The kind, what is in its blood and what it looks like. An egg remembers no more than that of its parents.
+  function mendBody(r) {
+    r = table(r);
+    if (!has(AB, r.k)) r.k = 'common';
+    r.e = list(r.e)
+      .filter(e => has(EL, e))
+      .slice(0, 2);
+    if (!r.e.length) r.e = [X.ELEMENTS[0].id];
+    r.l = mendLook(r.l);
+    return r;
+  }
+  function mendRare(r) {
+    r = mendBody(r);
+    r.u = whole(r.u, 0, 1e15);
+    if (r.w === r.k || !has(AB, r.w)) r.w = '';
+    r.t = whole(r.t, 0, X.TIERS.length - 1);
+    r.n = table(r.n);
+    for (const k in r.n) {
+      if (has(KN, k)) r.n[k] = whole(r.n[k], 1, 5);
+      else delete r.n[k];
+    }
+    r.g = whole(r.g, 0, 1e6);
+    r.v = whole(r.v, 0, 5);
+    r.z = num(r.z, 0, 240);
+    r.p = list(r.p).filter(q => typeof q === 'string');
+    if (typeof r.m !== 'string' || !r.m.trim()) r.m = pick(X.CALLED.first) + ' ' + pick(X.CALLED.any);
+    return r;
+  }
+  function mendEgg(e) {
+    e.u = whole(e.u, 0, 1e15);
+    e.c = mendRare(e.c);
+    e.a = mendBody(e.a);
+    e.b = mendBody(e.b);
+    e.secs = num(e.secs, 1, 1e4, 200);
+    e.left = num(e.left, 0, e.secs);
+    e.warm = num(e.warm, 0, e.secs);
+    e.s = whole(e.s, 1, 99999);
+    return e;
+  }
+  function mend(S) {
+    const there = a => list(a).filter(q => q && typeof q === 'object');
+    S.rares = there(S.rares).map(mendRare);
+    S.eggs = there(S.eggs).map(mendEgg);
+    const all = [...S.rares, ...S.eggs],
+      seen = new Set();
+    S.uid = 1 + all.reduce((m, q) => Math.max(m, q.u), whole(S.uid, 1, 1e15) - 1);
+    for (const q of all) {
+      if (!q.u || seen.has(q.u)) q.u = S.uid++;
+      seen.add(q.u);
+    }
+    if (!S.rares.some(r => r.u === S.me)) S.me = 0;
+    const kinds = new Set();
+    S.lead = list(S.lead).filter(u => {
+      const r = S.rares.find(r => r.u === u);
+      return r && u !== S.me && !kinds.has(r.k) && kinds.add(r.k); // the second one of a kind stands down
+    });
+    S.box = table(S.box);
+    for (const k in S.box) S.box[k] = num(S.box[k], 0, { have: 99, afloat: 80, next: 1e4 }[k] || LOTS);
+    S.giga = table(S.giga);
+    for (const k in S.giga) {
+      const q = table(S.giga[k]);
+      if (!has(AB, k)) delete S.giga[k];
+      else S.giga[k] = { ...q, n: num(q.n, 0, LOTS), m: num(q.m, 0, LOTS), o: whole(q.o, 0, LOTS), k: whole(q.k, 0, 999), lv: whole(q.lv, 1, 999) };
+    }
+    S.cool = table(S.cool);
+    for (const k in S.cool) if (!((S.cool[k] = num(S.cool[k], 0, 1e3)) > 0)) delete S.cool[k];
+    S.toads = table(S.toads);
+    S.free = table(S.free);
+    for (const t of [S.toads, S.free]) for (const k in t) t[k] = whole(t[k], 0, LOTS);
+    for (const k of ['boxes', 'hatched', 'laid', 'gigas', 'casts', 'freed', 'tier']) if (has(S.life, k)) S.life[k] = whole(S.life[k], 0, LOTS);
+    for (const k of ['giga', 'grown']) if (has(S.life, k)) S.life[k] = table(S.life[k]);
+    S.run.pace = num(S.run.pace, 0, LOTS);
+    S.due = num(S.due, 0, 900);
+    return S;
+  }
+
   function rules(core) {
-    const { S, D, x, add, apply, gain, pay, seconds, buff, emit, touch, bought, steps, rain, spawnSpecial, recalc, away } = core,
+    const { S, D, x, add, apply, gain, pay, buff, emit, touch, bought, steps, rain, spawnSpecial, recalc, away } = core,
       open = []; // abilities that are still going on
     let last = null, // the last one used, and when
       trick = 40;
     const of = u => S.rares.find(r => r.u === u) || null,
-      led = () => S.lead.map(of).filter(Boolean),
+      led = () => S.lead.slice(0, D.leadSlots).map(of).filter(Boolean), // if there are fewer places than there were, whoever came last has none
       active = () => [...led(), ...(S.me ? [of(S.me)] : [])].filter(Boolean),
       mass = id => bought(id) + (S.free[id] || 0), // how many there are of a kind, without the copies
       need = id => Math.round(X.NEED * Math.pow(2, S.giga[id] ? S.giga[id].lv : 0) * x('giga.need')), // twice as many every time
@@ -300,6 +393,9 @@
     const strength = id => (id === 'surinam' ? 'birth.rate' : 'toad.' + id),
       leads = r => X.TIERS[r.t].lead * (1 + 0.2 * Math.min(5, r.v || 0));
     function first() {
+      D.leadSlots = 1 + (S.life.hatched ? 1 : 0) + (S.life.gigas ? 1 : 0) + add('lead.slots'); // one more for your first egg, and one for your first giga frog
+      D.nests = 1 + add('nests');
+      D.boxRoom = 3 + add('box.room');
       for (const r of active()) {
         for (const e of new Set(r.e)) if (!EL[e].when) apply(EL[e].fx);
         for (const k in r.n) if (KN[k] && !KN[k].when) apply(KN[k].fx(r.n[k]));
@@ -314,9 +410,6 @@
         }
       }
       for (const r of led()) D.dress[r.k] = r.u; // whose colours each kind is wearing
-      D.leadSlots = 1 + (S.life.hatched ? 1 : 0) + (S.life.gigas ? 1 : 0) + add('lead.slots'); // one more for your first egg, and one for your first giga frog
-      D.nests = 1 + add('nests');
-      D.boxRoom = 3 + add('box.room');
     }
     function then() {
       for (const r of active()) {
@@ -356,6 +449,9 @@
       if (slot === undefined || slot < 0 || slot >= D.leadSlots) return false;
       const was = S.lead[slot];
       S.lead[slot] = u;
+      // It is the place that needs the rest, and not only whoever was in it, or forty of them could take turns. Somebody who has never
+      // had a go does not have to wait.
+      if (r.c) for (const k in S.cool) if (k.startsWith('rare.') && !there(k)) S.cool['rare.' + u] = Math.max(S.cool['rare.' + u] || 0, S.cool[k]);
       recalc();
       emit('lead', { rare: r, slot, was: of(was) });
       return true;
@@ -368,18 +464,37 @@
       emit('unlead', { rare: of(u) });
       return true;
     }
+    // What it would do for the whole pond to have it in charge, things being as they are just now: 0.1 is ten per cent more. slot: as in lead().
+    // For somebody who is in charge already: what the pond has from it.
+    function would(u, slot) {
+      const r = of(u),
+        was = S.lead,
+        at = r ? was.findIndex(q => of(q) && of(q).k === r.k) : -1,
+        on = was.includes(u),
+        to = at >= 0 ? at : was.length < D.leadSlots ? was.length : slot,
+        peak = S.life.peak;
+      if (!r || S.me === u || (!on && !(to >= 0))) return 0;
+      const now = recalc().income;
+      S.lead = on ? was.filter(q => q !== u) : Object.assign(was.slice(), { [to]: u });
+      const then = recalc().income;
+      S.lead = was;
+      recalc();
+      S.life.peak = peak;
+      return now > 0 && then > 0 ? (on ? now / then : then / now) - 1 : 0;
+    }
     // How many recruits turn up a minute, for one kind. They stop when there are enough for a giga frog, or at five for every one you have bought.
+    const enough = id => Math.min(need(id), bought(id) * X.CALL[2]),
+      kindsLed = () => new Set(led().flatMap(r => (r.w ? [r.k, r.w] : [r.k])));
     function calls(id) {
-      const own = bought(id),
-        n = mass(id);
-      if (!own || n >= Math.min(need(id), own * X.CALL[2])) return 0;
+      const n = mass(id);
+      if (n >= enough(id)) return 0;
       let k = 0;
       for (const r of led()) if (r.k === id || r.w === id) k += X.TIERS[r.t].call * (r.k === id ? 1 : 0.5);
       return k * (X.CALL[0] + X.CALL[1] * n) * x('call.speed');
     }
     function recruit(n) {
       let got = 0;
-      for (const id of new Set(led().flatMap(r => (r.w ? [r.k, r.w] : [r.k]))))
+      for (const id of kindsLed())
         if (bought(id)) {
           S.free[id] = (S.free[id] || 0) + n;
           got += n;
@@ -398,7 +513,7 @@
       if (!AB[id] || n < need(id)) return false;
       const own = bought(id),
         was = S.giga[id] || { n: 0, m: 0, o: 0, k: 0, lv: 0 },
-        k = steps(own),
+        k = id === 'surinam' ? 0 : steps(own), // more of them have never made her any better at it
         best = Math.max(k, was.k);
       S.giga[id] = { n: was.n * Math.pow(2, was.k - best) + X.WORTH * n * Math.pow(2, k - best), m: was.m + n, o: was.o + own, k: best, lv: was.lv + 1 };
       S.toads[id] = 0;
@@ -427,37 +542,40 @@
           const [a, b] = r.e;
           list.push({ key: 'rare.' + r.u, from: 'rare', kind: r.k, rare: r, name: X.BLENDS[a][b], does: X.VERBS[a].does + ' ' + X.MODS[b].does, best: X.MODS[b].night ? 'night' : '', lv: 1, cool: 200, row: X.VERBS[a], verb: a, mod: b });
         }
+      const speed = x('power.speed');
       for (const q of list) {
-        q.secs = q.cool / x('power.speed');
-        q.left = S.cool[q.key] || 0;
+        q.secs = q.cool / speed; // S.cool counts for somebody who is not quick at all, so that being quick helps all the time and not only at the start
+        q.left = (S.cool[q.key] || 0) / speed;
         q.now = !!q.best && now(q.best);
       }
       return list;
     }
+    const there = key => S.giga[key.slice(5)] !== undefined || active().some(r => 'rare.' + r.u === key); // can it be pressed at all?
     // Use one. What comes back is the ability while it is going on: whoever shows it says so (o.mine = true), and says how well it went,
     // from 0 to 1, with settle(). If nobody does, it is over at once and pays the middle.
     function cast(key, o = {}) {
-      const q = abilities().find(q => q.key === key);
+      const q = abilities().find(q => q.key === key),
+        copy = q && q.row.id === 'clawed';
       if (!q || q.left > 0) return null;
-      if (!o.auto) S.quiet = q.kind === 'glass' && q.from === 'giga' ? S.quiet : 0;
-      const t = begin(q, o);
-      S.cool[key] = q.secs;
+      if (!o.auto && (copy && last ? last.q : q).row.id !== 'glass') S.quiet = 0; // pressing a button is a noise, but not when you are holding your breath
+      S.cool[key] = q.cool;
       S.life.casts = (S.life.casts || 0) + 1;
-      if (q.row.id !== 'clawed') last = { q, at: S.life.secs };
+      if (q.rare) q.rare.c = 1;
+      const t = begin(q, o);
+      if (!copy) last = { q, at: S.life.secs };
       return t;
     }
     function begin(q, o = {}) {
-      if (q.row.id === 'clawed') {
-        // the same as last time, whatever it was
-        if (last) {
-          const t = begin(last.q, { ...o, copy: true });
-          t.copied = true;
-          return t;
-        }
+      if (q.row.id === 'clawed' && last) {
+        // The same as last time, whatever it was. If that was only a moment ago it is twice as good, and so it is if the moment is right for it.
+        const { q: c } = last,
+          t = begin(now('after') && !now(c.best) ? { ...c, best: 'after' } : c, { ...o, copy: true });
+        t.copied = true;
+        return t;
       }
       const m = q.mod ? X.MODS[q.mod] : {},
         r = q.row,
-        best = now(q.best) && !m.night,
+        best = now(q.best) && !(m.night && q.best === 'night'), // that is what is in its blood, and it is in the sum already
         t = {
           id: S.uid++,
           q,
@@ -469,6 +587,7 @@
           best: best || (!!m.night && D.night),
           auto: !!o.auto,
           copy: !!o.copy,
+          away: away(), // nobody is looking
           raining: D.raining,
           power:
             x('power.power') *
@@ -494,7 +613,7 @@
         touch();
       }
       if (r.recruits || m.recruits) t.recruits = recruit(Math.round(((r.recruits || 0) + (o.again ? 0 : m.recruits || 0)) * Math.min(3, t.power)));
-      if (r.older) for (const e of S.eggs) e.left = Math.max(0, e.left - r.older * t.power);
+      if (r.older) for (const e of S.eggs) older(e, r.older * t.power);
       if (q.row.id === 'spadefoot' && !D.raining && x('never.rain') === 1) {
         rain(40 * x('rain.len'));
         t.secs = 15;
@@ -503,9 +622,17 @@
       if (q.row.id === 'purple') t.lumps = mix([{ what: 'flies', k: 1.4 }, { what: 'odd', k: 0.6 }, { what: S.box.have < D.boxRoom && Math.random() < 0.35 ? 'box' : 'worm', k: 0.5 }]);
       t.left = t.time + 6; // and if nobody ever says how it went
       open.push(t);
+      owe();
       emit('cast', t);
       if (!t.mine) settle(t, 0.5);
       return t;
+    }
+    // What is still to come. If the page is shut before it does, it is paid when the page is opened again.
+    const due = t => 0.8 * t.secs * t.power * (t.auto ? 0.6 : 1) + t.extra,
+      owe = () => (S.due = open.reduce((n, t) => n + due(t), 0) + later.reduce((n, q) => n + q.due, 0));
+    function wake() {
+      if (S.due > 0) gain(Math.floor(D.steady * S.due));
+      S.due = 0;
     }
     const mix = a => {
       for (let i = a.length - 1; i > 0; i--) {
@@ -523,12 +650,19 @@
     }
     // One of the three lumps of mud. i: which.
     function dig(t, i) {
-      if (t.done || !t.lumps || t.dug !== undefined) return null;
+      const l = !t.done && t.dug === undefined && t.lumps && t.lumps[i];
+      if (!l) return null;
       t.dug = i;
-      const l = t.lumps[i];
-      if (l.what === 'box') keepBox('dug');
+      if (l.what === 'box' && !keepBox('dug')) Object.assign(l, { what: 'flies', k: 1.4 }); // since then another one has come, and there is no room
       if (l.what === 'odd') l.fly = (spawnSpecial('') || {}).uid;
       return l;
+    }
+    // What it will pay if it goes so well. Whoever is showing it may want to say so before it is over.
+    function worth(t, score = 0.5) {
+      let k = 0.4 + 0.8 * clamp(+score || 0, 0, 1);
+      if (t.q.row.id === 'cane') k = !t.mine ? 0.8 : t.pot ? Math.min(4, t.pot) : 0.15;
+      if (t.lumps) k = t.dug === undefined ? 0.8 : t.lumps[t.dug].k;
+      return Math.max(1, Math.floor(D.steady * (t.secs * k * t.power * (t.auto ? 0.6 : 1) + t.extra)));
     }
     function settle(t, score = 0.5) {
       if (!t || t.done) return 0;
@@ -536,37 +670,73 @@
       const i = open.indexOf(t);
       if (i >= 0) open.splice(i, 1);
       score = clamp(+score || 0, 0, 1);
-      let k = 0.4 + 0.8 * score;
-      if (t.q.row.id === 'cane') k = !t.mine ? 0.8 : t.pot ? Math.min(4, t.pot) : 0.15;
-      if (t.lumps) k = t.dug === undefined ? 0.8 : t.lumps[t.dug].k;
-      const n = Math.max(1, Math.floor(seconds(t.secs * k * t.power * (t.auto ? 0.6 : 1) + t.extra)));
+      const n = worth(t, score);
       gain(n);
-      emit('castEnd', { cast: t, n, score });
-      // some of them do it twice
-      if (t.again) later.push({ left: 5, q: t.q, again: t.again, auto: t.auto });
+      if (t.again) later.push({ left: 5, q: t.q, again: t.again, auto: t.auto, due: due(t) * t.again }); // some of them do it twice
+      owe();
+      emit('castEnd', { cast: t, n, score, away: away() });
       return n;
     }
     const later = [];
 
     /* ---------- the box ---------- */
-    // How lucky a box is goes by how many minutes of the pond's flies you pour in, so it costs the same at every size of pond.
-    const minute = () => Math.max(50, 60 * Math.max(D.income, D.click * 1.2), 0.5 * add('start.flies') * x('start.flies')),
+    // What the pond makes by day, in the dry, with nobody on anything and a finger on the glass: the least it ever makes.
+    let low = 0,
+      turn = 0;
+    function plain() {
+      if (turn === D.turn) return low;
+      const was = {},
+        peak = S.life.peak;
+      for (const k of ['time', 'quiet', 'rain', 'buffs', 'act', 'cheer']) was[k] = S[k];
+      Object.assign(S, { time: 0.3, quiet: 0, rain: { left: 0 }, buffs: {}, act: { left: 0 }, cheer: { left: 0 } });
+      recalc();
+      low = Math.max(D.income, D.click * 1.2);
+      Object.assign(S, was);
+      recalc();
+      S.life.peak = peak;
+      turn = D.turn;
+      return low;
+    }
+    // How lucky a box is goes by how many minutes of the pond's flies you pour in, so it costs the same at every size of pond. And at every
+    // hour: a minute is what the pond has made lately, on average, unless it is still growing. So nobody has to wait for a moment when their
+    // frogs are asleep to open one, or take off their hats first.
+    const minute = () => Math.max(50, 60 * Math.max(plain(), S.run.pace), 0.5 * add('start.flies') * x('start.flies')),
       least = () => Math.ceil(minute() / 6),
       patience = () => Math.min(3, PATIENT * (S.box.dry || 0)) + Math.min(3, KIND * (S.box.kind || 0)) + add('box.luck'),
       luck = spent => Math.log2(1 + Math.max(0, spent) / minute()) + patience();
     // The odds of each tier, for so many flies. These are the real ones, and the page shows them.
     function odds(spent) {
-      const l = luck(spent),
-        w = X.TIERS.map((q, i) => (i || S.life.boxes ? q.weight * Math.pow(q.grow, l) : 0)), // the very first one is always at least rare
+      const l = Math.min(1e3, luck(spent)),
+        by = X.TIERS.map(q => l * Math.log(q.grow)),
+        top = Math.max(...by), // next to the largest, or else somebody with a great many flies would have nothing but infinities in here
+        w = X.TIERS.map((q, i) => (i || S.life.boxes ? q.weight * Math.exp(by[i] - top) : 0)), // the very first one is always at least rare
         all = w.reduce((a, b) => a + b, 0);
       return w.map(v => v / all);
     }
+    // how: you had it (tap), it is in the reeds (stuck), somebody dug it up (dug), or nobody was looking (away). One that is on its way always
+    // has a place, whatever else turns up in the meantime, so none is ever lost.
     function keepBox(how) {
-      S.box.afloat = 0;
-      if (S.box.have >= D.boxRoom) return false;
-      S.box.have++;
-      emit('boxKept', { how, have: S.box.have });
+      const B = S.box,
+        dug = how === 'dug',
+        came = !dug && (how === 'stuck' || B.afloat > 0);
+      if (!came && B.have + (B.afloat > 0 ? 1 : 0) >= D.boxRoom) return false;
+      if (!dug) B.afloat = 0;
+      B.have++;
+      if (how === 'stuck' || how === 'away') B.reeds = (B.reeds || 0) + 1; // of those that wait, how many are still in the reeds
+      emit('boxKept', { how, have: B.have });
       return true;
+    }
+    // One of them is brought out of the reeds.
+    function fetchBox() {
+      if (!(S.box.reeds > 0)) return false;
+      S.box.reeds--;
+      return true;
+    }
+    // Which one it is, if these are the odds. Never one that cannot be.
+    function draw(o) {
+      let v = Math.random();
+      const t = o.findIndex(q => q > 0 && (v -= q) < 0);
+      return t < 0 ? o.reduce((m, q, i) => (q > o[m] ? i : m), 0) : t;
     }
     function kindFor() {
       const list = X.TOADS.filter(q => S.met[q.id]);
@@ -578,11 +748,9 @@
       const o = odds(spent),
         l = luck(spent);
       if (!pay(spent)) return null;
-      let v = Math.random(),
-        t = 0;
-      while (t < o.length - 1 && (v -= o[t]) > 0) t++;
-      while (t && !o[t]) t--;
+      const t = draw(o);
       S.box.have--;
+      S.box.reeds = Math.min(S.box.reeds || 0, S.box.have);
       S.life.boxes = (S.life.boxes || 0) + 1;
       S.box.dry = t >= 3 ? 0 : (S.box.dry || 0) + 1;
       S.box.kind = 0;
@@ -662,19 +830,17 @@
       };
     }
     function young(a, b) {
-      const m = match(a, b);
-      let v = Math.random(),
-        t = 0;
-      while (t < 5 && (v -= m.tiers[t]) > 0) t++;
-      while (t && !m.tiers[t]) t--;
-      const [p, q] = Math.random() < 0.5 ? [a, b] : [b, a], // whose legs it has
+      const m = match(a, b),
+        t = draw(m.tiers),
+        [p, q] = Math.random() < 0.5 ? [a, b] : [b, a], // whose legs it has
         other = [q.k, q.w, p.w].filter(k => k && k !== p.k),
         n = {},
+        both = k => (a.n[k] && b.n[k] ? 1 : 0),
         most = X.TIERS[t].knacks + 1;
       for (const k of m.knacks) if (Math.random() < k.p) n[k.id] = k.lv;
-      if (!Object.keys(n).length || Math.random() < 0.12) n[pick(X.KNACKS).id] = 1;
+      if (!Object.keys(n).length || Math.random() < 0.12) n[pick(X.KNACKS.filter(k => !n[k.id])).id] = 1; // something nobody in the family could do
       const keep = Object.entries(n)
-          .sort((c, d) => d[1] - c[1])
+          .sort((c, d) => both(d[0]) - both(c[0]) || d[1] - c[1]) // what both of them could do comes first
           .slice(0, most),
         r = { u: 0, k: p.k, w: other.length ? (q.k !== p.k ? q.k : pick(other)) : '', t, e: [pick(p.e), pick(q.e)], n: Object.fromEntries(keep), l: mixLook(p.l, q.l, t), g: 1 + Math.max(a.g || 0, b.g || 0), m: '', v: 0, z: 0, p: [a.m, b.m] };
       r.m = called(r);
@@ -698,9 +864,13 @@
       const e = S.eggs.find(q => q.u === u);
       if (!e || e.left <= 0 || e.warm >= e.secs / 3) return false;
       e.warm += 3;
-      e.left = Math.max(0, e.left - 3);
+      older(e, 3);
       S.quiet = 0;
       return true;
+    }
+    // However it gets there, it says when it is ready.
+    function older(e, secs) {
+      if (e.left > 0 && !(e.left = Math.max(0, e.left - secs))) emit('ripe', { egg: e });
     }
     function hatchEgg(u) {
       const e = S.eggs.find(q => q.u === u);
@@ -713,54 +883,59 @@
     }
 
     /* ---------- time ---------- */
-    let sec = 0;
-    function tick(dt) {
+    const LATELY = 600; // how long the pond remembers what it used to make, in seconds
+    let beat = 0;
+    // off: how much more the pond makes than usual, if nobody is there
+    function tick(dt, off = 1) {
       const loud = !away(),
         B = S.box;
+      if (B.afloat > 0 && (B.afloat -= dt) <= 0) keepBox('stuck'); // in the reeds. It will wait
+      if (open.length)
+        for (const t of open.slice())
+          if (!t.done && (t.left -= dt) <= 0) {
+            t.mine = false; // whoever was showing it has gone home
+            settle(t, 0.5);
+          }
+      if (later.length)
+        for (const q of later.slice())
+          if ((q.left -= dt) <= 0) {
+            later.splice(later.indexOf(q), 1);
+            begin(q.q, { auto: q.auto, again: q.again });
+          }
+      // None of the rest can be seen from one picture to the next, so it is enough to look at it four times a second.
+      if ((beat += dt) < 0.25) return;
+      dt = beat;
+      beat = 0;
+      S.run.pace += (D.income * off - S.run.pace) * (1 - Math.exp(-dt / LATELY));
       if (!B.on && (S.life.metas || S.run.made >= 2e5)) {
         B.on = 1; // somebody has lost one
         B.next = 30;
       }
-      if (B.afloat > 0) {
-        if ((B.afloat -= dt) <= 0) keepBox('stuck'); // in the reeds. It will wait
-      } else if (B.on && B.have < D.boxRoom && (B.next -= dt) <= 0) {
-        B.next = (360 / x('box.rate')) * (0.5 + Math.random());
+      if (B.on && !(B.afloat > 0) && B.have < D.boxRoom && (B.next -= dt * x('box.rate')) <= 0) {
+        B.next = 360 * (0.5 + Math.random());
         if (loud) {
           B.afloat = 80;
           emit('box', { first: !S.life.boxes });
         } else keepBox('away');
       }
-      for (const e of S.eggs)
-        if (e.left > 0 && (e.left -= dt * x('egg.speed')) <= 0) {
-          e.left = 0;
-          emit('ripe', { egg: e });
-        }
+      for (const e of S.eggs) older(e, dt * x('egg.speed'));
       for (const r of S.rares) if (r.z > 0) r.z = Math.max(0, r.z - dt);
-      for (const k in S.cool) if ((S.cool[k] -= dt) <= 0) {
-        delete S.cool[k];
-        emit('abilityReady', k);
+      for (const k in S.cool)
+        if ((S.cool[k] -= dt * x('power.speed')) <= 0) {
+          delete S.cool[k];
+          if (there(k)) emit('abilityReady', k);
+        }
+      for (const id of kindsLed()) {
+        const c = calls(id);
+        if (!c) continue;
+        const a = (S.acc['call.' + id] || 0) + (c / 60) * dt,
+          w = Math.floor(a),
+          had = S.free[id] || 0;
+        S.acc['call.' + id] = a - w;
+        if (!w) continue;
+        S.free[id] = Math.min(had + w, Math.max(had, enough(id) - bought(id)));
+        if (loud && S.free[id] > had) emit('recruit', { kind: id, n: S.free[id] - had, by: (led().find(r => r.k === id) || led().find(r => r.w === id)).u });
       }
-      for (const t of open.slice()) if ((t.left -= dt) <= 0) settle(t, 0.5);
-      for (const q of later.slice())
-        if ((q.left -= dt) <= 0) {
-          later.splice(later.indexOf(q), 1);
-          begin(q.q, { auto: q.auto, again: q.again });
-        }
-      for (const r of led())
-        for (const id of r.w ? [r.k, r.w] : [r.k]) {
-          const c = calls(id);
-          if (!c) continue;
-          const a = (S.acc['call.' + id] || 0) + (c / 60) * dt / led().filter(q => q.k === id || q.w === id).length,
-            w = Math.floor(a);
-          S.acc['call.' + id] = a - w;
-          if (w) {
-            S.free[id] = Math.min((S.free[id] || 0) + w, Math.max(S.free[id] || 0, need(id) - bought(id)));
-            touch();
-            if (loud) emit('recruit', { kind: id, n: w, by: r.u });
-          }
-        }
-      if ((sec += dt) < 1) return;
-      sec = 0;
       const told = (S.run.ready = S.run.ready || {}),
         grown = (S.run.grown = S.run.grown || {});
       for (const q of X.ABILITIES) {
@@ -775,22 +950,22 @@
           emit('army', { kind: q.id, n });
         }
       }
-      if (!loud) return;
-      // a kind that is grown up does its trick now and then, small, without being asked
-      if ((trick -= 1) <= 0) {
-        trick = 45 + Math.random() * 40;
+      // A kind that is grown up does its trick now and then, small, without being asked, and also when nobody is looking.
+      for (trick -= dt; trick <= 0; trick += 45 + Math.random() * 40) {
         const list = X.ABILITIES.filter(q => mass(q.id) >= X.GROWN && !S.giga[q.id] && q.id !== 'clawed');
-        if (list.length) {
-          const q = pick(list),
-            n = Math.max(1, Math.floor(seconds(4)));
-          gain(n);
-          emit('trick', { kind: q.id, n });
-        }
+        if (!list.length) continue;
+        const q = pick(list),
+          n = Math.max(1, Math.floor(D.steady * 4 * off));
+        gain(n);
+        if (loud) emit('trick', { kind: q.id, n });
       }
-      if (add('auto.power') && S.auto.power !== 0) {
-        const q = abilities().find(q => !q.left && (!q.best || q.now || Math.random() < 0.02));
-        if (q && !open.length) cast(q.key, { auto: true });
-      }
+      // And whoever has the instinct for it uses the others by themselves, one at a time, at a good moment if there is one.
+      if (add('auto.power') && S.auto.power !== 0 && !(loud && open.length))
+        for (const q of abilities())
+          if (!q.left && (!q.best || q.now || Math.random() < 0.02 * dt)) {
+            cast(q.key, { auto: true });
+            if (loud) break;
+          }
     }
     // A new life. The rares, the eggs and the boxes stay; the giga frogs were made of toads, and toads do not.
     function meta() {
@@ -799,8 +974,10 @@
         .slice(0, add('giga.keep'));
       S.giga = Object.fromEntries(keep.map(([k]) => [k, { n: X.NEED * X.WORTH, m: X.NEED, o: 0, k: 0, lv: 1 }]));
       S.cool = {};
-      S.box.afloat = 0;
-      open.length = later.length = 0;
+      if (S.box.afloat > 0) keepBox('stuck'); // you were not looking. It has got as far as the reeds
+      S.box.in = 0; // whatever has been poured into one that is still shut was flies, and flies do not
+      for (const t of open) t.done = true; // nobody is paid in this life for something that was done in the last one
+      open.length = later.length = S.due = 0;
       last = null;
     }
 
@@ -808,12 +985,13 @@
       first, then, tick, meta,
       of, led, active, mass, need, ready, calls, now, leads, strength, full, room: ROOM,
       lead, unlead, merge, recruit,
-      abilities, cast, settle, dare, dig, open,
-      minute, least, luck, patience, odds, keepBox, openBox,
+      abilities, cast, settle, worth, dare, dig, open,
+      minute, least, luck, patience, odds, keepBox, fetchBox, openBox,
       match, lay, warm, hatchEgg, release, rename,
-      make, join, called
+      make, join, called,
+      would, wake
     };
   }
 
-  TE.rares = { rules, rollLook, mixLook, shown, words };
+  TE.rares = { rules, mend, rollLook, mixLook, shown, words };
 })(typeof window !== 'undefined' ? window : globalThis);
