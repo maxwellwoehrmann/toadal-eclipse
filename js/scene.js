@@ -19,7 +19,7 @@
     redeye: [[0.774, 0.272], [0.846, 0.306], [0.912, 0.272], [0.828, 0.226]],
     bullfrog: [[0.881, 0.604], [0.958, 0.696], [0.895, 0.795]],
     dart: [[0.122, 0.153], [0.176, 0.19], [0.068, 0.19], [0.221, 0.135]],
-    surinam: [[0.752, 0.706], [0.283, 0.738], [0.807, 0.601]],
+    surinam: [[0.752, 0.706], [0.31, 0.5], [0.807, 0.601]],
     wood: [[0.807, 0.071], [0.876, 0.121], [0.754, 0.081]],
     cane: [[0.174, 0.504], [0.07, 0.512], [0.139, 0.584], [0.035, 0.641], [0.095, 0.721]],
     spadefoot: [[0.225, 1.03], [0.115, 1.014], [0.03, 1.03]],
@@ -551,10 +551,13 @@
       oy = Math.sin(f.t * 3) * S.U * 0.02;
     }
     if (f.type === 'butter') oy = Math.sin(f.t * 5) * S.U * 0.14;
+    const y0 = f.y,
+      low = flyBottom() + S.H * 0.03;
     f.x += (f.vx + ox) * dt;
     f.y += (f.vy + oy) * dt;
     if (!f.perch && !f.leaving) {
-      f.y = clamp(f.y, flyTop() * 0.7, flyBottom() + S.H * 0.03);
+      // The sky holds those who are in it. Whoever has been sitting on a lily pad has to fly up there first, and has not arrived yet.
+      if (y0 >= flyTop() * 0.7 && y0 <= low) f.y = clamp(f.y, flyTop() * 0.7, low);
       if (behind(f.x, f.y)) {
         f.y += S.U * 0.5 * dt;
         f.vy = Math.max(f.vy, S.U * 0.1);
@@ -2083,6 +2086,7 @@
     const list = S.babies.map(b => ({ v: depthOf(b.y) + 0.001, draw: c => baby(c, b) }));
     if (S.parcel) list.push({ v: S.hero.v + 0.001, draw: present });
     if (TE.guests) list.push(...TE.guests.among());
+    if (S.bg.swims(S.env)) list.push({ v: 0.04, draw: (c, W, H) => S.bg.swim(c, W, H, S.env) });
     return list;
   }
   // When it may be opened it cannot keep still.

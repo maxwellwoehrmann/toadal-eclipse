@@ -990,10 +990,15 @@ em {
 #buffs {
   transition: opacity 0.2s;
 }
-.paired #buffs,
-.croaking #buffs,
-.reaching #buffs {
+.paired #buffs {
   opacity: 0;
+}
+/* on a narrow pond there is no room for these next to something large. On a wide one they stay */
+@media (max-width: 979px) {
+  .croaking #buffs,
+  .reaching #buffs {
+    opacity: 0;
+  }
 }
 /* Between two lives nothing can be bought. When it gets dark on the water it gets dark on the bank as well. */
 #game.between {
@@ -1644,6 +1649,13 @@ textarea {
   font: 400 21px/1.1 var(--fat);
   color: #c42a55;
 }
+/* on a phone it is taller than the pond, so it lies over both the pond and the bank */
+@media (max-width: 639px) {
+  #game > .back {
+    position: fixed;
+    top: 76px;
+  }
+}
 .back.off,
 .wallfly.off {
   opacity: 0;
@@ -1733,7 +1745,7 @@ textarea {
 }
 /* the buttons step back a little. The count does not */
 #game.shy :is(#corner, #climb, #btnCroak, #btnStretch, .post) {
-  opacity: 0.3;
+  opacity: 0.5;
   transition: opacity 1.4s;
 }
 

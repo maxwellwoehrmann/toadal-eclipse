@@ -69,7 +69,7 @@
       specials: [],
       nextSpecial: 70,
       web: [],
-      act: { id: '', left: 0, next: 300 },
+      act: { id: '', left: 0, next: 45 },
       moonType: '',
       golden: 0,
       mum: null,
@@ -337,7 +337,8 @@
       }
       return ok > 0;
     }
-    const upOpen = u => !owned(u) && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(u.rival && S.up[u.rival]) && met(u.need);
+    const noWeather = () => x('never.rain') > 1 || x('always.rain') > 1; // where it never rains, or never stops, nobody sells you more of it
+    const upOpen = u => !owned(u) && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(u.rival && S.up[u.rival]) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
     function buyUp(id) {
       const u = X.UP[id];
       if (!u || !upOpen(u) || !pay(upCost(u))) return false;
@@ -346,6 +347,19 @@
       recalc();
       emit('upgrade', u, auto);
       return true;
+    }
+    // What k more of one kind would really add to the pond: the rules are worked out with them in it, and then without. 0.1 is ten per cent.
+    function wouldAdd(id, k) {
+      const was = D.income,
+        peak = S.life.peak,
+        own = S.toads[id];
+      S.toads[id] = (own || 0) + k;
+      const now = recalc().income;
+      if (own === undefined) delete S.toads[id];
+      else S.toads[id] = own;
+      recalc();
+      S.life.peak = peak;
+      return was > 0 ? now / was - 1 : 0;
     }
     const geneOpen = q => !q.from || !q.from.length || q.from.some(f => S.genes[f]);
     function buyGene(id) {
@@ -502,7 +516,10 @@
         n = st.n,
         pay = n >= X.BURP_AT && (S.flags.bent || S.life.metas) ? Math.max(1, Math.floor((st.sum || 0) * 0.06 * (n / (n + 60)))) : 0; // not on the very first evening: there is a fly to be followed
       st.n = st.left = st.sum = 0;
-      if (pay) gain(pay);
+      if (pay) {
+        gain(pay);
+        S.life.small = (S.life.small || 0) + 1; // burps, that is. The great ones are counted by themselves
+      }
       if (loud) emit('streakEnd', { n, pay });
     }
     function cheer(id) {
@@ -813,7 +830,7 @@
       S.croak = 0;
       S.streak = { n: 0, left: 0 };
       S.cheer = { id: '', left: 0 };
-      S.act = { id: '', left: 0, next: 300 };
+      S.act = { id: '', left: 0, next: 45 };
       S.stork = 150;
       S.nextSpecial = 40;
       S.time = 0.33;
@@ -970,7 +987,7 @@
       if (act.left > 0) {
         if ((act.left -= dt) <= 0) {
           act.left = 0;
-          act.next = 700 + Math.random() * 500;
+          act.next = 70 + Math.random() * 50;
           touch();
           emit('actEnd', act.id);
         }
@@ -1075,6 +1092,7 @@
       toadShown,
       upgradesOpen,
       buyToad,
+      wouldAdd,
       buyStretch,
       buyUp,
       buyGene,

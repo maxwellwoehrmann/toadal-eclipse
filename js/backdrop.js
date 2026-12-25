@@ -13,6 +13,7 @@
   // ART[pond] = { light: four moods, far(c,w,hz,u,L): everything beyond the water, and optionally
   //   water(c,w,h,hz,u,L): what is below the horizon, front(c,w,h,u,L,t): the dark frame nearest us,
   //   pad(c,x,y,r,o): what a toad sits on, extra(c,w,h,hz,u,L,t): something small that moves, behind the toads,
+  //   swim(c,w,h,hz,u,L,t): somebody who swims about in front of the far row of toads and behind the rest,
   //   pool(c,w,h,hz,u): the outline of the water, where it does not go all the way to the edges,
   //   stands(c,w,h,hz,u,L): what sticks out of the water, which keeps still when the water does not }
   const ART = {
@@ -802,7 +803,12 @@
       const A = ART[s.pond];
       if (A && A.extra) A.extra(c, w, h, s.horizon * h, Math.min(w, h * 1.15), L, s.t);
     }
-    return { back, moon, hang, sky, glints, front, shade, extra, shapes, travel, light: () => L, stars, clouds, cloudAt };
+    // Somebody who lives in this pond and swims about in it, just in front of the far row of toads and behind everybody else.
+    const swims = s => !!(ART[s.pond] || {}).swim;
+    function swim(c, w, h, s) {
+      ART[s.pond].swim(c, w, h, s.horizon * h, Math.min(w, h * 1.15), L, s.t);
+    }
+    return { back, moon, hang, sky, glints, front, shade, extra, swims, swim, shapes, travel, light: () => L, stars, clouds, cloudAt };
   }
 
   // Is there water at this place, across the pond and down it (0 to 1)? Most ponds are nothing else. The ones where the water does not

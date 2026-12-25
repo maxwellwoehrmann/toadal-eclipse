@@ -258,8 +258,7 @@
       const k = (S.guests[w.id] = (S.guests[w.id] || 0) + 1);
       S.guestIn = 150 + Math.random() * 130;
       if (k === 1) {
-        const b = $('#tabs [data-tab=guide]');
-        if (b && TE.ui.tab !== 'guide') b.classList.add('new');
+        TE.ui.news('callers');
       }
       TE.game.emit('guest', w.id);
     } else S.guestIn = 45;
@@ -319,7 +318,7 @@
       if (S.quiet > 40 && !busy() && (S.guestIn -= dt) <= 0 && !V.taken('guests')) call();
       return;
     }
-    if (busy()) return end('early');
+    if (busy() && !(n.fled && V.carry)) return end('early'); // whoever is leaving already goes on leaving
     if (S.quiet < 0.3 && !n.fled) scare();
     if (!F.now) return;
     const w = n.w;
@@ -368,7 +367,7 @@
       front(c, W, H, U, n, t) {
         const k = U * 0.003,
           px = W + U * (0.136 + (1 - n.in) * 0.62),
-          py = H * 0.83 - 69 * k,
+          py = H * 0.95 - 69 * k, // she drinks from the open water in front, and not from your lily pad
           a = n.dip * -0.38,
           ex = px - 135 * k,
           ey = py - 13 * k;
@@ -390,7 +389,7 @@
           lap: n.dip > 0.92 ? 1 : 0
         });
         c.restore();
-        if (n.dip > 0.8) wet(c, px - 186 * k * Math.cos(a), py + 72 * k, U * 0.05, t);
+        if (n.dip > 0.8 && S.pond !== 'frozen') wet(c, px - 186 * k * Math.cos(a), py + 72 * k, U * 0.05, t);
       }
     },
     heron: {
@@ -411,7 +410,7 @@
       front(c, W, H, U, n, t) {
         const k = U * 0.0026,
           x = W - U * 0.115 + (1 - n.in) * U * 0.62,
-          y = H * 0.965,
+          y = H * 0.99, // nearer than the axolotls
           near = n.wary || n.f,
           hx = x + lerp(-46, -92, n.stoop || 0) * k,
           hy = y + lerp(-236, -150, n.stoop || 0) * k;
@@ -567,9 +566,8 @@
     const w = WHO.find(w => w.at.includes(S.pond) && !S.guests[w.id] && !S.prints[w.id]);
     if (!w) return '';
     S.prints[w.id] = 1;
-    const b = $('#tabs [data-tab=guide]');
-    if (b) b.classList.add('new');
-    return 'Somebody has been. There are prints by the water.';
+    TE.ui.news('callers');
+    return 'Somebody has been. The prints are in the Guide, under Callers.';
   }
   F.any = () => many(TE.game.state.guests) + many(TE.game.state.prints) > 0;
   F.key = () => JSON.stringify([TE.game.state.guests, TE.game.state.prints]);

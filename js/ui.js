@@ -166,6 +166,12 @@
     talkT -= dt;
     talkMin -= dt;
     const v = $('#voice');
+    // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him.
+    if (TE.scene.H < 360 && talkP < 9 && (TE.moments.now || TE.scene.welcome())) {
+      v.classList.add('off');
+      talkT = 0;
+      return;
+    }
     if (talkT > 0) return;
     const now = performance.now();
     talk = talk.filter(q => q.p >= 4 || q.keep || now - q.at < (q.p < 3 ? 7000 : 18000)); // a remark that has missed its moment is not made
@@ -218,7 +224,7 @@
     const p = el('div', 'panel');
     p.id = 'p-pond';
     p.innerHTML = `<div class="two"><div><div id="stretchBox" hidden><button class="stretch buy" data-buy="stretch"><span><b>Stretch</b><small id="stFrom"></small></span><span class="pay">${price()}<small></small></span><span class="lick"><span class="rail"></span><span class="tip"></span><canvas></canvas></span></button><p id="stSay"></p></div>
-      <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="10">10</button><button data-n="0">Most</button></span></h2><div id="toads"></div></div></div>`;
+      <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="10">10</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
     return p;
   }
   function income() {
@@ -293,6 +299,14 @@
     if (id === 'wood' || D.x('all.ice') > 1) return `${fmt(d.total)} a second into the ice`;
     const share = D.perSecAll ? d.total / D.perSecAll : 0;
     return `${fmt(d.total)} a second` + (share > 0.005 ? `, ${Math.round(share * 100)}% of the pond` : '');
+  }
+  // What another one would do for the whole pond, with everything that comes of it. Worked out about once a second for each kind.
+  const worths = {};
+  function worth(id, k) {
+    const q = worths[id] || (worths[id] = { at: -1e9 }),
+      own = S.toads[id] || 0;
+    if (performance.now() - q.at > 1100 || q.k !== k || q.own !== own) Object.assign(q, { at: performance.now(), k, own, v: g.wouldAdd(id, k) });
+    return q.v;
   }
   // The one rule of each toad, with the number it has now and not the number it started with.
   const pc = v => +v.toFixed(1) + '%',
@@ -503,8 +517,8 @@
       if (RULE[id]) set(n.querySelector('.rule'), RULE[id](D.x));
       let more = '';
       if (ok && id !== 'axolotl' && D.income > 0) {
-        const pct = ((d.each * k) / D.income) * 100;
-        more = pct >= 0.1 && d.each ? '+' + (pct >= 10 ? Math.round(pct) : pct.toFixed(1)) + '%' : '';
+        const pct = worth(id, k) * 100;
+        more = pct >= 0.1 ? 'pond +' + (pct >= 10 ? Math.round(pct) : pct.toFixed(1)) + '%' : '';
       }
       payment(n, c, ok, k > 1 ? `for ${k}` : more);
       const pip = n.querySelector('.pips'),
@@ -551,7 +565,7 @@
       set(
         $('#metaNote'),
         n
-          ? `That is ${S.laid ? '+' + Math.round((n / S.laid) * 100) + '%' : 'your first'}. All flies +${((X.SPAWN_EACH + D.add('spawn.each')) * 100).toFixed(1)}% for every one you have ever laid. The next is ${wait(need + S.flies)}.`
+          ? `That makes all flies worth ${Math.max(1, Math.round((n * (X.SPAWN_EACH + D.add('spawn.each')) * 100) / D.spawnBonus))}% more, in every life after this one. The next is ${wait(need + S.flies)}.`
           : `You are ${fmt(need)} flies away from feeling the urge${income() > 0 ? ', about ' + span(need / income()) : ''}.`
       );
     }
@@ -1177,6 +1191,8 @@
   }
 
   /* ---------- over the water ---------- */
+  // What the Moon is up to, and what comes of it (data.js, ACTS).
+  const ACTS = { off: 'Dark Moon: toads +50%', lamp: 'Lamp Moon: all flies ×2', back: 'Moon turned away: Croak 3× as often' };
   let buffKey = '',
     measured = 0; // when to look again at how much sky the counter takes up
 
@@ -1336,7 +1352,7 @@
       .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
       .filter(b => b.q);
     if (D.raining) list.push({ id: 'rain', q: { name: `${S.pond === 'frozen' ? 'Snow' : 'Rain'}: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: S.rain.left });
-    if (S.act.left > 0) list.push({ id: 'act', q: { name: 'The Moon', fly: '' }, left: S.act.left });
+    if (S.act.left > 0) list.push({ id: 'act', q: { name: ACTS[S.act.id] || 'The Moon', fly: '' }, left: S.act.left });
     const k = list.map(b => b.id).join();
     if (k !== buffKey) {
       buffKey = k;
@@ -1471,8 +1487,20 @@
             : D.spawnNow >= S.laid * 0.5 || X.GENES.some(q => (S.genes[q.id] || 0) < (q.max || 1) && g.geneOpen(q) && S.spawn >= g.geneCost(q)))
       );
   }
+  let fresh = '';
+  // Something new in the Guide: a dot on the tab, and it opens at that page.
+  function news(p) {
+    const b = $('#tabs [data-tab=guide]');
+    if (!b || tab === 'guide') return;
+    fresh = p;
+    b.classList.add('new');
+  }
   function show(id) {
     tab = id;
+    if (id === 'guide' && fresh) {
+      page = fresh;
+      fresh = '';
+    }
     for (const p of $('#panels').children) p.hidden = p.id !== 'p-' + id;
     for (const b of $('#tabs').children) {
       b.setAttribute('aria-selected', b.dataset.tab === id);
@@ -1913,9 +1941,9 @@
     const n = el(
       'div',
       'back',
-      `<b>You were gone ${esc(span(r.secs))}.</b> ${who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.spent > r.flies * 0.1 ? (r.more ? ` They have spent ${say(r.spent)} on each other.` : ' They have spent it on each other.') : ''}${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
+      `<b>You were gone ${esc(span(r.secs))}.</b> ${who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.spent > r.flies * 0.1 ? (r.more ? ` They have spent ${say(r.spent)} of it in the shop.` : ' They have spent all of it in the shop.') : ''}${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
     );
-    $('#pond').append(n);
+    (innerWidth < 640 ? $('#game') : $('#pond')).append(n); // on a small phone it is taller than the pond
     n.setAttribute('role', 'status');
     const more = r.more === undefined ? r.flies : r.more; // some of it has been spent: they go shopping without you
     if (more) road.add({ n: more, t: 0.8, pace: 2 }); // and then it is all counted in, while you look
@@ -2018,8 +2046,8 @@
     }
     $('#edgeUp').hidden = !a || !!here;
     $('#edgeDown').hidden = !b || !!here;
-    set($('#edgeUp'), a + ' above you can afford');
-    set($('#edgeDown'), b + ' below you can afford');
+    set($('#edgeUp'), 'You can afford ' + a + ' above');
+    set($('#edgeDown'), 'You can afford ' + b + ' below');
   }
   function update(dt) {
     if (tick % 4 === 0) {
@@ -2044,6 +2072,7 @@
     update,
     voice,
     spoke: () => spokeAt,
+    news,
     roomy: () => matchMedia('(min-width: 640px) and (max-width: 979px) and (min-height: 431px), (min-width: 980px) and (min-height: 1000px)').matches, // as in style.css, .idea em
     show,
     refresh,

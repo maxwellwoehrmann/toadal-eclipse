@@ -754,6 +754,7 @@
     const q = V.hero,
       U = V.U;
     V.seen = 0;
+    if (V.bank.cv) V.bank.cv.width = V.bank.cv.width; // the water still remembers the cows
     dusk(0.45);
     cls('waking', true);
     V.after(0.16, () => cls('hatching', false));
@@ -783,6 +784,7 @@
         .sort((a, b) => a.i - b.i)
         .forEach((o, i) => {
           o.dropY -= i * V.H * 0.17;
+          TE.arrivals.spread(o, 0.001);
         });
     });
   }

@@ -1497,6 +1497,8 @@
       waving = true;
       raise(c, X, hz, u, L);
       flags(c, X, hz, u, L, t);
+    },
+    swim(c, w, h, hz, u, L, t) {
       const x = (((t * 0.005 + 0.42) % 1.3) - 0.15) * w,
         y = hz + u * (0.034 + Math.sin(t * 1.1) * 0.0008),
         s = u * 0.058;
@@ -3112,7 +3114,7 @@
   };
 
   for (const id of ['forest', 'moat', 'frozen', 'tarn'])
-    for (const hook of ['far', 'water', 'extra', 'front', 'pad']) {
+    for (const hook of ['far', 'water', 'extra', 'swim', 'front', 'pad']) {
       const fn = ART[id][hook];
       if (fn)
         ART[id][hook] = (c, ...rest) => {

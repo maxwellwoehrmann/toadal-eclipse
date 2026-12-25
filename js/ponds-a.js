@@ -680,7 +680,9 @@
         oval(c, dx, dy, u * (0.008 + z * 0.05), u * (0.003 + z * 0.016));
         edge(c, u * 0.003, alpha(L.glow, 0.5 * (1 - z)));
       }
-      // the duck goes from one side to the other, all night, and has seen nothing
+    },
+    // the duck goes from one side to the other, all night, and has seen nothing
+    swim(c, w, h, hz, u, L, t) {
       const p = t * 0.021 + 0.75,
         turn = clamp(Math.cos(p) * 30, -1, 1) || 0.01,
         x = w * (0.5 + Math.sin(p) * 0.36),
@@ -1936,8 +1938,9 @@
 
   // Whatever a hook does with the pen, it hands it back the way it was.
   for (const id of ['drain', 'golf', 'desert'])
-    for (const hook of ['far', 'water', 'extra', 'front', 'pad']) {
+    for (const hook of ['far', 'water', 'extra', 'swim', 'front', 'pad']) {
       const fn = ART[id][hook];
+      if (!fn) continue;
       ART[id][hook] = (c, ...rest) => {
         c.save();
         fn(c, ...rest);

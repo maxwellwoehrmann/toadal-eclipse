@@ -784,8 +784,7 @@
     // a joke is only told once, so it is never one of those that is left out
     const old = P.next.findIndex(q => !q.r.first);
     if (P.next.length > 3 && old >= 0) P.next.splice(old, 1);
-    const b = document.querySelector('#tabs [data-tab=guide]');
-    if (b && TE.ui.tab !== 'guide' && TE.main.once('twos')) b.classList.add('new');
+    if (TE.ui.tab !== 'guide' && TE.main.once('twos')) TE.ui.news('pairs');
   }
   // How long the narrator had better wait before he starts on something else.
   P.busy = () => (P.next.some(q => q.r.first) || (P.now && P.now.r.first && !P.now.go) ? 3 : 0);

@@ -147,14 +147,14 @@
   const DAYS = {
     '01-01': 'It is a new year. It is the same pond.',
     '02-02': 'Somewhere they are asking a groundhog about the weather. You are sitting in it.',
-    '02-14': 'Somebody has left a card on the lily pad. It says ribbit.',
+    '02-14': 'Everybody is being sent cards today. Yours would say ribbit.',
     '02-29': 'It is the extra day. They call it a leap year. You feel seen.',
     '03-20': 'It is World Frog Day. That is a real day. Toads may come.',
     '04-01': 'A butterfly has told you it is a fly. It says that every year.',
     '06-21': 'It is the longest day, or the shortest. It depends which way up you are.',
     '07-20': 'On this day in 1969 two people stood on the Moon. Neither of them licked it.',
     '10-31': 'Children are going round dressed as frogs. None of them has eaten a fly.',
-    '11-05': 'There are fireworks behind the hill. Nobody asked the pond.',
+    '11-05': 'There are fireworks somewhere tonight. Nobody asked the pond.',
     '12-21': 'In some places you would be under a log by now. You have too much on.',
     '12-24': 'Gerald has wrapped something. It is the shape of a fly.',
     '12-25': 'It is the day for opening things.',
@@ -325,7 +325,7 @@
       'A tailor did it once, with some jam, and got half a kingdom for it. You got seven flies.'
     ],
     ['k2', 'Standing room only', 'Bring home 15 flies on one lick', S => (S.life.bestLick || 0) >= 15, 'The ones at the back had to hold on.'],
-    ['k3', 'Manners', 'Burp 25 times', S => (S.life.burps || 0) >= 25, 'In some places it is a compliment to the cook. You are the cook.'],
+    ['k3', 'Manners', 'Burp 25 times', S => (S.life.burps || 0) + (S.life.small || 0) >= 25, 'In some places it is a compliment to the cook. You are the cook.'],
     ['k4', 'A betting toad', 'Win 10 bets', S => (S.life.bets || 0) >= 10, 'They have stopped betting. They still say it.'],
     ['q1', 'It thought it was safe', 'Catch 10 flies that were sitting still', S => S.life.settled >= 10, 'It had read about toads.'],
     ['q2', 'Nowhere to sit', 'Catch 200 flies that were sitting still', S => S.life.settled >= 200, 'Word has got round. They are standing.'],
@@ -368,7 +368,7 @@
     ['t4', 'It has got out of hand', 'Have 2,000 toads', (S, D) => D.total >= 2000, 'Nobody can remember it being in hand.'],
     ['t5', 'Everybody', 'Meet every kind of toad and frog', S => X.TOADS.every(q => S.met[q.id]), 'You have shaken a great many feet.'],
     ['t6', 'A hundred and two', 'Have 102 cane toads', (S, D) => D.toad.cane && D.toad.cane.n >= 102, 'That was how many it took, last time.'],
-    ['t7', 'A large family', 'Watch 1,000 toads climb out of her back', S => S.life.births >= 1e3, 'Christmas has become complicated.'],
+    ['t7', 'A large family', 'Watch 1,000 toads climb out of a Surinam toad', S => S.life.births >= 1e3, 'Christmas has become complicated.'],
     ['t8', 'Warm-hearted', 'Thaw the ice 25 times', S => S.life.thaws >= 25, 'The heart always goes first. You find that encouraging.'],
     ['t9', 'Nobody has said anything', 'Have an axolotl', S => S.axo >= 1, 'It is going to come up eventually.'],
     ['t10', 'Still not frogs', 'Have 10 axolotls', S => S.axo >= 10, 'There are ten of them now. They have started a club. It is for frogs.'],
@@ -427,13 +427,13 @@
       S => S.life.croaks >= 50,
       'They liked it so much in Athens that they put the play on twice.'
     ],
-    ['e3', 'An old pond', 'Leave it alone for three minutes at night', (S, D) => D.night && S.quiet >= 180, 'A frog jumps in. The sound of water.'],
+    ['e3', 'An old pond', 'Leave the pond alone for three minutes', S => S.quiet >= 180, 'A frog jumps in. The sound of water.'],
     ['e4', 'Kaeru', 'Come back after 8 hours away', S => S.life.longest >= 28800, 'Gerald says he was not worried. Nobody had asked.'],
-    ['e5', 'It is all right to touch the toads', 'Pet 20 of them', S => S.life.pets >= 20, 'They will not give you warts. These are not that kind.'],
+    ['e5', 'It is all right to touch the toads', 'Pet 20 toads', S => S.life.pets >= 20, 'They will not give you warts. These are not that kind.'],
     ['e8', 'Because you can', 'Put a toad on top of another toad', S => S.flags.stack, 'They let you.'],
     ['e6', 'Not yet', 'Try to lick the Moon 8 times', S => S.life.moonTaps >= 8, 'You will know when.'],
     ['e7', 'Moo', 'Touch the cow', S => S.flags.moo, 'She said it first.'],
-    ['u1', 'Self-improvement', 'Own 40 upgrades in one life', S => ups(S) >= 40, 'You sit in a pond, in forty different ways.'],
+    ['u1', 'Self-improvement', 'Own 40 improvements in one life', S => ups(S) >= 40, 'You sit in a pond, in forty different ways.'],
     [
       'v1',
       'Nobody move',
@@ -441,7 +441,7 @@
       S => own(S.guests) >= 1,
       'They thought that you were a rock. It is the nicest thing anybody has ever thought about you.'
     ],
-    ['v2', 'A good place to sit', 'Be called on by 8 different people', S => own(S.guests) >= 8, 'It has got round that nothing happens here.'],
+    ['v2', 'A good place to sit', 'Be called on by 8 different people, in more than one pond', S => own(S.guests) >= 8, 'It has got round that nothing happens here.'],
     [
       'z1',
       'Eaten by the toad',
@@ -449,7 +449,7 @@
       S => S.life.eclipses >= 1,
       'The Moon lights the whole world, and is eaten by the toad. Somebody wrote that down two thousand years ago.'
     ],
-    ['z2', 'It is allowed', 'Do nothing', S => S.hats.fly, 'It is still there.']
+    ['z2', 'It is allowed', 'Lick the Moon, then do nothing', S => S.hats.fly, 'It is still there.']
   ].map(([id, name, how, when, joke]) => ({ id, name, how, when, joke }));
 
 // What the others say when you have had enough.

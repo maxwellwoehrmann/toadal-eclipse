@@ -25,7 +25,6 @@
     idleT = 0,
     startT = 0,
     cardAt = 0,
-    wallAt = 0,
     doneAt = 0,
     quietAt = 0,
     wallFly = null,
@@ -156,10 +155,10 @@
       M = S.life,
       one = l => `${esc(span(l.secs))} of play, ${l.metas + 1} ${l.metas ? 'lives' : 'life'}, ${fmt(l.made)} flies`;
     const d = U.sheet(
-      `<h2>There is another pond</h2><p>It is yours, from another device: ${one(L)}.</p><p>This one: ${one(M)}.</p>`,
-      'Go to that one',
+      `<h2>There is another pond</h2><p>It is yours, from another device: ${one(L)}.</p><p>This one: ${one(M)}.</p><p>Only one of them can be kept.</p>`,
+      'Keep that one',
       () => adopt(far.save),
-      'Stay here'
+      'Keep this one'
     );
     // Only the button means stay. Closing it some other way leaves both ponds alone, and it asks again next time.
     let chose = false;
@@ -314,10 +313,11 @@
       deliver();
     }
     // something on the wall
-    if (!wallFly && L.caught >= 250 && S.run.secs > 420 && stage === 2) {
-      if (!wallAt) wallAt = performance.now() + (L.wall ? rnd(300, 620) : 20) * 1000;
-      else if (performance.now() > wallAt && U.tab === 'pond' && !document.querySelector('dialog')) {
-        wallAt = 0;
+    if (!wallFly && L.caught >= 250 && L.secs > 420 && stage === 2) {
+      // counted in time you have spent here, whichever life it is, and it goes on from where it was the next time you look in
+      if (!S.flags.wallAt) S.flags.wallAt = L.secs + (L.wall ? rnd(300, 620) : 20);
+      else if (L.secs > S.flags.wallAt && U.tab === 'pond' && !document.querySelector('dialog')) {
+        S.flags.wallAt = 0;
         landOnWall();
       }
     }
@@ -379,8 +379,7 @@
     setTimeout(() => {
       if (!n.isConnected) return;
       n.remove();
-      const b = $('#tabs [data-tab=guide]');
-      if (b && U.tab !== 'guide') b.classList.add('new');
+      U.news('cards'); // it is in the Guide now
     }, 60000);
     voice('There is a postcard for you.', { p: 2 });
   }
@@ -503,7 +502,7 @@
       })
       .on('ach', a => {
         V.hero.warts = D.warts + 1;
-        voice(`You have a new wart. ${a.name}.`, { p: D.warts > 3 ? 0.5 : 1 }); // after a few of them, only if nobody else is waiting to speak
+        voice(`You have a new wart. ${a.name}. All flies +1%.`, { p: D.warts > 3 ? 0.5 : 1 }); // after a few of them, only if nobody else is waiting to speak
         if (D.warts < 3) U.refresh();
       })
       .on('hat', h => {
@@ -665,7 +664,7 @@
     if (!D.canMeta || (TE.finale && TE.finale.on)) return;
     const first = !S.life.metas;
     U.sheet(
-      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>Your flies, toads, upgrades and tongue all go. You keep your spawn and genes, ${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
+      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, your improvements and the length of your tongue. You keep your spawn and genes, ${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
       first ? 'Lay the spawn' : `Lay ${fmt(D.spawnNow)} spawn`,
       meta,
       first ? 'Not yet' : 'Not yet'
@@ -680,7 +679,6 @@
     S.flags.egg = 1;
     for (const n of document.querySelectorAll('.wallfly,.post,.back,#climb > *')) n.remove();
     wallFly = null;
-    wallAt = 0;
     V.moon.act = '';
     V.toads = [];
     V.flies = [];
@@ -732,13 +730,13 @@
         `<label class="tick"><input type="checkbox" data-o="${k}" id="o-${k}" ${on ? 'checked disabled' : o[k] ? 'checked' : ''}><span><b>${t}</b><small>${h}</small></span></label>`,
       inst = ['toads', 'stretch', 'up', 'croak'].filter(k => D.add('auto.' + k)),
       names = {
-        toads: ['Toads turn up', 'whenever one costs less than a fifth of your flies'],
-        stretch: ['Tongue stretches itself', 'whenever it costs less than a third'],
-        up: ['Improves itself', 'whenever it costs less than half'],
+        toads: ['Buys toads', 'whenever one costs less than a fifth of your flies'],
+        stretch: ['Buys stretches', 'whenever one costs less than a third'],
+        up: ['Buys improvements', 'whenever one costs less than half'],
         croak: ['Croaks by itself', 'whenever it can']
       };
     const d = U.dialog(
-      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick"><input type="checkbox" data-a="${k}" id="a-${k}" ${S.auto[k] !== 0 ? 'checked' : ''}><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one.</p><h3>Your pond, as text</h3><p class="soft">${cloud.doc ? 'It is saved in this browser and to your account.' : store.set(KEY, TE.saveText(S)) ? 'It is saved in this browser.' : 'This browser will not keep it, so take a copy.'} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Load what is in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
+      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick"><input type="checkbox" data-a="${k}" id="a-${k}" ${S.auto[k] !== 0 ? 'checked' : ''}><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one.</p><h3>Your pond, as text</h3><p class="soft">${cloud.doc ? 'It is saved in this browser and to your account.' : store.set(KEY, TE.saveText(S)) ? 'It is saved in this browser.' : 'This browser will not keep it, so take a copy.'} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
     );
     const box = d.querySelector('#saveText');
     box.value = TE.saveText(S);
@@ -774,11 +772,15 @@
       }
     };
     d.querySelector('#bLoad').onclick = e => {
+      let other;
       try {
-        adopt(TE.loadText(box.value));
+        other = TE.loadText(box.value);
       } catch (_) {
         e.target.textContent = 'That is not a toad';
+        return;
       }
+      d.close();
+      U.sheet('<h2>Replace this pond?</h2><p>The one in the box comes here, and the one you have now is lost.</p>', 'Replace it', () => adopt(other), 'Keep this one');
     };
     d.querySelector('#bWipe').onclick = () => {
       d.close();
@@ -884,7 +886,7 @@
       if (S.flags.card) cardAt = performance.now() + 4000;
       const h = new Date().getHours();
       if (secs > 1800 && h >= 2 && h < 5)
-        voice(`It is ${h === 2 ? 'two' : h === 3 ? 'three' : 'four'} in the morning. The toads have an excuse.`, { p: 2 });
+        voice(`It is ${h === 2 ? 'two' : h === 3 ? 'three' : 'four'} in the morning where you are. The toads have an excuse.`, { p: 2 });
       if (S.life.longest > 6 * 3600) g.giveHat('pot');
     }
   }
