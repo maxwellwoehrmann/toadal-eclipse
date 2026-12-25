@@ -262,7 +262,7 @@
     S.hero = Object.assign(blank(), { id: id || 'you', hero: true, u: 0.5, v: 0.7, seed: 1, hats: old ? old.hats : [], warts: old ? old.warts : 0 });
     seat(S.hero);
   }
-  const showCount = n => (n <= 0 ? 0 : n < 3 ? n : n < 10 ? 3 : n < 30 ? 4 : 5);
+  const showCount = n => clamp(n, 0, 5); // the first five of every kind are there one for one: whoever you have paid for is sitting there
   // Match the toads on screen to the toads owned.
   function syncToads(quiet) {
     if (S.leaving) return;
@@ -1798,7 +1798,7 @@
         best = f;
       }
     }
-    if (!best || free <= Math.max(6, (S.want || 10) * 0.62)) return;
+    if (!best || free <= Math.max(3, (S.want || 10) * 0.62)) return; // there is always something left for you. On a phone there are hardly ever more than six
     S.lickBank--;
     inTime(q, best, id, O);
   }
