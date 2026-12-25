@@ -984,6 +984,7 @@
     fresh();
     Q.c = Q.cv.getContext('2d');
     d.setAttribute('aria-label', 'A box');
+    d.tabIndex = -1;
     document.body.append(d);
     if (V.letGo) V.letGo();
     V.keyHeld = false;
@@ -996,7 +997,7 @@
     Q.was = V.covered;
     V.covered = () => (Q ? Q.a >= 1 : false);
     refresh();
-    focus();
+    seat($('.hold') || $('[data-rares]'));
     A.sfx('boxopen');
     Q.last = performance.now();
     Q.raf = requestAnimationFrame(frame);
@@ -1068,7 +1069,7 @@
       put(0);
       spill(n);
       refresh();
-      hold.focus({ preventScroll: true });
+      seat(hold);
     };
     $('[data-open]').onclick = unseal;
     $('.x').onclick = () => leave();
@@ -1082,7 +1083,6 @@
       else if (Q.phase === 'who') poke(e.clientX, e.clientY);
       else if (Q.phase === 'pour') knock(e.clientX, e.clientY);
     });
-    for (const k of ['pointerdown', 'keydown']) d.addEventListener(k, () => (Q.keys = k === 'keydown'), true);
     d.addEventListener('keydown', e => {
       if ((Q.phase === 'climb' || Q.phase === 'burst') && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault();
@@ -1183,10 +1183,13 @@
       <p class="ask"><button class="gold" data-rares>To the Rares</button></p>`;
     Q.$('[data-rares]').onclick = () => leave(() => TE.ui.show('rares'));
   }
-  const focus = () => {
-    const n = Q.$('.hold') || Q.$('[data-rares]');
-    if (n) n.focus({ preventScroll: true });
-  };
+  // Whoever came with the keyboard finds it on what there is to press next. For a finger there is no need to draw a ring round that.
+  let byKey = false;
+  root.addEventListener('keydown', () => (byKey = true), true);
+  root.addEventListener('pointerdown', () => (byKey = false), true);
+  function seat(n) {
+    ((byKey && n) || Q.d).focus({ preventScroll: true });
+  }
 
   /* where everything is */
   const MOST = 460; // on a very large screen there is room round it
@@ -1491,7 +1494,6 @@
     Q.flies = [];
     Q.phase = 'climb';
     Q.d.classList.add('dark');
-    Q.d.tabIndex = -1;
     Q.d.focus({ preventScroll: true });
     Q.at = Q.was2 = 0;
     Q.n = -1;
@@ -1682,7 +1684,7 @@
       b.textContent = 'In charge';
       b.disabled = true;
       a.textContent = 'Back to the pond';
-      a.focus({ preventScroll: true });
+      seat(a);
       if (!more) Q.leaveAt = setTimeout(() => leave(), 1100);
     });
     Q.d.classList.remove('dark');
@@ -1725,7 +1727,7 @@
     Q.d.classList.remove('told', 'dark');
     aim();
     refresh();
-    focus();
+    seat(Q.$('.hold'));
   }
 
   /* and away */
@@ -1760,7 +1762,7 @@
         V.toads.filter(t => t.id === q.r.k).forEach((t, i) => V.after(0.15 + i * 0.09, () => V.hop(t, 0.9)));
     }
     if (q.then) q.then();
-    if (q.keys) V.cv.focus({ preventScroll: true });
+    if (byKey) V.cv.focus({ preventScroll: true });
   }
 
   /* ---------- painting it ---------- */
