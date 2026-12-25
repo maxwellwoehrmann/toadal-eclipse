@@ -2129,8 +2129,10 @@
   // see through the others as well. It starts at the edges. Every one of them has a heart, and to begin with each keeps its own time. By the
   // fifteenth second there is only the one beat. Then somebody has to breathe out.
   // If it goes off by itself nobody has promised to keep still. Then it is only a glimpse, round the edges, and you may do what you like.
+
   // Small hearts are quick ones. In beats a second.
   const BEAT_OF = { peeper: 2.1, dart: 2.4, redeye: 1.7, glass: 1.9, wood: 1.5, bullfrog: 0.7, goliath: 0.5, cane: 0.8, purple: 0.6 };
+  // The keys that nobody hears.
   const DEAF = /^(Shift|Control|Alt|Meta|OS|Fn|Caps|Num|Scroll|PrintScreen|Audio|Volume|Media|Brightness|Dead|Unidentified)/;
   let hearts = new Map(), // whose, and how far on
     dust = null;
@@ -2140,7 +2142,6 @@
       k: 0,
       R: 9,
       C: null,
-      out: 0,
       n: 0,
       sum: 0,
       show: 0,
@@ -2152,50 +2153,41 @@
     hearts = new Map();
     dust = null;
     s.sum = s.show = g.rares.worth(cast, 0);
+    if (!s.quietly) return;
     s.stop = e => {
       // Moving is not touching. Neither is a key that does nothing by itself, or that is meant for the machine: somebody may want to take a picture,
       // or turn it up
-      if (on.glass !== s || s.end || s.t < 0.25 || (e.type === 'keydown' && (e.repeat || e.ctrlKey || e.metaKey || e.altKey || DEAF.test(e.key))))
-        return;
-      const b = V.cv.getBoundingClientRect(),
-        x = e.clientX - b.left,
-        y = e.clientY - b.top;
-      breathe(s, x > 0 && x < V.W && y > 0 && y < V.H ? [x, y] : null);
+      const deaf = e.type === 'keydown' && (e.repeat || e.ctrlKey || e.metaKey || e.altKey || DEAF.test(e.key));
+      if (on.glass === s && s.t > 0.25 && !deaf) breathe(s);
     };
-    if (s.quietly) {
-      overAll();
-      for (const n of ['pointerdown', 'keydown']) root.addEventListener(n, s.stop, { capture: true, passive: true });
-      TE.ui.hush();
-      document.querySelector('#game').classList.add('still');
-      A.hold(cast.time + 0.3, 0.5);
-      A.dip(0.5, 0, cast.time);
-      V.after(0.7, () => on.glass === s && !s.end && A.dip(0.2, 0, cast.time));
-      V.after(1.6, () => on.glass === s && !s.end && A.dip(0.04, 0, cast.time));
-    }
-    if (!s.quietly) return;
+    for (const n of ['pointerdown', 'keydown']) root.addEventListener(n, s.stop, { capture: true, passive: true });
+    overAll();
+    TE.ui.hush();
+    document.querySelector('#game').classList.add('still');
+    A.hold(cast.time + 0.3, 0.5);
+    A.dip(0.5, 0, cast.time);
+    V.after(0.7, () => on.glass === s && !s.end && A.dip(0.2, 0, cast.time));
+    V.after(1.6, () => on.glass === s && !s.end && A.dip(0.04, 0, cast.time));
     sfx('hush.in');
     for (const q of [...V.toads, V.hero]) q.sqv -= 3;
   }
-  // at: where it was touched, if it was.
-  function breathe(s, at) {
+  // Out it goes.
+  function breathe(s) {
     if (s.end) return;
-    const { x, y } = ringAt();
     s.end = s.t;
     s.full = s.t >= s.cast.time;
     s.show = s.sum;
     s.R0 = s.R;
-    s.at = at;
+    if (!s.quietly) return pay(s, 0.5);
     for (const n of ['pointerdown', 'keydown']) root.removeEventListener(n, s.stop, { capture: true });
     document.querySelector('#game').classList.remove('still');
-    if (s.quietly) {
-      V.sweepIn = 0;
-      A.resume(s.full ? 1.6 : 0.6);
-      A.dip(1, 0, 0.01);
-    }
-    if (!s.quietly) return pay(s, 0.5);
+    V.sweepIn = 0;
+    A.resume(s.full ? 1.6 : 0.6);
+    A.dip(1, 0, 0.01);
     sfx(s.full ? 'hush.whole' : 'hush.out', { k: s.k });
     if (s.t > 1.5) for (const q of [...V.toads, V.hero]) V.after(rnd(0, 0.35), () => puffOut(q));
     if (s.full) s.cast.word = ''; // we say it ourselves, or it would be in the dark
+    const { x, y } = ringAt();
     pay(s, s.k, { x, y: y + V.U * 0.02 });
   }
   function puffOut(q) {
@@ -2895,7 +2887,7 @@
     // a small cloud, for private use
     spadefoot() {
       const q = pick(ours('spadefoot'));
-      if (q && !drizzle) drizzle = { q, t: 0, hit: false };
+      if (q && !drizzle) drizzle = { q, t: 0 };
     },
     // now you see them, and now you see what they had for breakfast
     glass() {
