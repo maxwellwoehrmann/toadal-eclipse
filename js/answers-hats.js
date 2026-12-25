@@ -198,8 +198,8 @@
     // A flick of the finger, and it takes off by itself, has a look round, and comes down again. You did not see that.
     propeller: {
       time: 1.7,
-      at: t => ({ y: -34 * soft(t / 0.35) * (1 - ramp(t, 1.15, 1.5)) - 3 * Math.sin(t * 13) * ramp(t, 0.3, 0.5) * (1 - ramp(t, 1.1, 1.3)), turn: 0.09 * Math.sin(t * 8) * (1 - ramp(t, 1.2, 1.5)), o: TE.propeller.P }),
-      calm: () => ({ o: TE.propeller.P }),
+      at: t => ({ y: -34 * soft(t / 0.35) * (1 - ramp(t, 1.15, 1.5)) - 3 * Math.sin(t * 13) * ramp(t, 0.3, 0.5) * (1 - ramp(t, 1.1, 1.3)), turn: 0.09 * Math.sin(t * 8) * (1 - ramp(t, 1.2, 1.5)), o: TE.propeller.ALL }),
+      calm: () => ({ o: TE.propeller.ALL }),
       cue: [
         [0, () => (TE.propeller.kick(6), A.sfx('whirr', {}))],
         [1.5, h => V.calm || (land(h, 0.6), A.sfx('tock', { level: 0.5 }))]

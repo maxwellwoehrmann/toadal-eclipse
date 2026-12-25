@@ -2024,9 +2024,8 @@
     }
     if (pose.hats && pose.hats.length) {
       let hy = L.hatY !== undefined ? L.hatY : Math.min(L.eye.y - L.eye.r + 3, (L.head || HEAD)[0][1]);
-      const all = stackOf(pose.hats),
-        live = all[all.length - 1] === 'propeller', // it turns all the time, so it is not kept as a picture with the others
-        stack = live ? all.slice(0, -1) : all;
+      const stack = stackOf(pose.hats),
+        turning = stack[stack.length - 1] === 'propeller' && TE.propeller; // its blades never stop, so they are not part of the picture
       // A tower of hats is a lot of paths, so it is painted ten times a second at most and stamped in between.
       let tall = 60;
       for (const h of stack) tall += HAT_TALL[h] || 24;
@@ -2034,7 +2033,7 @@
         key = stack.join() + '@' + step,
         now = stack.some(h => MOVES.has(h)) ? Math.floor((pose.t || 0) * 10) : 0;
       let s = towers.get(key);
-      if (stack.length && (!s || s.now !== now)) {
+      if (!s || s.now !== now) {
         const k = step / 100,
           cv = s ? s.cv : document.createElement('canvas');
         if (!s) {
@@ -2054,17 +2053,16 @@
           if (HATS[h]) {
             q.save();
             q.translate(0, y);
-            HATS[h](q, pose.t || 0);
+            HATS[h](q, pose.t || 0, turning && h === 'propeller' ? turning.CAP : undefined);
             q.restore();
             y -= HAT_TALL[h] || 24;
           }
       }
-      if (stack.length)
-        c.drawImage(z ? TE.light.lit('hat' + key, s.cv, z, lamp, step / 100, { fresh: now, tall: true }) : s.cv, -85, hy - tall - (pose.lift || 0), 170, tall + 80); // lift: how far they are off the head
-      if (live && HATS.propeller) {
+      c.drawImage(z ? TE.light.lit('hat' + key, s.cv, z, lamp, step / 100, { fresh: now, tall: true }) : s.cv, -85, hy - tall - (pose.lift || 0), 170, tall + 80); // lift: how far they are off the head
+      if (turning) {
         c.save();
-        c.translate(0, stack.reduce((y, h) => y - (HAT_TALL[h] || 24), hy) - (pose.lift || 0));
-        HATS.propeller(c, pose.t || 0, TE.propeller && TE.propeller.P, z ? h => TE.light.col(h, z) : undefined);
+        c.translate(0, stack.slice(0, -1).reduce((y, h) => y - (HAT_TALL[h] || 24), hy) - (pose.lift || 0));
+        HATS.propeller(c, pose.t || 0, turning.P, z ? h => TE.light.col(h, z) : undefined);
         c.restore();
       }
     }

@@ -1,7 +1,8 @@
 /* Toadal Eclipse: the propeller beanie.
    It goes round with the flies that come in: lazily for the first few, faster with every power of ten, and when a great many come at
    once it gets carried away, and you with it, by the width of a finger. It changes no number and takes up no room. It always sits on
-   top of whatever else you are wearing, or it could not turn, and it is never kept as a picture: drawToad paints it last. */
+   top of whatever else you are wearing, or it could not turn. The cap is painted once and kept, like every other hat; only the two blades
+   are painted in every frame, by drawToad, after everything else. */
 (function (root) {
   'use strict';
   const TE = root.TE,
@@ -72,10 +73,18 @@
     c.strokeStyle = L(INK);
     c.stroke();
   }
-  // o: P if it is on somebody's head and turning. Without it, it is a picture on a card, and keeps still.
+  // o says how much of it: CAP the cap alone, P the turning blades alone, ALL both of them, turning. Without it, it is a picture on a card,
+  // and keeps still.
+  const CAP = {},
+    ALL = {};
   function draw(c, t, o, L = h => h) {
     c.save();
     c.lineJoin = c.lineCap = 'round';
+    if (o !== P) cloth(c, L);
+    if (o !== CAP) blades(c, L, o === P || o === ALL);
+    c.restore();
+  }
+  function cloth(c, L) {
     c.beginPath();
     cap(c);
     c.save();
@@ -119,21 +128,23 @@
     c.lineWidth = 3;
     c.strokeStyle = L(INK);
     c.stroke();
-    // the button, the pin, and the propeller: what points away from us goes behind the pin
-    const spin = o === P ? P.a : 0.055,
-      blur = o === P ? clamp((P.v - 2.8) / 3.4, 0, 1) : 0,
+    oval(c, 0, -27.5, 5, 3); // the button
+    c.fillStyle = L('#f7cb55');
+    c.fill();
+    c.lineWidth = 2.4;
+    c.strokeStyle = L(INK);
+    c.stroke();
+  }
+  // The pin and the two blades: whichever points away from us goes behind the pin.
+  function blades(c, L, live) {
+    const spin = live ? P.a : 0.055,
+      blur = live ? clamp((P.v - 2.8) / 3.4, 0, 1) : 0,
       two = [[spin, '#dc5f43', '#a5402f'], [(spin + 0.5) % 1, '#f7cb55', '#c9962c']].sort((a, b) => Math.sin(a[0] * TAU) - Math.sin(b[0] * TAU)),
       go = q => {
         c.globalAlpha = 1 - 0.7 * blur;
         blade(c, L, ...q);
         c.globalAlpha = 1;
       };
-    oval(c, 0, -27.5, 5, 3);
-    c.fillStyle = L('#f7cb55');
-    c.fill();
-    c.lineWidth = 2.4;
-    c.strokeStyle = L(INK);
-    c.stroke();
     c.save();
     c.translate(0, HIGH);
     if (blur > 0) {
@@ -165,10 +176,9 @@
     c.strokeStyle = L(INK);
     c.stroke();
     c.restore();
-    c.restore();
   }
   HATS.propeller = draw;
   HAT_TALL.propeller = 47;
 
-  TE.propeller = { P, step, on, kick: n => (P.kick = Math.min(9, P.kick + n)), speed: () => P.v };
+  TE.propeller = { P, CAP, ALL, step, on, kick: n => (P.kick = Math.min(9, P.kick + n)), speed: () => P.v };
 })(typeof window !== 'undefined' ? window : globalThis);
