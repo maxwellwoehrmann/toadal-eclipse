@@ -435,12 +435,12 @@
   }
   // All the places to stand, the best ones first: from its middle and the edge of the bank, in pixels. On a hill they are in rows, from the top
   // down. On a giga frog there is less room: along its head, and on its shoulders.
-  const small = () => clamp(V.U * 0.018, 6.4, 17); // how large one of them is
+  const small = () => clamp(V.U * 0.0185, 6.4, 17); // how large one of them is
   function standing(q) {
     const z = small(),
       out = [],
-      dx = z * 0.58,
-      dy = z * 0.37;
+      dx = z * 0.7,
+      dy = z * 0.47;
     if (q.giga) {
       const o = outline(q.id),
         s = q.to.z,
@@ -457,14 +457,15 @@
       }
       return out;
     }
-    const { a, b } = dome(q.to.z, q.to.hide, q.to.broad);
+    const { a, b } = dome(q.to.z, q.to.hide, q.to.broad),
+      rough = seeded(77); // they are toads, and not soldiers
     for (let r = 0; out.length < X.NEED; r++) {
       const y = b * 0.985 - r * dy;
       if (y < b * 0.05) break;
       const half = a * Math.sqrt(1 - (y / b) ** 2) * 0.96 - z * 0.3,
         n = Math.max(1, Math.floor((2 * half) / dx) + 1),
         row = [];
-      for (let i = 0; i < n; i++) row.push([(i - (n - 1) / 2) * dx + (r % 2 ? dx * 0.24 : 0), -y]);
+      for (let i = 0; i < n; i++) row.push([(i - (n - 1) / 2) * dx + (r % 2 ? dx * 0.24 : 0) + (rough() - 0.5) * dx * 0.34, -y + (rough() - 0.5) * dy * 0.4]);
       out.push(...row.sort((p, q) => Math.abs(p[0]) - Math.abs(q[0])));
     }
     return out;
