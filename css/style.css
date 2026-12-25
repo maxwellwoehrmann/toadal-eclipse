@@ -998,6 +998,22 @@ em {
 .paired #buffs {
   opacity: 0;
 }
+/* everybody is holding their breath (acts-b.js), and that goes for the buttons. The count stays where it is */
+#game.still :is(#climb, #btnCroak, #btnStretch, #strip, #corner, #buffs) {
+  opacity: 0;
+  transition: opacity 1.8s 0.3s;
+}
+#game.still #acting {
+  opacity: 0;
+  transition: opacity 1.2s 2.6s;
+}
+#game.still #bank {
+  opacity: 0.34;
+  transition: opacity 3.5s;
+}
+#bank {
+  transition: opacity 0.4s;
+}
 /* on a narrow pond there is no room for these next to something large. On a wide one they stay */
 @media (max-width: 979px) {
   .croaking #buffs,

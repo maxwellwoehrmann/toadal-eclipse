@@ -1555,6 +1555,839 @@
       if (e.code === 'Space' && !e.repeat && on.cane && on.cane.t > 0.35 && !g.canLick()) take(on.cane); // some of us have no tongue
     });
 
+  /* ---------- the spadefoot: Call the storm ---------- */
+  // They sleep in the ground for most of the year, and what wakes them is not the rain. It is the thunder: they can feel it in their feet.
+  // This one has found out that it works the other way round as well. If it is raining already there is nothing left to ask for but lightning, and
+  // that goes where the light is, and the light goes where you are pointing. Flies, on the other hand, have never been able to stay away from a light.
+  const STAMPS = [0.12, 0.5, 0.88],
+    BOLTS = [1.5, 3.15, 4.8], // when it strikes
+    AIM = 1.15, // and how long the light is on before that. Fifteen flies is as good as it gets on a phone, and in a large pond a few more
+    MANY = 'nobody,one,two,three,four,five,six,seven,eight,nine,ten,eleven,twelve,thirteen,fourteen,fifteen,sixteen,seventeen,eighteen,nineteen,twenty'.split(',');
+  let falling = [], // flies who were standing in the light
+    bolt = null;
+  const ringR = () => V.U * 0.13;
+  function storm(cast, done) {
+    const p = her('spadefoot'),
+      // where it never rains there may still be thunder
+      aim = cast.raining || !(TE.game.state.rain.left > 0),
+      s = begin('spadefoot', cast, done, { aim, from: { x: p.x, y: Math.min(p.y, V.hz * V.H) }, n: 0, got: 0, x: p.x, y: V.H * 0.34, on: 0, touched: false, way: rnd(0, TAU), roof: 0, seen: V.tapT, end: 0 });
+    V.flash = 0; // not yet
+    s.px = V.ptr.x;
+    s.py = V.ptr.y;
+    sfx('rumble', { secs: aim ? 0.8 : 1.3 });
+  }
+  // One foot. Whoever is near feels it first.
+  function stampAt(s, k) {
+    const { x, y } = s.from,
+      U = V.U;
+    sfx('footfall', { k, pan: pan(x) });
+    V.stir(0.5 + 0.25 * k);
+    if (s.q) s.q.sqv = 9;
+    if (V.calm) return;
+    V.shake = Math.max(V.shake, 0.45 + 0.2 * k);
+    for (let i = 0; i < 5; i++) V.burst(rnd(0.05, 0.95) * V.W, y + U * 0.004, 2, ['#6a5340', '#4b3a2a', '#8a7352'], 0.55, 0.9);
+    for (const q of [...V.toads, V.hero]) V.after(Math.min(0.3, Math.hypot(q.x - x, (q.y - y) * 2) / (U * 3.4)), () => V.hop(q, 0.3 + 0.14 * k));
+    for (const f of V.flies) if (V.plain(f) && !f.still) f.vy -= U * rnd(0.1, 0.3);
+  }
+  function stepSpade(dt) {
+    stepFalling(dt);
+    if (bolt && (bolt.t += dt) > 0.42) bolt = null;
+    const s = on.spadefoot;
+    if (!s) return;
+    if (dropped(s)) return;
+    const U = V.U;
+    s.roof += ((s.end ? 0 : 1) - s.roof) * towards(s.end ? 2 : s.aim ? 5 : 3.4, dt);
+    if (!s.aim) {
+      // Three times with the foot, and the clouds from both sides have come together
+      V.rainK = Math.min(V.rainK, ramp(s.t, 0.95, 1.9));
+      STAMPS.forEach((at, i) => passed(s, at) && stampAt(s, i));
+      if (passed(s, 0.98)) {
+        V.flash = V.calm ? 0 : 1;
+        sfx('thunder');
+        sfx('zap', { far: 1 });
+        for (const q of [...V.toads, V.hero]) q.thirsty = V.t + 1.5 + rnd(0, 0.4);
+      }
+      if (!s.end && s.t > 1.9) {
+        s.end = s.t + 0.6;
+        pay(s, 0.5, { x: s.from.x, y: Math.max(V.hudH + U * 0.16, s.from.y - U * 0.3) });
+      }
+      if (s.end && s.t > s.end) delete on.spadefoot;
+      return;
+    }
+    STAMPS.slice(0, 1).forEach(at => passed(s, at) && stampAt(s, 0));
+    const at = BOLTS[s.n],
+      lit = at !== undefined && s.t > at - AIM && s.t < at;
+    s.on += ((lit ? 1 : 0) - s.on) * towards(lit ? 9 : 16, dt);
+    s.charge = lit ? ramp(s.t, at - AIM, at) : 0;
+    // The light goes to your finger. If there is none, it has a look round for itself, in no particular hurry.
+    if (V.tapT !== s.seen || (V.ptr.mouse && V.ptr.in && Math.hypot(V.ptr.x - s.px, V.ptr.y - s.py) > 5)) s.touched = true;
+    let gx = V.ptr.x,
+      gy = V.ptr.y;
+    if (!s.touched || s.cast.auto) {
+      gx = V.W * (0.5 + 0.3 * Math.sin(s.way + s.t * 0.7));
+      gy = V.H * (0.3 + 0.07 * Math.sin(s.way * 2 + s.t * 1.1));
+    }
+    const k = towards(s.touched ? 11 : 4, dt);
+    s.x += (clamp(gx, U * 0.03, V.W - U * 0.03) - s.x) * k;
+    s.y += (clamp(gy, U * 0.05, V.hz * V.H + V.H * 0.12) - s.y) * k;
+    if (lit) {
+      if (passed(s, at - AIM + 0.02)) sfx('charge', { secs: AIM, pan: pan(s.x) });
+      const R = ringR() * 1.75;
+      for (const f of V.flies) {
+        if (!V.plain(f) || f.perch || f.grow < 0.5) continue;
+        const dx = s.x - f.x,
+          dy = s.y - f.y,
+          d = Math.hypot(dx, dy);
+        if (d > R || d < U * 0.02) continue;
+        const v = U * 0.13 * dt;
+        f.still = false;
+        f.x += (dx / d) * v;
+        f.y += (dy / d) * v;
+      }
+    }
+    if (at !== undefined && s.t >= at) {
+      s.n++;
+      lightning(s);
+    }
+    if (!s.end && s.n >= BOLTS.length && (!falling.length || s.t > BOLTS[2] + 1.3)) {
+      s.end = s.t + 0.6;
+      pay(s, Math.min(1, s.got / clamp(Math.round((V.want || 24) * 0.62), 6, 40)), { x: s.x, y: Math.max(V.hudH + U * 0.16, Math.min(s.y, V.H * 0.4)) });
+    }
+    if (s.end && s.t > s.end) delete on.spadefoot;
+  }
+  // From here to there, and not by the shortest way.
+  function jag(x0, y0, x1, y1, n, wild) {
+    const a = [[x0, y0]],
+      l = Math.hypot(x1 - x0, y1 - y0);
+    for (let i = 1; i < n; i++) {
+      const k = i / n,
+        w = (Math.random() - 0.5) * wild * l;
+      a.push([lerp(x0, x1, k) + (-(y1 - y0) / l) * w, lerp(y0, y1, k) + ((x1 - x0) / l) * w]);
+    }
+    a.push([x1, y1]);
+    return a;
+  }
+  function lightning(s) {
+    const { x, y } = s,
+      U = V.U,
+      R = ringR(),
+      hit = V.flies.filter(f => V.plain(f) && f.grow > 0.4 && Math.hypot(f.x - x, f.y - y) < R + f.size * 0.4),
+      top = [x + rnd(-0.16, 0.16) * U, -U * 0.02];
+    bolt = { t: 0, main: jag(...top, x, y, 9, 0.17), twigs: [], x, y };
+    for (let i = 0; i < 3; i++) {
+      const p = bolt.main[2 + i * 2],
+        d = i & 1 ? 1 : -1;
+      bolt.twigs.push(jag(p[0], p[1], p[0] + d * U * rnd(0.05, 0.13), p[1] + U * rnd(0.05, 0.12), 4, 0.3));
+    }
+    for (const f of hit.slice(0, 14)) bolt.twigs.push(jag(x, y, f.x, f.y, 4, 0.34));
+    const mouths = [...V.toads, V.hero]
+      .filter(q => TE.toads.LOOKS[q.id].mouth && !q.away && !q.up && !q.on && !q.hidden && !q.gone && !q.dropY && !(q.id === 'spadefoot' && !(V.mudK > 0.5)))
+      .map(q => ({ q, m: V.mouthOf(q), n: 0 }));
+    hit.forEach((f, i) => {
+      let best = null,
+        bd = 1e9;
+      for (const o of mouths) {
+        const d = Math.abs(o.m.x - f.x) + Math.abs(o.m.y - f.y) * 0.35 + o.n * U * 0.16;
+        if (d < bd) (bd = d), (best = o);
+      }
+      if (best) best.n++;
+      f.dead = true;
+      falling.push({ id: f.look || f.type, x: f.x, y: f.y, x0: f.x, y0: f.y, z: f.size * f.grow, q: best && best.q, t: -0.12 - i * 0.02, T: rnd(0.48, 0.62), s: f.seed, spin: rnd(4, 9) * (i & 1 ? 1 : -1), puff: 0 });
+    });
+    s.got += hit.length;
+    sfx('zap', { pan: pan(x) });
+    V.after(0.06, () => sfx('thunder'));
+    V.flash = V.calm ? 0 : 0.78;
+    if (!V.calm) {
+      V.shake = 1;
+      V.stop = 0.06;
+    }
+    V.stir(0.8);
+    V.smack(x, y, U * 0.05, true);
+    V.burst(x, y, 12, ['#ffffff', '#dff2ff', GOLD], 1.4, 1);
+    if (y > V.hz * V.H && TE.water.ground(x, y) === 'water') TE.water.crown(x, y, 1.6);
+    const n = hit.length;
+    V.after(0.16, () => V.pop(x, Math.max(y - R * 0.2, V.hudH + U * 0.13), n ? `${MANY[n] || n}${n > 1 ? ' at once' : ''}` : 'nobody was in', { size: U * (n ? 0.046 + 0.0022 * Math.min(10, n) : 0.036), col: n > 4 ? GOLD : CREAM, life: 1.2 }));
+  }
+  // Down they come, and there are mouths under every one of them.
+  function stepFalling(dt) {
+    if (!falling.length) return;
+    for (const f of falling) {
+      f.t += dt;
+      if (f.t <= 0) continue;
+      const u = Math.min(1, f.t / f.T),
+        m = f.q ? V.mouthOf(f.q) : { x: f.x0, y: V.H * 1.05 };
+      f.x = lerp(f.x0, m.x, soft(u));
+      f.y = lerp(f.y0, m.y, u * u) - Math.sin(Math.min(1, u * 2.2) * Math.PI) * V.U * 0.02;
+      if ((f.puff -= dt) < 0) {
+        f.puff = 0.07;
+        if (V.puffs.length < 40) V.puffs.push({ x: f.x, y: f.y, vx: 0, vy: -V.U * 0.05, r: V.U * 0.007, t: 0, life: 0.5, col: '232,238,236' });
+      }
+      if (!f.q) {
+        if (u >= 1) f.gone = true;
+        continue;
+      }
+      f.q.aimAt = { x: f.x, y: f.y, t: V.t + 0.1 };
+      if (u > 0.35) f.q.busy = Math.max(f.q.busy, 0.07);
+      if (u < 1) continue;
+      f.gone = true;
+      f.q.gulp = 1;
+      f.q.side = 0;
+      f.q.sqv += 6;
+      sfx('glp');
+    }
+    falling = falling.filter(f => !f.gone);
+  }
+  function drawFalling(c, U) {
+    for (const f of falling) {
+      const shock = f.t < 0.06 && !V.calm,
+        x = f.x + (shock ? rnd(-2, 2) : 0);
+      TE.flies.drawFly(c, f.id, x, f.y, f.z * (1 - 0.35 * ramp(f.t, f.T * 0.7, f.T)), f.s, f.t > 0 ? f.t * f.spin : 0, 0.05);
+      if (!shock || Math.floor(V.t * 30) & 1) continue;
+      c.globalCompositeOperation = 'lighter';
+      TE.flies.drawFly(c, f.id, x, f.y, f.z * 1.1, f.s, 0, 0.05);
+      c.globalCompositeOperation = 'source-over';
+    }
+  }
+  // The clouds come in from both sides. Each is painted once: a great many rounds, and the ones in front a little darker.
+  const cloud = () => {
+    const { W, H, U, dpr } = V,
+      L = V.bg.light(),
+      w = W * 0.66,
+      h = Math.min(H * 0.34, U * 0.36);
+    return keep('cloud', [W, H, dpr, L.sky[0], L.sky[1]].join(), () => {
+      const cv = sheet(w * dpr, h * dpr),
+        c = cv.getContext('2d'),
+        r = seeded(41),
+        tone = mix(mix(L.sky[0], '#4d6470', 0.78), '#0b1f2a', 0.45 * L.night);
+      c.scale(dpr, dpr);
+      for (const [n, deep, col, in_] of [
+        [15, 0.8, mix(tone, L.sky[1], 0.34), 0],
+        [14, 0.62, mix(tone, '#132a35', 0.16), 0.07],
+        [13, 0.42, mix(tone, '#0c1d27', 0.42), 0.15]
+      ]) {
+        c.beginPath();
+        c.rect(0, 0, w * (0.8 - in_), h * deep * 0.62);
+        for (let i = 0; i < n; i++) {
+          const x = ((i + r() * 0.6) / n) * w * (0.86 - in_),
+            z = h * (0.13 + 0.12 * r()),
+            y = h * deep * (0.62 + 0.18 * r()) * (1 - 0.35 * Math.pow(i / n, 3));
+          c.moveTo(x + z * 1.5, y);
+          c.ellipse(x, y, z * 1.5, z, 0, 0, TAU);
+        }
+        c.fillStyle = col;
+        c.fill();
+      }
+      return cv;
+    });
+  };
+  function drawRoof(c, W, H, U) {
+    const s = on.spadefoot;
+    if (!s || s.roof < 0.01) return;
+    const cv = cloud(),
+      w = cv.width / V.dpr,
+      h = cv.height / V.dpr,
+      k = s.aim ? soft(Math.min(1, s.roof)) : Math.min(1, s.roof),
+      a = s.end ? s.roof : 1;
+    c.globalAlpha = a;
+    for (const d of [-1, 1]) {
+      const x = lerp(-w * 1.02, d < 0 ? -W * 0.04 : -W * 0.02, k);
+      c.save();
+      if (d > 0) {
+        c.translate(W, 0);
+        c.scale(-1, 1);
+      }
+      c.drawImage(cv, x + Math.sin(V.t * 0.7 + d) * U * 0.006, -h * 0.06, w, h);
+      c.restore();
+    }
+    c.globalAlpha = 1;
+  }
+  // The light, and what comes down it.
+  function drawBeam(c, W, H, U) {
+    drawFalling(c, U);
+    const s = on.spadefoot;
+    if (!s || !s.aim || s.on < 0.02) return;
+    const R = ringR(),
+      k = s.charge || 0,
+      { x, y } = s,
+      flick = k > 0.8 && !V.calm ? 0.7 + 0.3 * Math.sin(V.t * 70) : 1;
+    c.globalCompositeOperation = 'lighter';
+    // a way down from the cloud
+    const q = c.createLinearGradient(0, 0, 0, y);
+    q.addColorStop(0, 'rgba(210,236,255,0)');
+    q.addColorStop(1, `rgba(255,248,206,${0.2 * s.on * flick})`);
+    c.beginPath();
+    c.moveTo(x - R * 0.3, 0);
+    c.lineTo(x + R * 0.3, 0);
+    c.lineTo(x + R * 0.96, y);
+    c.lineTo(x - R * 0.96, y);
+    c.closePath();
+    c.fillStyle = q;
+    c.fill();
+    c.globalAlpha = s.on * (0.32 + 0.26 * k) * flick;
+    c.drawImage(glow(), x - R * 1.5, y - R * 1.5, R * 3, R * 3);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+    // how long you have: the ring closes on it
+    for (const [z, col] of [
+      [Math.max(4, U * 0.011), 'rgba(13,58,53,.55)'],
+      [Math.max(2, U * 0.0058), k > 0.8 ? '#ffffff' : CREAM]
+    ]) {
+      c.lineWidth = z;
+      c.lineCap = 'round';
+      c.strokeStyle = col;
+      c.globalAlpha = s.on;
+      c.beginPath();
+      c.arc(x, y, R, 0, TAU);
+      c.stroke();
+      c.globalAlpha = s.on * 0.9;
+      c.beginPath();
+      const far = R * lerp(1.75, 1, k);
+      for (let i = 0; i < 4; i++) {
+        const a = (i * TAU) / 4 + k * 1.2;
+        c.moveTo(x + Math.cos(a - 0.3) * far, y + Math.sin(a - 0.3) * far);
+        c.arc(x, y, far, a - 0.3, a + 0.3);
+      }
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+  function drawBolt(c, W, H, U) {
+    const b = bolt;
+    if (!b) return;
+    const a = b.t < 0.05 ? 1 : 1 - ramp(b.t, 0.12, 0.42),
+      way = pts => pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.globalAlpha = a;
+    c.lineJoin = 'miter';
+    c.lineCap = 'round';
+    for (const [w, t, col] of [
+      [0.03, 0.013, 'rgba(150,210,240,.42)'],
+      [0.017, 0.008, '#bfe6f8'],
+      [0.0075, 0.0036, '#ffffff']
+    ]) {
+      c.strokeStyle = col;
+      c.beginPath();
+      way(b.main);
+      c.lineWidth = U * w;
+      c.stroke();
+      c.beginPath();
+      for (const p of b.twigs) way(p);
+      c.lineWidth = U * t;
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+  // It has been a long year. Mouths open, eyes shut.
+  V.join('pose', (q, pose) => {
+    if (!(q.thirsty > V.t) || q.busy > 0) return;
+    const k = Math.min(1, (q.thirsty - V.t) * 5);
+    pose.open = Math.max(pose.open || 0, 0.5 * k);
+    pose.blink = Math.max(pose.blink || 0, k);
+    pose.squash = (pose.squash || 0) - 0.2 * k;
+  });
+
+  /* ---------- the glass frog: Hold your breath ---------- */
+  // You can see right through a glass frog: its bones, its breakfast, and its heart, which is red. If nobody touches anything for a while, you can
+  // see through the others as well. It starts at the edges. Every one of them has a heart, and to begin with each keeps its own time. By the
+  // fifteenth second there is only the one beat. Then somebody has to breathe out.
+  const BEAT_OF = { peeper: 2.1, dart: 2.4, redeye: 1.7, glass: 1.9, wood: 1.5, bullfrog: 0.7, goliath: 0.5, cane: 0.8, purple: 0.6 }; // small hearts are quick ones
+  let hearts = new Map(), // whose, and how far on
+    fish = null,
+    dust = null;
+  function hold(cast, done) {
+    const s = begin('glass', cast, done, { k: 0, R: 9, C: null, out: 0, n: 0, sum: 0, show: 0, pulse: 9, end: 0, was0: new Map(), quietly: !cast.auto });
+    hearts = new Map();
+    dust = null;
+    fish = null;
+    s.sum = s.show = g.rares.worth(cast, 0);
+    s.stop = e => {
+      // Moving is not touching, and neither is a key that is on its own: somebody may want to take a picture
+      if (on.glass !== s || s.end || s.t < 0.25 || (e.type === 'keydown' && (e.repeat || /^(Shift|Control|Alt|Meta|PrintScreen|Fn|OS)/.test(e.key)))) return;
+      const b = V.cv.getBoundingClientRect(),
+        x = e.clientX - b.left,
+        y = e.clientY - b.top;
+      breathe(s, x > 0 && x < V.W && y > 0 && y < V.H ? [x, y] : null);
+    };
+    for (const n of ['pointerdown', 'keydown']) root.addEventListener(n, s.stop, { capture: true, passive: true });
+    if (s.quietly) {
+      TE.ui.hush();
+      document.querySelector('#game').classList.add('still');
+      A.hold(cast.time + 0.3, 0.5);
+      A.dip(0.5, 0, cast.time);
+      V.after(0.7, () => on.glass === s && !s.end && A.dip(0.2, 0, cast.time));
+      V.after(1.6, () => on.glass === s && !s.end && A.dip(0.04, 0, cast.time));
+    }
+    sfx('inhale1');
+    for (const q of [...V.toads, V.hero]) q.sqv -= 3;
+  }
+  // at: where it was touched, if it was.
+  function breathe(s, at) {
+    if (s.end) return;
+    const { x, y } = ringAt();
+    s.end = s.t;
+    s.full = s.t >= s.cast.time;
+    s.at = at || (s.full ? [V.hero.x, V.hero.y - V.hero.size * 0.4] : null);
+    for (const n of ['pointerdown', 'keydown']) root.removeEventListener(n, s.stop, { capture: true });
+    document.querySelector('#game').classList.remove('still');
+    if (s.quietly) {
+      A.resume(s.full ? 1.6 : 0.6);
+      A.dip(1, 0, 0.01);
+    }
+    sfx(s.full ? 'whole' : 'exhale', { k: s.k });
+    if (s.t > 1.5) for (const q of [...V.toads, V.hero]) V.after(rnd(0, 0.35), () => puffOut(q));
+    if (s.full) s.cast.word = 'you may breathe now';
+    pay(s, s.k, { x, y: y + V.U * 0.02 });
+  }
+  function puffOut(q) {
+    if (shut() || q.away || q.hidden) return;
+    const m = V.mouthOf(q);
+    q.sqv += V.calm ? 2 : 6;
+    q.busy = Math.max(q.busy, 0.16);
+    if (V.puffs.length < 50) V.puffs.push({ x: m.x, y: m.y, vx: rnd(-0.02, 0.02) * V.U, vy: -V.U * 0.06, r: q.size * 0.07, t: 0, life: 0.8, col: '226,244,246' });
+  }
+  const ringAt = () => {
+    const { W, H, U } = V;
+    return { x: (W - (V.lane ? 40 : 0)) / 2, y: lerp(V.hudH, V.hz * H, 0.52), r: Math.min(U * 0.118, H * 0.13) };
+  };
+  // How far it has got, just there. 0 is as always, and 1 is glass.
+  const clear = (s, x, y) => {
+    const [cx, cy] = s.C,
+      m = V.U * 0.2,
+      d = Math.hypot(x - cx, y - cy);
+    return soft(ramp(d, s.R - m, s.R + m)) * s.on;
+  };
+  function stepGlass(dt) {
+    const s = on.glass;
+    if (!s) return;
+    if (dropped(s)) {
+      if (!s.end) breathe(s);
+      return done2(s);
+    }
+    const { W, H, U } = V,
+      T = s.cast.time,
+      h = V.hero;
+    s.C = [h.x, h.y - h.size * 0.45];
+    const far = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(p => Math.hypot(p[0] - s.C[0], p[1] - s.C[1]))) + U * 0.22;
+    s.pulse += dt;
+    if (!s.end) {
+      s.k = Math.min(1, s.t / T);
+      s.on = Math.min(1, s.t / 1.2);
+      // quick to begin with, so that you can see what is going to happen, and then slower and slower
+      const p = s.cast.auto ? 0.34 * soft(ramp(s.t, 0, 3)) : 1 - Math.pow(1 - ramp(s.t, 0, T - 1.2), 1.35);
+      s.R = lerp(far, -U * 0.24, p);
+      s.sum = g.rares.worth(s.cast, s.k);
+      s.show += (s.sum - s.show) * towards(3, dt);
+      // One for every second, and everybody can hear it
+      if (Math.floor(s.t) > Math.floor(s.was)) {
+        s.n = Math.floor(s.t + 1e-6);
+        s.pulse = 0;
+        if (s.quietly) sfx('still', { n: s.n, k: s.k });
+      }
+      if (s.t >= T) return breathe(s);
+    } else {
+      // The colour comes back the way it went, only faster
+      const u = ramp(s.t, s.end, s.end + (s.full ? 1.1 : 0.6));
+      s.R = Math.max(s.R, lerp(s.R, far, soft(u)));
+      s.on = Math.min(s.on, 1 - ramp(u, 0.6, 1));
+      if (u >= 1) return done2(s);
+    }
+    slow(s, dt);
+    beat(s, dt);
+    V.lickBank = Math.min(V.lickBank, s.end ? 1 : 0.2);
+  }
+  function done2(s) {
+    if (on.glass === s) delete on.glass;
+    for (const q of V.gliders) if (q.size0) (q.size = q.size0), (q.size0 = 0);
+  }
+  // Whatever is in the air hangs in it, very nearly.
+  function slow(s, dt) {
+    const k = s.end ? 0 : 0.94 * soft(ramp(s.t, 0.2, 3));
+    for (const f of V.flies) {
+      const p = s.was0.get(f);
+      if (p && k > 0 && !f.held && !f.leaving) {
+        f.x = lerp(f.x, p[0], k);
+        f.y = lerp(f.y, p[1], k);
+        f.t = lerp(f.t, p[2], k * 0.8);
+        (p[0] = f.x), (p[1] = f.y), (p[2] = f.t);
+      } else s.was0.set(f, [f.x, f.y, f.t]);
+    }
+    for (const q of V.gliders) {
+      q.t -= (dt / q.life) * k;
+      q.size0 = q.size0 || q.size;
+      q.size = clear(s, q.x, q.y) > 0.6 ? 0 : q.size0; // they are made of glass by now as well, and painted with the others
+    }
+  }
+  // Two bumps, and then a rest: lub, dub. p: how far through it one is, in beats.
+  const lub = p => {
+    const u = p - Math.floor(p);
+    return u < 0.13 ? Math.sin((u / 0.13) * Math.PI) : u > 0.17 && u < 0.31 ? 0.62 * Math.sin(((u - 0.17) / 0.14) * Math.PI) : 0;
+  };
+  function beat(s, dt) {
+    const sync = soft(ramp(s.t, 3, s.cast.time - 2));
+    for (const q of [...V.toads, V.hero, ...V.gliders]) {
+      let b = hearts.get(q);
+      if (!b) hearts.set(q, (b = { p: rnd(0, 1), m: (BEAT_OF[q.id] || 1.1) * rnd(0.92, 1.08) }));
+      if (q.hero) b.p = s.t; // yours is the one that they are all listening to
+      else {
+        b.p += dt * lerp(b.m, 1, sync);
+        const off = b.p - s.t - Math.round(b.p - s.t);
+        b.p -= off * Math.min(1, dt * 2.2 * sync * sync);
+      }
+    }
+  }
+
+  // The picture of somebody made of glass, from the picture of them: what was dark is light, what was light can be seen through, and the eyes are shut.
+  const panes = new WeakMap(),
+    glassy = (id, px) => {
+      const base = TE.toads.bodySprite(id, px, 0, true);
+      let cv = panes.get(base);
+      if (!cv) panes.set(base, (cv = blow(id, base)));
+      return cv;
+    };
+  function blow(id, base) {
+    const w = base.width,
+      h = base.height,
+      k = w / 220,
+      cv = sheet(w, h),
+      c = cv.getContext('2d'),
+      L = TE.toads.LOOKS[id];
+    c.drawImage(base, 0, 0);
+    c.globalCompositeOperation = 'difference';
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'color';
+    c.fillStyle = '#4fb2d8';
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'multiply';
+    const q = c.createLinearGradient(0, h * 0.2, 0, h * 0.8);
+    q.addColorStop(0, '#e6fbff');
+    q.addColorStop(1, '#5aa6c4');
+    c.fillStyle = q;
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'destination-in';
+    c.drawImage(base, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    if (L.eye && L.eye.r > 8) {
+      c.setTransform(k, 0, 0, k, 110 * k, 125 * k);
+      c.lineCap = 'round';
+      c.lineWidth = 3.4;
+      c.strokeStyle = '#dffaff';
+      for (const d of [-1, 1]) {
+        c.beginPath();
+        c.arc(d * L.eye.x, L.eye.y - L.eye.r * 0.1, L.eye.r * 0.7, 0.5, Math.PI - 0.5);
+        c.stroke();
+      }
+    }
+    return cv;
+  }
+  const heart = () =>
+    keep('heart', V.dpr, () => {
+      const cv = sheet(160, 160),
+        c = cv.getContext('2d'),
+        q = c.createRadialGradient(80, 80, 8, 80, 80, 80);
+      q.addColorStop(0, 'rgba(255,120,90,.75)');
+      q.addColorStop(0.4, 'rgba(255,110,80,.26)');
+      q.addColorStop(1, 'rgba(255,100,70,0)');
+      c.fillStyle = q;
+      c.fillRect(0, 0, 160, 160);
+      c.translate(80, 78);
+      const z = 27,
+        shape = () => {
+          c.beginPath();
+          c.moveTo(0, z * 0.95);
+          c.bezierCurveTo(-z * 1.5, -z * 0.05, -z * 0.95, -z * 1.12, 0, -z * 0.36);
+          c.bezierCurveTo(z * 0.95, -z * 1.12, z * 1.5, -z * 0.05, 0, z * 0.95);
+          c.closePath();
+        };
+      shape();
+      c.lineJoin = 'round';
+      c.lineWidth = 7;
+      c.strokeStyle = '#5c1422';
+      c.stroke();
+      c.fillStyle = '#e5453f';
+      c.fill();
+      oval(c, -z * 0.42, -z * 0.36, z * 0.22, z * 0.16, -0.6);
+      c.fillStyle = 'rgba(255,240,230,.85)';
+      c.fill();
+      return cv;
+    });
+  // What is behind it all: the night, and a great deal of water. As much of it as can be seen so far.
+  function drawDeep(c, s) {
+    const { W, H, U } = V,
+      m = U * 0.2,
+      [x, y] = s.C,
+      from = Math.max(0, s.R - m),
+      to = s.R + m,
+      hz = V.hz * H;
+    for (const [col, a, top, tall] of [
+      ['5,16,34', 0.88, -20, hz + 20],
+      ['4,27,42', 0.86, hz, H - hz + 20]
+    ]) {
+      if (to <= 1) c.fillStyle = `rgba(${col},${a * s.on})`;
+      else {
+        const q = c.createRadialGradient(x, y, from, x, y, to);
+        for (let i = 0; i <= 7; i++) q.addColorStop(i / 7, `rgba(${col},${a * s.on * soft(ramp(lerp(from, to, i / 7), s.R - m, to))})`);
+        c.fillStyle = q;
+      }
+      c.fillRect(-20, top, W + 40, tall);
+    }
+  }
+  // Stars above, and whatever floats about below. One path each, and those that have not turned yet are too small to be seen.
+  function drawMotes(c, s) {
+    const { W, H, U } = V,
+      hz = V.hz * H,
+      z = clamp(U / 700, 0.7, 1.4);
+    c.fillStyle = '#eaf6ff';
+    c.beginPath();
+    for (let i = 0; i < 84; i++) {
+      const p = V.bg.stars[i],
+        x = p[0] * W,
+        y = p[1] * hz * 0.94,
+        r = clear(s, x, y) * p[2] * z * (0.85 + 0.35 * Math.sin(V.t * 1.3 + p[3]));
+      if (r < 0.25) continue;
+      c.moveTo(x + r, y);
+      c.arc(x, y, r, 0, TAU);
+    }
+    c.fill();
+    if (!dust) {
+      const r = seeded(17);
+      dust = Array.from({ length: 34 }, () => [r(), r(), 0.5 + r() * 1.1, r() * TAU]);
+    }
+    c.fillStyle = 'rgba(170,226,238,.5)';
+    c.beginPath();
+    for (const p of dust) {
+      const v = (((p[1] - V.t * 0.012 * p[2]) % 1) + 1) % 1,
+        x = p[0] * W + Math.sin(V.t * 0.4 + p[3]) * U * 0.02,
+        y = hz + v * (H - hz),
+        r = clear(s, x, y) * p[2] * z * (0.5 + v);
+      if (r < 0.25) continue;
+      c.moveTo(x + r, y);
+      c.arc(x, y, r, 0, TAU);
+    }
+    c.fill();
+  }
+  // What holds the lily pads. It goes down a long way.
+  function drawRoots(c, s) {
+    const { U } = V,
+      list = [...V.toads, V.hero].filter(q => (q.hero || !V.NO_PAD[q.id]) && !q.dropY);
+    c.lineCap = 'round';
+    for (const [w, a] of [
+      [0.0085, 0.1],
+      [0.003, 0.2]
+    ]) {
+      c.beginPath();
+      for (const q of list) {
+        const k = clear(s, q.x, q.y);
+        if (k < 0.3) continue;
+        const l = U * (0.16 + 0.3 * q.v) * k,
+          b = Math.sin(V.t * 0.5 + q.seed) * U * 0.012 + (q.x - V.W / 2) * 0.08;
+        c.moveTo(q.x, q.y + q.size * 0.1);
+        c.bezierCurveTo(q.x + b, q.y + l * 0.4, q.x - b * 1.4, q.y + l * 0.7, q.x + b * 0.6, q.y + l);
+      }
+      c.lineWidth = Math.max(1, U * w);
+      c.strokeStyle = `rgba(150,220,214,${a * s.on})`;
+      c.stroke();
+    }
+    c.beginPath();
+    for (const q of list) {
+      if (clear(s, q.x, q.y) < 0.4) continue;
+      const r = q.size * (q.hero ? 1.06 : 0.98);
+      c.moveTo(q.x + r, q.y);
+      c.ellipse(q.x, q.y - q.size * 0.03, r, r * 0.34, 0, 0, TAU);
+    }
+    c.lineWidth = Math.max(1, U * 0.0022);
+    c.strokeStyle = `rgba(176,236,220,${0.34 * s.on})`;
+    c.stroke();
+    c.fillStyle = `rgba(120,210,190,${0.07 * s.on})`;
+    c.fill();
+  }
+  // Somebody lives under all of this. He is very old, and it has never come up.
+  function drawFish(c, s) {
+    const { W, H, U } = V,
+      t = s.t - 4.2,
+      L = U * 0.6;
+    if (t < 0 || !TE.backdrop.wetAt(g.state.pond, 0.5, 0.6) && g.state.pond !== 'frozen') return;
+    const x = W + L * 0.55 - t * U * 0.155,
+      y = V.waterY(0.55) + Math.sin(t * 0.35) * U * 0.03;
+    if (x < -L * 0.7) return;
+    const a = clear(s, clamp(x, 0, W), y),
+      N = 16,
+      up = [],
+      down = [];
+    if (a < 0.05) return;
+    // from his nose to where his tail starts: how thick, and how far to one side by now
+    for (let i = 0; i <= N; i++) {
+      const u = i / N,
+        w = L * 0.115 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + u * 0.92)), 0.72) * (1 - 0.35 * u) + L * 0.012,
+        side = Math.sin(t * 1.9 - u * 3.1) * L * 0.045 * u * u * 1.6;
+      up.push([x - L / 2 + u * L, y + side - w]);
+      down.unshift([x - L / 2 + u * L, y + side + w * 0.92]);
+    }
+    const end = up[N],
+      tail = Math.sin(t * 1.9 - 3.5) * L * 0.06;
+    c.globalAlpha = a;
+    c.beginPath();
+    TE.draw.smooth(c, [...up, [end[0] + L * 0.17, end[1] + tail - L * 0.1], [end[0] + L * 0.11, end[1] + tail + L * 0.015], [end[0] + L * 0.18, end[1] + tail + L * 0.13], ...down]);
+    c.fillStyle = 'rgba(120,196,220,.17)';
+    c.fill();
+    c.lineWidth = Math.max(1.4, U * 0.0036);
+    c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(206,244,255,.62)';
+    c.stroke();
+    // his bones, his gills, one eye, and a fin
+    c.beginPath();
+    for (let i = 3; i < N; i++) {
+      const [ux, uy] = up[i],
+        [dx, dy] = down[N - i],
+        my = (uy + dy) / 2;
+      if (i > 3) {
+        const p = up[i - 1],
+          q = down[N - i + 1];
+        c.moveTo(p[0], (p[1] + q[1]) / 2);
+        c.lineTo(ux, my);
+      }
+      if (i > 5 && i < N - 1) {
+        c.moveTo(ux, my);
+        c.quadraticCurveTo(ux + L * 0.012, lerp(my, uy, 0.5), ux + L * 0.03, lerp(my, uy, 0.72));
+        c.moveTo(dx, my);
+        c.quadraticCurveTo(dx + L * 0.012, lerp(my, dy, 0.5), dx + L * 0.03, lerp(my, dy, 0.72));
+      }
+    }
+    c.lineWidth = Math.max(1, U * 0.0022);
+    c.strokeStyle = 'rgba(206,244,255,.3)';
+    c.stroke();
+    const ey = (up[1][1] + down[N - 1][1]) / 2;
+    c.beginPath();
+    c.arc(x - L * 0.36, ey, L * 0.075, -0.95, 0.95);
+    c.moveTo(x - L * 0.2, ey + L * 0.05);
+    c.quadraticCurveTo(x - L * 0.1, ey + L * 0.15, x - L * 0.05, ey + L * 0.16);
+    c.quadraticCurveTo(x - L * 0.07, ey + L * 0.1, x - L * 0.1, ey + L * 0.055);
+    c.strokeStyle = 'rgba(206,244,255,.5)';
+    c.stroke();
+    oval(c, x - L * 0.42, ey - L * 0.012, L * 0.0125, L * 0.0125);
+    c.fillStyle = '#e9fbff';
+    c.fill();
+    beating(c, x - L * 0.235, ey + L * 0.012, L * 0.11, lub(lerp(s.t * 0.5, s.t, soft(ramp(s.t, 8, 13)))), a);
+    c.globalAlpha = 1;
+    if (s.t > 7.4 && x < W * 0.72 && s.quietly && !s.end && TE.main.once('carp')) TE.main.voice('There is somebody down there. There always has been.', { p: 4 });
+  }
+  const beating = (c, x, y, z, b, a) => {
+    const f = z * (1.5 + 0.55 * b);
+    c.globalAlpha = a * (0.72 + 0.28 * b);
+    c.drawImage(heart(), x - f, y - f, f * 2, f * 2);
+    c.globalAlpha = 1;
+  };
+  function drawGlassy(c, s) {
+    const { U, W, H } = V,
+      hz = V.hz * H,
+      one = (id, x, y, size, a, key, q, up) => {
+        if (a < 0.03) return;
+        const cv = glassy(id, size * V.dpr),
+          k = size / 100,
+          b = hearts.get(key),
+          p = b ? lub(b.p) : 0,
+          sq = 1 + p * 0.012;
+        c.globalAlpha = a * 0.8;
+        c.drawImage(cv, x - 110 * k * sq, y - 125 * k, 220 * k * sq, 170 * k);
+        beating(c, x, y - size * up, size * (q && q.hero ? 0.12 : 0.13), p, a);
+      };
+    // the large ones first, as far as they can be seen over the bank
+    const G = TE.giants;
+    if (G && G.all) {
+      c.save();
+      c.beginPath();
+      c.rect(0, 0, W, hz + U * 0.01);
+      c.clip();
+      for (const kind of G.all()) {
+        const p = her(kind),
+          L = TE.toads.LOOKS[kind],
+          size = p.q ? p.z : p.z / Math.sqrt(L.scale);
+        if (p.q && p.q.gone) continue;
+        let b = hearts.get(kind);
+        if (!b) hearts.set(kind, (b = { p: rnd(0, 1), big: 1 }));
+        b.p = lerp(s.t * 0.42 + 0.3, s.t, soft(ramp(s.t, 4, s.cast.time - 2)));
+        one(TE.variants.dress(kind), p.x, p.y, size, clear(s, p.x, p.y - size * 0.6) * 0.8, kind, null, 0.42);
+      }
+      c.restore();
+    }
+    const list = [...V.toads, V.hero].filter(q => !q.hidden && !q.gone && !q.dropY).sort((a, b) => a.v - b.v);
+    for (const q of [...V.gliders.filter(q => q.size0), ...list]) {
+      const p = q.size0 ? q : V.where(q),
+        at = V.place(q),
+        size = q.size0 || at.size || q.size,
+        id = TE.variants.of(q.size0 ? { id: 'flying' } : q);
+      one(id, p.x + (q.dx || 0), p.y + (q.dip || 0), size, clear(s, p.x, p.y - size * 0.4), q, q, TE.toads.LOOKS[id].custom === 'surinam' ? 0.02 : 0.29);
+    }
+  }
+  function drawGlass(c, W, H, U) {
+    const s = on.glass;
+    if (!s || !s.C || s.on < 0.01) return;
+    drawDeep(c, s);
+    drawMotes(c, s);
+    drawRoots(c, s);
+    drawFish(c, s);
+    drawGlassy(c, s);
+    // Every beat goes out over the water, and the later it gets the further it goes
+    const k = s.pulse / 1.4;
+    if (k < 1 && s.t > 1 && !s.end) {
+      const h = V.hero,
+        r = h.size * 1.06 + U * eOut(k) * (0.2 + 0.7 * s.k);
+      c.beginPath();
+      c.ellipse(h.x, h.y, r, r * 0.34, 0, 0, TAU);
+      c.lineWidth = Math.max(1.5, U * 0.005 * (1 - k));
+      c.strokeStyle = `rgba(190,240,255,${0.42 * (1 - k)})`;
+      c.stroke();
+    }
+  }
+  // One light for every second. In the middle of them, very quietly, what it is worth so far.
+  function drawRing(c, W, H, U) {
+    const s = on.glass;
+    if (!s || !s.C) return;
+    const { x, y, r } = ringAt(),
+      T = Math.round(s.cast.time),
+      b = Math.exp(-s.pulse * 5) * (s.t > 1 ? 1 : 0),
+      out = s.end ? ramp(s.t, s.end, s.end + 0.35) : 0,
+      a = ramp(s.t, 0.5, 1.6) * (1 - out),
+      R = r * (1 + 0.03 * b + 0.25 * eOut(out)),
+      gap = 0.075;
+    if (a <= 0.01) return;
+    c.lineCap = 'round';
+    for (const [w, fill] of [
+      [0.052, 0],
+      [0.052, 1]
+    ]) {
+      c.beginPath();
+      for (let i = 0; i < T; i++) {
+        const a0 = -Math.PI / 2 + (i * TAU) / T + gap,
+          part = fill ? clamp(s.t - i, 0, 1) : 1,
+          a1 = a0 + (TAU / T - gap * 2) * part;
+        if (part <= 0.02) break;
+        c.moveTo(x + Math.cos(a0) * R, y + Math.sin(a0) * R);
+        c.arc(x, y, R, a0, a1);
+      }
+      c.lineWidth = Math.max(2.5, r * w);
+      c.strokeStyle = fill ? (s.full ? GOLD : '#dff7ff') : 'rgba(210,240,250,.17)';
+      c.globalAlpha = a * (fill ? 0.75 + 0.25 * b : 1);
+      c.stroke();
+    }
+    const text = '+' + TE.fmt(Math.max(1, Math.round(s.show))),
+      z = Math.min(r * 0.46, (r * 1.55 * 1.9) / text.length);
+    c.globalAlpha = a * ramp(s.t, 1.2, 2.4) * (0.5 + 0.28 * s.k + 0.15 * b);
+    V.text(c, x, y + z * 0.34, text, z, CREAM, 0.16);
+    c.globalAlpha = 1;
+  }
+  // They have all shut their eyes, and there is a lot of air in their cheeks.
+  V.join('pose', (q, pose) => {
+    const s = on.glass;
+    if (!s || s.end || (q.hero && (q.busy > 0 || V.whip))) return;
+    const k = soft(ramp(s.t, 0.1 + ((q.seed || 0) % 0.4), 0.9));
+    pose.blink = Math.max(pose.blink || 0, k);
+    pose.squash = lerp(pose.squash || 0, -0.12, k);
+    pose.puff = lerp(pose.puff || 0, 0, k);
+    pose.lean = lerp(pose.lean || 0, 0, k);
+    if (s.t < 1.6) pose.cheeks = Math.max(pose.cheeks || 0, 0.7 * ramp(s.t, 0.1, 0.4) * (1 - ramp(s.t, 1, 1.6)));
+  });
+
   /* ---------- hooks ---------- */
   V.join('step', dt => {
     if (!g) return;
@@ -1565,23 +2398,32 @@
     stepSurinam(dt);
     stepWood(dt);
     stepCane(dt);
+    stepSpade(dt);
+    stepGlass(dt);
     makeWay();
+  });
+  V.join('sky', (c, W, H, U) => {
+    drawRoof(c, W, H, U);
   });
   V.join('water', (c, W, H, U) => {
     drawWet(c, W, H, U);
   });
   V.join('middle', (c, W, H, U) => {
+    drawGlass(c, W, H, U);
     drawHer(c, W, H, U);
     drawDark(c, W, H, U);
   });
   V.join('flies', (c, W, H, U) => {
     drawKids(c, W, H, U);
     drawCane(c, W, H, U);
+    drawBeam(c, W, H, U);
   });
   V.join('front', (c, W, H, U) => {
     drawGone(c, W, H, U);
+    drawBolt(c, W, H, U);
   });
   V.join('top', (c, W, H, U) => {
+    drawRing(c, W, H, U);
     drawBorn(c, W, H, U);
     drawPot(c, W, H, U);
     drawWood(c, W, H, U);
@@ -1700,8 +2542,66 @@
       tone(d, t, 'triangle', [[0, 150], [0.05, 330], [0.12, 210], [0.18, 290], [0.26, 230]], [[0.006, 0.26], [0.16, 0.12], [0.3, 0]]);
     }
   });
+  Object.assign(A.SFX, {
+    // One foot, and it is a large one.
+    footfall(d, t, o) {
+      const k = o.k || 0;
+      hit(d, t, { f: [[0, 105 + 12 * k], [150, 40]], a: 3, h: 30, d: 300, l: 0.55 + 0.12 * k });
+      grit(d, t, { type: 'lowpass', f: 420, f1: 90, q: 0.7, a: 2, d: 200, l: 0.5 });
+      hiss(d, t + 0.05, 0.3, 0.12, 1600, 420, 0.7);
+    },
+    // Something is about to happen, just there.
+    charge(d, t, o) {
+      const s = o.secs || 1;
+      tone(d, t, 'sawtooth', [[0, at(0, 12)], [s * 0.8, at(7, 12)], [s, at(10, 12)]], [[0.1, 0.02], [s * 0.9, 0.075], [s, 0]], { type: 'bandpass', q: 3, path: [[0, 400], [s, 2600]] });
+      for (let i = 0; i < 9; i++) grit(d, t + s * (1 - Math.pow(1 - i / 9, 1.7)), { f: rnd(2600, 5200), q: 4, a: 0.3, d: 9, l: 0.1 + i * 0.02 });
+    },
+    // far: it was not meant for anybody here.
+    zap(d, t, o) {
+      const v = o.far ? 0.5 : 1;
+      hiss(d, t, 0.06, 1.1 * v, 7000, 2600, 0.6);
+      hiss(d, t + 0.03, 0.26, 0.6 * v, 3200, 500, 0.6);
+      for (let i = 0; i < 5; i++) grit(d, t + 0.04 + i * 0.024, { f: rnd(3000, 6500), q: 2, a: 0.3, d: 14, l: 0.34 * v });
+      hit(d, t, { type: 'triangle', f: [[0, 900], [60, 70]], a: 0.6, d: 160, l: 0.4 * v });
+      if (!o.far) A.duck(0.25, 0.7);
+    }
+  });
+  // Fifteen notes, one for every second, going up like somebody on a ladder who stops now and then to look.
+  const LADDER = [0, 5, 7, 9, 10, 9, 12, 10, 12, 14, 12, 14, 15, 17, 19];
+  const glass = (d, t, f, l, secs) => {
+    tone(d, t, 'sine', [[0, f]], [[0.09, l], [secs * 0.4, l * 0.5], [secs, 0]]);
+    tone(d, t, 'sine', [[0, f * 2.003]], [[0.14, l * 0.34], [secs * 0.3, l * 0.12], [secs * 0.7, 0]]);
+    tone(d, t, 'triangle', [[0, f * 0.5]], [[0.12, l * 0.3], [secs * 0.5, l * 0.15], [secs, 0]]);
+  };
+  Object.assign(A.SFX, {
+    // Everybody, all the way in.
+    inhale1(d, t) {
+      for (const p of [-0.6, 0, 0.6]) grit(out(d, p, t), t + (p + 0.6) * 0.07, { f: 340, f1: 1300, q: 0.7, a: 520, d: 160, l: 0.2 });
+    },
+    // One heart, and it is yours. n: which second. The nearer the end the warmer it gets.
+    still(d, t, o) {
+      const k = o.k || 0;
+      for (const [w, v] of [[0, 1], [0.17, 0.66]]) hit(d, t + w, { f: [[0, 72], [110, 40]], a: 9, h: 16, d: 170, l: (0.3 + 0.22 * k) * v });
+      glass(out(d, ((o.n % 3) - 1) * 0.4, t), t + 0.02, at(LADDER[(o.n - 1) % 15] || 0, 24), 0.05 + 0.025 * k, 2.6);
+      if (k > 0.6) glass(d, t + 0.04, at((LADDER[(o.n - 1) % 15] || 0) - 3, 12), 0.03, 2.2);
+    },
+    // And out again. k: how long it has been.
+    exhale(d, t, o) {
+      const k = o.k || 0.2;
+      for (const p of [-0.5, 0.1, 0.6]) grit(out(d, p, t), t + rnd(0, 0.05), { f: 1500, f1: 420, q: 0.7, a: 24, d: 260 + 420 * k, l: 0.14 + 0.16 * k });
+      [0, 2, 4].forEach((g, i) => hit(d, t + 0.03 + i * 0.03, { type: 'triangle', f: at(5 + g), a: 6, d: 400 + 500 * k, l: 0.06 + 0.07 * k }));
+    },
+    // All fifteen.
+    whole(d, t) {
+      [0, 5, 7, 9, 10, 12, 14, 15].forEach((g, i) => glass(out(d, ((i % 3) - 1) * 0.5, t), t + i * 0.045, at(g, 24), 0.075, 3.4));
+      hit(d, t, { f: [[0, 90], [200, 46]], a: 8, h: 40, d: 600, l: 0.5 });
+      for (const p of [-0.6, 0.6]) grit(out(d, p, t), t + 0.12, { f: 1500, f1: 380, q: 0.7, a: 40, d: 900, l: 0.26 });
+    }
+  });
+  TE.acts.add('giga.glass', { cast: hold, hint: 'Touch nothing' });
   TE.acts.add('giga.surinam', { cast: term, hint: 'Tap them as they fly' });
   TE.acts.add('giga.wood', { cast: freeze, hint: 'Break the ice' });
+  TE.acts.add('giga.spadefoot', { cast: storm, hint: t => (t.raining ? 'Point at the flies' : '') });
   TE.acts.add('giga.cane', { cast: deal, hint: 'Tap the leaf to take it' });
   TE.actsb = { on, kids: () => kids };
 })(typeof window !== 'undefined' ? window : globalThis);
