@@ -38,18 +38,21 @@
 
   /* ---------- where ---------- */
   // To the right of your lily pad, each on a leaf of its own, and a little further back than you, because the axolotls sit in front of that and
-  // are not small. NEAR: how near they count as. There is always somebody just behind them, and never anybody in front.
+  // are not small. The third number is how near they count as. There is always somebody just behind them, and hardly ever anybody in front.
   const PLACES = [
-      [0.9, -0.1],
-      [1.32, -0.14],
-      [1.02, -0.46]
+      [0.9, -0.1, 0.8],
+      [1.32, -0.14, 0.798],
+      [1.02, -0.46, 0.716]
     ],
-    NEAR = [0.8, 0.798, 0.716];
+    // On a phone held upright the large button lies where the second one would, so there they go up, to where the tree frogs live.
+    TALL = [PLACES[0], PLACES[2], [1.42, -0.7, 0.34]],
+    upright = matchMedia('(max-width: 639px)'), // the same as in style.css
+    place = i => (upright.matches ? TALL : PLACES)[i] || PLACES[0];
   const spots = PLACES.map(() => ({ x: 0, y: 0, z: 0 })),
     wide = {}; // some of you take up more room than others
   function spot(i) {
     const h = V.hero,
-      p = PLACES[i] || PLACES[0],
+      p = place(i),
       q = spots[i] || spots[0],
       w = wide[h.id] || (wide[h.id] = clamp(Math.max(...(LOOKS[h.id].torso || [[50]]).map(q => q[0])) / 100 + 0.38, 0.86, 0.95));
     q.x = h.x + h.size * (i ? p[0] : w);
@@ -59,6 +62,7 @@
   }
   // What can be seen of each egg: which nest it is in, and how it is wobbling. By number, and forgotten when the egg is.
   const eggs = new Map();
+  let asking = -99; // when one of them last asked for something. They do not all talk at once
   const seat = () => {
     const taken = [...eggs.values()].map(q => q.i);
     let i = 0;
@@ -303,14 +307,14 @@
     if (!g || away()) return list;
     for (let i = 0; i < row.length; i++) {
       if (!wanted(i) || (sit && sit.i === i && sit.over)) continue;
-      row[i].v = NEAR[i];
+      row[i].v = place(i)[2];
       list.push(row[i]);
     }
     if (show) for (const a of show.actors) if (!a.hero && a.k > 0) list.push(a.item);
     if (gone) list.push(gone.item);
     if (sit) {
       // You are as near as the egg is just now. Your lily pad has stayed where it was, so it is painted first, and you in your turn
-      onTop.v = NEAR[sit.i] + 0.001;
+      onTop.v = place(sit.i)[2] + 0.001;
       V.hero.paint = later;
       list.push(onTop);
     }
@@ -497,7 +501,8 @@
   };
 
   /* ---------- a finger ---------- */
-  // The flies always come first.
+  // The flies always come first. at: is there an egg under this finger? For whatever stands in front of it, and would keep the tap to itself.
+  const at = (x, y) => !!(g && !nobody() && (under(x, y) || {}).q);
   function under(x, y) {
     let best = null,
       bd = 1e9;
@@ -716,7 +721,8 @@
         arcTo(a, door, seat, k, h.size * 0.5);
         a.k = k > 0 ? 1 : 0;
       }
-      a.item.v = NEAR[q.i] - 0.002 + i * 0.0005 + (!V.calm && (o > 0.3 || k < 0.6) ? 0.1 : 0); // behind the nest, but in front of whoever lives there
+      // behind the nest, but in front of whoever lives there
+      a.item.v = place(q.i)[2] - 0.002 + i * 0.0005 + (!V.calm && (o > 0.3 || k < 0.6) ? 0.1 : 0);
       a.puff += ((a.puffT > V.t ? 1 : 0) - a.puff) * Math.min(1, dt * (a.puffT > V.t ? 22 : 9));
       for (let n = 0; n < 3; n++) {
         a.sqv += ((-a.sq * 260 - a.sqv * 15) * dt) / 3;
@@ -1434,9 +1440,10 @@
       spring(q, 'lean', 'leanv', 210, 6, dt);
       q.stir = Math.max(0, q.stir - dt * 0.9);
       // The first one ever has to say what it wants, if nobody has thought of it.
-      if (e.left && !S.flags.b_sat && q.asked < 3 && q.pop >= 1 && !show && V.t - Math.max(q.tap, q.word) > (q.asked ? 40 : 16) && !V.ptr.down) {
+      const since = V.t - Math.max(q.tap, q.word, asking);
+      if (e.left && !S.flags.b_sat && q.asked < 3 && q.pop >= 1 && !show && since > (q.asked ? 40 : 16) && !V.ptr.down) {
         q.asked++;
-        q.word = V.t;
+        q.word = asking = V.t;
         q.stir = 1;
         q.leanv += V.calm ? 0 : 2;
         sfx('eggsays', { s: e.s, n: 3, pan: pan(spot(q.i).x) });
@@ -1579,5 +1586,5 @@
     });
   }
 
-  TE.nest = { spot, laid, hatch, warm, meet, busy: () => V.stage.nest() };
+  TE.nest = { spot, at, laid, hatch, warm, meet, busy: () => V.stage.nest() };
 })(typeof window !== 'undefined' ? window : globalThis);
