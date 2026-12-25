@@ -83,7 +83,8 @@
       ice: 0,
       iceT: 0,
       flags: {},
-      auto: {},
+      auto: {}, // the instincts you have told to stop: 0 for that one, and off: 1 for everything they buy
+      save: null, // what you are saving up for, if anything: { k: 'up', 'toad' or 'stretch', id, n }
       set: {},
       told: {}, // jokes and head counts it has already said once
       wrote: {},
@@ -314,6 +315,7 @@
       if (!row(id) || n < 1 || !toadShown(id)) return false;
       const before = bought(id);
       if (!pay(toadCost(id, n))) return false;
+      got('toad', id);
       if (id === 'axolotl') S.axo += n;
       else S.toads[id] = before + n;
       const first = !S.met[id];
@@ -332,6 +334,7 @@
         recalc();
       }
       if (ok) {
+        got('stretch', '');
         emit('stretch', { n: ok, auto });
         checkMarks();
       }
@@ -342,6 +345,7 @@
     function buyUp(id) {
       const u = X.UP[id];
       if (!u || !upOpen(u) || !pay(upCost(u))) return false;
+      got('up', id);
       S.up[id] = 1;
       if (u.keep) S.flags['k_' + id] = 1;
       recalc();
@@ -834,6 +838,7 @@
       S.streak = { n: 0, left: 0 };
       S.cheer = { id: '', left: 0 };
       S.act = { id: '', left: 0, next: (S.flags.acts || 0) < X.ACTS.length ? 45 : 300 };
+      S.save = null;
       S.stork = 150;
       S.nextSpecial = 40;
       S.time = 0.33;
@@ -1011,6 +1016,7 @@
         touch();
         emit('act', { act: q, first: n <= X.ACTS.length });
       }
+      if (S.save) saveUp();
       if ((autoT += dt) > 0.5) {
         autoT = 0;
         autobuy();
@@ -1024,9 +1030,56 @@
         if (S.life.pets >= 100) giveHat('toad');
       }
     }
+    /* ---------- what is bought without you ---------- */
+    const KINDS = ['toads', 'stretch', 'up'],
+      knows = k => add('auto.' + k) > 0,
+      wants = k => knows(k) && S.auto[k] !== 0;
+    const instincts = () => KINDS.filter(knows); // the ones that go shopping. The one that croaks does not
+    // Is this kind bought by itself? Without a kind: is anything? The switches in the shop and in the settings show this and nothing else.
+    const buying = k => !S.auto.off && (k ? wants(k) : KINDS.some(wants));
+    // Without a kind it is the big switch, which remembers what was on. While that is off, so is everything under it, so whoever
+    // switches one of them on then means that one, and not the others as well.
+    function setBuying(k, on) {
+      if (!k) {
+        if (on && !KINDS.some(wants)) for (const q of instincts()) S.auto[q] = 1;
+        S.auto.off = on ? 0 : 1;
+      } else if (on && S.auto.off) {
+        for (const q of instincts()) S.auto[q] = q === k ? 1 : 0;
+        S.auto.off = 0;
+      } else if (!S.auto.off) S.auto[k] = on ? 1 : 0;
+    }
+    // Saving up: one thing you have set your heart on. Until you have it nobody buys anything else by themselves, and the moment
+    // there is enough for it, it is yours. You asked for that one yourself, so it comes whether the big switch is on or off.
+    function goalCost(q = S.save) {
+      if (!q) return 0;
+      if (q.k === 'up') return X.UP[q.id] && upOpen(X.UP[q.id]) ? upCost(X.UP[q.id]) : 0;
+      if (q.k === 'toad') return row(q.id) && toadShown(q.id) ? toadCost(q.id, q.n) : 0;
+      return q.k === 'stretch' && D.reach < topMark() ? stretchCost() : 0;
+    }
+    function saveFor(k, id = '', n = 1) {
+      const q = { k, id, n: k === 'toad' ? Math.max(1, Math.floor(n) || 1) : 1 };
+      if (!instincts().length || !goalCost(q)) return false;
+      S.save = q;
+      return true;
+    }
+    const stopSaving = () => (S.save = null);
+    // It has been bought, by whoever it was.
+    function got(k, id) {
+      if (S.save && S.save.k === k && S.save.id === id) S.save = null;
+    }
+    function saveUp() {
+      const q = S.save,
+        c = goalCost(q);
+      if (c && S.flies < c) return;
+      auto = unseen; // if you are there, it is as good as having pressed the button
+      const ok = !!c && (q.k === 'up' ? buyUp(q.id) : q.k === 'toad' ? buyToad(q.id, q.n) : buyStretch());
+      auto = false;
+      S.save = null; // and if it is no longer for sale, there is nothing to save up for
+      if (ok) emit('saved', { ...q, cost: c, unseen });
+    }
     // The instincts. Each has one rule: toads that cost under a fifth of your flies, stretches under a third, upgrades under a half.
     function autobuy() {
-      const on = k => add('auto.' + k) && S.auto[k] !== 0;
+      const on = k => !S.save && buying(k);
       auto = true;
       if (on('up')) for (const u of upgradesOpen()) if (!u.rival && upCost(u) <= S.flies * 0.5) buyUp(u.id);
       if (on('stretch')) for (let i = 0; i < 20 && stretchCost() <= S.flies * 0.34; i++) if (!buyStretch()) break;
@@ -1037,7 +1090,7 @@
           for (let k = 0; k < 12 && toadCost(id) <= S.flies * 0.2; k++) buyToad(id);
         }
       auto = false;
-      if (on('croak') && !S.croak) croak(true);
+      if (wants('croak') && !S.croak) croak(true);
     }
     function checkAch(loud) {
       for (const a of X.ACH || [])
@@ -1101,6 +1154,12 @@
       buyStretch,
       buyUp,
       buyGene,
+      instincts,
+      buying,
+      setBuying,
+      saveFor,
+      stopSaving,
+      goalCost,
       refund,
       catchFly,
       // so many seconds of what the pond makes, paid at once
@@ -1149,6 +1208,9 @@
       touch
     });
     recalc();
+    const q = S.save;
+    S.save = null;
+    if (q) saveFor(q.k, q.id, q.n); // whatever was saved, it has to be something that can be had here
     return g;
   }
 

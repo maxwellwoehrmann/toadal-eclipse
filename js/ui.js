@@ -206,11 +206,11 @@
   // Change what is in a box without losing the place of somebody using the keyboard.
   function swap(box, list) {
     const a = document.activeElement,
-      i = [...box.children].indexOf(a);
+      i = [...box.children].findIndex(n => n.contains(a));
     if (list.length !== box.children.length || list.some((n, k) => n !== box.children[k])) box.replaceChildren(...list);
     if (i >= 0 && document.activeElement !== a) {
       const n = a.isConnected ? a : box.children[Math.min(i, box.children.length - 1)];
-      if (n) n.focus({ preventScroll: true });
+      if (n) (n.matches('.offer') ? n.firstChild : n).focus({ preventScroll: true });
     }
   }
   function keep(root, fn) {
@@ -228,18 +228,167 @@
   function buildPond() {
     const p = el('div', 'panel');
     p.id = 'p-pond';
-    p.innerHTML = `<div class="two"><div><div id="stretchBox" hidden><button class="stretch buy" data-buy="stretch"><span><b>Stretch</b><small id="stFrom"></small></span><span class="pay">${price()}<small></small></span><span class="lick"><span class="rail"></span><span class="tip"></span><canvas></canvas></span></button><p id="stSay"></p></div>
+    p.innerHTML = `<div class="two"><div><div id="stretchBox" hidden><button class="stretch buy" data-buy="stretch"><span><b>Stretch</b><small id="stFrom"></small></span><span class="pay">${price()}<small></small></span><span class="lick"><span class="rail"></span><span class="tip"></span><canvas></canvas></span></button>${SAVE('stretch', '')}<p id="stSay"></p></div>
       <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="10">10</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
+    p.prepend(buildBar());
     return p;
   }
+
+  /* ---------- what is bought without you ---------- */
+  // The bar at the top of the shop: whether anything is being bought by itself just now, the switch for all of it, and one for each
+  // kind. While you are saving up for something it says for what, and how much longer.
+  const KINDS = { toads: ['Toads', 'a fifth'], stretch: ['Stretches', 'a third'], up: ['Improvements', 'half'] },
+    rule = k => `when one costs less than ${KINDS[k][1]} of your flies`;
+  function buildBar() {
+    const one = (k, t, tip) =>
+        `<button class="sw${k ? '' : ' all'}" role="switch" data-k="${k}" aria-label="${t}" title="${tip}"><i></i><b>${t}</b></button>`,
+      n = el(
+        'div',
+        '',
+        `<div class="tray" role="group" aria-label="What is bought by itself">${one('', 'Auto-buy', 'All of it at once. The key for it is A')}<span class="kinds">${Object.keys(KINDS)
+          .map(k => one(k, KINDS[k][0], 'Bought by themselves ' + rule(k)))
+          .join('')}<small></small></span><span class="aim" hidden><canvas></canvas><span><small></small><b></b><small></small></span><button>Stop</button></span></div>`
+      );
+    n.id = 'autoBar';
+    n.hidden = true;
+    n.onclick = e => {
+      const b = e.target.closest('button');
+      if (b) b.dataset.k === undefined ? pin() : flip(b.dataset.k);
+    };
+    return n;
+  }
+  // What it is called. how: 'a' in the middle of a sentence, 'had' once you have it.
+  function goal(q, how) {
+    if (q.k === 'up') return X.UP[q.id].name;
+    if (q.k === 'stretch') return how === 'had' ? 'One more stretch' : how ? 'the next stretch' : 'The next stretch';
+    const T = X.TOAD[q.id],
+      low = t => (/^Surinam/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
+    return q.n > 1 ? `${q.n} ${low(T.many)}` : how === 'a' ? (/^[aeiou]/i.test(T.name) ? 'an ' : 'a ') + low(T.name) : T.name;
+  }
+  let got = { q: null, until: 0 }; // what you had been saving up for, just after it has come
+  function drawBar() {
+    const B = $('#autoBar'),
+      mine = g.instincts(),
+      on = mine.length > 0;
+    flag($('#panels'), 'saver', on);
+    if (B.hidden === on) B.hidden = !on;
+    if (!on) return;
+    const q = S.save,
+      there = !q && performance.now() < got.until,
+      busy = !!q || there,
+      tray = B.firstChild,
+      [all, kinds, aim] = tray.children;
+    for (const n of B.querySelectorAll('.sw')) {
+      const k = n.dataset.k,
+        yes = g.buying(k);
+      if (k && n.hidden === mine.includes(k)) n.hidden = !n.hidden;
+      if (n._on !== yes) n.setAttribute('aria-checked', (n._on = yes));
+    }
+    set(all.firstChild, !all._on ? 'Off' : q ? '' : 'On');
+    const held = !!q && all._on;
+    if (all._wait !== held) all.setAttribute('aria-label', 'Auto-buy' + (held ? ', waiting until you have what you are saving up for' : ''));
+    flag(all, 'wait', held);
+    flag(tray, 'three', mine.length > 2);
+    // as long as there is only one of them, there is room to say what it does
+    set(kinds.lastChild, mine.length > 1 ? '' : all._on ? rule(mine[0]) : 'Nothing is bought by itself');
+    if (aim.hidden === busy) {
+      if (!busy && aim.contains(document.activeElement)) all.focus({ preventScroll: true });
+      flag(tray, 'saving', busy);
+      aim.hidden = !busy;
+      kinds.hidden = busy;
+    }
+    if (!busy) return;
+    const [pic, text, stop] = aim.children,
+      [what, name, when] = text.children,
+      it = q || got.q,
+      c = g.goalCost();
+    if (aim._there !== there) {
+      aim._there = there;
+      what.innerHTML = there ? 'Bought' : 'Saving up<u> for</u>'; // there is not always room for all of it
+      stop.hidden = there;
+    }
+    flag(aim, 'got', there);
+    set(name, goal(it, there && 'had'));
+    set(when, there ? '' : wait(c));
+    prop(aim, '--f', there ? 1 : Math.round(clamp(S.flies / c, 0, 1) * 200) / 200);
+    if (aim._id === it.k + it.id) return;
+    aim._id = it.k + it.id;
+    if (it.k === 'toad') face(pic, it.id, 40, 34);
+    else if (it.k === 'up') upIcon(pic, 34, X.UP[it.id]);
+    else icon(pic, 34, I().GENES && I().GENES.stretchbuy);
+  }
+  // The switches. Without a kind it is the big one.
+  function flip(k) {
+    if (!g.instincts().length) return;
+    g.setBuying(k, !g.buying(k));
+    TE.audio.sfx('tick');
+    refresh();
+    return g.buying(k);
+  }
+  // Something has been bought by itself, and the switch that did it gives a little.
+  function twitch(k) {
+    const n = $(`.sw[data-k="${k}"] i`),
+      t = performance.now();
+    if (still() || !n.offsetParent || t - (n._at || 0) < 600) return;
+    n._at = t;
+    n.animate([{ transform: 'none' }, { transform: 'scale(1.2,.8)' }, { transform: 'scale(.94,1.1)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+  }
+  // Under the price of whatever you cannot afford yet: set your heart on it, or think better of it. One button cannot be inside
+  // another, so it lies next to the card, and on top of it.
+  const SAVE = (k, id) => `<button class="saveup" data-k="${k}" data-id="${id}" hidden><b></b><span></span></button>`;
+  function offered(n) {
+    const box = el('div', 'offer', SAVE(n.dataset.buy, n.dataset.id));
+    box.dataset.id = n.dataset.id;
+    box.prepend(n);
+    return box;
+  }
+  function pin(n) {
+    const on = !!n && n.getAttribute('aria-pressed') !== 'true';
+    if (on ? !g.saveFor(n.dataset.k, n.dataset.id, n._many) : !S.save) return;
+    if (!on) g.stopSaving();
+    TE.audio.sfx(on ? 'plop' : 'tick', { size: 0.7 });
+    refresh();
+    if (on && TE.main.once('saveup')) voice('Nobody buys anything else until you have that.', { p: 4 });
+  }
+  const LONG = 86400 * 30,
+    brief = s => (s < 3600 || s > 36000 ? span(Math.max(1, s)) : Math.round(s / 3600) + ' h');
+  // Not for something that is here in a moment, or that is not coming this month, or if nobody would have spent it anyway.
+  function drawSave(box, cost, ok, many) {
+    let n = box.nextElementSibling;
+    while (n && !n.matches('.saveup')) n = n.nextElementSibling;
+    if (!n) return;
+    const { k, id } = n.dataset,
+      mine = !!S.save && S.save.k === k && S.save.id === id,
+      left = (cost - S.flies) / Math.max(1e-9, income()),
+      asked = box.id !== 'btnStretch' || performance.now() - (box._asked || -1e9) < 7000, // on the water there is only room for it if you have asked
+      on = !ok && asked && g.instincts().length > 0 && (mine || (left > (n.hidden ? 6 : 3) && left < LONG));
+    if (n.hidden === on) {
+      if (!on && document.activeElement === n) box.focus({ preventScroll: true });
+      n.hidden = !on;
+      n._since = performance.now();
+      box.classList.toggle('offers', on);
+    }
+    if (!on) return;
+    n._many = many;
+    set(n.firstChild, mine ? 'Saving up' : 'Save up');
+    set(n.lastChild, mine ? '' : brief(left));
+    if (n._mine !== mine) {
+      n._mine = mine;
+      n.setAttribute('aria-pressed', mine);
+      n.setAttribute('aria-label', 'Save up for ' + goal({ k, id }, 'a'));
+      n.title = mine ? 'Nothing else is bought by itself until you have it. Press to stop.' : 'Nothing else is bought by itself until you have it.';
+    }
+  }
+
+  /* ---------- prices ---------- */
   function income() {
     return D.income + (S.streak.n > 2 ? D.click * 2 : 0);
   }
   const wait = c => {
     const s = (c - S.flies) / Math.max(1e-9, income());
-    return s > 86400 * 30 ? 'a while yet' : 'in ' + span(Math.max(1, s));
+    return s > LONG ? 'a while yet' : 'in ' + span(Math.max(1, s));
   };
-  function payment(box, cost, ok, extra) {
+  function payment(box, cost, ok, extra, many) {
     const pill = box.querySelector('.price');
     set(pill.lastChild, fmt(cost));
     flag(box, 'can', ok);
@@ -252,6 +401,7 @@
     prop(pill, '--f', ok ? 1 : Math.round(clamp(S.flies / cost, 0, 1) * 200) / 200);
     const sm = box.querySelector('.pay small');
     if (sm) set(sm, ok ? extra || '' : wait(cost));
+    drawSave(box, cost, ok, many);
   }
 
   // The moment something comes within reach it breathes once: once for each price, and only if you have had to wait for it.
@@ -364,6 +514,7 @@
           set(b.querySelector('.price b'), 'long enough');
           set(b.querySelector('.pay small'), '');
           prop(b.querySelector('.price'), '--f', 0);
+          drawSave(b, 0, true);
         } else {
           const pass = !moonNext && D.reach * D.ratio >= nx.m ? X.MARK_BONUS : 1;
           payment(b, c, S.flies >= c, 'all flies +' + Math.round(((1 + X.STRETCH.bonus + D.add('stretch.power')) * pass - 1) * 100) + '%');
@@ -394,10 +545,11 @@
     }
   }
   function drawShop(force) {
+    drawBar();
     // Somebody is buying toads: nothing above their finger moves until they stop. Nor does it while a tongue is going down the list.
     const busy = (!force && performance.now() - touched < 1500) || !!(sweep && !sweep.turn);
-    // improvements
-    const room = allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6; // the toads underneath have to be on the screen as well
+    // improvements. The toads underneath have to be on the screen as well, and the bar at the top takes the place of one card
+    const room = allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (under() ? 1 : 0);
     const box = $('#ideas'),
       ups = g.upgradesOpen().sort((a, b) => a.cost - b.cost),
       shown = ups.slice(0, allIdeas ? 99 : room),
@@ -426,7 +578,7 @@
             n.dataset.id = u.id;
             n.title = u.joke;
             upIcon(n.firstChild, 42, u);
-            fresh.push(n);
+            fresh.push((n = offered(n)));
           }
           return n;
         }),
@@ -434,7 +586,12 @@
       if (!first && !still()) {
         box.style.scrollSnapType = 'none'; // or the scroller goes after a card that is only on its way
         clearTimeout(box._snap);
-        box._snap = setTimeout(() => (box.style.scrollSnapType = ''), gap + 420);
+        box._snap = setTimeout(() => {
+          const home = box.scrollLeft < 8;
+          box.style.scrollSnapType = '';
+          // now and then it would rather have the second one in the middle, and then the first is out of sight
+          if (home) requestAnimationFrame(() => requestAnimationFrame(() => (box.scrollLeft = 0)));
+        }, gap + 420);
       }
       slide(
         first ? [] : [...box.children, $('#many').closest('.two > div')],
@@ -455,8 +612,9 @@
           })
         );
     }
-    for (const n of box.children) {
-      const u = X.UP[n.dataset.id];
+    for (const o of box.children) {
+      const u = X.UP[o.dataset.id],
+        n = o.firstChild;
       if (!u || n.classList.contains('taken')) continue;
       const c = g.upCost(u);
       payment(n, c, S.flies >= c);
@@ -491,15 +649,16 @@
           n.dataset.id = q.id;
           face(n.firstChild, q.id, 64, 56);
           if (box.firstChild && !still()) n.classList.add('seen'); // so that is who it was
+          n = offered(n);
         }
         list.push(n);
       }
       if (next && vis.length) shy();
       // Somebody new arrives at the top. Whatever your thumb is over must not move.
       const P = $('#p-pond'),
-        top = P.getBoundingClientRect().top,
+        top = P.getBoundingClientRect().top + under(),
         stay =
-          performance.now() - touched < 4000 && [...box.children].find(n => n.classList.contains('buy') && n.getBoundingClientRect().bottom > top),
+          performance.now() - touched < 4000 && [...box.children].find(n => n.matches('.offer') && n.getBoundingClientRect().bottom > top),
         y0 = stay && stay.getBoundingClientRect().top;
       slide([...box.children], () => {
         swap(box, list);
@@ -512,8 +671,9 @@
       $('#many').hidden = vis.length < 2;
       $('#many').parentNode.hidden = !vis.length;
     }
-    for (const n of $('#toads').children) {
-      const id = n.dataset.id;
+    for (const o of $('#toads').children) {
+      const id = o.dataset.id,
+        n = o.firstChild;
       if (id[0] === '?') continue;
       const d = id === 'axolotl' ? { n: S.axo, own: S.axo, next: S.axo + 1 } : D.toad[id],
         k = howMany(id),
@@ -527,7 +687,7 @@
         const pct = worth(id, k) * 100;
         more = pct >= 0.01 ? 'pond +' + (pct >= 10 ? Math.round(pct) : pct >= 0.1 ? pct.toFixed(1) : pct.toFixed(2)) + '%' : '';
       }
-      payment(n, c, ok, k > 1 ? `for ${k}` : more);
+      payment(n, c, ok, k > 1 ? `for ${k}` : more, k);
       const pip = n.querySelector('.pips'),
         prev = Math.max(0, ...X.MILESTONES.filter(m => m <= d.own));
       pip.hidden = id === 'axolotl' || id === 'surinam' || !d.own;
@@ -1570,12 +1730,12 @@
       x = e.clientX - r.left + box.scrollLeft,
       y = e.clientY - r.top + box.scrollTop;
     for (const q of box.children)
-      if (q.dataset.id && x >= q.offsetLeft && x < q.offsetLeft + q.offsetWidth && y >= q.offsetTop && y < q.offsetTop + q.offsetHeight) return q;
+      if (q.dataset.id && x >= q.offsetLeft && x < q.offsetLeft + q.offsetWidth && y >= q.offsetTop && y < q.offsetTop + q.offsetHeight) return q.firstChild;
     return n;
   }
   // A card that has been bought stays for a moment after the list has forgotten it, so that something can be taken off it.
   function ghost(n) {
-    const box = n.parentNode,
+    const box = $('#ideas'),
       c = el('div', 'idea can going' + (n.classList.contains('taken') ? ' taken' : ''), n.innerHTML),
       a = n.getBoundingClientRect(),
       b = box.getBoundingClientRect(),
@@ -1612,6 +1772,7 @@
   }
   const FLAT = { transform: 'scale(1.03,.86)' },
     flat = n => still() || n.animate([{ transform: 'none' }, FLAT, { transform: 'none' }], { duration: 110, easing: 'ease-out' });
+  const under = () => $('#autoBar').offsetHeight; // how much of the top of the shop lies under the bar
   // Where a picture will be once everything has stopped moving, or nothing if it is out of sight.
   function sight(pic) {
     const box = $('#ideas'),
@@ -1623,7 +1784,7 @@
       x += n.offsetLeft; // by way of its card, if the card is on the move
       y += n.offsetTop;
     }
-    return pic.offsetWidth && x > Math.max(P.left, b.left) && x < Math.min(P.right, b.right) && y > P.top + 8 && y < P.bottom - 8 ? { x, y } : null;
+    return pic.offsetWidth && x > Math.max(P.left, b.left) && x < Math.min(P.right, b.right) && y > P.top + under() + 8 && y < P.bottom - 8 ? { x, y } : null;
   }
 
   // An improvement to you is food: your tongue comes out of the pond and takes the picture off its card. One to somebody else goes to
@@ -1714,7 +1875,7 @@
   }
   // The next card, as somewhere for a tongue to go.
   function plate(u) {
-    const n = $('#ideas').querySelector(`[data-id="${u.id}"]`),
+    const n = $('#ideas').querySelector(`.idea[data-id="${u.id}"]`),
       pic = n && n.querySelector('canvas'),
       at = pic && sight(pic);
     return at && { ...at, art: pic, size: pic.offsetWidth, quick: Math.max(0.036, 0.078 - sweep.got.length * 0.003), hit: cut => bite(u, cut) };
@@ -1722,7 +1883,7 @@
   function eat(u) {
     if (!g.buyUp(u.id)) return;
     sweep.got.push(u);
-    const n = $('#ideas').querySelector(`[data-id="${u.id}"]`);
+    const n = $('#ideas').querySelector(`.idea[data-id="${u.id}"]`);
     if (!n) return;
     n.classList.add('taken');
     flat(n);
@@ -1847,6 +2008,19 @@
     n.offsetWidth;
     n.classList.add('shake');
     if (!still()) $('#count').animate({ translate: ['0', '-5px', '4px', '-2px', '0'] }, { duration: 230 });
+    n._asked = performance.now();
+    if (n.id === 'btnStretch') drawStretch();
+  }
+  // What you have been saving up for has come, just as if you had pressed the button.
+  function saved(q) {
+    got = { q, until: performance.now() + 3600 };
+    if (q.unseen) return;
+    const n = [...document.querySelectorAll(`.buy[data-buy="${q.k}"]${q.id && `[data-id="${q.id}"]`}`)].find(n => n.offsetParent);
+    if (q.k !== 'up') n && cheer(n);
+    else if (n && !sweep) serve(n, X.UP[q.id]);
+    else answer([X.UP[q.id]]);
+    refresh();
+    gap = 0;
   }
   let touched = -1e9,
     owed = 0, // how far the shop has been moved from under you, to keep the same toad under your thumb
@@ -1899,6 +2073,11 @@
       if (e.target.closest('.buy')) e.preventDefault();
     });
     host.addEventListener('click', e => {
+      const p = e.target.closest('.saveup');
+      if (p) {
+        if (!e.detail || performance.now() - p._since > 450) pin(p); // if it has only just come, that was meant for the price
+        return;
+      }
       const n = aimed(e);
       if (!n) return;
       if (held) held = false;
@@ -1998,11 +2177,15 @@
         if (mouth) bump(1);
         mouth = 0;
       })
-      .on('stretch', p => p.auto || name());
+      .on('stretch', p => (p.auto ? twitch('stretch') : name()))
+      .on('toad', p => p.auto && twitch('toads'))
+      .on('upgrade', (u, auto) => auto && twitch('up'))
+      .on('saved', saved);
     $('#pond').addEventListener('pointermove', e => {
       const a = e.pointerType === 'mouse' && $('#climb.on:not(.tell)');
       if (a && e.clientX > a.getBoundingClientRect().left - 8) name(1.6);
     });
+    $('#btnStretch').insertAdjacentHTML('afterend', SAVE('stretch', ''));
     buying($('#panels'));
     buying($('#pond'));
     $('#tabs').onclick = e => {
@@ -2054,7 +2237,7 @@
       for (const n of P.querySelectorAll('.buy.can')) {
         const q = n.querySelector('.price').getBoundingClientRect();
         if (!q.width || q.left > r.right || q.right < r.left) continue;
-        if (q.bottom < r.top + 10) a++;
+        if (q.bottom < r.top + under() + 10) a++;
         else if (q.top > r.bottom - 10) b++;
         else here++;
       }
@@ -2091,6 +2274,8 @@
     roomy: () => matchMedia('(min-width: 640px) and (max-width: 979px) and (min-height: 431px), (min-width: 980px) and (min-height: 1000px)').matches, // as in style.css, .idea em
     show,
     refresh,
+    flip,
+    goal,
     openEgg,
     closeEgg,
     dialog,

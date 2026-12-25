@@ -16,6 +16,7 @@
   --deep: #0d3a35;
   --gold: #a86a00;
   --plaque: #e6d5a0;
+  --sprout: #a9d58a;
   --news: #a32049;
   --frame: #0b3033;
   --fat: 'Bagel Fat One', 'Baloo 2', ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
@@ -39,6 +40,7 @@
     --mud: light-dark(color-mix(in srgb, #b9a46a, var(--tint) var(--k)), color-mix(in srgb, #0a211e, var(--tint) var(--kd)));
     --tongue-pale: light-dark(color-mix(in srgb, #f3c6cd, var(--tint) var(--kd)), color-mix(in srgb, #5d2a3c, var(--tint) var(--kd)));
     --plaque: light-dark(color-mix(in srgb, #e6d5a0, var(--tint) var(--k)), color-mix(in srgb, #2a5a4e, var(--tint) var(--kd)));
+    --sprout: light-dark(color-mix(in srgb, #a9d58a, var(--tint) var(--k)), color-mix(in srgb, #34704d, var(--tint) var(--kd)));
     --ink: light-dark(#1b3a33, #f8f1d3);
     --soft: light-dark(color-mix(in srgb, #4f6659, #1b3a33 var(--ks)), color-mix(in srgb, #b5cbb6, #f8f1d3 var(--ksd)));
     --leaf: light-dark(color-mix(in srgb, #2f7a45, #123524 var(--ks)), color-mix(in srgb, #7cc46a, #f8f1d3 var(--ksd)));
@@ -774,9 +776,12 @@ h2 .all:active {
     translate: 0 -4px;
     scale: 1.05;
   }
-  .idea:hover {
+  .idea:hover,
+  .saveup:hover,
+  .aim button:hover {
     box-shadow: 0 0 0 2px var(--line);
   }
+  .sw:hover,
   #tabs button:hover,
   h2 .more:hover,
   .seg button:hover {
@@ -918,7 +923,9 @@ h2 .all:active {
 .soft {
   color: var(--soft);
 }
-.quiet:active {
+.quiet:active,
+.saveup:active,
+.aim button:active {
   translate: 0 2px;
 }
 em {
@@ -947,6 +954,364 @@ em {
   animation: say 0.6s;
 }
 
+/* what is bought without you: the bar at the top of the shop. Green is on, and an empty outline is off */
+#autoBar {
+  position: sticky;
+  top: -12px; /* the panel's own margin, which counts */
+  z-index: 4;
+  margin: -12px -14px 4px;
+  padding: 4px 14px;
+  background: var(--card);
+  container-type: inline-size;
+}
+.saver #p-pond {
+  scroll-padding-top: 62px; /* whatever you get to with the keyboard is not to end up behind it */
+}
+.tray {
+  display: flex;
+  align-items: stretch;
+  padding: 2px 6px;
+  border-radius: 18px;
+  background: var(--bank);
+}
+.sw {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-height: 44px;
+  padding-bottom: 1px;
+  color: var(--soft);
+  font: 700 12.5px/1 var(--text);
+  white-space: nowrap;
+}
+.sw b {
+  font-weight: inherit;
+}
+.sw i {
+  flex: none;
+  position: relative;
+  width: 32px;
+  height: 18px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 2px var(--soft);
+  font-style: normal;
+}
+.sw i::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--soft);
+  transition:
+    translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1),
+    scale 0.16s;
+}
+.sw[aria-checked='true'] {
+  color: var(--ink);
+}
+.sw[aria-checked='true'] i {
+  background: var(--leaf);
+  box-shadow: none;
+}
+.sw[aria-checked='true'] i::after {
+  background: var(--card);
+  translate: 14px;
+  scale: 1.2;
+}
+.sw.all {
+  margin-right: 6px;
+  padding-right: 7px;
+  border-right: 2px solid var(--card);
+}
+.sw.all i {
+  width: 60px;
+  height: 27px;
+  padding: 0 9px;
+  text-align: right;
+  font: 400 15px/27px var(--fat);
+}
+.sw.all i::after {
+  left: 5px;
+  top: 5px;
+  width: 17px;
+  height: 17px;
+}
+.sw.all[aria-checked='true'] i {
+  text-align: left;
+  color: var(--card);
+}
+.sw.all[aria-checked='true'] i::after {
+  translate: 33px;
+  scale: 1.12;
+}
+/* on, but waiting until you have what you are saving up for */
+.sw.all.wait {
+  color: var(--soft);
+}
+.sw.all.wait i {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--leaf);
+}
+.sw.all.wait i::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 8px;
+  width: 4px;
+  height: 11px;
+  border: solid var(--leaf);
+  border-width: 0 4px;
+}
+.sw.all.wait i::after {
+  background: var(--leaf);
+}
+.kinds {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+}
+.kinds .sw {
+  flex: 0 1 auto;
+  padding-inline: 2px;
+}
+.kinds b {
+  max-width: 100%;
+  margin-block: -2px;
+  line-height: 1.32;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kinds small {
+  flex: 1 1 0;
+  align-self: center;
+  padding-left: 4px;
+  font-size: 12.5px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.three .kinds {
+  gap: 2px;
+  justify-content: space-between;
+}
+.three .kinds small {
+  display: none;
+}
+/* and that fills up the way a price does, only that it is not a tongue */
+.aim {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 8px;
+  border-radius: 14px;
+  background: var(--lift);
+  animation: come 0.25s ease-out;
+}
+.aim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--sprout);
+  transform-origin: 0 50%;
+  scale: var(--f, 0) 1;
+  transition: scale 0.25s linear;
+}
+.aim canvas,
+.aim u {
+  display: none; /* on the smallest phones the words need all the room there is */
+}
+.aim > span {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 6px;
+}
+.aim > span > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aim small {
+  font: 600 12.5px/1.2 var(--text);
+  color: inherit;
+}
+.aim b {
+  grid-area: 2/1/3/3;
+  font: 800 15px/1.2 var(--text);
+}
+.aim button {
+  flex: none;
+  min-width: 46px;
+  height: 40px;
+  padding: 0 9px;
+  border-radius: 99px;
+  background: var(--bank);
+  font: 700 14px/1 var(--text);
+}
+.aim button:focus-visible {
+  outline-offset: -3px;
+  border-radius: 99px;
+}
+.aim.got {
+  background: #ffd35a;
+  color: #3c2c00;
+}
+.aim.got::before {
+  opacity: 0;
+}
+@container (min-width: 330px) {
+  .kinds .sw {
+    padding-inline: 4px;
+  }
+  .aim canvas {
+    display: block;
+    flex: none;
+  }
+}
+@container (min-width: 345px) {
+  .aim u {
+    display: inline;
+    text-decoration: none;
+  }
+}
+/* where there is room for it, the big one is written large */
+@container (min-width: 405px) {
+  .tray:not(.saving) .sw.all {
+    flex-direction: row;
+    justify-content: center;
+    gap: 9px;
+    margin-right: 8px;
+    padding: 0 12px 0 0;
+    font: 400 18px/1 var(--fat);
+  }
+  .kinds .sw,
+  .kinds small {
+    font-size: 13px;
+  }
+  .aim button {
+    padding: 0 14px;
+  }
+}
+@container (min-width: 600px) {
+  .tray .sw.all {
+    flex-direction: row;
+    justify-content: center;
+    gap: 9px;
+    margin-right: 8px;
+    padding: 0 12px 0 0;
+    font: 400 18px/1 var(--fat);
+  }
+  .tray .kinds {
+    justify-content: flex-start;
+    gap: 14px;
+  }
+  .kinds .sw {
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+    padding-bottom: 0;
+    font-size: 15px;
+  }
+}
+/* the button for it, under the price. The room for it is always there, so that nothing moves when it comes and goes */
+.offer {
+  position: relative;
+  display: grid;
+}
+.saveup {
+  position: absolute;
+  right: 0;
+  height: 22px;
+  width: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 99px;
+  background: var(--bank);
+  font: 700 12.5px/1 var(--text);
+  white-space: nowrap;
+  animation: come 0.25s ease-out;
+}
+.saveup::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0 -15px; /* it is larger to a finger than it looks */
+}
+.saveup span {
+  color: var(--soft);
+  font-weight: 600;
+}
+.saveup span:empty {
+  display: none;
+}
+.saveup[aria-pressed='true'] {
+  background: var(--leaf);
+  color: var(--card);
+}
+.saver .pay {
+  min-width: 100px;
+}
+.saver .pay > small {
+  display: grid;
+  place-items: center;
+  min-height: 22px;
+}
+.offers .pay > small {
+  opacity: 0;
+}
+.shake ~ .saveup {
+  animation: nudge 0.6s;
+}
+@keyframes nudge {
+  30% {
+    scale: 1.14;
+  }
+}
+.row ~ .saveup {
+  top: 61px;
+}
+.saver .row {
+  min-height: 94px;
+}
+.saver .row.shy {
+  min-height: 0;
+}
+.idea ~ .saveup {
+  right: 10px;
+  top: 46px;
+}
+.saver .idea {
+  padding-block: 7px;
+}
+.saver .idea .pay {
+  align-self: start;
+  justify-content: center;
+  min-height: 61px;
+}
+.saver .idea em {
+  margin-top: 2px;
+}
+#stretchBox {
+  position: relative;
+}
+.stretch ~ .saveup {
+  top: 49px;
+}
+#pond > .saveup {
+  display: none;
+}
+
 /* on a phone, what you can afford is often just out of sight */
 .edge {
   position: absolute;
@@ -963,6 +1328,9 @@ em {
 }
 #edgeUp {
   top: 8px;
+}
+.saver #edgeUp {
+  top: 62px;
 }
 #edgeDown {
   bottom: 10px;
@@ -1596,6 +1964,9 @@ input[type='range'] {
 .tick small {
   display: block;
 }
+.tick.under {
+  margin-left: 36px;
+}
 textarea {
   width: 100%;
   font:
@@ -2020,6 +2391,15 @@ dialog.roll .big {
   #btnStretch small {
     display: none;
   }
+  /* there it is only offered to whoever has asked, because the water is for flies */
+  #pond > .saveup:not([hidden]) {
+    display: flex;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: 92px;
+    color: var(--ink);
+    box-shadow: 0 0 0 3px var(--deep);
+    transform-origin: 100% 50%;
+  }
   #climb {
     bottom: 88px;
   }
@@ -2033,6 +2413,10 @@ dialog.roll .big {
     left: 50%;
     width: min(92%, 560px);
   }
+  .ideas > .offer {
+    flex: 0 0 272px;
+    scroll-snap-align: center;
+  }
   .ideas {
     display: flex;
     overflow-x: auto;
@@ -2043,8 +2427,6 @@ dialog.roll .big {
     scrollbar-width: none;
   }
   .idea {
-    flex: 0 0 272px;
-    scroll-snap-align: center;
     grid-template-columns: 38px 1fr auto;
     grid-template-rows: auto 1fr;
     gap: 3px 9px;
@@ -2067,6 +2449,13 @@ dialog.roll .big {
   }
   .idea small {
     grid-column: 1/-1;
+  }
+  .saver #p-pond h2 {
+    margin: 6px 0 2px;
+  }
+  .saver #ideaBox h2 {
+    margin: 0 0 4px;
+    min-height: 38px;
   }
   #p-pond h2 {
     margin: 12px 0 6px;
@@ -2167,6 +2556,16 @@ dialog.roll .big {
   h2 .all {
     padding: 0 12px;
     font-size: 14px;
+  }
+}
+/* and wherever the shop is that narrow */
+@media (max-width: 350px), (max-height: 430px) and (min-width: 600px) {
+  .saver .pay {
+    min-width: 96px;
+  }
+  .saveup {
+    width: 96px;
+    font-size: 12px;
   }
 }
 @media (pointer: coarse) {

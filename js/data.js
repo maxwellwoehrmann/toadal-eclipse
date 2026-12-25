@@ -1294,7 +1294,7 @@
       at: [0, 1],
       from: ['memory'],
       fx: [p('auto.toads', 1)],
-      does: 'Buys toads for you whenever one costs less than a fifth of your flies. You can switch it off.',
+      does: 'Buys toads for you whenever one costs less than a fifth of your flies. You can switch it off at the top of the shop.',
       joke: 'You did not invite them. You did not not invite them.',
       love: 5
     },
@@ -1444,7 +1444,7 @@
       at: [0, 4],
       from: ['upbuy'],
       fx: [p('auto.stretch', 1)],
-      does: 'Stretches for you whenever it costs less than a third of your flies. You can switch it off.',
+      does: 'Stretches for you whenever it costs less than a third of your flies. You can switch it off at the top of the shop.',
       joke: 'It wakes you up sometimes. It is pointing at the sky.',
       love: 4
     },
@@ -1455,7 +1455,7 @@
       at: [0, 3],
       from: ['elastic'],
       fx: [p('auto.up', 1)],
-      does: 'Buys improvements for you whenever one costs less than half of your flies. You can switch it off.',
+      does: 'Buys improvements for you whenever one costs less than half of your flies. You can switch it off at the top of the shop.',
       joke: 'You have been reading.',
       love: 4
     },
