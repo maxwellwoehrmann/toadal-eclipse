@@ -60,7 +60,7 @@
       ...{ x: 0, y: 0, size: 0, base: 0, hide: 0.13, broad: 0, dx: 0, dip: 0, dropY: 0, hop: 0, hopv: 0, vy: 0, lean: 0 },
       ...{ look: { x: 0, y: 0.2 }, aim: { x: 0, y: 0.2 }, at: null, atT: 0, blink: 0, blinkT: -1, nextBlink: rnd(1, 5) },
       ...{ open: 0, busy: 0, puff: 0, puffTo: 0, puffT: 0, sq: 0, sqv: 0, gulp: 0, side: 0, gulps: [], wide: 0, glow: 0, gone: false },
-      ...{ breath: 0, wings: 0, full: 0, happy: 0, key: '', cv: null, light: null, stale: 0, co: null, licks: false, P: null, jaw: null },
+      ...{ breath: 0, wings: 0, full: 0, happy: 0, key: '', cv: null, light: null, stale: 0, painted: 0, co: null, licks: false, P: null, jaw: null },
       ...{ gape: 0, strike: 0, aimed: 0, aimA: 0, aimTo: 0, nod: 0 } // how a toad of scene.js goes for a fly. It has to be a number, or V.mouthOf() is lost
     };
   }
@@ -245,8 +245,7 @@
     MOST = 440; // no larger than this in real pixels. It is far away, and there is some mist
   const high = q => tall(q) - q.hide + 0.14, // how far up the sheet goes from the edge of the bank. At night there is some light round the eyes
     step = (v, n) => Math.round(v * n) / n;
-  let budget = 0,
-    digging = 0;
+  let digging = 0;
   function poseOf(q) {
     const P = {
       look: { x: step(q.look.x, 11), y: step(q.look.y, 11) },
@@ -281,24 +280,24 @@
     c.clearRect(0, 0, w, h);
     return cv;
   };
-  function stamp(q) {
+  // Does it look different from its picture? What it should look like is in q.now.
+  function changed(q) {
     const P = poseOf(q),
       name = TE.variants.dress(q.id),
       light = TE.light.stamp(),
-      z = q.size,
-      px = Math.min(z * V.dpr, MOST),
+      px = Math.min(q.size * V.dpr, MOST),
       key = [name, Math.round(px / 5), Math.round(q.hide * 40), q.front, P.look.x, P.look.y, P.blink, P.wide, P.open, P.puff, P.gulp, P.side, P.glow, P.wink, P.squash, P.cheeks, P.tongue, P.strike, P.aim].join();
     if (light !== q.light) {
       q.light = light;
       q.stale = 3; // the light reaches everybody within a few frames, and not all at once
     }
-    if (key === q.key && !(q.stale > 0)) return q.cv;
-    if (budget <= 0 && q.cv && !(q.busy > 0 || q.gulp > 0 || q.open > 0)) return q.cv;
-    budget--;
-    if (key === q.key) q.stale--;
-    q.key = key;
-    q.P = P;
-    const d = px / z,
+    q.now = { P, name, px, key };
+    return key !== q.key || q.stale > 0;
+  }
+  function repaint(q) {
+    const { P, name, px, key } = q.now,
+      z = q.size,
+      d = px / z,
       on = (cv, paint) => {
         cv = sheet(cv, Math.ceil(z * WIDE * d), Math.ceil(z * high(q) * d));
         const c = cv.getContext('2d');
@@ -307,9 +306,23 @@
         misty(c, z, V.bg.light(), q.front ? 0.13 : 0.24);
         return cv;
       };
+    if (key === q.key) q.stale--;
+    q.key = key;
+    q.P = P;
+    q.painted = V.t;
     q.cv = on(q.cv, drawToad);
     if (P.strike > 0.02) q.jaw = on(q.jaw, TE.toads.drawJaw); // the lower lip once more, to go in front of the tongue
-    return q.cv;
+  }
+  // Whoever is doing something is painted at once. Of the others, who have only moved their eyes, it is those who have waited longest.
+  function touchUp(list, most) {
+    const due = [];
+    for (const q of list) {
+      if (!q.giga || q.gone || away[q.id] || !changed(q)) continue;
+      if (!q.cv || lively(q)) repaint(q);
+      else due.push(q);
+    }
+    due.sort((a, b) => a.painted - b.painted);
+    for (let i = 0; i < Math.min(most, due.length); i++) repaint(due[i]);
   }
   // The bank under it, down to where the water starts, or the whole hill if there is nobody yet.
   function place(q) {
@@ -687,57 +700,122 @@
   }
 
   /* ---------- all of them behind the bank ---------- */
-  // On one sheet, as wide as the pond, and that is what goes on the screen, and into the water upside down. It is only put together again as
-  // often as anybody can see: every time while somebody opens a mouth or sits down, and otherwise a few times a second.
-  const range = { cv: null, at: -9, top: 0, tall: 1, key: '' };
-  let hasty = 0, // until when it has to be every time
+  // On one sheet, as wide as the pond, and that is what goes on the screen, and into the water upside down. All of it is put together again a few
+  // times a second, which is enough for breathing. Whoever opens a mouth, sits down or hops is painted in between, and only that piece of the sheet.
+  const range = { cv: null, at: -9, half: -9, top: 0, tall: 1, from: 0, key: '' };
+  let hasty = 0, // until when all of them are painted every time
     light = null, // and when the light last changed
     lightAt = -9;
-  function busyness() {
-    let k = V.t < hasty || great.length || show ? 2 : 0;
-    for (const q of inLine) {
-      if (q.busy > 0 || q.gulp > 0 || q.open > 0 || q.rose < 1 || Math.abs(q.sqv) > 0.05 || q.swell > 0) return 2;
-      const co = q.co;
-      if (co && (co.walk.length || co.hop[0] || co.hop[1] || co.hop[2] || co.flag < 1)) k = Math.max(k, 1);
-      if (Math.abs(q.x - q.to.x) > 0.4 || q.puffTo) k = Math.max(k, 1);
-    }
-    return k;
+  const pieces = []; // from where to where, across the pond: [left, right]
+  // How often somebody has to be painted. 2: every time. 1: every other time. 0: together with everybody else.
+  function lively(q) {
+    const co = q.co;
+    if (V.t < hasty || q.rose < 1 || q.swell > 0 || Math.abs(q.sqv) > 0.3 || pose[q.id] || (show && show.kind === q.id) || great.some(g => g.q === q)) return 2;
+    if (q.busy > 0 || q.gulp > 0 || q.open > 0 || q.puff > 0 || q.hop || Math.abs(q.x - q.to.x) > 0.4 || Math.abs(q.size - q.to.z) > 0.4) return 1;
+    return co && (co.walk.length || co.hop[0] || co.hop[1] || co.hop[2] || co.flag < 1) ? 1 : 0;
+  }
+  // How far somebody goes to the left and to the right, tongue and all.
+  function span(q) {
+    const r = q.size * 1.28 + (q.co && q.co.walk.length ? V.U * 0.13 : 0),
+      s = [q.x - r, q.x + r];
+    for (const g of great)
+      if (g.q === q) {
+        s[0] = Math.min(s[0], g.x - V.U * 0.14);
+        s[1] = Math.max(s[1], g.x + V.U * 0.14);
+      }
+    return s;
   }
   function draw(c) {
     if (V.only || V.egg || !inLine.length) return;
-    const whole = v => Math.round(v * V.dpr) / V.dpr,
-      top = whole(Math.max(0, V.hz * V.H - V.U * 0.52)),
-      tall = whole(V.hz * V.H + 2 - top),
-      key = [V.W, V.H, V.dpr, S().pond].join(),
-      age = V.t - range.at;
-    budget = digging = V.t - lightAt < 1.2 ? 3 : 1;
+    const { dpr, U } = V,
+      whole = v => Math.round(v * dpr) / dpr,
+      bank = V.hz * V.H,
+      top = whole(Math.max(0, bank - U * 0.88)),
+      low = whole(bank + 2 - top),
+      key = [V.W, V.H, dpr, S().pond].join(),
+      late = V.slow ? 1.7 : 1;
     if (TE.light.stamp() !== light) {
       light = TE.light.stamp();
       lightAt = V.t;
     }
-    if (key !== range.key || age < 0 || age > [0.075, 0.03, 0][busyness()] * (V.slow ? 1.7 : 1) - 0.004) {
-      range.key = key;
-      range.at = V.t;
-      range.top = top;
-      range.tall = tall;
-      range.cv = sheet(range.cv, Math.ceil(V.W * V.dpr), Math.round(tall * V.dpr));
-      const k = range.cv.getContext('2d');
-      k.setTransform(V.dpr, 0, 0, V.dpr, 0, -top * V.dpr);
-      assemble(k);
+    const some = (digging = V.t - lightAt < 1.2 ? 3 : 2);
+    // how far up there is anything on it. What is above that is always empty, and need not be shown
+    let up = U * 0.1;
+    for (const q of inLine) up = Math.max(up, (tall(q) - q.hide) * q.size * 1.04 + q.hop + U * 0.12);
+    for (const g of great) up = Math.max(up, bank - g.y + U * 0.12);
+    const from = whole(Math.max(top, bank - Math.ceil(up / 24) * 24));
+    if (key !== range.key) {
+      range.cv = sheet(range.cv, Math.ceil(V.W * dpr), Math.round(low * dpr));
+      Object.assign(range, { key, at: -9, top, tall: low, from });
+    }
+    const k = range.cv.getContext('2d'),
+      paint = (l, r, piece) => {
+        l = Math.floor(Math.max(0, l) * dpr) / dpr;
+        r = Math.ceil(Math.min(V.W, r) * dpr) / dpr;
+        if (r <= l) return;
+        k.save();
+        k.beginPath();
+        k.rect(l, from, r - l, V.H);
+        k.clip();
+        k.clearRect(l, from, r - l, V.H);
+        assemble(k, l, r, piece);
+        k.restore();
+      };
+    k.setTransform(dpr, 0, 0, dpr, 0, -top * dpr);
+    if (from > range.from) k.clearRect(0, range.from, V.W, from - range.from);
+    range.from = from;
+    if (V.t < range.at || V.t - range.at > 0.085 * late) {
+      touchUp(inLine, some);
+      paint(0, V.W);
+      range.at = range.half = V.t;
+      for (const q of inLine) q.was = span(q);
+    } else {
+      const half = V.t - range.half > 0.03 * late;
+      pieces.length = 0;
+      for (const q of inLine) {
+        const n = lively(q);
+        if (n < 2 && !(n && half)) continue;
+        touchUp([q], 1);
+        const s = span(q),
+          was = q.was || s;
+        q.was = s;
+        pieces.push([Math.min(s[0], was[0]), Math.max(s[1], was[1])]);
+      }
+      if (half) range.half = V.t;
+      if (pieces.length) {
+        pieces.sort((a, b) => a[0] - b[0]);
+        let [l, r] = pieces[0];
+        for (const p of pieces) {
+          if (p[0] > r) {
+            paint(l, r, true);
+            [l, r] = p;
+          }
+          r = Math.max(r, p[1]);
+        }
+        paint(l, r, true);
+      }
     }
     c.globalAlpha = V.seen === undefined ? 1 : V.seen;
-    c.drawImage(range.cv, 0, range.top, range.cv.width / V.dpr, range.tall);
+    lay(c);
     c.globalAlpha = 1;
   }
-  function assemble(c) {
+  const lay = c => {
+    const d = V.dpr,
+      h = range.top + range.tall - range.from;
+    c.drawImage(range.cv, 0, (range.from - range.top) * d, range.cv.width, h * d, 0, range.from, range.cv.width / d, h);
+  };
+  // Everybody who can be seen between l and r. piece: that is not all of it, and the ground has to look as it does on either side.
+  function assemble(c, l, r, piece) {
     for (const q of inLine) {
       if (q.gone || q.rose <= 0) continue;
+      const [from, to] = span(q);
+      if (from > r || to < l) continue;
       const z = q.size,
         x = q.x + q.dx,
         [kx, k] = swelling(q),
         ky = k * (q.rose < 1 && !q.giga ? past(q.rose) : 1),
-        cv = q.giga && !away[q.id] ? stamp(q) : null,
-        gr = place(q),
+        cv = q.giga && !away[q.id] ? q.cv : null,
+        gr = piece && q.gr && lively(q) < 2 ? q.gr : place(q),
         w = z * WIDE * kx,
         h = z * high(q) * ky;
       if (cv) {
@@ -2193,7 +2271,7 @@
     drawBirds(c);
     drawBehind(c, W, H, U);
   });
-  V.join('mirror', c => inLine.length && range.cv && c.drawImage(range.cv, 0, range.top, range.cv.width / V.dpr, range.tall));
+  V.join('mirror', c => inLine.length && range.cv && lay(c));
   V.join('top', drawSign);
   V.stage.giants = () => !!show || queue.length > 0;
   // Its throat goes with the song, like everybody's. Slowly.
