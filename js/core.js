@@ -9,7 +9,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   function freshRun() {
-    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', since: 0, court: null, joined: {} };
+    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', since: 0, court: null, joined: {}, brings: '' };
   }
   function freshState(now) {
     return {
@@ -134,6 +134,7 @@
           else sum[k] = (sum[k] || 0) + v * times;
     }
     const isNight = () => S.time > 0.56 && S.time < 0.96;
+    const wetPond = () => X.POND[S.pond].fx.some(f => f[0] === 'always.rain'); // it never stops here, whoever is king
     const bought = id => (id === 'axolotl' ? S.axo : S.toads[id] || 0);
     const count = id => bought(id) + (S.free[id] || 0) + (id !== 'clawed' ? D.clones || 0 : 0);
     const kinds = () => {
@@ -176,7 +177,7 @@
       if (D.couple) apply([['all', 'x', X.COUPLE]]);
       D.night = isNight() || x('always.night') > 1;
       D.raining = x('never.rain') === 1 && (S.rain.left > 0 || x('always.rain') > 1);
-      D.thunder = D.raining || S.buffs.awake > 0;
+      D.thunder = S.buffs.awake > 0 || (D.raining && (S.rain.left > 0 || wetPond())); // a king's drizzle is not what the mud is waiting for
       if (D.night) apply([['pond', 'x', 1 + 0.25 * x('night.power')]]);
       else apply([['hand', 'x', 1.25]]);
       if (D.raining) apply([['pond', 'x', 1 + 0.5 * x('rain.power')]]);
@@ -348,7 +349,7 @@
       }
       return ok > 0;
     }
-    const noWeather = () => x('never.rain') > 1 || x('always.rain') > 1; // where it never rains, or never stops, nobody sells you more of it
+    const noWeather = () => x('never.rain') > 1 || wetPond(); // where it never rains, or never stops, nobody sells you more of it
     const upOpen = u => !owned(u) && !u.royal && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
     // How many stretches it is from here to somewhere.
     const stretchesTo = m => Math.max(0, Math.ceil(Math.log(m / D.reach) / Math.log(D.ratio) - 1e-9));
@@ -824,9 +825,10 @@
     /* ---------- the king, and a little later the queen ---------- */
     // How far this life has come, seen from this life: what a new one would pay, against all the spawn there ever was.
     const ripe = () => (S.laid ? ((worth(S.life.made) - S.based) * x('spawn')) / S.laid : (S.run.made / X.META_AT));
-    // The queen waits for the second life: one new idea at a time. And for the king to have sat down.
+    // The queen waits for the second life: one new idea at a time. And for the king to have had some time to himself.
     const wanted = () =>
       S.run.court ? '' : !S.run.king ? 'king' : !S.run.queen && S.life.metas > 0 && S.run.secs - S.run.since >= X.RIPE.after ? 'queen' : '';
+    const late = who => ripe() >= X.RIPE[who === 'king' && !S.life.metas ? 'first' : who];
     // Nobody offers what would be no gift here: a tongue that you have not got, or rain where it never comes, or never stops.
     const THERE = {
       croak: () => D.canCroak,
@@ -845,7 +847,7 @@
     }
     function court() {
       const who = wanted();
-      if (!who || ripe() < X.RIPE[who]) return;
+      if (!who || !late(who)) return;
       const ids = contenders(who);
       if (ids.length < 3) return; // then they wait until you know somebody else
       S.run.court = { who, ids };
@@ -861,6 +863,11 @@
       S.life[o.who + 's'] = (S.life[o.who + 's'] || 0) + 1;
       if (q.up) S.up[q.up] = 1;
       if (q.now) for (const T of X.TOADS) if (bought(T.id)) S.free[T.id] = (S.free[T.id] || 0) + q.now;
+      // Whatever they are good at begins now, and not when it would have been due.
+      if (q.odd) S.nextSpecial = Math.min(S.nextSpecial, q.odd);
+      S.run.brings = q.brings || '';
+      if (q.meal) S.stork = q.meal;
+      if (q.croak) S.croak = 0;
       recalc();
       emit('crowned', { who: o.who, id, couple: D.couple });
       return true;
@@ -957,7 +964,7 @@
           touch();
           emit('dry');
         }
-      } else if (D.total > 0 && x('never.rain') === 1 && x('always.rain') === 1 && (S.rain.next -= dt) <= 0) rain();
+      } else if (D.total > 0 && x('never.rain') === 1 && !wetPond() && (S.rain.next -= dt) <= 0) rain();
       for (const b in S.buffs)
         if ((S.buffs[b] -= dt) <= 0) {
           delete S.buffs[b];
@@ -1026,19 +1033,20 @@
         }
       }
       if (add('nursery')) {
-        const a = (S.acc.nursery || 0) + add('nursery') * dt,
-          w = Math.floor(a);
-        S.acc.nursery = a - w;
-        for (let i = 0; i < w; i++) {
-          // room: or there would be thousands by the morning
-          const list = X.TOADS.filter(q => (S.run.joined[q.id] || 0) < bought(q.id) * add('nursery.room'));
-          if (!list.length) break;
-          const q = list[Math.floor(Math.random() * list.length)];
-          S.free[q.id] = (S.free[q.id] || 0) + 1;
-          S.run.joined[q.id] = (S.run.joined[q.id] || 0) + 1;
+        let id = '';
+        for (const q of X.TOADS) {
+          const k = 'new ' + q.id,
+            a = (S.acc[k] || 0) + add('nursery') * bought(q.id) * dt,
+            room = bought(q.id) * add('nursery.room') - (S.run.joined[q.id] || 0), // or there would be thousands by the morning
+            w = Math.min(Math.floor(a), room);
+          S.acc[k] = a % 1;
+          if (w < 1) continue;
+          S.free[q.id] = (S.free[q.id] || 0) + w;
+          S.run.joined[q.id] = (S.run.joined[q.id] || 0) + w;
+          if (!id || Math.random() < 0.5) id = q.id;
           touch();
-          if (loud) emit('joined', q.id);
         }
+        if (id && loud) emit('joined', id); // one of them will do
       }
       if (add('stork') && (S.stork -= dt) <= 0) {
         S.stork = 120 + Math.random() * 80;
@@ -1058,7 +1066,8 @@
       // odd flies come and go
       if (off === 1 && (S.nextSpecial -= dt) <= 0) {
         S.nextSpecial = D.specialEvery * (0.6 + Math.random() * 0.8);
-        if (S.life.caught >= 30 && S.specials.length < 4) spawnSpecial(unseen ? friend() : '');
+        if (S.life.caught >= 30 && S.specials.length < 4) spawnSpecial(unseen ? friend() : S.run.brings);
+        S.run.brings = '';
       }
       for (let i = S.specials.length - 1; i >= 0; i--) {
         const s = S.specials[i];
@@ -1295,6 +1304,8 @@
     // The log and the stork used to be for sale. Whoever had bought one has him still: he is the king of that life.
     if (!X.ROYAL[S.run.king]) S.run.king = (X.ROYALS.find(q => q.up && S.up[q.up]) || { id: '' }).id;
     if (!X.ROYAL[S.run.queen]) S.run.queen = '';
+    for (const q of X.ROYALS) if (q.up && q.id !== S.run.king) delete S.up[q.up]; // there is only one king, also if you have bought another one where they were still for sale
+    if (typeof S.run.joined !== 'object' || !S.run.joined) S.run.joined = {};
     const o = S.run.court;
     if (o && !(/^(king|queen)$/.test(o.who) && !S.run[o.who] && Array.isArray(o.ids) && o.ids.length && o.ids.every(id => X.ROYAL[id]))) S.run.court = null;
     recalc();

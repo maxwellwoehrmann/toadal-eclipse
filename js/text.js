@@ -269,6 +269,7 @@
   // The frogs want a king, and later on a queen. All of it has to do for either of them.
   const COURT = {
     TITLE: { king: 'The frogs want a king', queen: 'The frogs want a queen' },
+    LASTS: 'For the rest of this life.',
     // said once ever
     WANTED: { king: 'The frogs want a king. Three of them are willing.', queen: 'Now the frogs want a queen. Nobody has asked the king.' },
     COUPLE: 'They make a lovely couple. You are in the middle of it.',
@@ -426,7 +427,7 @@
     ['t8', 'Warm-hearted', 'Thaw the ice 25 times', S => S.life.thaws >= 25, 'The heart always goes first. You find that encouraging.'],
     ['t9', 'Nobody has said anything', 'Have an axolotl', S => S.axo >= 1, 'It is going to come up eventually.'],
     ['t10', 'Still not frogs', 'Have 10 axolotls', S => S.axo >= 10, 'There are ten of them now. They have started a club. It is for frogs.'],
-    ['t11', 'Long live the king', 'Crown the stork, and lose 10 toads to him', S => S.life.eaten >= 10, 'He has your interests at heart. And in his neck.'],
+    ['t11', 'Long live the king', 'Crown the stork, and lose 3 toads to him', S => S.life.eaten >= 3, 'He has your interests at heart. And in his neck.'],
     ['m1', 'Above the reeds', 'Lick the tallest bulrush', S => S.marks.cattail, 'Dragonflies are pretending not to be impressed.'],
     ['m2', 'Weather', 'Lick a cloud', S => S.marks.cloud, 'Somebody in the village has cancelled a picnic because of you.'],
     ['m3', 'The condition of the frog is uncertain', 'Get to space, according to NASA', S => S.marks.space80, 'It usually is.'],

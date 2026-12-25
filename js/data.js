@@ -566,7 +566,7 @@
     },
     // royal: not for sale. They stand in the pond like a cow or a lamp, but they come when the frogs want a king (X.ROYALS).
     { id: 'log', who: 'pond', tier: 3, name: 'King Log', royal: 1, cost: 0, fx: [x('all', 1.4), p('off.rate', 1)] },
-    { id: 'stork', who: 'pond', tier: 3, name: 'King Stork', royal: 1, cost: 0, fx: [x('all', 2), p('stork', 1)] },
+    { id: 'stork', who: 'pond', tier: 3, name: 'King Stork', royal: 1, cost: 0, fx: [x('all', 1.75), p('stork', 1)] },
     {
       id: 'cow2',
       who: 'cow',
@@ -2055,19 +2055,21 @@
      Near the end of every life the frogs want a king. Three offer themselves, and you choose one. A little later it is the queen's turn.
      Every kind has one royal gift, whoever of the two brings it, and it lasts until the life is over. A couple of the same kind adds
      half of all flies again. RIPE: they come when a new life would pay this much of all the spawn you ever laid, so it is late in every
-     life, however long that one is. In the first life it goes by the flies: a tenth of what a metamorphosis takes. after: so many
-     seconds for the king to sit down in, before anybody asks for a queen.
+     life, however long that one is. first: in the first life it goes by the flies, a tenth of what a metamorphosis takes. after: so many
+     seconds for the king to be king in, before anybody asks for a queen. In a very short life she does not come at all.
      tag: the gift in as few words as will go over somebody's head. needs: without this it would be no gift, so they do not offer (suits() in
-     core.js). again: what it says if the king is of that kind already, and there cannot be any more of it. */
-  X.RIPE = { king: 0.1, queen: 0.15, after: 20 };
+     core.js). again: what it says if the king is of that kind already, and there cannot be any more of it. croak, odd, meal: what they
+     are good at begins at once: the Croak is ready, an odd fly comes within so many seconds, and somebody is eaten. */
+  X.RIPE = { first: 0.1, king: 0.07, queen: 0.15, after: 75 };
   X.COUPLE = 1.5;
   X.ROYALS = [
-    { id: 'common', title: 'Toad', tag: 'toads +40%', fx: [x('pond', 1.4)], does: 'All your toads catch 40% more.' },
+    { id: 'common', title: 'Toad', tag: 'toads +50%', fx: [x('pond', 1.5)], does: 'All your toads catch 50% more.' },
     {
       id: 'peeper',
       title: 'Peeper',
       tag: 'the Croak: twice as often, +50%',
       needs: 'croak',
+      croak: 1,
       fx: [x('croak.speed', 2), x('croak.power', 1.5)],
       does: 'The Big Croak is ready twice as often and catches 50% more.'
     },
@@ -2078,14 +2080,14 @@
       fx: [x('always.night', 2), x('pond.night', 1.4)],
       does: 'It stays night, and at night all your toads catch 40% more.'
     },
-    { id: 'bullfrog', title: 'Bullfrog', tag: 'your own catches ×3', needs: 'tongue', fx: [x('hand', 3)], does: 'Your own catches are worth three times as much.' },
-    { id: 'dart', title: 'Dart Frog', tag: 'odd flies twice as often', fx: [x('special.rate', 2)], does: 'Odd flies come twice as often.' },
+    { id: 'bullfrog', title: 'Bullfrog', tag: 'your own catches ×2', needs: 'tongue', fx: [x('hand', 2)], does: 'Your own catches are worth twice as much.' },
+    { id: 'dart', title: 'Dart Frog', tag: 'odd flies twice as often', odd: 4, fx: [x('special.rate', 2)], does: 'Odd flies come twice as often.' },
     {
       id: 'surinam',
       title: 'Surinam Toad',
-      tag: 'somebody new every 5 s',
-      fx: [p('nursery', 0.2), p('nursery.room', 1)], // so many a second, and room for so many for each one you have bought
-      does: 'Every five seconds somebody new joins you, until there are twice as many of you.'
+      tag: 'somebody new all the time',
+      fx: [p('nursery', 0.01), p('nursery.room', 1)], // of every kind, for each one you have bought: so many a second, and room for so many
+      does: 'Somebody new joins you all the time: up to one more for every one you have bought.'
     },
     {
       id: 'wood',
@@ -2094,7 +2096,7 @@
       fx: [x('pond', 1.25), p('off.rate', 2)],
       does: 'All your toads catch 25% more, and three times as much while you are away.'
     },
-    { id: 'cane', title: 'Cane Toad', tag: 'five more of everybody', now: 5, fx: [], does: 'Five more of every kind you have, at once.' },
+    { id: 'cane', title: 'Cane Toad', tag: 'thirty more of everybody', now: 30, fx: [], does: 'Thirty more of every kind you have, at once.' },
     {
       id: 'spadefoot',
       title: 'Spadefoot',
@@ -2107,9 +2109,11 @@
     {
       id: 'glass',
       title: 'Glass Frog',
-      tag: 'odd flies stay twice as long',
-      fx: [x('special.stay', 2), x('buff.time', 2)],
-      does: 'Odd flies stay twice as long, and so does what they do.'
+      tag: 'what odd flies do lasts ×3',
+      odd: 4,
+      brings: 'horse', // one whose effect lasts, or there would be nothing to see
+      fx: [x('buff.time', 3)],
+      does: 'What odd flies do lasts three times as long.'
     },
     { id: 'flying', title: 'Flying Frog', tag: 'stretches cost a tenth', needs: 'stretch', fx: [x('cost.stretch', 0.1)], does: 'Stretches cost a tenth as much.' },
     {
@@ -2119,7 +2123,7 @@
       fx: [x('pond.still', 1.75)],
       does: 'Leave everything alone for ten seconds, and all your toads catch 75% more.'
     },
-    { id: 'goliath', title: 'Goliath', tag: 'toads at half price', fx: [x('cost.toad', 0.5)], does: 'Toads are half price.' },
+    { id: 'goliath', title: 'Goliath', tag: 'toads cost a tenth', fx: [x('cost.toad', 0.1)], does: 'Toads cost a tenth as much.' },
     { id: 'clawed', title: 'Clawed Frog', tag: 'spawn +25%', fx: [x('spawn', 1.25)], does: 'Lay 25% more spawn.' },
     {
       id: 'log',
@@ -2133,11 +2137,12 @@
     {
       id: 'stork',
       title: 'Stork',
-      tag: 'all flies ×2',
+      tag: 'all flies +75%',
+      meal: 25,
       only: 'king',
       up: 'stork',
       fx: [],
-      does: 'All flies doubled. Every three minutes or so he eats one of your toads, also while you are away.'
+      does: 'All flies +75%. Every three minutes or so he eats one of your toads, also while you are away.'
     }
   ];
 
