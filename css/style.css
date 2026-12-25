@@ -857,8 +857,10 @@ h2 .all:active {
   font: 700 13px/1.15 var(--text);
   white-space: nowrap;
 }
-/* one line. If there is no room for the price at the end of it, that goes down to a second one, which nobody can see */
+/* one line, and no longer than its words, because it can be pressed. If there is no room for the price at the end of it, that goes down to a
+   second one, which nobody can see */
 .row .until {
+  justify-self: start;
   display: flex;
   flex-wrap: wrap;
   max-height: 1.15em;
@@ -1500,18 +1502,18 @@ em {
 /* what you can afford is often just out of sight */
 .edge {
   position: absolute;
-  left: 10px; /* neither on the switch nor on a price */
+  left: 10px; /* neither on the switch nor on a price, and so low that whoever is wholly in sight keeps their name */
   z-index: 3;
-  min-height: 34px;
+  min-height: 26px;
   padding: 0 14px;
-  border-radius: 99px;
   background: var(--ink);
   color: var(--card);
-  font: 700 14px/1 var(--text);
+  font: 700 13.5px/1 var(--text);
   white-space: nowrap;
 }
 #edgeUp {
-  top: 6px;
+  top: 0;
+  border-radius: 0 0 13px 13px;
 }
 .edge.off {
   opacity: 0;
@@ -1520,13 +1522,15 @@ em {
 .edge::after {
   content: '';
   position: absolute;
-  inset: -5px;
+  inset: -9px -5px;
 }
 .saver #edgeUp {
   top: 62px;
+  border-radius: 13px;
 }
 #edgeDown {
-  bottom: 10px;
+  bottom: env(safe-area-inset-bottom);
+  border-radius: 13px 13px 0 0;
 }
 
 /* something you have just bought, on its way to the pond */
