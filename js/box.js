@@ -609,18 +609,9 @@
     WEED = [[-33, 21, 3.4], [-26, 23, 2.6], [-39, 17.5, 2.4], [38, 10.5, 3.2], [45, 9, 2.3]];
 
   // Where they are. The one that is on its way takes a minute and a third to cross the pond, and most of that where it can be seen: it is quick
-  // behind the reeds on the right, and behind you. If nobody wants it, it ends up in the reeds on the left, and stays there.
+  // behind the others, and behind you. If nobody wants it, it ends up in the reeds on the left, and stays there.
   const AFLOAT = 80,
-    WAY = [[0, 0], [0.055, 0.24], [0.4, 0.43], [0.56, 0.64], [0.9, 0.88], [1, 1]], // so much of the time, and it has come so far
-    way = k => {
-      let sum = 0;
-      for (let i = -3; i < 4; i++) {
-        const t = clamp(k + i * 0.012, 0, 1),
-          j = Math.max(1, WAY.findIndex(p => p[0] >= t));
-        sum += lerp(WAY[j - 1][1], WAY[j][1], ramp(t, WAY[j - 1][0], WAY[j][0]));
-      }
-      return sum / 7;
-    },
+    STEPS = 40, // the way across, in so many parts
     LANE = 0.34, // how near us it comes by: in front of the small ones, and behind you
     LIES = [[0, 0], [0.7, -0.24], [0.05, -0.66], [0.8, -0.86], [0.2, -1.2]], // in the reeds, in crates
     PILE = [[-0.76, 0.18], [-1, 0.05], [-0.87, -0.14], [-0.66, -0.18], [-1.03, -0.26], [-0.8, -0.44]]; // on the pad, in toads: right and down
@@ -651,6 +642,48 @@
       v = V.depthOf(y);
     return { x: Math.max(V.W * 0.07, size(v) * 0.62), y, v: Math.max(v, 0.74), z: size(v) };
   }
+  // Where it is when it has come so much of the way. It goes round the back of your head, where it is not hidden by it, and it stays out there,
+  // because the near water on the left is full of toads. Only at the end does it turn towards the reeds.
+  function route(f) {
+    const end = reeds(),
+      e = Math.pow(f, 10),
+      z = lerp(size(LANE), end.z, e),
+      x = lerp(V.W + z * 0.7, end.x, f),
+      side = (x - V.hero.x) / V.W,
+      far = 0.24 * Math.exp(-Math.pow(side / (side > 0 ? 0.12 : 0.6), 2)) * (1 - e);
+    return { x, y: lerp(V.waterY(LANE), end.y, e) - (V.waterY(far) - V.waterY(0)), z, v: lerp(LANE, end.v, e) - far };
+  }
+  // How much of it there would be to see there, 0 to 1: a few points on it, and whoever sits in front of them. A toad is as good as round.
+  function clear(p) {
+    const front = [...V.toads, V.hero].filter(q => q.v > p.v && Math.abs(q.x - p.x) < (q.size + p.z) * 0.6);
+    let n = 0;
+    for (const dx of [-0.42, -0.21, 0, 0.21, 0.42])
+      for (const dy of [0.1, 0.35, 0.6]) {
+        const x = p.x + dx * p.z,
+          y = p.y - dy * p.z,
+          on = q => Math.hypot((x - q.x) / 0.6, q.hero ? (y - q.y) / 0.6 + q.size : (y - q.y + q.size * 0.36) / 0.42) < q.size;
+        if (x < V.W && !front.some(on)) n++;
+      }
+    return n / 15;
+  }
+  // When it is through with each part of the way. That depends on who is in the pond, so it is worked out when it sets off.
+  let pace = null;
+  function plan() {
+    const see = Array.from({ length: STEPS }, (_, i) => clear(route((i + 0.5) / STEPS))),
+      most = Math.max(...see),
+      range = Math.max(0.5, most - Math.min(...see));
+    let w = see.map(q => 0.12 + (1 - (most - q) / range) ** 2),
+      t = 0;
+    for (let i = 0; i < 2; i++) w = w.map((q, j) => (2 * q + (w[j - 1] || q) + (w[j + 1] || q)) / 4); // it does not bolt
+    const all = w.reduce((a, b) => a + b, 0);
+    pace = [0, ...w.map(q => (t += q / all))];
+    pace[STEPS] = 1;
+  }
+  function come(k) {
+    if (!pace) plan();
+    const i = Math.max(1, pace.findIndex(t => t >= k));
+    return (i - 1 + ramp(k, pace[i - 1], pace[i])) / STEPS;
+  }
   function place(b, dt) {
     if (b.kind === 'pile') {
       b.z = onPad();
@@ -670,14 +703,8 @@
       b.y = end.y + p[1] * b.z * 0.5;
       b.lean = -0.09 + b.i * 0.07;
     } else {
-      const k = clamp(1 - S().box.afloat / AFLOAT, 0, 1),
-        f = way(k),
-        e = Math.pow(f, 3),
-        round = Math.exp(-Math.pow((f - 0.53) / 0.17, 2)); // and round the back of your head, so that it is not hidden by it
-      b.v = lerp(LANE, end.v, e) - 0.24 * round;
-      b.z = lerp(size(LANE), end.z, e);
-      b.x = lerp(V.W + b.z * 0.7, end.x, f);
-      b.y = lerp(V.waterY(LANE), end.y, e) - (V.waterY(0.24) - V.waterY(0)) * round;
+      const k = clamp(1 - S().box.afloat / AFLOAT, 0, 1);
+      Object.assign(b, route(come(k)));
       b.lean = -0.09 * ramp(k, 0.93, 1);
     }
     b.wet = wetAt(b.x, b.y);
@@ -772,7 +799,31 @@
     }
     b.roll = b.lean + b.sq * 0.04;
   }
-  V.join('among', () => (tow && tow.b ? [...shown, tow.b] : shown));
+  // Everybody at the front has the reeds in front of them, and behind those nobody would ever find it. So it lies in among them, over most of them
+  // and under a few, until your tongue has hold of it.
+  const inReeds = b => b.kind === 'reeds' || (b.kind === 'tow' && tow.reeds && tow.stage === 'out'),
+    all = () => (tow ? [...shown, tow.b] : shown);
+  V.join('among', () => all().filter(b => !inReeds(b)));
+  V.join('top', (c, w, h, u) => {
+    const list = all().filter(inReeds);
+    if (!list.length) return;
+    for (const b of list.sort((a, b) => a.v - b.v)) show(c, b);
+    if (TE.backdrop.ART[S().pond].front) return; // something else grows there
+    const L = V.bg.light(),
+      { x, y, z } = list[list.length - 1],
+      foot = h + 6;
+    for (const [at, up, lean, dark] of [[-0.29, 1.35, -0.12, 0], [0.2, 1.1, 0.16, 1], [0.26, 0.72, 0.3, 0]])
+      TE.backdrop.blade(
+        c,
+        x + at * z,
+        foot,
+        foot - y + up * z,
+        lean * z,
+        Math.sin(V.t * 0.8 + at * 9) * u * 0.006,
+        u * 0.018,
+        dark ? L.frame : mix(L.frame, L.near, 0.5)
+      );
+  });
 
   /* ---------- fetching it ---------- */
   // Your tongue goes out and sticks to it. It is heavier than a fly, so first there is a tug, and then it comes over the water and up on to your pad.
@@ -786,11 +837,16 @@
     if (b.kind === 'float' && S().box.have >= g.derived.boxRoom) return open(); // there is no room for another until one of them is open
     if (b.kind === 'float' ? !g.rares.keepBox('tap') : !g.rares.fetchBox()) return;
     boxes.delete(b.kind + b.i);
+    tow = { b, from: { x: b.x, y: b.y, z: b.z, v: b.v }, reeds: b.kind === 'reeds', t: 0, stage: 'out', tapT: V.tapT, wake: 0 };
     Object.assign(b, { kind: 'tow', up: 0 });
-    tow = { b, from: { x: b.x, y: b.y, z: b.z, v: b.v }, t: 0, stage: 'out', tapT: V.tapT, wake: 0 };
     // no tongue, or it is out on business of its own: then it comes by itself
     if (!g.canLick() || V.tied || V.lent || V.noHero || q.away) return stuck();
     tow.g = V.shoot(q, { ...tip(b), dead: true }, { w: 1.8, hold: 99, onHit: () => tow && stuck() });
+  }
+  // The reeds on the left, when something comes in or goes out. way: which way they lean, and how far.
+  function rustle(way) {
+    A.sfx('reeds', { v: 0.8, long: 0.4, pan: -0.8 });
+    if (TE.water && !V.calm) TE.water.gust(q => (q.x < V.W * 0.3 ? way : 0));
   }
   // Where your tongue has hold of it.
   const tip = b => ({ x: b.x - b.z * 0.08, y: b.y - b.z * 0.42 });
@@ -804,6 +860,7 @@
       if (!V.calm) V.stop = 0.05;
     }
     A.sfx('boxtug', { pan: panOf(b) });
+    if (tow.reeds) rustle(0.6); // they do not like to let go of it
     if (b.wet && TE.water) TE.water.crown(b.x, b.y + b.z * 0.08, 0.8);
     b.sqv = -7;
   }
@@ -940,6 +997,7 @@
     }
     g.on('box', () => {
       boxes.delete('float0');
+      pace = null;
       A.sfx('boxcome', { pan: 0.7 });
       // when it has come round the corner, everybody has a look
       V.after(4.5, () => {
@@ -948,10 +1006,13 @@
       });
     }).on('boxKept', p => {
       if (p.how !== 'stuck' || hidden()) return;
-      const b = reeds();
-      A.sfx('reeds', { v: 0.8, long: 0.4, pan: -0.8 });
-      if (TE.water && !V.calm) TE.water.gust(q => (q.x < V.W * 0.3 ? -0.5 : 0));
-      V.ripple(b.x, b.y, V.U * 0.09);
+      const { x, y } = reeds();
+      rustle(-0.5);
+      if (!V.calm) {
+        if (TE.water && wetAt(x, y)) TE.water.crown(x, y, 1);
+        Object.assign(box('reeds', 0), { sq: -0.6, sqv: 9 }); // it bobs up in the middle of them
+      }
+      V.ripple(x, y, V.U * 0.09);
     });
   }
   V.stage.box = () => !!(tow || Q);
