@@ -1073,5 +1073,6 @@
     };
   }
 
-  TE.rares = { rules, rollLook, mixLook, shown, words, facts, signs };
+  TE.rares = { rules, rollLook, mixLook, shown, words };
+  Object.assign(TE.rares, { facts, signs });
 })(typeof window !== 'undefined' ? window : globalThis);
