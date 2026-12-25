@@ -2131,6 +2131,7 @@
   // If it goes off by itself nobody has promised to keep still. Then it is only a glimpse, round the edges, and you may do what you like.
   // Small hearts are quick ones. In beats a second.
   const BEAT_OF = { peeper: 2.1, dart: 2.4, redeye: 1.7, glass: 1.9, wood: 1.5, bullfrog: 0.7, goliath: 0.5, cane: 0.8, purple: 0.6 };
+  const DEAF = /^(Shift|Control|Alt|Meta|OS|Fn|Caps|Num|Scroll|PrintScreen|Audio|Volume|Media|Brightness|Dead|Unidentified)/;
   let hearts = new Map(), // whose, and how far on
     dust = null;
   function hold(cast, done) {
@@ -2152,8 +2153,9 @@
     dust = null;
     s.sum = s.show = g.rares.worth(cast, 0);
     s.stop = e => {
-      // Moving is not touching, and neither is a key that is on its own: somebody may want to take a picture
-      if (on.glass !== s || s.end || s.t < 0.25 || (e.type === 'keydown' && (e.repeat || /^(Shift|Control|Alt|Meta|PrintScreen|Fn|OS)/.test(e.key))))
+      // Moving is not touching. Neither is a key that does nothing by itself, or that is meant for the machine: somebody may want to take a picture,
+      // or turn it up
+      if (on.glass !== s || s.end || s.t < 0.25 || (e.type === 'keydown' && (e.repeat || e.ctrlKey || e.metaKey || e.altKey || DEAF.test(e.key))))
         return;
       const b = V.cv.getBoundingClientRect(),
         x = e.clientX - b.left,
@@ -2185,6 +2187,7 @@
     for (const n of ['pointerdown', 'keydown']) root.removeEventListener(n, s.stop, { capture: true });
     document.querySelector('#game').classList.remove('still');
     if (s.quietly) {
+      V.sweepIn = 0;
       A.resume(s.full ? 1.6 : 0.6);
       A.dip(1, 0, 0.01);
     }
@@ -2263,6 +2266,7 @@
     beat(s, dt);
     spare(s);
     if (s.quietly) V.lickBank = Math.min(V.lickBank, s.end ? 1 : 0.2);
+    if (s.quietly && !s.end) V.sweepIn = 0.15; // if yours goes for whatever you point at, it can wait as well
   }
   function done2(s) {
     if (on.glass === s) delete on.glass;
@@ -2676,7 +2680,8 @@
     c.fill();
     beating(c, ...at(0.245, 0.03), L * 0.085, lub(lerp(s.t * 0.5, s.t, soft(ramp(s.t, 8, 13)))), a);
     c.restore();
-    if (x0 + L * 0.3 < W * 0.5 && s.quietly && !s.end && TE.main.once('carp')) TE.main.voice('There is somebody down there. There always has been.', { p: 4 });
+    if (x0 + L * 0.3 < W * 0.5 && s.quietly && !s.end && TE.main.once('carp'))
+      TE.main.voice('There is somebody down there. There always has been.', { p: 4 });
   }
   const beating = (c, x, y, z, b, a) => {
     const f = z * (1.5 + 0.55 * b);
