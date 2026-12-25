@@ -123,6 +123,30 @@ button {
 #game[data-stage='2'] {
   grid-template-rows: minmax(0, 46fr) minmax(0, 54fr);
 }
+/* The shop on its way in, on the end of your tongue (page.js). It is as wide as it is going to be from the beginning, and nobody can press
+   anything in it yet: whoever is tapping is after a fly */
+#game.pulled {
+  transition: none;
+}
+.pulled #bank {
+  pointer-events: none;
+}
+.pulled :is(#tabs, #panels) {
+  min-width: var(--shop);
+}
+.pulled #panels {
+  box-shadow: 60px 0 0 var(--card); /* it comes a little too far */
+}
+.before {
+  position: fixed;
+  inset: 0;
+  z-index: -1; /* what there was to be seen where the shop is now */
+  width: 100%;
+  height: 100%;
+}
+.pulled #voice.off {
+  transition: none; /* what he said in the opening was larger, and somewhere else */
+}
 #pond {
   position: relative;
   overflow: hidden;

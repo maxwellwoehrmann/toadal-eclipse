@@ -70,6 +70,7 @@
   const SAY = {
     start: 'You are a toad. There is a fly.',
     first: 'You are a toad. There was a fly.',
+    shop: 'That was not a fly. It has prices on it.',
     bent: 'This one has a bent wing.',
     missed: 'It got away.',
     bored: 'It had a look at you, and left.',

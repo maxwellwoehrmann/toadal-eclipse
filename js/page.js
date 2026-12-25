@@ -269,6 +269,180 @@
     paint(g, L, x, y);
   });
 
+  /* ---------- the tongue that fetches the shop ---------- */
+  // In the beginning there is no shop. When your sixth fly is down your tongue goes out to the edge of the picture, and something sticks to it,
+  // and you pull. This happens once ever: with an old pond, after a reload and in every other life the shop is simply there.
+  // A tap on a fly has the tongue at once, as always, and then the shop comes the rest of the way by itself.
+  const $ = q => document.querySelector(q),
+    HOLD = 0.2, // it does not come at once
+    GIVES = 20, // but it gives a little, so many pixels
+    MOST = 24; // and nobody moves by much more than that from one picture to the next, however slow the machine is
+  let F = null;
+  const fetching = () => !!F;
+  // Where he licks: in the middle of the edge if it is underneath, and a little higher up if it is beside him.
+  const edge = () => (F.side ? [V.W - 3, V.H * 0.36] : [V.W * 0.5, V.H - 3]);
+  function fetch(dt) {
+    if (!F) {
+      const L = TE.game.state.life;
+      if (L.caught >= 6 && !L.metas && $('#game').dataset.stage === '1') F = { t: 0, how: 'wait' };
+      return;
+    }
+    F.t += dt;
+    if (F.how === 'wait') {
+      const busy = V.whip || V.tongues.some(o => o.q === V.hero && !o.over),
+        read = !TE.ui.reading();
+      if (read) TE.ui.quiet(0.4);
+      if ((!busy && read) || F.t > 1.5) reach(busy);
+    } else if (F.how !== 'out') pull(dt);
+  }
+  // How large it is going to be, and how far everybody has to move up for it. All of it is made now, while he is still swallowing and nothing
+  // else moves, and stands just outside. Then he licks, if he is not licking something else.
+  function reach(busy) {
+    const G = $('#game'),
+      { W, H } = V,
+      look = to => {
+        V.room = { ...to, k: 0 };
+        V.resize();
+        return { ...to, horizon: V.hz, moon: { ...V.moon }, at: [V.hero.x, V.hero.y] };
+      };
+    G.classList.add('pulled');
+    G.dataset.stage = 2;
+    const a = $('#bank').getBoundingClientRect(),
+      b = $('#pond').getBoundingClientRect();
+    G.dataset.stage = 1;
+    F.side = a.left > 40;
+    F.size = F.side ? a.width : a.height;
+    F.to = look({ width: b.width, height: b.height });
+    F.from = look({ width: W, height: H });
+    V.room = null;
+    Object.assign(F, { how: 'out', soft: V.calm, k: 0, seen: 0, v: 0, was: [], far: Math.hypot(F.to.at[0] - F.from.at[0], F.to.at[1] - F.from.at[1]) }); // seen: how far it was in the last picture
+    if (!F.soft) {
+      V.cv.style.width = W + 'px';
+      V.cv.style.height = H + 'px';
+      G.style.setProperty('--shop', F.side ? F.size + 'px' : '0');
+      lay();
+      TE.ui.stage(2);
+    }
+    const [x, y] = edge();
+    if (busy) come();
+    else F.tongue = V.shoot(V.hero, { x, y, dead: true }, { w: 1.8, out: 0.13, hold: 9, onHit: come });
+  }
+  // It has stuck to something. Or a fly has needed it on the way, and then the shop has to come by itself.
+  function come(g) {
+    Object.assign(F, { how: 'stuck', at: 0, hit: !!g && g.t >= g.out });
+    if (F.hit) {
+      A.sfx('slap');
+      V.smack(...edge(), V.U * 0.034);
+      V.hero.sqv += V.calm ? 0 : 5;
+    }
+    if (!F.soft) return;
+    // In Calm nothing slides. It is there at once, and comes up slowly through the evening there was in that place.
+    const cv = (F.old = TE.ui.el('canvas', 'before')),
+      c = cv.getContext('2d');
+    cv.width = V.cv.width;
+    cv.height = V.cv.height;
+    c.scale(V.dpr, V.dpr);
+    V.bg.back(c, V.W, V.H, V.env);
+    document.body.append(cv);
+    $('#bank').style.opacity = 0;
+    TE.ui.stage(2);
+    V.resize();
+  }
+  function pull(dt) {
+    const q = V.hero,
+      g = F.tongue && !F.tongue.over ? F.tongue : null, // or else a fly has needed it
+      stuck = F.how === 'stuck';
+    F.at += dt;
+    if (stuck && (F.at > HOLD || !g)) {
+      F.how = 'pull';
+      F.at = 0;
+      if (g) {
+        q.sqv += V.calm ? 0 : 7;
+        A.sfx('stretch', { n: 2 });
+      }
+    }
+    if (F.soft) $('#bank').style.opacity = F.k = stuck ? 0 : Math.min(1, F.at / 0.45);
+    else {
+      // a spring: it comes a little too far, and goes back
+      const to = stuck ? (GIVES + Math.sin(F.at * 52) * 3) / F.size : 1,
+        w = stuck ? 28 : Math.min(11.5, 3300 / F.far),
+        h = 0.004;
+      for (let left = Math.min(dt, 0.1); left > 0 && Math.abs(F.k - F.seen) * F.far < MOST; left -= h) {
+        F.v += (w * w * (to - F.k) - 1.36 * w * F.v) * h;
+        F.k += F.v * h;
+      }
+      lay();
+    }
+    if (g) {
+      if (!F.free) [g.x, g.y] = [g.tx, g.ty] = edge();
+      g.m = V.mouthOf(q);
+      g.bend *= 0.86; // taut
+      q.aimAt = { x: g.tx, y: g.ty, t: V.t + 0.2 };
+      if (!V.calm) q.leanTo = F.side ? -0.15 : 0;
+    }
+    if (stuck || F.k < 1) return;
+    const back = F.soft || F.v < 0 || F.at > 1.5;
+    if (back && !F.free) {
+      F.free = true; // and he lets go
+      if (g) g.hold = g.t - g.out;
+      if (F.hit) TE.main.voice(TE.text.SAY.shop, { p: 5, cue: 1, keep: 1 });
+    }
+    if (back) F.rest = (F.rest || 0) + dt;
+    if (F.rest > 0.2) there();
+  }
+  // Everybody in the pond moves up, the flies as well.
+  function lay() {
+    const { W, H } = V,
+      k = Math.max(0, F.k),
+      size = F.size * k,
+      mid = (a, b) => a + (b - a) * k;
+    $('#game').style[F.side ? 'gridTemplateColumns' : 'gridTemplateRows'] = `minmax(0, 1fr) ${size.toFixed(1)}px`;
+    V.room = { width: mid(F.from.width, F.to.width), height: mid(F.from.height, F.to.height), hz: mid(F.from.horizon, F.to.horizon), k, to: F.to };
+    V.resize();
+    const a = V.W / W,
+      b = V.H / H;
+    for (const f of V.flies.concat(V.pops)) {
+      f.x *= a;
+      f.y *= b;
+      if (f.wx === undefined) continue;
+      f.wx *= a;
+      f.wy *= b;
+    }
+    F.was.unshift([V.t, V.W, V.H]);
+  }
+  function there() {
+    const G = $('#game');
+    if (F.old) F.old.remove();
+    F = V.room = null;
+    G.style.gridTemplateColumns = G.style.gridTemplateRows = V.cv.style.width = V.cv.style.height = $('#bank').style.opacity = '';
+    G.style.removeProperty('--shop');
+    V.resize(); // which looks how large everything is now, so that nothing is left to slide when that is allowed again
+    G.classList.remove('pulled');
+  }
+  V.join('step', fetch);
+  V.join('front', () => F && (F.seen = F.k));
+  addEventListener('resize', () => F && F.how !== 'wait' && there()); // somebody has turned their phone round
+  V.join('pose', (q, pose) => {
+    if (q.hero && F && F.at !== undefined && !F.free && F.tongue && !F.tongue.over) pose.blink = Math.max(pose.blink || 0, 0.5);
+  });
+  // While everything is moving a tap is meant for the fly that was there when the finger set out, a seventh of a second ago.
+  function late(x, y) {
+    if (!F || !F.was || !F.was.length || !TE.game.canLick()) return false;
+    const [, w, h] = F.was.find(q => q[0] <= V.t - 0.14) || F.was[F.was.length - 1],
+      f = V.near((x / w) * V.W, (y / h) * V.H, V.reach() * 1.2)[0];
+    return !!f && !f.bent && V.snap(f);
+  }
+  V.join('touch', (x, y, r, how) => how === 'tap' && !!F && !V.near(x, y, r).length && late(x, y));
+  addEventListener(
+    'pointerdown',
+    e => {
+      if (!F || e.target === V.cv || e.target.closest('button, dialog')) return;
+      const z = V.cv.getBoundingClientRect(); // it has just been where the shop is now
+      late(e.clientX - z.left, e.clientY - z.top);
+    },
+    true
+  );
+
   /* ---------- the hour, on the bank ---------- */
   // The light that falls on the pond falls on the shop as well: how much of which colour, in hundredths. At noon it is just the shop.
   const HOURS = [
@@ -310,5 +484,5 @@
     hourIn = 0.4;
   });
 
-  TE.page = { lick, hour };
+  TE.page = { lick, hour, fetching };
 })(typeof window !== 'undefined' ? window : globalThis);

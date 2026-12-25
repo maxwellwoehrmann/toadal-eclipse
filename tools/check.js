@@ -864,10 +864,17 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   const ui = fs.readFileSync(J('ui.js'), 'utf8');
   for (const c of ['line', 'open', 'grown', 'known', 'now', 'until', 'plus', 'name', 'what', 'taken'])
     ok(new RegExp(`['" .]${c}['" ]`).test(ui) && new RegExp(`\\.${c}\\b`).test(css), 'the shop and its stylesheet use the same word: ' + c);
+  // The first shop comes in on the end of your tongue, once ever. Whoever has a pond already never sees that, and in Calm nothing slides.
+  const page = fs.readFileSync(J('page.js'), 'utf8'),
+    main = fs.readFileSync(J('main.js'), 'utf8');
+  ok(/caught >= 6 && !L\.metas && \$\('#game'\)\.dataset\.stage === '1'/.test(page), 'the tongue only goes for a shop that is not there yet, and only in the first life');
+  ok(/if \(stage > 1 && TE\.page\.fetching\(\)\) return;[^\n]*\n\s*U\.stage\(stage\);/.test(main), 'and the story waits for it');
+  ok(/soft: V\.calm/.test(page) && /if \(!F\.soft\) return;/.test(page) && /'resize', \(\) => F/.test(page), 'in Calm it comes up slowly, and it does not mind being turned round');
+  ok(TE.text.SAY.shop.length <= 62 && /SAY\.shop/.test(page), 'and what he says about it fits on a phone in one breath');
   ok(/60fr\) minmax\(0, 40fr\)/.test(css) && /max-height: 739px\) \{\s*#game \{\s*--halves: minmax\(0, 55fr\) minmax\(0, 45fr\)/.test(css), 'three fifths of a phone are the pond, and a little less where it is short');
   // where the Moon stands on a phone, and the town in the drain that is lower there
   const drain = fs.readFileSync(J('ponds-a.js'), 'utf8');
-  ok(/S\.moon\.x = S\.W < 500 \? 0\.64 : 0\.79/.test(fs.readFileSync(J('scene.js'), 'utf8')) && (drain.match(/moonAt\(\)/g) || []).length === 2 && !/[*-] 0\.79\b/.test(drain), 'the skyline follows the Moon');
+  ok(/S\.moon\.x = lerp\(0\.64, 0\.79, clamp\(\(S\.W - 430\)/.test(fs.readFileSync(J('scene.js'), 'utf8')) && (drain.match(/moonAt\(\)/g) || []).length === 2 && !/[*-] 0\.79\b/.test(drain), 'the skyline follows the Moon');
 }
 // 11. What happens in the sky: js/swarms.js moves it about, but what it is worth is decided here.
 {

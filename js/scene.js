@@ -139,6 +139,8 @@
   // S.whip.by = (whip, dt) => ...        somebody else has hold of the long tongue, and says where it goes until they reel() it in
   // q.at = q => ... says where somebody sits who has a place of their own, and not one of the SEATS (court.js). They always have a lily pad.
   // q.pad = { a, k } is how its lily pad is lying just now: tilted by a, and k times its size. q.hidden: nobody is there yet.
+  // S.room = { width, height, hz, k, to }: the pond has only so much of its canvas, because something is on its way in over the edge (page.js).
+  // After every change resize(). k: how far it has come, to: what there will be in the end. The picture behind everybody is stretched meanwhile.
   const layers = { moon: [], sky: [], bank: [], water: [], middle: [], flies: [], front: [], top: [] },
     hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [], among: [] };
   const join = (where, fn, first) => (hooks[where] || layers[where])[first ? 'unshift' : 'push'](fn);
@@ -183,24 +185,26 @@
 
   /* ---------- size ---------- */
   function resize() {
-    const r = S.cv.getBoundingClientRect();
+    const r = S.room || S.cv.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return;
     S.W = r.width;
     S.H = r.height;
     S.U = Math.min(S.W, S.H * 1.15);
-    S.dpr = Math.min(root.devicePixelRatio || 1, 2) * (S.slow ? 0.8 : 1);
-    S.cv.width = Math.round(S.W * S.dpr);
-    S.cv.height = Math.round(S.H * S.dpr);
-    TE.flies.dpr = S.dpr;
-    S.hz = S.H / S.W > 1.25 ? 0.6 : 0.55;
+    if (!S.room) {
+      S.dpr = Math.min(root.devicePixelRatio || 1, 2) * (S.slow ? 0.8 : 1);
+      S.cv.width = Math.round(S.W * S.dpr);
+      S.cv.height = Math.round(S.H * S.dpr);
+      TE.flies.dpr = S.dpr;
+    }
+    S.hz = r.hz || (S.H / S.W > 1.25 ? 0.6 : 0.55);
     S.moon.y = clamp(0.115 + (0.1 * S.U) / S.H, 0.17, 0.25);
-    S.moon.x = S.W < 500 ? 0.64 : 0.79; // on a phone it would hang behind the ladder and the button for the sound
+    S.moon.x = lerp(0.64, 0.79, clamp((S.W - 430) / 140, 0, 1)); // on a phone it would hang behind the ladder and the button for the sound
     if (S.hero) {
       seat(S.hero);
       S.cv.parentNode.style.setProperty('--head', Math.round(S.H - S.hero.y + S.hero.size * 1.06) + 'px');
     }
     for (const q of [...S.toads, ...S.others]) seat(q);
-    if (S.alive) draw(); // changing a canvas's size wipes it, so paint again before anybody sees
+    if (S.alive && !S.room) draw(); // changing a canvas's size wipes it, so paint again before anybody sees
   }
   const waterY = v => S.H * (S.hz + (1 - S.hz) * (0.05 + 0.9 * v)),
     depthOf = y => ((y / S.H - S.hz) / (1 - S.hz) - 0.05) / 0.9; // and back: how near something is that touches the water at y
@@ -2596,6 +2600,7 @@
         rain: S.air.rain,
         t: S.t,
         dpr: S.dpr,
+        loose: S.room,
         calm: S.calm,
         lamp,
         stir: S.stirred,
