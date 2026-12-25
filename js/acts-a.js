@@ -1199,7 +1199,7 @@
       }
       if (burp && !s.last && s.time > burp + 0.34) {
         s.last = true; // what comes now is only good manners
-        t.at = { x: q.x, y: q.y - q.size * 0.86 };
+        t.at = { x: q.x, y: Math.max(q.y - q.size * 0.7, V.hudH + V.U * 0.18) }; // there has to be room for a word above it
         if (n >= ROOM) t.word = 'pardon';
         done(clamp(n / ROOM, 0, 1));
       }
@@ -1724,11 +1724,10 @@
       }
       bug(c, 0, 1, 29);
     }),
-    // a note, and a ring on its way to it
+    // a note, and a ring that has got there
     peeper: icon(c => {
-      hoop(c, 0, 0, 19.5, 1.7, CREAM, 0.75);
-      hoop(c, 0, 0, 14, 2.6, GOLD);
-      c.drawImage(quaver(CREAM), -7.6, -10.4, 16, 20);
+      hoop(c, 0, 0, 18.5, 3, GOLD);
+      c.drawImage(quaver(CREAM), -10.8, -14.6, 22.4, 28);
     }),
     redeye: icon(c => {
       oval(c, 0, 0, 18.5, 18.5);
@@ -1769,20 +1768,24 @@
       c.fill();
       bug(c, 1, 5.5, 18, 0.6);
     }),
-    // three on a string
+    // one has it from the other
     dart: icon(c => {
-      for (const [w, col] of STRING) {
+      for (const [w, col] of [
+        [9, '#17418a'],
+        [5.4, '#58b4ff'],
+        [1.8, '#f2fbff']
+      ]) {
         c.beginPath();
-        c.moveTo(-14, 10);
-        c.quadraticCurveTo(-13, -9, 0, 1);
-        c.quadraticCurveTo(11, 9, 13, -10);
-        c.lineWidth = w * 470;
+        c.moveTo(-9, 11);
+        c.lineTo(-7, -3);
+        c.lineTo(6, 4);
+        c.lineTo(9, -9);
+        c.lineWidth = w;
         c.strokeStyle = col;
         c.stroke();
       }
-      bug(c, -13, 9, 15, -0.3);
-      bug(c, 0, 1, 17);
-      bug(c, 12, -9, 19, 0.3);
+      bug(c, -9, 10, 23, -0.25);
+      bug(c, 9, -8, 23, 0.25);
     })
   };
 
