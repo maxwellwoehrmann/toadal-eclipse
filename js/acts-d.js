@@ -54,8 +54,8 @@
   // large, about (0, 0): its middle, or the ground for whatever stands on it. at: how large it usually is, as a share of the pond.
   // fn(c, B, i, m): B the colours, m whose, i which one of n.
   const PIC = {},
-    made = new Map();
-  let madeFor = '';
+    made = new Map(),
+    was = { U: 0, W: 0, H: 0, dpr: 0, pond: '' }; // for which pond, and how large
   const paper = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.ceil(w)), height: Math.max(1, Math.ceil(h)) });
   function pic(id, m = 'storm', i = 0) {
     const key = id + '.' + m + '.' + i;
@@ -207,17 +207,40 @@
     leave(s);
     tell(s, 0.5);
   }
+  // The pond has changed its size in the middle of all this. Everything that has a place gets the same place again; if it is another pond
+  // altogether (somebody has turned their phone round), whatever was on is over, and has been paid.
+  function resize(kx, ky) {
+    if (Math.abs(kx - 1) > 0.15 || Math.abs(ky - 1) > 0.15) {
+      loose.length = dots.length = snacks.length = rests.length = hops.length = 0;
+      for (const s of shows.slice()) drop(s);
+      return;
+    }
+    const move = o => {
+      for (const [k, n] of [['x', kx], ['y', ky], ['x0', kx], ['y0', ky], ['x1', kx], ['y1', ky], ['low', ky]]) if (typeof o[k] === 'number') o[k] *= n;
+    };
+    for (const list of [loose, dots, snacks, rests, hops]) list.forEach(move);
+    for (const s of shows) {
+      for (const o of [s.from, s.ball, s.b0, s.tree, s.at, s.last]) if (o) move(o);
+      for (const list of [s.ice, s.piles, s.trails, s.burnt]) if (list) list.forEach(move);
+      for (const ch of s.chains || []) [ch.at, ...ch.pts].forEach(move);
+    }
+  }
   const FADE = 0.9; // how long the last of it takes to go
+  // you, and all the others
+  const everybody = fn => {
+    for (const q of V.toads) fn(q);
+    if (V.hero) fn(V.hero);
+  };
   function step(dt) {
-    const key = [V.U, V.W, V.H, V.dpr, S().pond].join();
-    if (key !== madeFor) {
-      madeFor = key;
+    if (V.U !== was.U || V.W !== was.W || V.H !== was.H || V.dpr !== was.dpr || S().pond !== was.pond) {
+      if (was.W && (V.W !== was.W || V.H !== was.H)) resize(V.W / was.W, V.H / was.H);
+      Object.assign(was, { U: V.U, W: V.W, H: V.H, dpr: V.dpr, pond: S().pond });
       made.clear();
     }
     const off = shut();
     if (off) {
       for (const s of shows.slice()) drop(s);
-      loose.length = dots.length = snacks.length = rests.length = 0;
+      loose.length = dots.length = snacks.length = rests.length = hops.length = 0;
     }
     for (const s of shows.slice())
       try {
@@ -268,7 +291,7 @@
     if (wet > 0.02) V.rainK = Math.max(V.rainK, wet);
     if (at && !V.held) V.held = holding = at;
     else if (!at && holding) {
-      if (V.held === holding) V.held = 0;
+      if (V.held === holding && !(TE.finale && TE.finale.on)) V.held = 0;
       holding = 0;
     }
   }
@@ -288,11 +311,12 @@
     return own.sort((a, b) => hidden(a) - hidden(b) || b.v - a.v)[0] || guest(r);
   }
   // It has come in from the side, large, holding on to the edge of the picture. It is made like anybody else.
+  const GUEST = 0.4;
   function guest(r) {
-    return { id: r.k, rare: r, guest: true, k: 0, to: 1, v: 0.9, x: 0, y: 0, size: V.U * 0.44, turn: 0.55, hats: [], sq: 0, sqv: 0, hop: 0, dropY: 0, dx: 0, dip: 0, lean: 0, seed: 1, look: { x: 0.6, y: -0.4 }, busy: 0 };
+    return { id: r.k, rare: r, guest: true, k: 0, to: 1, v: 0.9, x: 0, y: 0, size: V.U * GUEST, turn: 0.55, hats: [], sq: 0, sqv: 0, hop: 0, dropY: 0, dx: 0, dip: 0, lean: 0, seed: 1, look: { x: 0.6, y: -0.4 }, busy: 0 };
   }
   function seat(q) {
-    const z = (q.size = V.U * 0.44),
+    const z = (q.size = V.U * GUEST),
       k = soft(q.k);
     q.x = lerp(-z * 0.95, -z * 0.03, k);
     q.y = V.H * (V.H < 460 ? 0.8 : 0.84) + (1 - k) * z * 0.12;
@@ -313,8 +337,8 @@
     if (q.guest) return sfx('d.lean', { pan: -0.6 });
     if (!q.hero && (q.id === 'spadefoot' || q.id === 'purple')) q.rise = q.rise || 0.01; // it was asleep in the mud
     // it stands up, so to speak
-    if (!q.paint && !q.hero)
-      q.paint = s.paint = (c, draw) => {
+    if (!q.hero)
+      s.paint = (c, draw) => {
         const k = 1 + 0.34 * (s.up || 0),
           p = V.where(q);
         c.save();
@@ -334,12 +358,15 @@
   // They breathe in, and at s.out it comes out. After that each verb says what they are doing: s.open their mouth, s.look where they look.
   function act(s, dt) {
     const { q, time } = s,
-      was = time - dt,
+      before = time - dt,
       on = s.end ? 1 - ramp(time, s.end + 0.2, s.end + 0.7) : 1;
     s.up = V.calm ? on * ramp(time, 0, 0.3) : on * (time < 0.3 ? Math.max(0, past(time / 0.3)) : 1);
+    if (s.paint && !q.paint && here(q)) q.paint = s.paint; // hands.js tidies up after everybody, every time
     if (q.rise !== undefined && !q.guest) q.rise = on * ramp(time, 0, 0.18);
     if (q.guest) {
-      q.k = clamp(q.k + (dt * (s.end ? -1 : 1)) / 0.34, 0, time > s.out + 1.6 ? 0.86 : 1);
+      // once it has done what it came for it only looks round the corner
+      const most = time > s.out + 1.3 ? Math.max(0.6, q.k - dt * 0.8) : 1;
+      q.k = clamp(q.k + (dt * (s.end ? -1 : 1)) / 0.34, 0, most);
       seat(q);
       q.sqv += (-q.sq * 200 - q.sqv * 12) * Math.min(dt, 0.03);
       q.sq = clamp(q.sq + q.sqv * Math.min(dt, 0.03), -1, 1);
@@ -349,7 +376,7 @@
       if (!V.calm) q.sq += (-0.85 - q.sq) * towards(14, dt);
       q.puffTo = 0.7;
       q.puffT = 0.05;
-    } else if (was < s.out) {
+    } else if (before < s.out) {
       s.from = mouth(q);
       q.sqv = V.calm ? 0 : 15;
       q.busy = 0.4;
@@ -419,7 +446,7 @@
     INKS = ['#fffbe4', '#ffd05a', '#ff8b33', '#c6dcff', '#e2f8ff', '#ffe27a', '#d8f3a0', '#e4dcff', '#d8432a', '#8f9aa8'],
     many = n => (V.calm ? Math.ceil(n * 0.4) : V.slow ? Math.ceil(n * 0.6) : n);
   // o: vx, vy in ponds a second, g: how heavy, z: how large, life, turn, vr: how fast it turns, low: where the water is for it,
-  // hops: how often it bounces, wet: whether it makes a ring, on(p): it has come down, flip: like a coin, sway: like a leaf, wait
+  // hops: how often it bounces, wet: whether it makes a ring, on(p): it has come down, flip: like a coin, sway: like a leaf, wait, draw(c, p, U)
   const LOOSE_MOST = 120;
   function toss(id, m, i, x, y, o) {
     if (loose.length >= (V.slow ? 60 : LOOSE_MOST)) return null;
@@ -472,23 +499,24 @@
   function under(x, first) {
     let best = null,
       least = 1e9;
-    for (const q of first ? [V.hero] : V.toads.concat(V.hero)) {
-      if (!first && !able(q)) continue;
+    if (first && able(V.hero)) return V.hero;
+    everybody(q => {
+      if (!able(q)) return;
       let n = Math.abs(q.x - x) / V.U + (q.hero ? 0.05 : 0) - q.v * 0.08;
       for (const o of snacks) if (o.q === q) n += 0.22;
-      if (q.fed && V.t - q.fed < 2.5) n += 0.12;
+      if (V.t - (q.served || -9) < 2.5) n += 0.12;
       if (n < least) {
         least = n;
         best = q;
       }
-    }
+    });
     return best;
   }
   // Down it goes, into a mouth that is open already. o: z how large, wait: how long it hangs there first, T: how long it falls,
   // art(c, f, U): how it is painted, trail(f): what it leaves behind it, home(f): it is in.
   function serve(x, y, q, o) {
     const f = { ...{ x, y, x0: x, y0: y, q, t: -(o.wait || 0.2), T: 0.56, z: V.U * 0.055, spin: rnd(4, 8) * (Math.random() < 0.5 ? -1 : 1), puff: 0 }, ...o };
-    if (q) q.fed = V.t;
+    if (q) q.served = V.t;
     snacks.push(f);
     return f;
   }
@@ -567,7 +595,8 @@
         sx = p.flip ? Math.cos(p.t * p.flip + p.seed) : 1;
       if (Math.abs(sx) < 0.04) continue;
       c.globalAlpha = Math.max(0, a);
-      stamp(c, pic(p.id, p.m, p.i), p.x, p.y, p.z * U * (p.grow ? Math.min(1, p.t / p.grow) : 1), p.sway ? Math.sin(p.t * 3 + p.seed) * 0.7 : p.turn, sx, 1);
+      if (p.draw) p.draw(c, p, U);
+      else stamp(c, pic(p.id, p.m, p.i), p.x, p.y, p.z * U * (p.grow ? Math.min(1, p.t / p.grow) : 1), p.sway ? Math.sin(p.t * 3 + p.seed) * 0.7 : p.turn, sx, 1);
     }
     c.globalAlpha = 1;
   }
@@ -600,7 +629,9 @@
   };
   // How large something is that comes up out of nothing and goes the same way.
   const swell = (t, life, up = 0.3, down = 0.35) => (t < up ? Math.max(0, past(t / up)) : t > life - down ? Math.max(0, (life - t) / down) : 1);
+  const NOBODY = [];
   V.join('among', () => {
+    if (!rests.length && !hops.length) return NOBODY;
     const list = [];
     for (const r of rests) list.push({ v: r.v, draw: (c, W, H, U) => (r.draw ? r.draw(c, r, U) : stamp(c, pic(r.id, r.m, r.i), r.x, r.y, r.z * U * swell(r.t, r.life), 0)) });
     for (const h of hops) if (h.v !== undefined) list.push({ v: h.v, draw: (c, W, H, U) => drawHop(c, h, U) });
@@ -1150,7 +1181,7 @@
   };
   // Is there a finger there? Then it is not ours to take.
   const wanted = f => V.ptr.in && apart(f, V.ptr) < V.U * 0.1;
-  const inSight = f => f.x > V.W * 0.04 && f.x < V.W * 0.95 && f.y > V.H * 0.1 && f.y < V.hz * V.H && !(f.x < V.hudW + 8 && f.y < V.hudH + 10);
+  const inSight = f => f.x > V.W * 0.035 && f.x < V.W * 0.955 && f.y > V.H * 0.1 && f.y < V.hz * V.H && !(f.x < V.hudW + 8 && f.y < V.hudH + 10);
   function strike(s, i) {
     const U = V.U,
       big = i === STRIKES.length - 1,
@@ -1341,10 +1372,11 @@
   function fire(c, m, x, y, z, t, turn = 0, wet = false) {
     if (z < 1) return;
     const i = V.calm ? 0 : Math.floor(t * 11) & 3,
-      k = V.calm ? 1 : 1 + 0.07 * Math.sin(t * 23);
+      k = V.calm ? 1 : 1 + 0.07 * Math.sin(t * 23),
+      warm = BLOOD[{ storm: 'ember', moon: 'gold' }[m] || m].glow;
     c.globalCompositeOperation = 'lighter';
-    shine(c, BLOOD[m === 'moon' ? 'gold' : m].glow, x, y - z * 0.35, z * 1.25, z * 1.25, 0.5);
-    if (wet) shine(c, BLOOD[m === 'moon' ? 'gold' : m].glow, x, y + z * 0.08, z * 1.1, z * 0.3, 0.6);
+    shine(c, warm, x, y - z * 0.35, z * 1.25, z * 1.25, 0.5);
+    if (wet) shine(c, warm, x, y + z * 0.08, z * 1.1, z * 0.3, 0.6);
     c.globalCompositeOperation = 'source-over';
     stamp(c, pic('flame', m, i), x, y, z, turn, 2 - k, k);
   }
@@ -2018,7 +2050,7 @@
       // three shafts of it, that get wider on their way down
       c.globalCompositeOperation = 'lighter';
       const beam = made.get('beam') || (made.set('beam', beamArt()), made.get('beam'));
-      for (const [to, wide, b] of [[0.36, 0.36, 0.55], [0.12, 0.22, 0.3], [0.62, 0.2, 0.3]]) {
+      for (const [to, wide, b] of [[0.36, 0.36, 0.4], [0.12, 0.22, 0.24], [0.62, 0.2, 0.22]]) {
         const x = to * W - a.x,
           y = H * 0.94 - a.y;
         c.save();
@@ -2028,7 +2060,7 @@
         c.drawImage(beam, (-wide * W) / 2, R * 0.6, wide * W, Math.hypot(x, y));
         c.restore();
       }
-      shine(c, '236,232,255', a.x, a.y, R * 2.6, R * 2.6, 0.7 * k);
+      shine(c, '236,232,255', a.x, a.y, R * 2.4, R * 2.4, 0.42 * k);
       c.globalCompositeOperation = 'source-over';
     },
     front(s, c, W, H) {
@@ -2155,7 +2187,7 @@
       const [body, facet, dark, ink] = {
           storm: ['176,226,246', '255,255,255', '66,132,184', '#1b5472'],
           frost: ['190,238,255', '255,255,255', '58,140,190', '#164e70'],
-          ember: ['255,196,132', '255,246,214', '206,84,36', '#7a2c18'],
+          ember: ['255,206,150', '255,246,214', '206,84,36', '#7a2c18'],
           moon: ['214,206,255', '255,255,255', '112,102,186', '#37346e'],
           gold: ['255,216,92', '255,250,206', '196,128,18', '#5d3a08'],
           moss: ['206,244,226', '255,255,255', '76,152,122', '#1f5a4a']
@@ -2242,8 +2274,8 @@
       if (m === 'ember') {
         // something in there has not gone out
         const g = c.createRadialGradient(0, 6, 2, 0, 6, 40);
-        g.addColorStop(0, 'rgba(255,232,150,.8)');
-        g.addColorStop(0.5, 'rgba(255,140,50,.45)');
+        g.addColorStop(0, 'rgba(255,232,150,.42)');
+        g.addColorStop(0.5, 'rgba(255,140,50,.3)');
         g.addColorStop(1, 'rgba(255,110,40,0)');
         poly(c, P);
         c.fillStyle = g;
@@ -2313,7 +2345,7 @@
         for (const f of V.flies) {
           if (f.ice || !V.plain(f) || f.grow < 0.6) continue;
           f.cold = (f.cold || 0) + dt;
-          if (time < out + 1 ? since(s, f.x, f.y) > 0 : f.cold > 0.35 + (f.seed % 1) * 0.9 && inSight(f)) freeze(s, f);
+          if (time < out + 1 ? since(s, f.x, f.y) > 0 : f.cold > 0.12 + (f.seed % 1) * 0.5 && inSight(f)) freeze(s, f);
         }
       for (let i = s.ice.length; i--; ) {
         const r = s.ice[i],
@@ -2778,7 +2810,9 @@
       z: { frost: 0.062, moon: 0.07 }[m] || 0.03,
       turn: 0,
       vr: id === 'cinder' ? 6 : 0,
-      g: m === 'moon' ? 0.55 : 1.25,
+      g: m === 'moon' ? 0.42 : 1.25,
+      // a candle is alight all the way down, and in no hurry
+      draw: m === 'moon' ? (c, p, U) => (stamp(c, pic('candle'), p.x, p.y, U * p.z, Math.sin(p.t * 3 + p.seed) * 0.12), fire(c, 'moon', p.x, p.y - U * p.z * 0.42, U * p.z * 0.62, p.t + p.seed)) : null,
       on(c) {
         const wet = TE.water.ground(c.x, c.y) === 'water';
         if (wet) V.ripple(c.x, c.y, U * 0.03);
@@ -2787,17 +2821,19 @@
         sfx('d.hiss', { pan: panOf(c.x) });
         for (let i = 0; i < 2 && V.puffs.length < 46; i++) V.puffs.push({ x: c.x, y: c.y, vx: rnd(-0.02, 0.02) * U, vy: -U * rnd(0.05, 0.1), r: U * 0.008, t: -i * 0.07, life: 0.7, col: m === 'moss' ? '214,232,176' : '240,236,230' });
         if (m === 'moss') rest(pick(['shroom', 'green', 'bloom']), 'moss', pick([0, 1]), c.x, c.y, 0.08, 2.6);
-        else rest('', 'ember', 0, c.x, c.y, 0.03, 0.8, { draw: coal });
+        else rest('', m, 0, c.x, c.y, rnd(0.034, 0.046) * (1 + 0.5 * s.hot), rnd(1.1, 1.8), { draw: afloat }); // and there it goes on for a while, as if nothing had happened
       }
     });
     return true;
   }
-  // It glows for a moment on the water, twice: once above it and once below.
-  function coal(c, r, U) {
-    const a = 1 - r.t / r.life;
-    c.globalCompositeOperation = 'lighter';
-    shine(c, '255,150,62', r.x, r.y, U * 0.05, U * 0.02, a);
-    c.globalCompositeOperation = 'source-over';
+  // It burns on the water, and once more upside down.
+  function afloat(c, r, U) {
+    const z = U * r.z * swell(r.t, r.life, 0.15, 0.6);
+    fire(c, r.m, r.x, r.y, z, r.t + r.seed, 0, true);
+    if (z < 2) return;
+    c.globalAlpha = 0.3;
+    stamp(c, pic('flame', r.m, 1), r.x, r.y + z * 0.1, z * 0.8, 0, 1, -0.55);
+    c.globalAlpha = 1;
   }
   function drawCandle(c, r, U) {
     const k = swell(r.t, r.life, 0.25, 0.4),
@@ -2855,13 +2891,22 @@
         fill(c, g, ink, 4);
       };
       if (m === 'moon') {
-        // it is not the Moon. It has asked the Moon how it is done
-        const cv = TE.backdrop.moonSprite();
-        c.drawImage(cv, -53, -53, 106, 106);
-        oval(c, 0, 0, 50, 50);
-        c.lineWidth = 3;
-        c.strokeStyle = '#6d65ab';
-        c.stroke();
+        // a pearl, and not the Moon: there is only one of that, and you have to work for it
+        ball('#ffffff', '#e9e3ff', '#a79bdc', '#5b51a0');
+        c.save();
+        oval(c, 0, 0, 48, 48);
+        c.clip();
+        for (const [y, w, col] of [[-22, 11, 'rgba(255,255,255,.6)'], [4, 14, 'rgba(206,232,255,.5)'], [28, 11, 'rgba(255,226,246,.45)']]) {
+          c.beginPath();
+          c.moveTo(-54, y + 5);
+          c.bezierCurveTo(-18, y - 10, 20, y + 14, 54, y - 6);
+          c.lineWidth = w;
+          c.strokeStyle = col;
+          c.stroke();
+        }
+        c.restore();
+        oval(c, -17, -21, 13, 9, -0.6);
+        fill(c, 'rgba(255,255,255,.95)');
         return;
       }
       if (m === 'moss') {
@@ -2948,8 +2993,12 @@
   VERB.moon = {
     start(s) {
       const U = V.U,
-        most = U * (s.grand ? 0.19 : 0.155) * (s.small ? 0.8 : 1);
-      Object.assign(s, { speed: 2, ball: { x: V.W * (V.W > V.H * 1.3 ? 0.5 : 0.47), y: Math.max(V.hudH + most * 1.12, V.H * 0.31), r: 0, v: 0, most, spin: 0, turn: 0.9, sq: 0, sqv: 0 }, list: [], ripple: 0, eat: 0, down: 0, sway: 0, orbit: [] });
+        x = V.W * (V.W > V.H * 1.3 ? 0.5 : 0.47),
+        // it hangs between the count and your hat, and is no larger than there is room for
+        top = x - U * 0.2 < V.hudW ? V.hudH + U * 0.02 : U * 0.02,
+        low = V.hero.y - V.hero.size * 1.12,
+        most = Math.min(U * (s.grand ? 0.19 : 0.155) * (s.small ? 0.8 : 1), Math.max(U * 0.08, (low - top) * 0.52));
+      Object.assign(s, { speed: 2, ball: { x, y: clamp(V.H * 0.31, top + most, Math.max(top + most, low - most)), r: 0, v: 0, most, spin: 0, turn: 0.9, sq: 0, sqv: 0 }, list: [], ripple: 0, eat: 0, down: 0, sway: 0, orbit: [] });
       s.need = 20;
       const n = many(s.mod === 'frost' ? 26 : 16);
       for (let i = 0; i < n; i++) s.orbit.push({ a: (i / n) * TAU + rnd(-0.1, 0.1), r: rnd(1.42, 1.86), z: rnd(0.014, 0.032), i: i % 3, v: rnd(0.8, 1.2) });
@@ -2997,7 +3046,7 @@
       s.sway *= 0.9;
     },
     gone(s) {
-      for (const q of V.toads.concat(V.hero)) if (q.pad && q.pad.tide) q.pad = null;
+      everybody(q => q.pad && q.pad.tide && (q.pad = null));
     },
     // the water stands up to have a look
     water(s, c, W, H, U) {
@@ -3089,13 +3138,15 @@
       if (q.held || q.is === 'wheel' || q.is === 'rose' || q.is === 'stones') continue;
       q.v += clamp((b.x - q.x) / V.U, -1, 1) * q.h * 5.2 * k * dt * (q.turn > 3 ? -1 : 1);
     }
-    for (const q of V.toads.concat(V.hero)) {
-      if (!here(q)) continue;
-      const to = clamp((b.x - q.x) / V.U, -0.6, 0.6),
-        hold = !V.NO_PAD[q.id] || q.hero;
+    everybody(q => {
+      if (!here(q)) return;
+      const to = clamp((b.x - q.x) / V.U, -0.6, 0.6);
       if (!q.hero && !q.blown) q.lean += (to * 0.26 * k - q.lean) * towards(5, dt);
-      if (hold && (!q.pad || q.pad.tide)) q.pad = k > 0.02 ? Object.assign(q.pad || { tide: true, k: 1 }, { a: to * 0.13 * k }) : null;
-    }
+      if ((V.NO_PAD[q.id] && !q.hero) || (q.pad && !q.pad.tide)) return; // it has got a pad of its own, and that is busy (arrivals.js)
+      if (k <= 0.02) return void (q.pad = null);
+      if (!q.pad) q.pad = { tide: true, y: 0, vy: 0, a: 0, va: 0, k: 1, grow: 0, t: 0 };
+      q.pad.a = to * 0.13 * k;
+    });
   }
   // Your tongue goes up and round it, and brings it home. If your tongue is busy, it comes by itself.
   function swallow(s) {
@@ -3198,13 +3249,14 @@
     // the light round it
     c.globalCompositeOperation = 'lighter';
     const beat = V.calm ? 1 : 0.92 + 0.08 * Math.sin(V.t * 4);
-    shine(c, s.B.glow, b.x, b.y, r * (2.3 + (s.grand ? 0.8 : 0) + 0.5 * s.hot), r * (2.3 + (s.grand ? 0.8 : 0) + 0.5 * s.hot), (0.5 + 0.24 * s.bright + 0.2 * s.hot) * beat);
+    const far = r * (2.2 + 0.4 * s.hot);
+    shine(c, s.B.glow, b.x, b.y, far, far, (0.46 + 0.1 * s.bright + 0.2 * s.hot) * beat);
     if (s.grand) {
       // rays, as in the pictures
       c.beginPath();
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * TAU + b.spin * 0.12,
-          l = r * (i & 1 ? 1.75 : 2.15);
+          l = r * lerp(i & 1 ? 1.75 : 2.15, 1.2, ramp(Math.sin(a), 0.1, 0.8)); // none of them in your face
         c.moveTo(b.x + Math.cos(a - 0.07) * r * 1.2, b.y + Math.sin(a - 0.07) * r * 1.2);
         c.lineTo(b.x + Math.cos(a) * l, b.y + Math.sin(a) * l);
         c.lineTo(b.x + Math.cos(a + 0.07) * r * 1.2, b.y + Math.sin(a + 0.07) * r * 1.2);
@@ -3217,21 +3269,24 @@
     c.save();
     c.translate(b.x, b.y);
     c.scale(1 + R * 0.5, 1 - R * 0.5);
-    stamp(c, pic('core', m), 0, 0, r * 2, m === 'moon' || m === 'moss' ? Math.sin(b.spin * 0.5) * 0.12 : b.spin * 0.25);
+    stamp(c, pic('core', m), 0, 0, r * 2, m === 'moss' || m === 'moon' ? Math.sin(b.spin * 0.5) * 0.12 : b.spin * 0.25);
     // and all the flies, each in its own place, going round
-    const on = m === 'moon' ? 0.72 : m === 'moss' ? 0.8 : 1.02;
+    const on = m === 'moss' ? 0.8 : 1.02;
     for (let pass = 0; pass < 2; pass++)
       for (let i = 0; i < s.list.length; i++) {
-        const y = 1 - (2 * (i + 0.5)) / N,
+        // like seeds in a sunflower, only that nobody has told them how
+        const f = s.list[i],
+          y = clamp(1 - (2 * (i + 0.5)) / N + Math.sin(f.seed * 5) * 0.12, -0.96, 0.96),
           w = Math.sqrt(1 - y * y),
-          a = i * 2.39996 + b.spin * (m === 'moss' ? 0.5 : 1),
+          a = i * 2.39996 + Math.sin(f.seed * 9) * 0.4 + b.spin * (m === 'moss' ? 0.5 : 1),
           z = Math.cos(a) * w;
         if (pass ? z < 0.35 : z < -0.12 || z >= 0.35) continue;
-        const f = s.list[i],
-          size = U * 0.058 * (0.7 + 0.34 * z) * Math.min(1, r / (b.most * 0.5)) * (m === 'moon' || m === 'moss' ? 0.78 : 1);
+        const size = U * 0.058 * (0.7 + 0.34 * z) * Math.min(1, r / (b.most * 0.5)) * (m === 'moss' ? 0.78 : 1);
         drawFly(c, f.id, Math.sin(a) * w * r * on, y * r * on, size, V.t + f.seed, Math.sin(a) * w * 0.9, V.calm ? 0.4 : undefined);
       }
+    if (m === 'moon') c.globalAlpha = 0.45;
     stamp(c, pic('dusk'), 0, 0, r * 1.98);
+    c.globalAlpha = 1;
     c.restore();
     if (m === 'moss')
       // there is something growing on it, and somebody has moved in already
@@ -3396,7 +3451,7 @@
           sfx('d.ring', { n: s.n, mine, m: s.mod, pan: panOf(f.x) });
         }
         if (loose.length > 70) return;
-        const o = { vx: rnd(-0.08, 0.08) - (s.mod === 'storm' ? 0.42 : 0), vy: -rnd(0.12, 0.24), z: (mine ? 0.052 : 0.038) * (s.grand ? 1.2 : 1) };
+        const o = { vx: rnd(-0.08, 0.08) - (s.mod === 'storm' ? 0.42 : 0), vy: -rnd(0.12, 0.24), z: (mine ? 0.06 : 0.046) * (s.grand ? 1.15 : 1) };
         if (s.mod === 'frost') {
           // it is put aside
           const p = s.piles[s.n % s.piles.length];
@@ -3547,9 +3602,9 @@
       const y = p.y - i * U * 0.0088 - (i === p.n - 1 ? jump * U * 0.008 : 0),
         x = p.x + Math.sin(i * 2.7) * U * 0.0022;
       oval(c, x, y + U * 0.005, z * 0.52, z * 0.2);
-      fill(c, '#a9975a', '#4c6470', Math.max(1.4, U * 0.0042));
+      fill(c, '#cfae52', '#6b5a26', Math.max(1.2, U * 0.0034));
       oval(c, x, y, z * 0.52, z * 0.2);
-      fill(c, i & 1 ? '#f3e6b0' : '#fff6cc', '#4c6470', Math.max(1.2, U * 0.0032));
+      fill(c, i & 1 ? '#f6e49a' : '#fff4c0', '#6b5a26', Math.max(1, U * 0.0026));
     }
     const y = p.y - (p.n - 1) * U * 0.0088;
     glint(c, p.x - z * 0.2, y, U * 0.016 * (0.6 + 0.4 * Math.sin(V.t * 3 + p.x)), '#ffffff');
@@ -3656,7 +3711,7 @@
         s.bank.push({ x: ((i + 0.5 + rnd(-0.3, 0.3)) / n), id, i: Math.floor(rnd(0, PIC[id].n || 1)), z: rnd(0.8, 1.3) * (s.grand ? 1.35 : s.mod === 'storm' ? 1.2 : 1), seed: rnd(0, 9), dy: rnd(0, 0.012) });
       }
       if (s.mod === 'gold') s.tree = { x: V.W * (V.hero.x > V.W * 0.4 ? 0.17 : 0.8), y: V.hz * V.H - V.U * 0.18, foot: V.hz * V.H + V.U * 0.02 };
-      for (const q of V.toads.concat(V.hero)) q.grown = null;
+      everybody(q => (q.grown = null));
       sfx('d.dig');
     },
     step(s, dt) {
@@ -3670,13 +3725,14 @@
         sfx('d.pat', { k: 1 });
       }
       s.jerk = s.mod === 'storm' && !V.calm ? Math.floor(time * 3.4) / 3.4 : time; // it grows in fits and starts
-      if (!s.end)
-        for (const o of V.toads.concat(V.hero)) {
-          if (o.grown === s || o.away || o.up || since(s, o.x, o.y) < 0) continue;
+      const go = dt * (s.end ? 1 : s.mod === 'storm' && Math.sin(time * 21) < -0.2 ? 0.2 : 1);
+      everybody(o => {
+        if (!s.end && o.grown !== s && !o.away && !o.up && since(s, o.x, o.y) >= 0) {
           o.grown = s;
           grow(s, o);
         }
-      for (const o of V.toads.concat(V.hero)) stepSown(o, dt * (s.end ? 1 : s.mod === 'storm' && Math.sin(time * 21) < -0.2 ? 0.2 : 1));
+        stepSown(o, go);
+      });
       // eggs: they are older than they were
       for (const g of s.eggs) {
         if (g.t >= 0) {
@@ -3706,7 +3762,9 @@
       if (time > s.T * 0.92 && !s.told) tell(s, 0.5 + 0.5 * Math.min(1, s.pads / 18)); // the more there was to grow on, the better it went
     },
     close(s) {
-      for (const o of V.toads.concat(V.hero)) if (o.sown) for (const p of o.sown) p.life = Math.min(p.life, Math.max(0, p.t) + rnd(0.5, 0.9));
+      everybody(o => {
+        for (const p of o.sown || NOBODY) p.life = Math.min(p.life, Math.max(0, p.t) + rnd(0.5, 0.9));
+      });
     },
     // the bank first: a green edge that runs both ways from where it was touched
     water(s, c, W, H, U) {
@@ -3729,7 +3787,7 @@
         const x = b.x * W,
           k = grownBy(s, x, y, 0.36, 0.1 + (b.seed % 1) * 0.25) * (1 - gone_),
           p = pic(b.id, s.mod, b.i);
-        if (k > 0.01) stamp(c, p, x, y + b.dy * U + U * 0.01, U * 0.085 * b.z, V.calm ? 0 : Math.sin(V.t * 1.6 + b.seed) * 0.05, k, k, lit(p, 0.5));
+        if (k > 0.01) stamp(c, p, x, y + b.dy * U + U * 0.01, U * 0.105 * b.z, V.calm ? 0 : Math.sin(V.t * 1.6 + b.seed) * 0.05, k, k, lit(p, 0.5));
       }
     },
     middle(s, c, W, H, U) {
@@ -3809,9 +3867,7 @@
   }
   // Whoever has flowers on their pad because of somebody's storm, or who still has some when it is all over.
   V.join('step', dt => {
-    if (shows.some(s => s.verb === 'moss')) return;
-    for (const q of V.toads) if (q.sown) stepSown(q, dt);
-    if (V.hero && V.hero.sown) stepSown(V.hero, dt);
+    if (!shows.some(s => s.verb === 'moss')) everybody(q => stepSown(q, dt));
   });
   // It has been put under glass. You can see the ribs of it, and where somebody has not wiped it properly.
   function glasshouse(s, c, W, H, U) {
