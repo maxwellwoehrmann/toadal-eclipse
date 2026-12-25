@@ -3,6 +3,7 @@
      TE.acts.add('giga.peeper', { cast(t, done) { ... }, small(p) { ... }, icon(c, r) { ... } })
    or 'verb.storm' and so on, for what comes out of an egg.
      cast(t, done)   show it. t is what g.rares.cast() made (see begin() there): t.time, t.power, t.best, t.mod ... Call done(score) once, 0 to 1.
+                     t.told = true before that, if you show what it was worth yourself (it is in castEnd): then nobody else does.
      small(p)        a kind that is grown up does its trick by itself, for a second or two, and nobody has to do anything. p: { kind, n }
      icon(c, r)      for its button: paints in a circle of radius r around (0, 0)
    Whatever has nobody to show it gets a ring on the water. */
@@ -38,7 +39,7 @@
     for (const q of V.toads) if (q.id === p.kind) V.hop(q, 0.7);
   }
   function over(p) {
-    if (p.n) V.pop(V.hero.x, V.hero.y - V.hero.size * 1.5, '+' + TE.fmt(p.n), { size: V.U * 0.07, col: '#ffe27a', life: 1.6 });
+    if (p.n && !p.cast.told) V.pop(V.hero.x, V.hero.y - V.hero.size * 1.5, '+' + TE.fmt(p.n), { size: V.U * 0.07, col: '#ffe27a', life: 1.6 });
   }
   // called by main.js when there is a game
   function wire(g) {
