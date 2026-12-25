@@ -47,14 +47,14 @@
     },
     // Off it goes.
     press(d, t) {
-      hit(d, t, { f: [[0, 190], [40, 74]], a: 1, d: 110, l: 0.3 });
-      grit(d, t, { f: 2400, f1: 900, q: 0.8, a: 0.5, d: 26, l: 0.12 });
-      hit(d, t + 0.02, { type: 'triangle', f: hz(degree(5) + 24), a: 2, d: 170, l: 0.1 });
+      hit(d, t, { f: [[0, 200], [40, 76]], a: 1, d: 120, l: 0.44 });
+      grit(d, t, { f: 2400, f1: 900, q: 0.8, a: 0.5, d: 26, l: 0.16 });
+      hit(d, t + 0.02, { type: 'triangle', f: hz(degree(5) + 24), a: 2, d: 190, l: 0.16 });
     },
     // It is asleep. It says so.
     snore(d, t) {
-      rattle(d, t, 68, { dur: 0.42, rate: 26, from: 0.9, to: 1.25, level: 0.2, floor: 0.3, mouth: [[330, 3, 1], [760, 5, 0.3]] });
-      tone(d, t + 0.46, 'sine', [[0, 520], [0.16, 330]], [[0.03, 0.03], [0.17, 0]]);
+      rattle(d, t, 68, { dur: 0.42, rate: 26, from: 0.9, to: 1.25, level: 0.44, floor: 0.3, mouth: [[330, 3, 1], [760, 5, 0.3]] });
+      tone(d, t + 0.46, 'sine', [[0, 520], [0.16, 330]], [[0.03, 0.05], [0.17, 0]]);
     },
     // Somebody new can do something.
     learned(d, t) {
@@ -339,7 +339,10 @@
     keysNow.forEach((k, i) => (B.get(k).n.tabIndex = i ? -1 : 0));
     if (first || still() || $('#game').matches('.between, .waking, .dark, .hushed')) return;
     // the shop makes room for them, and does not jump
-    if (!had !== !list.length && mode === 'band') $('#bank').animate([{ transform: `translateY(${list.length ? -60 : 60}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.3,1.2,.5,1)' });
+    if (!had !== !list.length && mode === 'band') {
+      const boxShadow = '0 70px 0 ' + getComputedStyle($('#panels')).backgroundColor; // it goes on for a little below the edge
+      $('#bank').animate([{ transform: `translateY(${list.length ? -60 : 60}px)`, boxShadow }, { transform: 'none', boxShadow }], { duration: 340, easing: 'cubic-bezier(.3,1.2,.5,1)' });
+    }
     fresh.forEach((k, i) =>
       B.get(k).dial.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.18)', offset: 0.55 }, { transform: 'scale(.95)', offset: 0.78 }, { transform: 'none' }], { duration: 460, delay: 120 + Math.min(i * 60, 480), fill: 'backwards', easing: 'ease-out' })
     );
@@ -489,8 +492,9 @@
   // Off it goes, whoever pressed it.
   function pressed(t) {
     const b = B.get(whose(t));
-    if (!b || t.away) return;
-    if (t.auto || still()) return;
+    if (!b || t.away || t.auto) return;
+    if (rail.scrollWidth > rail.clientWidth + 2) b.n.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still() ? 'auto' : 'smooth' }); // it may have been a key
+    if (still()) return;
     A.sfx('press');
     b.dial.animate(
       [
@@ -663,7 +667,8 @@
       now = null;
     }
     since = since || t;
-    if (t < next || document.querySelector('dialog') || TE.acts.full() || (V.taken() && t - since < 12000)) return;
+    if (t < next || document.querySelector('dialog') || TE.acts.full()) return;
+    if ((V.taken() && t - since < 12000) || (t < TE.ui.spoke() && t - since < 4500)) return; // he may say his line first, but only the one
     since = 0;
     S.told[idOf(q)] = 1;
     now = { key: q.key, till: t + 5200 };
@@ -676,10 +681,14 @@
     const tell = () => {
       if (!B.has(q.key)) return;
       open = { b };
-      put(b.n, 'new', full({ name: q.name, does: q.does }), ms() + 7000);
+      const again = S.told.ab ? '' : matchMedia('(pointer: coarse)').matches ? 'Hold it to read this again.' : 'Point at it to read this again.';
+      S.told.ab = 1;
+      put(b.n, 'new', full({ name: q.name, does: q.does, rest: again }), ms() + (again ? 8500 : 7000));
     };
     setTimeout(tell, still() ? 0 : 420);
   }
+
+  const telling = () => !!open && open.how === 'new';
 
   function wire() {
     g = TE.game;
@@ -688,5 +697,5 @@
     elder();
     document.addEventListener('pointerdown', e => open && open.how !== 'over' && !open.n.contains(e.target) && open.how !== 'new' && hide(), true);
   }
-  TE.strip = { draw, use, keys, keysLine, croak, dial, about, sprite, all };
+  TE.strip = { draw, use, keys, keysLine, croak, telling, dial, about, sprite, all };
 })(typeof window !== 'undefined' ? window : globalThis);

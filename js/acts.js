@@ -82,6 +82,7 @@
     if (now === n) now = null;
     lull = V.t + REST;
     hide();
+    $('#pond').classList.remove('acting');
     if (n.o && n.o.stop)
       try {
         n.o.stop(n.t);
@@ -144,6 +145,7 @@
       bar = sign.querySelector('u');
     }
     n.shown = true;
+    $('#pond').classList.add('acting');
     sign.classList.toggle('best', !!n.t.best);
     sign.classList.remove('off');
     clock();

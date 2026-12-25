@@ -447,6 +447,16 @@
   bottom: calc(var(--strip) + 30px);
 }
 
+/* whoever is on has the sky, so these step aside, as they do for the Croak */
+.acting .stop b {
+  visibility: hidden;
+}
+@media (max-width: 979px) {
+  .acting #buffs {
+    opacity: 0;
+  }
+}
+
 /* it goes dark with everything else */
 #game:is(.between, .waking) #strip {
   transition: opacity var(--dusk, 0.45s);
