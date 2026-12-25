@@ -58,8 +58,8 @@
     due.t += dt;
     if (!now) {
       const q = V.toads.find(q => q.id === 'common' && q.i === 0 && !q.at);
-      if (!q || q.busy > 0 || q.dropY || q.up || q.home || q.away || V.bent || V.noFlies || V.taken()) return; // it can wait until everybody is looking
-      if (due.t < MANNERS && eating()) return;
+      if (!q || q.busy > 0 || q.dropY || q.up || q.home || q.away) return;
+      if (V.bent || V.noFlies || V.taken() || (due.t < MANNERS && eating())) return; // it can wait until everybody is looking
       const f = choose(q);
       return f && look(q, f, LOOK);
     }

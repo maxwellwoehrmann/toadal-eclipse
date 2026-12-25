@@ -897,8 +897,9 @@
   function hang(p, x, y) {
     const half = Math.min(S.W / 2 - 4, Math.max(26, String(p.text).length * p.size * 0.27 + 6));
     p.x = clamp(x, half, S.W - half - (S.lane ? 40 : 0)); // nor behind the ruler
-    p.top = p.x - half < S.hudW ? S.hudH + p.size : p.x + half > S.W - 108 ? 58 + p.size * 0.75 : 20; // numbers in the air stay out from behind the count, and the buttons
-    const d = S.disc; // how long your run is (powers.js). It is in front of everything, so a number goes over it
+    // numbers in the air stay out from behind the count, the two buttons, and how long your run is (powers.js)
+    p.top = p.x - half < S.hudW ? S.hudH + p.size : p.x + half > S.W - 108 ? 58 + p.size * 0.75 : 20;
+    const d = S.disc;
     if (d && S.t - d.t < 0.1 && Math.abs(p.x - d.x) < half + d.r && y > d.y - d.r && y < d.y + d.r + p.size * 0.8) y = d.y - d.r - p.size * 0.1;
     p.y = Math.max(p.top, y);
   }
@@ -1114,7 +1115,8 @@
     return o;
   };
   const BEAT = 0.03, // two frames after the star, so that there is one thing to look at and then the next
-    above = (f, size) => Math.max(f.y - f.size * 0.4 - (fingered() ? 32 : S.U * 0.02), S.hudH + size); // clear of the star, and of your finger if there is one
+    // clear of the star, and of your finger if there is one
+    above = (f, size) => Math.max(f.y - f.size * 0.4 - (fingered() ? 32 : S.U * 0.02), S.hudH + size);
   // One number for each lick, however many flies were on it.
   function tell(f, n, o) {
     const r = { n, count: 1 };
@@ -1143,7 +1145,8 @@
       const from = [p.x + p.dx, p.y + p.dy];
       tally.n += n;
       // it jumps a little each time, and is a little larger afterwards, but never as large as what is rare
-      Object.assign(p, { text: '+' + TE.fmt(tally.n), size: Math.max(how.size, Math.min(S.U * 0.062, p.size * 1.05)), col: how.col, life: how.life, t: how.life * 0.1 });
+      const size = Math.max(how.size, Math.min(S.U * 0.062, p.size * 1.05));
+      Object.assign(p, { text: '+' + TE.fmt(tally.n), size, col: how.col, life: how.life, t: how.life * 0.1 });
       hang(p, x, y);
       makeWay(p, 9);
       if (!S.calm) Object.assign(p, { dx: from[0] - p.x, dy: from[1] - p.y });
@@ -1918,7 +1921,8 @@
         best = f;
       }
     }
-    if (!best || free <= Math.max(3, (S.want || 10) * 0.62)) return; // there is always something left for you. On a phone there are hardly ever more than six
+    // There is always something left for you. But not more than that: on a phone there are hardly ever more than six of them.
+    if (!best || free <= Math.max(3, (S.want || 10) * 0.62)) return;
     S.lickBank--;
     inTime(q, best, id, O);
   }

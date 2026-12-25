@@ -462,8 +462,10 @@
     function eat(still, bounced, k) {
       const st = chew(),
         crit = Math.random() < D.crit,
-        keep = D.total > 0 || k !== 1, // half a fly is kept for the next one, or a good run would be worth nothing to begin with. Before there is a toad, a fly is a fly
-        v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + (keep ? st.rest || 0 : 0),
+        // half a fly is kept for the next one, or a good run would be worth nothing to begin with. Before there is a toad, a fly is a fly
+        keep = D.total > 0 || k !== 1,
+        rest = keep ? st.rest || 0 : 0,
+        v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + rest,
         n = Math.max(1, Math.floor(v));
       if (keep) st.rest = Math.max(0, Math.min(1, v - n));
       gain(n);
