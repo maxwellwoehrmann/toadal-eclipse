@@ -9,7 +9,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   function freshRun() {
-    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', since: 0, court: null };
+    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', since: 0, court: null, joined: {} };
   }
   function freshState(now) {
     return {
@@ -1017,10 +1017,12 @@
         const a = (S.acc.nursery || 0) + add('nursery') * dt,
           w = Math.floor(a);
         S.acc.nursery = a - w;
-        const list = X.TOADS.filter(q => bought(q.id));
-        for (let i = 0; i < w && list.length; i++) {
+        for (let i = 0; i < w; i++) {
+          const list = X.TOADS.filter(q => (S.run.joined[q.id] || 0) < bought(q.id) * add('nursery.room')); // or there would be thousands by the morning
+          if (!list.length) break;
           const q = list[Math.floor(Math.random() * list.length)];
           S.free[q.id] = (S.free[q.id] || 0) + 1;
+          S.run.joined[q.id] = (S.run.joined[q.id] || 0) + 1;
           touch();
           if (loud) emit('joined', q.id);
         }

@@ -29,13 +29,13 @@
 
   /* ---------- where they sit ---------- */
   // Side by side they are all about as large as each other, or nobody would ever see the peeper.
-  const BUILD = { peeper: 0.82, dart: 0.86, glass: 0.88, redeye: 0.98, bullfrog: 1.1, cane: 1.08, goliath: 1.2, purple: 1.06, surinam: 1.06 },
-    LANE = 0.985, // how near they wait: on the open water in front of your lily pad, and clear of your feet
-    FRONT = 0.055, // and they are in front of whoever is asleep in the mud there, although he is nearer
+  const BUILD = { peeper: 0.82, dart: 0.86, glass: 0.88, redeye: 0.98, bullfrog: 1.06, cane: 1.06, goliath: 1.12, purple: 1.04, surinam: 1.06 },
+    LANE = 1.01, // how near they wait: on the open water in front of your lily pad, and clear of your feet
+    FRONT = 0.05, // and they are in front of whoever is asleep in the mud there
     THRONE = 0.45; // and how near they sit afterwards: a little behind you, one on each side
-  const slot = i => Math.max(90 + V.U * 0.06, V.hero.x - V.U * 0.28) + i * V.U * 0.125; // 90: the button that croaks
+  const slot = i => Math.max(90 + V.U * 0.06, V.hero.x - V.U * 0.21) + i * V.U * 0.125; // 90: the button that croaks. Further left there are reeds, or a bicycle
   const waits = i => q => {
-    Object.assign(q, { x: slot(i), v: LANE + FRONT, y: V.waterY(LANE), size: V.U * 0.1 * (BUILD[q.id] || 1) });
+    Object.assign(q, { x: slot(i), v: LANE + FRONT, y: V.waterY(LANE), size: V.U * 0.096 * (BUILD[q.id] || 1) });
     q.u = q.x / V.W;
   };
   const reigns = who => q => {
@@ -205,7 +205,7 @@
   let here = '', // who is waiting, as far as the pond knows
     show = null; // somebody is being crowned: { t, q, ... }
   const calm = () => V.calm;
-  const side = i => [slot(i) - V.U * 0.09, V.waterY(LANE + 0.02)];
+  const side = i => [slot(i) - V.U * 0.09, V.waterY(LANE)];
   function enter(q, i) {
     if (!THING[q.id]) q.pad = { a: 0, k: 0 };
     if (calm()) {
@@ -227,7 +227,7 @@
     if (calm()) return void (q.out = 1);
     q.bow = V.t + 0.35 + rnd(0, 0.1);
     V.after(wait + LEAP, () => (q.pad = { a: 0, k: 1, gone: true }));
-    send(q, [[q.x - V.U * 0.11, V.waterY(LANE + 0.03)], [-V.U * 0.14, V.waterY(LANE + 0.03)]], { wait, leap: true, pace: 0.4, then: off });
+    send(q, [[q.x - V.U * 0.11, V.waterY(LANE)], [-V.U * 0.14, V.waterY(LANE)]], { wait, leap: true, pace: 0.4, then: off });
   }
   // The pond agrees with the rules, whatever has happened to them: a save, a new life, a night away. quietly: they have been sitting there all along.
   function agree(quietly) {
@@ -335,6 +335,11 @@
       hail();
       gift(q, 2.8);
       TE.main.voice(line(show ? show.who : q.reigns, q.id), { p: 4 });
+      if (X.ROYAL[q.id].now) flood(X.ROYAL[q.id].now);
+      if (q.id === 'spadefoot' && !(show && show.couple)) {
+        V.flash = 1;
+        A.sfx('thunder');
+      }
     });
     if (show.couple) V.after(1.7, pair);
   }
@@ -474,7 +479,10 @@
     for (const q of [...V.others, ...V.toads]) if (q.trip) travel(q, dt);
     for (const q of [...V.others, ...V.toads]) {
       if (q.fade !== undefined && (q.fade += dt / 0.5) >= 1) q.fade = undefined;
-      if (q.out && (q.out -= dt / 0.5) <= 0) V.others = V.others.filter(o => o !== q);
+      if (q.out) {
+        q.pad = { a: 0, k: Math.max(0, (q.out -= dt / 0.5)) };
+        if (q.out <= 0) V.others = V.others.filter(o => o !== q);
+      }
       if (!q.pad) continue;
       if (q.pad.gone) q.pad.k = Math.max(0, q.pad.k - dt * 3);
       else if (q.pad.up < 0.3) q.pad.k = calm() ? soft(ramp((q.pad.up += dt), 0, 0.3)) : 1 + 2.7 * Math.pow(ramp((q.pad.up += dt), 0, 0.3) - 1, 3) + 1.7 * Math.pow(ramp(q.pad.up, 0, 0.3) - 1, 2);

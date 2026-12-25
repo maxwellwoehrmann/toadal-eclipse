@@ -2074,8 +2074,8 @@
       id: 'surinam',
       title: 'Surinam Toad',
       tag: 'somebody new every 5 s',
-      fx: [p('nursery', 0.2)],
-      does: 'Every five seconds somebody new joins you, of any kind you have.'
+      fx: [p('nursery', 0.2), p('nursery.room', 1)], // so many a second, and room for so many for each one you have bought
+      does: 'Every five seconds somebody new joins you, until there are twice as many of you.'
     },
     {
       id: 'wood',
