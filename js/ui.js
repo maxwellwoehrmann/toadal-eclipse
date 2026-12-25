@@ -1969,7 +1969,14 @@
     setTimeout(() => welcome === w && w.off(), 9000);
   }
   let welcome = null;
-  TE.scene.welcome = () => !!welcome && welcome.n.isConnected; // is it up?
+  // Is it up? Or, with a place in the pond: is it up, and lying over that?
+  TE.scene.welcome = (x, y) => {
+    if (!welcome || !welcome.n.isConnected) return false;
+    if (x === undefined) return true;
+    const a = welcome.n.getBoundingClientRect(),
+      z = TE.scene.cv.getBoundingClientRect();
+    return x + z.left > a.left && x + z.left < a.right && y + z.top > a.top && y + z.top < a.bottom;
+  };
   const atWork = () => welcome && performance.now() - welcome.at > 2600 && welcome.off();
 
   /* ---------- start ---------- */
