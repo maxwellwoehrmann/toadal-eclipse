@@ -41,7 +41,7 @@
     const a = q.hero && q.awe;
     if (!a || V.t > a.until) return;
     const dx = a.x - q.x,
-      dy = a.y - q.y + q.size * 0.85,
+      dy = a.y - TE.toads.at(q, 'gaze', q, 5).y,
       far = Math.hypot(dx, dy) || 1,
       k = Math.min(1, (V.t - a.from) / 0.14),
       to = (v, w) => v + (w - v) * k;

@@ -8,7 +8,7 @@
   const TE = (root.TE = root.TE || {}),
     V = TE.scene,
     A = TE.audio,
-    { LOOKS, HAT_TALL } = TE.toads,
+    { LOOKS, ONE, tall, at: whereOn } = TE.toads,
     { oval, TAU } = TE.draw;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
@@ -103,7 +103,7 @@
   // Somebody on his way past can be caught, and thrown again.
   function snatch(x, y) {
     if (nobody() || V.near(x, y, V.reach()).length) return false;
-    const q = V.toads.find(q => q.away && q.away.kind === 'air' && Math.hypot(q.away.cx - x, q.away.cy - y) < q.away.size * 0.75);
+    const q = V.toads.find(q => q.away && q.away.kind === 'air' && Math.hypot(q.away.cx - x, q.away.cy - y) < whereOn(q, 'bulk', q.away) * 0.75);
     if (!q) return false;
     hand.base = null;
     V.grab = null;
@@ -318,22 +318,22 @@
     q.happy = q.busy = 0.3;
     q.blink = q.open = 1; // this instant, and not when it is ready
     q.sqv = V.calm ? 4 : 8 + 5 * k;
-    const e = LOOKS[q.id].eye;
-    V.smack(q.x + (slap.side * e.x * q.size) / 100, q.y + (e.y * q.size) / 100, q.size * 0.15);
+    const e = eyeOf(q, slap.side);
+    V.smack(e.x, e.y, q.size * 0.15);
     A.sfx('thwap', { k });
   }
+  const eyeOf = (q, side) => whereOn(q, 'eyes')[side < 0 ? 0 : 1];
   const OVER = 0.035,
     FLAT = 0.15,
     IN = 0.17; // over your face, a moment there, and then in
   function drawSlap(c) {
     if (!slap) return;
     const q = V.hero,
-      e = LOOKS[q.id].eye,
-      z = q.size / 100,
+      e = eyeOf(q, slap.side),
       m = V.mouthOf(q),
       k = slap.t < OVER ? eOut(slap.t / OVER) : 1 - Math.pow(ramp(slap.t - FLAT, IN), 2),
-      x = lerp(m.x, q.x + slap.side * e.x * 1.1 * z - q.lean * e.y * z, k),
-      y = lerp(m.y, q.y - q.hop + (e.y - 3) * z, k),
+      x = lerp(m.x, q.x + (e.x - q.x) * 1.1 - q.lean * (e.y - q.y), k),
+      y = lerp(m.y, e.y - q.hop - q.size * 0.03, k),
       w = V.U * 0.0185;
     V.tonguePath(
       c,
@@ -399,8 +399,15 @@
     OURS = { air: 1, sit: 1, ice: 1, ...WET },
     ours = q => !!q.away && !!OURS[q.away.kind],
     DEEP = 1.3; // out of sight
-  // How far somebody sinks, so that there is only a forehead and two eyes. His mouth is under, which is why he has not said much.
-  const sunkTo = q => clamp((-LOOKS[q.id].eye.y - LOOKS[q.id].eye.r - 4) / 100, 0.42, 0.65);
+  // How far somebody sinks, in shares of his size, so that there is only a forehead and two eyes. His mouth is under, which is why he has not
+  // said much. And how far up the scruff of his neck is, and his middle, and how much further down than that his mouth.
+  const sunkTo = q => whereOn(q, 'sunk', ONE),
+    nape = q => -whereOn(q, 'nape', ONE).y,
+    mid = q => -whereOn(q, 'mid', ONE).y,
+    gape = q => {
+      const { y, ry } = whereOn(q, 'lips', ONE);
+      return y - ry + 0.03 + mid(q);
+    };
   const AGAIN = ['again', 'higher', 'I meant that', 'warm, actually', 'I can swim, you know'],
     HIGH = ['there is a lot of up', 'I could see my pad from there', 'it is cold up there', 'again'],
     MINE = ['excuse me', 'that is my pad', 'was it comfortable'],
@@ -438,7 +445,6 @@
   }
 
   /* ---------- by the scruff ---------- */
-  const NAPE = 0.62; // how far up that is
   function carrying(dt) {
     const q = V.carry,
       u = q && q.up,
@@ -451,7 +457,7 @@
       q.wet = hand.base && hand.base.q === q && hand.base.wet ? 2 : 0;
       q.paint = (c, draw) => {
         c.save();
-        spin(c, u.x, u.y - q.hop - u.size * NAPE, u.hang);
+        spin(c, u.x, u.y - q.hop - u.size * nape(q), u.hang);
         draw();
         c.restore();
       };
@@ -498,7 +504,7 @@
   // Something he had been keeping for later.
   function shakeOut(q, u) {
     if ((u.out = (u.out || 0) + 1) > 3 || !LOOKS[q.id].mouth || V.noFlies) return;
-    const m = V.mouthOf(q),
+    const m = V.partOf(q, 'mouth'),
       f = V.newFly('fly', { x: m.x, y: m.y, grow: 0.5 });
     f.vy = -V.U * 0.5;
     f.vx = rnd(-0.3, 0.3) * V.U;
@@ -576,15 +582,14 @@
         return hopHome(r, 0.4);
       }
       // from hanging by the neck to turning about the middle
-      const cx = i ? p.x : u.x - Math.sin(a) * s * (NAPE - MID),
-        cy = i ? p.y - s * MID : u.y - s * NAPE + Math.cos(a) * s * (NAPE - MID);
+      const cx = i ? p.x : u.x - Math.sin(a) * s * (nape(r) - mid(r)),
+        cy = i ? p.y - s * mid(r) : u.y - s * nape(r) + Math.cos(a) * s * (nape(r) - mid(r));
       launch(r, cx, cy, vx * 0.92 + (i ? rnd(-0.2, 0.2) : 0), vy * 0.92 - i * 0.16, s, a, fast);
     });
     TE.game.state.quiet = 0;
     if (fast) A.sfx('fling', { id: q.id, k: clamp(Math.hypot(vx, vy) / FAST, 0, 1), pan: panOf(x) });
     return true;
   });
-  const MID = 0.45;
   function launch(q, cx, cy, vx, vy, size, turn, thrown) {
     const v = Math.hypot(vx, vy),
       k = v > FAST ? FAST / v : 1;
@@ -598,7 +603,7 @@
       cx,
       cy,
       x: cx,
-      y: cy + size * MID,
+      y: cy + size * mid(q),
       vx: vx * k,
       vy: vy * k,
       turn,
@@ -615,7 +620,7 @@
     q.paint = (c, draw) => {
       const a = q.away;
       c.save();
-      if (a) spin(c, a.x, a.y - a.size * MID, a.turn);
+      if (a) spin(c, a.x, a.y - a.size * mid(q), a.turn);
       draw();
       c.restore();
     };
@@ -629,7 +634,7 @@
     let best = 1e9;
     for (let v = 0.35; v < 0.98; v += 0.1) {
       const y = V.waterY(v),
-        [x0, t] = lands(a, y, q.size * 0.4),
+        [x0, t] = lands(a, y, whereOn(q, 'bulk') * 0.4),
         x = inSight(x0, v),
         high = a.vy < 0 ? (a.vy * a.vy * V.U) / FALL / 2 : 0,
         cost =
@@ -675,16 +680,17 @@
     let n = 0;
     for (const o of [...V.toads, V.hero]) {
       if (o === q) continue;
-      if (!o.on && !o.away && Math.abs(o.v - v) < 0.12 && Math.abs(x - o.x) < o.size * 0.5) n = Math.max(n, 0.75);
-      const w = o.size * (o.hero ? 1.06 : 0.98);
+      if (!o.on && !o.away && Math.abs(o.v - v) < 0.12 && Math.abs(x - o.x) < whereOn(o, 'bulk') * 0.5) n = Math.max(n, 0.75);
+      const w = V.leafOf(o).rx;
       if (Math.hypot((x - o.x) / (w + s * 0.3), (y - o.y) / (w * 0.34 + s * 0.08)) < 1) n = Math.max(n, 0.65);
-      if (!o.on && !o.away && o.v > v && Math.abs(x - o.x) < o.size * 0.5 + s * 0.2 && y > o.y - o.size && y - s * 0.5 < o.y) n = Math.max(n, 1.1);
+      if (o.on || o.away || o.v <= v || y <= whereOn(o, 'top').y || y - s * 0.5 >= o.y) continue;
+      if (Math.abs(x - o.x) < whereOn(o, 'bulk') * 0.5 + s * 0.2) n = Math.max(n, 1.1);
     }
     return n;
   }
   const headOf = o => {
     const t = V.topOf(o);
-    for (const h of o.hats || []) t.y -= ((HAT_TALL[h] || 24) * o.size) / 100;
+    t.y -= (tall(o.hats) * o.size) / 100;
     return t;
   };
 
@@ -698,7 +704,7 @@
     const heads = a.vy + FALL * dt > 0 ? V.seats(q).filter(o => !V.riders(o)) : [];
     for (let i = 0; i < n; i++) {
       const was = a.cy,
-        r = a.size * 0.4;
+        r = whereOn(q, 'bulk', a) * 0.4;
       a.t += h;
       a.vy += FALL * h;
       a.cx += a.vx * U * h;
@@ -719,9 +725,9 @@
       if (a.vy > 0 && (onHead(q, a, was, heads) || (a.cy + a.size * 0.3 > floor && down(q, a, floor)))) return;
     }
     a.x = a.cx;
-    a.y = a.cy + a.size * MID;
+    a.y = a.cy + a.size * mid(q);
     // a little help with getting there, if he is not going to bounce, or would only bounce at the very end
-    const [, t, left] = lands(a, floor, a.size * 0.4);
+    const [, t, left] = lands(a, floor, whereOn(q, 'bulk', a) * 0.4);
     if (t > 0.12 && (left === t || left < 0.45)) a.vx += clamp((a.lx - a.cx) / U / t - a.vx, -1, 1) * Math.min(1, dt * 5);
     // everybody watches him go over
     Object.assign(a.seen, { x: a.cx, y: a.cy, t: V.t + 0.25 });
@@ -736,8 +742,7 @@
   // His mouth is open. Things go into it.
   function eating(q, a) {
     if (a.ate > 4 || !LOOKS[q.id].mouth) return;
-    const m = LOOKS[q.id].mouth,
-      up = (m.y / 100 + MID) * a.size,
+    const up = gape(q) * a.size,
       x = a.cx - Math.sin(a.turn) * up,
       y = a.cy + Math.cos(a.turn) * up;
     for (const f of V.flies) {
@@ -751,16 +756,15 @@
   }
   let snacks = [];
   const mouthIn = q => {
-    const a = q.away,
-      m = LOOKS[q.id].mouth;
-    if (!a || a.kind !== 'air' || !m) return null;
-    const up = (m.y / 100 + MID) * a.size;
+    const a = q.away;
+    if (!a || a.kind !== 'air' || !LOOKS[q.id].mouth) return null;
+    const up = gape(q) * a.size;
     return [a.cx - Math.sin(a.turn) * up, a.cy + Math.cos(a.turn) * up];
   };
   // Coming down on somebody. In the middle of the head, he stays; on the side of it, he does not. Those who are nearer or
   // further away than where he is going are only in the way if it is a very good shot.
   function onHead(q, a, was, heads) {
-    const feet = a.size * 0.4;
+    const feet = a.size * (mid(q) - 0.05);
     for (const o of heads) {
       const t = headOf(o);
       if (was + feet > t.y || a.cy + feet < t.y) continue;
@@ -868,7 +872,7 @@
   const covered = (q, x, y) =>
     [...V.toads, V.hero].find(o => {
       if (o === q) return false;
-      const w = o.size * (o.hero ? 1.06 : V.GRIP[o.id] ? 0.7 : 0.98);
+      const w = !o.hero && V.GRIP[o.id] ? whereOn(o, 'bulk') * 0.7 : V.leafOf(o).rx;
       return Math.hypot((x - o.x) / (w * 1.02), (y - o.y) / (w * 0.36)) < 1;
     });
   function pay(q, a, x, y) {
@@ -927,7 +931,7 @@
         v = U * a.pace * (0.78 + 0.38 * Math.sin(a.t * 9)) * ramp(a.t + 0.05, 0.3);
       a.dx = dx / d;
       a.dy = dy / d;
-      if (d < q.size * 0.72) return ashore(q, a, dt);
+      if (d < V.leafOf(q).rx - q.size * 0.26) return ashore(q, a, dt);
       a.x += a.dx * v * dt;
       a.y += a.dy * v * dt;
       a.v = depth(a.y);
@@ -981,7 +985,7 @@
     return (c, draw) => {
       const a = q.away;
       if (!a) return draw();
-      const s = a.size,
+      const s = whereOn(q, 'bulk', a),
         x = a.x,
         y = a.y + Math.sin(V.t * 4 + q.seed) * s * 0.012;
       if (a.sunk > 1.1) return;
@@ -999,7 +1003,7 @@
       c.lineTo(x - s * 1.2, y);
       c.closePath();
       c.clip();
-      c.translate(0, a.sunk * s + y - a.y);
+      c.translate(0, a.sunk * a.size + y - a.y);
       draw();
       c.restore();
       c.beginPath();
@@ -1014,7 +1018,8 @@
     a.t += dt;
     a.vx *= Math.exp(-dt * 1.5);
     a.x += a.vx * U * dt;
-    if ((a.x < a.size * 0.4 && a.vx < 0) || (a.x > V.W - a.size * 0.4 && a.vx > 0)) a.vx *= -0.5;
+    const wide = whereOn(q, 'bulk', a) * 0.4;
+    if ((a.x < wide && a.vx < 0) || (a.x > V.W - wide && a.vx > 0)) a.vx *= -0.5;
     if (Math.random() < 0.6 && a.trail.length < 30) a.trail.push({ x: a.x, y: a.y, t: 0, dx: Math.sign(a.vx), dy: 0 });
     for (const p of a.trail) p.t += dt * 0.5;
     if (Math.abs(a.vx) > 0.07 && a.t < 1.8) return;
@@ -1135,7 +1140,7 @@
     let room = MANY - out().length;
     all.forEach((r, i) => {
       const p = at[i];
-      if (room-- > 0) return launch(r, p.x, p.y - p.size * MID, clamp(v, -1.4, 1.4) * 0.6 + rnd(-0.35, 0.35), -0.3 - i * 0.16, p.size, 0, false);
+      if (room-- > 0) return launch(r, p.x, p.y - p.size * mid(r), clamp(v, -1.4, 1.4) * 0.6 + rnd(-0.35, 0.35), -0.3 - i * 0.16, p.size, 0, false);
       r.on = null;
       r.away = { x: p.x, y: p.y, size: p.size };
       hopHome(r, 0.4);
@@ -1150,7 +1155,7 @@
       z = s ? lerp(s.z / (p.size || q.size), 1, k) : 1,
       a = (s ? s.turn * (1 - k) : 0) + (q.on ? clamp((q.sway || 0) / (p.size || q.size), -0.4, 0.4) * 0.7 : 0);
     c.save();
-    spin(c, p.x, p.y - (p.size || q.size) * MID * (1 - k), a);
+    spin(c, p.x, p.y - (p.size || q.size) * mid(q) * (1 - k), a);
     c.translate(p.x, p.y);
     c.scale(z, z);
     c.translate(-p.x, -p.y);
@@ -1259,18 +1264,16 @@
     if (q.aimAt && q.aimAt.wow && q.aimAt.t > V.t) pose.awake = true;
     if (q.hero) {
       if (!T) return;
-      // each eye looks at it for itself, so close to it they do not agree
-      const e = LOOKS[q.id].eye,
-        k = q.size / 100;
       pose.wide = true;
       pose.blink = 0;
       if (T.out > 3.4 && T.out % 3.1 < 0.8 && T.home < 0) {
         pose.look = { x: 0, y: 0.05 }; // and now and then at you
         return;
       }
-      pose.looks = [-1, 1].map(d => {
-        const x = T.x - (q.x + d * e.x * k - (q.lean || 0) * e.y * k),
-          y = T.y - (q.y - q.hop + e.y * k),
+      // each eye looks at it for itself, so close to it they do not agree
+      pose.looks = whereOn(q, 'eyes', q, 0, q.lean || 0).map(e => {
+        const x = T.x - e.x,
+          y = T.y - (e.y - q.hop),
           r = Math.hypot(x, y) || 1,
           far = 1.28 * Math.min(1, r / (q.size * 0.16));
         return { x: (x / r) * far, y: (y / r) * far };

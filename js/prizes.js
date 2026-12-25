@@ -7,7 +7,8 @@
   'use strict';
   const TE = (root.TE = root.TE || {});
   const V = TE.scene,
-    { oval } = TE.draw;
+    { oval } = TE.draw,
+    { tall, at: whereOn } = TE.toads;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
     rnd = (a, b) => a + Math.random() * (b - a),
@@ -60,10 +61,11 @@
       up = u => (u < 0 || u > 0.17 ? 0 : Math.sin((u / 0.17) * Math.PI)),
       k = V.calm ? 0.4 : Math.max(up(t), up(t - 0.18) * 0.75),
       z = q.size * (0.12 + 0.075 * k),
-      p = V.where(q);
+      p = V.where(q),
+      o = whereOn(q, 'heart', p);
     c.save();
     c.globalAlpha = clamp(t / 0.03, 0, 1) * clamp((0.52 - t) / 0.12, 0, 1);
-    c.translate(p.x, p.y - q.size * 0.27 * (1 - 0.25 * q.sq));
+    c.translate(o.x, p.y + (o.y - p.y) * (1 - 0.25 * q.sq));
     // seen through the skin
     oval(c, 0, 0, z * 1.75, z * 1.6);
     c.fillStyle = `rgba(255,214,150,${0.3 + 0.35 * k})`;
@@ -140,11 +142,7 @@
     } else V.pop(q.x, y, 'it did not', { size: V.U * 0.042, life: 1.4 });
   }
   // The top of whatever you are wearing.
-  const crown = q => {
-    let tall = 0;
-    for (const h of q.hats || []) tall += TE.toads.HAT_TALL[h] || 24;
-    return q.y - q.size * (1.02 + tall / 100);
-  };
+  const crown = q => whereOn(q, 'top', q, 2 + tall(q.hats)).y;
   function stepTug(dt) {
     const L = tug;
     if (!L) return;
@@ -248,7 +246,8 @@
         to = p.q || { x: V.W * 1.15, y: V.H * 0.2 }, // the ones that fly do not need putting down
         e = clamp(k, 0, 1),
         x = lerp(p.from[0], to.x, e),
-        y = lerp(p.from[1], to.y - (p.fresh ? 0 : p.size * 0.8), e * (0.4 + 0.6 * e)) - Math.sin(e * Math.PI) * V.U * 0.24,
+        head = whereOn(p.q || p.id, 'head', { x: 0, y: to.y, size: p.size }, -4).y,
+        y = lerp(p.from[1], p.fresh ? to.y : head, e * (0.4 + 0.6 * e)) - Math.sin(e * Math.PI) * V.U * 0.24,
         size = p.size * lerp(0.3, 1, Math.min(1, e * 3.2));
       p.at = { x, y, size };
       if (k >= 1 || quiet()) {
@@ -262,7 +261,7 @@
   function land(p) {
     const q = p.q;
     if (!q || quiet()) return;
-    V.pop(q.x, q.y - q.size * 1.1, '+1', { size: V.U * 0.05, col: '#d6f7c0', life: 1.2 });
+    V.pop(q.x, whereOn(q, 'top', q, 10).y, '+1', { size: V.U * 0.05, col: '#d6f7c0', life: 1.2 });
     if (!p.fresh) return TE.arrivals.drop(p.id, 1, q); // there is somebody sitting there
     q.sqv = 12;
     q.happy = 0.3;
@@ -374,12 +373,12 @@
     V.after(V.FROST.hold, () => {
       if (quiet()) return tell();
       list.slice(0, 9).forEach((q, i) => V.after(Math.min(0.3, i * 0.035), () => smash(q, i < 5)));
-      tell(first.x, first.y - first.size * 1.15, { size: V.U * 0.06, col: '#d8f4ff' }); // everything it had caught was in there with it
+      tell(first.x, whereOn(first, 'top', first, 15).y, { size: V.U * 0.06, col: '#d8f4ff' }); // everything it had caught was in there with it
       say('thaw');
     });
   }
   function smash(q, near) {
-    const s = q.size,
+    const s = whereOn(q, 'bulk'),
       m = [q.x + MID[0] * s, q.y + MID[1] * s];
     if (near && shards.length < 40 && !V.calm)
       EDGE.forEach((a, i) => {

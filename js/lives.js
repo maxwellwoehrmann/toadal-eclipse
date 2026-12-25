@@ -9,7 +9,7 @@
   const TE = (root.TE = root.TE || {});
   const V = TE.scene,
     { oval, mix, alpha, seeded, TAU } = TE.draw,
-    LOOKS = TE.toads.LOOKS;
+    { LOOKS, tall, at: whereOn } = TE.toads;
   const $ = q => document.querySelector(q),
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
@@ -107,7 +107,7 @@
     if (V.whip) V.reel(V.whip);
     V.leaving = V.noFlies = true;
     V.covered = () => B.t >= B.gloom[1]; // there is nothing to paint in the dark
-    V.lookAt = { x: V.hero.x, y: V.hero.y - V.hero.size * 0.6 };
+    V.lookAt = whereOn(V.hero, 'face');
     for (const q of V.toads) q.thinkIn = q.wake;
     V.bg.travel(NIGHT, 1150 / rate);
     if (M.now && !M.now.go) M.now.go = M.now.t; // something large was being licked. It can go home first
@@ -176,7 +176,7 @@
       // you look at whoever is going, and then straight ahead
       const w = t > B.gloom[0] && B.now && t < B.you - 0.16 ? V.where(B.now) : null,
         dx = w ? w.x - q.x : 0,
-        dy = w ? w.y - B.now.size * 0.8 - (q.y - q.size * 0.85) : 0,
+        dy = w ? whereOn(B.now, 'gaze', w).y - whereOn(q, 'gaze', q, 5).y : 0,
         m = Math.hypot(dx, dy) || 1,
         e = 1 - Math.exp(-dt * B.rate * 16);
       B.look.x += ((w ? dx / m : 0) - B.look.x) * e;
@@ -384,9 +384,10 @@
     c.scale(z * (1 + sq * 0.16), z * (1 - sq * 0.2));
     if (!shine) shine = spot(64, 64, [[0, 'rgba(255,238,170,.5)'], [0.45, 'rgba(255,232,150,.14)'], [1, 'rgba(255,232,150,0)']]);
     for (const d of P ? [1] : [-1, 1]) {
-      const r = K.eye.r * 3.1;
+      const r = K.eye.r * 3.1,
+        e = whereOn(q.id, 'eyes')[d < 0 ? 0 : 1];
       c.globalAlpha = k * (1 - lid) * 0.7;
-      c.drawImage(shine, d * E.x - r, E.y - r, r * 2, r * 2);
+      c.drawImage(shine, e.x - r, e.y - r, r * 2, r * 2);
       c.globalAlpha = k;
       TE.toads.eye(c, K, d, q.hero ? bye.look : q.look, lid);
     }
@@ -407,10 +408,8 @@
     if (B.said && a > 0) {
       const q = V.hero,
         z = clamp(U * 0.078, 22, 62) * (1 + (V.calm ? 0 : 0.14) * B.kick);
-      let tall = 0;
-      for (const h of q.hats) tall += TE.toads.HAT_TALL[h] || 24;
       c.globalAlpha = a;
-      V.text(c, q.x, Math.max(z * 1.1, q.y - q.size * (1.14 + tall / 100)), `${TE.fmt(Math.ceil((B.n * B.said) / 12))} spawn`, z, '#fff6d6');
+      V.text(c, q.x, Math.max(z * 1.1, whereOn(q, 'top', q, 14 + tall(q.hats)).y), `${TE.fmt(Math.ceil((B.n * B.said) / 12))} spawn`, z, '#fff6d6');
       c.globalAlpha = 1;
     }
   }
@@ -481,7 +480,7 @@
     const w = Math.ceil(U * 0.98),
       h = Math.ceil(U * 0.38),
       r = seeded(29),
-      R = V.hero.size * 1.06,
+      R = V.leafOf(V.hero).rx,
       all = [];
     raft = { key, w, h, U, cv: [0, 1].map(() => document.createElement('canvas')) };
     for (let i = 0; i < 74; i++) {
@@ -542,7 +541,7 @@
     if (k <= 0) return;
     const bob = Math.sin(V.t * 1.3 + front * 1.4) * U * (0.0022 + 0.005 * e.wob);
     c.globalAlpha = k * 0.72;
-    c.drawImage(R.cv[front], q.x - (R.w / 2) * s, q.y - q.size * 0.03 - (R.h / 2) * s + bob, R.w * s, R.h * s);
+    c.drawImage(R.cv[front], q.x - (R.w / 2) * s, V.leafOf(q).y - (R.h / 2) * s + bob, R.w * s, R.h * s);
     c.globalAlpha = 1;
   }
   const lamp = (c, x, y, w, h, a) => {
@@ -568,7 +567,7 @@
     c.globalCompositeOperation = 'lighter';
     if (!out || out.t < 0.6) {
       const o = out ? ramp(out.t, JELLY, 0.6) : 0;
-      lamp(c, x, q.y - q.size * 0.03, U * (0.62 + o * 0.8), U * (0.25 + o * 0.4), g * 0.6 * (1 - o));
+      lamp(c, x, V.leafOf(q).y, U * (0.62 + o * 0.8), U * (0.25 + o * 0.4), g * 0.6 * (1 - o));
       lamp(c, x, y, r * (6 + o * 6), r * (6 + o * 6), g * 0.86 * (1 - o));
     }
     c.globalCompositeOperation = 'source-over';
@@ -770,7 +769,8 @@
       hats.v = 40;
       if (big) V.shake = 0.7;
       // the water goes out from under you, on both sides
-      for (const d of [-1, 1]) V.burst(q.x + d * q.size * 0.72, q.y, 11, ['#e8fbf2', '#bfe9dc', '#ffffff'], 1.2, 1.4);
+      const wide = whereOn(q, 'all').rx - q.size * 0.02;
+      for (const d of [-1, 1]) V.burst(q.x + d * wide, q.y, 11, ['#e8fbf2', '#bfe9dc', '#ffffff'], 1.2, 1.4);
     }
     for (const k of [0.6, 1, 1.5]) V.ripple(q.x, q.y, q.size * k);
     // a toad, a fly, and then everybody else
@@ -794,7 +794,7 @@
       way = TE.game.state.life.metas % 2 ? 1 : -1, // one life this way round, the next life the other
       a = -Math.PI / 2 + way * (k * 0.9 + 0.1 * soft(k)) * TAU,
       q = V.hero,
-      rx = Math.max(U * 0.3, q.size * 1.36),
+      rx = Math.max(U * 0.3, V.leafOf(q).rx + q.size * 0.3),
       ry = U * 0.094;
     return [q.x + Math.cos(a) * rx, q.y - U * 0.011 + Math.sin(a) * ry, Math.atan2(way * Math.cos(a) * ry, -way * Math.sin(a) * rx), k, Math.sin(a)];
   }

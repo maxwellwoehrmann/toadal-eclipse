@@ -8,7 +8,7 @@
     V = TE.scene,
     A = TE.audio,
     M = TE.answers,
-    { LOOKS, drawToad } = TE.toads,
+    { LOOKS, drawToad, at: whereOn } = TE.toads,
     { oval } = TE.draw,
     { tone, hiss, rattle, hz, degree, VOICES } = A.kit,
     { lv } = M,
@@ -16,31 +16,18 @@
   const night = () => A.state.night > 0.5;
 
   /* ---------- where things are ---------- */
-  // In a toad's own units, from between its feet: see art.js. Worked out from its looks, except for the ones with odd faces.
-  const ODD = {
-      surinam: { nose: [0, -50, 9], belly: [0, 0, 38, 26], floor: 16 }, // seen from above, so it is her back
-      purple: { nose: [0, -60, 11], belly: [0, -26, 46, 26] },
-      clawed: { glass: [0, -60, 44, 40], belly: [0, -13, 30, 18] }
-    },
-    wide = L => Math.max(...(L.torso || [[50, 0]]).map(p => p[0]));
-  // What is at that point: { part, side (0 left, 1 right) }. big: a finger is not a pointer.
+  // What is at that point: { part, side (0 left, 1 right) }. In a toad's own units, from between its feet. big: a finger is not a pointer.
   function partAt(id, dx, dy, big = 1) {
-    const L = LOOKS[id],
-      O = ODD[id] || {},
-      e = L.eye,
-      m = L.mouth,
-      side = dx < 0 ? 0 : 1,
-      inside = q => Math.pow((dx - q[0]) / q[2], 2) + Math.pow((dy - q[1]) / q[3], 2) < 1;
-    if (O.glass && inside(O.glass)) return { part: 'glass', side };
+    const side = dx < 0 ? 0 : 1,
+      far = p => Math.hypot((dx - p.x) / p.rx, (dy - p.y) / p.ry), // from the middle of it. 1 is the edge
+      [glass, nose, lips, belly] = ['glass', 'nose', 'lips', 'belly'].map(what => whereOn(id, what));
+    if (glass && far(glass) < 1) return { part: 'glass', side };
     // eyes and nose are close together, so whichever is nearest for its size
-    const N = O.nose || (m ? [0, (e.y + m.y) / 2 - 1, 13, (m.y - e.y) / 2 + 1] : [0, -999, 1, 1]),
-      eye = Math.hypot(Math.abs(dx) - e.x, dy - e.y) / Math.max(e.r + 3.5, 8),
-      nose = Math.hypot((dx - N[0]) / N[2], (dy - N[1]) / (N[3] || N[2]));
-    if (Math.min(eye, nose) < big) return { part: eye <= nose ? 'eye' : 'nose', side };
-    if (m && Math.abs(dx) < m.x * 0.8 && dy >= m.y - 3 && dy < m.y + m.dip + 7) return { part: 'mouth', side };
-    if (dy > (O.floor || -10) && Math.abs(dx) > 14) return { part: 'foot', side };
-    const w = wide(L);
-    if (inside(O.belly || [0, -24, w * 0.7, 23])) return { part: 'belly', side };
+    const eye = Math.min(...whereOn(id, 'eyes').map(e => Math.hypot(dx - e.x, dy - e.y) / Math.max(e.rx + 3.5, 8)));
+    if (Math.min(eye, far(nose)) < big) return { part: eye <= far(nose) ? 'eye' : 'nose', side };
+    if (Math.abs(dx - lips.x) < lips.rx && dy >= lips.y - lips.ry && dy < lips.y + lips.ry) return { part: 'mouth', side };
+    if (dy > whereOn(id, 'floor') && Math.abs(dx) > 14) return { part: 'foot', side };
+    if (far(belly) < 1) return { part: 'belly', side };
     return { part: 'head', side };
   }
 
@@ -246,8 +233,8 @@
         lean = F.calm ? 0 : 0.06 * ringing(t, 44, 5);
         if (t > 1) F.act = '';
       }
-      const e = LOOKS[F.id || 'you'].eye;
-      F.sq = e.r < 8 && (F.act === 'eye' || F.act === 'nose') ? sq * 2.4 : sq; // if there is hardly any face, all of it has to do
+      const place = whereOn(F.id || 'you', 'eyes');
+      F.sq = place[0].rx < 8 && (F.act === 'eye' || F.act === 'nose') ? sq * 2.4 : sq; // if there is hardly any face, all of it has to do
       F.open += (open - F.open) * Math.min(1, dt * 60);
       F.lean = lean;
       F.tip = tip;
@@ -259,8 +246,8 @@
         q.sink += (w.sink - q.sink) * Math.min(1, dt * 60);
         q.k += ((w.look ? 1 : 0) - q.k) * Math.min(1, dt * (w.look ? 40 : 9));
         if (w.look) {
-          const ax = F.at.x - (i ? 1 : -1) * e.x,
-            ay = F.at.y - e.y,
+          const ax = F.at.x - place[i].x,
+            ay = F.at.y - place[i].y,
             z = Math.hypot(ax, ay) || 1,
             far = Math.min(1, z / 14) * 1.2;
           q.x += ((ax / z) * far - q.x) * Math.min(1, dt * 40);
@@ -394,11 +381,9 @@
   F.sneezed = () => {
     const q = V.hero,
       U = V.U,
-      L = LOOKS[q.id],
       p = V.place(q),
       k = unit(q),
-      nx = p.x,
-      ny = p.y - q.hop + (L.mouth ? L.mouth.y - 8 : -50) * k;
+      { x: nx, y: ny } = whereOn(q, 'sneeze', { x: p.x, y: p.y - q.hop });
     for (let i = 0; i < 8; i++)
       M.drip(nx + rnd(-4, 4) * k, ny + rnd(-3, 3) * k, p.y + rnd(0.02, 0.16) * U, {
         vx: (i / 7 - 0.5) * U * 0.95,
@@ -542,9 +527,9 @@
   // The foot that was touched is cut out of the picture and put back with its toes up. Both halves of this happen while you are
   // being drawn: the first just before, the second just after.
   let cut = null;
-  const toeBox = L => {
-    const w = wide(L);
-    return [w * 0.92, -12, w * 0.92 + 48, 14]; // from the ankle outwards
+  const toeBox = id => {
+    const { x, y, rx, ry } = whereOn(id, 'toes');
+    return [x - rx, y - ry, x + rx, y + ry]; // from the ankle outwards
   };
   V.join('pose', (q, p) => {
     if (!q.hero) {
@@ -557,7 +542,7 @@
         at = V.place(q),
         s = Math.sign(F.toes),
         k = unit(q),
-        [x0, y0, x1, y1] = toeBox(LOOKS[q.id]),
+        [x0, y0, x1, y1] = toeBox(q.id),
         X = at.x,
         Y = at.y + q.dropY - q.hop;
       cut = { s, p: { ...p, hats: [], warts: 0 }, a: Math.abs(F.toes) };
@@ -570,11 +555,10 @@
   });
   V.join('worn', (c, q, pose, at, z) => {
     if (!q.hero) return;
-    const L = LOOKS[q.id],
-      k = at.size / 100;
+    const k = at.size / 100;
     if (cut) {
       const { s, p, a } = cut,
-        [x0, y0, x1, y1] = toeBox(L);
+        [x0, y0, x1, y1] = toeBox(q.id);
       cut = null;
       c.restore();
       c.save();
@@ -673,8 +657,9 @@
         const r = cv.getBoundingClientRect(),
           dx = (e.clientX - r.left - glass.x) / glass.k,
           dy = (e.clientY - r.top - glass.y) / glass.k,
-          { part, side } = partAt(P.id, dx, dy, e.pointerType === 'mouse' ? 1 : 1.3);
-        if (Math.abs(dx) > 74 || dy > 12 || dy < -108) return;
+          { part, side } = partAt(P.id, dx, dy, e.pointerType === 'mouse' ? 1 : 1.3),
+          all = whereOn(P.id, 'all');
+        if (Math.abs(dx - all.x) > all.rx || Math.abs(dy - all.y) > all.ry) return;
         P.at = { x: dx, y: dy };
         if (part === 'head') P.do('stroke');
         else P.poke(part, side);

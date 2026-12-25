@@ -146,7 +146,7 @@
     const s = A.solo(fresh.id);
     fresh = null;
     if (!q || V.lookAt) return;
-    looked = { at: { x: q.x, y: q.y - q.size * 0.6 }, till: V.t + (s ? A.until(s.till) : 2.5) };
+    looked = { at: TE.toads.at(q, 'face'), till: V.t + (s ? A.until(s.till) : 2.5) };
     V.lookAt = looked.at;
   }
 

@@ -8,7 +8,8 @@
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
-  const { mix, alpha, hexToRgb } = TE.draw;
+  const { mix, alpha, hexToRgb } = TE.draw,
+    { BOX, at: whereOn } = TE.toads;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const hex = v =>
     '#' +
@@ -217,8 +218,8 @@
     if (o.eye && M.night > 0.05 && lum(hexToRgb(o.eye.iris)) > 60) {
       const col = shine(o.eye.iris);
       for (const d of [-1, 1]) {
-        const x = (110 + d * o.eye.x) * u,
-          y = (125 + o.eye.y) * u,
+        const x = (d * o.eye.x - BOX.x) * u,
+          y = (o.eye.y - BOX.y) * u,
           r = o.eye.r * 2.1 * u;
         g = c.createRadialGradient(x, y, o.eye.r * 0.8 * u, x, y, r);
         g.addColorStop(0, alpha(col, 0.3 * M.night));
@@ -263,32 +264,15 @@
     c.fillRect(0, 0, 256, 256);
     return lights[id];
   }
-  // Where the stomach is, in the toad's own units: how far up, and how large a Moon there is room for.
-  const BELLY = {
-      you: [26, 23],
-      peeper: [25, 20],
-      redeye: [27, 18],
-      bullfrog: [25, 25],
-      dart: [26, 18],
-      surinam: [10, 21],
-      wood: [25, 21],
-      spadefoot: [25, 22],
-      glass: [25, 20],
-      flying: [28, 18],
-      purple: [27, 25],
-      goliath: [27, 26],
-      axolotl: [21, 16],
-      clawed: [23, 18]
-    },
-    moons = new Map();
+  const moons = new Map();
   // The Moon with your skin in front of it: your hands and the folds of your stomach show through.
   function inside(id, full, body, bare) {
     const key = id + full + '@' + body.width + bare;
     let s = moons.get(key);
     if (s) return s;
     if (moons.size > 12) moons.clear();
-    const [up, r] = BELLY[id] || BELLY.you,
-      u = body.width / 220,
+    const { x, y, rx: r } = whereOn(id, 'stomach'), // how large a Moon there is room for
+      u = body.width / BOX.w,
       R = r * u * 1.1,
       c = (s = make(R * 2, R * 2)).getContext('2d'),
       moon = TE.backdrop.moonSprite(),
@@ -297,7 +281,7 @@
     if (!bare) {
       c.globalCompositeOperation = 'multiply';
       c.globalAlpha = 0.5;
-      c.drawImage(body, R - 110 * u, R - (125 - up) * u);
+      c.drawImage(body, R + (BOX.x - x) * u, R + (BOX.y - y) * u);
       c.globalAlpha = 1;
     }
     const g = c.createRadialGradient(R, R, r * u * 0.8, R, R, r * u);
@@ -314,14 +298,13 @@
     if (k <= 0) return;
     const V = TE.scene,
       custom = TE.toads.LOOKS[q.id].custom,
-      [up, r] = BELLY[q.id] || BELLY.you,
-      f = q.size / 100,
+      S = whereOn(q, 'stomach', at, 0, q.lean || 0),
       hit = clamp((V.t - (V.pressed || -9)) / 0.26, 0, 1),
       swell = Math.sin(hit * Math.PI),
-      z = (r + Math.sin(V.t * 1.1) * 0.5) * f * (1 + 0.09 * swell),
+      z = (S.rx + (Math.sin(V.t * 1.1) * 0.5 * q.size) / 100) * (1 + 0.09 * swell),
       o = z * (1 + 0.2 * swell),
-      x = at.x + (q.lean || 0) * up * f,
-      y = at.y - up * f * (1 - (q.sq || 0) * 0.2),
+      x = S.x,
+      y = at.y + (S.y - at.y) * (1 - (q.sq || 0) * 0.2),
       art = inside(q.id, custom ? 0 : q.full || 0, TE.toads.bodySprite(q.id, q.size * V.dpr, custom ? 0 : q.full || 0), bare);
     c.globalAlpha = k;
     c.drawImage(glow(), x - o * 3.4, y - o * 3, o * 6.8, o * 6);
@@ -341,6 +324,6 @@
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
   }
-  Object.assign(M, { set, zone, look, lit, wash, col, glow, belly, pool, BELLY, stamp: () => now, all: () => (hurry = true) });
+  Object.assign(M, { set, zone, look, lit, wash, col, glow, belly, pool, stamp: () => now, all: () => (hurry = true) });
   TE.light = M;
 })(typeof window !== 'undefined' ? window : globalThis);

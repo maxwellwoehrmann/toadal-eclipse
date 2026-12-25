@@ -9,6 +9,7 @@
   const V = TE.scene,
     A = TE.audio,
     { mix, alpha, TAU } = TE.draw,
+    { at: whereOn } = TE.toads,
     { tone, hiss, hz, degree } = A.kit;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
@@ -47,9 +48,9 @@
     let best = null;
     for (const q of all()) {
       if ((V.NO_PAD[q.id] && !q.hero) || (best && best.v > q.v)) continue;
-      const r = q.size * (q.hero ? 1.06 : 0.98),
-        dx = (x - q.x) / r,
-        dy = (y - q.y + q.size * 0.03) / (r * 0.36);
+      const p = V.leafOf(q),
+        dx = (x - p.x) / p.rx,
+        dy = (y - p.y) / (p.rx * 0.36);
       if (dx * dx + dy * dy < 1) best = q;
     }
     return best;
@@ -226,7 +227,10 @@
   }
   // Whose head this drop is about to land on.
   const under = d =>
-    all().find(q => Math.abs(q.x - d.x) < q.size * 0.42 && Math.abs(q.y - d.y) < q.size * 0.3 && d.z < q.size * 0.7 && !q.up && !q.away && !q.on);
+    all().find(q => {
+      if (q.up || q.away || q.on || Math.abs(q.y - d.y) >= q.size * 0.3 || d.z >= q.size * 0.7) return false;
+      return Math.abs(q.x - d.x) < whereOn(q, 'neck');
+    });
   function drawDrops(c, W, H, U) {
     const k = colours();
     for (const q of crowns) {
@@ -457,7 +461,7 @@
   }
   // A lily pad is not water. It gives a little on the side that is patted, and some comes over the edge.
   function pat(q, x, y) {
-    const r = q.size * (q.hero ? 1.06 : 0.98),
+    const r = V.leafOf(q).rx,
       u = clamp((x - q.x) / r, -1, 1);
     // the bigger the pad, the lower the drum
     noise('padtap', 0.06, { n: clamp(Math.round(4 + 6 * Math.log2((V.U * 0.19) / r)), 3, 15), of: madeOf(q), pan: pan(x) });
@@ -488,8 +492,9 @@
   }
   // The lotus does not care for it. It shuts, and thinks, and opens again.
   function shy(x, y) {
-    const q = V.hero;
-    if (pond() !== 'garden' || V.egg || V.noHero || hypot(x - q.x - q.size * 1.04, y - q.y + q.size * 0.12) > q.size * 0.24) return false;
+    const q = V.hero,
+      [X, Y] = V.lotusAt();
+    if (pond() !== 'garden' || V.egg || V.noHero || hypot(x - X, y - Y + q.size * 0.14) > q.size * 0.24) return false;
     lotus.shut = V.t;
     noise('padtap', 0.06, { n: 11, of: 'leaf', pan: pan(x) });
     if (!V.calm) rock(q).v += 0.25;
@@ -592,7 +597,8 @@
       g = ground(x, y),
       q = padAt(x, y);
     // somebody's feet were in the way
-    if (v > 1.2 && g === 'water') for (const o of all()) if (Math.abs(o.x - x) < V.U * 0.05 + o.size * 0.4 && Math.abs(o.y - y) < V.U * 0.06) soak(o);
+    if (v > 1.2 && g === 'water')
+      for (const o of all()) if (Math.abs(o.x - x) < V.U * 0.05 + whereOn(o, 'bulk') * 0.4 && Math.abs(o.y - y) < V.U * 0.06) soak(o);
     if (q) {
       // a hand going over a pad takes the pad with it a little
       if (!V.calm && !firm(q)) rock(q).v += clamp(F.vx, -1.5, 1.5) * (q.hero ? 0.1 : 0.22);
@@ -1479,7 +1485,7 @@
       k = clamp(size / (V.U * 0.15), 0.4, 2),
       q = padAt(x, y);
     if (g === 'ice' && !q && size > V.U * 0.09) return !dig(x, y, g); // the ice was not made for this
-    crown(x, y, k, q ? size * 0.96 : size * 0.3, g, !!q);
+    crown(x, y, k, q ? whereOn(q, 'pad', { x, y, size }).rx - size * 0.02 : size * 0.3, g, !!q);
     if (g === 'mud') dust(x, y, 5, 1 + k * 0.4);
     if (g === 'water') wave(x, y, k * 0.8, 0, 0.2);
     if (q && !V.calm && !firm(q)) rock(q).w += V.U * 0.3;

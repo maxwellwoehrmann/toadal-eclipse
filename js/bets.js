@@ -6,6 +6,7 @@
   const TE = (root.TE = root.TE || {}),
     V = TE.scene,
     { oval, TAU } = TE.draw,
+    { ONE, at: whereOn } = TE.toads,
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
     rnd = (a, b) => a + Math.random() * (b - a),
@@ -63,7 +64,7 @@
       secs: 14,
       when: () => loose().length > 2,
       say: () => 'bet you cannot get the one on my head',
-      begin: n => sitOn(n, (n.sits = n.q), (n.dx = 0.02), (n.dy = -1.02)),
+      begin: n => sitOn(n, (n.sits = n.q), (n.dx = 0.02), (n.dy = whereOn(n.q, 'top', ONE, 2).y)),
       watch: n => (n.fly.dead ? 'won' : stays(n))
     },
     {
@@ -91,7 +92,7 @@
       when: () => loose().length > 2 && !V.lookAt,
       say: () => 'bet you cannot leave that one alone',
       begin(n) {
-        sitOn(n, (n.sits = V.hero), (n.dx = 0.01), (n.dy = -0.66));
+        sitOn(n, (n.sits = V.hero), (n.dx = 0.01), (n.dy = whereOn(V.hero, 'bridge', ONE, -2).y));
       },
       ears: { catch: () => -1 },
       watch(n) {
@@ -260,7 +261,7 @@
     V.hero.busy = 0;
     const n = g().bonus(PAYS),
       h = V.hero;
-    V.pop(h.x, h.y - h.size * 1.1, '+' + TE.fmt(n), { size: V.U * 0.055, col: '#ffe27a', life: 1.3 });
+    V.pop(h.x, whereOn(h, 'top', h, 10).y, '+' + TE.fmt(n), { size: V.U * 0.055, col: '#ffe27a', life: 1.3 });
   }
 
   /* ---------- drawing ---------- */
@@ -291,7 +292,7 @@
     const p = V.where(n.q),
       R = Math.max(10, U * 0.021),
       x = p.x,
-      y = p.y - n.q.size * (n.b.id === 'head' ? 1.42 : 1.16) - R;
+      y = whereOn(n.q, 'top', p, n.b.id === 'head' ? 42 : 16).y - R;
     c.globalAlpha = show;
     oval(c, x, y, R, R);
     c.fillStyle = '#fff8df';

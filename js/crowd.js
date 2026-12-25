@@ -7,7 +7,7 @@
   const TE = (root.TE = root.TE || {}),
     V = TE.scene,
     { oval } = TE.draw,
-    { LOOKS } = TE.toads,
+    { at: whereOn } = TE.toads,
     { shut, shows, watch, face } = TE.arrivals;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
@@ -59,7 +59,7 @@
         pairs = [];
       for (const a of list)
         for (const b of list) {
-          const d = Math.abs(a.x - b.x) / a.size;
+          const d = Math.abs(a.x - b.x) / whereOn(a, 'bulk');
           if (a !== b && d > 0.6 && d < 1.45 && Math.abs(a.y - b.y) < a.size * 0.4 && Math.abs(a.size - b.size) < a.size * 0.4) pairs.push([a, b]);
         }
       const [a, b] = pick(pairs.filter(p => p[0] !== M.last)) || [];
@@ -140,7 +140,7 @@
       return t > 2.9;
     },
     nap(q, m, t) {
-      const nose = { x: q.x, y: q.y - q.size * 0.6 },
+      const nose = whereOn(q, 'face'),
         woken = t > 4 && V.flies.some(f => !f.dead && away(f, nose) < q.size * 0.6);
       if (t < m.secs && !woken) return false;
       const [x, y, r] = bubble(q);
@@ -215,10 +215,9 @@
   // It has a bubble at its nose. It is very peaceful.
   function bubble(q) {
     const t = q.mood.t - 1.9,
-      k = q.size / 100,
-      y = LOOKS[q.id].mouth ? LOOKS[q.id].mouth.y : -56,
+      { x, y } = whereOn(q, 'nostril'),
       r = q.size * 0.19 * q.mood.k * ramp(t, 0, 0.9) * (0.68 + 0.32 * Math.sin(t * 1.9 - 1.2));
-    return [q.x + 12 * k + r * 0.7, q.y - q.hop + (y - 9) * k - r * 0.75, r];
+    return [x + r * 0.7, y - q.hop - r * 0.75, r];
   }
   function draw(c) {
     for (const q of M.on) {

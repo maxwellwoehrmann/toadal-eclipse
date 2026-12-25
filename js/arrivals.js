@@ -10,7 +10,7 @@
     A = TE.audio,
     X = TE.data,
     { oval, line, smooth, mix, TAU } = TE.draw,
-    { LOOKS, HAT_TALL, drawToad } = TE.toads,
+    { LOOKS, BOX, drawToad, tall, at: whereOn } = TE.toads,
     { drawFly } = TE.flies;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
@@ -190,7 +190,10 @@
       q.aimAt = { x, y, t: V.t + secs };
       q.thinkIn = 0;
     },
-    face = q => [q.x, q.y - q.size * 0.7];
+    face = q => {
+      const p = whereOn(q, 'face', q, 10);
+      return [p.x, p.y];
+    };
   function stare(x, y, secs, share = 1) {
     for (const o of [V.hero, ...V.toads]) if (Math.random() < share) watch(o, x, y, secs);
   }
@@ -307,8 +310,9 @@
         const k = e.tap === undefined ? 1 : (t - e.tap) / 0.12,
           z = q.size;
         if (k >= 1) return;
+        const toe = whereOn(q, 'toe');
         c.save();
-        c.translate(q.x + z * 0.52, q.y - z * 0.02);
+        c.translate(toe.x, toe.y);
         for (const a of [-1.9, -1.1, -0.3]) {
           const x = Math.cos(a) * z,
             y = Math.sin(a) * z,
@@ -330,9 +334,9 @@
       },
       over(c, e, q, t) {
         const a = e.falling ? 1 : 1 - ramp(t, 1.05, 1.5),
-          z = q.size;
+          p = whereOn(q, 'meal');
         c.globalAlpha = a;
-        if (a > 0) drawFly(c, 'fly', q.x + z * 0.02, q.y + q.dropY - q.hop - z * 0.22, z * 0.42, 1, 0.25, 0.1);
+        if (a > 0) drawFly(c, 'fly', p.x, p.y + q.dropY - q.hop, q.size * 0.42, 1, 0.25, 0.1);
         c.globalAlpha = 1;
       }
     },
@@ -380,13 +384,13 @@
           if (!V.calm) V.shake = Math.max(V.shake, 0.32 * ramp(t, 0, 0.7));
           if (Math.random() < dt * 9) V.ripple(q.x + rnd(-0.7, 0.7) * q.size, q.y, q.size * 0.5);
         }
-        if (Math.random() < dt * 5) stare(q.x, q.y - q.size * 0.6, 0.7, 0.4);
+        if (Math.random() < dt * 5) stare(q.x, whereOn(q, 'face').y, 0.7, 0.4);
         if (t < this.hill) return;
         e.hill = 0;
         q.hidden = false;
         q.dropY = V.calm ? 0 : -1;
         q.vy = -V.H * 1.55;
-        V.burst(q.x, q.y - q.size * 0.7, 18, ['#7fae52', '#5f8f3c', '#a8d977', '#fff6d6'], 1.2, 1.3);
+        V.burst(...face(q), 18, ['#7fae52', '#5f8f3c', '#a8d977', '#fff6d6'], 1.2, 1.3);
         sound('wing', q);
       },
       land(e, q) {
@@ -492,7 +496,7 @@
         kick(q, 6);
         if (e.first && q.away) {
           push(V.hero, 0.1, -0.4);
-          return watch(V.hero, q.away.x, q.away.y - q.size * 0.6, 1.9);
+          return watch(V.hero, q.away.x, whereOn(q, 'face', { ...q.away, size: q.size }).y, 1.9);
         }
         q.away = null;
         q.tips = V.t + 0.3;
@@ -518,7 +522,8 @@
       step(e, q, t) {
         if (!q.away) return;
         const h = V.hero,
-          [x, y, z] = e.first ? [h.x - h.size * 0.82, h.y + h.size * 0.03, 1.22] : [q.x, q.y, 1], // where she comes down, and how large
+          // where she comes down, and how large
+          [x, y, z] = e.first ? [h.x - V.leafOf(h).rx + h.size * 0.24, h.y + h.size * 0.03, 1.22] : [q.x, q.y, 1],
           k = ramp(t, e.first ? 0 : 0.6, 1.9),
           w = Math.pow(1 - k, 1.5),
           j = ramp(t, 3.7, 4.2);
@@ -652,7 +657,7 @@
   function shadow(c, q, x, y, a, z = 0.95) {
     const k = (q.size / 100) * z;
     c.globalAlpha = a;
-    c.drawImage(flat(q.id, q.size * V.dpr, '#06282d'), x - 110 * k, y - 125 * k * 0.8, 220 * k, 170 * k * 0.8);
+    c.drawImage(flat(q.id, q.size * V.dpr, '#06282d'), x + BOX.x * k, y + BOX.y * k * 0.8, BOX.w * k, BOX.h * k * 0.8);
     c.globalAlpha = 1;
   }
   function hill(c, q, t) {
@@ -661,38 +666,40 @@
       up = eOut(ramp(t, 0, 1.05)),
       col = mix(mix(L.mid, L.near, 0.45), '#6f9a4a', 0.35),
       shake = V.calm || t > 1.05 ? 0 : Math.sin(t * 60) * 1.2,
-      crouch = 1 - 0.16 * soft(ramp(t, 1.55, 1.75));
+      crouch = 1 - 0.16 * soft(ramp(t, 1.55, 1.75)),
+      crown = whereOn('goliath', 'head').y;
     c.save();
     c.beginPath();
     c.rect(q.x - q.size * 2, q.y - q.size * 2.5, q.size * 4, q.size * 2.5);
     c.clip();
     c.translate(q.x + shake, q.y + (1 - up) * q.size * 1.05);
     c.scale(k * 1.04, k * 1.04 * crouch);
-    c.drawImage(flat('goliath', q.size * V.dpr, col), -110, -125, 220, 170);
+    c.drawImage(flat('goliath', q.size * V.dpr, col), BOX.x, BOX.y, BOX.w, BOX.h);
     // there is grass on it, and a daisy
     for (let i = 0; i < 9; i++) {
       const x = -52 + i * 13,
-        y = -89 + Math.abs(x) * 0.33;
+        y = crown - 5 + Math.abs(x) * 0.33;
       TE.backdrop.blade(c, x, y + 5, 11 + ((i * 7) % 5) * 2.4, ((i * 5) % 7) - 3, Math.sin(t * 3 + i) * 1.5, 5, i % 2 ? L.near : col);
     }
     for (let i = 0; i < 7; i++) {
       const a = (i * TAU) / 6;
-      oval(c, 12 + (i < 6 ? Math.cos(a) * 4.4 : 0), -96 + (i < 6 ? Math.sin(a) * 4.4 : 0), 3.1, 3.1);
+      oval(c, 12 + (i < 6 ? Math.cos(a) * 4.4 : 0), crown - 12 + (i < 6 ? Math.sin(a) * 4.4 : 0), 3.1, 3.1);
       c.fillStyle = i < 6 ? '#fffdf0' : '#ffce3a';
       c.fill();
     }
     c.restore();
     // and then it opens its eyes
-    const E = TE.light.look('goliath', TE.light.zone(q)).eye,
+    const { iris } = TE.light.look('goliath', TE.light.zone(q)).eye,
       wide = ramp(t, 1.12, 1.2) * (1 - bump(t, 1.38, 1.5));
     if (wide > 0.02)
-      for (const d of [-1, 1]) {
-        const x = q.x + d * E.x * k * 1.04,
-          y = q.y + E.y * k * 1.04 * crouch;
-        oval(c, x, y, E.r * k * 1.05, E.r * k * 1.05 * wide);
-        c.fillStyle = E.iris;
+      for (const e of whereOn('goliath', 'eyes')) {
+        const x = q.x + e.x * k * 1.04,
+          y = q.y + e.y * k * 1.04 * crouch,
+          r = e.rx * k;
+        oval(c, x, y, r * 1.05, r * 1.05 * wide);
+        c.fillStyle = iris;
         c.fill();
-        oval(c, x + clamp((V.hero.x - x) / V.U, -1, 1) * E.r * k * 0.4, y, E.r * k * 0.55, E.r * k * 0.36 * wide);
+        oval(c, x + clamp((V.hero.x - x) / V.U, -1, 1) * r * 0.4, y, r * 0.55, r * 0.36 * wide);
         c.fillStyle = '#17120e';
         c.fill();
       }
@@ -835,6 +842,7 @@
       drops.push({ id, q, t: at - i * rnd(0.06, 0.1), d: Math.random() < 0.5 ? -1 : 1, size: q.size * 0.84 });
     }
   }
+  const beside = q => V.leafOf(q).rx + q.size * 0.07; // from the middle of somebody to the water next to his pad
   function stepDrops(dt) {
     for (const p of drops) {
       const q = p.q,
@@ -843,12 +851,13 @@
       if (was < FALL && p.t >= FALL) {
         q.sqv += 11;
         push(q, 0.14, p.d * -0.5);
-        V.smack(q.x, q.y - q.size * 0.86, q.size * 0.2);
+        V.smack(q.x, whereOn(q, 'head', q, 2).y, q.size * 0.2);
       }
       if (p.t < FALL + SIT + LEAP) continue;
       p.done = true;
-      V.ripple(q.x + p.d * q.size * 1.05, q.y + q.size * 0.1, q.size * 0.4);
-      V.burst(q.x + p.d * q.size * 1.05, q.y + q.size * 0.1, 3, ['#e8fbf2', '#bfe9dc'], 0.6, 0.9);
+      const x = q.x + p.d * beside(q);
+      V.ripple(x, q.y + q.size * 0.1, q.size * 0.4);
+      V.burst(x, q.y + q.size * 0.1, 3, ['#e8fbf2', '#bfe9dc'], 0.6, 0.9);
     }
     sweep(drops, p => p.done || shut());
   }
@@ -878,7 +887,7 @@
       const q = p.q,
         z = TE.light.zone(q),
         side = V.sideOf(q),
-        top = q.y - q.size * (0.8 - Math.max(0, q.sq) * 0.16),
+        top = whereOn(q, 'head', q, -4 - Math.max(0, q.sq) * 16).y,
         look = { x: p.d * 0.6, y: 0.3 };
       let x = q.x,
         y = top,
@@ -890,7 +899,7 @@
       }
       if (p.t > FALL + SIT) {
         const k = (p.t - FALL - SIT) / LEAP;
-        x += p.d * q.size * 1.05 * k;
+        x += p.d * beside(q) * k;
         y = lerp(top, q.y + q.size * 0.12, k * k) - Math.sin(k * Math.PI) * q.size * 0.45;
         size *= 1 - 0.25 * k;
         P = { look, squash: -0.5 };
@@ -970,10 +979,9 @@
   // The top of you: above the hats, and above whoever is sitting on them.
   function summit() {
     const h = V.hero;
-    let y = h.y - h.size * 0.84,
+    let { y } = whereOn(h, 'head', h, tall(h.hats)),
       r = h;
-    for (const hat of h.hats) y -= (h.size * (HAT_TALL[hat] || 24)) / 100;
-    for (let i = 0; i < 9 && (r = V.toads.find(o => o.on === r)); i++) y -= r.size * 0.8;
+    for (let i = 0; i < 9 && (r = V.toads.find(o => o.on === r)); i++) y = whereOn(r, 'head', { x: 0, y, size: r.size }, -4).y;
     return [h.x, y];
   }
   function stepFlyer(dt) {
@@ -1090,9 +1098,8 @@
       list = all.filter(q => Math.abs(q.u - one.u) < 0.3),
       U = V.U;
     if (!list.length) return [V.W * 0.54, Math.max(V.H * 0.26, V.hudH + U * 0.12)];
-    const x = list.reduce((a, q) => a + q.x, 0) / list.length,
-      low = { surinam: 1, spadefoot: 1, purple: 1 }[id];
-    let y = Math.min(...list.map(q => V.waterY(q.v) - q.size * (low ? 0.6 : 0.95)));
+    const x = list.reduce((a, q) => a + q.x, 0) / list.length;
+    let y = Math.min(...list.map(q => whereOn(q, 'count', { x, y: V.waterY(q.v) }).y));
     for (const r of buttons()) if (x > r.left - U * 0.05 && x < r.right + U * 0.05) y = Math.min(y, r.top - U * 0.02);
     return [x, y];
   }
@@ -1105,8 +1112,7 @@
       .map(r => ({ left: r.left - b.left, right: r.right - b.left, top: r.top - b.top }));
   }
   // The first time you ever see somebody, you are told what they are called. Not at the very beginning: there is enough to look at.
-  const names = [],
-    TALL = { surinam: 0.7, axolotl: 1.08, clawed: 1.1, goliath: 1.02 };
+  const names = [];
   function meet(q) {
     const F = S().flags,
       e = q.show,
@@ -1238,7 +1244,7 @@
       const p = V.where(q),
         z = Math.max(12, U * 0.034),
         w = z * 0.55 * q.name.length,
-        top = p.y - q.size * (TALL[q.id] || 1.13) - U * 0.01 * eOut(ramp(t, 0, 0.3)),
+        top = whereOn(q, 'name', p).y - U * 0.01 * eOut(ramp(t, 0, 0.3)),
         b = not.find(b => top > b.top && p.x + w / 2 > b.left && p.x - w / 2 < b.right),
         [x, y] = room(!b ? p.x : b.left > W / 2 ? b.left - w / 2 - 4 : b.right + w / 2 + 4, top, w, z);
       c.globalAlpha = Math.min(1, t / 0.12) * (1 - ramp(t, 1.15, 1.45));

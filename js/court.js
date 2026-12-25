@@ -11,7 +11,8 @@
     P = TE.ui,
     H = TE.hands,
     T = TE.text.COURT,
-    { stare, spread, shut } = TE.arrivals,
+    { stare, spread, shut, face: faceOf } = TE.arrivals,
+    { tall, at: whereOn } = TE.toads,
     { el, esc } = P;
   const $ = q => document.querySelector(q),
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
@@ -52,7 +53,8 @@
     const one = { id: q.id, u: 0.5, v: THRONE },
       d = who === 'king' ? -1 : 1;
     V.seat(one); // as large as the family would be there, and then a little larger
-    Object.assign(q, { x: V.hero.x + d * V.hero.size, v: THRONE, y: V.waterY(THRONE), size: clamp(one.size * 1.2, V.U * 0.1, V.U * 0.15) });
+    const far = V.leafOf(V.hero).rx - V.hero.size * 0.06;
+    Object.assign(q, { x: V.hero.x + d * far, v: THRONE, y: V.waterY(THRONE), size: clamp(one.size * 1.2, V.U * 0.1, V.U * 0.15) });
     q.u = q.x / (V.W - (V.lane ? 40 : 0));
   };
   function newcomer(who, id, i) {
@@ -109,7 +111,7 @@
       const j = ramp(k.t, 0, LEAP),
         [x, y] = k.way[0],
         d = Math.hypot(x - a.x0, y - a.y0) || 1,
-        far = Math.min(1, (q.size * 0.95) / d);
+        far = Math.min(1, (V.leafOf(q).rx - q.size * 0.03) / d);
       a.x = lerp(a.x0, a.x0 + (x - a.x0) * far, j);
       a.y = lerp(a.y0, a.y0 + (y - a.y0) * far, j) - Math.sin(j * Math.PI) * V.U * 0.05;
       if (j < 1) return;
@@ -268,8 +270,8 @@
   // On a phone there is room for one voice at a time, and the narrator was first.
   const quietNow = () => !V.phone || $('#voice').classList.contains('off');
   const spot = q => {
-    const p = V.where(q);
-    return [p.x, p.y - (V.place(q).size || q.size) * 0.95];
+    const { x, y } = whereOn(q, 'top', { ...V.where(q), size: V.place(q).size }, -5);
+    return [x, y];
   };
   function glitter(q, n = 24) {
     const [x, y] = spot(q);
@@ -295,7 +297,7 @@
     rest.forEach((o, i) => leave(o, i ? 0.9 : 2.1)); // the one on the right has something to say first
     A.sfx('fanfare');
     glitter(q);
-    stare(q.x, q.y - q.size * 0.6, 1.4);
+    stare(q.x, whereOn(q, 'face').y, 1.4);
     const last = rest[0];
     if (last && last.id !== 'log')
       V.after(0.7, () => {
@@ -335,7 +337,7 @@
       q.away = { kind: 'court', x: from.x, y: from.y, v: LANE + FRONT, size: from.size, sunk: 0, trail: [], x0: from.x, y0: from.y, dry: true };
       const h = V.hero,
         d = who === 'king' ? -1 : 1;
-      send(q, [[h.x + d * h.size * 1.32, V.waterY(0.92)], [q.x + d * q.size * 0.25, q.y + q.size * 0.32]], {
+      send(q, [[h.x + d * (V.leafOf(h).rx + h.size * 0.26), V.waterY(0.92)], [q.x + d * q.size * 0.25, q.y + q.size * 0.32]], {
         size: q.size,
         pace: 0.62,
         leap: true,
@@ -377,17 +379,17 @@
         if (!calm()) V.hop(o, 0.5);
       };
     if (!k || !q || shut()) return;
-    at(k, 3, q.x, q.y - q.size * 0.7);
-    at(q, 3, k.x, k.y - k.size * 0.7);
-    V.after(0.3, () => (note(k, 0), at(h, 0.6, k.x, k.y - k.size * 0.6)));
-    V.after(0.95, () => (note(q, 2), at(h, 0.6, q.x, q.y - q.size * 0.6)));
+    at(k, 3, ...faceOf(q));
+    at(q, 3, ...faceOf(k));
+    V.after(0.3, () => (note(k, 0), at(h, 0.6, k.x, whereOn(k, 'face').y)));
+    V.after(0.95, () => (note(q, 2), at(h, 0.6, q.x, whereOn(q, 'face').y)));
     V.after(1.6, () => {
       if (shut()) return;
       note(k, 4);
       note(q, 2);
-      at(h, 1.6, h.x, h.y - h.size * 0.86); // straight ahead
-      const hats = h.hats.reduce((n, id) => n + (TE.toads.HAT_TALL[id] || 24), 0) / 110; // it goes over all of them
-      V.pop(h.x, V.where(h).y - h.size * (1.2 + hats), both, { size: V.U * 0.05, col: '#ffe27a', life: 2.2, rise: 0.05 });
+      at(h, 1.6, h.x, whereOn(h, 'head', h, 2).y); // straight ahead
+      const { y } = whereOn(h, 'top', V.where(h), 20 + tall(h.hats) / 1.1); // it goes over all of your hats
+      V.pop(h.x, y, both, { size: V.U * 0.05, col: '#ffe27a', life: 2.2, rise: 0.05 });
       if (TE.main.once('couple')) TE.main.voice(T.COUPLE, { p: 3 });
     });
   }
@@ -404,11 +406,11 @@
   const headOf = id => (id === 'log' ? [V.W * 0.47, V.waterY(0) - V.U * 0.165] : [V.kingAt().x + V.U * 0.05, V.kingAt().y - V.U * 0.275]);
   // The pad that somebody has left. It goes under after a moment.
   const pads = [];
-  const leftover = (p, q) => pads.push({ ...p, t: 0, notch: q.u * 9 + LANE * 5 });
+  const leftover = (p, q) => pads.push({ ...whereOn(q, 'pad', p), t: 0, notch: q.u * 9 + LANE * 5 });
   V.join('among', () =>
     pads.map(p => ({
       v: LANE + FRONT,
-      draw: c => V.pad(c, p.x, p.y - p.size * 0.03, p.size * 0.98, p.notch, 'front', 1, { a: 0, k: 1 - soft(ramp(p.t, 0.2, 0.6)) })
+      draw: c => V.pad(c, p.x, p.y, p.rx, p.notch, 'front', 1, { a: 0, k: 1 - soft(ramp(p.t, 0.2, 0.6)) })
     }))
   );
 

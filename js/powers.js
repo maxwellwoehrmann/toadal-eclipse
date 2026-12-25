@@ -7,6 +7,7 @@
   const V = TE.scene,
     A = TE.audio,
     { oval, mix, smooth, seeded, hexToRgb, TAU } = TE.draw,
+    { tall, at: whereOn } = TE.toads,
     { tone, hiss, rattle, hz, degree, VOICES } = A.kit;
   const $ = q => document.querySelector(q),
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
@@ -24,7 +25,7 @@
   const quiet = () => V.only || V.egg || V.noHero || V.leaving || (TE.finale && TE.finale.on);
   const all = () => [...V.toads, V.hero],
     here = q => !q.dropY && !q.up && !q.home && !q.away && !q.gone,
-    face = q => ({ x: q.x, y: q.y - q.size * 0.6 });
+    face = q => whereOn(q, 'face');
 
   /* ---------- sounds ---------- */
   // BRE ke ke KEX, ko AX, ko AX: when each part starts, how long it is, how hard, and on which note. How it sounds is in sounds.js.
@@ -252,7 +253,7 @@
   const rings = [];
   const ring = o => rings.length < 14 && rings.push({ t: 0, from: 0, to: 1, life: 0.7, w: 0.034, a: 0.6, col: '255,246,214', ...o });
   // One that starts from the edge of your own lily pad.
-  const wave = o => ring({ x: V.hero.x, y: V.hero.y, from: (V.hero.size * 1.06) / V.U, ...o });
+  const wave = o => ring({ x: V.hero.x, y: V.hero.y, from: V.leafOf(V.hero).rx / V.U, ...o });
   function drawRings(c, W, H, U) {
     if (!rings.length) return;
     c.save();
@@ -328,7 +329,7 @@
     V.stare = V.t + OUT;
     for (const q of all()) q.thinkIn = 0;
     A.sfx('breath'); // and nobody else says anything until it is over
-    wave({ from: 0.62, to: (V.hero.size * 1.06) / V.U, life: BREATH, w: 0.02, a: 0.4, in: true });
+    wave({ from: 0.62, to: V.leafOf(V.hero).rx / V.U, life: BREATH, w: 0.02, a: 0.4, in: true });
     const b = $('#btnCroak');
     if (b && b.animate && !V.calm) b.animate([{ scale: 0.84 }, { scale: 1.14 }, { scale: 1 }], { duration: 300, easing: 'ease-out' });
   }
@@ -528,11 +529,7 @@
     });
   }
   // Above your head, hats and all.
-  function crown() {
-    let tall = 0;
-    for (const h of V.hero.hats) tall += TE.toads.HAT_TALL[h] || 24;
-    return Math.max(V.hero.y - V.hero.size * (1.05 + tall / 100), V.hudH + V.U * 0.1);
-  }
+  const crown = () => Math.max(whereOn(V.hero, 'top', V.hero, 5 + tall(V.hero.hats)).y, V.hudH + V.U * 0.1);
   // One flap of the mouth for each part of the word.
   function lips(t) {
     let o = 0.2;
@@ -847,8 +844,8 @@
   function stepBot(dt, p) {
     const q = V.hero,
       m = V.mouthOf(q),
-      hx = q.x - q.size * 1.0,
-      hy = q.y - q.size * 1.3;
+      hx = q.x - V.leafOf(q).rx + q.size * 0.06,
+      hy = whereOn(q, 'top', q, 30).y;
     if (p.t < 0.4) return;
     if (!p.out) {
       p.out = V.t;
@@ -1021,7 +1018,7 @@
   function under(c, q, at) {
     const p = live.butter;
     if (!p || (V.NO_PAD[q.id] && !q.hero) || !here(q) || q.on) return;
-    const r = q.size * 0.98 * Math.min(1, p.t * 1.6) * (0.72 + 0.2 * Math.min(1, p.t / 8)) * Math.min(1, p.left * 2);
+    const r = whereOn(q, 'pad').rx * Math.min(1, p.t * 1.6) * (0.72 + 0.2 * Math.min(1, p.t / 8)) * Math.min(1, p.left * 2);
     c.drawImage(pat(), at.x - r, at.y + q.dip - r * 0.3, r * 2, r * 0.8);
   }
   // Two or more at once, and the evening leans in to have a look.
@@ -1124,9 +1121,10 @@
     const p = live.fire,
       q = V.hero;
     if (!p) return;
-    const beat = V.calm ? 0.8 : 0.62 + 0.38 * Math.sin(V.t * 2.7) * (p.left < 3 ? Math.sign(Math.sin(V.t * 17)) : 1);
+    const beat = V.calm ? 0.8 : 0.62 + 0.38 * Math.sin(V.t * 2.7) * (p.left < 3 ? Math.sign(Math.sin(V.t * 17)) : 1),
+      { x, y, rx, ry } = whereOn(q, 'heat');
     c.globalCompositeOperation = 'lighter';
-    shine(c, '255,150,40', q.x + q.dx, q.y + q.dip - q.hop - q.size * 0.3, q.size * 0.62, q.size * 0.5, 0.52 * beat * Math.min(1, p.t * 3));
+    shine(c, '255,150,40', x + q.dx, y + q.dip - q.hop, rx, ry, 0.52 * beat * Math.min(1, p.t * 3));
     c.globalCompositeOperation = 'source-over';
   }
   function drawEmbers(c, W, H, U) {
@@ -1206,7 +1204,7 @@
     if (eyesOn()) return;
     const q = V.hero;
     clocks().forEach((o, i) => {
-      const r = q.size * 1.17 + i * U * 0.026;
+      const r = V.leafOf(q).rx + q.size * 0.11 + i * U * 0.026;
       fuse(c, q.x, q.y + q.dip, r, r * 0.375, o, Math.max(3.6, U * 0.0085), Math.PI / 2, 0.5);
     });
   }
@@ -1428,14 +1426,14 @@
     if (n < (g.state.life.caught < 60 ? 8 : 3) || V.only) return; // to begin with there is a toad, and a fly, and nothing else
     const D = g.derived,
       q = V.hero,
-      small = V.phone, // it is beside your head there, and out of the narrator's way
+      small = V.phone, // out of the narrator's way
       times = 1 + Math.min(n, D.streakCap) * D.streakStep,
       top = n >= D.streakCap,
       full = clamp(st.full || 0, 0, 1),
       soon = near() > 0,
       gone = clamp((st.left / D.streakTime) * 3, 0, 1), // it shrinks away in its last moments
       king = small && V.toads.some(o => o.reigns === 'king'), // and it is in front of nobody with a crown (court.js)
-      dx = small ? (king ? 1.66 : 1.02) : 0.74,
+      dx = small ? (king ? 1.66 : 1.02) : whereOn(q.id, 'all').rx / 100, // at the tips of your toes, or beside your head
       dy = small ? (V.others.length ? 1.1 : 0.7) : H - q.y < 80 ? 0.4 : V.others.length ? 0.3 : 0.08, // clear of two lines at your feet, or of three
       k = 1 - Math.exp(-7 * Math.max(0, V.t - hung.t));
     hung = { t: V.t, x: hung.x + (dx - hung.x) * k, y: hung.y + (dy - hung.y) * k };

@@ -8,6 +8,7 @@
     A = TE.audio,
     U = TE.ui,
     { oval, mix, alpha, TAU, seeded } = TE.draw,
+    { tall, at: whereOn } = TE.toads,
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
     soft = t => t * t * (3 - 2 * t),
@@ -43,9 +44,7 @@
   // The lines that answer the very first one are written as large as it was, and in the same place: just above your head, hats and all.
   const grand = (t, secs) => {
     const h = V.hero;
-    let tall = 0;
-    for (const q of h.hats || []) tall += TE.toads.HAT_TALL[q] || 24;
-    $('#pond').style.setProperty('--head', Math.round(V.H - h.y + h.size * (1.08 + tall / 100)) + 'px');
+    $('#pond').style.setProperty('--head', Math.round(V.H - whereOn(h, 'top', h, 8 + tall(h.hats)).y) + 'px');
     U.hush();
     U.voice(t, { p: 9, secs, grand: 1 });
   };
@@ -211,7 +210,7 @@
     const c = cv.getContext('2d');
     TE.toads.drawToad(c, S.body, z, z * 1.45, z, { hats: S.worn, warts: g.derived.warts, look: { x: 0, y: -1 } }, 1);
     if (S.worn.length) {
-      c.fillRect(z - z * 0.16, z * 1.45 - z * 1.02, z * 0.32, z * 0.2);
+      c.fillRect(z - z * 0.16, whereOn(S.body, 'head', { x: z, y: z * 1.45, size: z }, 18).y, z * 0.32, z * 0.2); // or there would be a gap
     }
     c.globalCompositeOperation = 'source-in';
     c.fillStyle = '#04141a';
@@ -268,15 +267,10 @@
     for (const q of [...V.toads, V.hero]) {
       const open = clamp((F.v.eyes || 0) * (V.toads.length + 4) - i++, 0, 1);
       if (!open) continue;
-      const L = TE.toads.LOOKS[q.id],
-        k = q.size / 100,
-        p = V.where(q);
-      for (const d of [-1, 1]) {
-        const x = p.x + d * L.eye.x * k,
-          y = p.y + L.eye.y * k,
-          r = L.eye.r * k;
+      const { pupil, iris } = TE.toads.LOOKS[q.id].eye;
+      for (const { x, y, rx: r } of whereOn(q, 'eyes', V.where(q))) {
         oval(c, x, y, r, r * open * 0.8);
-        c.fillStyle = L.eye.pupil === 'none' ? '#8fd3c8' : L.eye.iris;
+        c.fillStyle = pupil === 'none' ? '#8fd3c8' : iris;
         c.fill();
         oval(c, x, y - r * 0.12, r * 0.42, r * 0.42 * open);
         c.fillStyle = '#0a1a1c';
@@ -364,7 +358,7 @@
     go('hush', 1, 4);
     go('still', 0.85, 4); // and the air with them
     const [mx, my, mr] = moonXY();
-    V.lookAt = { x: V.hero.x, y: V.hero.y - V.hero.size * 0.6 };
+    V.lookAt = whereOn(V.hero, 'face');
     yield 1.6;
     V.lookAt = {
       get x() {
@@ -506,7 +500,7 @@
       go('dark', 0.15, 3);
     }
     const h = V.hero,
-      end = () => ({ x: h.x + h.size * 0.02, y: h.y - h.size * 0.68 });
+      end = () => whereOn(h, 'bridge');
     F.fly = { x: V.W * 0.82, y: -20, rot: 0 };
     const t0 = V.t;
     A.sfx('buzz');

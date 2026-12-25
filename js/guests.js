@@ -475,7 +475,7 @@
         // it comes along the open water in front, and puts its chin on the nearest part of the edge
         const h = V.hero,
           k = U * 0.0023,
-          edge = h.x - h.size * 0.62 - 34 * k,
+          edge = h.x - V.leafOf(h).rx + h.size * 0.44 - 34 * k,
           y0 = h.y + h.size * 0.36,
           lane = V.waterY(LANE),
           a = ramp(t, 1.6, 7.6),
