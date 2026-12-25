@@ -132,8 +132,8 @@
   // p: how much it matters, and what matters more is said first. cue: it belongs to something you are looking at, so it is said now, and
   // before anything else, however much that matters. What it cuts short and nobody can have read yet is said again afterwards. Two that
   // belong to what you are looking at take turns, unless they are about the same thing (tag): then only the later one is of any interest.
-  // Nobody gets in between the two halves of a remark, and nothing is cut short twice, unless it cannot wait at all (now): a landmark is only
-  // there for a moment.
+  // Nobody gets in between the two halves of a remark, and nothing is cut short twice, but for what cannot wait (now): a landmark, say, is
+  // only there for a moment.
   // until: a function that says when it would no longer be true, or no longer news. If nobody has got round to it by then it is not said.
   function voice(text, o = {}) {
     const p = o.p === undefined ? 1 : o.p;
@@ -1928,7 +1928,7 @@
     const V = TE.scene;
     if (S.flags.egg || V.only) return;
     TE.audio.sfx('upgrade');
-    if (firstBite(list)) voice(TE.text.SAY.reflex, { p: eaten ? 5 : 2, cue: eaten, tag: 'neck', keep: 1 });
+    if (firstBite(list)) voice(TE.text.SAY.reflex, { p: eaten ? 5 : 2, cue: eaten, tag: 'neck', keep: 1, now: 1 });
     const who = {};
     for (const u of list) {
       const id = mine(u) ? 'you' : u.who,

@@ -110,7 +110,7 @@
           at = [f.x, V.above(f, o.size)];
         V.after(V.BEAT, () => (late ? V.pop(...at, '+' + TE.fmt(n), o) : tell(...at, o)));
         // tag: if nobody has got round to saying who he is by now, then this will do
-        TE.main.voice('Gerald has caught one. He says you can count it.', { p: 5, cue: 1, tag: q.id });
+        TE.main.voice('Gerald has caught one. He says you can count it.', { p: 5, cue: 1, now: 1, tag: q.id });
       },
       onHome() {
         // and now he would like to know whether you saw that

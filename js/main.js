@@ -404,7 +404,7 @@
     n.style.top = rnd(0.25, 0.7) * box.height + 'px';
     $('#bank').append(n);
     wallFly = n;
-    if (once('wall')) voice(SAY.wall, { p: 3, cue: 1, tag: 'wall' });
+    if (once('wall')) voice(SAY.wall, { p: 3, cue: 1, now: 1, tag: 'wall' });
     const gone = setTimeout(() => {
       n.classList.add('off');
       setTimeout(() => n.remove(), 500);
@@ -418,7 +418,7 @@
         first = once('wallGot'),
         got = () => {
           n.remove();
-          if (first) voice(SAY.wallGot, { p: 3, cue: 1, tag: 'wall' });
+          if (first) voice(SAY.wallGot, { p: 3, cue: 1, now: 1, tag: 'wall' });
         },
         down = () => {
           const m = V.mouthOf(V.hero);
@@ -547,7 +547,7 @@
         const n = S.life.burps,
           first = once('bigburp');
         if (first) once('burp'); // the small ones need no introduction after that
-        if (first) voice('That was you.', { p: 4, cue: 1 });
+        if (first) voice('That was you.', { p: 4, cue: 1, now: 1 });
         else if (n >= 3 && once('bigburp3')) voice('They stay like that for a few seconds. They are worth double.', { p: 3 });
         else if (n >= 10 && once('bigburp10')) voice('Everybody has agreed not to mention it.', { p: 3 });
         const list = V.toads.filter(q => !q.dropY && !q.up);
