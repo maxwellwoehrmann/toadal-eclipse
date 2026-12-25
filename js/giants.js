@@ -452,7 +452,8 @@
     misty(c, q.size, L, q.front ? 0.05 : 0.12);
   }
   // How high the top of a giga frog is, from one shoulder to the other: 61 places, in shares of its size. Its picture is asked, whatever it looks like.
-  const outlines = new Map();
+  const outlines = new Map(),
+    widths = {}; // and how far it goes to either side, elbows and all
   function outline(id) {
     let o = outlines.get(id);
     if (o) return o;
@@ -469,6 +470,9 @@
         c = cv.getContext('2d', { willReadFrequently: true });
       drawToad(c, id, 120, 150, 100, {}, 1);
       const d = c.getImageData(0, 0, 240, 200).data;
+      let far = 0;
+      for (let y = 0; y < 150; y += 3) for (let x = 0; x < 240; x++) if (d[(y * 240 + x) * 4 + 3] > 60) far = Math.max(far, Math.abs(x - 120));
+      widths[id] = far / 100;
       o = o.map((v, i) => {
         const x = 60 + i * 2;
         for (let y = 0; y < 150; y++) if (d[(y * 240 + x) * 4 + 3] > 120) return (150 - y) / 100;
@@ -719,10 +723,13 @@
     if (q.busy > 0 || q.gulp > 0 || q.open > 0 || q.puff > 0 || q.hop || Math.abs(q.x - q.to.x) > 0.4 || Math.abs(q.size - q.to.z) > 0.4) return 1;
     return co && (co.walk.length || co.hop[0] || co.hop[1] || co.hop[2] || co.flag < 1) ? 1 : 0;
   }
-  // How far somebody goes to the left and to the right, tongue and all.
-  function span(q) {
-    const r = q.size * 1.28 + (q.co && q.co.walk.length ? V.U * 0.13 : 0),
-      s = [q.x - r, q.x + r];
+  // How far somebody goes to the left and to the right, tongue and all. some: only what moves. The grass in front of it does not.
+  function span(q, some) {
+    const co = q.co,
+      far = outline(q.id) && widths[q.id] && !(q.licks && TE.toads.drawJaw) ? Math.min(1.1, widths[q.id] * 1.08) : 1.1,
+      r = !some || q.rose < 1 || q.swell > 0 ? q.size * 1.28 : q.giga ? q.size * far + V.U * 0.012 : co && co.l ? co.l + V.U * 0.02 : q.size * 1.28,
+      w = r + (co && co.walk.length ? V.U * 0.13 : 0),
+      s = [q.x + Math.min(0, q.dx) - w, q.x + Math.max(0, q.dx) + w];
     for (const g of great)
       if (g.q === q) {
         s[0] = Math.min(s[0], g.x - V.U * 0.14);
@@ -773,7 +780,7 @@
       touchUp(inLine, some);
       paint(0, V.W);
       range.at = range.half = V.t;
-      for (const q of inLine) q.was = span(q);
+      for (const q of inLine) q.was = span(q, true);
     } else {
       const half = V.t - range.half > 0.03 * late;
       pieces.length = 0;
@@ -781,7 +788,7 @@
         const n = lively(q);
         if (n < 2 && !(n && half)) continue;
         touchUp([q], 1);
-        const s = span(q),
+        const s = span(q, true),
           was = q.was || s;
         q.was = s;
         pieces.push([Math.min(s[0], was[0]), Math.max(s[1], was[1])]);
