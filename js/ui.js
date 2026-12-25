@@ -568,7 +568,8 @@
     // improvements. Beside the pond the next one is a card, and whatever comes after it is one line each (style.css, .line). It is not a
     // card because you can pay for it, or the list would jump under your finger. The toads underneath have to be on the screen as well,
     // and whoever wants to be king takes the place of two lines.
-    const room = allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (TE.court.open() ? 2 : 0);
+    if (!($('#p-pond').scrollTop > 4)) fewer = TE.court.open() ? 2 : 0; // only while you can see it
+    const room = allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - fewer;
     const box = $('#ideas'),
       ups = g.upgradesOpen().sort((a, b) => a.cost - b.cost),
       shown = ups.slice(0, allIdeas ? 99 : room),
@@ -2084,6 +2085,7 @@
     gap = 0;
   }
   let touched = -1e9,
+    fewer = 0, // improvements, to make room for whoever wants to be king
     owed = 0, // how far the shop has been moved from under you, to keep the same toad under your thumb
     boughtUp = -1e9;
   // And when your thumb has gone, it goes back to where it was. Otherwise it walks off down the page, one newcomer at a time.

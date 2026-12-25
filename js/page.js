@@ -442,12 +442,15 @@
   V.join('pose', (q, pose) => {
     if (q.hero && F && F.at !== undefined && !F.free && F.tongue && !F.tongue.over) pose.blink = Math.max(pose.blink || 0, 0.5);
   });
-  // While everything is moving a tap is meant for the fly that was there when the finger set out, a seventh of a second ago.
+  // While everything is moving a tap is meant for a fly that was there when the finger set out, up to a quarter of a second ago.
   function late(x, y) {
-    if (!F || !F.was || !F.was.length || !TE.game.canLick()) return false;
-    const [, w, h] = F.was.find(q => q[0] <= V.t - 0.14) || F.was[F.was.length - 1],
-      f = V.near((x / w) * V.W, (y / h) * V.H, V.reach() * 1.2)[0];
-    return !!f && !f.bent && V.snap(f);
+    if (!F || !F.was || !TE.game.canLick()) return false;
+    for (const [t, w, h] of F.was) {
+      if (t < V.t - 0.25) break;
+      const f = V.near((x / w) * V.W, (y / h) * V.H, V.reach())[0];
+      if (f) return !f.bent && V.snap(f);
+    }
+    return false;
   }
   V.join('touch', (x, y, r, how) => how === 'tap' && !!F && !V.near(x, y, r).length && late(x, y));
   addEventListener(
