@@ -14,7 +14,7 @@
     { oval, TAU } = TE.draw,
     { LOOKS } = TE.toads,
     { drawFly } = TE.flies,
-    { tone, hit, grit, rattle, hz, degree, triad, out, VOICES } = A.kit;
+    { hit, grit, hz, degree, triad, out, VOICES } = A.kit;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
     rnd = (a, b) => a + Math.random() * (b - a),
@@ -32,7 +32,7 @@
     panOf = x => clamp((x / V.W) * 1.5 - 0.75, -0.8, 0.8);
 
   /* ---------- whose turn it is ---------- */
-  // What is on just now, one of each sort: { step(dt), and perhaps end(cut), pose(q, p), tap(x, y, soft), and a layer or two to paint on }.
+  // What is on just now, one of each sort: { step(dt), and perhaps end(cut), pose(q, p), tap(about), and a layer or two to paint on }.
   // time is how long it has been on. A step that says true was the last one.
   const shows = [];
   const gone = () => V.only || V.egg || V.leaving || V.noHero || !!(TE.finale && TE.finale.on),
@@ -106,6 +106,25 @@
     return best;
   }
   const nearest = (list, p, far) => least(list, f => away(f, p), far);
+  // A fly that hangs where it is: it is moved like all the others, and then put back.
+  const hang = f => (f.hung = { x: f.x, y: f.y, t: f.t, rot: f.rot });
+  function hold(f, dt) {
+    const h = f.hung;
+    f.t = h.t; // not even its wings
+    if (f.still) return void (f.stay += dt); // it is sitting on somebody, who may move
+    f.x = h.x;
+    f.y = h.y;
+    f.rot = h.rot;
+    f.vx = f.vy = 0;
+  }
+  function letGo(f) {
+    f.hung = null;
+    if (f.see) f.flee = f.see = 0;
+    if (f.dead || f.held || f.loose) return;
+    f.wait = 0;
+    f.vx = rnd(-0.3, 0.3) * V.U;
+    f.vy = rnd(-0.3, 0.12) * V.U;
+  }
   // The counter and the buttons are in front of the sky, and nobody can tap what is behind them.
   const behind = f => (f.x > V.W - 130 && f.y < 88) || (f.x < V.hudW + 16 && f.y < V.hudH + 24);
   // An odd one, for real, whoever has caught it. Some of them need asking more than once. Says whether it has gone down.
@@ -152,9 +171,20 @@
       c.fillStyle = g;
       c.fillRect(0, 0, w, w);
     });
-  const shine = (c, rgb, x, y, r, a) => {
+  // The same, but round something, and not on it: an eye keeps its pupil.
+  const halo = rgb =>
+    sheet('halo' + rgb, 96, 96, (c, w) => {
+      const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+      g.addColorStop(0.1, `rgba(${rgb},0)`);
+      g.addColorStop(0.42, `rgba(${rgb},.95)`);
+      g.addColorStop(0.62, `rgba(${rgb},.32)`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, w);
+    });
+  const shine = (c, rgb, x, y, r, a, of = glow) => {
     c.globalAlpha = a;
-    c.drawImage(glow(rgb), x - r, y - r, r * 2, r * 2);
+    c.drawImage(of(rgb), x - r, y - r, r * 2, r * 2);
     c.globalAlpha = 1;
   };
   // It gets dark, except round one place.
@@ -177,6 +207,15 @@
       far * 2
     );
     c.globalAlpha = 1;
+  }
+  // It gets red round one place.
+  function redden(c, x, y, r, a) {
+    if (a <= 0) return;
+    c.globalCompositeOperation = 'multiply';
+    c.globalAlpha = a;
+    c.drawImage(glow('196,70,58'), x - r, y - r, r * 2, r * 2);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
   }
   // The same number many times over.
   function label(text, z, col) {
@@ -248,6 +287,82 @@
     c.strokeStyle = col;
     c.stroke();
     c.globalAlpha = 1;
+  }
+
+  /* ---------- what can be seen of a song ---------- */
+  let notes = [];
+  function sing(q, big) {
+    if (notes.length > 40) return;
+    const m = V.mouthOf(q);
+    notes.push({ x: m.x, y: m.y - q.size * 0.2, t: 0, z: V.U * (big ? 0.08 : 0.05), side: Math.random() < 0.5 ? -1 : 1, col: big ? GOLD : CREAM });
+  }
+  // Somebody joins in. k: how gladly.
+  function cheer(q, k = 1) {
+    q.puffTo = 1;
+    q.puffT = 0.18;
+    if (!V.calm) V.hop(q, 0.34 * k);
+  }
+  V.join('step', dt => {
+    if (!notes.length) return;
+    for (const n of notes) n.t += dt;
+    if (notes[0].t > 1.1 || gone()) notes = gone() ? [] : notes.filter(n => n.t < 1.1);
+  });
+  V.join('front', (c, W, H, U) => {
+    for (const n of notes) {
+      const u = n.t / 1.1,
+        z = n.z * (0.6 + 0.4 * eOut(Math.min(1, u * 6)));
+      c.globalAlpha = 1 - ramp(u, 0.55, 1);
+      c.drawImage(quaver(n.col), n.x + n.side * U * (0.015 + 0.02 * Math.sin(u * 7)) - z * 0.4, n.y - U * 0.17 * eOut(u) - z, z * 0.8, z);
+    }
+    c.globalAlpha = 1;
+  });
+
+  /* ---------- wind ---------- */
+  // On its way into somebody's mouth. You cannot see it, only what is in it: round and round and in, like water down a drain.
+  let X = 0,
+    Y = 0; // where the last at() was, so that nobody has to make a pair of numbers a thousand times a second
+  // many: how many lines of it, far: from how far away, above: only from up there, if there is somebody sitting in front.
+  function breeze(many, far, above) {
+    const from = () => (above ? rnd(-2.9, -1.5) : rnd(0, TAU)),
+      wisps = Array.from({ length: many }, () => ({ a: from(), d: Math.random(), v: rnd(0.8, 1.3), t: V.t }));
+    let m = null,
+      r = 0;
+    const at = (w, d) => {
+      const a = w.a + 1.5 * Math.sqrt(d),
+        R = r * 0.7 + Math.pow(d, 1.5) * V.U * far;
+      X = m.x + Math.cos(a) * R * 1.3;
+      Y = m.y + Math.sin(a) * R * 0.85;
+    };
+    // to: whose mouth, size: how large it is, k: how hard it blows, loose: whatever is being blown about, with where it was a moment ago
+    return (c, to, size, k, loose = []) => {
+      if (k < 0.02) return;
+      m = to;
+      r = size;
+      const way = new Path2D();
+      for (const w of wisps) {
+        w.d -= (V.calm ? 0.3 : 0.75) * w.v * (V.t - w.t);
+        w.t = V.t;
+        if (w.d < 0) Object.assign(w, { a: from(), d: rnd(0.45, 1) });
+        const l = Math.min(0.24, (1.06 - w.d) * 0.7);
+        at(w, w.d);
+        way.moveTo(X, Y);
+        for (let i = 1; i < 7; i++) {
+          at(w, w.d + (l * i) / 6);
+          way.lineTo(X, Y);
+        }
+      }
+      for (const L of loose) {
+        way.moveTo(L.x, L.y);
+        way.lineTo(L.px, L.py);
+      }
+      c.lineCap = c.lineJoin = 'round';
+      c.lineWidth = Math.max(4, V.U * 0.0105);
+      c.strokeStyle = `rgba(13,58,53,${0.32 * k})`;
+      c.stroke(way);
+      c.lineWidth = Math.max(2, V.U * 0.0052);
+      c.strokeStyle = `rgba(240,250,246,${0.85 * k})`;
+      c.stroke(way);
+    };
   }
 
   /* ---------- coming forward ---------- */
@@ -539,10 +654,12 @@
       D = TE.game.derived,
       crew = [],
       order = Object.keys(CREW).sort((a, b) => (D.toad[b].n > 0 ? 1 : 0) - (D.toad[a].n > 0 ? 1 : 0));
-    let live = A.running(),
-      clock = A.clock(),
+    let live = false,
+      clock = 0,
+      wall = 0,
       hits = 0,
       tried = 0,
+      meant = 0, // taps that cannot have been about anything else
       note = null, // 'early', or 'late'
       closed = 0;
     const green = (S().flags.encore || 0) < 2, // has not got the hang of it yet
@@ -554,23 +671,42 @@
     middle();
     s.beatAt = -9;
     s.beats = list;
-    const notes = [],
-      joined = o => crew.includes(o.id) || (o.id === 'peeper' && q.giga);
-    const left = b => b.at + A.lag() - A.clock(), // until it can be heard, and less than nothing once it has been
+    const joined = o => crew.includes(o.id) || (o.id === 'peeper' && q.giga);
+    // They sing by the clock of the sound card. If somebody switches the sound on or off it is another clock, and everything moves over.
+    const setWatch = () => {
+      live = A.running();
+      clock = A.clock();
+      wall = performance.now();
+    };
+    setWatch();
+    const left = b => {
+        if (A.running() !== live) {
+          const by = A.clock() - clock - (performance.now() - wall) / 1000;
+          for (const o of list) o.at += by;
+          setWatch();
+        }
+        return b.at + A.lag() - A.clock(); // until it can be heard, and less than nothing once it has been
+      },
       last = list[BEATS - 1];
     for (const b of list) b.left = () => left(b);
     A.hold(left(last) + 1.3);
     A.sfx('ahem', { at: first.at - gap * 2, gap });
 
-    function tap(x, y, soft_) {
+    // about: it was a tap on a fly, and may have had nothing to do with the music, so it has to be nearer to count, and is not held against you.
+    function tap(about) {
       if (t.auto || closed) return false;
-      let b = null;
-      const mis = b => -left(b) - (V.ptr.mouse ? 0 : FINGER); // below nothing is early
-      for (const o of list) if (!b || Math.abs(mis(o)) < Math.abs(mis(b))) b = o;
-      const e = mis(b);
-      if (e < -gap * 0.6 || e > gap * 0.6) return false; // it has not begun
-      if (b.got) return true;
-      if (e > -EARLY && e < LATE && b.shy < 2) {
+      const b = least(list, o => Math.abs(left(o))),
+        e = -left(b) - (V.ptr.mouse ? 0 : FINGER); // below nothing is early
+      if (Math.abs(e) > gap * 0.6) return false; // it has not begun
+      if (b.got) {
+        // whoever only hammers away at it is making it harder for himself
+        const next = list[b.i + 1];
+        if (next && !about && V.t > b.got + 0.13) next.shy++;
+        return true;
+      }
+      if (!about) meant++;
+      const k = (about ? 0.6 : 1) * Math.pow(0.45, b.shy);
+      if (e > -EARLY * k && e < LATE * k) {
         b.got = V.t;
         hits++;
         tried++;
@@ -580,7 +716,7 @@
         q.sqv = 6;
         for (const o of V.toads) if (o.id === id) cheer(o, 1);
         if (!V.calm) V.burst(s.x, s.y, 6, [GOLD, CREAM], 0.9, 0.9);
-      } else if (!soft_) {
+      } else if (!about) {
         b.shy++;
         tried++;
         note = { text: e < 0 ? 'early' : 'late', t: V.t };
@@ -589,25 +725,10 @@
       return true;
     }
     s.tap = tap;
-    const cheer = (o, k) => {
-      o.puffTo = 1;
-      o.puffT = 0.18;
-      if (!V.calm) V.hop(o, 0.34 * k);
-    };
-    // What they sing can be seen: one note from each kind on every beat, and a light on all of them.
-    const sing = (o, big) => {
-      const m = V.mouthOf(o);
-      if (notes.length < 40) notes.push({ x: m.x, y: m.y - o.size * 0.2, t: 0, z: V.U * (big ? 0.08 : 0.05), side: Math.random() < 0.5 ? -1 : 1, col: big ? GOLD : CREAM });
-    };
-    s.step = dt => {
+    s.step = () => {
       middle();
-      // somebody has switched the sound on or off, and that is another clock
-      const now = A.clock();
-      if (A.running() !== live) {
-        live = !live;
-        for (const b of list) b.at += now - clock - dt;
-      }
-      clock = now;
+      left(last);
+      setWatch();
       for (const b of list) {
         const l = left(b);
         if (!b.sung && l < 0.16) {
@@ -627,15 +748,12 @@
         }
         if (!b.end && l < -LATE) b.end = V.t;
       }
-      for (const n of notes) n.t += dt;
-      while (notes.length && notes[0].t > 1.1) notes.shift();
       if (!closed && left(last) < -LATE - 0.05) {
         closed = V.t;
-        const n = t.auto || !tried ? -1 : hits;
         if (hits > BEATS / 2) S().flags.encore = (S().flags.encore || 0) + 1;
         t.at = { x: s.x, y: s.y };
-        t.word = n >= 0 ? `${word(n)} out of ${word(BEATS)}` : '';
-        if (n === BEATS) for (const o of V.toads) V.after((o.x / V.W) * 0.3, () => V.hop(o, 0.9));
+        t.word = meant || hits > 4 ? `${word(hits)} out of ${word(BEATS)}` : '';
+        if (hits === BEATS) for (const o of V.toads) V.after((o.x / V.W) * 0.3, () => V.hop(o, 0.9));
       }
       if (closed && !s.last && V.t > closed + 0.35) {
         s.last = true;
@@ -674,13 +792,6 @@
         w = Math.max(2.4, U * 0.0052),
         go = U * 0.17; // how far apart they are
       if (t.auto) return;
-      for (const n of notes) {
-        const u = n.t / 1.1,
-          z = n.z * (0.6 + 0.4 * eOut(Math.min(1, u * 6)));
-        c.globalAlpha = 1 - ramp(u, 0.55, 1);
-        c.drawImage(quaver(n.col), n.x + n.side * U * (0.015 + 0.02 * Math.sin(u * 7)) - z * 0.4, n.y - U * 0.17 * eOut(u) - z, z * 0.8, z);
-      }
-      c.globalAlpha = 1;
       hoop(c, x, y, r, w * 1.5, MINT, 0.75 * fade());
       for (const b of list) {
         const l = left(b),
@@ -688,7 +799,7 @@
         if (b.got) {
           const p = (V.t - b.got) / 0.32;
           if (p < 1) hoop(c, x, y, r * (1 + 0.45 * eOut(p)), w * 2.4 * (1 - p) + 0.5, GOLD, 1 - p);
-        } else if (u < 2.3 && !b.end) hoop(c, x, y, r + Math.max(0, u) * go, w * 1.25, b.shy > 1 ? '#8fb5ab' : CREAM, clamp((2.3 - u) * 1.4, 0, 1) * (u < 0 ? 1 - ramp(-l, 0, LATE) : 1));
+        } else if (u < 2.3 && !b.end) hoop(c, x, y, r + Math.max(0, u) * go, w * 1.25, b.shy ? '#8fb5ab' : CREAM, clamp((2.3 - u) * 1.4, 0, 1) * (u < 0 ? 1 - ramp(-l, 0, LATE) : 1));
       }
       // eight of them, and how many you have had
       c.globalAlpha = fade();
@@ -720,7 +831,7 @@
     const s = what === 'down' && showing('peeper');
     if (!s) return false;
     const fly = V.near(x, y, V.reach()).length > 0;
-    if (!s.tap(x, y, fly) || fly) return false;
+    if (!s.tap(fly) || fly) return false;
     V.sweepIn = 0.25; // and not the beginning of a long lick
     return true;
   });
@@ -729,7 +840,7 @@
       'keydown',
       e => {
         const s = e.code === 'Space' && !e.repeat && showing('peeper');
-        if (s && !document.querySelector('dialog') && !e.target.matches('input,textarea,select')) s.tap(0, 0, true);
+        if (s && !document.querySelector('dialog') && !e.target.matches('input,textarea,select')) s.tap();
       },
       true
     );
@@ -751,16 +862,6 @@
     A.hold(t.time + 0.2);
     A.sfx('surface');
     const time = () => S().buffs.stare || 0;
-    const release = f => {
-      const h = f.hung;
-      f.hung = null;
-      f.flee = f.see = 0;
-      if (f.dead || f.held || f.loose) return;
-      f.wait = 0;
-      f.vx = rnd(-1, 1) * V.U * 0.3;
-      f.vy = rnd(-1, 0.4) * V.U * 0.3;
-      if (h && h.still) f.stay = Math.min(f.stay, 0.3);
-    };
     s.step = dt => {
       const left = time(),
         wave = (s.time - SHUT - 0.1) * SPREAD * V.U;
@@ -785,19 +886,11 @@
             f.flee = f.special ? 1.4 : 2.7;
           }
           if (f.see > V.t || away(f, from) > wave || f.grow < 0.95 || f.x < V.W * 0.03 || f.x > V.W * 0.95 || f.y < V.H * 0.07 || behind(f)) continue;
-          f.hung = { x: f.x, y: f.y, t: f.t, rot: f.rot, still: f.still, at: V.t };
+          hang(f);
           seen++;
           if (tinks++ < 2 && (s.time < SHUT + 0.8 || Math.random() < 0.5)) A.sfx('hang', { n: seen, pan: panOf(f.x) });
         }
-        const h = f.hung;
-        if (f.still) f.stay += dt;
-        else {
-          f.x = h.x;
-          f.y = h.y;
-          f.vx = f.vy = 0;
-          f.rot = h.rot;
-        }
-        f.t = h.t;
+        hold(f, dt);
       }
       if ((beatIn -= dt) < 0 && left > 0.5) {
         beatIn = left < 3 ? 0.55 : 1.1;
@@ -806,7 +899,7 @@
       return left <= 0 && s.time > 0.3;
     };
     s.end = cut => {
-      for (const f of V.flies) if (f.hung || f.see) release(f);
+      for (const f of V.flies) if (f.hung || f.see) letGo(f);
       A.resume();
       if (!cut) A.sfx('blink');
       solo.back();
@@ -833,22 +926,19 @@
     };
     s.middle = (c, W, H, U) => {
       if (k < 0.01) return;
-      // by day it takes the other colours away, and by night, when there are not many left, it adds its own
-      const n = TE.light.night || 0;
+      // By day it takes the other colours away, and by night, when there are not many left, it adds some of its own. One sheet for all of it.
+      const n = Math.round((TE.light.night || 0) * 4) / 4,
+        share = (much, v) => Math.round(255 - (255 - v) * much);
       c.globalCompositeOperation = 'multiply';
-      c.fillStyle = `rgba(190,72,58,${lerp(0.62, 0.42, n) * k})`;
-      c.fillRect(-20, -20, W + 40, H + 40);
-      c.globalCompositeOperation = 'source-over';
-      if (n > 0.05) {
-        c.fillStyle = `rgba(150,38,34,${0.24 * n * k})`;
-        c.fillRect(-20, -20, W + 40, H + 40);
-      }
-      c.globalAlpha = lerp(0.75, 0.5, n) * k;
+      c.globalAlpha = k;
       c.drawImage(
-        sheet('hush', 96, 96, (g, w) => {
-          const v = g.createRadialGradient(w / 2, w * 0.42, w * 0.2, w / 2, w * 0.42, w * 0.72);
-          v.addColorStop(0, 'rgba(40,6,14,0)');
-          v.addColorStop(1, 'rgba(40,6,14,1)');
+        sheet('hush' + n, 96, 96, (g, w) => {
+          const v = g.createRadialGradient(w / 2, w * 0.42, w * 0.2, w / 2, w * 0.42, w * 0.72),
+            much = lerp(0.62, 0.4, n),
+            col = [190, 72, 58].map(q => share(much, q)),
+            dark = lerp(0.34, 0.55, n);
+          v.addColorStop(0, `rgb(${col})`);
+          v.addColorStop(1, `rgb(${col.map(q => Math.round(q * dark))})`);
           g.fillStyle = v;
           g.fillRect(0, 0, w, w);
         }),
@@ -858,9 +948,14 @@
         H + 40
       );
       c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
+      if (n) {
+        c.fillStyle = `rgba(150,38,34,${0.24 * n * k})`;
+        c.fillRect(-20, -20, W + 40, H + 40);
+      }
       c.globalCompositeOperation = 'lighter';
       const late = time() < 2 && !V.calm ? 0.8 + 0.2 * Math.sin(V.t * 19) : 1;
-      for (const e of E) shine(c, '255,70,48', e.x, e.y, e.r * 2.6, 0.55 * open * late);
+      for (const e of E) shine(c, '255,60,40', e.x, e.y, e.r * 2.4, 0.62 * open * late, halo);
       c.globalCompositeOperation = 'source-over';
       for (const f of V.flies) if (f.hung && !f.dead) shine(c, '255,220,164', f.x, f.y, f.size * 0.95, 0.7 * late);
     };
@@ -886,7 +981,7 @@
     const solo = forward('bullfrog', 0.44, (q, p) => s.gapes(q, p)),
       q = solo.q,
       last = { x: V.ptr.x, y: V.ptr.y, on: false },
-      wisps = Array.from({ length: V.W < 500 ? 22 : 34 }, (_, i) => ({ a: i * 2.4, d: Math.random(), v: rnd(0.8, 1.3) })),
+      blow = breeze(V.W < 500 ? 22 : 34, 0.62),
       cloud = [];
     let n = 0,
       wind = 0,
@@ -1112,38 +1207,10 @@
         m = mouth();
       if (k > 0.01) spotlight(c, m.x, m.y - q.size * 0.1, q.size * 0.62, 0.42 * k, W, H);
     };
-    // You cannot see the wind, only what is in it.
     s.flies = (c, W, H, U) => {
       const m = mouth(),
         r = size();
-      if (wind > 0.02) {
-        const way = new Path2D(),
-          // round and round and in, like water down a drain. d: how far off it is, from 1 to 0
-          at = (w, d) => {
-            const a = w.a + 1.5 * Math.sqrt(d),
-              R = r * 0.7 + Math.pow(d, 1.5) * U * 0.62;
-            return [m.x + Math.cos(a) * R * 1.3, m.y + Math.sin(a) * R * 0.85];
-          };
-        for (const w of wisps) {
-          w.d -= (V.calm ? 0.3 : 0.75) * w.v * (V.t - (w.t || V.t));
-          w.t = V.t;
-          if (w.d < 0) Object.assign(w, { a: rnd(0, TAU), d: rnd(0.45, 1) });
-          const l = Math.min(0.24, (1.06 - w.d) * 0.7);
-          way.moveTo(...at(w, w.d));
-          for (let i = 1; i < 7; i++) way.lineTo(...at(w, w.d + (l * i) / 6));
-        }
-        for (const L of loose) {
-          way.moveTo(L.x, L.y);
-          way.lineTo(L.px, L.py);
-        }
-        c.lineCap = c.lineJoin = 'round';
-        c.lineWidth = Math.max(4, U * 0.0105);
-        c.strokeStyle = `rgba(13,58,53,${0.32 * wind})`;
-        c.stroke(way);
-        c.lineWidth = Math.max(2, U * 0.0052);
-        c.strokeStyle = `rgba(240,250,246,${0.85 * wind})`;
-        c.stroke(way);
-      }
+      blow(c, m, r, wind, loose);
       if (cloud.length) {
         // It has been in there for a while.
         const p = ramp(s.time, burp, burp + 1.1);
@@ -1206,6 +1273,11 @@
     MOST = 12,
     STEP = 0.042, // a dozen in half a second
     HOP = 0.055; // how long a spark is in the air
+  const STRING = [
+    [0.0145, 'rgba(18,52,116,.8)'],
+    [0.0078, '#58b4ff'],
+    [0.0028, '#f2fbff']
+  ];
   const BLUE = { edge: '#17418a', mid: '#3f9cf0', core: 'rgba(214,240,255,.8)', wet: 'rgba(240,250,255,.95)', k: 1.12 };
   let game = null,
     byHand = false, // you have caught something in this frame, and not only your tongue has
@@ -1216,47 +1288,142 @@
       if (!mine) byHand = true;
     });
   }
+  // A string of flies. from: whoever they have it from, take(f): counts one and says what it was worth, most: how many there may be.
+  // When there is nobody left to pass it on to, whoever began it slurps them in, one after the other, like spaghetti.
+  let strands = [];
+  const SLURP = 0.036,
+    WAY = 0.3;
+  function strand(from, who, take, most) {
+    const ch = { who, take, most, far: REACH, n: 0, sum: 0, next: STEP * 0.7, from: from.map(p => ({ x: p.x, y: p.y })), list: [], t: 0, go: -1, whole: false, done: 0 };
+    strands.push(ch);
+    return ch;
+  }
+  function pass(ch) {
+    const list = ch.list,
+      all = ch.from.concat(list),
+      last = all[all.length - 1],
+      crowd = V.flies.filter(f => V.plain(f) && f.grow > 0.6 && f.x > 4 && f.x < V.W - 4),
+      far = (crowd.length < 14 ? 1.6 : 1) * ch.far * V.U,
+      // it would rather go on than back, but if it has to it goes back
+      to = nearest(crowd, last, far) || least(crowd, f => all.reduce((n, p) => Math.min(n, away(f, p)), 1e9), far);
+    if (!to) return false;
+    const by = least(all, p => away(p, to) * (p === last ? 0.7 : 1));
+    ch.sum += ch.take(to);
+    ch.n++;
+    ch.t = 0;
+    ch.far = REACH;
+    to.dead = true;
+    list.push({ by, x: to.x, y: to.y, x0: to.x, y0: to.y, z: to.size * to.grow, id: to.look || to.type, seed: to.t, b: (ch.n % 2 ? 1 : -1) * rnd(0.6, 1.1), bend: rnd(-0.16, 0.16), t: 0, e: 0, down: false });
+    A.sfx('spark', { n: ch.n, pan: panOf(to.x) });
+    return true;
+  }
+  function slurp(ch, dt) {
+    const q = ch.who,
+      m = V.mouthOf(q);
+    if (ch.go < 0) A.sfx('slurp', { n: ch.n });
+    ch.go = Math.max(0, ch.go) + dt;
+    let left = 0;
+    ch.list.forEach((f, i) => {
+      const u = clamp((ch.go - i * SLURP) / WAY, 0, 1),
+        j = f.bend * Math.sin(u * Math.PI);
+      f.e = u * u * (1.5 - 0.5 * u);
+      f.x = lerp(f.x0, m.x, f.e) - (m.y - f.y0) * j;
+      f.y = lerp(f.y0, m.y, f.e) + (m.x - f.x0) * j;
+      if (u < 1) left++;
+      else if (!f.down) {
+        f.down = true;
+        if (!(q.gulp > 0.45)) q.gulp = 1;
+        q.sqv += 1.2;
+        A.sfx('glp');
+      }
+    });
+    for (const p of ch.from) Object.assign(p, m);
+    if (left) q.busy = Math.max(q.busy, 0.06);
+    else if (!ch.done) {
+      ch.done = V.t;
+      if (q.hero) TE.game.emit('swallow');
+    }
+  }
+  V.join('step', dt => {
+    if (!strands.length) return;
+    if (gone()) strands = [];
+    for (const ch of strands) {
+      ch.t += dt;
+      for (const f of ch.list) f.t += dt;
+      if (ch.whole && (ch.next -= dt) <= 0) slurp(ch, dt);
+      if (ch.whole) continue;
+      ch.next -= dt;
+      while (ch.next <= 0 && !ch.whole) {
+        ch.next += STEP;
+        if (ch.n >= ch.most || !pass(ch)) {
+          ch.whole = true;
+          ch.next = 0.14; // long enough to see what you have done
+        }
+      }
+    }
+    if (strands.some(ch => ch.done && V.t > ch.done + 0.45)) strands = strands.filter(ch => !ch.done || V.t < ch.done + 0.45);
+  });
+  V.join('flies', (c, W, H, U) => {
+    if (!strands.length) return;
+    // from each to whoever has it from them: a hop through the air, and then it is a string
+    const way = new Path2D();
+    for (const ch of strands)
+      for (const f of ch.list) {
+        if (f.down) continue;
+        const u = ramp(f.t, 0, HOP) / 6,
+          b = f.b * (1 - f.e) * (1 - 0.45 * ramp(f.t, 0.1, 0.5)),
+          dx = f.x - f.by.x,
+          dy = f.y - f.by.y;
+        way.moveTo(f.by.x, f.by.y);
+        for (let i = 1; i < 7; i++) {
+          const v = u * i,
+            j = b * v * (1 - v);
+          way.lineTo(f.by.x + dx * v - dy * j, f.by.y + dy * v + dx * j);
+        }
+      }
+    c.lineCap = c.lineJoin = 'round';
+    for (const [w, col] of STRING) {
+      c.lineWidth = Math.max(1.2, U * w);
+      c.strokeStyle = col;
+      c.stroke(way);
+    }
+    for (const ch of strands)
+      for (const f of ch.list) {
+        if (f.down || f.t < HOP) continue;
+        const u = (f.t - HOP) / 0.22;
+        shine(c, '70,170,255', f.x, f.y, f.z * (0.95 + 0.5 * Math.max(0, 1 - u)), 0.85);
+        drawFly(c, f.id, f.x, f.y, f.z * (1 - 0.4 * f.e), V.t + f.seed, f.e * 4 * Math.sign(f.bend), ch.go < 0 ? 0.3 + 0.2 * Math.sin(V.t * 40 + f.seed) : undefined);
+        if (u < 1) hoop(c, f.x, f.y, f.z * (0.4 + 0.5 * eOut(u)), Math.max(1, U * 0.0055 * (1 - u)), '#8fd2ff', 1 - u);
+      }
+  });
+  // One number for each of them, and it grows.
+  V.join('front', (c, W, H, U) => {
+    for (const ch of strands) {
+      if (!ch.n || !ch.sum) continue;
+      const f = ch.list[ch.list.length - 1],
+        z = U * (0.036 + 0.0026 * ch.n) * (1 + 0.25 * Math.max(0, 1 - ch.t / 0.09)),
+        up = Math.max(0, ch.go);
+      c.globalAlpha = 1 - ramp(up, 0.55, 0.95);
+      V.text(c, clamp(f.x0, z * 2.2, W - z * 2.2 - 40), Math.max(V.hudH + z, f.y0 - U * 0.045 - up * U * 0.05), '+' + TE.fmt(ch.sum), z, ch.n >= MOST ? GOLD : '#d9efff');
+    }
+    c.globalAlpha = 1;
+  });
   function contagious(s, t, done) {
     const q = star('dart');
-    let chains = [],
-      onWhip = null, // the chain of whatever is on the long tongue
+    let onWhip = null, // the string of whatever is on the long tongue
       flash = 0;
     const time = () => S().buffs.catching || 0;
     A.sfx('catching');
     if (q.giga) q.sqv = 9;
-    // A chain is a string of flies: list has the first of them in it, which are on their way down already, and pass() adds the others.
-    // go: how long it has been on its way into your mouth. Until then they hang there, and are blue.
-    function infect(from) {
-      if (chains.length > 8 || !from.length) return null;
-      const ch = { n: 0, sum: 0, next: STEP * 0.7, from: from.map(p => ({ x: p.x, y: p.y })), list: [], t: 0, go: -1 };
-      chains.push(ch);
-      return ch;
+    // One more has caught it. It is counted like any other fly that your tongue has bounced on to.
+    function take(f) {
+      if (t.auto) return 0;
+      mine = true;
+      const r = TE.game.catchFly('fly', undefined, f.daze ? 2 : f.still ? 1 : 0, true);
+      mine = false;
+      return r ? r.n : 0;
     }
-    function pass(ch) {
-      const list = ch.list,
-        near = list.length ? list : ch.from,
-        last = near[near.length - 1],
-        crowd = V.flies.filter(f => V.plain(f) && f.grow > 0.6 && f.x > 4 && f.x < V.W - 4),
-        far = (s.begun ? (crowd.length < 14 ? 1.6 : 1) * REACH : 0.6) * V.U,
-        // it would rather go on than back, but if it has to it goes back
-        to = least(crowd, f => away(f, last), far) || least(crowd, f => Math.min(...ch.from.concat(list).map(p => away(f, p))), far);
-      if (!to) return false;
-      const by = least(ch.from.concat(list), p => away(p, to) * (p === last ? 0.7 : 1));
-      let r = { n: 0 };
-      if (!t.auto) {
-        mine = true;
-        r = TE.game.catchFly('fly', undefined, to.daze ? 2 : to.still ? 1 : 0, true) || r;
-        mine = false;
-      }
-      to.dead = true;
-      s.begun = true;
-      ch.n++;
-      ch.sum += r.n;
-      ch.t = 0;
-      list.push({ ...{ by, x: to.x, y: to.y, x0: to.x, y0: to.y, z: to.size * to.grow, id: to.look || to.type, seed: to.t }, ...{ b: (ch.n % 2 ? 1 : -1) * rnd(0.3, 0.55), bend: rnd(-0.16, 0.16), t: 0, e: 0 } });
-      A.sfx('spark', { n: ch.n, pan: panOf(to.x) });
-      return true;
-    }
+    const infect = from => (from.length && strands.length < 9 ? strand(from, V.hero, take, MOST) : null);
     // Whatever has stuck to your tongue since the last time.
     function look() {
       for (const g of V.tongues) {
@@ -1269,39 +1436,9 @@
       else if (w.on.length > (w.given || 0)) {
         const had = w.on.slice(w.given || 0).filter(b => !b.paid);
         if (onWhip && onWhip.go < 0 && onWhip.n < MOST - 2) onWhip.from.push(...had.map(b => ({ x: b.x, y: b.y })));
-        else if (had.length) onWhip = infect(had);
+        else onWhip = infect(had) || onWhip;
       }
       if (w) w.given = w.on.length;
-    }
-    // Home, one after the other, like spaghetti.
-    const SLURP = 0.036,
-      WAY = 0.3;
-    function slurp(ch, dt) {
-      const m = V.mouthOf(V.hero),
-        was = ch.go;
-      ch.go += dt;
-      let left = 0;
-      ch.list.forEach((f, i) => {
-        const u = clamp((ch.go - i * SLURP) / WAY, 0, 1),
-          j = f.bend * Math.sin(u * Math.PI);
-        f.e = u * u * (1.5 - 0.5 * u);
-        f.x = lerp(f.x0, m.x, f.e) - (m.y - f.y0) * j;
-        f.y = lerp(f.y0, m.y, f.e) + (m.x - f.x0) * j;
-        if (u < 1) left++;
-        else if (!f.down) {
-          f.down = true;
-          if (!(V.hero.gulp > 0.45)) V.hero.gulp = 1;
-          V.hero.sqv += 1.2;
-          A.sfx('glp');
-        }
-      });
-      for (const p of ch.from) Object.assign(p, m);
-      if (left) V.hero.busy = Math.max(V.hero.busy, 0.06);
-      if (was < 0) A.sfx('slurp', { n: ch.n });
-      if (!left && !ch.done) {
-        ch.done = V.t;
-        TE.game.emit('swallow');
-      }
     }
     s.step = dt => {
       if (!s.gave && s.time > 0.4) {
@@ -1309,30 +1446,20 @@
         const E = eyesOf(q);
         s.gave = true;
         flash = V.t;
-        infect([{ x: (E[0].x + E[1].x) / 2, y: E[0].y }]);
+        const ch = infect([{ x: (E[0].x + E[1].x) / 2, y: E[0].y }]);
+        if (ch) ch.far = 0.6; // it is a long way to the first one
       }
       if (time() > 0) look();
-      for (const ch of chains) {
-        ch.t += dt;
-        for (const f of ch.list) f.t += dt;
-        if (ch.go >= 0) {
-          slurp(ch, dt);
-          continue;
-        }
-        ch.next -= dt;
-        while (ch.next <= 0 && !ch.whole) {
-          ch.next += STEP;
-          if (ch.n >= MOST || !pass(ch)) {
-            ch.whole = true;
-            ch.next = 0.14; // long enough to see what you have done
-          }
-        }
-        if (ch.whole && ch.next <= 0) ch.go = 0;
+      for (const f of V.flies) {
+        // there is always somebody who has to come and see for himself
+        if (!V.plain(f) || f.still) continue;
+        const edge = time() > 0 && (f.x < V.W * 0.08 || f.x > V.W * 0.92 || f.y < V.H * 0.08);
+        if (edge !== !!f.keen) f.flee = (f.keen = edge) ? 2.6 : 0;
       }
-      chains = chains.filter(ch => !ch.done || V.t < ch.done + 0.45);
-      return time() <= 0 && s.time > 0.6 && !chains.length;
+      return time() <= 0 && s.time > 0.6 && !strands.some(ch => ch.who.hero);
     };
     s.end = () => {
+      for (const f of V.flies) if (f.keen) f.keen = f.flee = 0;
       A.sfx('cured');
       done(0.5);
     };
@@ -1367,47 +1494,6 @@
         const E = eyesOf(q);
         hoop(c, (E[0].x + E[1].x) / 2, E[0].y, q.size * (0.2 + 0.5 * eOut(p)), U * 0.008 * (1 - p), BLUE.mid, 1 - p);
       }
-      if (!chains.length) return;
-      // from each to whoever has it from them: a hop through the air, and then it is a string
-      const way = new Path2D();
-      for (const ch of chains)
-        for (const f of ch.list) {
-          if (f.down) continue;
-          const u = ramp(f.t, 0, HOP),
-            b = f.b * 2 * (1 - f.e) * (1 - 0.45 * ramp(f.t, 0.1, 0.5)),
-            at = v => [lerp(f.by.x, f.x, v) - (f.y - f.by.y) * b * v * (1 - v), lerp(f.by.y, f.y, v) + (f.x - f.by.x) * b * v * (1 - v)];
-          way.moveTo(f.by.x, f.by.y);
-          for (let i = 1; i < 7; i++) way.lineTo(...at((u * i) / 6));
-        }
-      c.lineCap = c.lineJoin = 'round';
-      for (const [w, col] of [
-        [0.0145, 'rgba(18,52,116,.8)'],
-        [0.0078, '#58b4ff'],
-        [0.0028, '#f2fbff']
-      ]) {
-        c.lineWidth = Math.max(1.2, U * w);
-        c.strokeStyle = col;
-        c.stroke(way);
-      }
-      for (const ch of chains)
-        for (const f of ch.list) {
-          if (f.down || f.t < HOP) continue;
-          const u = (f.t - HOP) / 0.22;
-          shine(c, '70,170,255', f.x, f.y, f.z * (0.95 + 0.5 * Math.max(0, 1 - u)), 0.85);
-          drawFly(c, f.id, f.x, f.y, f.z * (1 - 0.4 * f.e), V.t + f.seed, f.e * 4 * Math.sign(f.bend), ch.go < 0 ? 0.3 + 0.2 * Math.sin(V.t * 40 + f.seed) : undefined);
-          if (u < 1) hoop(c, f.x, f.y, f.z * (0.4 + 0.5 * eOut(u)), Math.max(1, U * 0.0055 * (1 - u)), '#8fd2ff', 1 - u);
-        }
-    };
-    s.front = (c, W, H, U) => {
-      for (const ch of chains) {
-        if (!ch.n || !ch.sum) continue;
-        const f = ch.list[ch.list.length - 1],
-          z = U * (0.036 + 0.0026 * ch.n) * (1 + 0.25 * Math.max(0, 1 - ch.t / 0.09)),
-          up = Math.max(0, ch.go);
-        c.globalAlpha = 1 - ramp(up, 0.55, 0.95);
-        V.text(c, clamp(f.x0, z * 2.2, W - z * 2.2 - 40), Math.max(V.hudH + z, f.y0 - U * 0.045 - up * U * 0.05), '+' + TE.fmt(ch.sum), z, ch.n >= MOST ? GOLD : '#d9efff');
-      }
-      c.globalAlpha = 1;
     };
   }
   V.join('step', () => {
@@ -1415,7 +1501,7 @@
     byHand = false;
   });
   const ink = V.ink;
-  V.ink = q => (ink && ink(q)) || (q.hero && S().buffs.catching > 0 && showing('dart') ? BLUE : null);
+  V.ink = q => (ink && ink(q)) || ((q.hero && S().buffs.catching > 0 && showing('dart')) || q.blue > V.t ? BLUE : null);
   V.join('number', o => {
     if (S().buffs.stare > 0) Object.assign(o, { size: o.size * 1.2, col: GOLD });
   });
@@ -1426,84 +1512,151 @@
   /* ---------- the small ones ---------- */
   // A hundred of a kind, and now and then a few of them do it for no reason. It has been paid already, and acts.js says how much.
   const small = {
+    // all five of them, on the same beat
     common() {
       const list = ours('common').filter(able),
-        b = A.next(0.4, 4);
-      for (const q of list) V.after(0.02, () => ((q.sqv = 11), (q.aimAt = { x: q.x, y: 0, t: V.t + b.wait })));
-      V.after(b.wait - 0.07, () => {
+        b = A.next(0.42, 2);
+      if (!list.length) return;
+      const s = { kind: 'few', time: 0 };
+      s.step = dt => {
+        for (const q of list)
+          if (s.time < b.wait - 0.07) {
+            q.sq += (soft(ramp(s.time, 0.05, 0.3)) - q.sq) * towards(24, dt);
+            q.sqv = 0;
+          }
+        if (s.time < b.wait - 0.07) return false;
         for (const q of list) if (able(q)) V.strike(q);
-        A.sfx('slap');
-      });
+        A.sfx('slap', { at: b.at });
+        return true;
+      };
+      s.pose = (q, p) => {
+        if (!list.includes(q)) return;
+        p.awake = true;
+        p.cheeks = 0.8 * ramp(s.time, 0.05, 0.3);
+        p.look = { x: 0, y: -0.9 };
+      };
+      shows.push(s);
     },
+    // four notes, from left to right, and the last one together
     peeper() {
-      const list = ours('peeper');
-      let b = A.next(0.2, 2);
-      TUNE.slice(4).forEach((g, i) => {
-        const wait = b.wait + i * A.BEAT * 2;
-        A.sfx('pipe', { at: b.at + i * A.BEAT * 2, g: g[0], pan: 0.3 });
-        V.after(wait, () => {
-          for (const q of list) {
-            q.puffTo = 1;
-            q.puffT = 0.16;
-            if (!V.calm) V.hop(q, 0.3 + 0.1 * i);
+      const list = ours('peeper').sort((a, b) => a.x - b.x),
+        b = A.next(0.2, 2),
+        gap = A.BEAT * 2;
+      if (!list.length) return;
+      [5, 7, 8, 10].forEach((g, i) => {
+        A.sfx('pipe', { at: b.at + i * gap, g, pan: panOf(list[0].x) });
+        V.after(b.wait + i * gap, () => {
+          for (const q of i < 3 ? [list[i % list.length]] : list) {
+            cheer(q, i < 3 ? 1 : 1.6);
+            sing(q, i === 3);
           }
         });
       });
     },
+    // whatever is near enough stops where it is, for as long as they can keep it up
     redeye() {
       const list = ours('redeye');
       if (!list.length) return;
       const s = { kind: 'glance', time: 0 },
-        had = [];
-      s.step = () => {
-        for (const q of list)
+        x = list.reduce((n, q) => n + q.x, 0) / list.length,
+        y = list.reduce((n, q) => n + q.y - q.size * 0.9, 0) / list.length,
+        had = [],
+        k = () => soft(ramp(s.time, 0.12, 0.3)) * (1 - soft(ramp(s.time, 1.5, 1.8)));
+      s.step = dt => {
+        if (k() > 0.6)
           for (const f of flies())
-            if (!f.hung && had.length < 9 && away(f, q) < V.U * 0.3) {
+            if (!f.hung && had.length < 14 && Math.hypot(f.x - x, f.y - y) < V.U * 0.34) {
+              hang(f);
               had.push(f);
-              f.hung = { x: f.x, y: f.y, t: f.t, rot: f.rot };
+              if (had.length < 4) A.sfx('hang', { n: had.length, pan: panOf(f.x) });
             }
-        for (const f of had) if (!f.dead && !f.held && !f.loose && f.hung) Object.assign(f, { x: f.hung.x, y: f.hung.y, t: f.hung.t, rot: f.hung.rot, vx: 0, vy: 0 });
-        return s.time > 1.3;
+        for (const f of had) if (f.hung && !f.dead && !f.held && !f.loose) hold(f, dt);
+        return s.time > 1.8;
       };
-      s.pose = (q, p) => list.includes(q) && ((p.wide = 1), (p.blink = 0));
-      s.end = () => had.forEach(f => (f.hung = null));
-      A.sfx('hang', { n: 3 });
+      s.pose = (q, p) => {
+        if (!list.includes(q)) return;
+        p.blink = s.time < 0.14 ? 1 : 0;
+        p.wide = k();
+        p.look = { x: 0, y: -0.2 };
+      };
+      s.middle = (c, W, H, U) => {
+        redden(c, x, y, U * 0.42, 0.85 * k());
+        c.globalCompositeOperation = 'lighter';
+        for (const q of list) for (const e of eyesOf(q)) shine(c, '255,60,40', e.x, e.y, e.r * 2.4, 0.6 * k(), halo);
+        c.globalCompositeOperation = 'source-over';
+        for (const f of had) if (f.hung && !f.dead) shine(c, '255,220,164', f.x, f.y, f.size * 0.95, 0.7 * k());
+      };
+      s.end = () => had.forEach(f => f.hung && letGo(f));
       shows.push(s);
     },
+    // one of them breathes in, and three flies had not expected that
     bullfrog() {
-      const q = pick(ours('bullfrog'));
+      const q = ours('bullfrog').sort((a, b) => b.v - a.v)[0]; // whoever nobody is sitting in front of
       if (!q) return;
       const m = V.mouthOf(q),
         s = { kind: 'sip', time: 0 },
+        blow = breeze(11, 0.27, true),
+        k = () => soft(ramp(s.time, 0.1, 0.35)) * (1 - ramp(s.time, 1.3, 1.45)),
         list = flies()
           .filter(f => !f.hung && !f.loose)
           .sort((a, b) => away(a, m) - away(b, m))
           .slice(0, 3)
-          .map((f, i) => ({ f, x: f.x, y: f.y, z: f.size, at: 0.25 + i * 0.14 }));
+          .map((f, i) => ({ f, x0: f.x, y0: f.y, x: f.x, y: f.y, px: f.x, py: f.y, z: f.size, at: 0.3 + i * 0.16 }));
       for (const L of list) L.f.held = true;
-      s.step = () => {
+      s.step = dt => {
         for (const L of list) {
-          const u = ramp(s.time, L.at, L.at + 0.5),
-            e = u * u;
-          Object.assign(L.f, { x: lerp(L.x, m.x, e), y: lerp(L.y, m.y, e) + Math.sin(u * 9) * V.U * 0.006, rot: u * 7, size: L.z * (1 - 0.6 * e) });
-          if (u >= 1) L.f.dead = true;
+          const u = ramp(s.time, L.at, L.at + 0.62),
+            e = u * u,
+            f = L.f;
+          if (f.dead) continue;
+          L.x = lerp(L.x0, m.x, e) + Math.sin(u * 8) * V.U * 0.02 * (1 - u);
+          L.y = lerp(L.y0, m.y, e);
+          L.px += (L.x - L.px) * towards(13, dt);
+          L.py += (L.y - L.py) * towards(13, dt);
+          Object.assign(f, { x: L.x, y: L.y, rot: u * (V.calm ? 1 : 9), size: L.z * (1 - 0.55 * e) });
+          if (u < 1) continue;
+          f.dead = true;
+          q.sqv += 2;
+          A.sfx('glp');
         }
-        return s.time > 1.5;
+        if (s.time > 2.15 && !s.last) {
+          s.last = true;
+          q.sqv = 6;
+          A.sfx('burp', { k: 0.12 });
+          for (let i = 0; i < 3; i++) V.puffs.push({ x: m.x, y: m.y, vx: rnd(-0.03, 0.03) * V.U, vy: -rnd(0.07, 0.13) * V.U, r: rnd(0.008, 0.014) * V.U, t: -i * 0.06, life: 0.8 });
+        }
+        return s.time > 2.4;
       };
       s.end = () => list.forEach(L => (L.f.dead = true));
       s.pose = (o, p) => {
         if (o !== q) return;
-        p.open = Math.sin(ramp(s.time, 0, 1.1) * Math.PI) > 0.2 ? 1 : 0;
-        if (s.time > 1.1) p.cheeks = 0.8;
+        p.awake = true;
+        p.open = s.time < 1.4 ? soft(ramp(s.time, 0, 0.3)) : s.last ? 0.4 : 0;
+        if (s.time > 1.4 && !s.last) {
+          p.cheeks = 0.9;
+          p.look = { x: s.time < 1.75 ? -1 : 1, y: 0 };
+        }
       };
+      s.flies = c => blow(c, m, q.size * 0.18, k(), list.filter(L => !L.f.dead));
       A.sfx('sip');
       shows.push(s);
     },
+    // one of them has a blue tongue, and there are four more on the end of it
     dart() {
-      const q = pick(ours('dart').filter(able));
-      if (!q) return;
-      V.strike(q);
-      A.sfx('spark', { n: 1 });
+      const q = ours('dart').filter(able).sort((a, b) => b.x - a.x)[0],
+        f = q && nearest(flies().filter(f => !f.still), q, V.U * 0.7);
+      if (!f) return;
+      f.held = true;
+      q.blue = V.t + 1.6;
+      V.shoot(q, f, {
+        w: 1.1,
+        onHit(g) {
+          V.stick(g, f);
+          V.smack(f.x, f.y, f.size * 0.5);
+          strand([f], q, () => 0, 4);
+        }
+      });
+      A.sfx('spark', { n: 0, pan: panOf(q.x) });
     }
   };
 
@@ -1516,71 +1669,93 @@
     paint(c);
     c.restore();
   };
-  const bug = (c, x, y, z, rot = 0) => drawFly(c, 'fly', x, y, z, 0, rot, 0.35);
+  // Painted afresh, and not from a stamp, because nobody knows how large it is going to be.
+  function bug(c, x, y, z, rot = 0) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(rot);
+    c.scale(z / 40, z / 40);
+    TE.flies.FLIES.fly(c, 0.35, 0);
+    c.restore();
+  }
   const icons = {
+    // six of them, and one fly
     common: icon(c => {
       for (const [w, col] of [
-        [5.4, '#a82a4c'],
-        [3.2, '#ff6d8a']
+        [6, '#a82a4c'],
+        [3.6, '#ff6d8a']
       ]) {
         c.beginPath();
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * TAU + 0.52;
-          c.moveTo(Math.cos(a) * 24, Math.sin(a) * 24);
+          c.moveTo(Math.cos(a) * 25, Math.sin(a) * 25);
           c.lineTo(Math.cos(a) * 8, Math.sin(a) * 8);
         }
         c.lineWidth = w;
         c.strokeStyle = col;
         c.stroke();
       }
-      bug(c, 0, 0, 25);
+      bug(c, 0, 1, 29);
     }),
+    // a note, and a ring on its way to it
     peeper: icon(c => {
-      hoop(c, 0, 0, 18, 1.6, CREAM, 0.6);
-      hoop(c, 0, 0, 12, 2, CREAM, 0.85);
-      hoop(c, 0, 0, 6.4, 2.6, GOLD);
+      hoop(c, 0, 0, 19.5, 1.7, CREAM, 0.75);
+      hoop(c, 0, 0, 14, 2.6, GOLD);
+      c.drawImage(quaver(CREAM), -7.6, -10.4, 16, 20);
     }),
     redeye: icon(c => {
-      oval(c, 0, 0, 16.5, 16.5);
+      oval(c, 0, 0, 18.5, 18.5);
       c.fillStyle = '#17502a';
       c.fill();
-      oval(c, 0, 0, 13.6, 13.6);
+      oval(c, 0, 0, 15.4, 15.4);
       c.fillStyle = '#e4362f';
       c.fill();
-      oval(c, 0, 0, 3, 10.4);
+      oval(c, 0, 0, 3.4, 12);
       c.fillStyle = '#1b0a0c';
       c.fill();
-      oval(c, 4.6, -5.4, 2.9, 2.6);
+      oval(c, 5.4, -6.2, 3.2, 2.9);
       c.fillStyle = 'rgba(255,255,255,.92)';
       c.fill();
     }),
+    // most of a bullfrog is mouth
     bullfrog: icon(c => {
-      oval(c, 0, 2, 15.5, 12.4);
-      c.fillStyle = '#33401a';
+      const { skin, ink } = LOOKS.bullfrog;
+      oval(c, 0, 3, 23, 19);
+      c.fillStyle = skin;
       c.fill();
-      oval(c, 0, 2.4, 12.8, 9.8);
+      for (const d of [-1, 1]) {
+        oval(c, d * 11, -12.5, 7.4, 7.4);
+        c.fillStyle = ink;
+        c.fill();
+        oval(c, d * 11, -12.5, 5.6, 5.6);
+        c.fillStyle = LOOKS.bullfrog.eye.iris;
+        c.fill();
+        oval(c, d * 10, -11.4, 3.2, 2.2);
+        c.fillStyle = '#1b1a14';
+        c.fill();
+      }
+      oval(c, 0, 6.5, 17, 11.5);
+      c.fillStyle = ink;
+      c.fill();
+      oval(c, 0, 6.8, 14.8, 9.3);
       c.fillStyle = '#7d1f35';
       c.fill();
-      bug(c, 1, 1, 15, 0.5);
+      bug(c, 1, 5.5, 18, 0.6);
     }),
+    // three on a string
     dart: icon(c => {
-      for (const [w, col] of [
-        [6, '#17418a'],
-        [3, '#8fd2ff']
-      ]) {
+      for (const [w, col] of STRING) {
         c.beginPath();
-        c.moveTo(-13, 9);
-        c.lineTo(-5, 1);
-        c.lineTo(-1, 6);
-        c.lineTo(8, -3);
-        c.lineTo(13, -9);
-        c.lineWidth = w;
+        c.moveTo(-14, 10);
+        c.quadraticCurveTo(-13, -9, 0, 1);
+        c.quadraticCurveTo(11, 9, 13, -10);
+        c.lineWidth = w * 470;
         c.strokeStyle = col;
         c.stroke();
       }
-      bug(c, -12, 9, 13);
-      bug(c, 0, 2, 15);
-      bug(c, 12, -9, 17);
+      bug(c, -13, 9, 15, -0.3);
+      bug(c, 0, 1, 17);
+      bug(c, 12, -9, 19, 0.3);
     })
   };
 
@@ -1591,19 +1766,19 @@
     // Forty of them, through the nose.
     gasp(d, t, o) {
       const k = (o.secs || 0.7) * 1000;
-      for (let i = 0; i < 7; i++) grit(out(d, (i / 3 - 1) * 0.8, t), t + i * 0.022, { f: 380 + i * 45, f1: 1300 + i * 170, q: 0.9, a: k * (0.55 - i * 0.03), d: 70, l: 0.075 });
+      for (let i = 0; i < 7; i++) grit(out(d, (i / 3 - 1) * 0.8, t), t + i * 0.022, { f: 380 + i * 45, f1: 1300 + i * 170, q: 0.9, a: k * (0.55 - i * 0.03), d: 70, l: 0.17 });
     },
     // They leave together, and they get there together. out: how long they are on their way. n: how many flies.
     forty(d, t, o) {
       const z = t + (o.out || OUT),
         n = o.n || 0;
-      grit(d, t, { f: 520, f1: 3600, q: 1, a: (o.out || OUT) * 900, d: 30, l: 0.5 });
-      for (let i = 0; i < 6; i++) hit(out(d, (i / 2.5 - 1) * 0.8, t), t + i * 0.004, { f: [[0, 400 + i * 30], [16, 800 + i * 40]], a: 1, d: 34, l: 0.08 });
-      grit(d, z, { f: 3400, f1: 900, q: 0.7, a: 0.4, d: 85, l: 0.85 });
-      hit(d, z, { type: 'triangle', f: [[0, 420], [20, 180], [240, 140]], a: 1, h: 14, d: 300, l: 0.5 });
-      hit(d, z, { f: [[0, 170], [110, 52]], a: 2, h: 30, d: 360, l: 0.55 });
+      grit(d, t, { f: 520, f1: 3600, q: 1, a: (o.out || OUT) * 900, d: 30, l: 0.38 });
+      for (let i = 0; i < 6; i++) hit(out(d, (i / 2.5 - 1) * 0.8, t), t + i * 0.004, { f: [[0, 400 + i * 30], [16, 800 + i * 40]], a: 1, d: 34, l: 0.07 });
+      grit(d, z, { f: 3400, f1: 900, q: 0.7, a: 0.4, d: 85, l: 0.54 });
+      hit(d, z, { type: 'triangle', f: [[0, 420], [20, 180], [240, 140]], a: 1, h: 14, d: 300, l: 0.3 });
+      hit(d, z, { f: [[0, 170], [110, 52]], a: 2, h: 30, d: 360, l: 0.32 });
       const c = triad();
-      [c[0], c[2], c[0] + 5, c[1] + 5, c[2] + 5, c[0] + 10].forEach((g, i) => hit(d, z + 0.004 + i * 0.002, { type: 'triangle', f: at(g), a: 2, h: 20, d: 620, l: 0.12 }));
+      [c[0], c[2], c[0] + 5, c[1] + 5, c[2] + 5, c[0] + 10].forEach((g, i) => hit(d, z + 0.004 + i * 0.002, { type: 'triangle', f: at(g), a: 2, h: 20, d: 620, l: 0.095 }));
       for (let i = 0; i < Math.min(18, n); i++) {
         const x = at(5 + Math.floor(Math.random() * 9));
         hit(out(d, rnd(-0.8, 0.8), t), z + 0.012 + i * 0.011, { f: [[0, x * 1.8], [12, x]], a: 1, d: 70, l: 0.1 });
@@ -1612,13 +1787,13 @@
     },
     patter(d, t, o) {
       const f = at(10 + ((o.n * 3) % 7));
-      hit(d, t, { f: [[0, f * 0.7], [18, f]], a: 1, d: 70, l: 0.09 });
+      hit(d, t, { f: [[0, f * 0.7], [18, f]], a: 1, d: 70, l: 0.17 });
     },
     // Two bars' notice: somebody has cleared their throat.
     ahem(d, t, o) {
       for (const k of [0, 1]) {
-        hit(d, t + k * o.gap, { type: 'triangle', f: [[0, 900], [12, 620]], a: 0.6, d: 60, l: 0.2 });
-        grit(d, t + k * o.gap, { f: 2200, q: 1.4, a: 0.4, d: 16, l: 0.16 });
+        hit(d, t + k * o.gap, { type: 'triangle', f: [[0, 900], [12, 620]], a: 0.6, d: 60, l: 0.3 });
+        grit(d, t + k * o.gap, { f: 2200, q: 1.4, a: 0.4, d: 16, l: 0.24 });
       }
     },
     // One beat of it. The tune is there whatever you do, and then everybody who has come in so far.
@@ -1657,18 +1832,18 @@
     },
     // And comes down.
     thump(d, t) {
-      hit(d, t, { f: [[0, 120], [90, 38]], a: 1, h: 20, d: 420, l: 0.75 });
-      grit(d, t, { f: 900, f1: 260, q: 0.6, a: 1, d: 260, l: 0.55 });
+      hit(d, t, { f: [[0, 120], [90, 38]], a: 1, h: 20, d: 420, l: 0.56 });
+      grit(d, t, { f: 900, f1: 260, q: 0.6, a: 1, d: 260, l: 0.45 });
       grit(d, t + 0.05, { f: 2600, f1: 1100, q: 0.7, a: 30, d: 320, l: 0.2 });
     },
     // Something very large comes up, and would rather not be heard.
     surface(d, t) {
-      grit(d, t, { f: 300, f1: 1300, q: 0.9, a: 260, d: 240, l: 0.2 });
-      for (let i = 0; i < 4; i++) hit(d, t + 0.1 + i * 0.07, { f: [[0, 300 + i * 70], [30, 620 + i * 120]], a: 3, d: 60, l: 0.05 });
+      grit(d, t, { f: 300, f1: 1300, q: 0.9, a: 260, d: 240, l: 0.38 });
+      for (let i = 0; i < 4; i++) hit(d, t + 0.1 + i * 0.07, { f: [[0, 300 + i * 70], [30, 620 + i * 120]], a: 3, d: 60, l: 0.1 });
     },
     // A hand going past.
     waft(d, t) {
-      grit(d, t, { f: 600, f1: 1500, q: 1.3, a: 50, d: 90, l: 0.12 });
+      grit(d, t, { f: 600, f1: 1500, q: 1.3, a: 50, d: 90, l: 0.42 });
     },
     pipe(d, t, o) {
       VOICES.peeper(d, t, degree(o.g), 1);
@@ -1676,14 +1851,14 @@
     // Two eyes open, and a hand is laid on the strings.
     stare(d, t) {
       grit(d, t, { f: 3000, f1: 160, q: 0.8, a: 2, d: 420, l: 0.3 });
-      for (const [k, l] of [[1, 0.24], [1.006, 0.2], [1.5, 0.08], [2.01, 0.05]]) hit(d, t + 0.05, { f: hz(12) * k, a: 30, h: 260, d: 1900, l });
+      for (const [k, l] of [[1, 0.13], [1.006, 0.11], [1.5, 0.055], [2.01, 0.035]]) hit(d, t + 0.05, { f: hz(12) * k, a: 30, h: 260, d: 1900, l });
       hit(d, t + 0.05, { f: at(15), a: 2, d: 900, l: 0.05 });
     },
     // One more that has stopped where it was.
     hang(d, t, o) {
       const f = at(12 + ((o.n || 0) % 6));
-      hit(d, t, { f, a: 1, d: 130, l: 0.045 });
-      hit(d, t, { f: f * 2.76, a: 1, d: 50, l: 0.018 });
+      hit(d, t, { f, a: 1, d: 130, l: 0.1 });
+      hit(d, t, { f: f * 2.76, a: 1, d: 50, l: 0.04 });
     },
     // The only other thing there is to hear.
     hush(d, t, o) {
@@ -1720,7 +1895,7 @@
       grit(d, t, { f: 1500, f1: 500, q: 0.8, a: 0.4, d: 60, l: 0.5 });
     },
     sip(d, t) {
-      grit(d, t, { f: 420, f1: 1700, q: 1.6, a: 700, d: 160, l: 0.12 });
+      grit(d, t, { f: 420, f1: 1700, q: 1.6, a: 700, d: 160, l: 0.24 });
     },
     // Something you would rather not have touched.
     catching(d, t) {
@@ -1730,9 +1905,9 @@
     // One more has it. n: how many that makes.
     spark(d, t, o) {
       const f = at(5 + Math.min(12, o.n || 0));
-      hit(d, t, { type: 'triangle', f: [[0, f * 1.7], [9, f]], a: 0.6, d: 85, l: 0.17 });
-      hit(d, t, { type: 'square', f: [[0, f * 3], [12, f * 2]], a: 0.5, d: 26, l: 0.03 });
-      grit(d, t, { type: 'highpass', f: 5600, q: 0.7, a: 0.4, d: 16, l: 0.14 });
+      hit(d, t, { type: 'triangle', f: [[0, f * 1.7], [9, f]], a: 0.6, d: 95, l: 0.3 });
+      hit(d, t, { type: 'square', f: [[0, f * 3], [12, f * 2]], a: 0.5, d: 26, l: 0.045 });
+      grit(d, t, { type: 'highpass', f: 5600, q: 0.7, a: 0.4, d: 16, l: 0.26 });
     },
     cured(d, t) {
       [9, 7, 5].forEach((g, i) => hit(d, t + i * 0.07, { type: 'triangle', f: at(g), a: 2, d: 220, l: 0.09 }));
