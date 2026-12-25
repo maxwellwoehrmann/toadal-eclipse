@@ -1609,7 +1609,7 @@
       s.middle = (c, W, H, U) => {
         redden(c, x, y, U * 0.42, 0.85 * k());
         c.globalCompositeOperation = 'lighter';
-        for (const q of list) for (const e of eyesOf(q)) shine(c, '255,60,40', e.x, e.y, e.r * 2.4, 0.6 * k(), halo);
+        for (const q of list) for (const e of eyesOf(q)) shine(c, '255,60,40', e.x, e.y, e.r * 2.4, 0.34 * k(), halo);
         c.globalCompositeOperation = 'source-over';
         for (const f of had) if (f.hung && !f.dead) shine(c, '255,220,164', f.x, f.y, f.size * 0.95, 0.7 * k());
       };
