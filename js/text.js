@@ -401,7 +401,7 @@
     ['l3', 'Old soul', 'Metamorphose 15 times', S => S.life.metas >= 15, 'You have been here before. You have been here before.'],
     ['l4', 'In a hurry', 'Finish a life in under 10 minutes', S => S.life.metas && S.life.fastest <= 600, 'You did not stop to smell anything.'],
     ['l5', 'Somebody else', 'Live as 5 different animals', S => own(S.bodies) >= 5, 'It turns out they are all just hungry.'],
-    ['h1', 'Something on your head', 'Wear a hat', S => S.worn.length >= 1, 'Taller, mainly.'],
+    ['h1', 'Something on your head', 'Wear a hat', S => S.worn.some(h => h !== 'propeller'), 'Taller, mainly.'],
     ['h2', 'Too much', 'Wear three hats', S => S.worn.length >= 3, 'The top one has its own weather.'],
     ['h3', 'Hat stand', 'Own 10 hats', S => own(S.hats) >= 10, 'You only have the one head. For now.'],
     ['p1', 'Well travelled', 'Earn a star in 4 ponds', S => own(S.stars) >= 4, 'They were all slightly wrong. You miss them all.'],

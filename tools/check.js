@@ -1144,6 +1144,8 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   ok(!on() && S.hats.propeller, 'you can take it off');
   ok(sums() === was, 'it changes no number');
   g.wear('propeller', true);
+  for (let i = 0; i < 4; i++) g.tick(1);
+  ok(!S.ach.h1, 'the wart for a hat waits for one that needs room');
   S.spawn = S.laid = 1e9;
   g.buyGene('memory');
   for (const id of ['hat1', 'hat2']) ok(g.buyGene(id) && on(), 'it stays on when there is room for more: ' + id);
