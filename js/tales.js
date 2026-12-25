@@ -14,6 +14,7 @@
   const SAY = {
     box: 'Something is floating on the water. It has a lid.',
     tap: 'You could tap it, and find out.',
+    tap1: 'You could tap one, and find out.',
     box2: 'Another box. Somebody is careless.',
     stuck: 'The box is stuck in the reeds. It will wait. It is good at that.',
     dug: 'There was a box under the mud. Somebody was careless a long time ago.',
@@ -39,7 +40,9 @@
     stays: 'Somebody very large has followed you here. It got smaller on the way.',
     all: 'That is everything there is to be seen in a frog. They have noticed you looking.',
     blends: 'That is all thirty-six. Somebody ought to write them down. Somebody has.',
-    // while you were out
+    // while you were out. If you have never seen a box he does not call it one
+    lid1: 'Something has got stuck in the reeds while you were out. It has a lid.',
+    lids: n => `${n} things have got stuck in the reeds while you were out. They have lids.`,
     away1: 'A box came while you were out. It is stuck in the reeds.',
     away: n => `${n} boxes came while you were out. They are stuck in the reeds.`,
     awayRipe: 'Somebody has been knocking on the inside of the egg. They have been very patient.',
@@ -109,7 +112,8 @@
     // What somebody is called for short. Maud in Two Cardigans is Maud, but The Boss is The Boss.
     nick = m => (/^(the|a|an|sir|lady|lord|dame|king|queen|prince|princess|mr|mrs|ms|miss|dr|old|little|big|saint|st)\.?$/i.test(m.split(' ')[0]) ? m : m.split(' ')[0]),
     count = n => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] || TE.fmt(n),
-    said = id => !!S.flags['b_' + id]; // the same flags as TE.main.once()
+    OURS = 'r.', // so that nothing in here has the same name as something in text.js
+    said = id => !!S.flags['b_' + OURS + id]; // as TE.main.once() writes it down
   const list = []; // what he means to say, the most important first
   let rest = 0, // he has only just said something
     beat = 0;
@@ -147,7 +151,7 @@
       t = typeof q.text === 'function' ? q.text() : q.text;
     if (!t) return void list.splice(i, 1);
     if (!TE.main.voice(t, { p: q.p, keep: 1 })) return; // somebody is calling, and nobody speaks. In a moment, perhaps
-    if (q.id) TE.main.once(q.id);
+    if (q.id) TE.main.once(OURS + q.id);
     list.splice(i, 1);
     rest = 1.5 + t.length * 0.05;
   }
@@ -180,7 +184,7 @@
     g.on('opened', p => {
       const r = p.rare;
       if (S.life.boxes > 1) return met(r);
-      TE.main.once('tier' + r.t); // one thing at a time
+      TE.main.once(OURS + 'tier' + r.t); // one thing at a time
       soon('one', () => SAY.one(r.m) + (S.lead.includes(r.u) || !R.of(r.u) ? '' : ' ' + SAY.where), { p: 5 });
     })
       .on('lead', p => {
@@ -291,8 +295,11 @@
     }
     if (ripe) soon('ripe2', SAY.awayRipe, { p: 3, wait: 1.5, off: () => !S.eggs.some(e => !e.left) });
     // The first few times. After that you know where to look.
-    const i = [0, 1, 2].find(i => !said('away' + i));
-    if (boxes && i !== undefined) soon('away' + i, boxes > 1 ? SAY.away(count(boxes)) : SAY.away1, { p: 3, wait: 1.5, off: () => !S.box.have });
+    const i = [0, 1, 2].find(i => !said('away' + i)),
+      never = !S.life.boxes && !said('box'),
+      [one, more] = never ? [SAY.lid1, SAY.lids] : [SAY.away1, SAY.away];
+    if (boxes && i !== undefined) soon('away' + i, boxes > 1 ? more(count(boxes)) : one, { p: 3, wait: 1.5, off: () => !S.box.have });
+    if (boxes && never) soon('tap', boxes > 1 ? SAY.tap1 : SAY.tap, { p: 3, wait: 12, long: 120, off: () => S.life.boxes > 0 });
   }
 
   function wire(game) {
