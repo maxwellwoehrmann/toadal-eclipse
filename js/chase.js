@@ -62,12 +62,16 @@
     const S = TE.game.state;
     if (C || !F.due(S) || S.specials.length || V.taken('chase') || V.whip || V.carry || V.lent || document.querySelector('.back,.post')) return;
     const f = V.newFly('fly', { x: -V.U * 0.1, y: V.H * 0.42, size: V.U * WIDE, grow: 1, held: true, paint });
-    C = F.now = { t: 0, f, from: [f.x, f.y], push: -9, tap: false };
+    C = F.now = { t: 0, seen: V.t, f, from: [f.x, f.y], push: -9, tap: false };
     V.flies.push(f);
     V.lookAt = f;
     // The others find that they are wanted elsewhere. Whoever is still in the picture can still be caught.
-    for (const o of V.flies)
-      if (o !== f && !o.special && !o.held) Object.assign(o, { still: false, perch: null, wait: 0, flee: 2.6, wx: o.x < V.W / 2 ? -120 : V.W + 120, wy: o.y - V.H * 0.06 });
+    for (const o of V.flies) {
+      if (o === f || o.special || o.held) continue;
+      Object.assign(o, { still: false, perch: null, wait: 0, flee: 2.6 });
+      o.wx = o.x < V.W / 2 ? -120 : V.W + 120;
+      o.wy = o.y - V.H * 0.06;
+    }
     A.sfx('buzz'); // it is the only one that you can hear
   }
   // Nobody comes by in the meantime, and nobody comes back before it has gone.
@@ -95,7 +99,7 @@
     else if (leave(f)) return end(true);
     if (dt > 0) f.rot += (clamp((f.x - was) / dt / V.U, -1, 1) * 0.5 - f.rot) * Math.min(1, dt * 9);
     // Everybody looks at it, with both eyes open.
-    V.hero.awe = { x: f.x, y: f.y, from: Math.min(V.t - 0.14, V.hero.awe ? V.hero.awe.from : V.t), until: V.t + 0.2 };
+    V.hero.awe = { x: f.x, y: f.y, from: C.seen, until: V.t + 0.2 };
     for (const q of V.toads) q.awake = V.t + 0.2;
     if (C.on === undefined) {
       if (C.t < IN) return;
@@ -228,11 +232,15 @@
   }
 
   /* ---------- your finger ---------- */
+  // You would like him to try. He goes when it has got there, and when you have been told about the wing.
+  F.hurry = () => {
+    if (C) C.tap = true;
+  };
   function touch(x, y, r, how, w) {
     if (!C) return false;
     const [mx, my, mr] = moon(),
       it = Math.hypot(x - C.f.x, y - C.f.y) < Math.max(r, V.U * 0.1) || Math.hypot(x - mx, y - my) < mr * 1.15;
-    if (it) C.tap = true; // he goes when it has got there, and you have been told about the wing
+    if (it) F.hurry();
     if (V.near(x, y, r).length) return false; // but somebody else under the same finger comes first
     if (C.tried !== undefined && C.off === undefined) {
       if (y > V.hz * V.H) return false;
@@ -309,7 +317,8 @@
       half = (z * C.em) / 2,
       p = tip(0);
     c.globalAlpha = Math.min(1, t / (V.calm ? 0.25 : 0.04)) * (1 - gone);
-    V.text(c, clamp(p.x, half + 14, V.W - half - (V.W > 640 ? 26 : 14)), p.y - z * 0.62, C.text, z * k, CREAM); // the edge of a wide pond is a little ragged
+    // the edge of a wide pond is a little ragged
+    V.text(c, clamp(p.x, half + 14, V.W - half - (V.W > 640 ? 26 : 14)), p.y - z * 0.62, C.text, z * k, CREAM);
     c.globalAlpha = 1;
   }
 
@@ -473,6 +482,6 @@
   V.join('sky', drawRope);
   V.join('top', drawShort);
   V.join('top', drawTitle);
-  V.stage.chase = () => !!(C || title !== null || TE.game.state.flags.title === 1);
+  V.stage.chase = () => !!(C || title !== null || (TE.game.state.flags.title === 1 && TE.game.state.flags.bent));
   F.look = look;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -524,7 +524,8 @@
       .on('streakEnd', p => p.pay && V.burp(p.n, p.pay))
       .on('full', p => {
         // It keeps for a moment, if your tongue is somewhere else.
-        const go = left => (left > 0 && (V.big > 0 || V.stage.glass() || V.stage.pairs() || V.stage.chase()) ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true));
+        const busy = left => V.big > 0 || V.stage.glass() || V.stage.chase() || (left > 7 && V.stage.pairs()),
+          go = left => (left > 0 && busy(left) ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true));
         go(12);
       })
       .on('burp', b => {
@@ -594,6 +595,7 @@
   const moonSays = n => (n < SAY.moon.length && !S.life.eclipses ? (n || innerWidth > 639 ? SAY.moon[n] : SAY.moonShort).replace('{reach}', dist(D.reach)) : '');
   function moonTap() {
     S.quiet = 0;
+    if (TE.chase.now) return TE.chase.hurry(); // there is something in front of it
     if (g.isReady() && TE.finale) return TE.finale.play();
     const n = S.life.moonTaps++,
       k = 0.3 + (0.62 * Math.log(D.reach / 0.1)) / Math.log(g.moonM() / 0.1),
