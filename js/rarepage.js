@@ -4,9 +4,14 @@
      card(u)                         everything about one of them, on a card of its own
      breed(ua, ub)                   trying two of them together, before anything is paid. Either of them can be left out
      place(slot)                     who is to have this place?
-     picks(choice, changed)          for the page between two lives: your rares, as something to be. choice.me is the one, or 0 for none of them
+     picks(choice, changed)          for the page between two lives: your rares, as something to be. choice.me is the one, or 0 for none of them.
+                                     being(r): what you get
      told(r), ink(box)               what one of them can do, line by line, as HTML; and the small pictures that go with it
-     portrait(c, name, x, y, w, h, pose)   one of them as large as fits into w by h, with its feet at (x, y) */
+     kind(r) short(r) looks(r)       'wood frog, half bullfrog', 'Rare wood frog, half bullfrog.', and what it is like to look at
+     tile(r, o)                      one of them as something to press
+     portrait(c, name, x, y, w, h, pose)   one of them as large as fits into w by h, with its feet at (x, y)
+   Each part of the page has a line that says what is on it, and is only put together again when that line is a different one. Numbers are
+   changed where they are. */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {}),
@@ -14,7 +19,7 @@
     V = TE.scene,
     A = TE.audio,
     U = TE.ui,
-    { oval, mix, alpha, TAU } = TE.draw,
+    { oval, mix, TAU } = TE.draw,
     { LOOKS, drawToad } = TE.toads,
     { fmt, span } = TE,
     { el, esc, set } = U;
@@ -33,7 +38,7 @@
     tier = r => X.TIERS[r.t],
     odds = p => (p < 0.001 ? 'under 0.1%' : +(p * 100).toFixed(1) + '%'), // the real ones, to one place
     more = (k, much = 'much') => (k < 3 ? Math.round((k - 1) * 100) + '% more' : `${+k.toFixed(1)}× as ${much}`),
-    blend = (p, q) => ({ verb: p, mod: q, name: X.BLENDS[p][q], does: X.VERBS[p].does + ' ' + X.MODS[q].does });
+    blend = (p, q) => ({ name: X.BLENDS[p][q], does: X.VERBS[p].does + ' ' + X.MODS[q].does });
   // 0.123 is '+12%'. Nothing worth mentioning is nothing.
   const pond = v =>
     Math.abs(v) < 0.001 ? '' : (v < 0 ? '−' : '+') + (Math.abs(v) < 0.1 ? +Math.abs(v * 100).toFixed(1) : Math.round(Math.abs(v * 100))) + '%';
@@ -963,9 +968,11 @@
         $('.only'),
         r.z > 0
           ? `It is lying down for another ${span(Math.max(1, r.z))}. There has been an egg.`
-          : on || me
-            ? ''
-            : 'Everything above only counts while it is in charge, or while you are it.'
+          : me
+            ? 'Everything above counts for as long as you are it.'
+            : on
+              ? ''
+              : 'Everything above only counts while it is in charge, or while you are it.'
       );
       const k = [on, me, mode, S.lead, D.leadSlots, r.z > 0].join();
       if (k === key) return;
