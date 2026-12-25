@@ -411,7 +411,7 @@
 
   /* ---------- one of them, as something to press ---------- */
   const TW = 84,
-    TH = 62;
+    TH = 66;
   const at = id => X.TOADS.findIndex(q => q.id === id);
   // The best first, then by kind, the grandest first, and the newest of those.
   const sorted = (l = S.rares) => [...l].sort((a, b) => b.t - a.t || at(b.k) - at(a.k) || b.u - a.u);
@@ -422,7 +422,7 @@
       if (r.t === 5) moon(c, TW / 2, 29, 27);
       lily(c, TW / 2, 51, 37);
       portrait(c, TE.variants.look(r), TW / 2, 55, 74, 50, { blink: shut || r.z > 0 ? 1 : 0 });
-      r.e.slice(0, 2).forEach((e, i, l) => drop(c, e, TW - 11 - (l.length - 1 - i) * 15, TH - 9, 7));
+      r.e.slice(0, 2).forEach((e, i, l) => drop(c, e, TW - 11 - (l.length - 1 - i) * 15, TH - 12, 7));
     });
   }
   // o.on: what it does. o.under: what is written under it instead of its name (HTML, ours). o.sub: and a line below that
@@ -587,7 +587,7 @@
     PH = 76;
   function stand(n, r) {
     // the stump is one picture and whoever is on it another, so that they can hop
-    U.paint(n.querySelector('.wood'), PW, 56, c => stump(c, PW / 2, 15, 47, r === undefined ? 0.42 : 1));
+    U.paint(n.querySelector('.wood'), PW, 60, c => stump(c, PW / 2, 15, 47, r === undefined ? 0.42 : 1));
     const cv = n.querySelector('.on');
     U.paint(cv, PW, PH, c => {
       if (r) portrait(c, TE.variants.look(r), PW / 2, PH - 3, 108, PH - 6, { blink: r.z > 0 ? 1 : 0 });
