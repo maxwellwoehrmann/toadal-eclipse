@@ -1992,6 +1992,16 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 1], [card, { p: 4 }, 0]], 390) === [a, b, card].join(' | '), 'whoever has begun finishes first');
     ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 1], [card, { p: 4 }, 0], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, 'Look.', a, b, card].join(' | '), 'or says all of it afterwards');
     ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 3], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, b, 'Look.'].join(' | '), 'and nobody cuts off the end of it');
+    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 2.35], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, b, 'Look.'].join(' | '), 'or gets in between just when the first half has been read');
+    const him = narrator(1280);
+    him.voice(TE.text.SAY.daisy, { p: 5 });
+    him.go(1);
+    him.voice('Look.', { p: 3, cue: 1 });
+    him.go(4);
+    him.voice('That was you.', { p: 4, cue: 1 });
+    him.go(20);
+    ok(him.said() === [TE.text.SAY.daisy, 'Look.', TE.text.SAY.daisy, 'That was you.'].join(' | '), 'nor is anything cut short twice: ' + him.said());
+    ok(talk([['That was air.', { p: 0.9 }, 0.2], ['Look.', { p: 3, cue: 1 }, 0]]) === 'That was air. | Look.', 'and small talk is not repeated');
   }
   {
     // a remark that is no longer true by the time there is room for it

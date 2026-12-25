@@ -355,8 +355,13 @@
     if (!quietly) bring(at);
     return at;
   }
-  // If there is something else to look at the post is a little late, but not by more than this.
-  const bring = (at, left = 20) => (left > 0 && V.taken() ? V.after(0.5, () => bring(at, left - 0.5)) : arrive(at, at === CARDS[0].at));
+  // If there is something else to look at the post is a little late, but not by more than this. Nor does it come in the middle of a sentence.
+  function bring(at, left = 20) {
+    const busy = V.taken();
+    if (left <= 0 || !(busy || U.reading())) return arrive(at, at === CARDS[0].at);
+    if (!busy) U.hold(0.6);
+    V.after(0.5, () => bring(at, left - 0.5));
+  }
   // first: nobody has ever written to you before, so you do not know what that is on the water, and will certainly be told.
   function arrive(at, first) {
     const n = U.el('button', 'post', '<canvas width="96" height="72"></canvas>');
@@ -435,7 +440,7 @@
 
   /* ---------- who gets told about what ---------- */
   function wire() {
-    g.on('air', () => voice('That was air.'))
+    g.on('air', () => voice('That was air.', { p: 0.9 }))
       .on('lick', p => V.autoLick(p.id, p.n))
       .on('toad', p => {
         if (p.gift && TE.prizes.gift(p)) return;
@@ -526,9 +531,13 @@
       .on('moonTap', moonTap)
       .on('streakEnd', p => p.pay && V.burp(p.n, p.pay))
       .on('full', p => {
-        // It keeps for a moment, if your tongue is somewhere else.
-        const busy = left => V.big > 0 || V.stage.glass() || V.stage.chase() || (left > 7 && V.stage.pairs()),
-          go = left => (left > 0 && busy(left) ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true));
+        // It keeps for a moment, if your tongue is somewhere else, or if you are just being told where the fly has gone.
+        const busy = left => V.big > 0 || V.stage.glass() || V.stage.chase() || U.telling(SAY.daisy) || (left > 7 && V.stage.pairs()),
+          go = left => {
+            const wait = left > 0 && busy(left);
+            if (!S.flags.b_bigburp && !U.telling(SAY.daisy)) U.hold(0.7); // and there is something to be said about the first one
+            wait ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true);
+          };
         go(12);
       })
       .on('burp', b => {
@@ -536,7 +545,7 @@
         const n = S.life.burps,
           first = once('bigburp');
         if (first) once('burp'); // the small ones need no introduction after that
-        if (first) voice('That was you.', { p: 4 });
+        if (first) voice('That was you.', { p: 4, cue: 1 });
         else if (n >= 3 && once('bigburp3')) voice('They stay like that for a few seconds. They are worth double.', { p: 3 });
         else if (n >= 10 && once('bigburp10')) voice('Everybody has agreed not to mention it.', { p: 3 });
         const list = V.toads.filter(q => !q.dropY && !q.up);

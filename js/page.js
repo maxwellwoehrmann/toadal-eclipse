@@ -359,7 +359,7 @@
     if (hit) {
       [g.x, g.y] = edge();
       A.sfx('slap');
-      V.hit(g.x, g.y, V.U * 0.07); // whatever your tongue lands on, it looks the same
+      V.hit(g.x, g.y, Math.max(40, V.U * 0.06)); // whatever your tongue lands on, it looks the same
       V.hero.sqv += V.calm ? 0 : 5;
     }
     if (!F.soft) return;

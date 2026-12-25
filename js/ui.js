@@ -132,6 +132,7 @@
   // p: how much it matters, and what matters more is said first. cue: it belongs to something you are looking at, so it is said now, and
   // before anything else, however much that matters. What it cuts short and nobody can have read yet is said again afterwards. Two that
   // belong to what you are looking at take turns, unless they are about the same thing (tag): then only the later one is of any interest.
+  // Nobody gets in between the two halves of a remark or cuts off the second one, and nothing is cut short twice.
   // until: a function that says when it would no longer be true, or no longer news. If nobody has got round to it by then it is not said.
   function voice(text, o = {}) {
     const p = o.p === undefined ? 1 : o.p;
@@ -139,8 +140,9 @@
     if (talk.some(q => q.full === text) || (p < 1 && talk.length) || (p === 0 && !document.querySelector('#voice').classList.contains('off'))) return;
     if (o.tag) talk = talk.filter(q => q.tag !== o.tag); // only the latest news of the same thing
     const cue = o.cue && !(TE.chase.now && !NOW.includes(o.tag)) ? 1 : 0; // what you were looking at will have gone by the time he may speak of it
-    const turns = saying && (saying.cue || saying.half === 1) && !(o.tag && saying.tag === o.tag); // nor does anybody cut off the end of a remark
-    if (cue && saying && !turns && talkMin > saying.min / 4 && !(o.tag && saying.tag === o.tag)) again();
+    const same = !!o.tag && !!saying && saying.tag === o.tag,
+      turns = !!saying && firm(saying) && !same;
+    if (cue && saying && !turns && !same && talkMin > saying.min / 4) again();
     const bits = p < 9 && innerWidth < 640 ? breaths(text) : [text];
     talk.push({
       text: bits[0],
@@ -157,17 +159,23 @@
       at: performance.now(),
       secs: (bits.length < 2 && o.secs) || clamp(bits[0].length * 0.062, 2.4, 7)
     });
-    talk.sort((a, b) => b.cue - a.cue || b.half - a.half || b.p - a.p); // half: he has begun to say it, so he finishes first
+    // half: 1 is the end of something that he has begun to say, so it comes first, unless he has to begin again (2)
+    const ends = q => q.half === 1 && !talk.some(o => o.half > 1 && o.full === q.full);
+    talk.sort((a, b) => ends(b) - ends(a) || b.cue - a.cue || b.half - a.half || b.p - a.p);
     for (let i = talk.length - 1; talk.length > 6 && i >= 0; i--) if (!talk[i].keep) talk.splice(i, 1);
     if (p >= 3 || cue) talkT = Math.min(talkT, p >= 8 || (cue && !turns) ? 0 : Math.max(0.05, talkMin));
     return true;
   }
-  // What had only just been said is said again when there is room. (The second half of it is in the queue already, and comes after it.)
+  // What had only just been said is said again when there is room, unless it was small talk (p under 1). (The second half of it is in the
+  // queue already, and comes after it.)
   function again() {
+    if (saying.p < 1) return void (talkMin = 0);
     const half = saying.half || saying.rest.length ? 2 : 0;
-    talk.unshift({ ...saying, rest: [], half, on: null, keep: 1, cue: 0, at: performance.now(), p: Math.min(8.6, saying.p + 1.1) });
+    talk.unshift({ ...saying, rest: [], half, again: 1, on: null, keep: 1, cue: 0, at: performance.now(), p: Math.min(8.6, saying.p + 1.1) });
     talkMin = 0;
   }
+  const firm = q => !!q.cue || q.half === 1 || !!q.again,
+    halfway = () => !!talk[0] && talk[0].half === 1;
   // On a phone there is room for about two lines between the buttons, so a long remark is made in two breaths.
   function breaths(t) {
     if (t.length <= 62) return [t];
@@ -229,9 +237,9 @@
       spokeAt = now + q.secs * 1000;
       v.classList.toggle('grand', q.grand);
       v.classList.remove('off');
-      talkT = q.secs;
       talkP = q.p;
       talkMin = q.min = Math.min(q.secs, 0.8 + q.text.length * 0.042);
+      talkT = talk.some(o => o.cue) ? q.min : q.secs; // if there is something to look at it stays no longer than it takes to read
     } else if (talkP < 9) v.classList.add('off');
   }
 
@@ -1899,7 +1907,7 @@
     gap = 30;
     if (still() || !at) {
       leave(c);
-      return answer([u]);
+      return answer([u], still()); // in Calm he has eaten it all the same, only nobody has seen how
     }
     if (mine(u)) {
       const place = {
@@ -2426,9 +2434,9 @@
     get tab() {
       return tab;
     },
-    reading: () => talkMin > 0, // what he has said has only just been said
+    reading: () => talkMin > 0 || halfway(), // what he has said has only just been said
     hold,
-    showing: () => talkMin > 0 && !!saying && (!!saying.cue || saying.half === 1), // and it is about something on the screen. Whatever comes next waits
+    showing: () => (talkMin > 0 && !!saying && firm(saying)) || halfway(), // and nobody may cut it short, so whatever comes next waits
     quiet: secs => {
       talkT = Math.max(talkT, secs); // he has finished, and for so long he does not begin
       $('#voice').classList.add('off');
