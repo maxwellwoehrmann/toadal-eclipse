@@ -24,11 +24,13 @@
     INK = '#0d3a35',
     CREAM = '#fff6d6',
     GOLD = '#ffe27a',
-    DROPS = ['#e8fbf2', '#e8fbf2', '#bfe9dc'],
+    SHADE = '#04262c',
     MUD = ['#4b3a2a', '#6a5340', '#34271c'];
   const G = () => TE.game,
+    canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.ceil(w)), height: Math.max(1, Math.ceil(h)) }),
     pan = x => clamp((x / V.W) * 1.4 - 0.7, -0.8, 0.8),
     bank = () => V.hz * V.H, // where the water starts
+    clear = x => clamp(x, V.U * 0.24, V.W - V.U * 0.24 - (V.lane ? 34 : 0)), // of both edges, for something wide
     // Between lives, and at the end, there is nobody to do any of this for.
     shut = () => V.only || V.egg || V.leaving || V.noHero || !!(TE.finale && TE.finale.on);
 
@@ -54,6 +56,7 @@
     }
     for (const o of shows) {
       const early = o.hold > 0;
+      if (o.ready && o.ready.length) o.ready.shift()(); // large pictures, one of them a frame, while nobody is moving yet
       if (early) o.hold -= dt;
       else {
         o.was = o.t;
@@ -107,35 +110,31 @@
   const stirs = (at, v) => at.q && (at.q.sqv += v);
   const named = id => TE.variants.dress(id);
   // Somebody the clawed frog has copied: the same, but without the colours. It is a photocopy.
+  const grey = h => {
+    const [r, g, b] = hexToRgb(h),
+      k = 58 + (0.3 * r + 0.59 * g + 0.11 * b) * 0.78;
+    return mix(h, '#' + [k * 0.95, k, k * 0.98].map(q => Math.min(255, Math.round(q)).toString(16).padStart(2, '0')).join(''), 0.88);
+  };
   const wash = v => {
+    if (typeof v === 'string') return v[0] === '#' ? grey(v) : v;
     if (Array.isArray(v)) return v.map(wash);
-    if (typeof v !== 'string' || v[0] !== '#') return v;
-    const [r, g, b] = hexToRgb(v),
-      l = 0.3 * r + 0.59 * g + 0.11 * b,
-      k = 58 + l * 0.78;
-    return mix(v, '#' + [k * 0.95, k, k * 0.98].map(q => Math.min(255, Math.round(q)).toString(16).padStart(2, '0')).join(''), 0.88);
+    return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, q]) => [k, wash(q)])) : v;
   };
   function copied(name) {
     const key = 'copy.' + name,
       B = LOOKS[name];
-    if (!LOOKS[key] || LOOKS[key].from !== B) {
-      const L = { from: B };
-      for (const k in B) L[k] = k === 'eye' ? { ...B.eye, iris: wash(B.eye.iris) } : k === 'torso' || k === 'head' ? B[k] : wash(B[k]);
-      LOOKS[key] = L;
-    }
+    if (!LOOKS[key] || LOOKS[key].from !== B) LOOKS[key] = { ...wash({ ...B, eyeKey: '' }), from: B };
     return key;
   }
-  // What the painters have put on it that is not in its LOOK (the webs of the flying frog) has to go as well, once for each picture there is of it.
+  // What the painters have put on it that is not in its look (the webs of the flying frog) has to go as well, once for each picture there is of it.
   const bleached = new WeakSet();
   function bleach(name, px) {
-    for (const mouth of [true, false]) {
-      const cv = TE.toads.bodySprite(name, px, 0, mouth);
-      if (bleached.has(cv)) continue;
+    for (const shut of [true, false]) {
+      const cv = TE.toads.bodySprite && TE.toads.bodySprite(name, px, 0, shut);
+      if (!cv || bleached.has(cv)) continue;
       bleached.add(cv);
-      const was = document.createElement('canvas'),
+      const was = canvas(cv.width, cv.height),
         c = cv.getContext('2d');
-      was.width = cv.width;
-      was.height = cv.height;
       was.getContext('2d').drawImage(cv, 0, 0);
       c.save();
       c.setTransform(1, 0, 0, 1, 0, 0);
@@ -151,35 +150,37 @@
   }
   // Somebody who is up and about: like drawToad(), and in black and white if it is only a copy. on: the size it is painted in. A new size means
   // painting all of it again, and it is large, so while it grows or shrinks it is always the same picture.
-  function put(c, name, x, y, z, P, zone, on = z) {
+  function put(c, name, x, y, z, P, zone, on = z, side = V.sideOf({ x })) {
     if (LOOKS[name].from) bleach(name, on * V.dpr);
     c.save();
     c.translate(x, y);
     c.scale(z / on, z / on);
-    drawToad(c, name, 0, 0, on, P, V.dpr, zone, V.sideOf({ x }));
+    drawToad(c, name, 0, 0, on, LOOKS[name].from ? { ...P, tongue: '#aab6b0' } : P, V.dpr, zone, side);
     c.restore();
   }
-  // The two pictures there are of it (mouth shut, mouth open), before it moves.
-  const ready = (name, z) => [true, false].forEach(shut => TE.toads.bodySprite(name, z * V.dpr, 0, shut));
-  // The shape of somebody, in one colour. Painted once.
+  // The pictures there will be of it (mouth shut, mouth open, in the light of wherever it is going to be), to be painted before it moves.
+  // where: [zone, side of the Moon], several of them.
+  const nowhere = canvas(1, 1).getContext('2d');
+  const ready = (name, on, ...where) => where.flatMap(([zone, side]) => [0, 1].map(open => () => put(nowhere, name, -9e3, 0, on, { open }, zone, on, side)));
+  // The shape of somebody, in one colour, in a box of 220 by 170 with their feet at 110, 125. Painted once.
   const flats = new Map();
-  function flat(name, px, col) {
-    const base = TE.toads.bodySprite(name, px),
-      key = name + base.width + col;
+  function flat(name, z, col) {
+    const k = Math.max(0.24, Math.ceil((z * V.dpr) / 24) * 0.24),
+      key = name + '@' + k;
     let s = flats.get(key);
     if (s) return s;
     if (flats.size > 6) flats.clear();
-    s = document.createElement('canvas');
-    s.width = base.width;
-    s.height = base.height;
-    const k = s.getContext('2d');
-    k.drawImage(base, 0, 0);
-    k.globalCompositeOperation = 'source-in';
-    k.fillStyle = col;
-    k.fillRect(0, 0, s.width, s.height);
+    s = canvas(220 * k, 170 * k);
+    const c = s.getContext('2d');
+    drawToad(c, name, 110 * k, 125 * k, 100 * k, { glide: 1 }, 1);
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = col;
+    c.fillRect(0, 0, s.width, s.height);
     flats.set(key, s);
     return s;
   }
+  // How high its mouth is when it is open: things go into it, and come out of it.
+  const lips = name => (TE.toads.mouthAt ? TE.toads.mouthAt(name, { open: 0.8 }) : TE.toads.mouthPoint(name)).y;
 
   /* ---------- what it does to everybody else ---------- */
   const others = () => [...V.toads, V.hero];
@@ -362,11 +363,11 @@
       z = U * 0.25, // how large it is in the middle of the sky. It is smaller at the top of it, and larger at the bottom
       big = 1.2, // so much larger
       on = z * big;
-    ready(name, on);
     const o = {
       id: 'flying',
       cast: t,
       at,
+      ready: [...ready(name, on, ['far', V.sideOf(at)], ['near', 1], ['near', -1]), () => flat(name, on, SHADE)],
       told: false,
       born: V.t,
       x: V.W * (at.x < V.W / 2 ? 0.7 : 0.3),
@@ -406,7 +407,7 @@
     const finish = () => {
       if (o.told) return;
       o.told = true;
-      t.at = { x: o.x, y: Math.max(o.y - z * 1.25, V.hudH + U * 0.1) };
+      t.at = { x: clear(o.x), y: Math.max(o.y - z * 1.25, V.hudH + U * 0.1) };
       done(o.ate / o.full);
     };
     // Where it would like to go: where you are pointing, or else wherever there are most of them.
@@ -463,6 +464,31 @@
         A.sfx('sail', { v: 0.4 + 0.6 * clamp(Math.hypot(o.vx, o.vy) / U, 0, 1), pan: pan(o.x) });
       }
       eat(dt);
+    }
+    // The small ones, who were out for a flight themselves, come along at its sides. This is the best day they have ever had.
+    function escort(dt) {
+      const along = o.t > FLY.enter && !o.down,
+        s = z * grow(),
+        across = (d, rank) => o.x + d * (1.2 + 0.72 * rank) * s;
+      V.gliders.forEach((q, i) => {
+        const e = q.beside || (q.beside = { x: 0, y: 0, k: 0, turn: 0 }),
+          room = q.size * 0.5;
+        e.k = clamp(e.k + (along ? dt : -dt) * 1.6, 0, 1);
+        if (along) {
+          let d = i % 2 ? 1 : -1,
+            rank = i >> 1;
+          if (across(d, rank) < room || across(d, rank) > V.W - room) [d, rank] = [-d, rank + 1];
+          const y = Math.max(V.hudH + q.size * 0.6, o.y + (0.3 * rank - 0.2) * s + (V.calm ? 0 : Math.sin(o.t * 5 + i * 2) * U * 0.006)),
+            k = towards(5, dt);
+          e.x += (across(d, rank) - q.x - e.x) * k;
+          e.y += (y - q.y + q.size * 0.4 - e.y) * k;
+          e.turn = o.turn * 0.8;
+          q.t -= dt / q.life; // the way they were going will still be there afterwards
+          q.look = { x: clamp((o.x - q.x - e.x) / U, -0.8, 0.8), y: 0.1 };
+        }
+        const a = along ? 1 : soft(e.k);
+        q.loop = e.k > 0 ? { x: e.x * a, y: e.y * a, turn: e.turn * soft(e.k) } : null;
+      });
     }
     // Whatever it touches is on its way in. The rest of them have seen it coming, and get out of the way, but not all of them in time.
     function eat(dt) {
@@ -546,6 +572,7 @@
             TE.water.gust(q => (q.x < at.x ? 0.5 : -0.5));
           }
           look();
+          escort(dt);
           if (steering() && pointing()) {
             V.sweepIn = Math.max(V.sweepIn || 0, 0.12);
             if (V.ptr.down) V.grab = { q: V.hero, x: hand.x, y: hand.y };
@@ -575,6 +602,7 @@
         },
         close() {
           finish();
+          for (const q of V.gliders) q.loop = q.beside = null;
           if (o.gone) back('flying');
         },
         fit(kx, ky) {
@@ -614,9 +642,8 @@
           c.translate(o.x, o.y);
           c.rotate(o.turn);
           c.scale(k * (1 + flap), k * (1 - flap - 0.08 * Math.abs(o.turn)));
-          if (t.copy) bleach(name, on * V.dpr);
           c.scale(1 / big, 1 / big);
-          drawToad(c, name, 0, on * 0.44, on, P, V.dpr, 'near', V.sideOf(o));
+          put(c, name, 0, on * 0.44, on, P, 'near', on, V.sideOf(o));
           c.scale(big, big);
           tally(c, 0, z * 0.33);
           c.restore();
@@ -647,7 +674,7 @@
       c.translate(o.x, lerp(V.waterY(0.5), water(), Math.pow(k, 1.6)));
       c.rotate(o.turn * 0.3);
       c.scale(s, s * 0.36);
-      c.drawImage(flat(name, on * V.dpr, '#04262c'), -110, -80, 220, 170);
+      c.drawImage(flat(name, on, SHADE), -110, -80, 220, 170);
       c.restore();
     }
     // How many it has had is written where they are.
@@ -677,8 +704,7 @@
         }
     }
     function bites(c, s) {
-      const m = LOOKS[name].mouth,
-        my = z * s * (0.44 + (m ? m.y + 6 : -40) / 100);
+      const my = z * s * (0.44 + lips(name) / 100);
       for (const b of o.bites) {
         const k = soft(ramp(b.t, 0, 0.15));
         drawFly(c, b.id, o.x + lerp(b.x, -my * Math.sin(o.turn), k), o.y + lerp(b.y, my * Math.cos(o.turn), k), b.z * (1 - 0.65 * k), b.seed, b.t * 9);
@@ -724,7 +750,8 @@
     // what grows on it, and what has chipped off it: [how far round, how far up, how wide, how high, what colour]
     GROWS = [[0.3, -0.2, 0.42, 0.19, 1], [1.5, 0.12, 0.16, 0.08, 0], [2.7, -0.1, 0.3, 0.15, 1], [3.8, 0.06, 0.2, 0.1, 0], [4.9, -0.22, 0.34, 0.16, 1], [5.6, 0.18, 0.13, 0.07, 0]];
   function stone(c, x, y, r, a, tip, grey, zone = 'near') {
-    const L = h => TE.light.col(grey ? wash(h) : h, zone),
+    const H = V.bg.light(),
+      L = h => mix(TE.light.col(grey ? wash(h) : h, zone), h, 0.4 * H.night), // at night it would be gone otherwise
       wide = 1 + 0.05 * Math.sin(a * 2);
     c.save();
     c.translate(x, y);
@@ -756,6 +783,13 @@
     oval(c, 0.32, -0.33, 0.3, 0.06, 0.12);
     c.fillStyle = 'rgba(255,255,245,.5)';
     c.fill();
+    // and whatever light there is along its upper edge, or nobody would see it at night
+    c.translate(0, 0.1);
+    shape();
+    c.translate(0, -0.1);
+    c.rect(-2, -2, 4, 4);
+    c.fillStyle = alpha(H.glow, 0.3 + 0.45 * H.night);
+    c.fill('evenodd');
     c.restore();
     c.restore();
   }
@@ -768,16 +802,16 @@
       z = clamp(at.z, U * 0.3, U * 0.38),
       r = U * 0.042, // half of the stone
       lane = 0.085, // how near it comes past
-      sx = (d > 0 ? 0 : W) + d * z * 0.24,
+      sx = (d > 0 ? 0 : W) + d * z * 0.42,
       sv = 0.035,
       deep = 0.34, // so much of it is under water
       G0 = U * 1.55, // how quickly things come down
-      m = LOOKS[name].mouth || { y: -57, dip: 7 },
-      up = (-(m.y + m.dip * 0.4) * z) / 100; // how high its mouth is
+      up = ((3 - lips(name)) * z) / 100; // how high its mouth is
     const o = {
       id: 'goliath',
       cast: t,
       at,
+      ready: ready(name, z, ['far', V.sideOf(at)], ['mid', V.sideOf({ x: sx })]),
       told: false,
       gone: false,
       n: 0, // how often it has skipped
@@ -798,7 +832,6 @@
       feet = () => V.waterY(sv) + z * deep, // it is standing in the water
       dip = T => 0.68 * soft(ramp(T, SKIM.there + 0.04, SKIM.dive)) * (1 - soft(ramp(T, SKIM.find, SKIM.rise))),
       lip = () => [sx + o.lean * up + d * z * 0.04, feet() + dip(o.t) * z - up];
-    ready(name, z);
     const X = places();
     // Where it will come down each time. Nowhere where you, or your hat, would be in front of it.
     function places() {
@@ -825,7 +858,7 @@
     const finish = () => {
       if (o.told) return;
       o.told = true;
-      t.at = { x: clamp(o.x, U * 0.24, W - U * 0.24), y: water() - U * 0.35 };
+      t.at = { x: clear(o.x), y: water() - U * 0.35 };
       done(o.n / SKIPS);
     };
     // From here to there: the first time out of its mouth, and after that off the top of the water.
@@ -1138,9 +1171,7 @@
     let cv = papers.get(key);
     if (!cv) {
       if (papers.size > 24) papers.clear();
-      cv = document.createElement('canvas');
-      cv.width = Math.ceil(box[2] * k);
-      cv.height = Math.ceil(box[3] * k);
+      cv = canvas(box[2] * k, box[3] * k);
       const q = cv.getContext('2d');
       q.scale(k, k);
       q.translate(-box[0], -box[1]);
@@ -1256,20 +1287,35 @@
       name = t.copy ? copied(base) : base,
       R = TE.game.rares,
       { U, W } = V,
-      s = (U * 0.166) / 100, // one unit of a lump of mud
-      near = 0.028, // how near they come up
+      s = (U * 0.156) / 100, // one unit of a lump of mud
+      near = 0.028, // they stand in front of whoever sits on the bank
       z = clamp(at.z, U * 0.26, U * 0.33), // the frog, when it looks out
       seen = { x: 0, y: 0, wow: true };
     const spots = places(), // where they come up
       list = t.lumps.map((l, i) => ({ i, l, x: spots[i], up: 0, open: 0, kind: '', lift: 0, seed: rnd(0, 9) })),
-      o = { id: 'purple', cast: t, at, list, told: false, gone: false, dug: -1, dugAt: 0, ends: 1e9, x: at.x, crumbs: 0, hopped: new Set(), shown: false };
-    ready(name, z);
-    const ground = () => V.waterY(near);
+      o = {
+        id: 'purple',
+        cast: t,
+        at,
+        ready: ready(name, z, ['far', V.sideOf(at)], ['mid', 1], ['mid', -1]),
+        list,
+        told: false,
+        gone: false,
+        dug: -1, // which one it was
+        dugAt: 0,
+        ends: 1e9,
+        x: at.x, // where the swelling is
+        crumbs: 0,
+        hopped: new Set(),
+        shown: false // the other two
+      };
+    const ground = () => bank() + U * 0.016;
     // Where there is somebody or something in front of them the least, and not all in a heap.
     function places() {
-      const y = V.waterY(near),
+      const y = bank() + U * 0.016,
         half = 52 * s,
         high = 84 * s,
+        apart = 126 * s,
         room = V.lane ? 40 : 0,
         hero = V.hero,
         tall = hero.hats.reduce((n, h) => n + (HAT_TALL[h] || 24), 0) / 100,
@@ -1288,9 +1334,9 @@
         bd = 1e9;
       for (let a = 0; a < n; a++)
         for (let b = a + 1; b < n; b++) {
-          if (xs[b][0] - xs[a][0] < half * 2.1) continue;
+          if (xs[b][0] - xs[a][0] < apart) continue;
           for (let c = b + 1; c <= n; c++) {
-            if (xs[c][0] - xs[b][0] < half * 2.1) continue;
+            if (xs[c][0] - xs[b][0] < apart) continue;
             const l = xs[b][0] - xs[a][0],
               r = xs[c][0] - xs[b][0],
               cost = xs[a][1] + xs[b][1] + xs[c][1] + 0.35 * Math.abs(l - r) / W + 0.25 * Math.abs((l + r) / W - 0.56);
@@ -1322,7 +1368,7 @@
       o.dugAt = o.t;
       t.hint = '';
       t.word = FOUND[l.what];
-      t.at = { x: clamp(q.x, U * 0.24, W - U * 0.24), y: ground() - U * 0.3 };
+      t.at = { x: clear(q.x), y: ground() - U * 0.3 };
       crack(q, l.what);
       V.after(0.24, finish);
       return true;
@@ -1898,8 +1944,9 @@
       const h = V.hero,
         tall = h.hats.reduce((n, id) => n + (HAT_TALL[id] || 24), 0),
         k = (Math.max(60, h.size * 0.8) * V.dpr) / 100,
-        [me, cv] = [0, 0].map(() => Object.assign(document.createElement('canvas'), { width: Math.ceil(240 * k), height: Math.ceil((170 + tall) * k) }));
-      drawToad(me.getContext('2d'), TE.variants.of(h), 120 * k, (130 + tall) * k, 100 * k, { look: { x: 0, y: -0.7 }, open, hats: h.hats, warts: h.warts, t: V.t }, 1, 'hero', 1);
+        [me, cv] = [0, 0].map(() => canvas(240 * k, (170 + tall) * k)),
+        P = { look: { x: 0, y: -0.7 }, open, strike: open, aim: 0, out: !!open, hats: h.hats, warts: h.warts, t: V.t };
+      drawToad(me.getContext('2d'), TE.variants.of(h), 120 * k, (130 + tall) * k, 100 * k, P, 1, 'hero', 1);
       const c = cv.getContext('2d');
       c.drawImage(me, 0, 0);
       c.globalCompositeOperation = 'color';
@@ -1957,14 +2004,12 @@
   }
   const TWENTY = 20,
     // what scene.js wants to know about anybody who has a tongue
-    PLAIN = () => ({ rise: 1, look: { x: 0, y: -0.6 }, aim: { x: 0, y: -0.6 }, dx: 0, dip: 0, dropY: 0, hop: 0, lean: 0, sq: 0, sqv: 0, busy: 0, gulp: 0, seed: 1 });
+    PLAIN = () => ({ rise: 1, look: { x: 0, y: -0.6 }, aim: { x: 0, y: -0.6 }, dx: 0, dip: 0, dropY: 0, hop: 0, lean: 0, sq: 0, sqv: 0, busy: 0, gulp: 0, seed: 1, gape: 0, aimed: 0, lick: null });
   // What goes over: bright in the middle, and a hard edge in front. Painted once.
   let bar = null;
   function beam() {
     if (bar) return bar;
-    bar = document.createElement('canvas');
-    bar.width = 128;
-    bar.height = 2;
+    bar = canvas(128, 2);
     const c = bar.getContext('2d'),
       g = c.createLinearGradient(0, 0, 128, 0);
     for (const [at, a] of [[0, 0], [0.4, 0.16], [0.6, 0.42], [0.66, 1], [0.76, 1], [0.79, 0.3], [1, 0]]) g.addColorStop(at, `rgba(222,255,236,${a})`);
@@ -1996,7 +2041,7 @@
       top = (V.hudH + U * 0.16) / H,
       list = [0, 1, 2].map(i => ({ id: 'flying', d, t: 0.02 - 0.15 * i, y0: top + 0.035 * i, size: U * 0.09, life: 3, aim: { x: 0, y: 0 }, look: { x: 0, y: 0 }, open: 0 })),
       o = { id: 'three' };
-    if (V.gliders.length > 2) return;
+    if (V.gliders.length > 2 || shows.some(o => o.id === 'flying')) return;
     V.gliders.push(...list);
     A.sfx('leap', { v: 0.3 });
     open(
@@ -2181,7 +2226,7 @@
 
   /* ---------- here they are ---------- */
   TE.acts.add('giga.flying', { cast: flying, small: looping, icon: ICON.flying });
-  TE.acts.add('giga.purple', { cast: digging, small: molehill, icon: ICON.purple, hint: 'You may have one: 1, 2 or 3' });
+  TE.acts.add('giga.purple', { cast: digging, small: molehill, icon: ICON.purple });
   TE.acts.add('giga.goliath', { cast: skimming, small: pebble, icon: ICON.goliath });
   TE.acts.add('giga.clawed', { cast: again, small: echo, icon: ICON.clawed });
   TE.acts.c = { shows }; // what is going on, for the test bench
