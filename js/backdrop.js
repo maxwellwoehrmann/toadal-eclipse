@@ -450,6 +450,7 @@
     function paintStill(w, h, dpr, s) {
       still.width = Math.ceil(w * dpr);
       still.height = Math.ceil(h * dpr);
+      still.horizon = s.horizon;
       const c = still.getContext('2d');
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       const hz = s.horizon * h,
@@ -522,11 +523,43 @@
       }
     }
 
-    // s: { pond, time, horizon, moon:{x,y,r,gone,pull}, rain, t, dpr, stir, water }
+    // s: { pond, time, horizon, moon:{x,y,r,gone,pull}, rain, t, dpr, stir, water, loose }
     // water: somebody else paints everything below the horizon (mirror.js), because it moves. It is given this picture to do it with.
     let made = 0;
+    const name = (w, h, s) => [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y, !!s.moon.gone, !!s.water, touched.still].join();
+    // loose: its size is changing all the time just now, and painting it anew takes longer than a frame. So there is a picture of how it was
+    // and one of how it is going to be, loose.to, which is painted before anything moves. Both are stretched, and half-way there, loose.k, one
+    // turns into the other.
+    function stretched(c, w, h, s) {
+      const to = { ...s, ...s.loose.to },
+        k = name(to.width, to.height, to);
+      if (k !== key) {
+        melt.width = still.width;
+        melt.height = still.height;
+        melt.horizon = still.horizon;
+        melt.getContext('2d').drawImage(still, 0, 0);
+        paintStill(to.width, to.height, s.dpr, to);
+        made++;
+        key = k;
+        size = k.split(',', 3).join();
+      }
+      const hz = s.horizon * h,
+        up = clamp((s.loose.k - 0.5) / 0.35, 0, 1);
+      for (const [pic, a] of [
+        [melt, up < 1 ? 1 : 0],
+        [still, up]
+      ]) {
+        if (!a) continue;
+        const cut = pic.height * pic.horizon;
+        c.globalAlpha = a;
+        c.drawImage(pic, 0, 0, pic.width, cut, 0, 0, w, hz);
+        c.drawImage(pic, 0, cut, pic.width, pic.height - cut, 0, hz, w, h - hz);
+      }
+      c.globalAlpha = 1;
+    }
     function back(c, w, h, s) {
-      const k = [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y, !!s.moon.gone, !!s.water, touched.still].join();
+      if (s.loose && key && !trip) return stretched(c, w, h, s);
+      const k = name(w, h, s);
       // a fly can move the clock on by a few hours, and somebody choosing a pond can go to the other side of the world
       const jump = last ? Math.abs(s.time - last.time) : 0;
       if (last && !trip && (last.pond !== s.pond || (hour === null && jump > 0.03 && jump < 0.97))) travel(hour, last.pond !== s.pond ? 450 : 900);
@@ -633,7 +666,7 @@
       seenAt = '',
       where = '';
     function hang(c, w, h, s, fn) {
-      if (s.moon.gone || (s.moon.up && !s.moon.up.far)) return fn(c); // there is nothing there, or it is on its way up in front of everybody
+      if (s.loose || s.moon.gone || (s.moon.up && !s.moon.up.far)) return fn(c); // there is nothing there, or it is on its way up in front of everybody
       const u = Math.min(w, h * 1.15),
         d = s.dpr,
         r = s.moon.r * u * 1.7, // there is room for a lampshade

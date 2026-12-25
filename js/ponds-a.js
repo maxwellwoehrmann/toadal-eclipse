@@ -94,12 +94,13 @@
 
   /* ---------- the storm drain: a circle of sky, and the water makes it whole ---------- */
   const AMBER = '#ffb851',
-    LAMPS = [0.21, 0.335, 0.46, 0.585, 0.71, 0.9];
+    LAMPS = [0.21, 0.335, 0.46, 0.585, 0.71, 0.9],
+    moonAt = () => (TE.scene ? TE.scene.moon.x : 0.79); // on a phone it is further to the left
   // The end of the tunnel stands half in the water, and is always big enough to hold the Moon.
   function mouth(w, h, hz, u) {
     const x = w * 0.54,
       y = h * clamp(0.115 + (0.1 * u) / h, 0.17, 0.2);
-    return [x, Math.hypot(w * 0.79 - x, hz - y) + u * 0.135];
+    return [x, Math.hypot(w * moonAt() - x, hz - y) + u * 0.135];
   }
 
   // Blocks of different heights, shoulder to shoulder, lower where the Moon is.
@@ -109,7 +110,7 @@
     for (let x = -u * 0.05; x < w;) {
       const b = u * (0.04 + r() * 0.05),
         p = (x + b / 2) / w,
-        hh = u * tall * (0.45 + r() * 0.55) * (1 - 0.5 * Math.exp(-Math.pow((p - 0.79) / 0.12, 2))),
+        hh = u * tall * (0.45 + r() * 0.55) * (1 - 0.5 * Math.exp(-Math.pow((p - moonAt()) / 0.12, 2))),
         y = hz - hh,
         top = r();
       c.fillStyle = col;

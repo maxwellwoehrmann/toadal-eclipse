@@ -153,6 +153,9 @@
       return 300 + (Math.floor((n - 300) / 100) + 1) * 100;
     }
 
+    // How many more of a kind it takes until every one of them is twice as good. The axolotl never is, nor is she who catches nothing.
+    const toTwice = id => (id !== 'axolotl' && X.TOAD[id].rate ? nextStep(bought(id)) - bought(id) : 0);
+
     const owned = u => !!S.up[u.id] || (!!u.keep && !!S.flags['k_' + u.id]); // a toad does not forget how to do things
     function recalc() {
       dirty = false;
@@ -348,6 +351,8 @@
     }
     const noWeather = () => x('never.rain') > 1 || wetPond(); // where it never rains, or never stops, nobody sells you more of it
     const upOpen = u => !owned(u) && !u.royal && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
+    // How many stretches it is from here to somewhere.
+    const stretchesTo = m => Math.max(0, Math.ceil(Math.log(m / D.reach) / Math.log(D.ratio) - 1e-9));
     function buyUp(id) {
       const u = X.UP[id];
       if (!u || !upOpen(u) || !pay(upCost(u))) return false;
@@ -1225,9 +1230,11 @@
       bought,
       steps,
       nextStep,
+      toTwice,
       toadCost,
       toadMax,
       stretchCost,
+      stretchesTo,
       upCost,
       geneCost,
       geneOpen,

@@ -281,6 +281,7 @@
     if (S.flags.egg || TE.lives.on || (TE.finale && TE.finale.on) || (TE.guests && TE.guests.now)) return;
     const L = S.life,
       stage = L.caught >= 6 || L.metas ? 2 : L.caught >= 1 ? 1 : 0;
+    if (stage > 1 && TE.page.fetching()) return; // the first shop is not simply there: your tongue is just bringing it in (page.js)
     U.stage(stage);
     calendar();
     if (L.caught === 0) {
