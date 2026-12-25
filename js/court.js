@@ -509,8 +509,14 @@
   }
   V.join('step', step);
   V.join('pose', (q, pose) => {
+    if (!q.reigns && !q.who) return;
     const k = q.out ? q.out : q.fade;
-    if (k !== undefined && (q.reigns || q.who)) pose.fade = clamp(k, 0, 1);
+    if (k !== undefined) pose.fade = clamp(k, 0, 1);
+    if (q.id !== 'purple' || !q.reigns) return;
+    // This one only looks up when nobody has touched anything for ten seconds. From then on it counts.
+    q.shy = clamp((q.shy === undefined ? 1 : q.shy) + (S().quiet >= 10 ? -0.02 : 0.06), 0, 1);
+    pose.blink = Math.max(pose.blink, q.shy);
+    pose.squash += 1.1 * soft(q.shy);
   });
   // The first time ever it is explained, in as few words as it takes. After that they only turn up.
   function want(o) {
@@ -532,6 +538,7 @@
     [[0, 0, 0.13], [0.17, 0, 0.07], [0.26, 0, 0.07], [0.35, 1, 0.13], [0.52, 2, 0.13], [0.69, 3, 0.62]].forEach(([at, k, long]) => horn(at, k, long, 0.1));
     [1, 2].forEach(k => horn(0.69, k, 0.6, 0.055));
     hiss(d, t + 0.69, 0.5, 0.05, 5200, 2600, 0.8);
+    A.duck(0.35, 1.3);
   };
   // Everybody you have, on one chord, the low ones first.
   A.SFX.hail = (d, t) => {
@@ -674,7 +681,11 @@
     tell,
     flood,
     waiting: () => !!(TE.game && S().run.court),
-    settle: () => agree(true), // you have been away, and they have not only just come
+    // you have been away, and they have not only just come
+    settle() {
+      if (!show) here = '?';
+      agree(true);
+    },
     news
   };
 })(typeof window !== 'undefined' ? window : globalThis);

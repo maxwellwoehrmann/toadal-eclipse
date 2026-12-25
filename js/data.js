@@ -2045,11 +2045,11 @@
      Near the end of every life the frogs want a king. Three offer themselves, and you choose one. A little later it is the queen's turn.
      Every kind has one royal gift, whoever of the two brings it, and it lasts until the life is over. A couple of the same kind adds
      half of all flies again. RIPE: they come when a new life would pay this much of all the spawn you ever laid, so it is late in every
-     life, however long that one is. In the first life it goes by the flies: a tenth of what a metamorphosis takes. And the queen does not
-     come before the king has been sitting for so many seconds.
+     life, however long that one is. In the first life it goes by the flies: a tenth of what a metamorphosis takes. after: so many
+     seconds for the king to sit down in, before anybody asks for a queen.
      tag: the gift in as few words as will go over somebody's head. needs: without this it would be no gift, so they do not offer (suits() in
      core.js). again: what it says if the king is of that kind already, and there cannot be any more of it. */
-  X.RIPE = { king: 0.1, queen: 0.15, after: 120 };
+  X.RIPE = { king: 0.1, queen: 0.15, after: 20 };
   X.COUPLE = 1.5;
   X.ROYALS = [
     { id: 'common', title: 'Toad', tag: 'toads +40%', fx: [x('pond', 1.4)], does: 'All your toads catch 40% more.' },

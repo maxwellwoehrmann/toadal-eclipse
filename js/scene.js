@@ -2594,8 +2594,8 @@
       st = g.state;
     if (!W) return;
     c.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
-    // S.held: the hour, if somebody is holding it still. In the ending it is always the middle of the night.
-    const time = S.held ? S.held : g.derived.night && !g.isNight() ? 0.76 : st.time,
+    // S.held: the hour, if somebody is holding it still. In the ending it is always the middle of the night. So it is where it stays night.
+    const time = S.held ? S.held : g.derived.x('always.night') > 1 ? 0.76 : st.time,
       h = S.hero,
       // When the Moon is inside you, you are the lamp. In the ending that starts when you have swallowed it.
       lit = (S.lit = !!S.moon.gone && !S.egg && !S.noHero && (!!S.held || !(TE.finale && TE.finale.on))),
