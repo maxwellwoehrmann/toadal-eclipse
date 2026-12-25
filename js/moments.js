@@ -439,14 +439,15 @@
     const L = M.now;
     if (!L) {
       // a croak, a burp, a caller at the water, a letter, the title or two flies who have just met go first, and so does somebody new
-      if (!M.next.length || quiet() || M.face || M.up || V.stage.pond() || V.stage.powers() || V.stage.chase() || first()) return;
+      if (!M.next.length || quiet() || M.face || M.up || V.stage.pond() || V.stage.powers() || V.stage.chase()) return;
+      if (V.stage.gerald() || TE.ui.pointing()) return;
       if (!(TE.guests && TE.guests.now) && !(TE.pairs && TE.pairs.now)) begin(M.next.shift());
       return;
     }
     if (quiet() || V.leaving) return end();
     const was = L.t,
       q = V.hero;
-    if (!L.said && !M.next.length) TE.ui.hold(0.2); // he will have something to say about that in a moment
+    if (!L.said && !M.next.length) TE.ui.hold(0.2, true); // he will have something to say about that in a moment
     if (V.hushed > V.t) {
       // You are about to say something, and it is loud. If nothing has been licked yet, all of this can wait.
       if (was < T.hit && !L.said) {

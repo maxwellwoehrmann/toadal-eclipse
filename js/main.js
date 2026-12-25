@@ -484,7 +484,7 @@
           post = !S.life.eclipses && S.flags.card !== to.id && deliver(true);
         // one thing at a time: first the lick, then what it was, then where the fly is now, and then the post, if it was still on its way
         TE.moments.reach(p.mark, cue => {
-          voice(p.mark.say, { p: 4, cue });
+          voice(p.mark.say, { p: 4, cue, now: 1 });
           if (p.mark.id === 'eyebrow') TE.chase.owe(S); // and then there is the title
           else if (!S.life.eclipses) voice(to.fly, { p: 3, tag: 'fly' });
           if (post) bring(post);

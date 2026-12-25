@@ -1990,9 +1990,20 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     const [a, b] = ['Your tongue is longer than it was.', 'This is not how tongues work.'],
       card = 'There is a postcard for you.';
     ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 1], [card, { p: 4 }, 0]], 390) === [a, b, card].join(' | '), 'whoever has begun finishes first');
-    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 1], [card, { p: 4 }, 0], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, 'Look.', a, b, card].join(' | '), 'or says all of it afterwards');
+    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 1], [card, { p: 4 }, 0], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, 'Look.', card, a, b].join(' | '), 'or says all of it afterwards');
     ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 3], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, b, 'Look.'].join(' | '), 'and nobody cuts off the end of it');
     ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 2.35], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, b, 'Look.'].join(' | '), 'or gets in between just when the first half has been read');
+    const glass = { p: 4, cue: 1, now: 1 };
+    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 3], ['A daisy.', glass, 0]], 390) === [a, b, 'A daisy.', a, b].join(' | '), 'only a landmark does, and then he tells it all again');
+    const two = narrator(390);
+    two.voice(`${a} ${b}`, { p: 2, keep: 1 });
+    two.go(1);
+    two.hold(3, true);
+    two.go(2.8);
+    ok(two.said() === a, 'he does not start on the second half when there is a glass on the water');
+    two.voice('A daisy.', glass);
+    two.go(20);
+    ok(two.said() === [a, 'A daisy.', a, b].join(' | '), 'but afterwards: ' + two.said());
     const him = narrator(1280);
     him.voice(TE.text.SAY.daisy, { p: 5 });
     him.go(1);
