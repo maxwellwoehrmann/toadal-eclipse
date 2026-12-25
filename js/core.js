@@ -383,7 +383,7 @@
       S.genes[id] = (S.genes[id] || 0) + 1;
       if (q.hat) {
         giveHat(q.hat);
-        S.worn = [q.hat];
+        S.worn = [q.hat, ...S.worn.filter(free)];
       }
       recalc();
       emit('gene', q);
@@ -393,7 +393,7 @@
     function refund() {
       S.genes = {};
       S.spawn = S.laid;
-      S.worn = [];
+      S.worn = S.worn.filter(free);
       S.body = 'you';
       S.pond = 'garden';
       recalc();
@@ -797,14 +797,20 @@
     function giveHat(id) {
       if (S.hats[id]) return false;
       S.hats[id] = 1;
+      if (free(id)) S.worn.push(id); // it needs no room, so it is on your head at once
       emit('hat', X.HAT[id]);
       return true;
+    }
+    const free = h => !!X.HAT[h] && !!X.HAT[h].free;
+    // As many hats as there is room for, the oldest goes first. One that takes up no room is never in the way.
+    function squeeze() {
+      while (S.worn.filter(h => !free(h)).length > D.hatSlots) S.worn.splice(S.worn.findIndex(h => !free(h)), 1);
     }
     function wear(id, onHead) {
       S.worn = S.worn.filter(h => h !== id);
       if (onHead && S.hats[id]) {
         S.worn.push(id);
-        while (S.worn.length > D.hatSlots) S.worn.shift();
+        squeeze();
       }
       recalc();
       emit('wear');
@@ -902,7 +908,7 @@
       if (body && X.BODY[body]) S.body = body;
       if (pond && X.POND[pond]) S.pond = pond;
       recalc();
-      S.worn = S.worn.slice(-D.hatSlots || S.worn.length);
+      squeeze();
       S.toads.common = 1 + Math.floor(add('start.common'));
       S.met.common = 1;
       const f = add('start.flies') * x('start.flies');
@@ -1091,6 +1097,7 @@
         checkMarks();
         checkAch(loud);
         court();
+        if (S.life.caught >= 250) giveHat('propeller');
         if (S.life.bestStreak >= 500) giveHat('mushroom');
         if (loud && S.quiet >= 600) giveHat('snail');
         if (S.life.pets >= 100) giveHat('toad');

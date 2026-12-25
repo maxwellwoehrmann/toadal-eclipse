@@ -1,5 +1,5 @@
 /* Toadal Eclipse: the hats, being touched.
-   There are seventeen of them, each one worked for, and all but one have something to say about it, in their own way and mostly
+   There are eighteen of them, each one worked for, and all but one have something to say about it, in their own way and mostly
    without words. They are drawn by hats.js. While nobody is playing with them they are one picture, painted once (drawToad); while
    somebody is, they come apart, and are thrown about by whichever is underneath. */
 (function (root) {
@@ -22,7 +22,7 @@
       const L = LOOKS[id];
       return L.hatY !== undefined ? L.hatY : Math.min(L.eye.y - L.eye.r + 3, L.head ? L.head[0][1] : -86);
     },
-    stackOf = q => (q.hats.includes('bowl') ? ['bowl', ...q.hats.filter(h => h !== 'bowl')] : q.hats),
+    stackOf = q => TE.toads.stackOf(q.hats),
     tall = h => HAT_TALL[h] || 24;
   function hatAt(q, dx, dy) {
     const list = stackOf(q);
@@ -195,6 +195,16 @@
       }),
       cue: [[0.1, () => A.sfx('shower', {})]]
     },
+    // A flick of the finger, and it takes off by itself, has a look round, and comes down again. You did not see that.
+    propeller: {
+      time: 1.7,
+      at: t => ({ y: -34 * soft(t / 0.35) * (1 - ramp(t, 1.15, 1.5)) - 3 * Math.sin(t * 13) * ramp(t, 0.3, 0.5) * (1 - ramp(t, 1.1, 1.3)), turn: 0.09 * Math.sin(t * 8) * (1 - ramp(t, 1.2, 1.5)), o: TE.propeller.ALL }),
+      calm: () => ({ o: TE.propeller.ALL }),
+      cue: [
+        [0, () => (TE.propeller.kick(6), A.sfx('whirr', {}))],
+        [1.5, h => V.calm || (land(h, 0.6), A.sfx('tock', { level: 0.5 }))]
+      ]
+    },
     mushroom: {
       time: 0.5,
       at: t => ({ y: jump(t, 0.26, 20), sy: 1 - 0.25 * ringing(t, 22, 8), sx: 1 + 0.18 * ringing(t, 22, 8) }),
@@ -281,7 +291,7 @@
     const q = V.hero;
     sync(q);
     const h = hats[i];
-    if (!h || !HAT[h.id]) return; // the seventeenth
+    if (!h || !HAT[h.id]) return; // the fly
     if ((h.t >= 0 && h.t < Math.min(0.42, HAT[h.id].time)) || h.pull) return; // it is in the air
     if (!shy) TE.game.emit('pet', q, 'hat');
     if (h.id === 'snail' && h.t >= 0)
@@ -506,7 +516,7 @@
     const step = Math.max(24, Math.ceil((size * V.dpr) / 24) * 24),
       k = step / 100,
       key = h.id + '@' + step,
-      live = !!h.m.o || h.id === 'raincloud' || h.id === 'toucan' || h.id === 'toad' || h.id === 'bowl',
+      live = !!h.m.o || h.id === 'propeller' || h.id === 'raincloud' || h.id === 'toucan' || h.id === 'toad' || h.id === 'bowl',
       high = h.id === 'bowl' ? 90 : h.id === 'toad' ? 110 : 84;
     let s = stamps.get(key);
     if (!s) {
@@ -706,6 +716,13 @@
       tone(d, t, 'triangle', [[0, 690], [0.02, 540]], [[0.001, 0.24], [0.16, 0]]);
       tone(d, t, 'sine', [[0, 1370], [0.02, 1290]], [[0.001, 0.1], [0.09, 0]]);
       hiss(d, t, 0.02, 0.15, 2400, 1200, 1);
+    },
+    whirr(d, t) {
+      for (let i = 0, a = 0; i < 26; i++) {
+        hiss(d, t + a, 0.03, 0.34 * Math.sin((Math.PI * (i + 2)) / 29), 900 + 34 * i, 500, 1.2); // one for every time a blade comes round
+        a += 0.085 - 0.05 * Math.sin((Math.PI * i) / 26);
+      }
+      tone(d, t, 'triangle', [[0, 150], [0.45, 330], [1.1, 300], [1.5, 170]], [[0.1, 0.05], [0.5, 0.09], [1.1, 0.07], [1.55, 0]]);
     },
     elastic(d, t, o) {
       tone(d, t, 'triangle', [[0, 170], [0.22, 460]], [[0.02, 0.12 * lv(o)], [0.2, 0.09 * lv(o)], [0.26, 0]]);

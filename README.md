@@ -49,6 +49,7 @@ What it looks and sounds like:
 | `js/audio.js` | The instrument: the mixer, the clock, the voices, the chorus, and what each of the eight ponds sounds like. Nothing is recorded. |
 | `js/sounds.js` | Every single sound, your own catch first among them. Files with noises of their own keep them at the bottom. |
 | `js/band.js` | What the pond tells the sound, and what the toads do in time with it. |
+| `js/propeller.js` | The propeller beanie, which spins faster the more flies you get. |
 | `js/toads.js`, `flies.js`, `hats.js`, `props.js`, `icons-*.js`, `ponds-*.js`, `backdrop.js`, `art.js` | The drawings. |
 
 ## Changing the numbers

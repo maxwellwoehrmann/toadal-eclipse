@@ -1057,7 +1057,7 @@
           el(
             'h2',
             '',
-            `Hats <small>${D.hatSlots ? 'you may wear ' + ['none', 'one', 'two', 'three', 'four'][D.hatSlots] : 'you have nowhere to put them yet'}</small>`
+            `Hats <small>${D.hatSlots ? 'you may wear ' + ['none', 'one', 'two', 'three', 'four'][D.hatSlots] : Object.keys(S.hats).every(h => X.HAT[h] && X.HAT[h].free) ? 'this one needs no room' : 'you have nowhere to put them yet'}</small>`
           ),
           hatPicker()
         );
