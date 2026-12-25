@@ -526,8 +526,6 @@
   V.join('step', () => {
     const t = TE.acts && TE.acts.now,
       b = t && B.get(whose(t));
-    if (!t) return;
-    if (t.began === undefined) t.began = V.t;
     if (b && b.act) face(b);
   });
   // There are more of them than you can see. If one of those is golden just now, the edge says so.

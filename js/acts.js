@@ -12,7 +12,7 @@
      press(t)        its button, or its number on the keyboard, has been pressed again while it goes on. For whoever cannot tap on the pond.
      stop(t)         called once when it is over, however it ended. Put away what you have brought.
    What you may say on t: t.at = { x, y } is where the sum comes from, instead of over your head. t.word: what is said over it, if it is not to be
-   one of ours. t.told = true: you have shown the sum yourself. t.auto: nobody pressed anything, so make less of it.
+   one of ours. t.told = true: you have shown the sum yourself. t.auto: nobody pressed anything, so make less of it. t.began: when, by V.t.
    Look at t.done: it is true as soon as it is over, whoever ended it. One goes on at a time. If a file breaks, or never says that it is done, or
    the pond is left in the middle of it, it ends here, and it has been paid. Whatever has nobody to show it gets a ring on the water.
    For everybody else: TE.acts.now is what is going on (t, or null), full() whether there is no room for another one just now. To have one go off
@@ -37,7 +37,7 @@
   /* ---------- one at a time ---------- */
   const LATE = 4, // how many seconds longer than it said it may take
     REST = 0.5; // and then a breath, before the next one
-  let now = null, // what is going on: { t, o, from }
+  let now = null, // what is going on: { t, o: whoever shows it, shown }
     lull = 0; // until when it is only just over
   const line = []; // a second helping (t.again) that came while there was something else on. It waits until that is done
   // Nobody can see the pond, or it is not a pond just now.
@@ -60,7 +60,8 @@
     begin(t);
   }
   function begin(t) {
-    const n = (now = { t, o: of(t), from: V.t });
+    const n = (now = { t, o: of(t) });
+    t.began = V.t;
     let said = false;
     const done = score => {
       if (said) return;
@@ -119,8 +120,8 @@
   function step() {
     if (now && shut()) return cut();
     if (now) {
-      const { t, from } = now;
-      if (!t.done && V.t - from > t.time + LATE) settle(t, 0.5); // it has never said that it was done
+      const { t } = now;
+      if (!t.done && V.t - t.began > t.time + LATE) settle(t, 0.5); // it has never said that it was done
       if (now && t.done) end(now); // and if it was settled where nobody could hear it
       if (now) clock();
     } else if (line.length && V.t > lull && !full()) {
@@ -172,7 +173,7 @@
   function clock() {
     const n = now;
     if (!n || !n.shown) return;
-    const left = clamp(1 - (V.t - n.from) / n.t.time, 0, 1);
+    const left = clamp(1 - (V.t - n.t.began) / n.t.time, 0, 1);
     TE.ui.set(sign.firstChild, words(n));
     bar.style.transform = `scaleX(${left.toFixed(3)})`;
     if (left <= 0) hide(); // what comes now is only the end of it
