@@ -6,7 +6,8 @@
      warm(e)    you sit on it for a moment
      meet(r)    somebody new is introduced, on a card
      spot(i)    the bottom of the middle of each nest, and how large an egg is there: { x, y, z }
-   The rules change at one moment only, when it leaves the nest (R.hatchEgg), so whoever walks away before that comes back to a whole egg. */
+   The rules change at one moment only, when it leaves the nest (R.hatchEgg), so whoever walks away before that comes back to a whole egg.
+   An event of its own: nested { egg }, when there is something to be seen in the nest. The rules said laid a little earlier. */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {}),
@@ -552,7 +553,10 @@
     const q = newEgg(e, true);
     a = a || S.rares.find(r => r.l === e.a.l);
     b = b || S.rares.find(r => r.l === e.b.l);
-    if (nobody() || TE.lives.fast || !a || !b) return void (q.pop = 1);
+    if (nobody() || TE.lives.fast || !a || !b) {
+      q.pop = 1;
+      return void g.emit('nested', { egg: e });
+    }
     if (show) return void waiting.push([q, a, b]);
     begin(q, a, b);
   }
@@ -666,6 +670,7 @@
     if (now(T.give)) sfx('give', { a: s.give[0], b: s.give[1] });
     if (now(T.egg)) {
       q.pop = V.calm ? 0.01 : 0.02;
+      g.emit('nested', { egg: q.e }); // for whoever has something to say about it: this is when it can be seen
       sfx('anegg', { s: q.e.s, pan: pan(p.x) });
       V.ripple(p.x, p.y, p.z * 1.2);
       const P = TE.eggs.plan(q.e);
@@ -1193,7 +1198,7 @@
     }
   }
   const EDGE = V.flower,
-    FRONT = [0.6, 0.3];
+    FRONT = [0.48, 0.31];
   function wire() {
     g = TE.game;
     S = g.state;

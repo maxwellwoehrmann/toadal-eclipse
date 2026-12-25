@@ -368,14 +368,14 @@
     for (const [x, y, z, col] of list) dot(c, x, y, z, z * 0.95, mix(col, '#e4f4ea', 0.34));
     list.forEach(([x, y, z, col], i) => {
       const r = seeded(P.seed + i * 77 + Math.round(x * 13)),
-        a = r() * TAU,
-        bx = x + Math.cos(a) * z * 0.14,
-        by = y + z * 0.1 + Math.sin(a) * z * 0.12,
-        d = r() < 0.5 ? 1 : -1;
-      // brightest away from the light, like the large one
-      dot(c, x - z * 0.18, y + z * 0.22, z * 0.66, z * 0.54, mix(col, '#f4fdf2', 0.62));
-      line(c, [[bx, by], [bx + Math.cos(a) * z * 0.34, by + Math.sin(a) * z * 0.28], [bx + Math.cos(a + d * 0.7) * z * 0.54, by + Math.sin(a + d * 0.7) * z * 0.46]], z * 0.17, '#3d4d43');
-      dot(c, bx, by, z * 0.25, z * 0.19, '#2f3d36', a);
+        d = r() < 0.5 ? 1 : -1,
+        a = (r() - 0.5) * 0.9,
+        bx = x - d * z * 0.12,
+        by = y + z * (0.3 + 0.1 * r());
+      // brightest away from the light, like the large one; and whoever is in it lies at the bottom, like the large one
+      dot(c, x - z * 0.18, y + z * 0.2, z * 0.68, z * 0.58, mix(col, '#f4fdf2', 0.62));
+      line(c, [[bx, by], [bx + d * z * 0.32, by + a * z * 0.2 - z * 0.06], [bx + d * z * 0.56, by + a * z * 0.3 - z * 0.24]], z * 0.15, '#46574c');
+      dot(c, bx, by, z * 0.27, z * 0.2, '#33423a', a);
       dot(c, x + z * 0.42, y - z * 0.46, z * 0.24, z * 0.13, 'rgba(255,255,255,.8)', 0.75);
     });
   }
@@ -1018,35 +1018,42 @@
     const x = 0,
       y = P.wy,
       w = P.w * P.big;
-    if (k < STAGE.split) return divide(c, P, x, y + Math.sin(t * 1.1 + P.seed) * 0.8, k / STAGE.split, w);
+    if (k < STAGE.split) {
+      // It lies at the bottom, and rolls about a little. In the very middle of a round window it would only look like an eye.
+      const b = Math.sin(t * 0.8 + P.seed) * 0.34 + (o.stir || 0) * Math.sin(t * 9) * 0.5,
+        lie = w * 0.56;
+      return divide(c, P, x + Math.sin(b) * lie, y + Math.cos(b) * lie, k / STAGE.split, w, b);
+    }
     if (k < STAGE.sit) return tadpole(c, P, x, y, w, t, k, o);
     froglet(c, P, x, y, w, t, k, o, px);
   }
   // One, two, four, eight, and then nobody can count them. Dark on top, pale underneath.
-  function divide(c, P, x, y, k, w) {
-    const z = w * (0.27 + 0.03 * k),
+  function divide(c, P, x, y, k, w, tilt) {
+    const z = w * (0.31 + 0.03 * k),
       n = Math.min(4, Math.floor(k * 5));
-    dot(c, x, y, z + 1.4, z + 1.4, '#141c19');
-    dot(c, x, y, z, z, mix('#efe3bd', P.two, 0.12));
     c.save();
-    oval(c, x, y, z, z);
+    c.translate(x, y);
+    c.rotate(-tilt * 0.8);
+    dot(c, 0, 0, z + 1.4, z + 1.4, '#141c19');
+    dot(c, 0, 0, z, z, mix('#efe3bd', P.two, 0.12));
+    oval(c, 0, 0, z, z);
     c.clip();
-    dot(c, x + z * 0.05, y - z * 0.5, z * 1.25, z * 0.98, P.body);
-    dot(c, x + z * 0.32, y - z * 0.62, z * 0.34, z * 0.2, alpha(P.back, 0.8), 0.5);
+    dot(c, z * 0.05, -z * 0.56, z * 1.25, z * 0.96, P.body);
+    dot(c, z * 0.32, -z * 0.62, z * 0.34, z * 0.2, alpha(P.back, 0.8), 0.5);
     if (n) {
       c.beginPath();
-      c.moveTo(x, y - z);
-      c.quadraticCurveTo(x + z * 0.16, y, x, y + z);
-      if (n > 1) c.ellipse(x, y + z * 0.1, z, z * 0.24, 0, Math.PI, 0, true);
+      c.moveTo(0, -z);
+      c.quadraticCurveTo(z * 0.16, 0, 0, z);
+      if (n > 1) c.ellipse(0, z * 0.1, z, z * 0.24, 0, Math.PI, 0, true);
       if (n > 2)
         for (const d of [-1, 1]) {
-          c.moveTo(x + d * z * 0.2, y - z);
-          c.quadraticCurveTo(x + d * z * 0.8, y, x + d * z * 0.2, y + z);
+          c.moveTo(d * z * 0.2, -z);
+          c.quadraticCurveTo(d * z * 0.8, 0, d * z * 0.2, z);
         }
       if (n > 3)
         for (const d of [-0.5, 0.5]) {
-          c.moveTo(x - z, y + d * z * 0.7);
-          c.quadraticCurveTo(x, y + d * z * 1.5, x + z, y + d * z * 0.7);
+          c.moveTo(-z, d * z * 0.7);
+          c.quadraticCurveTo(0, d * z * 1.5, z, d * z * 0.7);
         }
       c.lineWidth = Math.max(0.9, z * 0.11);
       c.strokeStyle = 'rgba(12,18,16,.75)';
