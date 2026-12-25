@@ -1120,6 +1120,56 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     ok(busy <= still * 1.02 + 3, `whoever is in charge may stay there: ${still} came, and ${busy} if they take turns`);
   }
 
+  // --- what the Gene Pool can do for all of them, whether or not there is such a gene
+  {
+    const fx = [['lead.slots', '+', 1], ['nests', '+', 1], ['box.room', '+', 1], ['box.luck', '+', 1], ['giga.keep', '+', 1], ['auto.power', '+', 1], ['giga.need', 'x', 0.8], ...['box.rate', 'egg.speed', 'call.speed', 'power.speed', 'power.power', 'lead.power'].map(k => [k, 'x', 2])];
+    X.GENES.push((X.GENE.every = { id: 'every', name: '', cost: 1, at: [9, 9], from: ['none'], fx, does: '', joke: '' }));
+    const g = pond({ toads: { common: 300, peeper: 300, redeye: 300 }, life: { ...TE.freshState(0).life, metas: 1 } }),
+      S = g.state,
+      R = g.rares,
+      D = g.derived,
+      [a, b, c] = [rare(g, 2, 'common', { e: ['moon', 'gold'] }), rare(g, 1, 'peeper'), rare(g, 0, 'dart')],
+      plain = [R.luck(1e9), R.calls('common')];
+    ok(R.lead(a.u) && !R.lead(b.u) && D.boxRoom === 3 && D.nests === 1 && R.need('common') === 500, 'without it');
+    const came = R.calls('common'),
+      flies = D.toad.common.each;
+    S.genes.every = 1;
+    g.recalc();
+    ok(D.leadSlots === 2 && R.lead(b.u) && D.nests === 2 && D.boxRoom === 4 && R.need('common') === 400 && near(R.calls('common'), came * 2) && near(D.toad.common.each, flies * 2), 'and with it');
+    ok(near(R.luck(1e9 * (R.minute() / 60)) - R.patience(), Math.log2(1 + 1e9 / 60), 0.01) && near(R.patience(), 1), 'boxes are luckier');
+    const q = R.abilities()[0];
+    S.flies = 1e30;
+    const e = R.lay(a.u, b.u);
+    ok(near(q.secs, 100) && near(R.match(a, c).secs * 2, e.secs), 'and everything is quicker');
+    for (let i = 0; i < 40; i++) g.tick(1);
+    ok(near(e.secs - e.left, 80) && near(R.match(a, c).secs, 180) && S.life.casts >= 1, 'an egg as well, and abilities by themselves');
+    S.auto.power = 0;
+    S.cool = {};
+    const casts = S.life.casts;
+    for (let i = 0; i < 40; i++) g.tick(1);
+    ok(S.life.casts === casts, 'unless you have told them not to');
+    for (const k of ['common', 'redeye']) S.free[k] = 900;
+    ok(R.merge('common') && ((S.free.common = 900), R.merge('common')) && R.merge('redeye'), 'two giga frogs');
+    const big = D.toad.common.giga;
+    g.gain(1e30);
+    g.recalc();
+    g.metamorphose();
+    ok(Object.keys(S.giga).join() === 'common' && S.giga.common.lv === 1 && D.toad.common.giga < big && R.need('common') === 800, 'the one that has been one for longest comes with you, and has shrunk');
+    g.refund();
+    ok(D.leadSlots === 2 && S.lead.length === 2 && R.led().length === 2, 'there is a place for your first giga frog');
+    S.life.gigas = 0;
+    g.recalc();
+    ok(D.leadSlots === 1 && S.lead.length === 2 && R.led().length === 1, 'whoever has no place just now does nothing');
+    S.genes.every = 1;
+    g.recalc();
+    ok(R.led().length === 2, 'and has it back as soon as there is one');
+    delete S.genes.every;
+    g.hatch('you', 'garden');
+    ok(S.lead.join() === String(a.u) && !sane(g), 'but not for another whole life');
+    X.GENES.pop();
+    delete X.GENE.every;
+  }
+
   // --- five hundred become one, and nobody has lost anything by it
   for (const kind of KINDS)
     for (const [own, free, copies] of [[500, 0, 0], [120, 3e6, 0], [260, 300, 0], [101, 450, 1400]]) {
