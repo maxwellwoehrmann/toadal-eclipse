@@ -16,7 +16,6 @@
     lerp = (a, b, t) => a + (b - a) * t,
     rnd = (a, b) => a + Math.random() * (b - a),
     ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1),
-    soft = t => t * t * (3 - 2 * t),
     eOut = t => 1 - Math.pow(1 - t, 3),
     past = t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); // a little too far, and back
   const G = () => TE.game,
@@ -433,16 +432,11 @@
     fn(g);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'source-in';
-    fill2(g, '#ffe27a');
-    c.save();
+    g.fillStyle = GOLD;
+    g.fillRect(0, 0, a.width, a.height);
     c.setTransform(1, 0, 0, 1, 0, 0);
     for (let i = 0; i < 16; i++) c.drawImage(a, Math.cos((i * TAU) / 16) * u, Math.sin((i * TAU) / 16) * u);
-    c.restore();
   }
-  const fill2 = (g, s) => {
-    g.fillStyle = s;
-    g.fillRect(0, 0, g.canvas.width, g.canvas.height);
-  };
   const PARTS = {
     dry: c => crate(c, { lidless: 1 }),
     dryedge: (c, u) => edge(c, u * 3.4, PARTS.dry),
@@ -690,7 +684,7 @@
     if (!b.up && (b.next < 0 || near)) {
       b.up = rnd(1.3, 2.2);
       b.t = 0;
-      if (b.kind !== 'reeds' || Math.random() < 0.5) A.sfx('boxlid', { v: b.kind === 'float' ? 1 : 0.6, pan: (b.x / V.W) * 1.4 - 0.7 });
+      if (b.kind === 'float' || near) A.sfx('boxlid', { pan: panOf(b) }); // the ones that wait are quiet about it
     }
     let to = 0;
     if (b.up) {
@@ -710,9 +704,9 @@
     b.lid += (to - b.lid) * Math.min(1, dt * (V.calm ? 5 : to ? 15 : 24));
     b.glow = (b.kind === 'float' ? 0.42 : 0.24) + 0.05 * Math.sin(V.t * 2.1 + b.i) + b.lid * 4.2;
   }
+  const panOf = b => (b.x / V.W) * 1.4 - 0.7;
   const boxes = new Map(); // all there are to be seen, by where they are and which
   let shown = [];
-  const other = { v: 0, draw: c => show(c, other.b), b: null };
   function box(kind, i) {
     const key = kind + i;
     let b = boxes.get(key);
@@ -759,37 +753,30 @@
     Q = null; // the box that is open in front of you
   const TUG = 0.24,
     PULL = 0.46;
-  function fetch(b) {
+  function bring(b) {
     const g = G(),
-      r = g.rares,
-      from = { x: b.x, y: b.y, z: b.z, v: b.v };
-    if (b.kind === 'float' ? !r.keepBox('tap') : !r.fetchBox()) return open();
+      q = V.hero;
+    if (b.kind === 'float' && S().box.have >= g.derived.boxRoom) return open(); // there is no room for another until one of them is open
+    if (b.kind === 'float' ? !g.rares.keepBox('tap') : !g.rares.fetchBox()) return;
     boxes.delete(b.kind + b.i);
-    Object.assign(b, { kind: 'tow', up: 0, wet: b.wet });
-    tow = { b, from, t: 0, stage: 'out', tapT: V.tapT, wake: 0 };
-    const q = V.hero;
-    if (g.canLick() && !V.tied && !V.lent && !q.away && !V.noHero)
-      tow.g = V.shoot(
-        q,
-        { x: b.x - b.z * 0.08, y: b.y - b.z * 0.42, dead: true },
-        {
-          w: 1.8,
-          hold: 99,
-          onHit: () => tow && stuck()
-        }
-      );
-    else stuck(); // no tongue, or it is out on business of its own. Then it comes by itself
+    Object.assign(b, { kind: 'tow', up: 0 });
+    tow = { b, from: { x: b.x, y: b.y, z: b.z, v: b.v }, t: 0, stage: 'out', tapT: V.tapT, wake: 0 };
+    // no tongue, or it is out on business of its own: then it comes by itself
+    if (!g.canLick() || V.tied || V.lent || V.noHero || q.away) return stuck();
+    tow.g = V.shoot(q, { ...tip(b), dead: true }, { w: 1.8, hold: 99, onHit: () => tow && stuck() });
   }
+  // Where your tongue has hold of it.
+  const tip = b => ({ x: b.x - b.z * 0.08, y: b.y - b.z * 0.42 });
   function stuck() {
     const b = tow.b;
     tow.stage = 'tug';
     tow.t = 0;
     if (tow.g) {
-      V.smack(b.x - b.z * 0.08, b.y - b.z * 0.42, b.z * 0.36);
+      V.smack(tip(b).x, tip(b).y, b.z * 0.36);
       A.sfx('slap');
       if (!V.calm) V.stop = 0.05;
     }
-    A.sfx('boxtug', { pan: (b.x / V.W) * 1.4 - 0.7 });
+    A.sfx('boxtug', { pan: panOf(b) });
     if (b.wet && TE.water) TE.water.crown(b.x, b.y + b.z * 0.08, 0.8);
     b.sqv = -7;
   }
@@ -815,7 +802,7 @@
         T.stage = 'pull';
         T.t = 0;
         T.at = b.x;
-        A.sfx('boxpull', { pan: (b.x / V.W) * 1.4 - 0.7 });
+        A.sfx('boxpull', { pan: panOf(b) });
       }
     } else if (T.stage === 'pull') {
       const k = ramp(T.t, 0, PULL),
@@ -842,8 +829,7 @@
     spring(b, dt);
     if (!T.g || T.g.over) return;
     // the end of your tongue is on it, wherever it goes
-    T.g.target.x = b.x - b.z * 0.08;
-    T.g.target.y = b.y - b.z * 0.42;
+    Object.assign(T.g.target, tip(b));
     if (T.stage !== 'out') {
       T.g.tx = T.g.target.x;
       T.g.ty = T.g.target.y;
@@ -858,7 +844,9 @@
       { x, y, z } = T.b;
     if (T.g && !T.g.over) T.g.hold = Math.max(0, T.g.t - T.g.out);
     tow = null;
-    const b = box('pile', Math.min(count()[0], PILE.length) - 1);
+    const n = Math.min(count()[0], PILE.length);
+    if (!n) return;
+    const b = box('pile', n - 1);
     Object.assign(b, { x, y, z, lid: 0, sq: 0, sqv: 11, next: 0.5, up: 0 });
     A.sfx('boxthud', { pan: (x / V.W) * 1.4 - 0.7 });
     V.burst(x, y, 10, ['#e8fbf2', '#bfe9dc', '#8fd0c0'], 0.7, 1.1);
@@ -903,14 +891,14 @@
     if (f && G().canLick() && Math.hypot(f.x - x, f.y - y) < Math.max(d, f.size * 0.6)) return false;
     if (q && q.v > b.v && Math.hypot(q.x - x, q.y - q.size * 0.45 - y) / q.size < d / b.z) return false;
     S().quiet = 0;
-    if (b.kind !== 'pile') fetch(b);
+    if (b.kind !== 'pile') bring(b);
     else {
       b.sqv = -6;
       A.sfx('boxlid', {});
       open(rect(b));
     }
     return true;
-  });
+  }, true);
   V.join('step', dt => {
     if (known !== G()) wire(G());
     stepBoxes(dt);
@@ -987,7 +975,8 @@
     V.keyHeld = false;
     wireUp(d, $);
     d.showModal();
-    V.draw(); // without the box, which has just been picked up
+    stepBoxes(0);
+    V.draw(); // the pond, without the box that has just been picked up
     layout();
     Q.cam = from ? { ...from } : { ...Q.to, y: Q.to.y + 30 };
     Q.was = V.covered;
@@ -1218,20 +1207,19 @@
       p = (Q.bg = paper(W, H)),
       c = p.getContext('2d');
     a.getContext('2d').drawImage(cv, 0, 0, a.width, a.height);
-    for (const [to, from] of [[b, a]]) {
-      const g = to.getContext('2d');
-      g.imageSmoothingQuality = 'high';
-      for (let i = 0; i < 9; i++) {
-        g.globalAlpha = 1 / (i + 1);
-        g.drawImage(from, ((i % 3) - 1) * 3, (Math.floor(i / 3) - 1) * 3, to.width, to.height);
-      }
+    let g = b.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    for (let i = 0; i < 9; i++) {
+      // nine times over, each a little to one side, so that no squares are left in it
+      g.globalAlpha = 1 / (i + 1);
+      g.drawImage(a, ((i % 3) - 1) * 3, (Math.floor(i / 3) - 1) * 3, b.width, b.height);
     }
     const k = Math.max(W / b.width, H / b.height);
     c.imageSmoothingQuality = 'high';
     c.drawImage(b, (W - b.width * k) / 2, (H - b.height * k) / 2, b.width * k, b.height * k);
     c.fillStyle = 'rgba(5,34,36,.52)';
     c.fillRect(0, 0, W, H);
-    const g = c.createRadialGradient(W / 2, H * 0.42, Math.min(W, H) * 0.2, W / 2, H * 0.42, Math.hypot(W, H) * 0.58);
+    g = c.createRadialGradient(W / 2, H * 0.42, Math.min(W, H) * 0.2, W / 2, H * 0.42, Math.hypot(W, H) * 0.58);
     g.addColorStop(0, 'rgba(4,22,26,0)');
     g.addColorStop(1, 'rgba(4,22,26,.82)');
     c.fillStyle = g;
@@ -1469,6 +1457,7 @@
     Q.r = r;
     Q.look = TE.variants.look(r);
     Q.fit = measure(Q.look);
+    Q.shape = null;
     Q.pouring = false;
     Q.owe = 0;
     Q.flies = [];
@@ -1479,6 +1468,9 @@
     Q.at = Q.was2 = 0;
     Q.n = -1;
     aim();
+    Q.z0 = Q.to.z;
+    Q.size0 = Math.min((1.22 * Q.z0) / Q.fit.w, (0.98 * Q.z0) / Q.fit.h);
+    TE.toads.drawToad(paper(1).getContext('2d'), Q.look, 0, 0, Q.size0, {}, Q.dpr); // so that it has been painted by the time it is wanted
     A.sfx('boxshut');
     Q.sqv += V.calm ? 0 : 9;
   }
@@ -1540,6 +1532,7 @@
       Q.lookIn = rnd(0.9, 2.8);
       Q.gaze = Math.random() < 0.6 ? [0, 0.12] : [rnd(-0.8, 0.8), rnd(-0.6, 0.4)];
     }
+    for (const i of [0, 1]) Q.gz[i] += (Q.gaze[i] - Q.gz[i]) * Math.min(1, dt * 11);
     if (r.t > 1 && Math.random() < dt * (r.t - 1) * 5) petal(r.t);
   }
   function skip() {
@@ -1561,6 +1554,7 @@
     Q.shake = 0;
     Q.hop = Q.hopv = 0;
     Q.gaze = [0, 0.12];
+    Q.gz = [0, 0.12];
     if (!V.calm) {
       Q.sqv = 9;
       Q.flash = 1;
@@ -1631,7 +1625,7 @@
       <p class="kind">${esc(K.name)}. ${looks.length ? esc(cap(looks.join(looks.some(q => q.includes(',')) ? '; ' : ', '))) + '.' : ''}</p>
       <h3>When it is in charge</h3>
       <ul>
-        <li>${r.k === 'surinam' ? `Your Surinam toads have ${k}× as many young` : `All your ${esc(many)} catch ${k}× as much`}, and more of them turn up by themselves.</li>
+        <li>${r.k === 'surinam' ? `Your Surinam toads have ${k}× as many young` : `All your ${esc(many)} catch ${k}× as much`}${g.bought(r.k) ? ', and more of them turn up by themselves.' : `. There ${S().giga[r.k] ? 'is only the one' : 'are none'} in this life so far.`}</li>
         ${r.e.map(e => X.ELEMENT[e]).map(e => `<li style="--c:${e.col}"><b>${e.name}</b> in its blood. ${esc(e.does)}</li>`).join('')}
         ${Object.entries(r.n).map(([id, l]) => `<li><b>${X.KNACK[id].name}${l > 1 ? ' ' + l : ''}.</b> ${esc(X.KNACK[id].does(l))}</li>`).join('')}
       </ul>
@@ -1789,24 +1783,23 @@
     fans.set(key, s);
     return s;
   }
-  // The lily pad it is on: the same as yours.
+  // The lily pad it is on: the same as yours. Painted once, as large as it is ever going to be.
   function leaf(c, x, y, r) {
-    const key = [S().pond, Q.dpr, Math.ceil(r / 40)].join();
-    if (Q.leafKey !== key) {
-      Q.leafKey = key;
-      const R = Math.ceil(r / 40) * 40;
-      Q.leaf = paper(R * 2.4 * Q.dpr, R * 1.2 * Q.dpr);
-      const g = Q.leaf.getContext('2d');
+    const R = (Math.min(Q.W, Q.H * 1.1) * 0.62) | 0;
+    if (!Q.leaf || Q.leaf.R !== R) {
+      const s = (Q.leaf = paper(R * 2.4 * Q.dpr, R * 1.2 * Q.dpr)),
+        g = s.getContext('2d');
+      s.R = R;
       g.scale(Q.dpr, Q.dpr);
       g.translate(R * 1.2, R * 0.55);
       TE.backdrop.padFor(S().pond)(g, 0, 0, R, { notch: -0.5 });
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = 'source-atop';
-      const s = g.createRadialGradient(Q.leaf.width / 2, Q.leaf.height * 0.4, 0, Q.leaf.width / 2, Q.leaf.height * 0.4, Q.leaf.width * 0.5);
-      s.addColorStop(0, 'rgba(6,40,42,.06)');
-      s.addColorStop(1, 'rgba(6,40,42,.62)');
-      g.fillStyle = s;
-      g.fillRect(0, 0, Q.leaf.width, Q.leaf.height);
+      const d = g.createRadialGradient(s.width / 2, s.height * 0.4, 0, s.width / 2, s.height * 0.4, s.width * 0.5);
+      d.addColorStop(0, 'rgba(6,40,42,.06)');
+      d.addColorStop(1, 'rgba(6,40,42,.62)');
+      g.fillStyle = d;
+      g.fillRect(0, 0, s.width, s.height);
     }
     c.drawImage(Q.leaf, x - r * 1.2, y - r * 0.55, r * 2.4, r * 1.2);
   }
@@ -2123,41 +2116,52 @@
       c.restore();
     }
   }
+  // It is always painted at the size it will have in the end, and only laid down smaller, because for a new size it has to be painted all over again.
   function frog(c, x, y, z, T) {
     const f = Q.fit,
       calm = V.calm,
-      s = Math.min((1.22 * z) / f.w, (0.98 * z) / f.h),
-      grow = calm ? 1 : lerp(0.72, 1, past(ramp(T, 0.12, 0.45))),
-      size = s * grow,
-      X0 = x - f.x * size,
-      Y0 = y + z * 0.06 - f.low * size - (Q.hop || 0) * z,
-      wide = T < 0.62 ? 1 : T < 0.7 ? 1 - ramp(T, 0.62, 0.7) : 0, // its eyes are shut until it opens them
-      blink = Math.max(wide, T > 0.84 && T < 1 ? Math.sin(ramp(T, 0.84, 1) * Math.PI) : 0, Q.blinkT > 0 ? Math.sin(clamp(Q.blinkT / 0.17, 0, 1) * Math.PI) : 0, Q.happy > 0 ? 1 : 0);
-    Q.gz = Q.gz || [0, 0.12];
-    for (const i of [0, 1]) Q.gz[i] += ((Q.gaze || [0, 0.12])[i] - Q.gz[i]) * 0.16;
-    const pose = { look: { x: Q.gz[0], y: Q.gz[1] }, blink, squash: clamp((calm ? 0 : Q.sq) + Math.sin(Q.t * 1.9) * 0.05, -1, 1), puff: Q.puff ? Math.sin(Math.min(1, Q.puff) * Math.PI) : 0, t: Q.t };
-    oval(c, x, y + z * 0.07, z * 0.62 * (1 - (Q.hop || 0)), z * 0.14 * (1 - (Q.hop || 0)));
+      hop = Q.hop || 0,
+      size = Q.size0,
+      k = (z / Q.z0) * (calm ? 1 : lerp(0.72, 1, past(ramp(T, 0.12, 0.45)))),
+      // its eyes are shut until it opens them, and then it blinks, as anybody would
+      blink = Math.max(
+        1 - ramp(T, 0.62, 0.7),
+        T > 0.84 && T < 1 ? Math.sin(ramp(T, 0.84, 1) * Math.PI) : 0,
+        Q.blinkT > 0 ? Math.sin(clamp(Q.blinkT / 0.17, 0, 1) * Math.PI) : 0,
+        Q.happy > 0 ? 1 : 0
+      ),
+      pose = {
+        look: { x: Q.gz[0], y: Q.gz[1] },
+        blink,
+        squash: clamp((calm ? 0 : Q.sq) + Math.sin(Q.t * 1.9) * 0.05, -1, 1),
+        puff: Q.puff ? Math.sin(Math.min(1, Q.puff) * Math.PI) : 0,
+        t: Q.t
+      };
+    oval(c, x, y + z * 0.07, z * 0.62 * (1 - hop), z * 0.14 * (1 - hop));
     c.fillStyle = 'rgba(4,30,24,.4)';
     c.fill();
+    c.save();
+    c.translate(x, y + z * 0.06 - hop * z);
+    c.scale(k, k);
+    TE.toads.drawToad(c, Q.look, -f.x * size, -f.low * size, size, pose, Q.dpr);
     const dark = calm ? 0 : 1 - ramp(T, 0.26, SEEN);
-    TE.toads.drawToad(c, Q.look, X0, Y0, size, pose, Q.dpr);
-    if (dark <= 0) return;
-    // for a moment it is only a shape, with the light behind it
-    const d = Q.dpr,
-      w = z * 2.2,
-      p = (Q.shape = Q.shape && Q.shape.width === Math.ceil(w * d) ? Q.shape : paper(w * d)),
-      g = p.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = 'source-over';
-    g.clearRect(0, 0, p.width, p.height);
-    g.setTransform(d, 0, 0, d, 0, 0);
-    TE.toads.drawToad(g, Q.look, w / 2 - f.x * size, w * 0.78 - f.low * size, size, pose, d);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = 'source-in';
-    g.fillStyle = mix('#06201f', Q.col, 0.12);
-    g.fillRect(0, 0, p.width, p.height);
-    c.globalAlpha = Q.a * dark;
-    c.drawImage(p, x - w / 2, y + z * 0.06 - (Q.hop || 0) * z - w * 0.78, w, w);
+    if (dark > 0) {
+      // for a moment it is only a shape, with the light behind it
+      const d = Q.dpr,
+        w = Q.z0 * 2.2,
+        p = (Q.shape = Q.shape || paper(w * d)),
+        g = p.getContext('2d');
+      g.setTransform(d, 0, 0, d, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+      g.clearRect(0, 0, w, w);
+      TE.toads.drawToad(g, Q.look, w / 2 - f.x * size, w * 0.78 - f.low * size, size, pose, d);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = mix('#06201f', Q.col, 0.12);
+      g.fillRect(0, 0, w, w);
+      c.globalAlpha = Q.a * dark;
+      c.drawImage(p, -w / 2, -w * 0.78, w, w);
+    }
+    c.restore();
   }
 
   /* ---------- sounds ---------- */
@@ -2295,7 +2299,7 @@
     if (Q || tow || hidden()) return false;
     const b = shown.find(b => b.kind === 'float') || shown.find(b => b.kind === 'pile') || shown[0];
     if (!b) return false;
-    b.kind === 'pile' ? open(rect(b)) : fetch(b);
+    b.kind === 'pile' ? open(rect(b)) : bring(b);
     return true;
   }
   TE.box = {

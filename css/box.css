@@ -16,6 +16,7 @@ dialog.boxing {
   background: none;
   color: #fff6d6;
   color-scheme: dark;
+  touch-action: manipulation;
   --gold: #ffd35a;
 }
 dialog.boxing[open] {
