@@ -24,8 +24,7 @@
     DARK = 'rgba(13,58,53,.8)',
     CREAM = '#fff6d6',
     GOLD = '#ffd35a',
-    LEAF = '#a9dc7c',
-    INK = '#0d3a35';
+    LEAF = '#a9dc7c';
   let g = null,
     S = null,
     box = null, // the strip
@@ -34,6 +33,7 @@
     mode = '', // where it is: band, side or water
     fit = '', // what it was last laid out for
     z = 46, // how large a button is
+    few = false, // so few of them that there is room for their names
     keysNow = []; // who is in it, from left to right
   const B = new Map(); // by key: { q, n: the button, dial, cv, ... }
 
@@ -189,9 +189,10 @@
     mode = m;
     self.hidden = !own;
     $('#game').dataset.strip = m;
+    hide(); // it would be pointing at where somebody was
     let gap = 6,
-      per = n,
-      few = false;
+      per = n;
+    few = false;
     if (m === 'water') {
       const room = pond.width - (croak ? 94 : 14) - (V.lane ? 60 : 16) - (own ? 66 : 0);
       gap = 7;
@@ -278,6 +279,7 @@
       if (i < 0 || (!to && e.key !== 'Home' && e.key !== 'End')) return;
       e.preventDefault();
       const n = to ? list[(i + to + list.length) % list.length] : list[e.key === 'Home' ? 0 : list.length - 1];
+      for (const o of list) o.tabIndex = o === n ? 0 : -1; // and Tab comes back to where you were
       n.focus();
     });
   }
@@ -300,7 +302,9 @@
     if (key !== keysNow.join()) shuffle(seen);
     if (seen.length) {
       lay(seen.length);
-      seen.forEach(paint);
+      const act = TE.acts.now,
+        shade = TE.acts.full();
+      seen.forEach((q, i) => paint(q, i, act, shade));
       blinks();
       edges();
       const on = S.auto.power !== 0;
@@ -349,14 +353,13 @@
   }
 
   /* ---------- how they look just now ---------- */
-  function paint(q, i) {
+  // act: what is going on, if anything. shade: there is no room for another one until that is over.
+  function paint(q, i, act, shade) {
     const b = B.get(q.key),
-      t = ms(),
-      act = TE.acts.now,
-      run = act && whose(act) === q.key,
+      run = !!act && whose(act) === q.key,
       ready = !(q.left > 0),
       gold = ready && q.now && !run,
-      dim = !run && TE.acts.full();
+      dim = !run && shade;
     b.q = q;
     b.i = i;
     if (ready && b.was) breathe(b, gold);
@@ -369,7 +372,7 @@
         b[c] = on;
         b.n.classList.toggle(c, on);
       }
-    face(b, t);
+    face(b);
     const off = !ready || dim;
     if (b.off !== off) {
       b.off = off;
@@ -377,7 +380,7 @@
     }
     const label = `${q.name}. ${q.does}${q.best ? ' ' + X.WHEN[q.best] : ''}${ready ? '' : ' It is having a rest.'}${i < 9 ? ` Key ${i + 1}.` : ''}`;
     if (b.label !== label) b.n.setAttribute('aria-label', (b.label = label));
-    if (box.classList.contains('few')) {
+    if (few) {
       TE.ui.set(b.n.querySelector('.say b'), q.name);
       TE.ui.set(b.n.querySelector('.say small'), run ? 'now' : !ready ? 'ready in ' + mins(q.left) : gold ? 'twice as good now' : B.size < 2 && q.best ? X.WHEN[q.best].replace(/\.$/, '') : 'ready');
     }
@@ -424,7 +427,8 @@
       t = ms(),
       wait = Math.max(0, breaths - t);
     breaths = Math.max(t, breaths) + 90; // when several of them wake up at once it goes along the row
-    if (!quietly && wait < 100) A.sfx('awake', { gold, v: clamp(1.1 - B.size * 0.06, 0.3, 1) });
+    const alone = !self.hidden && S.auto.power !== 0; // nobody has to press anything
+    if (!quietly && !alone && wait < 100) A.sfx('awake', { gold, v: clamp(1.1 - B.size * 0.06, 0.3, 1) });
     if (still()) return;
     b.dial.animate(
       [
@@ -494,8 +498,8 @@
     const b = B.get(whose(t));
     if (!b || t.away || t.auto) return;
     if (rail.scrollWidth > rail.clientWidth + 2) b.n.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still() ? 'auto' : 'smooth' }); // it may have been a key
-    if (still()) return;
     A.sfx('press');
+    if (still()) return;
     b.dial.animate(
       [
         { scale: 0.82, boxShadow: ring(0, '255,211,90', 0.8) },
@@ -509,7 +513,8 @@
     const key = keysNow[+k - 1];
     return !!key && use(key);
   }
-  const keysLine = () => (keysNow.length ? ` 1 to ${keysNow.length < 9 ? Math.max(2, keysNow.length) : 9} use abilities, from left to right.` : ''); // for the settings
+  // for the settings
+  const keysLine = () => (keysNow.length > 1 ? ` 1 to ${Math.min(9, keysNow.length)} use abilities, from left to right.` : keysNow.length ? ' 1 uses your ability.' : '');
   // The oldest of the family answers like the others, and has a card like the others.
   const old = {};
   function croak() {
@@ -543,14 +548,14 @@
       r = s % 60;
     return m + ' min' + (r ? ' ' + r + ' s' : '');
   }
-  const esc = t => TE.ui.esc(t);
+  const esc = t => TE.ui.esc(t),
+    telling = () => !!open && open.how === 'new'; // somebody is being introduced
   function card(q) {
     const i = keysNow.indexOf(q.key),
-      rests = mins(Math.round(q.secs / 5) * 5),
-      who = q.rare ? q.rare.m : '';
+      rests = mins(Math.round(q.secs / 5) * 5);
     return {
       name: q.name,
-      who,
+      who: q.rare ? q.rare.m : q.lv > 1 ? `Level ${q.lv}, ${25 * Math.min(4, q.lv - 1)}% stronger` : '',
       key: i >= 0 && i < 9 ? i + 1 : '',
       does: q.does,
       when: q.best ? (q.now && !(q.left > 0) ? 'Twice as good just now.' : X.WHEN[q.best]) : '',
@@ -586,8 +591,8 @@
   const full = o =>
     `<p class="top"><b>${esc(o.name)}</b>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</p>${o.who ? `<p class="who">${esc(o.who)}</p>` : ''}<p>${esc(o.does)}</p>${o.when ? `<p class="when${o.gold ? ' gold' : ''}">${esc(o.when)}</p>` : ''}${o.rest ? `<p class="soft">${esc(o.rest)}</p>` : ''}`;
   function word(b, text) {
-    if (open && open.how === 'new') return;
-    open = { b };
+    if (telling()) return;
+    open = { b: b.q ? b : null };
     put(b.n, 'word', `<p>${esc(text)}</p>`, ms() + 1900);
   }
   function hide() {
@@ -605,7 +610,7 @@
       x = 0,
       y = 0;
     const show = (how, till) => {
-        if (open && open.how === 'new' && open.n !== n) return;
+        if (telling() && open.n !== n) return;
         open = { b: b.q ? b : null, fn };
         put(n, how, full(fn()), till);
       },
@@ -622,7 +627,7 @@
       t = setTimeout(() => {
         b.held = true;
         show('held', ms() + 6000);
-      }, 400);
+      }, 480);
     });
     // whoever has only read the card has not pressed the button
     n.addEventListener(
@@ -657,8 +662,8 @@
 
   /* ---------- somebody new ---------- */
   // The first time ever that there is one like this it is introduced, once, when there is nothing else to look at.
-  let now = null, // { key, t }
-    since = 0,
+  let now = null, // { key, till }
+    since = 0, // how long it has been waiting for a good moment
     next = 0;
   function introduce(q) {
     const t = ms();
@@ -688,14 +693,12 @@
     setTimeout(tell, still() ? 0 : 420);
   }
 
-  const telling = () => !!open && open.how === 'new';
-
   function wire() {
     g = TE.game;
     S = g.state;
     g.on('cast', pressed);
     elder();
-    document.addEventListener('pointerdown', e => open && open.how !== 'over' && !open.n.contains(e.target) && open.how !== 'new' && hide(), true);
+    document.addEventListener('pointerdown', e => open && open.how !== 'over' && !telling() && !open.n.contains(e.target) && hide(), true);
   }
   TE.strip = { draw, use, keys, keysLine, croak, telling, dial, about, sprite, all };
 })(typeof window !== 'undefined' ? window : globalThis);

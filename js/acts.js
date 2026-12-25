@@ -40,7 +40,8 @@
   V.stage.acts = () => !!now || V.t < lull;
   // Is there no room for another one? Whatever has the whole pond to itself for a moment: your own Croak, something you are licking for the
   // first time, five hundred of them becoming one. Midges, a small bet, a caller or a croak that came out by itself do not mind company.
-  const full = () => shut() || !!now || V.t < lull || V.hushed > V.t || $('#pond').matches('.croaking') || ['glass', 'pairs', 'giants'].some(k => V.stage[k] && V.stage[k]());
+  // Nor does one that goes off by itself: whoever presses a button comes first.
+  const full = () => shut() || (now ? !now.t.auto : V.t < lull) || V.hushed > V.t || $('#pond').matches('.croaking') || ['glass', 'pairs', 'giants'].some(k => V.stage[k] && V.stage[k]());
   const settle = (t, score) => t.done || TE.game.rares.settle(t, score);
 
   function cast(t) {
@@ -49,6 +50,7 @@
       t.told = !!t.away || shut();
       return settle(t, 0.5);
     }
+    if (now && now.t.auto) settle(now.t, 0.5); // you did not press that one, and you have pressed this one
     if (now) return void line.push(t);
     begin(t);
   }
@@ -80,7 +82,7 @@
   // It is over, whoever says so: the act, the rules, or time.
   function end(n) {
     if (now === n) now = null;
-    lull = V.t + REST;
+    lull = V.t + (n.t.auto ? 0 : REST);
     hide();
     $('#pond').classList.remove('acting');
     if (n.o && n.o.stop)
