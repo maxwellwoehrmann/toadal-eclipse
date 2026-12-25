@@ -104,8 +104,9 @@ What has been seen is kept by name (`life.seen` in the save), so rows can be mov
 
 Tap a fly to lick it. Once you have learned to, hold instead, and your tongue stays out and goes wherever your finger does until it is
 full. You can also take hold of your own tongue, or of somebody else, and most things in the pond have an opinion about being tapped.
+A box can be tapped as well, and an egg, and a giga frog that has something to offer. B brings you a box, or opens it, E sits on an egg, or
+lets somebody out of it, and 1 to 9 use the abilities, from left to right.
 
 Space does the same as a finger, for the nearest fly: tap it, or hold it. C croaks, S stretches, M licks the Moon, W opens what Susan
-has wrapped, and F asks her to fetch one. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it. 1 to 9 use the
-abilities, from left to right. A switches auto-buy on and off; the same switch is at the top of the shop, so nothing is bought while you are
-saving up. All of it can be played without a mouse, and Calm in the settings turns off the shaking, the falling and the flashing.
+has wrapped, and F asks her to fetch one. All of it can be played without a mouse, and Calm in the settings turns off the shaking, the
+falling and the flashing.
