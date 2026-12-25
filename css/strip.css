@@ -1,0 +1,6 @@
+/* Toadal Eclipse: strip. See js/ of the same name. */
+#strip { position: absolute; left: 92px; bottom: 14px; display: flex; gap: 6px; z-index: 3; }
+#strip button { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 0; padding: 0; background: #2b6a5d; opacity: 0.6; }
+#strip button.ready { opacity: 1; background: #8fd3b4; }
+#strip button.now { box-shadow: 0 0 0 3px #ffe27a; }
+#strip b { position: absolute; inset: 0; display: grid; place-items: center; color: #fff6d6; }

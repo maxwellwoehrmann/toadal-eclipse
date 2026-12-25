@@ -4,7 +4,7 @@
 const fs = require('fs'),
   path = require('path'),
   J = f => path.join(__dirname, '..', 'js', f);
-for (const f of ['format', 'data', 'text', 'core']) require(J(f + '.js'));
+for (const f of ['format', 'data', 'text', 'rares', 'core']) require(J(f + '.js'));
 const { TE } = globalThis,
   X = TE.data;
 let bad = 0,
@@ -18,7 +18,7 @@ const ok = (c, m) => {
 };
 
 // 1. Every effect key in the tables is read somewhere, and every key the engine reads exists or has a default.
-const src = ['core.js', 'scene.js', 'ui.js', 'main.js', 'finale.js'].map(f => fs.readFileSync(J(f), 'utf8')).join('\n'),
+const src = ['core.js', 'rares.js', 'scene.js', 'ui.js', 'main.js', 'finale.js'].map(f => fs.readFileSync(J(f), 'utf8')).join('\n'),
   uses = k =>
     new RegExp(`\\b(?:x|add)\\('${k.replace('.', '\\.')}'`).test(src) || // read, and not only mentioned
     src.includes(`genes.${k})`) ||
@@ -517,7 +517,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
 {
   const src = fs.readFileSync(J('powers.js'), 'utf8'),
     show = src.slice(src.indexOf('const SHOW = {'), src.indexOf('function stepPowers'));
-  for (const b of X.BUFFS) ok(new RegExp('\\n    ' + b.id + ': \\{').test(show), 'there is something to see when you have eaten this: ' + b.id);
+  for (const b of X.BUFFS.filter(b => !b.by)) ok(new RegExp('\\n    ' + b.id + ': \\{').test(show), 'there is something to see when you have eaten this: ' + b.id);
   const g = fresh();
   ok(g.catchString([0, 2, 2, 1]).over === 2, 'the ones that were upside down are counted');
 }

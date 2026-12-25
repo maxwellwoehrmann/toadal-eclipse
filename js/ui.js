@@ -514,13 +514,14 @@
     }
     for (const n of $('#toads').children) {
       const id = n.dataset.id;
-      if (id[0] === '?') continue;
+      if (!id || id[0] === '?') continue; // somebody in the mist, or something that belongs to the row above it (giants.js)
       const d = id === 'axolotl' ? { n: S.axo, own: S.axo, next: S.axo + 1 } : D.toad[id],
         k = howMany(id),
         c = g.toadCost(id, k),
         ok = S.flies >= c;
       set(n.querySelector('.n'), d.n ? fmt(d.n) : '');
       set(n.querySelector('.live'), liveLine(id, d));
+      TE.giants.row(n, id);
       if (RULE[id]) set(n.querySelector('.rule'), RULE[id](D.x));
       let more = '';
       if (ok && D.income > 0) {
@@ -691,7 +692,7 @@
     return p;
   }
   function openEgg() {
-    choice = { body: S.body, pond: S.pond };
+    choice = { body: S.body, pond: S.pond, me: S.me };
     picked = (spare().sort((a, b) => (b.love || 0) - (a.love || 0))[0] || { id: 'memory' }).id;
     const host = $('#eggPool');
     host.append($('#pool'), $('#gene'));
@@ -701,7 +702,7 @@
         ? `You laid ${fmt(S.laid)} spawn. It is quiet in here. Pick something to remember.`
         : `Life number ${S.life.metas + 1}. It is quiet in here.`
     );
-    $('#btnHatch').onclick = () => TE.main.hatch(choice.body, choice.pond);
+    $('#btnHatch').onclick = () => TE.main.hatch(choice.body, choice.pond, choice.me); // me: one of your rares (rarepage.js)
     $('#btnRefund').onclick = () => {
       g.refund();
       choice = { body: S.body, pond: S.pond };
@@ -1458,6 +1459,7 @@
   /* ---------- tabs ---------- */
   const TABS = [
     ['pond', 'Pond', () => true],
+    ['rares', 'Rares', () => TE.rarepage.when()],
     ['genes', 'Genes', () => S.life.metas > 0 || S.run.made >= X.META_AT * 0.04],
     ['you', 'You', () => D.warts > 0 || S.life.metas > 0],
     ['guide', 'Guide', () => g.kinds() > 0 || S.life.metas > 0 || Object.keys(S.marks).length > 0]
@@ -1520,6 +1522,7 @@
   }
   const DRAW = {
     pond: drawShop,
+    rares: force => TE.rarepage.draw(force),
     genes: drawGenes,
     you: drawYou,
     guide: drawGuide,
@@ -1984,7 +1987,9 @@
     g = game;
     S = g.state;
     D = g.derived;
-    $('#panels').append(buildPond(), buildGenes(), buildYou(), buildGuide(), buildEgg());
+    const rares = TE.rarepage.build();
+    rares.id = 'p-rares';
+    $('#panels').append(buildPond(), rares, buildGenes(), buildYou(), buildGuide(), buildEgg());
     shown = S.flies;
     rate = D.income;
     S.life.word = Math.max(S.life.word || 0, rank(S.flies)); // the words you know already
@@ -2072,6 +2077,7 @@
     speak(dt);
     tick++;
     drawHud();
+    TE.strip.draw();
     drawClimb();
     refresh();
   }

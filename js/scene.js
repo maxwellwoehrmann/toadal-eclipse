@@ -1767,6 +1767,7 @@
       O[id] = 0;
       return;
     }
+    if (!list.length && id !== 'you' && TE.giants && TE.giants.lick(id, O[id])) return (O[id] = 0);
     if (!list.length || S.tongues.length > (S.calm ? 8 : 24)) return;
     const q = pick(list);
     if ((S.lickBank || 0) < 1) return; // a steady patter of tongues, however rich the pond is
@@ -2329,7 +2330,7 @@
     for (const fn of hooks.under) fn(c, q, at);
     const foot = { x: at.x + q.dx + (pose.x || 0), y: at.y + q.dip + q.dropY - q.hop + sink + (pose.y || 0), size: at.size || q.size },
       z = TE.light.zone(at.v === undefined ? q : at);
-    drawToad(c, id, foot.x, foot.y, foot.size, pose, S.dpr, z, sideOf(at));
+    drawToad(c, TE.variants.of(q), foot.x, foot.y, foot.size, pose, S.dpr, z, sideOf(at));
     for (const fn of hooks.worn) fn(c, q, pose, foot, z);
     c.globalAlpha = 1;
   }
@@ -2708,7 +2709,7 @@
           c.rotate(L.turn);
           c.translate(-q.x, q.size * 0.4 - q.y);
         }
-        drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
+        drawToad(c, TE.variants.dress('flying'), q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
         if (L) c.restore();
       }
       const mist = B.light().sky[1];

@@ -4,7 +4,7 @@
    staying. It prints when each new thing happens, which is what "is this fun" mostly comes down to. */
 'use strict';
 const path = require('path');
-for (const f of ['art-free', 'data', 'core']) {
+for (const f of ['art-free', 'data', 'rares', 'core']) {
   try {
     require(path.join(__dirname, '..', 'js', f + '.js'));
   } catch (e) {
@@ -13,11 +13,12 @@ for (const f of ['art-free', 'data', 'core']) {
 }
 const TE = globalThis.TE;
 
-// catches per second, share of time at the screen; susan: how often it asks her to keep an odd fly until the other half of the pair turns up
+// catches per second, share of time at the screen; susan: how often it asks her to keep an odd fly until the other half of the pair turns up;
+// casts: how often in a second it notices that an ability is ready
 const STYLES = {
-  active: { lps: 1.8, from: 1, specials: 0.85, croak: 1, pay: 1, susan: 0.5 },
-  mixed: { lps: 1.6, from: 0.35, specials: 0.5, croak: 0.4, pay: 1, susan: 0.2 },
-  idle: { lps: 1.5, from: 0.06, specials: 0.1, croak: 0.05, pay: 1, susan: 0 }
+  active: { lps: 1.8, from: 1, specials: 0.85, croak: 1, pay: 1, susan: 0.5, casts: 0.5 },
+  mixed: { lps: 1.6, from: 0.35, specials: 0.5, croak: 0.4, pay: 1, susan: 0.2, casts: 0.2 },
+  idle: { lps: 1.5, from: 0.06, specials: 0.1, croak: 0.05, pay: 1, susan: 0, casts: 0.02 }
 };
 function seedRandom(seed) {
   let s = seed >>> 0 || 1;
@@ -59,6 +60,39 @@ function play(o) {
   g.on('night', p => p.first && say('night', ''));
   g.on('rain', p => p.first && say('rain', ''));
   g.on('star', p => say('star', p.pond.id + (p.i + 1)));
+  const R = g.rares,
+    spent = { box: 0, egg: 0 }; // in minutes of what the pond made at the time
+  g.on('opened', p => say('box', `${X.TIERS[p.rare.t].name} ${p.rare.k}`));
+  g.on('hatched', p => say('egg', `${X.TIERS[p.rare.t].name} ${p.rare.k}${p.rare.w ? '/' + p.rare.w : ''}: ${X.BLENDS[p.rare.e[0]][p.rare.e[1]]}`));
+  g.on('giga', p => say('giga', p.kind + ' ' + p.lv));
+  g.on('grown', p => p.first && say('grown', p.kind));
+  // Opens a box with some of what it has, puts the best in charge of whoever earns the most, breeds the best two, and lets five hundred become one.
+  function rares() {
+    if (S.box.afloat > 0) R.keepBox('tap');
+    if (S.box.have && R.full()) {
+      const worst = S.rares.filter(r => !S.lead.includes(r.u) && r.u !== S.me).sort((a, b) => a.t - b.t)[0];
+      if (worst) R.release(worst.u);
+    }
+    if (S.box.have) {
+      const c = Math.max(R.least(), Math.min(S.flies * 0.5, R.minute() * 3));
+      if (c <= S.flies && R.openBox(c)) spent.box += c / R.minute();
+    }
+    for (const e of S.eggs.slice()) if (!e.left) R.hatchEgg(e.u);
+    if (S.eggs.length < g.derived.nests) {
+      const free = S.rares.filter(r => !(r.z > 0)).sort((a, b) => b.t - a.t),
+        m = R.match(free[0], free[1]);
+      if (m && !m.why && m.cost <= S.flies && R.lay(free[0].u, free[1].u)) spent.egg += m.cost / R.minute();
+    }
+    const D = g.derived,
+      share = id => (id === 'surinam' ? D.toad.common.total * 0.5 : D.toad[id].total) / Math.max(1, D.perSecAll),
+      good = r => R.leads(r) * (share(r.k) + (r.w ? share(r.w) / 2 : 0)) + r.t * 0.01,
+      best = S.rares.filter(r => r.u !== S.me).sort((a, b) => good(b) - good(a)),
+      want = [];
+    for (const r of best) if (want.length < D.leadSlots && !want.some(q => q.k === r.k)) want.push(r);
+    for (const u of S.lead.slice()) if (!want.some(r => r.u === u)) R.unlead(u);
+    for (const r of want) R.lead(r.u);
+    for (const id of R.ready()) R.merge(id);
+  }
   const income = () =>
     g.derived.perSecAll +
     g.derived.reflexRate +
@@ -162,6 +196,7 @@ function play(o) {
   }
   const end = o.hours * 3600;
   let next = 0,
+    nextRare = 0,
     plan = null,
     bestRate = 0;
   while (t < end && !(o.until && o.until(g))) {
@@ -193,6 +228,16 @@ function play(o) {
       if (i >= 0 ? Math.random() < dt / 2 : S.web.length >= g.derived.webSlots && Math.random() < dt / 6) g.unwrap(Math.max(0, i));
     }
     if (g.derived.canCroak && !S.croak && here && Math.random() < st.croak) g.croak();
+    if (here && !o.plain) {
+      if (Math.random() < st.casts * dt) {
+        const q = R.abilities().find(q => !q.left);
+        if (q) R.cast(q.key);
+      }
+      if (t >= nextRare) {
+        nextRare = t + 15;
+        rares();
+      }
+    }
     if (t >= next && here) {
       let bought = 0;
       for (let i = 0; i < 25; i++) {
@@ -232,7 +277,7 @@ function play(o) {
       }
     }
   }
-  return { log, runs, gaps, g, t };
+  return { log, runs, gaps, g, t, spent };
 }
 
 const hms = s => {

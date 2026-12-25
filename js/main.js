@@ -697,12 +697,12 @@
     push();
   }
   // And they only change again when you have landed.
-  function hatch(body, pond) {
-    if (S.flags.egg) TE.lives.hatch(() => land(body, pond));
+  function hatch(body, pond, me) {
+    if (S.flags.egg) TE.lives.hatch(() => land(body, pond, me));
   }
-  function land(body, pond) {
+  function land(body, pond, me) {
     S.flags.egg = 0;
-    g.hatch(body, pond);
+    g.hatch(body, pond, me);
     V.leaveEgg();
     V.makeHero(S.body);
     V.hero.hats = S.worn;
@@ -925,6 +925,8 @@
     V.init($('#scene'));
     U.init(g);
     wire();
+    TE.acts.wire(g);
+    TE.tales.wire(g);
     comfort();
     V.hero.hats = S.worn;
     V.hero.warts = D.warts;
@@ -999,6 +1001,7 @@
         const w = (V.webAt || [])[0];
         if (w) V.openWeb(w);
       } else if (k === 'f' && TE.pairs) TE.pairs.ask();
+      else if (k >= '1' && k <= '9') TE.strip.keys(k);
     });
     document.addEventListener(
       'pointerup',
