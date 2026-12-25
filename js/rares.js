@@ -286,100 +286,9 @@
       .map(q => (q.k < 0.6 ? 'a little ' + q.w[2].replace(/^a /, 'of a ') : q.w[2]));
   };
 
-  /* ---------- a save that has been through something ---------- */
-  // Whatever it says in there, what comes out of here can be played: everybody has a kind, genes and a number of their own, nobody is in two
-  // places, and nothing is less than nothing. Nobody is thrown out for having something wrong with them.
-  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k),
-    num = (v, a, b, or = a) => (typeof v === 'number' && v === v ? clamp(v, a, b) : or),
-    whole = (v, a, b, or) => Math.floor(num(v, a, b, or)),
-    list = v => (Array.isArray(v) ? v : []),
-    table = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}),
-    LOTS = 1e300;
-  function mendLook(l) {
-    l = table(l);
-    l.z = [0, 1].map(i => num(list(l.z)[i], 0, 1, 0.5));
-    l.s = whole(l.s, 1, 99999);
-    for (const k of LOCI) l[k] = [0, 1].map(i => (X.GENOME[k].some(q => q[0] === list(l[k])[i]) ? l[k][i] : usual(k)));
-    return l;
-  }
-  // The kind, what is in its blood and what it looks like. An egg remembers no more than that of its parents.
-  function mendBody(r) {
-    r = table(r);
-    if (!has(AB, r.k)) r.k = 'common';
-    r.e = list(r.e)
-      .filter(e => has(EL, e))
-      .slice(0, 2);
-    if (!r.e.length) r.e = [X.ELEMENTS[0].id];
-    r.l = mendLook(r.l);
-    return r;
-  }
-  function mendRare(r) {
-    r = mendBody(r);
-    r.u = whole(r.u, 0, 1e15);
-    if (r.w === r.k || !has(AB, r.w)) r.w = '';
-    r.t = whole(r.t, 0, X.TIERS.length - 1);
-    r.n = table(r.n);
-    for (const k in r.n) {
-      if (has(KN, k)) r.n[k] = whole(r.n[k], 1, 5);
-      else delete r.n[k];
-    }
-    r.g = whole(r.g, 0, 1e6);
-    r.v = whole(r.v, 0, 5);
-    r.z = num(r.z, 0, X.EGG.rest);
-    r.p = list(r.p).filter(q => typeof q === 'string');
-    if (typeof r.m !== 'string' || !r.m.trim()) r.m = pick(X.CALLED.first) + ' ' + pick(X.CALLED.any);
-    return r;
-  }
-  function mendEgg(e) {
-    e.u = whole(e.u, 0, 1e15);
-    e.c = mendRare(e.c);
-    e.a = mendBody(e.a);
-    e.b = mendBody(e.b);
-    e.secs = num(e.secs, 1, 1e4, 200);
-    e.left = num(e.left, 0, e.secs);
-    e.warm = num(e.warm, 0, e.secs);
-    e.s = whole(e.s, 1, 99999);
-    return e;
-  }
-  function mend(S) {
-    const there = a => list(a).filter(q => q && typeof q === 'object');
-    S.rares = there(S.rares).map(mendRare);
-    S.eggs = there(S.eggs).map(mendEgg);
-    const all = [...S.rares, ...S.eggs],
-      seen = new Set();
-    S.uid = 1 + all.reduce((m, q) => Math.max(m, q.u), whole(S.uid, 1, 1e15) - 1);
-    for (const q of all) {
-      if (!q.u || seen.has(q.u)) q.u = S.uid++;
-      seen.add(q.u);
-    }
-    if (!S.rares.some(r => r.u === S.me)) S.me = 0;
-    const kinds = new Set();
-    S.lead = list(S.lead).filter(u => {
-      const r = S.rares.find(r => r.u === u);
-      return r && u !== S.me && !kinds.has(r.k) && kinds.add(r.k); // the second one of a kind stands down
-    });
-    S.box = { on: 0, have: 0, next: 30, afloat: 0, dry: 0, kind: 0, ...table(S.box) };
-    for (const k in S.box) S.box[k] = num(S.box[k], 0, { have: 99, afloat: 80, next: 1e4 }[k] || LOTS);
-    S.giga = table(S.giga);
-    for (const k in S.giga) {
-      const q = table(S.giga[k]);
-      if (!has(AB, k)) delete S.giga[k];
-      else S.giga[k] = { ...q, n: num(q.n, 0, LOTS), m: num(q.m, 0, LOTS), o: whole(q.o, 0, LOTS), k: whole(q.k, 0, 999), lv: whole(q.lv, 1, 999) };
-    }
-    S.cool = table(S.cool);
-    for (const k in S.cool) if (!((S.cool[k] = num(S.cool[k], 0, 1e3)) > 0)) delete S.cool[k];
-    S.toads = table(S.toads);
-    S.free = table(S.free);
-    for (const t of [S.toads, S.free]) for (const k in t) t[k] = whole(t[k], 0, LOTS);
-    for (const k of ['boxes', 'hatched', 'laid', 'gigas', 'casts', 'freed', 'tier']) if (has(S.life, k)) S.life[k] = whole(S.life[k], 0, LOTS);
-    for (const k of ['giga', 'grown']) if (has(S.life, k)) S.life[k] = table(S.life[k]);
-    S.run.pace = num(S.run.pace, 0, LOTS);
-    S.due = num(S.due, 0, 900);
-    return S;
-  }
-
   function rules(core) {
     const { S, D, x, add, apply, gain, pay, buff, emit, touch, bought, steps, rain, spawnSpecial, recalc, away } = core,
+      seconds = s => D.steady * s, // of what the pond makes, without anything that only your own tongue has eaten
       open = []; // abilities that are still going on
     let last = null, // the last one used, and when
       trick = 40;
@@ -629,11 +538,14 @@
       if (!t.mine) settle(t, 0.5);
       return t;
     }
-    // What is still to come. If the page is shut before it does, it is paid when the page is opened again.
-    const due = t => 0.8 * t.secs * t.power * (t.auto ? 0.6 : 1) + t.extra,
-      owe = () => (S.due = open.reduce((n, t) => n + due(t), 0) + later.reduce((n, q) => n + q.due, 0));
+    // What is still to come, in seconds. If the page is shut before it does, it is paid when the page is opened again.
+    const owe = () => {
+      S.due = 0;
+      for (const t of open) S.due += 0.8 * t.secs * t.power * (t.auto ? 0.6 : 1) + t.extra;
+      for (const { q, again, auto } of later) S.due += 0.8 * q.row.secs * X.TIERS[q.rare.t].power * again * (auto ? 0.6 : 1);
+    };
     function wake() {
-      if (S.due > 0) gain(Math.floor(D.steady * S.due));
+      if (S.due > 0) gain(Math.floor(seconds(S.due)));
       S.due = 0;
     }
     const mix = a => {
@@ -664,7 +576,7 @@
       let k = 0.4 + 0.8 * clamp(+score || 0, 0, 1);
       if (t.q.row.id === 'cane') k = !t.mine ? 0.8 : t.pot ? Math.min(4, t.pot) : 0.15;
       if (t.lumps) k = t.dug === undefined ? 0.8 : t.lumps[t.dug].k;
-      return Math.max(1, Math.floor(D.steady * (t.secs * k * t.power * (t.auto ? 0.6 : 1) + t.extra)));
+      return Math.max(1, Math.floor(seconds(t.secs * k * t.power * (t.auto ? 0.6 : 1) + t.extra)));
     }
     function settle(t, score = 0.5) {
       if (!t || t.done) return 0;
@@ -674,9 +586,10 @@
       score = clamp(+score || 0, 0, 1);
       const n = worth(t, score);
       gain(n);
-      if (t.again) later.push({ left: 5, q: t.q, again: t.again, auto: t.auto, due: due(t) * t.again }); // some of them do it twice
-      owe();
       emit('castEnd', { cast: t, n, score, away: away() });
+      // some of them do it twice
+      if (t.again) later.push({ left: 5, q: t.q, again: t.again, auto: t.auto });
+      owe();
       return n;
     }
     const later = [];
@@ -718,14 +631,13 @@
     // how: you had it (tap), it is in the reeds (stuck), somebody dug it up (dug), or nobody was looking (away). One that is on its way always
     // has a place, whatever else turns up in the meantime, so none is ever lost.
     function keepBox(how) {
-      const B = S.box,
-        dug = how === 'dug',
-        came = !dug && (how === 'stuck' || B.afloat > 0);
-      if (!came && B.have + (B.afloat > 0 ? 1 : 0) >= D.boxRoom) return false;
-      if (!dug) B.afloat = 0;
-      B.have++;
-      if (how === 'stuck' || how === 'away') B.reeds = (B.reeds || 0) + 1; // of those that wait, how many are still in the reeds
-      emit('boxKept', { how, have: B.have });
+      const other = S.box.afloat > 0,
+        mine = how === 'stuck' || (other && how !== 'dug');
+      if (!mine && S.box.have + (other ? 1 : 0) >= D.boxRoom) return false;
+      if (mine) S.box.afloat = 0;
+      S.box.have++;
+      if (how === 'stuck' || how === 'away') S.box.reeds = (S.box.reeds || 0) + 1; // of those that wait, how many are still in the reeds
+      emit('boxKept', { how, have: S.box.have });
       return true;
     }
     // One of them is brought out of the reeds.
@@ -958,7 +870,7 @@
         const list = X.ABILITIES.filter(q => mass(q.id) >= X.GROWN && !S.giga[q.id] && q.id !== 'clawed');
         if (!list.length) continue;
         const q = pick(list),
-          n = Math.max(1, Math.floor(D.steady * 4 * off));
+          n = Math.max(1, Math.floor(seconds(4) * off));
         gain(n);
         if (loud) emit('trick', { kind: q.id, n });
       }
@@ -978,22 +890,116 @@
       S.giga = Object.fromEntries(keep.map(([k]) => [k, { n: X.NEED * X.WORTH, m: X.NEED, o: 0, k: 0, lv: 1 }]));
       S.cool = {};
       if (S.box.afloat > 0) keepBox('stuck'); // you were not looking. It has got as far as the reeds
-      S.box.in = 0; // whatever has been poured into one that is still shut was flies, and flies do not
       for (const t of open) t.done = true; // nobody is paid in this life for something that was done in the last one
-      open.length = later.length = S.due = 0;
+      S.box.afloat = 0;
+      S.box.in = 0; // whatever has been poured into one that is still shut was flies, and flies do not
+      open.length = later.length = 0;
       last = null;
+      owe();
     }
 
     return {
-      first, then, tick, meta,
+      first, then, tick, meta, wake,
       of, led, active, mass, need, ready, calls, now, leads, strength, full, room: ROOM,
       lead, unlead, merge, recruit,
       abilities, cast, settle, worth, dare, dig, open,
       minute, least, luck, patience, odds, keepBox, fetchBox, openBox,
       match, lay, warm, hatchEgg, release, rename,
       make, join, called,
-      would, wake
+      would
     };
+  }
+
+  /* ---------- a save that has been through something ---------- */
+  // Whatever it says in there, what comes out of here can be played: everybody has a kind, genes and a number of their own, nobody is in two
+  // places, and nothing is less than nothing. Nobody is thrown out for having something wrong with them.
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k),
+    num = (v, a, b, or = a) => (typeof v === 'number' && v === v ? clamp(v, a, b) : or),
+    whole = (v, a, b, or) => Math.floor(num(v, a, b, or)),
+    list = v => (Array.isArray(v) ? v : []),
+    table = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}),
+    LOTS = 1e300;
+  function mendLook(l) {
+    l = table(l);
+    l.z = [0, 1].map(i => num(list(l.z)[i], 0, 1, 0.5));
+    l.s = whole(l.s, 1, 99999);
+    for (const k of LOCI) l[k] = [0, 1].map(i => (X.GENOME[k].some(q => q[0] === list(l[k])[i]) ? l[k][i] : usual(k)));
+    return l;
+  }
+  // The kind, what is in its blood and what it looks like. An egg remembers no more than that of its parents.
+  function mendBody(r) {
+    r = table(r);
+    if (!has(AB, r.k)) r.k = 'common';
+    r.e = list(r.e)
+      .filter(e => has(EL, e))
+      .slice(0, 2);
+    if (!r.e.length) r.e = [X.ELEMENTS[0].id];
+    r.l = mendLook(r.l);
+    return r;
+  }
+  function mendRare(r) {
+    r = mendBody(r);
+    r.u = whole(r.u, 0, 1e15);
+    if (r.w === r.k || !has(AB, r.w)) r.w = '';
+    r.t = whole(r.t, 0, X.TIERS.length - 1);
+    r.n = table(r.n);
+    for (const k in r.n) {
+      if (has(KN, k)) r.n[k] = whole(r.n[k], 1, 5);
+      else delete r.n[k];
+    }
+    r.g = whole(r.g, 0, 1e6);
+    r.v = whole(r.v, 0, 5);
+    r.z = num(r.z, 0, X.EGG.rest);
+    r.p = list(r.p).filter(q => typeof q === 'string');
+    if (typeof r.m !== 'string' || !r.m.trim()) r.m = pick(X.CALLED.first) + ' ' + pick(X.CALLED.any);
+    return r;
+  }
+  function mendEgg(e) {
+    e.u = whole(e.u, 0, 1e15);
+    e.c = mendRare(e.c);
+    e.a = mendBody(e.a);
+    e.b = mendBody(e.b);
+    e.secs = num(e.secs, 1, 1e4, 200);
+    e.left = num(e.left, 0, e.secs);
+    e.warm = num(e.warm, 0, e.secs);
+    e.s = whole(e.s, 1, 99999);
+    return e;
+  }
+  function mend(S) {
+    const there = a => list(a).filter(q => q && typeof q === 'object');
+    S.rares = there(S.rares).map(mendRare);
+    S.eggs = there(S.eggs).map(mendEgg);
+    const all = [...S.rares, ...S.eggs],
+      seen = new Set();
+    S.uid = 1 + all.reduce((m, q) => Math.max(m, q.u), whole(S.uid, 1, 1e15) - 1);
+    for (const q of all) {
+      if (!q.u || seen.has(q.u)) q.u = S.uid++;
+      seen.add(q.u);
+    }
+    if (!S.rares.some(r => r.u === S.me)) S.me = 0;
+    const kinds = new Set();
+    S.lead = list(S.lead).filter(u => {
+      const r = S.rares.find(r => r.u === u);
+      return r && u !== S.me && !kinds.has(r.k) && kinds.add(r.k); // the second one of a kind stands down
+    });
+    S.box = { on: 0, have: 0, next: 30, afloat: 0, dry: 0, kind: 0, ...table(S.box) };
+    for (const k in S.box) S.box[k] = num(S.box[k], 0, { have: 99, afloat: 80, next: 1e4 }[k] || LOTS);
+    S.giga = table(S.giga);
+    for (const k in S.giga) {
+      const q = table(S.giga[k]);
+      if (!has(AB, k)) delete S.giga[k];
+      else S.giga[k] = { ...q, n: num(q.n, 0, LOTS), m: num(q.m, 0, LOTS), o: whole(q.o, 0, LOTS), k: whole(q.k, 0, 999), lv: whole(q.lv, 1, 999) };
+    }
+    S.cool = table(S.cool);
+    for (const k in S.cool) if (!((S.cool[k] = num(S.cool[k], 0, 1e3)) > 0)) delete S.cool[k];
+    S.toads = table(S.toads);
+    S.free = table(S.free);
+    for (const t of [S.toads, S.free]) for (const k in t) t[k] = whole(t[k], 0, LOTS);
+    for (const k of ['boxes', 'hatched', 'laid', 'gigas', 'casts', 'freed', 'tier']) if (has(S.life, k)) S.life[k] = whole(S.life[k], 0, LOTS);
+    for (const k of ['giga', 'grown']) if (has(S.life, k)) S.life[k] = table(S.life[k]);
+    S.run.pace = num(S.run.pace, 0, LOTS);
+    S.due = num(S.due, 0, 900);
+    return S;
   }
 
   TE.rares = { rules, mend, rollLook, mixLook, shown, words };
