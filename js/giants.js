@@ -5,11 +5,13 @@
   'use strict';
   const TE = (root.TE = root.TE || {});
   const V = TE.scene;
+  const away = {};
   const all = () => TE.data.TOADS.filter(q => TE.game.state.giga[q.id]).map(q => q.id);
   const seat = (i, n) => ({ x: V.W * (n < 2 ? 0.3 : 0.12 + (0.74 * i) / (n - 1)), y: V.hz * V.H + V.U * 0.03, z: V.U * (n < 4 ? 0.34 : 0.26) });
   V.join('sky', c => {
     if (V.only || V.egg) return;
     all().forEach((id, i, a) => {
+      if (away[id]) return; // somebody else is drawing it just now
       const p = seat(i, a.length);
       TE.toads.drawToad(c, TE.variants.dress(id), p.x, p.y, p.z / Math.sqrt(TE.toads.LOOKS[id].scale), { look: { x: 0, y: 0.3 } }, V.dpr, 'far', V.sideOf({ x: p.x }));
     });
@@ -35,5 +37,5 @@
     }
     b.textContent = `${TE.fmt(R.need(id))} of them. Become one giga frog`;
   }
-  TE.giants = { row, lick: () => false, seat, all };
+  TE.giants = { row, lick: () => false, seat, all, away };
 })(typeof window !== 'undefined' ? window : globalThis);
