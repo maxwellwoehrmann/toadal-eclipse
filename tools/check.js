@@ -1582,6 +1582,12 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     ok(S.cool['rare.' + fresh.u] > 0, 'and for as long as it says');
     R.tick(1.01);
     ok(!S.cool['rare.' + fresh.u] && !sane(g), 'and not longer');
+    S.life.hatched = S.life.gigas = 1;
+    g.recalc();
+    for (const [k, i] of [['peeper', 0], ['redeye', 1]]) R.lead(rare(g, 5, k, { n: { quick: 5, strong: 5 } }).u, i);
+    S.me = rare(g, 5, 'dart', { n: { quick: 5 } }).u;
+    g.recalc();
+    ok(D.x('power.speed') > 5 && near(R.abilities().find(q => q.key === 'giga.goliath').secs, X.ABILITY.goliath.cool / 4), 'but there is an end to how quick anybody can be');
   }
 
   // --- anybody may do anything in any order, however large the numbers are

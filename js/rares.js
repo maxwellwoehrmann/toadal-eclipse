@@ -444,6 +444,7 @@
     const ready = () => X.TOADS.filter(q => AB[q.id] && mass(q.id) >= need(q.id)).map(q => q.id);
 
     /* ---------- abilities ---------- */
+    const quick = () => Math.min(4, x('power.speed')); // four times as often, and nobody does anything else any more
     // Everything there is to press, apart from the Big Croak: one for each giga frog, and one for each rare with two things in its blood.
     function abilities() {
       const list = [];
@@ -454,10 +455,9 @@
           const [a, b] = r.e;
           list.push({ key: 'rare.' + r.u, from: 'rare', kind: r.k, rare: r, name: X.BLENDS[a][b], does: X.VERBS[a].does + ' ' + X.MODS[b].does, best: X.MODS[b].night ? 'night' : '', lv: 1, cool: 200, row: X.VERBS[a], verb: a, mod: b });
         }
-      const speed = x('power.speed');
       for (const q of list) {
-        q.secs = q.cool / speed; // S.cool counts for somebody who is not quick at all, so that being quick helps all the time and not only at the start
-        q.left = (S.cool[q.key] || 0) / speed;
+        q.secs = q.cool / quick(); // S.cool counts for somebody who is not quick at all, so that being quick helps all the time and not only at the start
+        q.left = (S.cool[q.key] || 0) / quick();
         q.now = !!q.best && now(q.best);
       }
       return list;
@@ -840,7 +840,7 @@
       for (const e of S.eggs) older(e, dt * x('egg.speed'));
       for (const r of S.rares) if (r.z > 0) r.z = Math.max(0, r.z - dt);
       for (const k in S.cool)
-        if ((S.cool[k] -= dt * x('power.speed')) <= 0) {
+        if ((S.cool[k] -= dt * quick()) <= 0) {
           delete S.cool[k];
           if (there(k)) emit('abilityReady', k);
         }
