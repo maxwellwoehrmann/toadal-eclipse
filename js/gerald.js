@@ -94,7 +94,7 @@
       quiet: true,
       onHit(g) {
         V.stick(g, f);
-        V.hit(f.x, f.y, V.bang(f), true);
+        V.hit(f.x, f.y, Math.max(36, V.bang(f)), true);
         A.sfx('lick', { deg: 7, pan: (f.x / V.W) * 1.2 - 0.6 });
         const o = { size: V.U * 0.05, col: '#fff6d6' }, // as large as one of yours, and the same colour
           at = [f.x, V.above(f, o.size)];

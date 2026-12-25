@@ -897,7 +897,9 @@
   function hang(p, x, y) {
     const half = Math.min(S.W / 2 - 4, Math.max(26, String(p.text).length * p.size * 0.27 + 6));
     p.x = clamp(x, half, S.W - half - (S.lane ? 40 : 0)); // nor behind the ruler
-    p.top = p.x - half < S.hudW ? S.hudH + p.size : 20; // numbers in the air stay out from behind the count
+    p.top = p.x - half < S.hudW ? S.hudH + p.size : p.x + half > S.W - 108 ? 58 + p.size * 0.75 : 20; // numbers in the air stay out from behind the count, and the buttons
+    const d = S.disc; // how long your run is (powers.js). It is in front of everything, so a number goes over it
+    if (d && S.t - d.t < 0.1 && Math.abs(p.x - d.x) < half + d.r && y > d.y - d.r && y < d.y + d.r + p.size * 0.8) y = d.y - d.r - p.size * 0.1;
     p.y = Math.max(p.top, y);
   }
   // By how much the second of two numbers would have to be lower down for the first to be clear of it: 0 if it is.
