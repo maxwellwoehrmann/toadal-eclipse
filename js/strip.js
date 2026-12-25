@@ -267,8 +267,9 @@
   }
 
   /* ---------- who is in it ---------- */
-  const fin = () => !!(TE.finale && TE.finale.on);
-  const here = () => $('#game').dataset.stage === '2' && !(S.flags.egg || S.flags.ending || fin() || V.only || V.egg);
+  // Is there a row? Not in an egg. In the ending there is, but nobody sees it (strip.css), so that the shop can go down slowly.
+  const there = () => $('#game').dataset.stage === '2' && !(S.flags.egg || V.egg),
+    here = () => there() && !(S.flags.ending || (TE.finale && TE.finale.on) || V.only); // and may it be used?
   // Your rares first, because you have them from the first day of every life. Then the giga frogs, in the order they came in.
   function all() {
     const list = g.rares.abilities(),
@@ -337,7 +338,7 @@
   function draw() {
     if (!TE.game) return;
     if (g !== TE.game) wire();
-    const list = here() ? all() : [],
+    const list = there() ? all() : [],
       seen = list.filter(q => S.told[idOf(q)] || (now && now.key === q.key)), // whoever has not been introduced yet is still backstage
       key = seen.map(q => q.key).join();
     if (key !== keysNow.join()) shuffle(seen);
@@ -352,7 +353,7 @@
       if (self._on !== on) self.setAttribute('aria-checked', (self._on = on));
     }
     first = false; // whoever was here already when you came is not making an entrance
-    if (list.length > seen.length) introduce(list.find(q => !S.told[idOf(q)]));
+    if (list.length > seen.length && here()) introduce(list.find(q => !S.told[idOf(q)]));
     if (open && open.b && !B.has(open.b.q.key)) hide();
     if (open) refresh();
   }

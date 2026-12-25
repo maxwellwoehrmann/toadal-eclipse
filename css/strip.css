@@ -85,7 +85,7 @@
 
 /* On a phone, and on a tablet held upright: dark ground between the pond and the shop. The reeds stand in it. */
 #game[data-strip='band'][data-stage='2']:not(.hushed) {
-  grid-template-rows: minmax(0, 46%) 60px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 46%) 60px minmax(0, 100fr);
 }
 #game[data-strip]:is([data-strip='band'], [data-strip='side']) #strip {
   background: var(--frame);
@@ -103,8 +103,8 @@
   pointer-events: none;
   --turf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 154 13'%3E%3Cpath d='M0 13V10H154V13zM2 11Q1 6 -1 3Q4 6 6 11zM9 11Q9 5 12 1Q14 6 13 11zM17 11Q15 7 12 5Q19 7 21 11zM27 11Q28 6 32 3Q32 7 31 11zM36 11Q36 8 38 6Q40 8 40 11zM44 11Q42 5 38 2Q46 5 48 11zM52 11Q53 7 56 4Q57 8 56 11zM62 11Q61 8 59 6Q64 8 66 11zM71 11Q72 5 77 1Q77 6 75 11zM81 11Q80 7 78 5Q83 7 85 11zM90 11Q91 7 94 5Q95 8 94 11zM99 11Q97 5 93 1Q101 5 103 11zM108 11Q109 8 111 6Q113 8 112 11zM117 11Q118 5 122 2Q123 6 121 11zM127 11Q125 7 122 5Q129 7 131 11zM136 11Q137 6 141 3Q141 7 140 11zM145 11Q145 8 146 6Q149 8 149 11z'/%3E%3C/svg%3E");
 }
-#strip:is(.band, .side) {
-  display: flex !important;
+#game:is([data-strip='band'], [data-strip='side']) #strip {
+  display: flex;
 }
 #strip:is(.band, .side) .rail {
   flex: 1;
@@ -466,10 +466,26 @@
 #game:is(.between, .waking) #strip {
   transition: opacity var(--dusk, 0.45s);
 }
-#game.dark #strip,
-#game.hushed #strip {
+#game.dark #strip {
   opacity: 0;
   pointer-events: none;
+}
+/* and in the ending it goes down with the shop, at the same speed: that only works if there are as many rows as before */
+#game.hushed #strip {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 1.2s,
+    visibility 1.2s;
+}
+#game.hushed[data-strip='band'][data-stage='2'] {
+  grid-template-rows: minmax(0, 100%) 0px minmax(0, 0fr);
+}
+#game.hushed[data-strip='side'][data-stage='2'] {
+  grid-template-rows: minmax(0, 1fr) 0px;
+  transition:
+    grid-template-columns 2.4s cubic-bezier(0.5, 0, 0.3, 1),
+    grid-template-rows 2.4s cubic-bezier(0.5, 0, 0.3, 1);
 }
 #game.shy #strip.water {
   opacity: 0.5;
@@ -477,7 +493,7 @@
 }
 @media (max-width: 639px) {
   #game[data-strip='band'][data-stage='2']:not(.hushed) {
-    grid-template-rows: minmax(0, 45%) 60px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 45%) 60px minmax(0, 100fr);
   }
   #acting,
   #pond:has(#btnCroak.on) #acting {
