@@ -70,6 +70,11 @@
   });
 
   /* ---------- who is who ---------- */
+  // One that is not in the pond's own list, with all that anybody asks of those who are.
+  const somebody = (id, x, y, size) => ({
+    ...{ id, giga: true, x, y, size, u: x / V.W, v: 0, seed: 1, hats: [], look: { x: 0, y: 0 }, aim: { x: 0, y: 0 } },
+    ...{ lean: 0, dx: 0, dip: 0, hop: 0, dropY: 0, sq: 0, sqv: 0, breath: 0, blink: 0, busy: 0 }
+  });
   // The giga frog of a kind, wherever it is sitting (giants.js). If there is none to be seen, it is you.
   function star(kind) {
     const G = TE.giants || {},
@@ -79,7 +84,7 @@
       i = all.indexOf(kind);
     if (i < 0) return V.hero;
     const { x, y, z } = G.seat(i, all.length);
-    return { id: kind, giga: true, x, y, size: z, u: x / V.W, v: 0, look: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, lean: 0, dx: 0, dip: 0, hop: 0, dropY: 0, sq: 0, sqv: 0, hats: [] };
+    return somebody(kind, x, y, z);
   }
   const here = q => !q.dropY && !q.up && !q.home && !q.away && !q.gone && !q.hidden,
     asleep = q => !q.hero && !q.giga && q.id === 'spadefoot' && !(V.mudK > 0.5),
@@ -145,7 +150,8 @@
     A.sfx('gold');
     return true;
   }
-  const WORD = 'none one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' '),
+  const TENS = 'ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty',
+    WORD = ('none one two three four five six seven eight nine ' + TENS).split(' '),
     word = n => WORD[n] || String(n);
 
   /* ---------- paper ---------- */
@@ -377,7 +383,7 @@
       own = star(kind),
       o = { q: own, u: 1, back() {} };
     if (!own.giga || !G.away || out_.some(o => o.kind === kind)) return o; // it is you, and you are here already
-    const q = { ...{ id: kind, giga: true, u: own.x / V.W, v: 0, seed: 1, hats: [], look: { x: 0, y: 0.2 }, aim: { x: 0, y: 0 } }, ...{ x: own.x, y: own.y, size: V.U * size, lean: 0, dx: 0, dip: 0, hop: 0, dropY: 0, sq: 0, sqv: 0, breath: 0, blink: 0, busy: 0 } };
+    const q = somebody(kind, own.x, own.y, V.U * size);
     Object.assign(o, { kind, q, pose, deep, own, size, u: 0, d: 1, k: own.size / q.size, next: rnd(1, 3), t: 0 });
     o.back = () => (o.d = -1);
     G.away[kind] = true;
@@ -513,8 +519,10 @@
       shot = false,
       each = '',
       score = 0;
-    for (const q of [...V.toads, V.hero, lead])
-      if (here(q) && !asleep(q)) who.set(q, { late: cue + Math.min(0.2, (Math.hypot(q.x - lead.x, (q.y - lead.y) * 1.6) / V.U) * 0.18), side: q.x < V.W / 2 ? -1 : 1 });
+    for (const q of [...V.toads, V.hero, lead]) {
+      const far = Math.hypot(q.x - lead.x, (q.y - lead.y) * 1.6) / V.U; // it goes round
+      if (here(q) && !asleep(q)) who.set(q, { late: cue + Math.min(0.2, far * 0.18), side: q.x < V.W / 2 ? -1 : 1 });
+    }
     A.hold(beat.wait + 0.25); // and nobody says anything
     V.after(cue, () => A.sfx('gasp', { secs: fire - cue }));
     V.lickBank = -8;
@@ -569,10 +577,15 @@
       each = '+' + TE.fmt(TE.game.rares.worth(t, score) / Math.max(1, had.length));
       had.slice(0, V.W < 500 ? 26 : 40).forEach((f, i) => {
         const k = ((i * 0.618) % 1) * 0.95; // how near it is: large ones come down at the front
-        drops.push({ x: clamp(f.x, 44, V.W - 64), y: f.x < V.hudW + 40 ? Math.max(f.y, V.hudH + 26) : f.y, vx: rnd(-0.06, 0.06) * V.U, vy: -rnd(0.1, 0.26) * V.U, wait: 0.24 + 0.4 * Math.random(), t: 0, to: V.waterY(k), k: 0.62 + 0.5 * k, i });
+        drops.push({
+          ...{ x: clamp(f.x, 44, V.W - 64), y: f.x < V.hudW + 40 ? Math.max(f.y, V.hudH + 26) : f.y },
+          ...{ vx: rnd(-0.06, 0.06) * V.U, vy: -rnd(0.1, 0.26) * V.U, to: V.waterY(k) },
+          ...{ k: 0.62 + 0.5 * k, wait: 0.24 + 0.4 * Math.random(), t: 0, i }
+        });
       });
       drops.sort((a, b) => a.k - b.k);
-      V.pop(V.W / 2, V.hz * V.H * 0.5, word(had.length) + ' at once', { size: V.U * clamp(0.05 + had.length * 0.0022, 0.05, 0.1), col: had.length ? GOLD : CREAM, life: 1.5, rise: 0.03 });
+      const large = V.U * clamp(0.05 + had.length * 0.0022, 0.05, 0.1);
+      V.pop(V.W / 2, V.hz * V.H * 0.5, word(had.length) + ' at once', { size: large, col: had.length ? GOLD : CREAM, life: 1.5, rise: 0.03 });
     }
     s.step = dt => {
       if (s.time < fire) {
@@ -818,7 +831,10 @@
         if (b.got) {
           const p = (V.t - b.got) / 0.32;
           if (p < 1) hoop(c, x, y, r * (1 + 0.45 * eOut(p)), w * 2.4 * (1 - p) + 0.5, GOLD, 1 - p);
-        } else if (u < 2.3 && !b.end) hoop(c, x, y, r + Math.max(0, u) * go, w * 1.25, b.shy ? '#8fb5ab' : CREAM, clamp((2.3 - u) * 1.4, 0, 1) * (u < 0 ? 1 - ramp(-l, 0, LATE) : 1));
+        } else if (u < 2.3 && !b.end) {
+          const a = u < 0 ? 1 - ramp(-l, 0, LATE) : Math.min(1, (2.3 - u) * 1.4);
+          hoop(c, x, y, r + Math.max(0, u) * go, w * 1.25, b.shy ? '#8fb5ab' : CREAM, a);
+        }
       }
       // eight of them, and how many you have had
       c.globalAlpha = fade();
@@ -840,8 +856,9 @@
       const l = left(list[0]),
         z = clamp(U * 0.05, 18, 40),
         say = (text, z, col) => V.text(c, clamp(x, text.length * z * 0.28 + 8, W - text.length * z * 0.28 - 8), y + r * 1.38 + z, text, z, col);
+      const told = TE.acts.speaking && TE.acts.speaking(); // it says so on the water already (acts.js)
       if (note && V.t - note.t < 0.45) say(note.text, z * 0.8, '#bfe0d3');
-      else if (green && !TE.acts.speaking && !hits && !closed && left(list[4]) > 0) say('tap on the beat', z, CREAM); // or else it says so on the water (acts.js)
+      else if (green && !told && !hits && !closed && left(list[4]) > 0) say('tap on the beat', z, CREAM);
       else if (l > 0 && l < gap * 2) say(l > gap ? 'three' : 'four', z * (1 + 0.15 * ((l / gap) % 1)), CREAM);
     };
   }
@@ -1037,7 +1054,11 @@
       let L = f.loose;
       if (!L) {
         if (n + loose.length > ROOM + 6) return;
-        L = f.loose = { f, x: f.x, y: f.y, px: f.x, py: f.y, vx: f.vx || 0, vy: f.vy || 0, a: f.rot || 0, w: rnd(6, 12) * (Math.random() < 0.5 ? -1 : 1), side: Math.random() < 0.5 ? -1 : 1, z: f.size };
+        const either = () => (Math.random() < 0.5 ? -1 : 1);
+        L = f.loose = {
+          ...{ f, x: f.x, y: f.y, px: f.x, py: f.y, vx: f.vx || 0, vy: f.vy || 0, z: f.size },
+          ...{ a: f.rot || 0, w: rnd(6, 12) * either(), side: either() }
+        };
         f.hung = f.perch = null;
         f.still = false;
         loose.push(L);
@@ -1183,8 +1204,11 @@
         if (!V.calm) V.shake = Math.max(V.shake, 0.7 * k);
         V.stir(k);
         q.sqv = V.calm ? 3 : 10;
-        if (TE.powers.ring) TE.powers.ring({ x: q.x, y: V.waterY(0.06), from: 0.2, to: 0.5 + 0.7 * k, life: 0.8, a: 0.5, w: 0.03, col: '222,246,206' });
-        for (let i = 0; i < 6 + Math.round(7 * k); i++) cloud.push({ a: rnd(-2.7, -0.45), v: rnd(0.16, 0.4) * (0.6 + 0.6 * k), r: rnd(0.03, 0.055) * (0.6 + 0.6 * k), t: -i * 0.022 });
+        const y = V.waterY(0.06),
+          big = 0.6 + 0.6 * k;
+        if (TE.powers.ring) TE.powers.ring({ x: q.x, y, from: 0.2, to: 0.5 + 0.7 * k, life: 0.8, a: 0.5, w: 0.03, col: '222,246,206' });
+        for (let i = 0; i < 6 + Math.round(7 * k); i++)
+          cloud.push({ a: rnd(-2.7, -0.45), v: rnd(0.16, 0.4) * big, r: rnd(0.03, 0.055) * big, t: -i * 0.022 });
         for (const f of flies())
           if (away(f, m) < V.U * 0.5) {
             const d = away(f, m) || 1;
@@ -1322,7 +1346,10 @@
   const SLURP = 0.036,
     WAY = 0.3;
   function strand(from, who, take, most) {
-    const ch = { who, take, most, far: REACH, n: 0, sum: 0, next: STEP * 0.7, from: from.map(p => ({ x: p.x, y: p.y })), list: [], t: 0, go: -1, whole: false, done: 0 };
+    const ch = {
+      ...{ who, take, most, from: from.map(p => ({ x: p.x, y: p.y })), list: [], n: 0, sum: 0 },
+      ...{ far: REACH, next: STEP * 0.7, t: 0, go: -1, whole: false, done: 0 }
+    };
     strands.push(ch);
     return ch;
   }
@@ -1341,7 +1368,10 @@
     ch.t = 0;
     ch.far = REACH;
     to.dead = true;
-    list.push({ by, x: to.x, y: to.y, x0: to.x, y0: to.y, z: to.size * to.grow, id: to.look || to.type, seed: to.t, b: (ch.n % 2 ? 1 : -1) * rnd(0.6, 1.1), bend: rnd(-0.16, 0.16), t: 0, e: 0, down: false });
+    list.push({
+      ...{ by, x: to.x, y: to.y, x0: to.x, y0: to.y, z: to.size * to.grow, id: to.look || to.type, seed: to.t },
+      ...{ b: (ch.n % 2 ? 1 : -1) * rnd(0.6, 1.1), bend: rnd(-0.16, 0.16), t: 0, e: 0, down: false }
+    });
     A.sfx('spark', { n: ch.n, pan: panOf(to.x) });
     return true;
   }
@@ -1418,9 +1448,10 @@
     for (const ch of strands)
       for (const f of ch.list) {
         if (f.down || f.t < HOP) continue;
-        const u = (f.t - HOP) / 0.22;
+        const u = (f.t - HOP) / 0.22,
+          beat = ch.go < 0 ? 0.3 + 0.2 * Math.sin(V.t * 40 + f.seed) : undefined; // its wings, while there is still any point
         shine(c, '70,170,255', f.x, f.y, f.z * (0.95 + 0.5 * Math.max(0, 1 - u)), 0.85);
-        drawFly(c, f.id, f.x, f.y, f.z * (1 - 0.4 * f.e), V.t + f.seed, f.e * 4 * Math.sign(f.bend), ch.go < 0 ? 0.3 + 0.2 * Math.sin(V.t * 40 + f.seed) : undefined);
+        drawFly(c, f.id, f.x, f.y, f.z * (1 - 0.4 * f.e), V.t + f.seed, f.e * 4 * Math.sign(f.bend), beat);
         if (u < 1) hoop(c, f.x, f.y, f.z * (0.4 + 0.5 * eOut(u)), Math.max(1, U * 0.0055 * (1 - u)), '#8fd2ff', 1 - u);
       }
   });
@@ -1430,9 +1461,11 @@
       if (!ch.n || !ch.sum) continue;
       const f = ch.list[ch.list.length - 1],
         z = U * (0.036 + 0.0026 * ch.n) * (1 + 0.25 * Math.max(0, 1 - ch.t / 0.09)),
-        up = Math.max(0, ch.go);
+        up = Math.max(0, ch.go),
+        x = clamp(f.x0, z * 2.2, W - z * 2.2 - 40),
+        y = Math.max(V.hudH + z, f.y0 - U * 0.045 - up * U * 0.05);
       c.globalAlpha = 1 - ramp(up, 0.55, 0.95);
-      V.text(c, clamp(f.x0, z * 2.2, W - z * 2.2 - 40), Math.max(V.hudH + z, f.y0 - U * 0.045 - up * U * 0.05), '+' + TE.fmt(ch.sum), z, ch.n >= MOST ? GOLD : '#d9efff');
+      V.text(c, x, y, '+' + TE.fmt(ch.sum), z, ch.n >= MOST ? GOLD : '#d9efff');
     }
     c.globalAlpha = 1;
   });
@@ -1650,7 +1683,10 @@
           s.last = true;
           q.sqv = 6;
           A.sfx('burp', { k: 0.12 });
-          for (let i = 0; i < 3; i++) V.puffs.push({ x: m.x, y: m.y, vx: rnd(-0.03, 0.03) * V.U, vy: -rnd(0.07, 0.13) * V.U, r: rnd(0.008, 0.014) * V.U, t: -i * 0.06, life: 0.8 });
+          for (let i = 0; i < 3; i++) {
+            const [vx, vy, r] = [rnd(-0.03, 0.03), -rnd(0.07, 0.13), rnd(0.008, 0.014)].map(v => v * V.U);
+            V.puffs.push({ x: m.x, y: m.y, vx, vy, r, t: -i * 0.06, life: 0.8 });
+          }
         }
         return s.time > 2.4;
       };
@@ -1796,19 +1832,23 @@
     // Forty of them, through the nose.
     gasp(d, t, o) {
       const k = (o.secs || 0.7) * 1000;
-      for (let i = 0; i < 7; i++) grit(out(d, (i / 3 - 1) * 0.8, t), t + i * 0.022, { f: 380 + i * 45, f1: 1300 + i * 170, q: 0.9, a: k * (0.55 - i * 0.03), d: 70, l: 0.17 });
+      for (let i = 0; i < 7; i++)
+        grit(out(d, (i / 3 - 1) * 0.8, t), t + i * 0.022, { f: 380 + i * 45, f1: 1300 + i * 170, q: 0.9, a: k * (0.55 - i * 0.03), d: 70, l: 0.17 });
     },
     // They leave together, and they get there together. out: how long they are on their way. n: how many flies.
     forty(d, t, o) {
       const z = t + (o.out || OUT),
         n = o.n || 0;
       grit(d, t, { f: 520, f1: 3600, q: 1, a: (o.out || OUT) * 900, d: 30, l: 0.38 });
-      for (let i = 0; i < 6; i++) hit(out(d, (i / 2.5 - 1) * 0.8, t), t + i * 0.004, { f: [[0, 400 + i * 30], [16, 800 + i * 40]], a: 1, d: 34, l: 0.07 });
+      for (let i = 0; i < 6; i++)
+        hit(out(d, (i / 2.5 - 1) * 0.8, t), t + i * 0.004, { f: [[0, 400 + i * 30], [16, 800 + i * 40]], a: 1, d: 34, l: 0.07 });
       grit(d, z, { f: 3400, f1: 900, q: 0.7, a: 0.4, d: 85, l: 0.54 });
       hit(d, z, { type: 'triangle', f: [[0, 420], [20, 180], [240, 140]], a: 1, h: 14, d: 300, l: 0.3 });
       hit(d, z, { f: [[0, 170], [110, 52]], a: 2, h: 30, d: 360, l: 0.32 });
       const c = triad();
-      [c[0], c[2], c[0] + 5, c[1] + 5, c[2] + 5, c[0] + 10].forEach((g, i) => hit(d, z + 0.004 + i * 0.002, { type: 'triangle', f: at(g), a: 2, h: 20, d: 620, l: 0.095 }));
+      [c[0], c[2], c[0] + 5, c[1] + 5, c[2] + 5, c[0] + 10].forEach((g, i) =>
+        hit(d, z + 0.004 + i * 0.002, { type: 'triangle', f: at(g), a: 2, h: 20, d: 620, l: 0.095 })
+      );
       for (let i = 0; i < Math.min(18, n); i++) {
         const x = at(5 + Math.floor(Math.random() * 9));
         hit(out(d, rnd(-0.8, 0.8), t), z + 0.012 + i * 0.011, { f: [[0, x * 1.8], [12, x]], a: 1, d: 70, l: 0.1 });
@@ -1945,7 +1985,10 @@
   });
 
   const CASTS = { common: together, peeper: encore, redeye: stare, bullfrog: wide, dart: contagious };
-  for (const id in CASTS) TE.acts.add('giga.' + id, { cast: act(id, CASTS[id]), small: small[id], icon: icons[id], ...(again[id] && { press: again[id] }) });
+  for (const id in CASTS) {
+    TE.acts.add('giga.' + id, { cast: act(id, CASTS[id]), small: small[id], icon: icons[id] });
+    if (again[id]) TE.acts.add('giga.' + id, { press: again[id] });
+  }
   // for looking at them
   TE.actsA = { shows, encore: () => showing('peeper') };
 })(typeof window !== 'undefined' ? window : globalThis);
