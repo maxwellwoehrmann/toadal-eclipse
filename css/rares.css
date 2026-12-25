@@ -107,9 +107,16 @@
 }
 .somebody b span {
   display: block;
+  font-size: 12.5px;
+  white-space: nowrap;
 }
+.somebody b .long {
+  font-size: 11.5px;
+}
+/* the same thing twice over */
 .somebody b .gold::after {
-  content: ' ×1.5';
+  content: '×1.5';
+  display: block;
 }
 .somebody small {
   margin-top: 2px;
@@ -478,6 +485,11 @@ dialog.onecard {
   padding: 12px 18px 16px;
   background: var(--card);
 }
+/* what is underneath does not look out at the bottom, not even by half a pixel */
+.onecard .acts,
+.couple .till {
+  box-shadow: 0 4px 0 var(--card);
+}
 /* there is more under it */
 .onecard .acts::before,
 .couple .till::before {
@@ -553,7 +565,7 @@ dialog.couple {
   flex-wrap: wrap;
   justify-content: center;
   gap: 0 10px;
-  margin-top: 3px;
+  margin-bottom: 2px;
   font-size: 14px;
   font-weight: 600;
 }
@@ -566,7 +578,7 @@ dialog.couple {
   grid-template-columns: none;
   grid-template-rows: repeat(var(--rows, 1), auto);
   grid-auto-flow: column;
-  grid-auto-columns: 88px;
+  grid-auto-columns: 94px;
   gap: 12px 8px;
   margin: 8px -18px 0;
   padding: 8px 18px;

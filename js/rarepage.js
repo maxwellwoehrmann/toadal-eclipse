@@ -32,10 +32,11 @@
     kind = r => low(X.TOAD[r.k].name) + (r.w ? ', half ' + low(X.TOAD[r.w].name) : ''),
     tier = r => X.TIERS[r.t],
     odds = p => (p < 0.001 ? 'under 0.1%' : +(p * 100).toFixed(1) + '%'), // the real ones, to one place
-    more = k => (k < 3 ? Math.round((k - 1) * 100) + '% more' : +k.toFixed(1) + '× as much'),
+    more = (k, much = 'much') => (k < 3 ? Math.round((k - 1) * 100) + '% more' : `${+k.toFixed(1)}× as ${much}`),
     blend = (p, q) => ({ verb: p, mod: q, name: X.BLENDS[p][q], does: X.VERBS[p].does + ' ' + X.MODS[q].does });
   // 0.123 is '+12%'. Nothing worth mentioning is nothing.
-  const pond = v => (Math.abs(v) < 0.001 ? '' : (v < 0 ? '−' : '+') + (Math.abs(v) < 0.1 ? +Math.abs(v * 100).toFixed(1) : Math.round(Math.abs(v * 100))) + '%');
+  const pond = v =>
+    Math.abs(v) < 0.001 ? '' : (v < 0 ? '−' : '+') + (Math.abs(v) < 0.1 ? +Math.abs(v * 100).toFixed(1) : Math.round(Math.abs(v * 100))) + '%';
   function looks(r) {
     const w = TE.rares.words(r.l);
     return w.length ? cap(and(w)) + '.' : 'To look at, it is like all the others.';
@@ -45,7 +46,7 @@
     const m = R.leads(r) * D.x('lead.power');
     return [[r.k, m]].concat(r.w ? [[r.w, 1 + (m - 1) / 2]] : []);
   };
-  const better = (id, m) => (id === 'surinam' ? `${more(m)} toads climb out of the Surinam toads` : `${X.TOAD[id].many} catch ${more(m)}`);
+  const better = (id, m) => (id === 'surinam' ? `${more(m, 'many')} toads climb out of the Surinam toads` : `${X.TOAD[id].many} catch ${more(m)}`);
   // The same, and how its army is getting on.
   function army(id, m) {
     const own = S.toads[id] || 0,
@@ -100,6 +101,22 @@
     drawToad(c, name, x - f.x * z, y - f.foot * z, z * 100, { look: { x: 0.15, y: -0.2 }, ...pose }, 2);
   }
   const lily = (c, x, y, r) => TE.backdrop.pad(c, x, y, r, null, { notch: -0.5 });
+  // Behind somebody nobody has ever heard of there is always a full Moon, or a dark one could not be seen in the dark.
+  function moon(c, x, y, r) {
+    oval(c, x, y, r, r);
+    c.fillStyle = '#f7ecc4';
+    c.fill();
+    c.fillStyle = '#e9d9a4';
+    for (const [dx, dy, k] of [
+      [-0.52, -0.3, 0.17],
+      [0.5, -0.46, 0.12],
+      [0.66, 0.14, 0.15],
+      [-0.7, 0.22, 0.1]
+    ]) {
+      oval(c, x + dx * r, y + dy * r, k * r, k * r * 0.9);
+      c.fill();
+    }
+  }
   // Only the shape of somebody, in a colour that can be seen on a light bank and on a dark one.
   const MIST = 'rgba(94,122,106,.5)';
   function shape(cv) {
@@ -116,7 +133,14 @@
   const SIGN = {
     storm(c) {
       c.moveTo(0.16, -0.86);
-      for (const [x, y] of [[-0.5, 0.14], [-0.06, 0.14], [-0.18, 0.86], [0.52, -0.2], [0.06, -0.2]]) c.lineTo(x, y);
+      for (const [x, y] of [
+        [-0.5, 0.14],
+        [-0.06, 0.14],
+        [-0.18, 0.86],
+        [0.52, -0.2],
+        [0.06, -0.2]
+      ])
+        c.lineTo(x, y);
       c.closePath();
     },
     frost(c) {
@@ -271,7 +295,13 @@
     c.fillStyle = '#a9835a';
     c.fillRect(x + r * 0.42, y, r, h * 2.4);
     c.beginPath();
-    for (const [a, b, d] of [[-0.62, 0.3, 0.8], [-0.24, 0.5, 1], [0.2, 0.4, 0.7], [0.62, 0.34, 1], [0.84, 0.5, 0.8]]) {
+    for (const [a, b, d] of [
+      [-0.62, 0.3, 0.8],
+      [-0.24, 0.5, 1],
+      [0.2, 0.4, 0.7],
+      [0.62, 0.34, 1],
+      [0.84, 0.5, 0.8]
+    ]) {
       c.moveTo(x + r * a, y + h * b + ry * 0.4);
       c.lineTo(x + r * a * 1.06, y + h * (b + d));
     }
@@ -289,12 +319,21 @@
     c.stroke();
     c.lineWidth = Math.max(0.8, r * 0.026);
     c.strokeStyle = '#c7a469';
-    for (const [d, o] of [[0.8, 0], [0.58, 0.03], [0.36, 0.05], [0.14, 0.06]]) {
+    for (const [d, o] of [
+      [0.8, 0],
+      [0.58, 0.03],
+      [0.36, 0.05],
+      [0.14, 0.06]
+    ]) {
       oval(c, x - r * o, y - ry * o, r * d, ry * d);
       c.stroke();
     }
     // moss, on the side where it is damp
-    for (const [a, d] of [[-0.98, 0.13], [-0.8, 0.17], [-0.6, 0.12]]) {
+    for (const [a, d] of [
+      [-0.98, 0.13],
+      [-0.8, 0.17],
+      [-0.6, 0.12]
+    ]) {
       const px = x + r * a,
         py = y + ry * Math.sqrt(1 - a * a) * 0.95;
       oval(c, px, py + r * 0.05, r * d, r * d * 0.8);
@@ -341,7 +380,19 @@
   /* ---------- somebody in a picture ---------- */
   // It breathes, blinks, looks about, and gives when it is touched. In Calm it only blinks.
   function sitter(o = {}) {
-    const q = { t: Math.random() * 9, sq: 0, v: 0, shut: 0, next: 0.6 + Math.random() * 3, look: { x: 0.15, y: -0.2 }, to: { x: 0.15, y: -0.2 }, puff: 0, asleep: false, idle: 0, ...o };
+    const q = {
+      t: Math.random() * 9,
+      sq: 0,
+      v: 0,
+      shut: 0,
+      next: 0.6 + Math.random() * 3,
+      look: { x: 0.15, y: -0.2 },
+      to: { x: 0.15, y: -0.2 },
+      puff: 0,
+      asleep: false,
+      idle: 0,
+      ...o
+    };
     q.step = dt => {
       q.t += dt;
       for (let i = 0, h = Math.min(dt, 0.06) / 3; i < 3; i++) {
@@ -394,6 +445,7 @@
     if (!cv.isConnected && cv._was) return;
     cv._was = 1;
     U.paint(cv, TW, TH, c => {
+      if (r.t === 5) moon(c, TW / 2, 29, 27);
       lily(c, TW / 2, 51, 37);
       portrait(c, TE.variants.look(r), TW / 2, 55, 74, 50, { blink: shut || r.z > 0 ? 1 : 0 });
       r.e.slice(0, 2).forEach((e, i, l) => drop(c, e, TW - 11 - (l.length - 1 - i) * 15, TH - 9, 7));
@@ -415,7 +467,8 @@
   }
   function label(n, o = {}) {
     const r = n._r,
-      tag = o.tag !== undefined ? o.tag : S.me === r.u ? 'you' : S.lead.includes(r.u) ? 'in charge' : r.z > 0 ? span(r.z) : seen.has(r.u) ? '' : 'new',
+      tag =
+        o.tag !== undefined ? o.tag : S.me === r.u ? 'you' : S.lead.includes(r.u) ? 'in charge' : r.z > 0 ? span(r.z) : seen.has(r.u) ? '' : 'new',
       name = n.querySelector('b'),
       sub = n.querySelector('small');
     set(n.querySelector('.tag'), tag);
@@ -447,7 +500,7 @@
       if (Math.abs(d) > 1) {
         const a = l[i].getBoundingClientRect(),
           way = Math.sign(d);
-        for (j = i; (j += way) >= 0 && j < l.length; ) {
+        for (j = i; (j += way) >= 0 && j < l.length;) {
           const b = l[j].getBoundingClientRect();
           if ((b.top - a.top) * way > 10 && Math.abs(b.left - a.left) < 10) break;
         }
@@ -485,7 +538,7 @@
 
   /* ---------- the page ---------- */
   const seen = new Set(); // whom you have had a look at
-  let looked = { box: 0, ripe: 0 },
+  let looked = 0, // how many boxes were waiting when you were last here
     begun = false,
     up = 0, // who has just stepped up
     stage = [], // everybody on a stump just now, and how they are
@@ -512,7 +565,7 @@
   }
   // Somebody has turned to this page. If there was a dot on the tab, this is what it was about.
   function turn() {
-    const to = S.eggs.some(e => !e.left) ? '#rNest' : S.box.have > looked.box ? '#rBox' : S.rares.some(r => !seen.has(r.u)) ? '#rAll h2' : '';
+    const to = S.eggs.some(e => !e.left) ? '#rNest' : S.box.have > looked ? '#rBox' : S.rares.some(r => !seen.has(r.u)) ? '#rAll h2' : '';
     draw();
     if (to) P.querySelector(to).scrollIntoView({ block: 'nearest' });
   }
@@ -520,7 +573,7 @@
     const first = !S.rares.length && !S.life.boxes; // there is one thing to do, so there is one thing on the page
     for (const id of ['#rLead', '#rBox', '#rNest', '#rAll']) P.querySelector(id).hidden = first;
     P.querySelector('#rFirst').hidden = !first;
-    looked = { box: S.box.have, ripe: S.eggs.filter(e => !e.left).length };
+    looked = S.box.have;
     if (first) return drawFirst();
     drawLead();
     drawBoxes();
@@ -562,8 +615,8 @@
   };
   const WHERE = '<span class="pic"><canvas class="wood"></canvas><canvas class="on"></canvas>';
   function drawLead() {
-    const n = Math.max(3, D.leadSlots, S.lead.length),
-      locks = [!S.life.hatched && 'your first hatched egg', !S.life.gigas && 'your first giga frog'].filter(Boolean),
+    const locks = [!S.life.hatched && 'your first hatched egg', !S.life.gigas && 'your first giga frog'].filter(Boolean),
+      n = Math.max(D.leadSlots, S.lead.length) + locks.length,
       free = able().length;
     part('#rLead', [S.lead.map(u => R.of(u)).map(r => r && [r.u, r.m, r.z > 0]), D.leadSlots, locks.length, free > 0, S.rares.length > 0], () => {
       const list = [];
@@ -579,7 +632,10 @@
             return b;
           };
         if (r) {
-          on(`${WHERE}<i class="plate">${esc(tier(r).name)}</i></span><b>${esc(r.m)}</b>`, () => card(r.u)).setAttribute('aria-label', `${r.m}, ${low(tier(r).name)} ${kind(r)}, in charge`);
+          on(`${WHERE}<i class="plate">${esc(tier(r).name)}</i></span><b>${esc(r.m)}</b>`, () => card(r.u)).setAttribute(
+            'aria-label',
+            `${r.m}, ${low(tier(r).name)} ${kind(r)}, in charge`
+          );
           for (const [id] of helps(r)) {
             q.append(el('span', 'does'), el('span', 'pips', '<i></i>'));
             const b = el('button', 'golden', 'Become one');
@@ -596,10 +652,20 @@
         } else if (i < D.leadSlots) {
           const b = on(`${WHERE}<i class="plate">Vacant</i></span><b>${free ? 'Choose somebody' : 'Nobody yet'}</b>`, () => place(i));
           b.disabled = !free;
-          q.append(el('span', 'does', free ? 'Its kind will catch more, and others will come to join it.' : S.rares.length ? 'It takes somebody of another kind.' : 'There is somebody in every box.'));
+          q.append(
+            el(
+              'span',
+              'does',
+              free
+                ? 'Its kind will catch more, and others will come to join it.'
+                : S.rares.length
+                  ? 'It takes somebody of another kind.'
+                  : 'There is somebody in every box.'
+            )
+          );
           stand(q, null);
         } else {
-          const why = locks[i - D.leadSlots];
+          const why = locks[i - n + locks.length];
           if (!why) continue;
           q.innerHTML = `${WHERE}</span><span class="does">Opens with ${why}.</span>`;
           stand(q);
@@ -664,7 +730,8 @@
     const l = S.rares,
       tired = l.filter(r => r.z > 0);
     if (l.length < 2) return l.length ? 'It takes two, and you have one.' : 'It takes two.';
-    if (l.length - tired.length < 2) return `They are lying down. You can try again in ${span(Math.max(1, tired.map(r => r.z).sort((a, b) => a - b)[Math.max(0, 1 - (l.length - tired.length))]))}.`;
+    if (l.length - tired.length < 2)
+      return `They are lying down. You can try again in ${span(Math.max(1, tired.map(r => r.z).sort((a, b) => a - b)[Math.max(0, 1 - (l.length - tired.length))]))}.`;
     return '';
   }
   function drawNest() {
@@ -724,7 +791,14 @@
   function warmer(b, v) {
     const n = el('i', 'less', `−${+(v / D.x('egg.speed')).toFixed(1)} s`);
     b.append(n);
-    n.animate([{ opacity: 0, transform: 'translate(-50%,4px)' }, { opacity: 1, offset: 0.25 }, { opacity: 0, transform: 'translate(-50%,-26px)' }], { duration: 700, easing: 'ease-out' }).onfinish = () => n.remove();
+    n.animate(
+      [
+        { opacity: 0, transform: 'translate(-50%,4px)' },
+        { opacity: 1, offset: 0.25 },
+        { opacity: 0, transform: 'translate(-50%,-26px)' }
+      ],
+      { duration: 700, easing: 'ease-out' }
+    ).onfinish = () => n.remove();
   }
   // nest.js knows how this is done properly, in the pond. Without it, whoever comes out is somebody you will want to have a look at.
   function hatch(e) {
@@ -746,8 +820,13 @@
         b = n.getBoundingClientRect(),
         x = a ? a.left - b.left : 0,
         y = a ? a.top - b.top : 0;
-      if (!a) n.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
-      else if (Math.abs(x) + Math.abs(y) > 1) n.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 210, easing: 'cubic-bezier(.25,.9,.35,1)' });
+      if (!a)
+        n.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.6 }, { transform: 'none' }], {
+          duration: 320,
+          easing: 'ease-out'
+        });
+      else if (Math.abs(x) + Math.abs(y) > 1)
+        n.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 210, easing: 'cubic-bezier(.25,.9,.35,1)' });
     }
   }
   function drawAll() {
@@ -808,7 +887,11 @@
       t = (slowly += h);
     U.paint(q.cv, 64, 60, c => {
       lily(c, 32, 46, 29);
-      TE.eggs.draw(c, q.e, 32, 49, 42, { t, ripe, squash: clamp(q.sq + (ripe && !calm() ? Math.sin(t * 13) * 0.22 * (Math.sin(t * 2.1) > 0 ? 1 : 0) : 0), -1, 1) });
+      TE.eggs.draw(c, q.e, 32, 49, 42, {
+        t,
+        ripe,
+        squash: clamp(q.sq + (ripe && !calm() ? Math.sin(t * 13) * 0.22 * (Math.sin(t * 2.1) > 0 ? 1 : 0) : 0), -1, 1)
+      });
     });
   }
 
@@ -870,7 +953,8 @@
         news();
       }
       q.step(dt);
-      if (W) U.paint(cv, W, H, c => scenery(c, W, H, r.t, q.t, () => portrait(c, TE.variants.look(r), W / 2, H * 0.86, W * 0.56, H * 0.74, q.pose())));
+      if (W)
+        U.paint(cv, W, H, c => scenery(c, W, H, r.t, q.t, () => portrait(c, TE.variants.look(r), W / 2, H * 0.86, W * 0.56, H * 0.74, q.pose())));
     });
     // what it is doing just now, and what you can do about it
     let mode = '',
@@ -892,7 +976,14 @@
           ? 'This one is you. It is in charge of nobody.'
           : `${on ? 'It is in charge. ' + does : 'In charge: ' + low(does)}${!much || (v < 0 && !rival) ? '' : `, and that is ${much} ${v < 0 ? 'less' : 'more'} ${than}`}.`
       );
-      set($('.only'), r.z > 0 ? `It is lying down for another ${span(Math.max(1, r.z))}. It has laid an egg.` : on || me ? '' : 'Everything above only counts while it is in charge, or while you are it.');
+      set(
+        $('.only'),
+        r.z > 0
+          ? `It is lying down for another ${span(Math.max(1, r.z))}. It has laid an egg.`
+          : on || me
+            ? ''
+            : 'Everything above only counts while it is in charge, or while you are it.'
+      );
       const k = [on, me, mode, S.lead, D.leadSlots, r.z > 0].join();
       if (k === key) return;
       key = k;
@@ -932,7 +1023,13 @@
         add('quiet', 'no', 'Nobody', () => go(''));
       } else if (mode === 'free') {
         const k = Math.round((Math.pow(2, goodwill(r)) - 1) * 100);
-        box.append(el('p', '', `<b>Let ${esc(r.m)} go?</b> It will not be back. It puts in a word for you with whoever loses the boxes${k ? `, and the next one is as lucky as if you had poured in ${k}% more` : ', though they cannot like you any better than they do'}.`));
+        box.append(
+          el(
+            'p',
+            '',
+            `<b>Let ${esc(r.m)} go?</b> It will not be back. It puts in a word for you with whoever loses the boxes${k ? `, and the next one is as lucky as if you had poured in ${k}% more` : ', though they cannot like you any better than they do'}.`
+          )
+        );
         add('quiet', 'no', 'Keep it', () => go(''));
         add('leafy', 'yes', 'Let it go', () => {
           d.close();
@@ -999,26 +1096,44 @@
         U.refresh();
       };
     if (!n || !n.offsetParent || calm()) return gone();
-    n.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-14px) scale(1.06,.94)', opacity: 1, offset: 0.4 }, { transform: 'translateY(26px) scale(.6)', opacity: 0 }], { duration: 320, easing: 'ease-in' }).onfinish = gone;
+    n.animate(
+      [
+        { transform: 'none', opacity: 1 },
+        { transform: 'translateY(-14px) scale(1.06,.94)', opacity: 1, offset: 0.4 },
+        { transform: 'translateY(26px) scale(.6)', opacity: 0 }
+      ],
+      { duration: 320, easing: 'ease-in' }
+    ).onfinish = gone;
   }
 
   // Water in the colour of its tier, some reeds, and somewhere to sit. For one of those nobody has ever heard of it is always night.
-  const STARS = [[0.12, 0.3, 1.6], [0.2, 0.13, 1], [0.31, 0.36, 1.1], [0.39, 0.1, 1.5], [0.62, 0.09, 1.1], [0.7, 0.3, 1.6], [0.79, 0.14, 1.2], [0.9, 0.36, 1.1]];
+  const STARS = [
+    [0.12, 0.3, 1.6],
+    [0.2, 0.13, 1],
+    [0.31, 0.36, 1.1],
+    [0.39, 0.1, 1.5],
+    [0.62, 0.09, 1.1],
+    [0.7, 0.3, 1.6],
+    [0.79, 0.14, 1.2],
+    [0.9, 0.36, 1.1]
+  ];
   function scenery(c, w, h, tr, t, who, o = tr === 5 ? { top: '#1c5a51', water: '#123f39', reed: '#0a2b27', stars: true } : {}) {
     const col = o.water || X.TIERS[tr].col,
       top = o.top || mix(col, '#fffdf0', 0.42),
       reed = o.reed || mix(col, INK, 0.3);
     c.fillStyle = top;
     c.fillRect(0, 0, w, h);
-    oval(c, w / 2, h * 1.16, w * 0.86, h * 0.62);
-    c.fillStyle = col;
-    c.fill();
-    if (o.stars)
+    if (o.stars) {
       for (const [x, y, r] of STARS) {
         oval(c, w * x, h * y, r * 1.5, r * 1.5);
         c.fillStyle = `rgba(255,246,214,${calm() ? 0.8 : (0.6 + 0.35 * Math.sin(t * 1.7 + x * 40)).toFixed(2)})`;
         c.fill();
       }
+      moon(c, w / 2, h * 0.46, h * 0.4);
+    }
+    oval(c, w / 2, h * 1.16, w * 0.86, h * 0.62);
+    c.fillStyle = col;
+    c.fill();
     const y = h * 0.84,
       r = Math.min(w * 0.3, h * 0.5);
     if (!o.bare)
@@ -1031,7 +1146,14 @@
       }
     c.lineCap = 'round';
     c.strokeStyle = c.fillStyle = reed;
-    for (const [x, tall, lean] of [[0.03, 0.62, 5], [0.075, 0.86, 9], [0.125, 0.5, 13], [0.88, 0.56, -12], [0.93, 0.8, -8], [0.975, 0.6, -4]]) {
+    for (const [x, tall, lean] of [
+      [0.03, 0.62, 5],
+      [0.075, 0.86, 9],
+      [0.125, 0.5, 13],
+      [0.88, 0.56, -12],
+      [0.93, 0.8, -8],
+      [0.975, 0.6, -4]
+    ]) {
       const sway = calm() ? 0 : Math.sin(t * 0.9 + x * 9) * 2,
         x0 = w * x,
         y1 = h * (1 - tall);
@@ -1058,7 +1180,10 @@
     const l = sorted(able())
         .map(r => ({ r, v: R.would(r.u, slot) }))
         .sort((a, b) => b.v - a.v),
-      d = U.dialog('<h2>Who is in charge?</h2><p class="soft">Its whole kind catches more, wears its colours, and others come from far away to join.</p><div class="folk"></div>', 'vacancy');
+      d = U.dialog(
+        '<h2>Who is in charge?</h2><p class="soft">Its whole kind catches more, wears its colours, and others come from far away to join.</p><div class="folk"></div>',
+        'vacancy'
+      );
     const box = d.querySelector('.folk');
     for (const { r, v } of l) {
       const n = tile(r, {
@@ -1138,7 +1263,7 @@
         q = w && w !== r && R.match(w, r);
       if (!q) return '';
       const [p, o] = q.blends,
-        n = b => `<span${b.verb === b.mod ? ' class="gold"' : ''}>${esc(b.name)}</span>`;
+        n = b => `<span class="${b.verb === b.mod ? 'gold' : ''}${b.name.length > 13 ? ' long' : ''}">${esc(b.name)}</span>`;
       return q.blends.length < 2 ? n(p) : q.blends.length < 3 ? n(p) + n(o) : `${n(p)}<span>and ${q.blends.length - 1} more</span>`;
     }
     function show(fresh) {
@@ -1153,12 +1278,16 @@
       [p, q].forEach((r, i) => {
         const n = d.querySelectorAll('.both > div')[i * 2],
           b = d.querySelectorAll('.tub button')[i];
-        n.innerHTML = r ? `<b>${esc(r.m)}</b><span class="in">${r.e.map(e => `<span>${dot(e, 24)}${X.ELEMENT[e].name}</span>`).join('')}</span>` : `<b class="soft">${two[1 - i] ? 'With whom?' : 'Who?'}</b>`;
+        n.innerHTML = r
+          ? `<span class="in">${r.e.map(e => `<span>${dot(e, 24)}${X.ELEMENT[e].name}</span>`).join('')}</span><b>${esc(r.m)}</b>`
+          : `<b class="soft">${two[1 - i] ? 'With whom?' : 'Who?'}</b>`;
         b.setAttribute('aria-label', r ? `${r.m}. Somebody else` : 'Nobody yet');
         b.disabled = !r;
         sit[i].asleep = !!r && r.z > 0;
       });
-      out.innerHTML = m ? result(p, q) : `<p class="soft">${two[0] || two[1] ? 'Under each of them is what the two could do together.' : 'Two of them lay an egg. What comes out has a bit of both in its blood, and together that makes something neither of them can do.'}</p>`;
+      out.innerHTML = m
+        ? result(p, q)
+        : `<p class="soft">${two[0] || two[1] ? 'Under each of them is what the two could do together.' : 'Two of them lay an egg. What comes out has a bit of both in its blood, and together that makes something neither of them can do.'}</p>`;
       ink(d);
       if (m) {
         const more = out.querySelector('.guess');
@@ -1183,26 +1312,29 @@
         ? `${cap(an(K(p.k)))} that is half ${K(q.k)}, or the other way round.`
         : `${cap(an(K(p.k)))}${half.length ? `, and half ${half.map(K).join(' or ')}` : ''}.`;
     }
-    // What might come of it.
-    function result(p, q) {
-      const hi = m.tiers.map((v, t) => [v, t]).filter(v => v[0] > 0.0005),
-        knacks = [...m.knacks].sort((a, b) => b.p - a.p || b.lv - a.lv),
-        room = Math.max(...hi.map(v => X.TIERS[v[1]].knacks)) + 1;
-      return `<ul class="talents">${m.blends.map(b => ability(b.verb, b.mod, odds(b.p))).join('')}</ul><div class="odds" role="img" aria-label="${hi
-        .slice()
-        .reverse()
-        .map(([v, t]) => `${X.TIERS[t].name}, ${odds(v)}`)
-        .join('. ')}">${hi.map(([v, t]) => `<span class="t${t}" style="--tier:${X.TIERS[t].col};flex-grow:${Math.max(0.08, v).toFixed(3)}"><b>${odds(v)}</b><small>${X.TIERS[t].name}</small></span>`).join('')}</div><p>${legs(p, q)}</p><button class="guess" data-k="guess" aria-label="It might look like this. Show me others"><span></span><small>Like this, perhaps. Or like this.</small></button>${
-        knacks.length
-          ? `<h3>What it may be good at</h3><ul class="talents">${knacks
-              .map(
-                k =>
-                  `<li><i>${k.lv}</i><span><b>${esc(X.KNACK[k.id].name)}.</b> ${esc(X.KNACK[k.id].does(k.lv))}${k.p >= 1 ? ' <em>Both of them are, so it is one better.</em>' : ''}</span><strong>${k.p >= 1 ? 'certain' : odds(k.p)}</strong></li>`
-              )
-              .join('')}</ul>${knacks.length > room ? `<p class="soft">It has room for ${['none', 'one', 'two', 'three', 'four', 'five'][room]} of them.</p>` : ''}`
-          : ''
-      }`;
+    // How likely each tier is, the ordinary ones first. The numbers are the real ones, and a very narrow piece is still wide enough to be read.
+    function chances() {
+      const l = m.tiers.map((v, t) => ({ v, t, name: X.TIERS[t].name })).filter(o => o.v > 0.0005),
+        piece = o =>
+          `<span style="--tier:${X.TIERS[o.t].col};flex-grow:${Math.max(0.08, o.v).toFixed(3)}"><b>${odds(o.v)}</b><small>${o.name}</small></span>`;
+      return `<div class="odds" role="img" aria-label="${l.map(o => `${o.name}, ${odds(o.v)}`).join('. ')}">${l.map(piece).join('')}</div>`;
     }
+    // What it may be good at, the certain ones first.
+    function gifts() {
+      const l = [...m.knacks].filter(k => X.KNACK[k.id]).sort((a, b) => b.p - a.p || b.lv - a.lv),
+        room = Math.max(...m.tiers.map((v, t) => (v > 0.0005 ? X.TIERS[t].knacks : 0))) + 1,
+        line = ({ id, lv, p }) => {
+          const K = X.KNACK[id],
+            sure = p >= 1;
+          return `<li><i>${lv}</i><span><b>${esc(K.name)}.</b> ${esc(K.does(lv))}${sure ? ' <em>Both of them are, so it is one better.</em>' : ''}</span><strong>${sure ? 'certain' : odds(p)}</strong></li>`;
+        };
+      if (!l.length) return '';
+      return `<h3>What it may be good at</h3><ul class="talents">${l.map(line).join('')}</ul>${l.length > room ? `<p class="soft">It has room for ${['none', 'one', 'two', 'three', 'four', 'five'][room]} of them.</p>` : ''}`;
+    }
+    // What might come of it.
+    const result = (p, q) =>
+      `${chances()}<ul class="talents">${m.blends.map(b => ability(b.verb, b.mod, odds(b.p))).join('')}</ul><p>${legs(p, q)}</p>` +
+      `<button class="guess" data-k="guess" aria-label="It might look like this. Show me others"><span></span><small>Like this, perhaps. Or like this.</small></button>${gifts()}`;
     // Rolled with the same dice as the real one, so none of these is a promise.
     function guess(p, q, quietly) {
       const box = out.querySelector('.guess > span'),
@@ -1222,7 +1354,15 @@
       }
       if (!quietly) {
         A.sfx('plop', { size: 0.4 + (tries++ % 4) * 0.2 });
-        if (!calm()) [...box.children].forEach((n, i) => n.animate([{ transform: 'scale(.7,.5)' }, { transform: 'scale(1.06,1.1)' }, { transform: 'none' }], { duration: 240, delay: i * 45, fill: 'backwards', easing: 'ease-out' }));
+        if (!calm())
+          [...box.children].forEach((n, i) =>
+            n.animate([{ transform: 'scale(.7,.5)' }, { transform: 'scale(1.06,1.1)' }, { transform: 'none' }], {
+              duration: 240,
+              delay: i * 45,
+              fill: 'backwards',
+              easing: 'ease-out'
+            })
+          );
       }
     }
     // The price goes by what the pond makes, so it is looked up all the time. And somebody may have got up.
@@ -1346,18 +1486,37 @@
       }
       const since = run - MEET,
         both = p.e.filter(id => q.e.includes(id)), // the same thing from both sides, which is worth more
-        egg = { u: 0, a: { k: p.k, l: p.l, e: p.e }, b: { k: q.k, l: q.l, e: q.e }, secs: 100, left: 60, warm: 0, s: (p.u * 7919 + q.u * 104729) % 99991, c: {} };
+        egg = {
+          u: 0,
+          a: { k: p.k, l: p.l, e: p.e },
+          b: { k: q.k, l: q.l, e: q.e },
+          secs: 100,
+          left: 60,
+          warm: 0,
+          s: (p.u * 7919 + q.u * 104729) % 99991,
+          c: {}
+        };
       if (k >= 1) {
         const jump = calm() ? 0 : Math.exp(-since * 8);
         if (!calm() && since < 0.7) meet(c, w / 2, y - e * 0.5, e, since / 0.7, p, q, both.length > 0);
-        TE.eggs.draw(c, egg, w / 2, y + 2, e * 1.3 * (1 - jump * Math.cos(since * 21)), { t: sit[0].t, k: 0.4, squash: clamp(jump * Math.sin(since * 26), -1, 1) });
+        TE.eggs.draw(c, egg, w / 2, y + 2, e * 1.3 * (1 - jump * Math.cos(since * 21)), {
+          t: sit[0].t,
+          k: 0.4,
+          squash: clamp(jump * Math.sin(since * 26), -1, 1)
+        });
       } else
         [p, q].forEach((o, i) =>
           o.e.forEach((id, j) => {
             const s = clamp(k * 1.25 - j * 0.2, 0, 1),
               u = s * s * (3 - 2 * s),
               x0 = xs[i] + (i ? -1 : 1) * r * 0.3;
-            drop(c, id, x0 + (w / 2 - x0) * u, y - r * 0.9 - Math.sin(u * Math.PI) * h * 0.3 + (r * 0.9 - e * 0.5) * u, 8 + 4 * Math.sin(u * Math.PI));
+            drop(
+              c,
+              id,
+              x0 + (w / 2 - x0) * u,
+              y - r * 0.9 - Math.sin(u * Math.PI) * h * 0.3 + (r * 0.9 - e * 0.5) * u,
+              8 + 4 * Math.sin(u * Math.PI)
+            );
           })
         );
     });
@@ -1421,7 +1580,10 @@
   /* ---------- for the shop ---------- */
   const when = () => S.rares.length > 0 || S.box.have > 0 || S.life.boxes > 0;
   // A box you have not seen, an egg that wants to come out, or somebody you have not had a look at.
-  const news = () => S.box.have > looked.box || S.eggs.some(e => !e.left) || S.rares.some(r => !seen.has(r.u));
+  const news = () => {
+    looked = Math.min(looked, S.box.have); // some of them have been opened since
+    return S.box.have > looked || S.eggs.some(e => !e.left) || S.rares.some(r => !seen.has(r.u));
+  };
 
   /* ---------- sounds ---------- */
   // Each thing that can be in its blood is a note, and two of them are a chord. Two of the same are the same note, and an octave above it.
@@ -1432,21 +1594,93 @@
       blood(d, t, o) {
         const f = e => K.hz(K.degree(5 + NOTE[e]) + 12),
           play = (f, at, v) => {
-            K.tone(d, at, 'triangle', [[0, f * 1.5], [0.025, f]], [[0.006, v], [0.12, v * 0.55], [0.6, 0]]);
-            K.tone(d, at, 'sine', [[0, f * 2]], [[0.004, v * 0.5], [0.3, 0]]);
+            K.tone(
+              d,
+              at,
+              'triangle',
+              [
+                [0, f * 1.5],
+                [0.025, f]
+              ],
+              [
+                [0.006, v],
+                [0.12, v * 0.55],
+                [0.6, 0]
+              ]
+            );
+            K.tone(
+              d,
+              at,
+              'sine',
+              [[0, f * 2]],
+              [
+                [0.004, v * 0.5],
+                [0.3, 0]
+              ]
+            );
           };
         play(f(o.a), t, 0.12);
         if (!o.b) return;
         play(f(o.b) * (o.a === o.b ? 2 : 1), t + 0.09, 0.12);
         // and that is them running together
-        K.tone(d, t + 0.34, 'sine', [[0, 180], [0.09, 420], [0.13, 460]], [[0.01, 0.16], [0.06, 0.1], [0.16, 0]]);
+        K.tone(
+          d,
+          t + 0.34,
+          'sine',
+          [
+            [0, 180],
+            [0.09, 420],
+            [0.13, 460]
+          ],
+          [
+            [0.01, 0.16],
+            [0.06, 0.1],
+            [0.16, 0]
+          ]
+        );
       },
       stepup(d, t) {
-        [0, 2, 4].forEach((s, i) => K.tone(d, t + i * 0.075, 'triangle', [[0, K.hz(K.degree(5 + s) + 12)]], [[0.006, 0.11], [0.09, 0.07], [0.42, 0]]));
-        K.tone(d, t + 0.3, 'sine', [[0, 150], [0.06, 74]], [[0.003, 0.26], [0.12, 0]]);
+        [0, 2, 4].forEach((s, i) =>
+          K.tone(
+            d,
+            t + i * 0.075,
+            'triangle',
+            [[0, K.hz(K.degree(5 + s) + 12)]],
+            [
+              [0.006, 0.095],
+              [0.09, 0.06],
+              [0.42, 0]
+            ]
+          )
+        );
+        K.tone(
+          d,
+          t + 0.3,
+          'sine',
+          [
+            [0, 150],
+            [0.06, 74]
+          ],
+          [
+            [0.003, 0.19],
+            [0.12, 0]
+          ]
+        );
       },
       letgo(d, t) {
-        [4, 2, 1].forEach((s, i) => K.tone(d, t + i * 0.11, 'sine', [[0, K.hz(K.degree(5 + s) + 12)]], [[0.01, 0.1], [0.1, 0.06], [0.5, 0]]));
+        [4, 2, 1].forEach((s, i) =>
+          K.tone(
+            d,
+            t + i * 0.11,
+            'sine',
+            [[0, K.hz(K.degree(5 + s) + 12)]],
+            [
+              [0.01, 0.1],
+              [0.1, 0.06],
+              [0.5, 0]
+            ]
+          )
+        );
         K.hiss(d, t + 0.3, 0.16, 0.14, 900, 300, 0.8);
       }
     });

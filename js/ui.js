@@ -1258,7 +1258,8 @@
     else shown += gap * (1 - Math.exp(-dt * (gap < 0 ? DRAIN : pace)));
     pace += (RUN - pace) * Math.min(1, dt * 0.6);
     const more = D.income - rate;
-    if (S.flags.egg || Math.abs(more) < Math.max(0.04, D.income * 0.004)) rate = D.income; // an egg has nothing a second, and that from the first second
+    if (S.flags.egg) rate = 0; // an egg has nothing a second, and that from the first second, whatever your rares would do for you
+    else if (Math.abs(more) < Math.max(0.04, D.income * 0.004)) rate = D.income;
     else rate += more * (1 - Math.exp(-dt * 6));
     flag($('#rate'), 'up', more > D.income * 0.02);
     if (jolt || joltV) {
