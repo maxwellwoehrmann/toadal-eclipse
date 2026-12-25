@@ -668,6 +668,7 @@
   // h: how long the reed is, l: the leaf. A negative one points the other way. k: how far up it has got.
   function flag(c, x, y, h, l, col, k, seed) {
     if (k <= 0) return;
+    l *= Math.min(1, k * 1.6); // it unfolds on the way up
     const top = y - h * past(k),
       sway = Math.sin(V.t * 1.7 + seed) * (V.calm ? 0.3 : 1),
       tx = x + sway * h * 0.03,
