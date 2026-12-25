@@ -1271,7 +1271,7 @@
       if (t > 0.42) q.tips = undefined;
     }
     if (!e) {
-      if (q.id === 'spadefoot' && !q.hero && !(V.mudK > 0.3) && q.rise === undefined) P.blink = 1; // it is asleep
+      if (q.id === 'spadefoot' && !q.hero && !q.at && !(V.mudK > 0.3) && q.rise === undefined) P.blink = 1; // it is asleep
       return;
     }
     if (e.falling && q.dropY && !e.solid) {

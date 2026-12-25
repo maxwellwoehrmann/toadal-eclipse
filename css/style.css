@@ -1407,7 +1407,8 @@ body:has(#game.dark) {
   }
 }
 
-/* the frogs want a king: one card at the top of the shop, and afterwards one line for whoever reigns. Gold is for the rare and the royal */
+/* the frogs want a king: one card at the top of the shop, which folds to its heading, and afterwards one line for whoever reigns.
+   Gold is for the rare and the royal */
 .court {
   overflow: hidden;
   container-type: inline-size;
@@ -1420,8 +1421,48 @@ body:has(#game.dark) {
   box-shadow: inset 0 0 0 3px #ffe27a;
 }
 #p-pond .wanted h2 {
-  margin: 0 0 4px;
+  margin: 0;
   min-height: 0;
+}
+.wanted h2 button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.wanted h2 button::after {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 6px 6px 0 12px;
+  border: solid var(--soft);
+  border-width: 3px 0 0 3px;
+  border-radius: 2px;
+  rotate: 45deg;
+}
+.wanted > p {
+  margin: 1px 0 3px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--soft);
+}
+.folded {
+  padding: 0;
+}
+.folded > :not(h2) {
+  display: none;
+}
+#p-pond .folded h2 button {
+  min-height: 46px;
+  padding: 0 12px;
+}
+.folded h2 button::after {
+  margin-top: -6px;
+  rotate: 225deg;
 }
 .who {
   display: grid;

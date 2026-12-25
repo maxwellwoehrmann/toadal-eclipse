@@ -261,6 +261,8 @@
   }
 
   /* ---------- one of them ---------- */
+  // On a small pond there is room for one voice at a time, and the narrator was first.
+  const quietNow = () => V.H >= 460 || $('#voice').classList.contains('off');
   const spot = q => {
     const p = V.where(q);
     return [p.x, p.y - (V.place(q).size || q.size) * 0.95];
@@ -293,8 +295,7 @@
     const last = rest[0];
     if (last && last.id !== 'log')
       V.after(0.7, () => {
-        const full = V.H < 460 && !$('#voice').classList.contains('off'); // on a small pond there is room for one of them, and the narrator was first
-        if (V.others.includes(last) && !full) V.say(last, pick(T.LOST), last.id === 'stork' ? 'A stork' : X.TOAD[last.id].name, 1.6);
+        if (V.others.includes(last) && quietNow()) V.say(last, pick(T.LOST), last.id === 'stork' ? 'A stork' : X.TOAD[last.id].name, 1.6);
       });
     if (THING[id]) {
       // he goes out in front, and comes in again at the back, where he has always been
@@ -385,7 +386,8 @@
       note(k, 4);
       note(q, 2);
       at(h, 1.6, h.x, h.y - h.size * 0.86); // straight ahead
-      V.pop(h.x, V.where(h).y - h.size * 1.2, both, { size: V.U * 0.05, col: '#ffe27a', life: 2.2, rise: 0.05 });
+      const hats = h.hats.reduce((n, id) => n + (TE.toads.HAT_TALL[id] || 24), 0) / 110; // it goes over all of them
+      V.pop(h.x, V.where(h).y - h.size * (1.2 + hats), both, { size: V.U * 0.05, col: '#ffe27a', life: 2.2, rise: 0.05 });
       if (TE.main.once('couple')) TE.main.voice(T.COUPLE, { p: 3 });
     });
   }
@@ -421,8 +423,10 @@
         else A.sfx(q.id === 'log' ? 'log' : 'clatter', { level: 0.6 });
         if (q.id === 'log') V.ripple(q.x, q.y, V.U * 0.08);
         else if (!calm()) V.hop(q, 0.6);
-        if (Math.random() < 0.5 || !q.asked) V.say(q, pick(T.ASKED[q.id] || T.ASKED.all), q.name, 1.7);
-        q.asked = true;
+        if (quietNow() && (Math.random() < 0.5 || !q.asked)) {
+          V.say(q, pick(T.ASKED[q.id] || T.ASKED.all), q.name, 1.7);
+          q.asked = true;
+        }
         point(q.id);
         return true;
       }
@@ -459,8 +463,9 @@
   function joined(id) {
     const q = ['king', 'queen'].map(royal).find(q => q && q.id === 'surinam' && !q.away && !q.home),
       had = V.toads.length;
+    if (kids.length) return;
     V.syncToads();
-    if (V.toads.length > had || kids.length || !q || shut() || calm()) return; // there was a seat for them, so they have come by themselves
+    if (V.toads.length > had || !q || shut() || calm()) return; // there was a seat for them, so they have come by themselves
     const list = V.toads.filter(o => o.id === id && !o.at && !o.on && !o.up && !o.away),
       o = list.length ? pick(list) : null,
       [x, y] = o ? [o.x, o.y - o.size * 0.1] : [q.x + (q.x < V.hero.x ? -1 : 1) * V.U * 0.3, q.y];
@@ -501,6 +506,8 @@
       V.stage.court = () => !!show;
       asks = S().run.court;
       game.on('court', o => (asks = o)).on('crowned', crowned).on('joined', joined);
+      game.on('toad', p => p.auto || p.gift || paid()).on('upgrade', (u, auto) => auto || paid());
+      game.on('stretch', p => !p.auto && performance.now() - pressed < 500 && paid()); // on the page, that is, and not in the pond
       if (!wired) {
         wired = true;
         $('#panels').addEventListener('pointerdown', () => (pressed = Infinity), true);
@@ -583,15 +590,21 @@
   };
 
   /* ---------- on the page ---------- */
-  // One card at the top of the shop while they wait, and after that a line for each of them who reigns. Nothing on it ever closes.
+  // One card at the top of the shop while they wait, and after that a line for each of them who reigns. Whoever does not want to choose
+  // is left in peace: after a minute, or as soon as something further down has been bought, only the heading is left. A tap opens it again.
   const box = el('div', 'court');
   box.id = 'court';
   box.setAttribute('aria-live', 'polite'); // somebody who cannot see the pond hears that they have come
+  const MINUTE = 60000;
   let drawn = null, // what is on it: 'king log,dart,cane' while they wait
     came = -1e9, // when, if you were looking
+    since = 0, // when it was last opened, by itself or by you
+    folded = false,
+    spent = false, // something further down has been bought since then
     looked = -1e9, // when this page was last open
     pressed = -1e9; // when anybody last pressed anything in the shop. Until they let go, that is now
-  const quick = () => calm() || !box.animate;
+  const quick = () => calm() || !box.animate,
+    paid = () => (spent = !!box.querySelector('.who')); // before they were there it does not count
   function face(cv, id, w, h) {
     if (THING[id]) return P.icon(cv, h, TE.icons.UPS[id]);
     P.paint(cv, w, h, c => {
@@ -602,9 +615,13 @@
     });
   }
   function card(o) {
-    const n = el('section', 'wanted', `<h2>${esc(T.TITLE[o.who])}</h2><div></div>`),
+    const n = el('section', 'wanted', `<h2><button aria-expanded="true">${esc(T.TITLE[o.who])}</button></h2><p>${esc(T.LASTS)}</p><div></div>`),
       list = n.lastChild;
     n.setAttribute('aria-label', T.TITLE[o.who]);
+    n.querySelector('button').onclick = e => {
+      if (e.detail) e.currentTarget.blur(); // so that the space bar goes back to catching flies
+      if (!e.detail || performance.now() - since > 400) fold(!folded);
+    };
     for (const id of o.ids) {
       const t = esc(titleOf(o.who, id)),
         more = kin(o.who, id) ? ` <em>The king's own kind: ${both} as well.</em>` : '',
@@ -649,6 +666,30 @@
       return n;
     });
   }
+  // It gets longer or shorter. keep: and whatever you are reading underneath stays where it is.
+  function change(how, keep) {
+    const Q = $('#p-pond'),
+      top = Q.getBoundingClientRect().top,
+      seen = n => !box.contains(n) && n.offsetParent && n.getBoundingClientRect().bottom > top + 60,
+      stay = keep && Q.scrollTop > 4 && [...Q.querySelectorAll('h2, .offer')].find(seen),
+      y = stay && stay.getBoundingClientRect().top,
+      was = box.offsetHeight;
+    how();
+    if (stay) Q.scrollTop += stay.getBoundingClientRect().top - y;
+    else if (!quick())
+      box.animate([{ height: was + 'px' }, { height: box.offsetHeight + 'px' }], { duration: 320, easing: 'cubic-bezier(.3,.9,.35,1)' });
+  }
+  function fold(on, keep) {
+    const n = box.querySelector('.wanted');
+    since = performance.now();
+    spent = false;
+    if (on === folded || !n) return;
+    folded = on;
+    change(() => {
+      n.classList.toggle('folded', on);
+      n.querySelector('h2 button').setAttribute('aria-expanded', !on);
+    }, keep);
+  }
   // Asked eight times a second. Nothing moves while somebody is pressing things underneath, nor while the last one is still being put away.
   function page() {
     const R = S().run,
@@ -657,26 +698,28 @@
       now = performance.now(),
       open = now - looked < 500;
     looked = now;
-    if (key === drawn || box.classList.contains('decided')) return;
-    if (drawn !== null && now - pressed < 1500) return;
-    const Q = $('#p-pond'),
-      top = Q.getBoundingClientRect().top,
-      seen = n => !box.contains(n) && n.offsetParent && n.getBoundingClientRect().bottom > top + 60,
-      stay = open && Q.scrollTop > 4 && [...Q.querySelectorAll('h2, .offer')].find(seen),
-      y = stay && stay.getBoundingClientRect().top,
-      was = box.offsetHeight;
+    if (box.classList.contains('decided') || (drawn !== null && now - pressed < 1500)) return;
+    if (key === drawn) {
+      const here = box.matches(':hover') || box.contains(document.activeElement); // somebody is just making up their mind
+      if (o && !folded && (spent || now - since > MINUTE) && !here) fold(true, true);
+      return;
+    }
+    const draw = () => box.replaceChildren(...(o ? [card(o)] : []), ...lines());
     drawn = key;
-    if (open) came = now;
-    else if (o) Q.scrollTop = 0; // you have come to see who it is
-    box.replaceChildren(...(o ? [card(o)] : []), ...lines());
-    if (stay) Q.scrollTop += stay.getBoundingClientRect().top - y; // whatever you are reading stays where it is
-    else if (open && !quick())
-      box.animate([{ height: was + 'px' }, { height: box.offsetHeight + 'px' }], { duration: 320, easing: 'cubic-bezier(.3,.9,.35,1)' });
+    since = now;
+    folded = spent = false;
+    if (open) {
+      came = now;
+      return change(draw, true);
+    }
+    if (o) $('#p-pond').scrollTop = 0; // you have come to see who it is
+    draw();
   }
   // This one, says the page.
   function point(id) {
     if (S().flags.egg) return;
     if (P.tab !== 'pond') P.show('pond');
+    fold(false);
     const Q = $('#p-pond'),
       r = box.querySelector(`.who[data-id="${id}"]`);
     if (!r) return;
@@ -697,6 +740,7 @@
   // For the card that says how long you were gone.
   function news() {
     told = true;
+    fold(false);
     const { who, ids } = S().run.court,
       frogs = ids.filter(id => !THING[id]).length,
       list = [frogs && ['', 'a frog', 'two frogs', 'three frogs'][frogs], ...ids.filter(id => THING[id]).map(id => 'a ' + id)].filter(Boolean),
@@ -710,6 +754,12 @@
     tell,
     flood,
     waiting: () => !!(TE.game && S().run.court),
+    open: () => !!(TE.game && S().run.court) && !folded,
+    // The page is open, and still nobody could know that they are here: it is all further up.
+    unseen() {
+      const n = box.querySelector('.wanted');
+      return !n || n.getBoundingClientRect().bottom < $('#p-pond').getBoundingClientRect().top + $('#autoBar').offsetHeight + 8;
+    },
     // you have been away, and they have not only just come
     settle() {
       if (!show) here = '?';
