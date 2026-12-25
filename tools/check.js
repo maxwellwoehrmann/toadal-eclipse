@@ -1730,6 +1730,11 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   F.owe(young);
   ok(young.flags.title === 2, 'once');
   ok(T.CARDS[0].at === 'daisy' && new Set(T.CARDS.map(c => c.at)).size === T.CARDS.length, 'the first letter comes from the daisy, and there is only one from anywhere');
+  // Afterwards you are told where it is now, however quick you are.
+  const L = X.MARKS.concat([X.MARK.moon]),
+    where = (marks, ...got) => F.where({ run: { marks } }, L, got.map(id => ({ mark: X.MARK[id] })));
+  ok(where(0) === T.SAY.daisy && where(1) === T.SAY.daisy && where(1, 'eyebrow') === T.SAY.daisy, 'it is on the daisy, and licking your own eyebrow first does not say that');
+  ok(where(2) === L[2].fly && where(2, 'eyebrow', 'daisy') === '', 'or further on, and nobody says so twice');
   ok(F.short(0.1, X.MARK.moon.m) === 'short by 384,399,999.9 m' && F.short(1e6, X.MARK.moon.m) === 'short by 383,400,000 m', 'he is short by what it says: ' + F.short(0.1, X.MARK.moon.m));
 
   // The line from the ladder to the Moon is there for as long as that is the Moon you are stretching for, and says how far it is.

@@ -21,6 +21,9 @@
     const n = m - reach;
     return 'short by ' + (n < 1e9 ? n.toLocaleString('en-US', { maximumFractionDigits: reach < 100 ? 1 : 0 }) + ' m' : TE.dist(n));
   };
+  // Where it is now, once it has got there. next: what you have licked in the meantime and has not been told yet. That comes with a sentence of
+  // its own about the fly, all but your own face.
+  F.where = (S, ladder, next) => (next.some(q => q.mark.fly) ? '' : S.run.marks < 2 ? TE.text.SAY.daisy : ladder[S.run.marks].fly);
   // The game says its own name twice: now, when you have just licked your own eyebrow, and at the very end. It is owed (S.flags.title is 1)
   // from the lick until it has been shown (2), so it does not get lost if the page is closed just then. An older pond never owes it.
   F.owe = S => {
@@ -218,8 +221,6 @@
     return k >= 1;
   }
   function end(there) {
-    const g = TE.game,
-      S = g.state;
     if (C.g && !C.g.over) C.g.hold = 0;
     if (V.lookAt === C.f) V.lookAt = null;
     C.f.dead = true;
@@ -227,8 +228,7 @@
     C = F.now = null;
     if (!there) return;
     TE.ui.climb();
-    // Or wherever it is by now. If you have licked something in the meantime, that has a sentence of its own.
-    if (!TE.moments.next.length) TE.main.voice(S.run.marks < 2 ? SAY.daisy : g.ladder[S.run.marks].fly, { p: 5, secs: 7 });
+    TE.main.voice(F.where(TE.game.state, TE.game.ladder, TE.moments.next), { p: 5, secs: 7 });
   }
 
   /* ---------- your finger ---------- */

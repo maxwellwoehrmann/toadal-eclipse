@@ -351,7 +351,8 @@
       q = V.hero;
     if (quiet() || V.leaving) return faceOver(L, q);
     if (!was) {
-      if ((V.whip || V.lent || V.tongues.some(g => g.q === q && !g.over)) && (L.wait -= dt) > 0) return;
+      // Until his tongue is free, and until you know where the fly has gone. But not for long.
+      if ((V.whip || V.lent || V.tongues.some(g => g.q === q && !g.over) || TE.ui.telling(TE.text.SAY.daisy)) && (L.wait -= dt) > 0) return;
       TE.audio.sfx('stretch', { n: 1 });
     }
     L.t += dt;
