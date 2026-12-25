@@ -572,8 +572,8 @@
       need: ['total', 120],
       royal: 1, // not for sale: he comes when the frogs want a king (X.ROYALS)
       cost: 0,
-      fx: [x('all', 1.6), p('off.rate', 1)],
-      does: 'All flies +60%, and the pond catches twice as much while you are away.',
+      fx: [x('all', 1.4), p('off.rate', 1)],
+      does: 'All flies +40%, and the pond catches twice as much while you are away.',
       joke: 'He does nothing. He does it every day.',
       feel: 0.3
     },
@@ -585,8 +585,8 @@
       need: ['total', 120],
       royal: 1,
       cost: 0,
-      fx: [x('all', 2.5), p('stork', 1)],
-      does: 'All flies two and a half times as much. Every three minutes or so he eats one of your toads, also while you are away.',
+      fx: [x('all', 2), p('stork', 1)],
+      does: 'All flies doubled. Every three minutes or so he eats one of your toads, also while you are away.',
       joke: 'Very decisive.',
       feel: 0.5
     },
@@ -2066,28 +2066,28 @@
 
   /* ---------- the king and the queen ----------
      Near the end of every life the frogs want a king. Three offer themselves, and you choose one. A little later it is the queen's turn.
-     Every kind has one royal gift, whoever of the two brings it, and it lasts until the life is over. A couple of the same kind doubles
-     all flies. RIPE: they come when a new life would pay this much of all the spawn you ever laid, so it is late in every life, however
+     Every kind has one royal gift, whoever of the two brings it, and it lasts until the life is over. A couple of the same kind adds
+     half of all flies again. RIPE: they come when a new life would pay this much of all the spawn you ever laid, so it is late in every life, however
      long that one is. In the first life it goes by the flies: a tenth of what a metamorphosis takes. */
   X.RIPE = { king: 0.1, queen: 0.15 };
-  X.COUPLE = 2;
+  X.COUPLE = 1.5;
   X.ROYALS = [
-    { id: 'common', fx: [x('pond', 1.75)], does: 'All your toads catch 75% more.' },
-    { id: 'peeper', needs: 'croak', fx: [x('croak.speed', 2), x('croak.power', 2)], does: 'The Big Croak is ready twice as often and catches twice as much.' },
-    { id: 'redeye', fx: [x('always.night', 2), x('pond.night', 1.6)], does: 'It stays night, and at night all your toads catch 60% more.' },
-    { id: 'bullfrog', fx: [x('hand', 4)], does: 'Your own catches are worth four times as much.' },
-    { id: 'dart', fx: [x('special.rate', 2), x('special.power', 2)], does: 'Odd flies come twice as often and pay twice as much.' },
-    { id: 'surinam', fx: [p('nursery', 0.25)], does: 'Every four seconds somebody new joins you, of any kind you have.' },
-    { id: 'wood', fx: [x('pond', 1.5), p('off.rate', 2)], does: 'All your toads catch 50% more, and three times as much while you are away.' },
-    { id: 'cane', now: 'ten', fx: [], does: 'Ten more of every kind you have, at once.' },
-    { id: 'spadefoot', needs: 'rain', fx: [x('always.rain', 2), x('rain.power', 2)], does: 'It never stops raining, and rain helps your toads twice as much.' },
-    { id: 'glass', fx: [x('special.stay', 2), x('buff.time', 2), x('special.rate', 1.5)], does: 'Odd flies come 50% more often and stay twice as long. So does what they do.' },
-    { id: 'flying', fx: [x('cost.stretch', 0.02)], does: 'Stretches cost a fiftieth as much.' },
-    { id: 'purple', fx: [x('pond.still', 2)], does: 'Ten seconds after you last touched anything, all your toads catch twice as much.' },
-    { id: 'goliath', fx: [x('cost.toad', 0.25)], does: 'Toads cost a quarter as much.' },
-    { id: 'clawed', fx: [x('spawn', 1.5)], does: 'Lay 50% more spawn.' },
-    { id: 'log', only: 'king', up: 'log', fx: [], does: 'All flies +60%, and the pond catches twice as much while you are away. He does nothing.' },
-    { id: 'stork', only: 'king', up: 'stork', fx: [], does: 'All flies two and a half times as much. Every three minutes he eats one of your toads.' }
+    { id: 'common', title: 'Toad', fx: [x('pond', 1.4)], does: 'All your toads catch 40% more.' },
+    { id: 'peeper', title: 'Peeper', needs: 'croak', fx: [x('croak.speed', 2), x('croak.power', 1.5)], does: 'The Big Croak is ready twice as often and catches 50% more.' },
+    { id: 'redeye', title: 'Red-Eye', fx: [x('always.night', 2), x('pond.night', 1.4)], does: 'It stays night, and at night all your toads catch 40% more.' },
+    { id: 'bullfrog', title: 'Bullfrog', fx: [x('hand', 3)], does: 'Your own catches are worth three times as much.' },
+    { id: 'dart', title: 'Dart Frog', fx: [x('special.rate', 2)], does: 'Odd flies come twice as often.' },
+    { id: 'surinam', title: 'Surinam Toad', fx: [p('nursery', 0.2)], does: 'Every five seconds somebody new joins you, of any kind you have.' },
+    { id: 'wood', title: 'Wood Frog', fx: [x('pond', 1.25), p('off.rate', 2)], does: 'All your toads catch 25% more, and three times as much while you are away.' },
+    { id: 'cane', title: 'Cane Toad', now: 5, fx: [], does: 'Five more of every kind you have, at once.' },
+    { id: 'spadefoot', title: 'Spadefoot', needs: 'rain', fx: [x('always.rain', 2)], does: 'It never stops raining, so all your toads catch 50% more.' },
+    { id: 'glass', title: 'Glass Frog', fx: [x('special.stay', 2), x('buff.time', 2)], does: 'Odd flies stay twice as long, and so does what they do.' },
+    { id: 'flying', title: 'Flying Frog', fx: [x('cost.stretch', 0.1)], does: 'Stretches cost a tenth as much.' },
+    { id: 'purple', title: 'Purple Frog', fx: [x('pond.still', 1.75)], does: 'Leave everything alone for ten seconds, and all your toads catch 75% more.' },
+    { id: 'goliath', title: 'Goliath', fx: [x('cost.toad', 0.5)], does: 'Toads are half price.' },
+    { id: 'clawed', title: 'Clawed Frog', fx: [x('spawn', 1.25)], does: 'Lay 25% more spawn.' },
+    { id: 'log', title: 'Log', only: 'king', up: 'log', fx: [], does: 'All flies +40%, and the pond catches twice as much while you are away. He does nothing.' },
+    { id: 'stork', title: 'Stork', only: 'king', up: 'stork', fx: [], does: 'All flies doubled. Every three minutes or so he eats one of your toads, also while you are away.' }
   ];
 
   const index = a => Object.fromEntries(a.map(q => [q.id, q]));

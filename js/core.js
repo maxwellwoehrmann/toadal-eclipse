@@ -838,7 +838,7 @@
       S.run.court = null;
       S.life[o.who + 's'] = (S.life[o.who + 's'] || 0) + 1;
       if (q.up) S.up[q.up] = 1;
-      if (q.now === 'ten') for (const T of X.TOADS) if (bought(T.id) && T.id !== 'axolotl') S.free[T.id] = (S.free[T.id] || 0) + 10;
+      if (q.now) for (const T of X.TOADS) if (bought(T.id)) S.free[T.id] = (S.free[T.id] || 0) + q.now;
       recalc();
       emit('crowned', { who: o.who, id, couple: D.couple });
       return true;
