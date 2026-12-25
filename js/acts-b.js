@@ -2259,11 +2259,22 @@
     if (!s.end && s.quietly && S.croak < 0.3 && g.derived.add('auto.croak')) S.croak = 0.3; // it may come out by itself, but it can wait until then
     slow(s, dt);
     beat(s, dt);
+    spare(s);
     if (s.quietly) V.lickBank = Math.min(V.lickBank, s.end ? 1 : 0.2);
   }
   function done2(s) {
     if (on.glass === s) delete on.glass;
     for (const q of V.gliders) if (q.size0) ((q.size = q.size0), (q.size0 = 0));
+    for (const q of [...V.toads, V.hero]) if (q.paint === nobody) delete q.paint;
+  }
+  // Whoever is glass through and through does not have to be painted underneath as well.
+  const nobody = () => {};
+  function spare(s) {
+    for (const q of [...V.toads, V.hero]) {
+      const k = clear(s, q.x, q.y - q.size * 0.4) > 0.99;
+      if (k && !q.paint) q.paint = nobody;
+      else if (!k && q.paint === nobody) delete q.paint;
+    }
   }
   // Whatever is in the air hangs in it, very nearly.
   function slow(s, dt) {
@@ -2309,10 +2320,47 @@
   const panes = new WeakMap(),
     glassy = (id, px) => {
       const base = TE.toads.bodySprite(id, px, 0, true);
-      let cv = panes.get(base);
-      if (!cv) panes.set(base, (cv = blow(id, base)));
-      return cv;
+      let p = panes.get(base);
+      if (!p) panes.set(base, (p = { cv: blow(id, base), box: edges(base) }));
+      return p;
+    },
+    // (x, y) is between its feet, and k is its size, as a share of 100. Only as much of the picture as there is something on, or most of the work
+    // would be air.
+    blown = (c, id, x, y, size, sq = 1) => {
+      const { cv, box: b } = glassy(id, size * V.dpr),
+        k = size / 100,
+        f = cv.width / 220;
+      c.drawImage(cv, b.x * f, b.y * f, b.w * f, b.h * f, x + (b.x - 110) * k * sq, y + (b.y - 125) * k, b.w * k * sq, b.h * k);
     };
+  // Where there is something on a picture of 220 by 170, whatever size it has been painted at.
+  function edges(cv) {
+    const b = { x: 0, y: 0, w: 220, h: 170 };
+    try {
+      const c = sheet(110, 85).getContext('2d', { willReadFrequently: true });
+      c.drawImage(cv, 0, 0, 110, 85);
+      const a = c.getImageData(0, 0, 110, 85).data;
+      let x0 = 110,
+        y0 = 85,
+        x1 = 0,
+        y1 = 0;
+      for (let y = 0; y < 85; y++)
+        for (let x = 0; x < 110; x++)
+          if (a[(y * 110 + x) * 4 + 3] > 6) {
+            x0 = Math.min(x0, x);
+            x1 = Math.max(x1, x);
+            y0 = Math.min(y0, y);
+            y1 = Math.max(y1, y);
+          }
+      x0 = Math.max(0, x0 - 1);
+      y0 = Math.max(0, y0 - 1);
+      if (x1 > x0 && y1 > y0) Object.assign(b, { x: x0 * 2, y: y0 * 2, w: Math.min(110, x1 + 2 - x0) * 2, h: Math.min(85, y1 + 2 - y0) * 2 });
+      b.w = Math.min(b.w, 220 - b.x);
+      b.h = Math.min(b.h, 170 - b.y);
+    } catch (_) {
+      // then all of it
+    }
+    return b;
+  }
   // Any picture at all, blown in glass. col: what colour of glass.
   function vitrify(base, col) {
     const w = base.width,
@@ -2630,13 +2678,10 @@
       hz = V.hz * H,
       one = (id, x, y, size, a, key, q, up) => {
         if (a < 0.03) return;
-        const cv = glassy(id, size * V.dpr),
-          k = size / 100,
-          b = hearts.get(key),
-          p = b ? lub(b.p) : 0,
-          sq = 1 + p * 0.012;
+        const b = hearts.get(key),
+          p = b ? lub(b.p) : 0;
         c.globalAlpha = a * 0.68;
-        c.drawImage(cv, x - 110 * k * sq, y - 125 * k, 220 * k * sq, 170 * k);
+        blown(c, id, x, y, size, 1 + p * 0.012);
         beating(c, x, y - size * up, size * (q && q.hero ? 0.15 : 0.17), p, a);
       };
     // the large ones first, as far as they can be seen over the bank
@@ -2681,7 +2726,7 @@
     if (!s || !s.C || s.on < 0.01) return;
     drawDeep(c, s);
     drawMotes(c, s);
-    drawRoots(c, s);
+    if (!V.slow) drawRoots(c, s);
     drawFish(c, s);
     drawGlassy(c, s);
     for (const f of V.flies) {
@@ -2949,11 +2994,9 @@
     }
     if (q.clear === undefined || pose.fade > 0.97) return;
     // what is left of it is a drawing in light, and a heart
-    const id = TE.variants.of(q),
-      k = foot.size / 100,
-      a = 1 - pose.fade;
+    const a = 1 - pose.fade;
     c.globalAlpha = a * 0.9;
-    c.drawImage(glassy(id, foot.size * V.dpr), foot.x - 110 * k, foot.y - 125 * k, 220 * k, 170 * k);
+    blown(c, TE.variants.of(q), foot.x, foot.y, foot.size);
     beating(c, foot.x, foot.y - foot.size * 0.29, foot.size * 0.19, lub((V.t - q.clear) * 1.7), a);
   });
 
