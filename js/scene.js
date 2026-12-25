@@ -206,7 +206,7 @@
   }
   const waterY = v => S.H * (S.hz + (1 - S.hz) * (0.05 + 0.9 * v)),
     depthOf = y => ((y / S.H - S.hz) / (1 - S.hz) - 0.05) / 0.9; // and back: how near something is that touches the water at y
-  // The king stands on the far bank, where the cows are, with his feet in the grass. Whoever needs him asks here.
+  // If the stork is king he stands on the far bank, where the cows are, with his feet in the grass. Whoever needs him asks here.
   const kingAt = () => ({ x: S.W * 0.47, y: S.hz * S.H - S.U * 0.008, z: S.U * 0.27 });
   function seat(q) {
     if (q.at) return q.at(q);

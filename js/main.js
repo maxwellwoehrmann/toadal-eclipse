@@ -670,7 +670,7 @@
     if (!D.canMeta || (TE.finale && TE.finale.on)) return;
     const first = !S.life.metas;
     U.sheet(
-      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, your improvements and the length of your tongue. You keep your spawn and genes, ${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
+      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, your improvements${S.run.king ? `, your king${S.run.queen ? ' and queen' : ''}` : ''} and the length of your tongue. You keep your spawn and genes, ${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
       first ? 'Lay the spawn' : `Lay ${fmt(D.spawnNow)} spawn`,
       meta,
       first ? 'Not yet' : 'Not yet'

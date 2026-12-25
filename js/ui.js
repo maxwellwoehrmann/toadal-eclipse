@@ -1147,7 +1147,7 @@
     L.innerHTML = '';
     if (page === 'toads') {
       if (S.life.kings || S.run.king)
-        L.append(el('p', 'soft', `Late in every life the frogs want a king, and from the second one on a queen as well. If the two are of the same kind: all flies +${Math.round((X.COUPLE - 1) * 100)}%.`));
+        L.append(el('p', 'soft', `Late in every life the frogs want a king, and from the second life on a queen as well. If the two are of the same kind: all flies +${Math.round((X.COUPLE - 1) * 100)}%.`));
       for (const q of ALL) {
         const met = S.met[q.id],
           n = el(

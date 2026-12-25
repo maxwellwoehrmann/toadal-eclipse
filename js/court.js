@@ -235,12 +235,15 @@
   // The pond agrees with the rules, whatever has happened to them: a save, a new life, a night away. quietly: they have been sitting there all along.
   function agree(quietly) {
     const R = S().run,
-      off = V.only || V.egg || (TE.finale && TE.finale.on),
+      ending = TE.finale && TE.finale.on,
+      off = V.only || V.egg || ending,
       o = off ? null : R.court,
       key = o ? o.who + ' ' + o.ids : '';
     if (key !== here) {
       here = key;
-      V.others = o ? o.ids.map((id, i) => newcomer(o.who, id, i)) : show ? V.others : [];
+      if (o) V.others = o.ids.map((id, i) => newcomer(o.who, id, i));
+      else if (ending && !V.only) V.others.forEach((q, i) => q.going || leave(q, 0.3 + i * 0.3)); // they know when they are in the way
+      else if (!show) V.others = [];
       if (o && !quietly) V.others.forEach(enter);
     }
     if (off) return;
@@ -645,11 +648,12 @@
     if (drawn !== null && now - pressed < 1500) return;
     const Q = $('#p-pond'),
       top = Q.getBoundingClientRect().top,
-      stay = Q.scrollTop > 4 && [...Q.querySelectorAll('h2, .offer')].find(n => !box.contains(n) && n.offsetParent && n.getBoundingClientRect().bottom > top + 60),
+      stay = open && Q.scrollTop > 4 && [...Q.querySelectorAll('h2, .offer')].find(n => !box.contains(n) && n.offsetParent && n.getBoundingClientRect().bottom > top + 60),
       y = stay && stay.getBoundingClientRect().top,
       was = box.offsetHeight;
     drawn = key;
     if (open) came = now;
+    else if (o) Q.scrollTop = 0; // you have come to see who it is
     box.replaceChildren(...(o ? [card(o)] : []), ...lines());
     if (stay) Q.scrollTop += stay.getBoundingClientRect().top - y; // whatever you are reading stays where it is
     else if (open && !quick()) box.animate([{ height: was + 'px' }, { height: box.offsetHeight + 'px' }], { duration: 320, easing: 'cubic-bezier(.3,.9,.35,1)' });
