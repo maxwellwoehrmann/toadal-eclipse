@@ -338,6 +338,8 @@
     },
     true
   );
+  // Whoever has just pressed the button for it may go on pressing that.
+  root.addEventListener('pointerdown', e => e.target.closest && e.target.closest('#strip') && shows.forEach(o => o.press && !(o.hold > 0) && o.press()), true);
   root.addEventListener('keyup', e => delete hand.keys[e.key], true);
   root.addEventListener('blur', () => (hand.keys = {}));
   // A tap that nobody else has a use for. A fly under the finger is always a fly.
@@ -350,7 +352,7 @@
   /* ---------- the flying frog: the long way down ---------- */
   // It goes up from its place on the bank and out of the picture. For a moment there is only its shadow. Then it comes down past the Moon with
   // its webs out, in slow swings, wherever you would like it to go. There is a good deal of it, so it does not turn quickly.
-  const FULL = 15; // so many flies are as many as anybody could ask for
+  const FULL = 15; // so many flies are as many as anybody could ask for, unless there are hardly any about
   const FLY = { crouch: 0.34, up: 0.72, enter: 1.2, flare: 5.75, land: 6.3, rise: 7.1, home: 7.8 };
   function flying(t, done) {
     const at = home('flying'),
@@ -386,6 +388,7 @@
       gust: 0,
       air: 0,
       lane: 0.1, // how near it comes down
+      full: Math.round(clamp((FULL * (V.want || 0)) / 12, 6, FULL)),
       down: false,
       gone: false
     };
@@ -404,7 +407,7 @@
       if (o.told) return;
       o.told = true;
       t.at = { x: o.x, y: Math.max(o.y - z * 1.25, V.hudH + U * 0.1) };
-      done(o.ate / FULL);
+      done(o.ate / o.full);
     };
     // Where it would like to go: where you are pointing, or else wherever there are most of them.
     function aim(dt) {
@@ -489,6 +492,17 @@
         A.sfx('bead', { i: Math.min(13, o.ate - 1), pan: pan(f.x) });
       }
       if (near) o.open = Math.max(o.open, 0.55);
+      // on an evening when the midges are up it goes through them like a door through smoke. They are too small for it
+      const M = TE.swarms && TE.swarms.midges;
+      if (!M || V.calm) return;
+      for (const m of M.all) {
+        const dx = (m.x - o.x) / (s * 0.8),
+          dy = (m.y - o.y) / (s * 0.55),
+          d = Math.hypot(dx, dy) || 0.01;
+        if (m.got || d > 1) continue;
+        m.vx += ((dx / d) * 5 + (dy / d) * 2.4 + (o.vx / U) * 2) * U * (1 - d) * dt;
+        m.vy += ((dy / d) * 5 - (dx / d) * 2.4) * U * (1 - d) * dt;
+      }
     }
     // And down it comes, all of it at once.
     function land() {
@@ -640,7 +654,7 @@
     function tally(c, x, y) {
       if (!o.ate) return;
       const k = V.calm ? 0 : Math.max(0, 1 - o.kick / 0.16);
-      V.text(c, x, y, String(o.ate), Math.max(17, z * 0.23) * (1 + 0.3 * k), o.ate >= FULL ? GOLD : CREAM);
+      V.text(c, x, y, String(o.ate), Math.max(17, z * 0.23) * (1 + 0.3 * k), o.ate >= o.full ? GOLD : CREAM);
     }
     // The air, coming off the ends of it.
     function streaks(c, k) {
@@ -928,6 +942,7 @@
           for (let i = 0; i < SKIPS; i++) X[i] *= kx;
           for (const k of ['x', 'from', 'to']) if (o[k]) o[k] *= kx;
         },
+        press,
         hand: what => what === 'down' && (press(), false),
         tap: () => o.t > SKIM.go && !o.sunk && !o.away,
         key(e) {
@@ -2166,7 +2181,7 @@
 
   /* ---------- here they are ---------- */
   TE.acts.add('giga.flying', { cast: flying, small: looping, icon: ICON.flying });
-  TE.acts.add('giga.purple', { cast: digging, small: molehill, icon: ICON.purple });
+  TE.acts.add('giga.purple', { cast: digging, small: molehill, icon: ICON.purple, hint: 'You may have one: 1, 2 or 3' });
   TE.acts.add('giga.goliath', { cast: skimming, small: pebble, icon: ICON.goliath });
   TE.acts.add('giga.clawed', { cast: again, small: echo, icon: ICON.clawed });
   TE.acts.c = { shows }; // what is going on, for the test bench
@@ -2184,13 +2199,13 @@
     // Wind, in something the size of a tablecloth. They overlap, so it is one long sound.
     sail(d, t, o) {
       const v = o.v || 0.5;
-      hiss(d, t, 0.42, 0.16 * v, 260 + 240 * v, 420 + 420 * v, 0.7);
+      grit(d, t, { f: 230 + 200 * v, f1: 380 + 420 * v, q: 0.6, a: 130, h: 70, d: 270, l: 0.07 + 0.25 * v * v });
     },
     // A stone, off the top of the water. n: which time that was, 1 to 7, and each is a note higher. neat: somebody meant it.
     skip(d, t, o) {
       const n = o.n || 1,
         f = hz(deg(4 + n) + 24),
-        v = (o.neat ? 1 : 0.72) * (o.v || 1);
+        v = (o.neat ? 1.35 : 1.05) * (o.v || 1);
       if (o.of === 'ice') tone(d, t, 'sine', [[0, 2600 + n * 200], [0.03, 900 + n * 60], [0.2, 240]], [[0.002, 0.3 * v], [0.24, 0]]); // which is what a lake says when you do this to it
       else hiss(d, t, 0.05 + 0.02 * n, 0.5 * v, 2600, 900, 0.7);
       hit(d, t, { type: 'triangle', f: [[0, f * 1.6], [9, f]], a: 1, d: 300 + n * 40, l: 0.3 * v });
@@ -2212,7 +2227,7 @@
       hiss(d, t, 0.14, 0.3 * v, 700, 240, 0.8);
     },
     mudcrack(d, t, o) {
-      for (let i = 0; i < 4; i++) hiss(d, t + i * 0.036, 0.03, (0.3 + i * 0.1) * (o.v || 1), 1900 - i * 260, 700, 1);
+      for (let i = 0; i < 4; i++) hiss(d, t + i * 0.036, 0.034, (0.6 + i * 0.2) * (o.v || 1), 1900 - i * 260, 700, 0.8);
     },
     mudopen(d, t, o) {
       hiss(d, t, 0.2, 0.42 * (o.v || 1), 620, 170, 0.7);
@@ -2265,7 +2280,7 @@
       hiss(d, t, 0.05, 1, 3200, 900, 0.6);
       hiss(d, t + 0.012, 0.55, 0.55, 1300, 260, 0.6);
       hiss(d, t + 0.1, 0.9, 0.16, 3000, 800, 0.8);
-      tone(d, t, 'sine', [[0, 150], [0.05, 74], [0.3, 40]], [[0.004, 0.8], [0.12, 0.4], [0.4, 0]]);
+      tone(d, t, 'sine', [[0, 150], [0.05, 74], [0.3, 40]], [[0.004, 0.68], [0.12, 0.34], [0.4, 0]]);
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
