@@ -1125,7 +1125,9 @@
     after(BEAT, () => {
       const how = mine({ size: o.crit ? Math.max(size * 1.25, S.U * 0.068) : size, col, life: o.crit ? 1.1 : 0.85, lick: o });
       if (!o.crit) return addUp(x, y, r.n, how);
-      pop(x, y, '+' + TE.fmt(r.n), how); // five times as much is worth a number to itself
+      // five times as much is worth a number to itself. If the last one is still hanging just there, its time is up
+      for (const q of S.pops) if (q.lucky && clash({ x, y, text: '+' + TE.fmt(r.n), size: how.size }, q)) q.life = Math.min(q.life, q.t + 0.1);
+      pop(x, y, '+' + TE.fmt(r.n), how).lucky = true;
       tally.at = S.t;
     });
   }
@@ -1138,8 +1140,8 @@
     if (p) {
       const from = [p.x + p.dx, p.y + p.dy];
       tally.n += n;
-      // it jumps a little each time, and is a little larger afterwards
-      Object.assign(p, { text: '+' + TE.fmt(tally.n), size: Math.min(how.size * 1.45, Math.max(how.size, p.size) * 1.05), col: how.col, life: how.life, t: how.life * 0.1 });
+      // it jumps a little each time, and is a little larger afterwards, but never as large as what is rare
+      Object.assign(p, { text: '+' + TE.fmt(tally.n), size: Math.max(how.size, Math.min(S.U * 0.062, p.size * 1.05)), col: how.col, life: how.life, t: how.life * 0.1 });
       hang(p, x, y);
       makeWay(p, 9);
       p.dx = from[0] - p.x;

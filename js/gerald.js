@@ -11,7 +11,7 @@
   const LOOK = 0.28, // how long they look at it, at the least. The tongue lands on the beat after that: about a third of a second
     GLANCE = 0.12, // and at another one, if you have taken the first from under his nose
     MANNERS = 0.7, // so long he waits for you to finish your mouthful, because nobody can look up while they swallow
-    PATIENCE = 2.5; // and so long for a good one in the open sky, and then any will do
+    PATIENCE = 1.5; // and so long for a good one in the open sky, and then any will do
   const flags = () => TE.game.state.flags, // gerald: he has moved in, and has not caught anything so far
     shut = () => V.only || V.egg || V.leaving;
   let due = null, // his first fly, which has been earned and not been seen yet. tell: how to say so, at last
@@ -29,7 +29,8 @@
       if (!V.plain(f) || f.still || f.spoken || f.grow < 0.7 || f.x < 12 || f.x > V.W - 12) continue;
       if (yours && Math.hypot(f.x - p.x, f.y - p.y) < V.U * 0.17) continue;
       const far = Math.hypot(f.x - m.x, f.y - m.y) / V.U,
-        open = far > 0.14 && f.y < m.y - V.U * 0.06 && f.y > V.U * 0.15 && !(f.x < V.hudW + V.U * 0.1 && f.y < V.hudH + V.U * 0.2),
+        high = f.y > V.U * 0.15 && f.y < m.y - V.U * 0.06,
+        open = far > 0.14 && high && Math.abs(f.x - V.W / 2) < V.W * 0.35 && !(f.x < V.hudW + V.U * 0.1 && f.y < V.hudH + V.U * 0.2),
         d = Math.abs(far - 0.34) + (open ? 0 : 9);
       if (d < bd && (open || due.t > PATIENCE)) {
         bd = d;
