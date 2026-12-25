@@ -355,12 +355,14 @@
     if (!quietly) bring(at);
     return at;
   }
-  // If there is something else to look at the post is a little late, but not by more than this. Nor does it come in the middle of a sentence.
+  // One letter at a time. If there is something else to look at the post is a little late, but not by more than this, and it does not come in
+  // the middle of a sentence.
   function bring(at, left = 20) {
-    const busy = V.taken();
-    if (left <= 0 || !(busy || U.reading())) return arrive(at, at === CARDS[0].at);
-    if (!busy) U.hold(0.6);
-    V.after(0.5, () => bring(at, left - 0.5));
+    const full = !!document.querySelector('.post'),
+      busy = V.taken();
+    if (!full && (left <= 0 || !(busy || U.reading()))) return arrive(at, at === CARDS[0].at);
+    if (!full && !busy) U.hold(0.6);
+    V.after(0.5, () => bring(at, left - (full ? 0 : 0.5)));
   }
   // first: nobody has ever written to you before, so you do not know what that is on the water, and will certainly be told.
   function arrive(at, first) {
