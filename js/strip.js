@@ -349,7 +349,7 @@
       seen.forEach((q, i) => paint(q, i, act, shade));
       blinks();
       edges();
-      if (box._calm !== V.calm) box.classList.toggle('still', !!(box._calm = V.calm)); // Calm: gold that does not breathe
+      if (box._calm !== V.calm) box.classList.toggle('calm', !!(box._calm = V.calm)); // Calm: gold that does not breathe
       const on = S.auto.power !== 0;
       if (self._on !== on) self.setAttribute('aria-checked', (self._on = on));
     }
