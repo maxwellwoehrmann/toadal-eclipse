@@ -74,24 +74,36 @@
     }
     for (let i = shows.length; i--; ) if (shows[i].over) shows.splice(i, 1);
   });
-  for (const layer of ['sky', 'water', 'middle', 'flies', 'front', 'top'])
+  for (const layer of ['water', 'middle', 'flies', 'front', 'top'])
     V.join(layer, (c, W, H, U) => {
       for (const o of shows) if (o[layer] && !(o.hold > 0)) o[layer](c, W, H, U);
     });
+  // Whoever is on the other side of the bank ends where the bank begins, or the hill they were sitting behind.
+  V.join('sky', (c, W, H, U) => {
+    for (const o of shows) {
+      if (!o.sky || o.hold > 0) continue;
+      c.save();
+      c.beginPath();
+      c.rect(0, 0, W, o.at.base);
+      c.clip();
+      o.sky(c, W, H, U);
+      c.restore();
+    }
+  });
   V.join('among', () => shows.flatMap(o => (o.among && !(o.hold > 0) ? o.among() : [])));
   V.join('pose', (q, P) => {
     for (const o of shows) if (o.pose && !(o.hold > 0)) o.pose(q, P);
   });
 
   /* ---------- the giga frogs themselves ---------- */
-  // Where one of them sits when it has nothing to do, and how large it is. giants.js knows, and paints it there.
+  // Where one of them sits when it has nothing to do, how large it is, and what is in front of it. giants.js knows, and paints it there.
   function home(id) {
     const T = TE.giants,
       q = T.of && T.of(id);
-    if (q) return { x: q.x, y: q.y, z: q.size, q };
+    if (q) return { x: q.x, y: q.y, z: q.size, base: Math.min(q.base, bank()) + 1, q };
     const all = T.all(),
       p = T.seat(Math.max(0, all.indexOf(id)), Math.max(1, all.length));
-    return { x: p.x, y: p.y, z: p.z / Math.sqrt(LOOKS[id].scale), q: null };
+    return { x: p.x, y: p.y, z: p.z / Math.sqrt(LOOKS[id].scale), base: bank() + 2, q: null };
   }
   // It has got up, and we paint it for as long as it is out. A copy of it has never been there in the first place.
   const out = {};
@@ -439,7 +451,9 @@
             if (n > best) [best, o.plan] = [n, x];
           }
         }
-        o.gx = o.plan + Math.sin(o.t * 1.5 + o.phase) * U * 0.16;
+        // and in the end somewhere where you are not in front of it
+        if (o.t > FLY.flare - 1.1) o.gx = V.hero.x + (o.x < V.hero.x ? -1 : 1) * U * 0.32;
+        else o.gx = o.plan + Math.sin(o.t * 1.5 + o.phase) * U * 0.16;
         o.gy = way() + Math.sin(o.t * 2.1 + o.phase) * U * 0.03;
       }
       o.gx = clamp(o.gx, z * 0.5, V.W - z * 0.5);
@@ -1515,13 +1529,9 @@
             u = T < DIG.gone + 0.1 ? ramp(T, DIG.down, DIG.gone) : 1 - ramp(T, o.ends + 0.35, o.ends + 0.75);
           if (u >= 1 || (!t.copy && !o.gone)) return;
           // down it goes, and at the end it comes up again
-          c.save();
-          c.beginPath();
-          c.rect(at.x - at.z * 1.4, 0, at.z * 2.8, bank() + 2);
-          c.clip();
           c.globalAlpha = t.copy ? ramp(T, 0, 0.15) * (1 - ramp(T, o.ends, o.ends + 0.1)) : 1;
           put(c, name, at.x, at.y + at.z * 1.02 * soft(u), at.z, { look: { x: 0, y: 0.6 }, squash: 0.4, t: V.t }, 'far', z);
-          c.restore();
+          c.globalAlpha = 1;
         },
         among() {
           const T = o.t,
@@ -1863,7 +1873,7 @@
       { U, W } = V,
       side = at.x < W / 2 ? 1 : -1, // which claw: the one towards the middle
       who = t.copy ? home(t.kind) : null,
-      o = { id: 'clawed', cast: done ? t : null, told: !done, gone: false, n: 0, line: [], next: 0 };
+      o = { id: 'clawed', cast: done ? t : null, at, told: !done, n: 0, line: [], next: 0 };
     const z = at.z,
       raised = () => past(ramp(o.t, 0, AGAIN.up)) * (1 - soft(ramp(o.t, AGAIN.down, AGAIN.end - 0.05)));
     const finish = () => {
@@ -2023,6 +2033,9 @@
       const { cv, tall } = o.face[q.open],
         k = (q.size / 100) * (0.94 + 0.06 * Math.min(1, q.t / 0.08));
       c.globalAlpha = 0.94 * q.a;
+      oval(c, q.x, q.y + 1.5 * k, 62 * k, 9 * k); // they have not brought a leaf
+      c.fillStyle = 'rgba(4,38,44,.34)';
+      c.fill();
       c.drawImage(cv, q.x - 120 * k, q.y - (130 + tall) * k, 240 * k, (170 + tall) * k);
       c.globalAlpha = 1;
     }
