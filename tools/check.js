@@ -687,6 +687,10 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     seats = eval('(' + src.slice(src.indexOf('const SEATS = ') + 14, src.indexOf('};', src.indexOf('const SEATS = ')) + 1) + ')');
   ok(clamp(9, 0, 5) === 5 && [0, 1, 2, 3, 4, 5].every(n => show(n) === n) && show(4000) === 5, 'the first five of a kind are drawn one for one');
   ok(Object.values(seats).reduce((n, q) => n + q.length, 0) === 46, 'and there are never more than 46 of them');
+  const [, above, aim] = src.match(/const ABOVE = (\d+),\s+aim = \(\) => (\(\{.+\}\));/),
+    at = (y, mouse) => new Function('S', 'ABOVE', 'return ' + aim)({ ptr: { x: 7, y, mouse } }, +above).y;
+  ok(at(200, true) === 200 && at(200, false) === 145, 'the end of the tongue is where the mouse is, and 55 pixels above a finger');
+  ok(at(30, false) <= 20 && at(30, false) > 0 && at(90, false) > at(60, false), 'and with a finger as well there is nothing in the sky that is out of reach');
 
   // The scene itself, on a pond that is only made of cardboard.
   const was = { scene: TE.scene, audio: TE.audio, ui: TE.ui, main: TE.main, arrivals: TE.arrivals, game: TE.game },

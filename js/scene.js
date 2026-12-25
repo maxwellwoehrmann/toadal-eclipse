@@ -130,6 +130,8 @@
   // stir(k, y): the water shakes (mirror.js), from 0 to 1, near y or everywhere.
   // Smaller things: q.dx is how far a toad has slid on its pad, q.dip how far it has sunk with it. S.stare: until when everybody looks at you.
   // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
+  // hit(x, y, r, gold): your own tongue has landed on something, with a star that is r large. bang(f) says how large that is for this fly.
+  // addUp(x, y, n, o): so many flies are yours, and it is one number for as long as you are in a hurry. o is what pop() gets.
   // S.few: how much of the usual crowd of flies is about, if something else has the sky for a while.
   // join('seat', q => ...)               somebody new has taken a seat (not while loading, and not after time away)
   // join('way', (what, i) => ...)        a cow, a log or a king that is not in its place yet: { x, y } is how far from it, { gone } not here at all
