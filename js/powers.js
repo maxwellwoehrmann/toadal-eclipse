@@ -427,6 +427,7 @@
   function stepCroak(dt) {
     if (!C) return;
     if (quiet()) return settle();
+    TE.game.waitStreak(); // there is nothing left to catch, and that is nobody's fault but yours
     const c = C,
       was = c.t,
       q = V.hero,

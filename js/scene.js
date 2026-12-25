@@ -595,7 +595,7 @@
     }
     const d = from ? Math.hypot(target.x - from.x, target.y - from.y) : Math.hypot(target.x - m.x, target.y - m.y),
       out = o.out ? clamp(o.out, 0.045, 0.16) : from ? clamp(0.03 + (d / S.U) * 0.06, 0.03, 0.09) : flight(d);
-    if (q.hero && !o.quiet) TE.audio.sfx('flick', { out, v: from ? 0.6 : 1 }); // quiet: it was not your idea
+    if (q.hero && !o.quiet) TE.audio.sfx('flick', { out: out * (o.soon || 1), v: from ? 0.6 : 1 }); // quiet: it was not your idea
     const g = {
       from,
       riders,
@@ -735,7 +735,7 @@
   // The end of your tongue, on something. a: which way the tongue is going. flat: 1 is pressed against it, 0 is round again.
   function knob(c, x, y, r, a, flat, ink) {
     const long = r * (1 - 0.42 * flat),
-      wide = r * (1 + 0.95 * flat),
+      wide = r * (1 + 0.65 * flat),
       edge = r * 0.16;
     oval(c, x, y, long + edge, wide + edge, a);
     c.fillStyle = ink.edge;
@@ -811,15 +811,17 @@
   function smack(x, y, r, big) {
     if (S.smacks.length < 16) S.smacks.push({ x, y, r, big, t: 0, a: Math.random() * 3 });
   }
-  // The same, by your own tongue: for three frames there is a star, and then its nine points fly off. gold: something rare, or something
-  // lucky. k: how large, next to the fly you were after. A finger hides a good deal of what it does, so under a finger it is larger.
-  const FLASH = 0.055,
-    fingered = () => !S.ptr.mouse && (S.ptr.down || S.t - (S.tapT === undefined ? -9 : S.tapT) < 1);
-  function hit(x, y, gold, k = 1) {
+  // The same, by your own tongue: for three frames there is a star, and then nine strokes fly off. r: how far its points reach. gold: it is
+  // something rare, or something lucky.
+  const FLASH = 0.055;
+  function hit(x, y, r, gold) {
     if (S.smacks.length > 15) S.smacks.shift();
-    S.smacks.push({ x, y, r: Math.max(S.U * 0.03, fingered() ? 40 : 24) * k, big: gold, star: true, t: 0, a: Math.random() * 3 });
+    S.smacks.push({ x, y, r, big: !!gold, star: true, t: 0, a: Math.random() * 3 });
   }
-  // The star itself, around (0, 0). r: how far its points reach. That is all it needs to know, so whoever can paint a better one may.
+  // How large a star this one makes. It has to come out from behind the fly, and a finger hides a good deal of what it does.
+  const fingered = () => !S.ptr.mouse && (S.ptr.down || S.t - (S.tapT === undefined ? -9 : S.tapT) < 1),
+    bang = f => Math.max(f.size * 0.78, (fingered() ? 40 : 24) * (f.special ? 1.4 : 1));
+  // The star itself, around (0, 0). A radius, and a colour, is all it needs to know, so whoever can paint a better one may.
   function star(c, r, col = '#fffdf0') {
     c.beginPath();
     for (let i = 0; i < 18; i++) {
@@ -836,7 +838,7 @@
     c.fill();
   }
   const flash = s => (s.star && !S.calm ? FLASH : 0), // how long the star is there. Not in Calm, where it would only be something that flashes
-    lasts = s => flash(s) + (s.star ? 0.17 : s.big ? 0.26 : 0.13);
+    lasts = s => flash(s) + (s.big ? 0.26 : s.star ? 0.17 : 0.13);
   function drawSmack(c, s) {
     if (s.t < flash(s)) {
       c.save();
@@ -850,8 +852,9 @@
       p = (s.t - flash(s)) / life,
       e = eOut(p),
       n = s.star ? 9 : s.big ? 11 : 7,
-      r0 = s.r * (0.75 + e * (s.big ? 1.5 : 0.8)),
-      r1 = r0 + s.r * (s.big ? 1.1 : 0.62) * (1 - p * 0.8);
+      r0 = s.r * (0.75 + e * (s.big && !s.star ? 1.5 : 0.8)),
+      r1 = r0 + s.r * (!s.big ? 0.62 : s.star ? 0.8 : 1.1) * (1 - p * 0.8),
+      fat = s.r * (s.star ? 0.2 : s.big ? 0.3 : 0.24) * (1 - p);
     c.beginPath();
     for (let i = 0; i < n; i++) {
       const a = s.a + (i * TAU) / n,
@@ -862,10 +865,10 @@
       c.lineTo(s.x + x * r1 * k, s.y + y * r1 * k);
     }
     c.lineCap = 'round';
-    c.lineWidth = s.r * (s.big ? 0.3 : 0.24) * (1 - p) + 2.2;
+    c.lineWidth = fat + 2.2;
     c.strokeStyle = '#0d3a35';
     c.stroke();
-    c.lineWidth = s.r * (s.big ? 0.3 : 0.24) * (1 - p);
+    c.lineWidth = fat;
     c.strokeStyle = s.big ? '#ffe27a' : '#fffdf0';
     c.stroke();
   }
@@ -1065,7 +1068,7 @@
         f.vx = (f.x < S.W / 2 ? 1 : -1) * rnd(0.6, 1.1) * S.U; // sideways, so that it does not hide behind the counter
         f.vy = rnd(-0.2, 0.3) * S.U;
         f.hurt = 0.25;
-        hit(f.x, f.y);
+        hit(f.x, f.y, bang(f));
         burst(f.x, f.y, 4, ['#fff', '#ffd76b']);
         const s = g.state.specials.find(s => s.uid === f.uid);
         TE.audio.sfx('knock', { k: s ? 1 - s.hp / TE.data.SPECIAL[f.type].hp : 0, pan: (f.x / S.W) * 1.2 - 0.6 });
@@ -1076,9 +1079,9 @@
       onto(f, big ? 2 : res.crit ? 1 : 0);
       // each one it bounces on to is seen, and heard, a moment after the one before, so you can count them
       const { x, y } = f,
-        k = many ? 0.5 : big ? 1.4 : 1,
+        z = bang(f) * (many ? 0.5 : 1),
         show = () => {
-          hit(x, y, big || res.crit, k);
+          hit(x, y, z, big || res.crit);
           if (!big) burst(x, y, 2, ['#e8fbf2', '#bfe9dc'], 0.7);
         };
       many ? after(many * 0.032, show) : show();
@@ -1108,15 +1111,16 @@
     for (const fn of hooks.number) fn(o);
     return o;
   };
-  const BEAT = 0.03; // two frames after the star, so that there is one thing to look at and then the next
-  // One number for each lick, however many flies were on it. It is above the star, and above your finger if there is one.
+  const BEAT = 0.03, // two frames after the star, so that there is one thing to look at and then the next
+    above = (f, size) => Math.max(f.y - f.size * 0.4 - (fingered() ? 32 : S.U * 0.02), S.hudH + size); // clear of the star, and of your finger if there is one
+  // One number for each lick, however many flies were on it.
   function tell(f, n, o) {
     const r = { n, count: 1 };
     for (const fn of hooks.worth) fn(r);
     const size = S.U * (r.gold ? 0.07 : o.still ? 0.052 : 0.04 + Math.min(0.014, o.streak * 0.0005)),
       col = r.gold || o.crit ? '#ffe27a' : o.still ? '#d6f7c0' : '#fff6d6',
       x = f.x,
-      y = Math.max(f.y - f.size * 0.4 - Math.max(S.U * 0.02, fingered() ? 22 : 0), S.hudH + size);
+      y = above(f, size);
     if (r.gold) return TE.ui.travel(r.n, x, y, { size });
     after(BEAT, () => {
       const how = mine({ size: o.crit ? Math.max(size * 1.25, S.U * 0.068) : size, col, life: o.crit ? 1.1 : 0.85, lick: o });
@@ -1340,7 +1344,7 @@
     if (w.first < 0) w.first = 0;
     w.stuckAt = 0.032;
     g.holdStreak();
-    hit(best.x, best.y, false, 0.5);
+    hit(best.x, best.y, bang(best) * 0.5);
     TE.audio.sfx('bead', { i: w.on.length - 1, pan: (w.x / S.W) * 1.2 - 0.6 });
     if (w.on.length >= g.derived.room && !w.by) reel(w);
   }
@@ -3132,10 +3136,14 @@
     text: pop1,
     smack,
     hit,
+    bang,
     star,
     lasts,
     drawSmack,
     aim,
+    BEAT,
+    above,
+    addUp,
     burst,
     say,
     hop,

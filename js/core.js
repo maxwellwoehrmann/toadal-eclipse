@@ -518,7 +518,7 @@
       if (S.streak.n) S.streak.left = Math.max(S.streak.left, D.streakTime);
       S.quiet = 0;
     };
-    // Nor is it while you are paying for something, or while everybody croaks and there is not a fly left in the sky. That alone does not wake anybody.
+    // Nor is it while you are paying for something, or while everybody croaks and there is not a fly left in the sky. Neither of those wakes anybody.
     const waitStreak = () => {
       if (S.streak.n) S.streak.left = Math.max(S.streak.left, D.streakTime);
     };
@@ -713,6 +713,7 @@
       if (!D.canCroak || S.croak > 0) return false;
       const n = Math.max(1, Math.floor(seconds(D.croakSecs) + D.click * D.swarm * x('croak.power')));
       gain(n);
+      waitStreak();
       S.croak = D.croakCool;
       S.run.croaks++;
       S.life.croaks++;
@@ -1155,6 +1156,7 @@
     // It has been bought, by whoever it was. If that was only some of them, you go on saving for the rest.
     function got(k, id, n = 1) {
       const q = S.save;
+      if (!auto) waitStreak(); // a hand that is paying cannot catch anything
       if (q && q.k === k && q.id === id) S.save = q.n > n ? { ...q, n: q.n - n } : null;
     }
     function saveUp() {

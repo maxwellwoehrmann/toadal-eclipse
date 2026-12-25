@@ -111,7 +111,7 @@
           tongue.load.push(f);
           tongue.feast = true;
           tug = { g: tongue, f, x: w.x, y: w.y, r: w.r, dx: (tongue.m.x - w.x) / d, dy: (tongue.m.y - w.y) / d, t: 0, snap: -1 };
-          V.smack(w.x, w.y, w.r * 0.7);
+          V.hit(w.x, w.y, V.bang(f));
           V.tugged = V.t;
           say('silktug', { pan: -0.7 });
           const tell = TE.ui.owe(r.n);

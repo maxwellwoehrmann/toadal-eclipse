@@ -1502,7 +1502,7 @@
     if (n > 0) road.add(q);
     return (x, y, o = {}) => {
       if (!road.has(q)) return;
-      const many = clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16),
+      const many = Math.min(n, clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16)), // one fly is one fly
         land = (k, first) => arrive(q, k, first);
       if (x === undefined || !TE.moments.stream(x, y, many, { text: '+' + fmt(n), ...o, sum: n, land })) road.delete(q);
     };
