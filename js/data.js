@@ -2087,7 +2087,7 @@
       title: 'Surinam Toad',
       tag: 'somebody new all the time',
       fx: [p('nursery', 0.01), p('nursery.room', 1)], // of every kind, for each one you have bought: so many a second, and room for so many
-      does: 'Somebody new joins you all the time: up to one more for every one you have bought.'
+      does: 'Somebody new joins you all the time, up to one more for every one you have bought.'
     },
     {
       id: 'wood',
@@ -2100,11 +2100,11 @@
     {
       id: 'spadefoot',
       title: 'Spadefoot',
-      tag: 'always rain, toads +50%',
+      tag: 'always drizzling, toads +50%',
       needs: 'rain',
       fx: [x('always.rain', 2)],
-      does: 'It never stops raining, so all your toads catch 50% more.',
-      again: 'It goes on raining.'
+      does: 'It never stops drizzling, so all your toads catch 50% more.',
+      again: 'It goes on drizzling.'
     },
     {
       id: 'glass',

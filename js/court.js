@@ -28,7 +28,7 @@
     both = `all flies +${Math.round((X.COUPLE - 1) * 100)}%`,
     kin = (who, id) => who === 'queen' && id === S().run.king,
     icy = () => S().pond === 'frozen',
-    air = t => (icy() ? t.replace(/\brain/g, 'snow') : t), // on the frozen lake it snows
+    air = t => (icy() ? t.replace(/\b(rain|drizzl)/g, 'snow') : t), // on the frozen lake it snows
     gives = (who, id) => air((kin(who, id) && X.ROYAL[id].again) || X.ROYAL[id].does),
     THING = { log: 1, stork: 1 }; // two are not frogs. They live on the far bank, and have their own way of getting there (deliveries.js)
 
@@ -353,10 +353,6 @@
       gift(q, 2.8);
       TE.main.voice(line(show ? show.who : q.reigns, q.id), { p: 4 });
       if (X.ROYAL[q.id].now) flood(X.ROYAL[q.id].now);
-      if (q.id === 'spadefoot' && !(show && show.couple)) {
-        V.flash = 1;
-        A.sfx('thunder');
-      }
     });
     if (show.couple) V.after(1.7, pair);
   }
@@ -487,7 +483,7 @@
       };
     })
   );
-  // Five more of everybody, all at once.
+  // Many more of everybody, all at once.
   function flood(n) {
     X.TOADS.filter(q => TE.game.bought(q.id)).forEach((q, i) =>
       V.after(0.5 + i * 0.16, () => shut() || TE.arrivals.bought({ id: q.id, n, before: 0, gift: true }))
@@ -696,12 +692,15 @@
       o = R.court,
       key = [o ? o.who + ' ' + o.ids : '', R.king, R.queen].join('|'),
       now = performance.now(),
-      open = now - looked < 500;
+      open = now - looked < 500,
+      back = now - looked > 3000; // you have only just come to this page, and have a minute from now
     looked = now;
     if (box.classList.contains('decided') || (drawn !== null && now - pressed < 1500)) return;
     if (key === drawn) {
       const here = box.matches(':hover') || box.contains(document.activeElement); // somebody is just making up their mind
-      if (o && !folded && (spent || now - since > MINUTE) && !here) fold(true, true);
+      if (back) since = now;
+      const past = o && box.firstChild.getBoundingClientRect().bottom < $('#p-pond').getBoundingClientRect().top + 140; // you are further down, and hardly see it
+      if (o && !folded && ((spent && past) || now - since > MINUTE) && !here) fold(true, true);
       return;
     }
     const draw = () => box.replaceChildren(...(o ? [card(o)] : []), ...lines());
