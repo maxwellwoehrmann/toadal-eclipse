@@ -171,7 +171,7 @@
     const mod = t.mod || verb,
       s = {
         ...{ t, done, verb, mod, B: BLOOD[mod], own: BLOOD[verb], T: t.time, time: 0, k: 0, end: 0, out: 0.42, speed: 2.3 },
-        ...{ grand: verb === mod, small: !!t.auto, twice: mod === 'storm' && !t.again && !t.auto, hot: 0, bright: 0, light: {} },
+        ...{ grand: verb === mod && !t.auto, small: !!t.auto, twice: mod === 'storm' && !t.again && !t.auto, hot: 0, bright: 0, light: {} },
         open: 0,
         look: null
       };
@@ -476,14 +476,19 @@
     const h = V.hero;
     let best = null,
       most = -1e9;
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 26; i++) {
       const x = near ? clamp(near + rnd(-0.24, 0.24) * V.W, V.W * 0.05, V.W * 0.92) : rnd(0.06, 0.9) * V.W,
-        v = rnd(0.06, 0.92),
+        v = rnd(0.04, 0.96),
         y = V.waterY(v);
-      if (Math.abs(x - h.x) < h.size * 0.8 && v < 0.86 && v > 0.3) continue;
-      // the less there is in front of it, the better
-      let n = Math.random() * 0.5;
-      for (const q of V.toads) if (q.v > v - 0.02 && Math.abs(q.x - x) < q.size * 0.45 && q.y - q.size * 0.9 < y && q.y > y - q.size * 0.1) n -= 1;
+      if (Math.abs(x - h.x) < h.size * 0.62 && v < h.v + 0.03 && v > 0.3) continue;
+      // the less there is in front of it, the better: somebody, or only what they are sitting on
+      let n = Math.random() * 0.6;
+      for (const q of V.toads) {
+        if (q.v <= v || q.away) continue;
+        const dx = Math.abs(q.x - x) / q.size,
+          up = (q.y - y) / q.size;
+        if ((dx < 0.5 && up < 0.95) || (up < 0.34 && dx < 0.95)) n -= 1;
+      }
       for (const r of rests) if (Math.abs(r.x - x) < V.W * 0.09 && Math.abs(r.y - y) < V.H * 0.05) n -= 0.8; // and not on top of the last one
       if (n > most) {
         most = n;
@@ -1177,6 +1182,12 @@
       c.fillRect(-10, -10, W + 20, H + 20);
       shine(c, s.B.glow, s.at.x, s.at.y, U * 0.6, U * 0.6, (V.calm ? 0.25 : 0.5) * a);
       c.globalCompositeOperation = 'source-over';
+    },
+    // everybody shuts their eyes, a moment too late, and then has them wide open
+    pose(s, q, p) {
+      if (s.end || !s.n || q === s.q || q.busy > 0) return;
+      if (s.flash > 0.3 && !V.calm) p.blink = 1;
+      else p.awake = true;
     }
   };
   // Is there a finger there? Then it is not ours to take.
@@ -2435,7 +2446,7 @@
     }
   };
   function freeze(s, f) {
-    const r = { f, x: f.x, y: f.y, ft: f.t, rot: f.rot * 0.6, z: f.size * (s.mod === 'moss' ? 1.95 : s.mod === 'frost' ? 1.85 : 1.6), i: Math.floor((f.seed * 7) % 3), turn: rnd(-0.35, 0.35), t: 0, seed: f.seed, shake: 0, go: 0 };
+    const r = { f, x: f.x, y: f.y, ft: f.t, rot: f.rot * 0.6, z: f.size * (s.mod === 'moss' ? 1.8 : s.mod === 'frost' ? 1.85 : 1.6) * (1 - 0.2 * ramp(s.ice.length, 12, 34)), i: Math.floor((f.seed * 7) % 3), turn: rnd(-0.35, 0.35), t: 0, seed: f.seed, shake: 0, go: 0 };
     f.ice = s;
     s.ice.push(r);
     sfx('d.freeze', { n: s.ice.length, pan: panOf(f.x) });
@@ -2676,7 +2687,7 @@
     middle(s, c, W, H, U) {
       if (s.mod === 'moon') {
         // the evening keeps back from the candles
-        c.fillStyle = `rgba(8,12,40,${0.32 * s.k})`;
+        c.fillStyle = `rgba(8,12,40,${(TE.light.night > 0.5 ? 0.16 : 0.32) * s.k})`;
         c.fillRect(-10, -10, W + 20, H + 20);
       }
       if (!s.ablaze) return;
@@ -2694,6 +2705,12 @@
       }
       for (const b of s.burnt) drawBurn(s, c, b, U);
     },
+    // some of them find it a bit much
+    pose(s, q, p) {
+      if (!s.grand || q.hero || q === s.q || !s.ablaze || s.end || V.calm) return;
+      p.awake = true;
+      if (!(q.busy > 0) && Math.sin((q.seed || 0) * 11) > -0.2) p.open = Math.max(p.open || 0, 0.26 + 0.12 * Math.sin(V.t * 11 + (q.seed || 0) * 5));
+    },
     // one number for each of them, and it grows
     front(s, c, W, H, U) {
       if (s.mod === 'moon') {
@@ -2704,9 +2721,11 @@
         for (const b of s.burnt) shine(c, '255,190,96', b.x, b.y, U * 0.1, U * 0.1, 0.3);
         c.globalCompositeOperation = 'source-over';
       }
-      for (const ch of s.chains) {
+      for (let i = Math.max(0, s.chains.length - 3); i < s.chains.length; i++) {
+        // the last three of them. More than that and nobody can read any
+        const ch = s.chains[i];
         if (!ch.n || !ch.sum) continue;
-        const z = U * (0.036 + 0.0032 * ch.n) * (1 + 0.28 * Math.max(0, 1 - ch.beat / 0.1)),
+        const z = U * (0.031 + 0.0026 * ch.n) * (1 + 0.28 * Math.max(0, 1 - ch.beat / 0.1)),
           up = ch.over ? s.time - ch.over : 0;
         c.globalAlpha = 1 - ramp(up, 0.45, 0.9);
         V.text(c, clamp(ch.at.x, z * 2.2, W - z * 2.2 - 40), Math.max(V.hudH + z, ch.at.y - U * 0.075 - up * U * 0.05), '+' + TE.fmt(ch.sum), z, ch.n >= MOST ? GOLD : s.mod === 'frost' ? '#cfeaff' : '#ffdf9a');
@@ -2970,6 +2989,23 @@
       c.restore();
     }
   };
+  // It is going up, so the tail of it is underneath.
+  PIC.drop = {
+    box: [-44, -48, 88, 112],
+    at: 0.024,
+    plain: 1,
+    fn(c) {
+      c.beginPath();
+      c.moveTo(0, 56);
+      c.bezierCurveTo(-10, 28, -34, 18, -34, -8);
+      c.bezierCurveTo(-34, -50, 34, -50, 34, -8);
+      c.bezierCurveTo(34, 18, 10, 28, 0, 56);
+      c.closePath();
+      fill(c, '#a9e6e2', '#2b7f86', 9);
+      oval(c, -11, -14, 8, 11, 0.4);
+      fill(c, '#ffffff');
+    }
+  };
   // The side of it that is away from the light.
   PIC.dusk = {
     box: [-56, -56, 112, 112],
@@ -3051,28 +3087,48 @@
     // the water stands up to have a look
     water(s, c, W, H, U) {
       const k = s.sway * (s.eat ? 0.4 : 1),
-        b = s.ball;
+        x = s.ball.x;
       if (k < 0.02) return;
       const L = V.bg.light(),
-        y = V.waterY(0.3),
-        w = U * (0.5 + 0.1 * Math.sin(V.t * 1.3)),
-        h = U * (s.mod === 'storm' ? 0.2 : 0.13) * k * (V.calm ? 1 : 1 + 0.08 * Math.sin(V.t * 2.4));
-      for (const [a, col] of [[1, L.water[1]], [0.72, mix(L.water[0], L.water[1], 0.35)], [0.4, mix(L.water[0], '#ffffff', 0.25)]]) {
+        y = V.waterY(0.34),
+        w = U * 0.5,
+        h = (y - V.hz * H + U * (s.mod === 'storm' ? 0.13 : 0.07)) * k * (V.calm ? 1 : 1 + 0.05 * Math.sin(V.t * 2.4)),
+        lean = V.calm ? 0 : Math.sin(V.t * 1.7) * U * 0.012,
+        // the outline of it, so many times as wide
+        side = (d, q) => c.bezierCurveTo(x + d * w * 0.42 * q, y - h * 0.02, x + d * w * 0.16 * q + lean * 0.5, y - h * 0.42, x + d * w * 0.03 * q + lean, y - h),
+        body = mix(L.water[1], '#5fb7b4', 0.4 - 0.2 * L.night),
+        light = mix(body, '#e8fbf2', 0.42);
+      c.globalAlpha = Math.min(1, k * 1.5);
+      for (const [q, col] of [[1, mix(body, L.water[2], 0.35)], [0.84, body], [0.4, light]]) {
         c.beginPath();
-        c.moveTo(b.x - w * a, y);
-        c.bezierCurveTo(b.x - w * a * 0.45, y, b.x - w * a * 0.3, y - h * (0.4 + a * 0.6), b.x, y - h * (0.4 + a * 0.6));
-        c.bezierCurveTo(b.x + w * a * 0.3, y - h * (0.4 + a * 0.6), b.x + w * a * 0.45, y, b.x + w * a, y);
-        c.ellipse(b.x, y, w * a, w * a * 0.12, 0, 0, Math.PI);
-        c.globalAlpha = Math.min(1, k * 1.4) * (a === 1 ? 0.75 : 0.6);
+        c.moveTo(x - w * q, y);
+        side(-1, q);
+        c.lineTo(x + w * 0.03 * q + lean, y - h);
+        c.bezierCurveTo(x + w * 0.16 * q + lean * 0.5, y - h * 0.42, x + w * 0.42 * q, y - h * 0.02, x + w * q, y);
+        c.ellipse(x, y, w * q, w * q * 0.13, 0, 0, Math.PI);
         c.fillStyle = col;
         c.fill();
       }
-      c.globalAlpha = 0.8 * k;
-      c.globalCompositeOperation = 'lighter';
-      shine(c, s.B.glow, b.x, y - h * 0.6, w * 0.6, h * 0.9 + U * 0.02, 0.5 * k);
-      c.globalCompositeOperation = 'source-over';
+      // it is on its way up: you can see it go
+      c.beginPath();
+      for (const q of [-0.92, -0.66, -0.2, 0.24, 0.6, 0.88]) {
+        c.moveTo(x + w * q, y + w * 0.02);
+        side(Math.sign(q), Math.abs(q));
+      }
+      c.setLineDash([U * 0.05, U * 0.035]);
+      c.lineDashOffset = -V.t * U * (V.calm ? 0.04 : 0.16);
+      c.lineCap = 'round';
+      c.lineWidth = Math.max(1.2, U * 0.0042);
+      c.strokeStyle = 'rgba(236,255,250,.6)';
+      c.stroke();
+      c.setLineDash([]);
       c.globalAlpha = 1;
-      if (!s.eat && !s.end && Math.random() < (V.calm ? 0.1 : 0.34)) toss('hail', 'frost', 0, b.x + rnd(-0.22, 0.22) * U, y - h * rnd(0, 0.7), { vx: 0, vy: -rnd(0.12, 0.3), g: -0.25, z: rnd(0.007, 0.014), life: rnd(0.5, 0.9), vr: 0, turn: 0 });
+      if ((s.drip = (s.drip || 0) - (s.eat || s.end ? 0 : 1)) < 0) {
+        // and whatever has let go of the rest of it
+        s.drip = V.calm ? 14 : 4;
+        const far = rnd(-0.14, 0.14) * U;
+        toss('drop', 'frost', 0, x + far, y - h * rnd(0.4, 1), { vx: -far / U * 0.4, vy: -rnd(0.16, 0.3), g: -0.28, z: rnd(0.012, 0.024), life: rnd(0.6, 1), vr: 0, turn: 0 });
+      }
     },
     flies(s, c, W, H, U) {
       drawBall(s, c, U);
@@ -3086,7 +3142,10 @@
     },
     pose(s, q, p) {
       const b = s.ball;
-      if (!s.eat && s.time > s.out && !s.end) q.aimAt = { x: b.x, y: b.y, t: V.t + 0.2 };
+      if (!s.eat && s.time > s.out && !s.end) {
+        q.aimAt = { x: b.x, y: b.y, t: V.t + 0.2 };
+        p.awake = true; // it does not happen every day
+      }
       if (s.grand && !q.hero && s.time > s.out + 0.5 && !s.eat) p.puff = Math.max(p.puff || 0, 0.5 + 0.5 * Math.sin(V.t * 3.4 + q.x * 0.03)); // they sing to it
       if (!q.hero) return;
       if (!s.eat && s.time > s.T * PULL) {
@@ -3571,7 +3630,10 @@
       }
     },
     pose(s, q, p) {
-      if (s.mod === 'moon') dressed(s, q, MINER, p);
+      if (s.mod === 'moon') return dressed(s, q, MINER, p);
+      // it is warm on their faces
+      if (q.hero || q === s.q || q.busy > 0 || since(s, q.x, q.y) < 0.2) return;
+      p.blink = Math.max(p.blink || 0, (0.55 + 0.15 * Math.sin((q.seed || 0) * 7)) * s.k);
     }
   };
   function rayArt() {
