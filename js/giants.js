@@ -178,7 +178,9 @@
         q.fresh = false;
       }
     }
-    inLine = [...sitting.values()].sort((a, b) => (a.front ? 1 : 0) - (b.front ? 1 : 0) || b.to.z - a.to.z);
+    // whoever is not so tall stands further forward
+    const up = q => (tall(q) - q.to.hide) * q.to.z;
+    inLine = [...sitting.values()].sort((a, b) => (a.front ? 1 : 0) - (b.front ? 1 : 0) || up(b) - up(a));
   }
   const settle = q => Object.assign(q, { x: q.to.x, y: q.to.y, size: q.to.z, base: q.to.base, hide: q.to.hide, broad: q.to.broad });
   function leave(q, now) {
@@ -243,7 +245,8 @@
   // picture getting a little larger and smaller. What it sits behind is on another sheet, and does not breathe.
   const WIDE = 2.2, // from one side of the sheet to the other, as a share of its size
     MOST = 440; // no larger than this in real pixels. It is far away, and there is some mist
-  const high = q => tall(q) - q.hide + 0.14, // how far up the sheet goes from the edge of the bank. At night there is some light round the eyes
+  const high = q => tall(q) - q.hide + (TE.toads.drawJaw ? 0.32 : 0.14), // how far up the sheet goes from the edge of the bank. At night there is some
+    // light round the eyes, and those who have a jaw throw their heads back
     step = (v, n) => Math.round(v * n) / n;
   let digging = 0;
   function poseOf(q) {
@@ -741,7 +744,7 @@
     const some = (digging = V.t - lightAt < 1.2 ? 3 : 2);
     // how far up there is anything on it. What is above that is always empty, and need not be shown
     let up = U * 0.1;
-    for (const q of inLine) up = Math.max(up, (tall(q) - q.hide) * q.size * 1.04 + q.hop + U * 0.12);
+    for (const q of inLine) up = Math.max(up, (tall(q) - q.hide + 0.2 * q.open) * q.size * 1.04 + q.hop + U * 0.12);
     for (const g of great) up = Math.max(up, bank - g.y + U * 0.12);
     const from = whole(Math.max(top, bank - Math.ceil(up / 24) * 24));
     if (key !== range.key) {
