@@ -830,7 +830,7 @@
       S.croak = 0;
       S.streak = { n: 0, left: 0 };
       S.cheer = { id: '', left: 0 };
-      S.act = { id: '', left: 0, next: 45 };
+      S.act = { id: '', left: 0, next: (S.flags.acts || 0) < X.ACTS.length ? 45 : 300 };
       S.stork = 150;
       S.nextSpecial = 40;
       S.time = 0.33;
@@ -987,7 +987,8 @@
       if (act.left > 0) {
         if ((act.left -= dt) <= 0) {
           act.left = 0;
-          act.next = 70 + Math.random() * 50;
+          // until you have seen all five they come one after another, and from then on only now and then
+          act.next = (S.flags.acts || 0) < X.ACTS.length ? 70 + Math.random() * 50 : 700 + Math.random() * 500;
           touch();
           emit('actEnd', act.id);
         }
