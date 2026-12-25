@@ -28,7 +28,7 @@
     both = `all flies +${Math.round((X.COUPLE - 1) * 100)}%`,
     kin = (who, id) => who === 'queen' && id === S().run.king,
     gives = (who, id) => (kin(who, id) && X.ROYAL[id].again) || X.ROYAL[id].does,
-    THING = { log: 1, stork: 1 }; // two of them are not frogs. They have a place of their own on the far bank, and their own way of getting there (deliveries.js)
+    THING = { log: 1, stork: 1 }; // two are not frogs. They live on the far bank, and have their own way of getting there (deliveries.js)
 
   /* ---------- where they sit ---------- */
   // Side by side they are all about as large as each other, or nobody would ever see the peeper.
@@ -36,7 +36,8 @@
     LANE = 1.01, // how near they wait: on the open water in front of your lily pad, and clear of your feet
     FRONT = 0.05, // and they are in front of whoever is asleep in the mud there
     THRONE = 0.45; // and how near they sit afterwards: a little behind you, one on each side
-  const slot = i => Math.max(90 + V.U * 0.06, V.hero.x - V.U * 0.21) + i * V.U * 0.125; // 90: the button that croaks. Further left there are reeds, or a bicycle
+  // 90: the button that croaks. Further left there are reeds, or a bicycle.
+  const slot = i => Math.max(90 + V.U * 0.06, V.hero.x - V.U * 0.21) + i * V.U * 0.125;
   const waits = i => q => {
     Object.assign(q, { x: slot(i), v: LANE + FRONT, y: V.waterY(LANE), size: V.U * 0.096 * (BUILD[q.id] || 1) });
     q.u = q.x / V.W;
@@ -49,7 +50,8 @@
     q.u = q.x / (V.W - (V.lane ? 40 : 0));
   };
   function newcomer(who, id, i) {
-    const q = V.somebody({ id, i: 80 + i, who, hats: ['crown'], name: titleOf(who, id), at: waits(i), bed: 1.2 + i * 0.07, wake: 0.1 }); // bed: if you go to sleep, so do they
+    // bed: if you go to sleep, so do they
+    const q = V.somebody({ id, i: 80 + i, who, hats: ['crown'], name: titleOf(who, id), at: waits(i), bed: 1.2 + i * 0.07, wake: 0.1 });
     if (THING[id]) q.draw = c => prop(c, q);
     q.at(q);
     return q;
@@ -93,7 +95,8 @@
     if (!a || a.kind !== 'court') {
       const p = V.place(q);
       q.hop = q.hopv = 0;
-      a = q.away = { kind: 'court', x: p.x, y: p.y, v: q.v, size: p.size || q.size, sunk: 0, trail: [], x0: p.x, y0: p.y, dry: k.leap && !THING[q.id] };
+      a = q.away = { kind: 'court', x: p.x, y: p.y, v: q.v, size: p.size || q.size, sunk: 0, trail: [], x0: p.x, y0: p.y };
+      a.dry = k.leap && !THING[q.id];
       k.t = 0;
     }
     for (const p of a.trail) p.t += dt;
@@ -251,7 +254,8 @@
       const q = royal(who),
         id = R[who];
       if (q && q.id !== id) V.toads = V.toads.filter(o => o !== q);
-      if (id && !THING[id] && X.ROYAL[id] && !(q && q.id === id) && !(show && show.who === who)) enthrone(newcomer(who, id, 0), who); // show: is on the way
+      if (!id || THING[id] || !X.ROYAL[id] || (q && q.id === id) || (show && show.who === who)) continue; // show: is on the way
+      enthrone(newcomer(who, id, 0), who);
     }
   }
 
@@ -285,7 +289,9 @@
     A.sfx('fanfare');
     glitter(q);
     stare(q.x, q.y - q.size * 0.6, 1.4);
-    if (rest.length && rest[0].id !== 'log') V.after(0.7, () => V.others.includes(rest[0]) && V.say(rest[0], pick(T.LOST), rest[0].id === 'stork' ? 'A stork' : X.TOAD[rest[0].id].name, 1.6));
+    const last = rest[0];
+    if (last && last.id !== 'log')
+      V.after(0.7, () => V.others.includes(last) && V.say(last, pick(T.LOST), last.id === 'stork' ? 'A stork' : X.TOAD[last.id].name, 1.6));
     if (THING[id]) {
       // he goes out in front, and comes in again at the back, where he has always been
       TE.deliveries.bought(X.UP[id], calm() ? 0 : 1.5);
@@ -394,7 +400,10 @@
   const pads = [];
   const leftover = (p, q) => pads.push({ ...p, t: 0, notch: q.u * 9 + LANE * 5 });
   V.join('among', () =>
-    pads.map(p => ({ v: LANE + FRONT, draw: c => V.pad(c, p.x, p.y - p.size * 0.03, p.size * 0.98, p.notch, 'front', 1, { a: 0, k: 1 - soft(ramp(p.t, 0.2, 0.6)) }) }))
+    pads.map(p => ({
+      v: LANE + FRONT,
+      draw: c => V.pad(c, p.x, p.y - p.size * 0.03, p.size * 0.98, p.notch, 'front', 1, { a: 0, k: 1 - soft(ramp(p.t, 0.2, 0.6)) })
+    }))
   );
 
   /* ---------- being touched ---------- */
@@ -460,17 +469,20 @@
         n = Math.max(2, Math.round(Math.hypot(k.x - k.x0, k.y - k.y0) / (V.U * 0.13))),
         x = lerp(k.x0, k.x, t),
         y = lerp(k.y0, k.y, t),
-        up = Math.abs(Math.sin(t * n * Math.PI)) * V.U * 0.05;
+        up = Math.abs(Math.sin(t * n * Math.PI)) * V.U * 0.05,
+        size = k.size * ramp(k.t, 0, 0.16) * (1 - 0.6 * ramp(k.t, TOGO - 0.12, TOGO)),
+        pose = { look: { x: Math.sign(k.x - k.x0) * 0.7, y: 0 }, squash: -up / (V.U * 0.07) };
       return {
         v: V.depthOf(y) + (t < 0.2 ? 0.2 : 0),
-        draw: c =>
-          TE.toads.drawToad(c, k.id, x, y - up, k.size * ramp(k.t, 0, 0.16) * (1 - 0.6 * ramp(k.t, TOGO - 0.12, TOGO)), { look: { x: Math.sign(k.x - k.x0) * 0.7, y: 0 }, squash: -up / (V.U * 0.07) }, V.dpr, 'near', V.sideOf({ x }))
+        draw: c => TE.toads.drawToad(c, k.id, x, y - up, size, pose, V.dpr, 'near', V.sideOf({ x }))
       };
     })
   );
   // Five more of everybody, all at once.
   function flood(n) {
-    X.TOADS.filter(q => TE.game.bought(q.id)).forEach((q, i) => V.after(0.5 + i * 0.16, () => shut() || TE.arrivals.bought({ id: q.id, n, before: 0, gift: true })));
+    X.TOADS.filter(q => TE.game.bought(q.id)).forEach((q, i) =>
+      V.after(0.5 + i * 0.16, () => shut() || TE.arrivals.bought({ id: q.id, n, before: 0, gift: true }))
+    );
   }
 
   /* ---------- every frame ---------- */
@@ -540,14 +552,13 @@
       c = triad(),
       up = k => degree(c[k % 3] + 5 * Math.floor(k / 3)) + 24,
       horn = (at, k, long, l) =>
-        [0, -12].forEach((o, i) =>
-          tone(d, t + at, 'sawtooth', [[0, hz(up(k) + o) * 0.97], [0.03, hz(up(k) + o)]], [[0.018, l * (i ? 0.7 : 1)], [long * 0.8, l * 0.7], [long, 0]], {
-            type: 'lowpass',
-            q: 1,
-            path: [[0, 800], [0.07, i ? 1200 : 2300], [long, 1100]]
-          })
-        );
-    [[0, 0, 0.13], [0.17, 0, 0.07], [0.26, 0, 0.07], [0.35, 1, 0.13], [0.52, 2, 0.13], [0.69, 3, 0.62]].forEach(([at, k, long]) => horn(at, k, long, 0.1));
+        [0, -12].forEach((o, i) => {
+          const f = hz(up(k) + o),
+            path = [[0, 800], [0.07, i ? 1200 : 2300], [long, 1100]];
+          tone(d, t + at, 'sawtooth', [[0, f * 0.97], [0.03, f]], [[0.018, l * (i ? 0.7 : 1)], [long * 0.8, l * 0.7], [long, 0]], { type: 'lowpass', q: 1, path });
+        }),
+      tune = [[0, 0, 0.13], [0.17, 0, 0.07], [0.26, 0, 0.07], [0.35, 1, 0.13], [0.52, 2, 0.13], [0.69, 3, 0.62]];
+    tune.forEach(([at, k, long]) => horn(at, k, long, 0.1));
     [1, 2].forEach(k => horn(0.69, k, 0.6, 0.055));
     hiss(d, t + 0.69, 0.5, 0.05, 5200, 2600, 0.8);
     A.duck(0.35, 1.3);
@@ -586,16 +597,13 @@
     });
   }
   function card(o) {
-    const n = el('section', 'wanted', `<h2>${esc(T.TITLE[o.who])}</h2><div class="three"></div>`),
+    const n = el('section', 'wanted', `<h2>${esc(T.TITLE[o.who])}</h2><div></div>`),
       list = n.lastChild;
     n.setAttribute('aria-label', T.TITLE[o.who]);
     for (const id of o.ids) {
-      const t = titleOf(o.who, id),
-        r = el(
-          'div',
-          'who',
-          `<canvas></canvas><b>${esc(t)}</b><p>${esc(gives(o.who, id))}${kin(o.who, id) ? ` <em>${esc(`The king's own kind: ${both} as well.`)}</em>` : ''}</p><button class="choose" aria-label="Choose ${esc(t)}">Choose</button>`
-        );
+      const t = esc(titleOf(o.who, id)),
+        more = kin(o.who, id) ? ` <em>The king's own kind: ${both} as well.</em>` : '',
+        r = el('div', 'who', `<canvas></canvas><b>${t}</b><p>${esc(gives(o.who, id))}${more}</p><button class="choose" aria-label="Choose ${t}">Choose</button>`);
       r.dataset.id = id;
       face(r.firstChild, id, 56, 52);
       r.lastChild.onclick = e => {
@@ -648,7 +656,8 @@
     if (drawn !== null && now - pressed < 1500) return;
     const Q = $('#p-pond'),
       top = Q.getBoundingClientRect().top,
-      stay = open && Q.scrollTop > 4 && [...Q.querySelectorAll('h2, .offer')].find(n => !box.contains(n) && n.offsetParent && n.getBoundingClientRect().bottom > top + 60),
+      seen = n => !box.contains(n) && n.offsetParent && n.getBoundingClientRect().bottom > top + 60,
+      stay = open && Q.scrollTop > 4 && [...Q.querySelectorAll('h2, .offer')].find(seen),
       y = stay && stay.getBoundingClientRect().top,
       was = box.offsetHeight;
     drawn = key;
@@ -656,7 +665,8 @@
     else if (o) Q.scrollTop = 0; // you have come to see who it is
     box.replaceChildren(...(o ? [card(o)] : []), ...lines());
     if (stay) Q.scrollTop += stay.getBoundingClientRect().top - y; // whatever you are reading stays where it is
-    else if (open && !quick()) box.animate([{ height: was + 'px' }, { height: box.offsetHeight + 'px' }], { duration: 320, easing: 'cubic-bezier(.3,.9,.35,1)' });
+    else if (open && !quick())
+      box.animate([{ height: was + 'px' }, { height: box.offsetHeight + 'px' }], { duration: 320, easing: 'cubic-bezier(.3,.9,.35,1)' });
   }
   // This one, says the page.
   function point(id) {

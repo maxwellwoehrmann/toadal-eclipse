@@ -1018,7 +1018,8 @@
           w = Math.floor(a);
         S.acc.nursery = a - w;
         for (let i = 0; i < w; i++) {
-          const list = X.TOADS.filter(q => (S.run.joined[q.id] || 0) < bought(q.id) * add('nursery.room')); // or there would be thousands by the morning
+          // room: or there would be thousands by the morning
+          const list = X.TOADS.filter(q => (S.run.joined[q.id] || 0) < bought(q.id) * add('nursery.room'));
           if (!list.length) break;
           const q = list[Math.floor(Math.random() * list.length)];
           S.free[q.id] = (S.free[q.id] || 0) + 1;

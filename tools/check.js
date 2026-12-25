@@ -1441,6 +1441,9 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     }
     for (const id of Object.keys(T.CROWNED).concat(Object.keys(T.REIGN), Object.keys(T.ASKED))) ok(id === 'all' || R[id], 'nobody speaks who cannot be chosen: ' + id);
     ok(t.includes('X.COUPLE') && !/all flies \+\d/.test(t), 'and what a couple is worth is asked for, and not written down twice');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'style.css'), 'utf8'),
+      button = css.slice(css.indexOf('\n.choose {'), css.indexOf('}', css.indexOf('\n.choose {')));
+    ok(/background: #ffe27a/.test(button) && !/tongue|d6305d/.test(button), 'a king is chosen with a golden button. Pink is for tongues, and for what costs something');
     ok(!TE.text.BEATS.some(b => /king|queen/i.test(b.id)) && T.TITLE.king && T.TITLE.queen && T.WANTED.king && T.WANTED.queen, 'king and queen are both announced');
   }
 }
