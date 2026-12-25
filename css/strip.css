@@ -324,6 +324,7 @@
   gap: 9px;
 }
 #strip.water .self {
+  align-self: flex-end; /* next to the lower line, if there are two */
   pointer-events: auto;
   background: rgba(13, 58, 53, 0.8);
 }

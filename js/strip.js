@@ -279,18 +279,21 @@
       beside = low || innerWidth >= 980, // the shop is next to the pond, and not under it (style.css)
       left = croak ? 94 : 14,
       water = pond - left - (V.lane ? 60 : 16) - (own ? 66 : 0),
-      line = (room, gap) => (room + gap) / n - gap; // how large they can be if all of them are to go in one line
+      line = (room, gap, q = n) => (room + gap) / q - gap, // how large they can be if so many of them are to go in one line
+      half = Math.ceil(n / 2),
+      two = line(Math.min(water, pond * 0.6 - left), 5, half); // or in two, that end where the axolotls begin
     let gap = 7,
       per = n;
     few = false;
-    // on the water, unless they would need two lines of it in a small window: then they would be sitting on your feet
-    mode = !beside ? 'band' : low || (line(water, gap) < 46 && innerHeight < 760) ? 'side' : 'water';
+    // on the water, unless they would be sitting on your feet there (in a small window), or on somebody's face
+    mode = !beside ? 'band' : low || (line(water, gap) < 46 && (innerHeight < 760 || two < 40)) ? 'side' : 'water';
     const reeds = mode !== 'side' ? 0 : low ? 36 : 54; // which grow over the end of it
     if (mode === 'water') {
       z = Math.min(56, line(water, gap));
       if (z < 46) {
-        per = Math.ceil(n / 2);
-        z = clamp((water + gap) / per - gap, 40, 48);
+        per = half;
+        gap = 5;
+        z = Math.min(48, two);
       }
     } else {
       const most = mode === 'side' ? (low ? 42 : 44) : innerWidth < 640 ? 46 : 50,
