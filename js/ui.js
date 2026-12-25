@@ -1145,11 +1145,12 @@
       ]
     ];
     if (D.raining) now.push(['It is raining, so toads catch', '+' + Math.round(50 * D.x('rain.power')) + '%']);
-    // What is bought without you, and where to stop it.
+    // What is bought by itself, and where to stop it. While you are saving up for something, nothing is.
     const buys = [['toads', 'toads'], ['stretch', 'stretches'], ['up', 'improvements']].filter(q => D.add('auto.' + q[0]) > 0);
     if (buys.length) {
       const on = buys.filter(q => (g.buying ? g.buying(q[0]) : S.auto[q[0]] !== 0)).map(q => q[1]);
-      now.push([`Bought without you (the switch is ${g.buying ? 'at the top of the shop' : 'in the settings'})`, on.join(', ') || 'nothing']);
+      const where = `(the switch is ${g.buying ? 'at the top of the shop' : 'in the settings'})`;
+      now.push([`Bought by itself${S.save && on.length ? ', once you have what you are saving up for' : ' ' + where}`, on.join(', ') || 'nothing']);
     }
     const put = l => l.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join(''),
       h =

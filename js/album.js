@@ -49,9 +49,10 @@
         NOT,
         q.row[1] ? `It takes one that is at least ${low(X.TIERS[q.row[1]].name)}, or somebody in the family who had it.` : 'Any of them might have it.'
       ),
-    giants: 'Five hundred of a kind can become one, and each of those can do something. A hundred of them do a little of it now and then, unasked.',
+    // n: how many of them it takes, in words
+    giants: n => `${cap(n)} of a kind can become one, and each of those can do something. A hundred of them do a little of it now and then, unasked.`,
     giant: q => say(q.name + '.', q.does, X.WHEN[q.best]) + real(q.aside),
-    noGiant: q => say(NOT, S().met[q.id] ? `It takes five hundred ${many(q.id)}.` : 'You have not met them.'),
+    noGiant: (q, n) => say(NOT, S().met[q.id] ? `It takes ${n} ${many(q.id)}.` : 'You have not met them.'),
     eggs:
       'Whoever comes out of an egg has something from both sides in its blood. The first of the two (down the side) says what happens, ' +
       'and the second (along the top) says how.',
@@ -83,7 +84,15 @@
     blends = () => some(PAIRS),
     any = () => S().life.boxes > 0 || S().rares.length > 0,
     huge = () => S().life.gigas > 0 || blends() > 0,
-    key = () => [S().life.boxes, S().life.hatched, S().life.gigas, S().rares.length, Object.keys(seen()).length, some(keys)].join();
+    key = () => [S().life.boxes, S().life.hatched, S().life.gigas, S().rares.length, Object.keys(seen()).length, some(keys), least()].join();
+
+  // How many of a kind it takes. There is a gene for that (quorum), so it is not always five hundred.
+  const HUNDREDS = { 300: 'three hundred', 400: 'four hundred', 500: 'five hundred' },
+    takes = id => {
+      const n = TE.game.rares.need(id);
+      return HUNDREDS[n] || TE.fmt(n);
+    },
+    least = () => takes(KINDS.reduce((a, b) => (TE.game.rares.need(b) < TE.game.rares.need(a) ? b : a)));
 
   let at = -1e9,
     much = 0;
@@ -348,7 +357,9 @@
     const { el, paint } = TE.ui,
       A = seen(),
       [n, of] = sofar(),
-      tier = q => X.TIERS.indexOf(q);
+      tier = q => X.TIERS.indexOf(q),
+      best = id => Math.max(0, Math.min(X.TIERS.length, A['k.' + id] | 0) - 1), // the rarest there has been of that kind
+      had = key => (LOOKS[A[key]] ? A[key] : 'common'); // who had that gene
     L.append(
       Object.keys(A).length
         ? el('div', 'sofar', `<p>${TELL.some(n, of)}</p><span><i style="width:${((n / of) * 100).toFixed(1)}%"></i></span>`)
@@ -360,8 +371,8 @@
         key: q => q,
         on: q => has('k.' + q),
         name: q => X.TOAD[q].name,
-        draw: (cv, q, on) => picture(cv, c => (portrait(c, q), on ? pips(c, A['k.' + q] - 1) : shape(c))),
-        tell: q => TELL.kind(q, A['k.' + q] - 1),
+        draw: (cv, q, on) => picture(cv, c => (portrait(c, q), on ? pips(c, best(q)) : shape(c))),
+        tell: q => TELL.kind(q, best(q)),
         not: TELL.noKind,
         none: 'Nobody yet.'
       }),
@@ -407,7 +418,7 @@
           draw: (cv, q, on) => {
             if (!(q.key in A)) return blank(cv, W, H);
             if (!on) cv.parentNode.className = 'bit';
-            picture(cv, c => portrait(c, like(q.key, A[q.key] || 'common', on), k === 'e'));
+            picture(cv, c => portrait(c, like(q.key, had(q.key), on), k === 'e'));
           },
           tell: TELL.gene,
           not: q => (q.key in A ? TELL.bit : TELL.noGene)(q)
@@ -431,14 +442,14 @@
       set({
         id: 'g',
         title: 'Giga frogs',
-        intro: TELL.giants,
+        intro: TELL.giants(least()),
         list: X.ABILITIES,
         key: q => q.id,
         on: q => !!life[q.id],
         name: q => `${X.TOAD[q.id].name}: ${q.name}`,
         draw: (cv, q, on) => picture(cv, c => (portrait(c, q.id), on ? badge(c, q.id) : shape(c))),
         tell: TELL.giant,
-        not: TELL.noGiant,
+        not: q => TELL.noGiant(q, takes(q.id)),
         none: 'None yet.'
       }),
       set({
