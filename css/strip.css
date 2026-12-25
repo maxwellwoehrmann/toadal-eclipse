@@ -133,10 +133,11 @@
   mask-size: 153px 13px;
 }
 /* in the middle if there is room, and from the left if there is not */
-#strip:is(.band, .side) .rail::before,
-#strip:is(.band, .side) .rail::after {
-  content: '';
-  margin: auto;
+#strip:is(.band, .side) .abil:first-child {
+  margin-left: auto;
+}
+#strip:is(.band, .side) .abil:last-child {
+  margin-right: auto;
 }
 /* there are more of them on that side, and if the arrow is gold it is worth your while */
 #strip :is(.edge-l, .edge-r) {
@@ -265,6 +266,14 @@
   color: #b5cbb6;
   font: 600 13.5px/1.1 var(--text);
   white-space: nowrap;
+}
+#strip.few .say {
+  width: var(--say);
+}
+/* the only one there is has room for a whole sentence */
+#strip.few .abil:only-child .say small {
+  white-space: normal;
+  text-wrap: balance;
 }
 #strip.few .now .say small {
   color: #ffd35a;

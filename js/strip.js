@@ -205,10 +205,24 @@
     ring(r, Math.max(1, R * 0.035), ready ? (o.now ? '#a86a00' : '#8fd3b4') : '#5d9a86');
     if (o.run !== undefined) ring(R - w / 2, w + 0.6, GOLD, o.run);
     else if (o.k < 1) ring(R - w / 2, w + 0.6, LEAF, o.k);
-    if (o.secs) V.text(c, 0, R * 0.62, String(o.secs), R * 0.72, CREAM, 0.3);
-    else if (o.badge) {
+    if (o.secs) return V.text(c, 0, R * 0.62, String(o.secs), R * 0.72, CREAM, 0.3);
+    if (o.badge) {
       const b = R * SMALL;
       c.drawImage(o.badge, R + 1 - b * 2, R + 1 - b * 2, b * 2, b * 2);
+    }
+    if (ready && o.now) {
+      // and what the gold is for, in the same words as in the shop
+      const h = Math.max(13, R * 0.56),
+        w = h * 1.5;
+      c.beginPath();
+      c.roundRect(-R - 1, R + 1 - h, w, h, h / 2);
+      c.fillStyle = '#3c2c00';
+      c.fill();
+      c.beginPath();
+      c.roundRect(1.3 - R - 1, R + 1 - h + 1.3, w - 2.6, h - 2.6, h / 2);
+      c.fillStyle = GOLD;
+      c.fill();
+      V.text(c, w / 2 - R - 1, R + 1 - h * 0.22, '×2', h * 0.82, '#3c2c00', 0);
     }
   }
   const SMALL = 0.42; // how large the badge is
@@ -217,6 +231,26 @@
   function where() {
     if (innerHeight <= 430 && innerWidth >= 600) return 'side';
     return innerWidth >= 980 ? 'water' : 'band';
+  }
+  // Is there room for their names as well? Some of them have long ones. Each gets as much room as the longest thing it will ever say,
+  // or they would all move whenever a second goes by.
+  function named(room, size) {
+    const c = V.c,
+      one = B.size < 2;
+    let sum = -22;
+    c.save();
+    for (const b of B.values()) {
+      c.font = '18px "Bagel Fat One","Baloo 2",sans-serif';
+      const name = c.measureText(b.q.name).width;
+      c.font = '600 13.5px "Baloo 2",sans-serif';
+      const line = c.measureText('ready in 4 min 44 s').width,
+        when = one && b.q.best ? Math.min(c.measureText(X.WHEN[b.q.best]).width, 236, room - size - 10) : 0, // that may go over two lines
+        w = Math.ceil(Math.max(name, line, when)) + 2;
+      b.n.style.setProperty('--say', w + 'px');
+      sum += size + 32 + w;
+    }
+    c.restore();
+    return sum <= room;
   }
   // How large they are, and how many go in a line. A finger needs 40 pixels, whatever happens.
   function lay(n) {
@@ -245,7 +279,7 @@
     } else {
       const most = m === 'side' ? 42 : innerWidth < 640 ? 46 : 50,
         room = (m === 'side' ? pond.width - 34 : innerWidth) - 20 - (own ? 60 : 0);
-      few = room / n >= 180;
+      few = n < 5 && named(room, most);
       z = few ? most : Math.min(most, (room + gap) / n - gap);
       if (z < 44 && m === 'band') z = Math.min(most, (room + (gap = 3)) / n - gap);
       if (z < (m === 'side' ? 40 : 44)) {
@@ -754,6 +788,7 @@
     S = g.state;
     g.on('cast', pressed);
     elder();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => (fit = '')); // the names are as wide as their letters
     document.addEventListener('pointerdown', e => open && open.how !== 'over' && !telling() && !open.n.contains(e.target) && hide(), true);
   }
   TE.strip = { draw, use, keys, keysLine, croak, telling, dial, about, sprite, all };
