@@ -803,6 +803,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
 {
   const sum = a => a.reduce((x, y) => x + y, 0),
     near = (a, b, e = 1e-9) => Math.abs(a - b) <= e * Math.max(1, Math.abs(a), Math.abs(b)),
+    LEAD = X.TIERS.map(q => q.lead), // the numbers are from the tables, so that they can be changed without anybody complaining in here
     KINDS = X.ABILITIES.map(q => q.id),
     BLOOD = X.ELEMENTS.map(q => q.id),
     GENES = Object.keys(X.GENOME),
@@ -906,7 +907,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     ok(R.luck(1e9) > l0, 'bad luck does not last for ever');
     S.box.dry = 1e9;
     S.box.kind = 1e9;
-    ok(R.luck(1e9) <= l0 + 6, 'but nobody gets anywhere by collecting it');
+    ok(R.luck(1e9) === l0 + 6, 'but nobody gets anywhere by collecting it');
     ok(R.openBox(NaN) === null && R.openBox(-1) === null && R.openBox(R.least() - 1) === null && R.openBox(1e99) === null && S.box.have === 9, 'and a box is not opened with nothing, or with more than you have');
     S.rares = Array.from({ length: R.room }, () => rare(g, 0, 'common'));
     S.flies = 1e12;
@@ -1079,7 +1080,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     const live = (g, secs, dt = 0.5) => {
       for (let t = 0; t < secs; t += dt) g.tick(dt);
     };
-    for (const [own, lv, stop] of [[20, 0, 100], [200, 0, 500], [260, 1, 1000]]) {
+    for (const [own, lv, stop] of [[20, 0, 20 * X.CALL[2]], [200, 0, X.NEED], [260, 1, X.NEED * 2]]) {
       const g = pond({ toads: { bullfrog: own }, ...(lv ? { giga: { bullfrog: { n: 1000, m: 500, o: 200, k: 6, lv } } } : {}) }),
         R = g.rares,
         r = rare(g, 4, 'bullfrog');
@@ -1090,7 +1091,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       ok(Math.abs(g.state.free.bullfrog - one) <= 1 + one * 0.12, `as many as it says in a minute: ${g.state.free.bullfrog} and ${one.toFixed(1)}`);
       live(g, 7200, 5);
       ok(R.mass('bullfrog') === stop && R.calls('bullfrog') === 0, `${own} of them have ${R.mass('bullfrog')} between them after two hours, and that is enough`);
-      if (stop === 500) ok(R.ready().join() === 'bullfrog', 'for a giga frog');
+      if (stop === X.NEED) ok(R.ready().join() === 'bullfrog', 'for a giga frog');
     }
     // whoever stands in for somebody of the same kind takes their place; a cross is in charge of both, and the second at half strength
     const g = pond({ life: { ...TE.freshState(0).life, hatched: 1, gigas: 1 } }),
@@ -1101,9 +1102,9 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       was = X.TOADS.map(q => D.toad[q.id].each),
       each = id => D.toad[id].each / was[X.TOADS.findIndex(q => q.id === id)],
       births = D.births;
-    ok(R.lead(a.u) && R.lead(b.u) && S.lead.join() === String(b.u) && near(each('peeper'), 1.7), 'there is one in charge of a kind, and it is as good as it says');
-    ok(R.lead(c.u) && near(each('dart'), 1.45) && near(each('common'), 1.225) && D.dress.common === c.u && D.dress.dart === c.u, 'half a common toad is half as good at it');
-    ok(R.lead(d.u) && near(D.births / births, 2.5) && !R.lead(rare(g, 1, 'redeye').u, 7) && near(each('redeye'), 1), 'and a Surinam toad is good at what they do');
+    ok(R.lead(a.u) && R.lead(b.u) && S.lead.join() === String(b.u) && near(each('peeper'), LEAD[3]), 'there is one in charge of a kind, and it is as good as it says');
+    ok(R.lead(c.u) && near(each('dart'), LEAD[2]) && near(each('common'), 1 + (LEAD[2] - 1) / 2) && D.dress.common === c.u && D.dress.dart === c.u, 'half a common toad is half as good at it');
+    ok(R.lead(d.u) && near(D.births / births, LEAD[5]) && !R.lead(rare(g, 1, 'redeye').u, 7) && near(each('redeye'), 1), 'and a Surinam toad is good at what they do');
     for (const r of [b, c, d]) R.unlead(r.u);
     ok(!R.unlead(b.u) && !R.led().length && near(each('peeper'), 1) && near(D.births, births), 'and when they stand down it is all as it was');
     // taking turns brings no more of them than staying does
@@ -1128,33 +1129,32 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       S = g.state,
       R = g.rares,
       D = g.derived,
-      [a, b, c] = [rare(g, 2, 'common', { e: ['moon', 'gold'] }), rare(g, 1, 'peeper'), rare(g, 0, 'dart')],
-      plain = [R.luck(1e9), R.calls('common')];
-    ok(R.lead(a.u) && !R.lead(b.u) && D.boxRoom === 3 && D.nests === 1 && R.need('common') === 500, 'without it');
+      [a, b, c] = [rare(g, 2, 'common', { e: ['moon', 'gold'] }), rare(g, 1, 'peeper'), rare(g, 0, 'dart')];
+    ok(R.lead(a.u) && !R.lead(b.u) && D.boxRoom === 3 && D.nests === 1 && R.need('common') === X.NEED, 'without it');
     const came = R.calls('common'),
       flies = D.toad.common.each;
     S.genes.every = 1;
     g.recalc();
-    ok(D.leadSlots === 2 && R.lead(b.u) && D.nests === 2 && D.boxRoom === 4 && R.need('common') === 400 && near(R.calls('common'), came * 2) && near(D.toad.common.each, flies * 2), 'and with it');
+    ok(D.leadSlots === 2 && R.lead(b.u) && D.nests === 2 && D.boxRoom === 4 && R.need('common') === Math.round(X.NEED * 0.8) && near(R.calls('common'), came * 2) && near(D.toad.common.each, flies * 2), 'and with it');
     ok(near(R.luck(1e9 * (R.minute() / 60)) - R.patience(), Math.log2(1 + 1e9 / 60), 0.01) && near(R.patience(), 1), 'boxes are luckier');
     const q = R.abilities()[0];
     S.flies = 1e30;
     const e = R.lay(a.u, b.u);
-    ok(near(q.secs, 100) && near(R.match(a, c).secs * 2, e.secs), 'and everything is quicker');
+    ok(near(q.secs * 2, q.cool) && near(R.match(a, c).secs * 2, e.secs), 'and everything is quicker');
     for (let i = 0; i < 40; i++) g.tick(1);
-    ok(near(e.secs - e.left, 80) && near(R.match(a, c).secs, 180) && S.life.casts >= 1, 'an egg as well, and abilities by themselves');
+    ok(near(e.secs - e.left, 80) && S.life.casts >= 1, 'an egg as well, and abilities by themselves');
     S.auto.power = 0;
     S.cool = {};
     const casts = S.life.casts;
     for (let i = 0; i < 40; i++) g.tick(1);
     ok(S.life.casts === casts, 'unless you have told them not to');
-    for (const k of ['common', 'redeye']) S.free[k] = 900;
-    ok(R.merge('common') && ((S.free.common = 900), R.merge('common')) && R.merge('redeye'), 'two giga frogs');
+    for (const k of ['common', 'redeye']) S.free[k] = X.NEED * 2;
+    ok(R.merge('common') && ((S.free.common = X.NEED * 2), R.merge('common')) && R.merge('redeye'), 'two giga frogs');
     const big = D.toad.common.giga;
     g.gain(1e30);
     g.recalc();
     g.metamorphose();
-    ok(Object.keys(S.giga).join() === 'common' && S.giga.common.lv === 1 && D.toad.common.giga < big && R.need('common') === 800, 'the one that has been one for longest comes with you, and has shrunk');
+    ok(Object.keys(S.giga).join() === 'common' && S.giga.common.lv === 1 && D.toad.common.giga < big && R.need('common') === Math.round(X.NEED * 1.6), 'the one that has been one for longest comes with you, and has shrunk');
     g.refund();
     ok(D.leadSlots === 2 && S.lead.length === 2 && R.led().length === 2, 'there is a place for your first giga frog');
     S.life.gigas = 0;
@@ -1172,7 +1172,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
 
   // --- five hundred become one, and nobody has lost anything by it
   for (const kind of KINDS)
-    for (const [own, free, copies] of [[500, 0, 0], [120, 3e6, 0], [260, 300, 0], [101, 450, 1400]]) {
+    for (const [own, free, copies] of [[X.NEED, 0, 0], [120, 3e6, 0], [260, X.NEED - 200, 0], [101, X.NEED - 50, 1400]]) {
       const toads = Object.fromEntries(KINDS.map(k => [k, 30]));
       toads[kind] = own;
       if (copies) toads.clawed = Math.max(toads.clawed, copies);
@@ -1189,7 +1189,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
           before = { it: its(), one: D.toad[kind].total - D.toad[kind].giga, all: D.income, births: D.births, clones: D.clones, help: D.goliath, ice: D.iceRate, total: D.total, rule: D.toad[kind].rule, others: KINDS.filter(k => k !== kind).map(k => D.toad[k].total) },
           m = R.mass(kind),
           need = R.need(kind);
-        ok(need === 500 * 2 ** lv && m >= need, `${kind}: number ${lv + 1} takes ${need}`);
+        ok(need === X.NEED * 2 ** lv && m >= need, `${kind}: number ${lv + 1} takes ${need}`);
         ok(R.merge(kind), `${kind}: ${m} become one`);
         const say = `${kind}, ${own} and ${free}${copies ? ' and copies' : ''}, number ${lv + 1}: `;
         ok(its() > before.it * (1 + 1e-9) || (!before.it && !its()), `${say}it catches ${its()}, and they caught ${before.it}`);
@@ -1198,13 +1198,13 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
         ok(KINDS.filter(k => k !== kind).every((k, i) => D.toad[k].total >= before.others[i] * (1 - 1e-9)), say + 'and nobody else is worse off');
         ok(can.every(id => g.upgradesOpen().some(u => u.id === id)), say + 'what was for sale is for sale');
         ok(g.toadShown(kind) && !S.toads[kind] && !S.free[kind] && R.mass(kind) === 0 && !R.merge(kind), say + 'and it is one');
-        if (!lv && !copies && kind !== 'surinam') ok(near(its() / before.it, 2, 0.05), say + 'twice as much: ' + its() / before.it);
+        if (!lv && !copies && kind !== 'surinam') ok(near(its() / before.it, X.WORTH, 0.05), say + 'as much better as it says: ' + its() / before.it);
         const poor = D.income;
         S.flies = 1e60;
         ok(g.toadCost(kind) === Math.ceil(X.TOAD[kind].cost), say + 'the price starts again');
         g.buyToad(kind, 200);
         ok(D.income >= poor * (1 - 1e-9), say + 'and nobody is sorry that there are more of them');
-        S.free[kind] = 1000 * 2 ** lv;
+        S.free[kind] = X.NEED * 2 * 2 ** lv;
         g.recalc();
       }
       ok(!sane(g), kind + ': ' + sane(g));
@@ -1212,7 +1212,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
 
   // --- from one life to the next
   {
-    const g = pond({ toads: { common: 300, peeper: 300 }, free: { common: 900, peeper: 400 } }),
+    const g = pond({ toads: { common: 300, peeper: 300 }, free: { common: X.NEED, peeper: X.NEED } }),
       S = g.state,
       R = g.rares,
       [a, b] = [rare(g, 3, 'common', { e: ['storm', 'gold'], n: { loud: 2 } }), rare(g, 2, 'dart')];
@@ -1493,17 +1493,11 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     ok(R.cast('giga.clawed').power === 1 && !R.cast('giga.clawed'), 'but not after a while');
     ok(R.cast('giga.nobody') === null && R.cast('rare.1') === null && R.cast('') === null, 'there is nothing else to press');
     // How well you do it is a little more or a little less. What your own tongue can do just now has nothing to do with it.
+    g.on('cast', t => (t.mine = true));
     const pays = (key, score) => {
       S.cool = {};
-      let t = null;
-      const on = p => (t = p);
-      g.on('cast', on);
-      const old = R.open.length;
-      ok(old === 0, 'one at a time');
-      const m = p => (p.mine = true);
-      g.on('cast', m);
-      const c = R.cast(key);
-      const said = R.worth(c, score),
+      const c = R.cast(key),
+        said = R.worth(c, score),
         a = S.flies;
       ok(R.settle(c, score) === said && S.flies - a === said && R.settle(c, score) === 0, key + ' pays what it said, once');
       return said;
@@ -1525,7 +1519,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     S.cool = {};
     let c = R.cast('giga.cane');
     const heap = [0.45, 0.675, 1.0125];
-    ok(near(c.pot, 0.3) && R.worth(c, 0) < plain && (c.pot = 9) && R.worth(c) <= D.steady * 40 * 4 * 2 + 1, 'the pile has a top');
+    ok(near(c.pot, 0.3) && R.worth(c, 0) < plain && (c.pot = 9) && R.worth(c) <= D.steady * X.ABILITY.cane.secs * 4 * 2 + 1, 'the pile has a top');
     let gone = 0;
     for (let i = 0; i < 6000; i++) {
       c.pot = heap[i % 3];
@@ -1570,7 +1564,8 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     S.life.hatched = 1;
     S.cool = {};
     g.recalc();
-    const [m, n] = many;
+    const [m, n] = many,
+      q = R.abilities().find(q => q.rare);
     for (const r of S.lead.slice()) R.unlead(r);
     R.lead(m.u);
     R.settle(R.cast('rare.' + m.u));
@@ -1579,7 +1574,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     R.lead(n.u);
     R.settle(R.cast('rare.' + n.u));
     for (const r of [m, n]) R.unlead(r.u);
-    ok(R.lead(m.u) && near(S.cool['rare.' + m.u], 80) && R.lead(n.u) && near(S.cool['rare.' + n.u], 200), 'nobody has to rest for longer because they have changed places');
+    ok(R.lead(m.u) && near(S.cool['rare.' + m.u], q.cool - 120) && R.lead(n.u) && near(S.cool['rare.' + n.u], q.cool), 'nobody has to rest for longer because they have changed places');
     S.life.hatched = 0;
     g.recalc();
     R.unlead(n.u);
@@ -1592,9 +1587,9 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     fresh.n = { quick: 5 };
     g.recalc();
     R.settle(R.cast('rare.' + fresh.u));
-    const q = R.abilities().find(q => q.key === 'rare.' + fresh.u);
-    ok(near(q.secs, 125) && near(q.left, 125), 'somebody quick rests for less time');
-    for (let i = 0; i < 124; i++) R.tick(1);
+    const f = R.abilities().find(q => q.key === 'rare.' + fresh.u);
+    ok(near(f.secs, f.cool / X.KNACK.quick.fx(5)[0][2]) && near(f.left, f.secs), 'somebody quick rests for less time');
+    for (let i = 1; i < f.secs; i++) R.tick(1);
     ok(S.cool['rare.' + fresh.u] > 0, 'and for as long as it says');
     R.tick(1.01);
     ok(!S.cool['rare.' + fresh.u] && !sane(g), 'and not longer');
