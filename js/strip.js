@@ -269,10 +269,7 @@
     n.dataset.key = q.key;
     n.innerHTML = '<span class="dial"><canvas></canvas></span><span class="say"><b></b><small></small></span>';
     const b = { q, n, dial: n.firstChild, cv: n.querySelector('canvas'), sig: '', was: q.left > 0, wasNow: q.now, peek: 0, blink: 0 };
-    n.onclick = e => {
-      if (b.held && e.detail) return void (b.held = false);
-      use(q.key);
-    };
+    n.onclick = () => use(q.key);
     about(n, () => card(b.q), b);
     return b;
   }
@@ -486,6 +483,28 @@
     const key = keysNow[+k - 1];
     return !!key && use(key);
   }
+  const keysLine = () => (keysNow.length ? ` 1 to ${keysNow.length < 9 ? Math.max(2, keysNow.length) : 9} use abilities, from left to right.` : ''); // for the settings
+  // The oldest of the family answers like the others, and has a card like the others.
+  const old = {};
+  function croak() {
+    if (g.croak()) return true;
+    if (S.croak > 0 && old.n) rest({ left: S.croak }, old);
+    return false;
+  }
+  function elder() {
+    const u = X.UP.croak1;
+    old.n = old.dial = $('#btnCroak');
+    about(
+      old.n,
+      () => ({
+        name: u.name,
+        key: 'C',
+        does: u.does.split('. ')[0] + '.',
+        rest: S.croak > 0 ? `Ready again in ${mins(S.croak)}.` : `Afterwards it rests for ${mins(g.derived.croakCool)}.`
+      }),
+      old
+    );
+  }
 
   /* ---------- the card ---------- */
   // What it is, what it does, when it is twice as good and how long it rests. Hold it, point at it, or go to it with the keyboard.
@@ -520,7 +539,7 @@
       $('#game').append(slip);
     }
     open = { ...open, n, how, till };
-    slip.className = how;
+    slip.dataset.how = how;
     slip._h = '';
     write(inner);
   }
@@ -548,7 +567,7 @@
   function hide() {
     if (!open) return;
     open = null;
-    if (slip) slip.className = 'off';
+    if (slip) slip.dataset.how = 'off';
   }
   function refresh() {
     if (open.till && ms() > open.till) return hide();
@@ -579,6 +598,16 @@
         show('held', ms() + 6000);
       }, 400);
     });
+    // whoever has only read the card has not pressed the button
+    n.addEventListener(
+      'click',
+      e => {
+        if (!b.held || !e.detail) return;
+        b.held = false;
+        e.stopImmediatePropagation();
+      },
+      true
+    );
     n.addEventListener('pointermove', e => t && Math.hypot(e.clientX - x, e.clientY - y) > 10 && stop());
     for (const k of ['pointerup', 'pointercancel']) n.addEventListener(k, stop);
     n.addEventListener('pointerenter', e => {
@@ -633,8 +662,9 @@
   function wire() {
     g = TE.game;
     S = g.state;
-    g.on('cast', t => pressed(t));
+    g.on('cast', pressed);
+    elder();
     document.addEventListener('pointerdown', e => open && open.how !== 'over' && !open.n.contains(e.target) && open.how !== 'new' && hide(), true);
   }
-  TE.strip = { draw, use, keys, dial, about, sprite, all };
+  TE.strip = { draw, use, keys, keysLine, croak, dial, about, sprite, all };
 })(typeof window !== 'undefined' ? window : globalThis);

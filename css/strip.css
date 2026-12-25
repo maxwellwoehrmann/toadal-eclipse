@@ -42,7 +42,8 @@
 }
 .abil:focus-visible {
   border-radius: 99px;
-  outline-color: #ffd35a;
+  outline: 3px solid #fff; /* gold would mean something */
+  outline-offset: 3px;
 }
 /* a good moment: gold, and a light behind it that comes and goes */
 .abil.now .dial::before {
@@ -204,7 +205,7 @@
   border-top: 10px solid #fff8df;
   border-bottom: 0;
 }
-#slip.off {
+#slip[data-how='off'] {
   display: none;
 }
 @keyframes slip {
@@ -245,11 +246,11 @@
 #slip .when.gold {
   color: #9a6000;
 }
-#slip.word {
+#slip[data-how='word'] {
   padding: 8px 14px;
   font-weight: 700;
 }
-#slip.new {
+#slip[data-how='new'] {
   max-width: min(330px, calc(100vw - 16px));
   box-shadow:
     0 0 0 3px #ffd35a,
