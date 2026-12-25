@@ -1125,9 +1125,9 @@
     after(BEAT, () => {
       const how = mine({ size: o.crit ? Math.max(size * 1.25, S.U * 0.068) : size, col, life: o.crit ? 1.1 : 0.85, lick: o });
       if (!o.crit) return addUp(x, y, r.n, how);
-      // five times as much is worth a number to itself. If the last one is still hanging just there, its time is up
-      for (const q of S.pops) if (q.lucky && clash({ x, y, text: '+' + TE.fmt(r.n), size: how.size }, q)) q.life = Math.min(q.life, q.t + 0.1);
-      pop(x, y, '+' + TE.fmt(r.n), how).lucky = true;
+      const p = pop(x, y, '+' + TE.fmt(r.n), how); // five times as much is worth a number to itself
+      p.lucky = true;
+      oust(p, q => q.lucky);
       tally.at = S.t;
     });
   }
@@ -1144,15 +1144,19 @@
       Object.assign(p, { text: '+' + TE.fmt(tally.n), size: Math.max(how.size, Math.min(S.U * 0.062, p.size * 1.05)), col: how.col, life: how.life, t: how.life * 0.1 });
       hang(p, x, y);
       makeWay(p, 9);
-      p.dx = from[0] - p.x;
-      p.dy = from[1] - p.y;
+      if (!S.calm) Object.assign(p, { dx: from[0] - p.x, dy: from[1] - p.y });
     } else {
       p = pop(x, y, '+' + TE.fmt(n), { ...how, rank: 1 });
       tally = { p, n };
       makeWay(p, 9);
+      oust(p, q => q.rank === 1);
     }
     tally.at = S.t;
   }
+  // If the last one of the same kind is still hanging just there, its time is up.
+  const oust = (p, same) => {
+    for (const q of S.pops) if (q !== p && same(q) && clash(p, q)) q.life = Math.min(q.life, q.t + 0.1);
+  };
   // rare: what is worth more than this, and hangs in the air as well. The golden ones are on their way to the count (moments.js).
   function makeWay(p, dt) {
     const rare = S.pops.filter(q => q.rank > 1).concat(TE.moments.sums.filter(q => q.t < q.wait));
