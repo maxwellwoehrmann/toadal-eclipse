@@ -291,7 +291,10 @@
     stare(q.x, q.y - q.size * 0.6, 1.4);
     const last = rest[0];
     if (last && last.id !== 'log')
-      V.after(0.7, () => V.others.includes(last) && V.say(last, pick(T.LOST), last.id === 'stork' ? 'A stork' : X.TOAD[last.id].name, 1.6));
+      V.after(0.7, () => {
+        const full = V.H < 460 && !$('#voice').classList.contains('off'); // on a small pond there is room for one of them, and the narrator was first
+        if (V.others.includes(last) && !full) V.say(last, pick(T.LOST), last.id === 'stork' ? 'A stork' : X.TOAD[last.id].name, 1.6);
+      });
     if (THING[id]) {
       // he goes out in front, and comes in again at the back, where he has always been
       TE.deliveries.bought(X.UP[id], calm() ? 0 : 1.5);
@@ -487,13 +490,16 @@
 
   /* ---------- every frame ---------- */
   let game = null,
-    wired = false;
+    wired = false,
+    asks = null, // they have come, and nobody has said anything yet
+    told = null;
   function step(dt) {
     if (game !== TE.game) {
       game = TE.game;
       show = null;
       V.stage.court = () => !!show;
-      game.on('court', o => want(o)).on('crowned', crowned).on('joined', joined);
+      asks = S().run.court;
+      game.on('court', o => (asks = o)).on('crowned', crowned).on('joined', joined);
       if (!wired) {
         wired = true;
         $('#panels').addEventListener('pointerdown', () => (pressed = Infinity), true);
@@ -502,6 +508,9 @@
       agree(true);
     }
     agree();
+    // The first time ever it is explained, in few words, unless the card about last night is just saying so. After that they only turn up.
+    if (asks && !told && TE.main.once('court_' + asks.who)) TE.main.voice(T.WANTED[asks.who], { p: 4, keep: 1 });
+    asks = told = null;
     if (!shut()) moveOver(!show);
     for (const q of [...V.others, ...V.toads]) {
       if (q.trip) travel(q, dt);
@@ -542,11 +551,6 @@
     pose.blink = Math.max(pose.blink, q.shy);
     pose.squash += 1.1 * soft(q.shy);
   });
-  // The first time ever it is explained, in as few words as it takes. After that they only turn up.
-  function want(o) {
-    const first = TE.main.once('court_' + o.who);
-    if (first) TE.main.voice(T.WANTED[o.who], { p: 4, keep: 1 });
-  }
   A.SFX.fanfare = (d, t) => {
     const { tone, hiss, triad, degree, hz } = A.kit,
       c = triad(),
@@ -691,6 +695,7 @@
   const glance = who => light(box.querySelector(`.reign[data-who="${who}"]`));
   // For the card that says how long you were gone.
   function news() {
+    told = true;
     const { who, ids } = S().run.court,
       frogs = ids.filter(id => !THING[id]).length,
       list = [frogs && ['', 'a frog', 'two frogs', 'three frogs'][frogs], ...ids.filter(id => THING[id]).map(id => 'a ' + id)].filter(Boolean),
