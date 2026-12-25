@@ -887,6 +887,7 @@
     const i = p.querySelector('input');
     i.oninput = () => {
       S.name = i.value;
+      TE.rarepage.fits(i);
     };
     i.onchange = () => TE.main.named(i.value);
     return p;
@@ -898,6 +899,7 @@
       sig.you = key;
       if (document.activeElement !== $('#myName')) $('#myName').value = S.name;
       $('#myName').placeholder = me ? me.m : 'A toad';
+      $('#p-you .me').classList.toggle('one', !!me); // their names are long ones
       // its name is where yours would be, so it is only said again if you have one yourself
       $('#myBody').innerHTML = `${me && S.name ? `<b>${esc(me.m)}.</b> ` : ''}<b>${esc(me ? TE.rarepage.short(me) : S.body === 'you' ? 'A toad.' : X.BODY[S.body].name + '.')}</b> ${esc(X.BODY[S.body].rule)}`;
       $('#myBlood').innerHTML = me ? TE.rarepage.told(me) : '';
@@ -931,12 +933,14 @@
     }
     const cv = $('#me'),
       w = Math.min(230, cv.parentNode.clientWidth * 0.42),
-      h = 176 + S.worn.length * 16,
+      low = Math.max(26, w * 0.2), // so much of the pad is below the middle of it
+      h = Math.round(150 + low) + S.worn.length * 16,
       t = performance.now() / 1000;
     paint(cv, Math.round(w), h, c => {
-      TE.backdrop.pad(c, w / 2, h - 26, w * 0.46, null, { notch: -0.5 });
+      TE.backdrop.pad(c, w / 2, h - low, w * 0.46, null, { notch: -0.5 });
       const id = TE.variants.me() || S.body,
-        size = 104 * (FIT[kindOf(id)] || 1) * (id === 'you' ? 1 : 0.95),
+        f = TE.rarepage.frame(id), // both hands and both feet have to be in the picture
+        size = Math.min(104 * (FIT[kindOf(id)] || 1) * (id === 'you' ? 1 : 0.95), (w / f.w) * 100),
         pose = {
           look: { x: Math.sin(t * 0.7) * 0.5, y: -0.2 },
           blink: Math.sin(t * 1.3) > 0.985 ? 1 : 0,
@@ -945,8 +949,9 @@
           warts: D.warts,
           t
         };
-      TE.answers.portrait(c, cv, id, w / 2, h - 24, size, pose); // it minds being poked, too
+      TE.answers.portrait(c, cv, id, w / 2, h - Math.max(low - 2, (f.foot * size) / 100 + 2), size, pose); // it minds being poked, too
     });
+    TE.rarepage.fits($('#myName')); // now that it is clear how much room there is next to it
   }
 
   /* ---------- the field guide ---------- */

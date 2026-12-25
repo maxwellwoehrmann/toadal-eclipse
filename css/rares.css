@@ -823,6 +823,24 @@ dialog.couple {
   right: 1px;
   top: -3px;
 }
-#myName:placeholder-shown {
-  text-overflow: ellipsis;
+/* You are one of them: such a name needs a line of its own */
+.me.one {
+  display: grid;
+  grid-template: auto auto 1fr / auto minmax(0, 1fr);
+  gap: 10px 16px;
+  align-items: start;
+}
+.me.one > div {
+  display: contents;
+}
+.me.one #myName {
+  grid-area: 1/1/2/3;
+}
+.me.one > canvas {
+  grid-area: 2/1/4/2;
+  align-self: center;
+}
+.me.one p {
+  grid-column: 2;
+  margin: 0;
 }

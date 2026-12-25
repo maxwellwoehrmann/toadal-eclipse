@@ -8,8 +8,9 @@
                                      being(r): what you get
      told(r), ink(box)               what one of them can do, line by line, as HTML; and the small pictures that go with it
      kind(r) short(r) looks(r)       'wood frog, half bullfrog', 'Rare wood frog, half bullfrog.', and what it is like to look at
-     tile(r, o)                      one of them as something to press
+     tile(r, o)                      one of them as something to press. fits(input): a name in it that is as large as there is room for
      portrait(c, name, x, y, w, h, pose)   one of them as large as fits into w by h, with its feet at (x, y)
+     frame(name)                     how much room somebody takes up, in a toad's own units: { x: the middle of it, w, h, foot: how far it goes below 0 }
    Each part of the page has a line that says what is on it, and is only put together again when that line is a different one. Numbers are
    changed where they are. */
 (function (root) {
@@ -899,22 +900,14 @@
     d.style.setProperty('--tier', tier(r).col);
     d.setAttribute('aria-label', r.m);
     ink(d);
-    const ruler = document.createElement('canvas').getContext('2d'),
-      size = () => {
-        // a long one has to breathe in
-        ruler.font = '400 24px ' + getComputedStyle(name).fontFamily;
-        const w = ruler.measureText(name.value).width + 4,
-          room = name.clientWidth - 24;
-        name.style.fontSize = (room > 0 ? clamp((24 * room) / w, 12, 24) : 24).toFixed(1) + 'px';
-      };
     name.value = r.m;
-    size();
-    name.oninput = size;
+    fits(name);
+    name.oninput = () => fits(name);
     name.onkeydown = e => e.key === 'Enter' && name.blur();
     name.onchange = () => {
       R.rename(u, name.value);
       name.value = r.m;
-      size();
+      fits(name);
       U.refresh();
     };
     // it watches your finger, and has something to say when it is touched
@@ -1052,6 +1045,19 @@
     }
     tell();
     return d;
+  }
+  // A long name has to breathe in, or the end of it cannot be read.
+  let ruler = null;
+  function fits(i) {
+    const say = i.value || i.placeholder,
+      key = i.clientWidth + say;
+    if (i._fits === key) return;
+    i._fits = key;
+    const css = getComputedStyle(i),
+      room = i.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+    ruler = ruler || document.createElement('canvas').getContext('2d');
+    ruler.font = '400 24px ' + css.fontFamily;
+    i.style.fontSize = (room > 0 ? clamp((24 * room) / (ruler.measureText(say).width + 4), 12, 24) : 24).toFixed(1) + 'px';
   }
   // How much luckier the next box would be for letting it go (see release() in rares.js).
   function goodwill(r) {
@@ -1609,5 +1615,5 @@
       }
     });
 
-  TE.rarepage = { build, draw, turn, when, news, card, breed, place, picks, being, short, told, ink, portrait, tile, looks, kind };
+  TE.rarepage = { build, draw, turn, when, news, card, breed, place, picks, being, short, told, ink, portrait, frame, tile, looks, kind, fits };
 })(typeof window !== 'undefined' ? window : globalThis);
