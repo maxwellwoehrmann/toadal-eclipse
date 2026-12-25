@@ -963,7 +963,7 @@
     if (now(H.peep)) {
       q.sqv += 7;
       sfx('firstword', { id: e.c.k, pan: pan(p.x) });
-      V.say(voiceOf(q), pick(['oh', 'hello', 'is this it', 'big', 'you are green']), '', 0.9);
+      V.say((o.voice = voiceOf(q)), pick(['oh', 'hello', 'is this it', 'big', 'you are green']), '', 0.9);
     }
     if (t >= H.leap) leap();
   }
@@ -1035,7 +1035,9 @@
     const q = out.q,
       p = spot(q.i),
       at = out.head || [p.x, p.y, p.z * 0.8],
+      said = out.voice,
       r = R.hatchEgg(q.e.u);
+    V.says = V.says.filter(s => s.q !== said); // nobody is there any more to have said it
     out = null;
     eggs.delete(q.e.u);
     eyesOn();
