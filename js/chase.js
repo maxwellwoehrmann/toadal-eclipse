@@ -393,37 +393,59 @@
   }
 
   /* ---------- the rest of the way ---------- */
-  // Where the ladder is, in the pond's own pixels. Looked up now and then, because the page does not like being asked.
+  // Where the ladder is, in the pond's own pixels, and how far down it the next stop is. Looked up now and then, because the page does not
+  // like being asked.
   function ladder() {
     if (!L || V.t - L.at > 0.5 || V.t < L.at || L.W !== V.W || L.H !== V.H || !L.h) {
       const a = $('#climb').getBoundingClientRect(),
-        b = V.cv.getBoundingClientRect();
-      L = { at: V.t, W: V.W, H: V.H, x: a.left - b.left + a.width / 2, y: a.top - b.top, h: a.height, name: null };
-      // The name of what is next lies beside its picture for a while, and may be where I should like to write something myself.
-      const n = $('#climb .stop.next b'),
-        s = n && n.textContent && getComputedStyle(n);
-      if (s && s.opacity > 0.05 && s.visibility !== 'hidden') {
-        const q = n.getBoundingClientRect();
-        L.name = [q.left - b.left, q.top - b.top, q.right - b.left, q.bottom - b.top];
-      }
+        b = V.cv.getBoundingClientRect(),
+        n = $('#climb .stop.next');
+      L = { at: V.t, W: V.W, H: V.H, x: a.left - b.left + a.width / 2, y: a.top - b.top, w: a.width, h: a.height };
+      L.next = n ? L.y + (L.h * parseFloat(n.style.top)) / 100 : -99;
     }
     return L.h ? L : null;
   }
-  // k: how much of it there is to see, tag: how much of the writing underneath.
-  let rope = { k: 0, tag: 0, key: '' };
+  let rope = { k: 0, key: '' }; // k: how much of it there is to see
   function stepRope(dt) {
     const g = TE.game,
       m = F.far(g.state, g.derived, g.moonM()),
-      on = m > 0 && V.lane && !V.moon.gone && !V.moon.up && !over();
+      on = m > 0 && V.lane && !V.moon.gone && !V.moon.up && !over(),
+      l = on && ladder();
     rope.k = clamp(rope.k + (on ? dt / 0.9 : -dt / 0.4), 0, 1);
-    if (on) rope.text = TE.dist(m);
-    const l = rope.k > 0 && ladder(),
-      [x0, y0, x1, y1] = (l && l.name) || [0, 0, 0, 0],
-      t = rope.at,
-      free = !t || t.x + t.w / 2 < x0 || t.x - t.w / 2 > x1 || t.y < y0 || t.y - t.z > y1;
-    rope.tag = clamp(rope.tag + (on && free ? dt / 0.9 : -dt / 0.3), 0, 1);
+    if (!l) return void (rope.note && (rope.note.remove(), (rope.note = null), (rope.key = '')));
+    const [mx, my, r] = moon(),
+      text = TE.dist(m),
+      key = [V.W, V.H, V.dpr, l.x, l.y, l.h, l.next, mx, my, r, text, V.hudH > my].join();
+    if (rope.key === key && rope.note.isConnected) return;
+    rope.key = key;
+    tie(l, mx, my, r);
+    // How far that is, in small letters: under the line, between the Moon and the ladder. Or, if the name of the next stop is there already,
+    // on the other side of the Moon.
+    const n = (rope.note = rope.note || TE.ui.el('b', 'far'));
+    n.textContent = text;
+    $('#climb').append(n);
+    const w = n.offsetWidth,
+      h = n.offsetHeight,
+      dx = Math.max(0, l.x - 26 - w - mx),
+      y = Math.max(my + Math.sqrt(Math.max(0, (r + 8) ** 2 - dx * dx)), l.y + h);
+    const [x, top] = Math.abs(y + h / 2 - l.next) > h * 1.2 ? [l.x - 26 - w, y] : [mx - r - 9 - w, Math.max(my - h / 2, V.hudH + 4)];
+    Object.assign(n.style, { left: x - l.x + l.w / 2 + 'px', top: top - l.y + 'px' });
   }
-  // Dots from one place to another, on a slight curve. They look like the ones beside the pond (style.css, .rope).
+  // The dots, from where the ones beside the pond leave off (style.css, .rope) to the rim of the Moon. Painted once, and again if anything moves.
+  function tie(l, mx, my, r) {
+    const y = l.y + l.h * 0.04,
+      a = Math.atan2(y - my, l.x - mx),
+      cv = document.createElement('canvas'),
+      c = cv.getContext('2d');
+    cv.width = Math.ceil((l.x + 6 - mx) * V.dpr);
+    cv.height = Math.ceil((Math.max(y, my + r) + 6) * V.dpr);
+    c.scale(V.dpr, V.dpr);
+    c.translate(-mx, 0);
+    dots(c, l.x, y, mx + Math.cos(a) * (r + 5), my + Math.sin(a) * (r + 5));
+    rope.cv = cv;
+    rope.x = mx;
+  }
+  // From one place to another, on a slight curve.
   function dots(c, x0, y0, x1, y1) {
     c.beginPath();
     c.moveTo(x0, y0);
@@ -433,47 +455,12 @@
     c.setLineDash([0.01, 6]);
     c.strokeStyle = 'rgba(255,246,214,.6)';
     c.stroke();
-    c.setLineDash([]);
   }
-  // Both are painted once, and again if anything about them changes.
-  const sheet = (x, y, w, h, paint) => {
-    const cv = document.createElement('canvas'),
-      c = cv.getContext('2d');
-    cv.width = Math.ceil(w * V.dpr);
-    cv.height = Math.ceil(h * V.dpr);
-    c.scale(V.dpr, V.dpr);
-    c.translate(-x, -y);
-    paint(c);
-    return { cv, x, y, w: cv.width / V.dpr, h: cv.height / V.dpr };
-  };
-  const stamp = (c, s, k) => {
-    if (k <= 0) return;
-    c.globalAlpha = soft(k);
-    c.drawImage(s.cv, s.x, s.y, s.w, s.h);
+  function drawRope(c) {
+    if (!rope.cv || rope.k <= 0) return;
+    c.globalAlpha = soft(rope.k);
+    c.drawImage(rope.cv, rope.x, 0, rope.cv.width / V.dpr, rope.cv.height / V.dpr);
     c.globalAlpha = 1;
-  };
-  function drawRope(c, W, H) {
-    const l = rope.k > 0 && rope.text && ladder();
-    if (!l) return;
-    const [mx, my, r] = moon(),
-      x0 = l.x,
-      y0 = l.y + l.h * 0.04,
-      key = [W, H, V.dpr, x0, y0, mx, my, r, rope.text].join();
-    if (rope.key !== key) {
-      const a = Math.atan2(y0 - my, x0 - mx),
-        z = clamp(V.U * 0.019, 12.5, 15),
-        w = wide(rope.text) * z,
-        x = Math.min(mx, l.x - 26 - w / 2), // not behind the ladder
-        y = my + r + z * 1.35;
-      Object.assign(rope, {
-        key,
-        at: { x, y, w, z },
-        dots: sheet(mx, 0, x0 + 4 - mx, my + r, k => dots(k, x0, y0, mx + Math.cos(a) * (r + 5), my + Math.sin(a) * (r + 5))),
-        word: sheet(x - w / 2 - 6, y - z - 4, w + 12, z * 1.7 + 4, k => V.text(k, x, y, rope.text, z, CREAM, 0.32, 700))
-      });
-    }
-    stamp(c, rope.dots, rope.k);
-    stamp(c, rope.word, rope.tag);
   }
 
   /* ---------- hooks ---------- */

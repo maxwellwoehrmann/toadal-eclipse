@@ -1353,7 +1353,8 @@ em {
 .croaking .stop b,
 .paired .stop b,
 .titled .stop b,
-.landed .stop b {
+.landed .stop b,
+:is(.handful, .reaching, .croaking, .paired, .titled) .far {
   visibility: hidden;
 }
 #buffs {
@@ -1670,6 +1671,22 @@ body:has(#game.dark) {
 }
 .stop b:empty {
   display: none;
+}
+/* how far it is to the Moon, at the end of all this (chase.js) */
+.far {
+  position: absolute;
+  white-space: nowrap;
+  color: var(--cream);
+  font: 700 13px/1.2 var(--text);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px var(--deep);
+  opacity: 0.9;
+  animation: comes 0.9s;
+}
+@keyframes comes {
+  from {
+    opacity: 0;
+  }
 }
 .stop.next b {
   animation: told 9s forwards;
