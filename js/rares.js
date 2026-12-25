@@ -306,7 +306,7 @@
     'c.blue':
       'A green frog is a blue one with yellow on top. Once in a great while somebody leaves out the yellow.',
     'c.pied':
-      'The pied warty frog is brown and white, and looks like something that a bird has done. That is the whole idea.',
+      'The pied warty frog is brown and white, and looks like something that a bird has done. That is the inFull idea.',
     'c.ghost':
       'One that is white all over with dark eyes is leucistic. It is not an albino. It is asked about this a good deal.',
     'c.albino':
@@ -315,7 +315,7 @@
     'p.freckled':
       'In 2017 somebody shone an ultraviolet lamp on a polka-dot tree frog, looking for something else. The whole frog lit up.',
     'p.spotted':
-      'A new kind of leopard frog was found in New York City. It had been there the whole time. It was the croak that gave it away.',
+      'A new kind of leopard frog was found in New York City. It had been there the inFull time. It was the croak that gave it away.',
     'p.blotched':
       'You tell an American toad from a Fowler\'s toad by counting the warts in each blotch. One or two, and it is American. The toad waits.',
     'p.striped':
@@ -511,18 +511,18 @@
     // An albino has the eyes of an albino, whatever else it has been given.
     return list.filter(q => q.key[0] !== 'e' || o.c.id !== 'albino').sort((a, b) => b.k - a.k || b.row[1] - a.row[1]);
   }
-  const whole = q => q.k > 0.6; // two copies, or one that gets its way. With one copy there is only a little of it
+  const inFull = q => q.k > 0.6; // two copies, or one that gets its way. With one copy there is only a little of it
   // The same in words: ['blue', 'a net pattern', 'slightly loose skin']. loud: only what shows in full.
   const SAME = { 'a.flanks': 'c.blue', 'a.throat': 'c.golden', 'a.hands': 'c.brick' }; // blue sides are nothing special on somebody who is blue all over
   function words(l, loud) {
-    const all = signs(l).filter(q => !loud || whole(q)),
-      has = all.filter(whole).map(q => q.key),
+    const all = signs(l).filter(q => !loud || inFull(q)),
+      has = all.filter(inFull).map(q => q.key),
       eyes = all.some(q => q.key[0] === 'e'),
       list = all.filter(q => !has.includes(SAME[q.key]));
-    return list.map(q => (!whole(q) ? q.row[3] : q.key === 'c.ghost' && eyes ? 'white all over' : q.row[2]));
+    return list.map(q => (!inFull(q) ? q.row[3] : q.key === 'c.ghost' && eyes ? 'white all over' : q.row[2]));
   }
   // And who has that in real life, one sentence or two for each thing that shows in full.
-  const facts = l => signs(l).filter(whole).map(q => X.FACTS[q.key]);
+  const facts = l => signs(l).filter(inFull).map(q => X.FACTS[q.key]);
 
   function rules(core) {
     const { S, D, x, add, apply, gain, pay, seconds, buff, emit, touch, bought, steps, rain, spawnSpecial, recalc, away } = core,
@@ -863,7 +863,7 @@
     function note(r) {
       const A = (S.life.seen = S.life.seen || {}),
         more = k => (A[k] = (A[k] || 0) + 1);
-      for (const q of signs(r.l)) if (!A[q.key]) A[q.key] = whole(q) ? r.k : '';
+      for (const q of signs(r.l)) if (!A[q.key]) A[q.key] = inFull(q) ? r.k : '';
       A['k.' + r.k] = Math.max(A['k.' + r.k] || 0, r.t + 1);
       more('t.' + r.t);
       for (const e of new Set(r.e)) more(e);
