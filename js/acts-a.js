@@ -564,14 +564,14 @@
         mouths = [...who.keys()].filter(able).map(q => ({ q, m: V.mouthOf(q), list: [] }));
       shot = true;
       A.sfx('forty', { out: Math.max(0.03, A.until(beat.at)), n: all.length });
-      // whoever is that large does not bother with what is right in front of its nose
+      // whoever is that large does not bother with what is right in front of its nose, and a tongue like that does not go round corners
       const big = mouths.find(o => o.q.giga),
         far = big && least(all, f => Math.abs(away(f, big.m) / V.U - 0.46));
-      if (far) big.list = [far, ...all.filter(f => f !== far && away(f, far) < V.U * 0.17).slice(0, 3)];
+      if (far) big.list = [far];
       const rest = mouths.filter(o => o !== big || mouths.length < 2);
       // and for everything else, the nearest mouth that has not got enough to do already
       for (const f of all) {
-        const o = !(far && big.list.includes(f)) && least(rest, o => away(f, o.m) / V.U + o.list.length * 0.24);
+        const o = f !== far && least(rest, o => away(f, o.m) / V.U + o.list.length * 0.24);
         if (o) o.list.push(f);
       }
       const after = new Map(); // how many are after the same one
