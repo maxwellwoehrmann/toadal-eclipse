@@ -2088,8 +2088,8 @@
     const list = S.babies.map(b => ({ v: depthOf(b.y) + 0.001, draw: c => baby(c, b) }));
     if (S.parcel) list.push({ v: S.hero.v + 0.001, draw: present });
     if (TE.guests) list.push(...TE.guests.among());
-    if (S.bg.swims(S.env)) list.push({ v: 0.04, draw: (c, W, H) => S.bg.swim(c, W, H, S.env) });
     for (const fn of hooks.among) list.push(...fn());
+    if (S.bg.swims(S.env)) list.push({ v: 0.04, draw: (c, W, H) => S.bg.swim(c, W, H, S.env) });
     return list;
   }
   // When it may be opened it cannot keep still.
