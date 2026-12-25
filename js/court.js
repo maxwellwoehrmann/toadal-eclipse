@@ -19,12 +19,15 @@
     rnd = (a, b) => a + Math.random() * (b - a),
     pick = a => a[Math.floor(Math.random() * a.length)],
     ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1),
-    soft = t => t * t * (3 - 2 * t);
+    soft = t => t * t * (3 - 2 * t),
+    past = t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); // goes a little too far, and comes back
   const S = () => TE.game.state,
     pan = x => (x / V.W) * 1.4 - 0.7,
     many = () => [V.hero, ...V.toads];
   const titleOf = (who, id) => (who === 'queen' ? 'Queen ' : 'King ') + X.ROYAL[id].title,
     both = `all flies +${Math.round((X.COUPLE - 1) * 100)}%`,
+    kin = (who, id) => who === 'queen' && id === S().run.king,
+    gives = (who, id) => (kin(who, id) && X.ROYAL[id].again) || X.ROYAL[id].does,
     THING = { log: 1, stork: 1 }; // two of them are not frogs. They have a place of their own on the far bank, and their own way of getting there (deliveries.js)
 
   /* ---------- where they sit ---------- */
@@ -39,10 +42,10 @@
     q.u = q.x / V.W;
   };
   const reigns = who => q => {
-    const kin = { id: q.id, u: 0.5, v: THRONE },
+    const one = { id: q.id, u: 0.5, v: THRONE },
       d = who === 'king' ? -1 : 1;
-    V.seat(kin); // as large as the family would be there, and then a little larger
-    Object.assign(q, { x: V.hero.x + d * V.hero.size, v: THRONE, y: V.waterY(THRONE), size: clamp(kin.size * 1.2, V.U * 0.1, V.U * 0.15) });
+    V.seat(one); // as large as the family would be there, and then a little larger
+    Object.assign(q, { x: V.hero.x + d * V.hero.size, v: THRONE, y: V.waterY(THRONE), size: clamp(one.size * 1.2, V.U * 0.1, V.U * 0.15) });
     q.u = q.x / (V.W - (V.lane ? 40 : 0));
   };
   function newcomer(who, id, i) {
@@ -55,10 +58,10 @@
   // Whoever has always sat there moves over.
   const ASIDE = { king: { surinam1: [0.2, 0.66] }, queen: { bullfrog0: [0.93, 0.604] } };
   function moveOver(quietly) {
+    const moved = { ...(royal('king') && ASIDE.king), ...(royal('queen') && ASIDE.queen) };
     for (const q of V.toads) {
       if (q.at || q.away || q.up || q.on || q.home || q.dropY || q.show) continue;
-      const seat = V.SEATS[q.id][q.i],
-        [u, v] = ['king', 'queen'].map(who => royal(who) && ASIDE[who][q.id + q.i]).find(Boolean) || seat;
+      const [u, v] = moved[q.id + q.i] || V.SEATS[q.id][q.i];
       if (q.u === u && q.v === v) continue;
       const { x, y, size } = q;
       q.u = u;
@@ -185,7 +188,7 @@
     const p = V.place(q),
       log = q.id === 'log',
       z = V.U * (log ? 0.068 : 0.118),
-      w = log ? 2 : 1.3,
+      w = log ? 2.7 : 1.3,
       h = 1.2,
       k = canvas[q.id] || (canvas[q.id] = { cv: document.createElement('canvas'), at: -9 });
     if (V.t - k.at > 0.08 || V.t < k.at || k.z !== z || k.dpr !== V.dpr) {
@@ -374,10 +377,13 @@
     });
   }
   // What it is that they do for you, over their heads.
-  const over = (id, x, y, life = 2.4) => V.pop(x, y, X.ROYAL[id].tag, { size: Math.max(13, V.U * 0.03), col: '#ffe27a', weight: 700, life, rise: 0.03 });
+  const over = (id, x, y, life = 2.4, who = 'king') => {
+    const R = X.ROYAL[id];
+    V.pop(x, y, kin(who, id) && R.again ? both : R.tag, { size: Math.max(13, V.U * 0.03), col: '#ffe27a', weight: 700, life, rise: 0.03 });
+  };
   function gift(q, life, up = 0) {
     const [x, y] = spot(q);
-    over(q.id, x, y - V.U * 0.035 - up, life);
+    over(q.id, x, y - V.U * 0.035 - up, life, q.reigns);
   }
   // The head of a log, and of a stork, on the far bank. The log's is the crown.
   const headOf = id => (id === 'log' ? [V.W * 0.47, V.waterY(0) - V.U * 0.165] : [V.kingAt().x + V.U * 0.05, V.kingAt().y - V.U * 0.275]);
@@ -397,7 +403,8 @@
         S().quiet = 0;
         if (!THING[q.id]) A.sfx('ribbit', { id: q.id, pan: pan(q.x) });
         else A.sfx(q.id === 'log' ? 'log' : 'clatter', { level: 0.6 });
-        if (!calm()) V.hop(q, 0.6);
+        if (q.id === 'log') V.ripple(q.x, q.y, V.U * 0.08);
+        else if (!calm()) V.hop(q, 0.6);
         if (Math.random() < 0.5 || !q.asked) V.say(q, pick(T.ASKED[q.id] || T.ASKED.all), q.name, 1.7);
         q.asked = true;
         point(q.id);
@@ -481,16 +488,18 @@
     }
     agree();
     if (!shut()) moveOver(!show);
-    for (const q of [...V.others, ...V.toads]) if (q.trip) travel(q, dt);
     for (const q of [...V.others, ...V.toads]) {
+      if (q.trip) travel(q, dt);
       if (q.fade !== undefined && (q.fade += dt / 0.5) >= 1) q.fade = undefined;
+    }
+    for (const q of V.others) {
+      const p = q.pad;
+      if (THING[q.id]) q.busy = 0.1; // or it would hop now and then, as they all do
       if (q.out) {
         q.pad = { a: 0, k: Math.max(0, (q.out -= dt / 0.5)) };
         if (q.out <= 0) V.others = V.others.filter(o => o !== q);
-      }
-      if (!q.pad) continue;
-      if (q.pad.gone) q.pad.k = Math.max(0, q.pad.k - dt * 3);
-      else if (q.pad.up < 0.3) q.pad.k = calm() ? soft(ramp((q.pad.up += dt), 0, 0.3)) : 1 + 2.7 * Math.pow(ramp((q.pad.up += dt), 0, 0.3) - 1, 3) + 1.7 * Math.pow(ramp(q.pad.up, 0, 0.3) - 1, 2);
+      } else if (p && p.gone) p.k = Math.max(0, p.k - dt * 3);
+      else if (p && p.up < 0.3) p.k = (calm() ? soft : past)(ramp((p.up += dt), 0, 0.3));
     }
     $('#pond').classList.toggle('court', V.others.length > 0);
     if (show && (show.t += dt) > (show.long || (show.sat ? show.sat + (show.couple ? 4 : 1.6) : 9))) show = null;
@@ -558,32 +567,31 @@
   // One card at the top of the shop while they wait, and after that a line for each of them who reigns. Nothing on it ever closes.
   const box = el('div', 'court');
   box.id = 'court';
+  box.setAttribute('aria-live', 'polite'); // somebody who cannot see the pond hears that they have come
   let drawn = null, // what is on it: 'king log,dart,cane' while they wait
-    came = -1e9, // when
+    came = -1e9, // when, if you were looking
+    looked = -1e9, // when this page was last open
     pressed = -1e9; // when anybody last pressed anything in the shop. Until they let go, that is now
   const quick = () => calm() || !box.animate;
   function face(cv, id, w, h) {
     if (THING[id]) return P.icon(cv, h, TE.icons.UPS[id]);
     P.paint(cv, w, h, c => {
-      const L = TE.toads.LOOKS[id],
-        k = h * (0.62 / Math.max(0.82, L.scale > 1.2 ? 1.12 : 1));
+      const k = h * (TE.toads.LOOKS[id].scale > 1.2 ? 0.55 : 0.62), // with room for a crown
+        y = id === 'surinam' ? 0.72 : id === 'flying' ? 0.8 : 0.88;
       TE.backdrop.pad(c, w / 2, h * 0.88, w * 0.44, null, { notch: -0.5 });
-      TE.toads.drawToad(c, id, w / 2, h * 0.88, k, { look: { x: 0.2, y: -0.1 }, hats: ['crown'] }, 2);
+      TE.toads.drawToad(c, id, w / 2, h * y, k, { look: { x: 0.2, y: -0.1 }, hats: ['crown'] }, 2);
     });
   }
   function card(o) {
     const n = el('section', 'wanted', `<h2>${esc(T.TITLE[o.who])}</h2><div class="three"></div>`),
-      list = n.lastChild,
-      king = S().run.king;
+      list = n.lastChild;
     n.setAttribute('aria-label', T.TITLE[o.who]);
     for (const id of o.ids) {
-      const R = X.ROYAL[id],
-        kin = o.who === 'queen' && id === king,
-        t = titleOf(o.who, id),
+      const t = titleOf(o.who, id),
         r = el(
           'div',
           'who',
-          `<canvas></canvas><b>${esc(t)}</b><p>${esc(kin && R.again ? R.again : R.does)}${kin ? ` <em>${esc(`The king's own kind: ${both} as well.`)}</em>` : ''}</p><button class="choose" aria-label="Choose ${esc(t)}">Choose</button>`
+          `<canvas></canvas><b>${esc(t)}</b><p>${esc(gives(o.who, id))}${kin(o.who, id) ? ` <em>${esc(`The king's own kind: ${both} as well.`)}</em>` : ''}</p><button class="choose" aria-label="Choose ${esc(t)}">Choose</button>`
         );
       r.dataset.id = id;
       face(r.firstChild, id, 56, 52);
@@ -614,7 +622,7 @@
   // Who reigns, and what it does. One line each.
   function lines() {
     const R = S().run,
-      list = ['king', 'queen'].filter(who => X.ROYAL[R[who]]).map(who => [who, titleOf(who, R[who]), low(X.ROYAL[R[who]].does)]);
+      list = ['king', 'queen'].filter(who => X.ROYAL[R[who]]).map(who => [who, titleOf(who, R[who]), low(gives(who, R[who]))]);
     if (R.king && R.king === R.queen) list.push(['couple', 'A couple', both + '.']);
     return list.map(([k, t, does]) => {
       const n = el('p', 'reign', `<canvas></canvas><span><b>${esc(t)}:</b> ${esc(does)}</span>`);
@@ -629,22 +637,22 @@
   function page() {
     const R = S().run,
       o = R.court,
-      key = [o ? o.who + ' ' + o.ids : '', R.king, R.queen].join('|');
+      key = [o ? o.who + ' ' + o.ids : '', R.king, R.queen].join('|'),
+      now = performance.now(),
+      open = now - looked < 500;
+    looked = now;
     if (key === drawn || box.classList.contains('decided')) return;
-    if (drawn !== null && performance.now() - pressed < 1500) return;
-    const first = drawn === null && !box.firstChild,
-      grew = !!o && !first,
-      Q = $('#p-pond'),
+    if (drawn !== null && now - pressed < 1500) return;
+    const Q = $('#p-pond'),
       top = Q.getBoundingClientRect().top,
       stay = Q.scrollTop > 4 && [...Q.querySelectorAll('h2, .offer')].find(n => !box.contains(n) && n.offsetParent && n.getBoundingClientRect().bottom > top + 60),
       y = stay && stay.getBoundingClientRect().top,
       was = box.offsetHeight;
     drawn = key;
-    came = performance.now();
+    if (open) came = now;
     box.replaceChildren(...(o ? [card(o)] : []), ...lines());
-    box.classList.toggle('new', grew);
     if (stay) Q.scrollTop += stay.getBoundingClientRect().top - y; // whatever you are reading stays where it is
-    else if (!first && !quick()) box.animate([{ height: was + 'px' }, { height: box.offsetHeight + 'px' }], { duration: 320, easing: 'cubic-bezier(.3,.9,.35,1)' });
+    else if (open && !quick()) box.animate([{ height: was + 'px' }, { height: box.offsetHeight + 'px' }], { duration: 320, easing: 'cubic-bezier(.3,.9,.35,1)' });
   }
   // This one, says the page.
   function point(id) {
@@ -662,6 +670,7 @@
     n.classList.remove('here');
     n.offsetWidth;
     n.classList.add('here');
+    n.classList.toggle('still', quick());
     clearTimeout(n._here);
     n._here = setTimeout(() => n.classList.remove('here'), 2600);
   }

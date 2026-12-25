@@ -1638,7 +1638,7 @@
   // You can pick them up. They let you. You can put one on top of another. They let you do that too.
   const GRIP = { goliath: 1, spadefoot: 1, purple: 1, surinam: 1 };
   function lift(q) {
-    if (!q || q.hero || q.dropY || q.home || GRIP[q.id] || S.others.includes(q)) return;
+    if (!q || q.hero || q.dropY || q.home || q.trip || GRIP[q.id] || S.others.includes(q)) return; // trip: a king on his way to his place (court.js)
     const p = place(q);
     q.up = { x: p.x, y: p.y, vx: 0, size: p.size || q.size };
     q.on = q.away = null;

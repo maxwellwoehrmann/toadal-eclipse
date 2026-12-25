@@ -1551,7 +1551,7 @@ body:has(#game.dark) {
 .here .choose {
   background: #fff6d6;
 }
-.who.here > canvas {
+.who.here:not(.still) > canvas {
   animation: bobs 0.5s 2 ease-in-out;
 }
 @keyframes bobs {
