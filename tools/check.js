@@ -917,6 +917,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   const luck = R.luck(1e6);
   R.release(b.u);
   ok(same(R.luck(1e6) - luck, R.patience()) && R.patience() > 0, 'letting one go makes the next box luckier');
+  ok(S.box.kind === 1 + b.t, 'and by as much as its card says (goodwill() in rarepage.js)');
   const d = plain(0, 'common');
   S.body = 'goliath';
   g.hatch('', '', d.u);
