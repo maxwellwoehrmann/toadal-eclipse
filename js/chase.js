@@ -48,7 +48,8 @@
     OFF = 1.4, // it is in no hurry
     WIDE = 0.125, // almost twice as large as the others
     PUSH = [0.35, 0.75, 1.15]; // he tries harder, three times
-  let C = null;
+  let C = null,
+    L = null; // where the ladder is
   // Is there anything on that should be over first?
   function look() {
     const S = TE.game.state;
@@ -222,20 +223,25 @@
 
   /* ---------- your finger ---------- */
   function touch(x, y, r, how, w) {
-    if (!C || C.off !== undefined || V.near(x, y, r).length) return false; // a fly under the finger comes first, whoever it is
-    const [mx, my, mr] = moon();
-    if (C.tried !== undefined) {
+    if (!C) return false;
+    const [mx, my, mr] = moon(),
+      it = Math.hypot(x - C.f.x, y - C.f.y) < Math.max(r, V.U * 0.1) || Math.hypot(x - mx, y - my) < mr * 1.15;
+    if (it) C.tap = true; // he goes when it has got there, and you have been told about the wing
+    if (V.near(x, y, r).length) return false; // but somebody else under the same finger comes first
+    if (C.tried !== undefined && C.off === undefined) {
       if (y > V.hz * V.H) return false;
-      if (C.t - C.tried > 0.1 && V.t - C.push > 0.2) C.push = V.t; // he is trying
+      if (C.full !== undefined && V.t - C.push > 0.2) C.push = V.t; // he is trying
       return true;
     }
-    if (Math.hypot(x - C.f.x, y - C.f.y) < Math.max(r, V.U * 0.1) || Math.hypot(x - mx, y - my) < mr * 1.15) {
-      C.tap = true; // he goes when it has got there, and you have been told about the wing
+    if (it && C.tried === undefined) {
       if (w && !w.by) V.reel(w);
       return true;
     }
-    if (how === 'hold' || y > V.hz * V.H || !TE.game.canLick()) return false;
-    V.shoot(V.hero, { x, y, dead: true }); // there is nothing there
+    if (how === 'hold' || y > V.hz * V.H || (C.off !== undefined && !it) || !TE.game.canLick()) return false;
+    // There is nothing there, or not any more.
+    const m = V.mouthOf(V.hero),
+      k = it ? C.far * 0.8 : 1;
+    V.shoot(V.hero, { x: lerp(m.x, x, k), y: lerp(m.y, y, k), dead: true });
     A.sfx('miss');
     return true;
   }
@@ -291,7 +297,7 @@
     if (!C || C.full === undefined) return;
     const t = C.t - C.full - 0.06,
       gone = C.off === undefined ? 0 : ramp(C.t, C.off, C.off + 0.35),
-      k = V.calm ? 1 : t < 0.08 ? lerp(1.5, 0.94, t / 0.08) : lerp(0.94, 1, ramp(t, 0.08, 0.16));
+      k = V.calm ? 1 : t < 0.08 ? lerp(1.2, 0.95, t / 0.08) : lerp(0.95, 1, ramp(t, 0.08, 0.16));
     if (t <= 0 || gone >= 1) return;
     c.globalAlpha = Math.min(1, t / (V.calm ? 0.25 : 0.04)) * (1 - gone);
     V.text(c, C.sign[0], C.sign[1], C.text, C.z * k, CREAM);
@@ -357,13 +363,15 @@
   let sign = { key: '', cv: null };
   function drawTitle(c, W, H, U) {
     if (title === null) return;
-    // Right across the sky, between the Moon and whoever is sitting at the back.
+    // Right across the sky, between the Moon and whoever is sitting at the back, and as far as the ladder.
     const text = 'Toadal Eclipse',
       [, my, r] = moon(),
+      l = V.lane && ladder(),
+      side = l ? l.x - 24 : W,
       top = my + r,
       room = V.hz * H - U * 0.05 - top,
       em = wide(text),
-      z = clamp(room / 1.35, (W * 0.66) / em, Math.min((W * 0.9) / em, 150)),
+      z = clamp(room / 1.35, (side * 0.7) / em, Math.min((side * 0.93) / em, 150)),
       key = z + '/' + V.dpr,
       w = z * (em + 0.7),
       h = z * 1.7;
@@ -380,13 +388,12 @@
     const k = soft(ramp(title, 0, FADE)) * (1 - soft(ramp(title, FADE + STAYS, FADE * 2 + STAYS))),
       s = V.calm ? 1 : 0.95 + 0.06 * Math.min(1, title / (FADE + STAYS)); // it comes a little nearer all the time, as they do
     c.globalAlpha = k;
-    c.drawImage(sign.cv, W / 2 - (w * s) / 2, top + Math.max(room, z * 1.2) / 2 - (h * s) / 2, w * s, h * s);
+    c.drawImage(sign.cv, side / 2 - (w * s) / 2, top + Math.max(room, z * 1.2) / 2 - (h * s) / 2, w * s, h * s);
     c.globalAlpha = 1;
   }
 
   /* ---------- the rest of the way ---------- */
   // Where the ladder is, in the pond's own pixels. Looked up now and then, because the page does not like being asked.
-  let L = null;
   function ladder() {
     if (!L || V.t - L.at > 0.5 || V.t < L.at || L.W !== V.W || L.H !== V.H || !L.h) {
       const a = $('#climb').getBoundingClientRect(),

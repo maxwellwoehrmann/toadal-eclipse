@@ -351,10 +351,11 @@
     if (!at || S.cards.includes(at) || !CARDS.some(c => c.at === at)) return;
     S.flags.card = 0;
     S.cards.push(at);
-    if (!quietly) arrive(at);
+    if (!quietly) arrive(at, S.cards.length < 2);
     return at;
   }
-  function arrive(at) {
+  // first: nobody has ever written to you, so you do not know what that is on the water, and are told at once.
+  function arrive(at, first) {
     const n = U.el('button', 'post', '<canvas width="96" height="72"></canvas>');
     n.setAttribute('aria-label', 'A postcard');
     const f = TE.icons && TE.icons.UI && TE.icons.UI.card;
@@ -381,7 +382,7 @@
       n.remove();
       U.news('cards'); // it is in the Guide now
     }, 60000);
-    voice('There is a postcard for you.', { p: 2 });
+    voice('There is a postcard for you.', { p: 2, cue: first });
   }
   function landOnWall() {
     const box = $('#bank').getBoundingClientRect();
