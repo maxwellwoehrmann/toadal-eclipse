@@ -653,7 +653,8 @@
       far = 0.24 * Math.exp(-Math.pow(side / (side > 0 ? 0.12 : 0.6), 2)) * (1 - e);
     return { x, y: lerp(V.waterY(LANE), end.y, e) - (V.waterY(far) - V.waterY(0)), z, v: lerp(LANE, end.v, e) - far };
   }
-  // How much of it there would be to see there, 0 to 1: a few points on it, and whoever sits in front of them. A toad is as good as round.
+  // How much of it there would be to see there, 0 to 1: a few points on it, and whoever sits in front of them. A toad is as good as round, and at
+  // the very edge there is the strip that says how far you reach.
   function clear(p) {
     const front = [...V.toads, V.hero].filter(q => q.v > p.v && Math.abs(q.x - p.x) < (q.size + p.z) * 0.6);
     let n = 0;
@@ -662,7 +663,7 @@
         const x = p.x + dx * p.z,
           y = p.y - dy * p.z,
           on = q => Math.hypot((x - q.x) / 0.6, q.hero ? (y - q.y) / 0.6 + q.size : (y - q.y + q.size * 0.36) / 0.42) < q.size;
-        if (x < V.W && !front.some(on)) n++;
+        if (x < V.W - 30 && !front.some(on)) n++;
       }
     return n / 15;
   }
