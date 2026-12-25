@@ -1394,7 +1394,7 @@
       at: [2, 2],
       from: ['wrist', 'rhythm'],
       fx: [p('bounce', 1), x('bounce.share', 1.5)],
-      does: 'Your tongue bounces on to one more fly, and what it bounces on to is worth 50% more.',
+      does: 'Your tongue bounces on to one more fly, and each bounce is worth 50% more.',
       joke: 'There was a snake in the family. We do not discuss it.',
       love: 2
     },

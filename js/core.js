@@ -237,7 +237,7 @@
       const own = (1 + add('click')) * x('click') * all,
         cut = D.perSecAll * add('share');
       D.click = (own + cut) * x('hand');
-      D.clickOn = (own + cut * Math.min(1, 0.2 * x('bounce.share'))) * x('hand');
+      D.clickOn = (own * x('bounce.share') + cut * Math.min(1, 0.2 * x('bounce.share'))) * x('hand');
       D.reflex = add('reflex');
       D.reflexRate = x('no.tongue') === 1 ? D.reflex * D.click : 0;
       D.income = D.perSecAll + D.reflexRate;
