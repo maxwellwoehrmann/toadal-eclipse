@@ -866,10 +866,11 @@
   function falling(c, id, x, y, size, d, z, side) {
     const px = Math.ceil(size / 3) * 3,
       key = [id, px, d, z, side, V.dpr].join(),
-      hour = TE.light.stamp();
+      hour = TE.light.stamp(),
+      room = whereOn(id, 'bulk') / 100;
     let s = stamps.get(key);
     if (!s || s.hour !== hour) {
-      const k = (px / 100) * V.dpr,
+      const k = (px / 100) * V.dpr * room,
         cv = s ? s.cv : document.createElement('canvas');
       if (!s && stamps.size > 40) stamps.clear();
       if (!s) stamps.set(key, (s = { cv }));
@@ -879,6 +880,7 @@
       const g = cv.getContext('2d');
       drawToad(g, id, 100 * k, 160 * k, px * V.dpr, { look: { x: d * 0.6, y: 0.3 }, squash: -1, open: 0.7, dangle: 1 }, 1, z, side);
     }
+    size *= room;
     c.drawImage(s.cv, x - size, y - size * 1.6, size * 2, size * 2.2);
   }
   function drawDrops(c) {

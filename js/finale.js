@@ -195,22 +195,25 @@
   }
 
   // The eclipse, and the second time the game says its own name. The first was hours ago (chase.js).
-  let shape = null;
-  function silhouette(Un) {
+  let shape = null; // { cv, half: how wide it is from the middle outwards, if he is 1 }
+  function silhouette() {
     if (shape) return shape;
     const z = 520,
+      half = whereOn(S.body, 'bulk') / 100,
+      x = z * half,
+      y = z * 1.45,
       cv = document.createElement('canvas');
-    cv.width = z * 2;
+    cv.width = x * 2;
     cv.height = z * 1.7;
     const c = cv.getContext('2d');
-    TE.toads.drawToad(c, S.body, z, z * 1.45, z, { hats: S.worn, warts: g.derived.warts, look: { x: 0, y: -1 } }, 1);
+    TE.toads.drawToad(c, S.body, x, y, z, { hats: S.worn, warts: g.derived.warts, look: { x: 0, y: -1 } }, 1);
     if (S.worn.length) {
-      c.fillRect(z - z * 0.16, whereOn(S.body, 'head', { x: z, y: z * 1.45, size: z }, 18).y, z * 0.32, z * 0.2); // or there would be a gap
+      c.fillRect(x - z * 0.16, whereOn(S.body, 'head', { x, y, size: z }, 18).y, z * 0.32, z * 0.2); // or there would be a gap
     }
     c.globalCompositeOperation = 'source-in';
     c.fillStyle = '#04141a';
-    c.fillRect(0, 0, z * 2, z * 1.7);
-    return (shape = cv);
+    c.fillRect(0, 0, x * 2, z * 1.7);
+    return (shape = { cv, half });
   }
   function eclipse(c, W, H, Un) {
     const k = F.v.ecl;
@@ -238,8 +241,8 @@
     c.restore();
     drawMoon(c, x, y, r);
     const z = r * 1.52,
-      sh = silhouette(Un);
-    c.drawImage(sh, x - z, y + r * 1.0 - z * 1.45, z * 2, z * 1.7);
+      { cv, half } = silhouette();
+    c.drawImage(cv, x - z * half, y + r * 1.0 - z * 1.45, z * 2 * half, z * 1.7);
     c.fillStyle = '#04141a';
     c.fillRect(0, y + r * 0.93, W, H);
     const e = clamp(F.v.title || 0, 0, 1);
