@@ -447,7 +447,7 @@
     return best;
   }
   V.join('touch', (x, y, r, what) => {
-    if (what !== 'tap' || !g || V.tapT !== V.t || nobody() || V.near(x, y, r).length) return false;
+    if (what !== 'tap' || !g || V.tapT !== V.t || nobody() || (TE.game.canLick() && V.near(x, y, r).length)) return false;
     const n = under(x, y);
     if (!n) return false;
     V.grab = { q: V.hero, x, y }; // so that a held finger does not go sweeping as well
@@ -1174,6 +1174,8 @@
       o[at] += o[v] * h;
     }
   }
+  const EDGE = V.flower,
+    FRONT = [0.6, 0.3];
   function wire() {
     g = TE.game;
     S = g.state;
@@ -1187,6 +1189,9 @@
     // they are the rules' eggs, and here is only how they look
     for (const e of S.eggs) if (!eggs.has(e.u)) newEgg(e);
     for (const [u, q] of eggs) if (!S.eggs.includes(q.e)) eggs.delete(u);
+    // the flower stood just there, so it has moved round to the front
+    const f = !away() && wanted(0) ? FRONT : EDGE;
+    if (V.flower !== f) V.flower = f;
     if (nobody()) {
       // Something larger is going on. The two of them leave quietly, and whoever was just coming out waits
       stand();

@@ -89,6 +89,7 @@
     purpleUp: 0,
     bent: null,
     wrapping: new Set(), // parcels that belong to Susan already and are not in the web yet
+    flower: [1.04, 0.02], // where the lotus is on your lily pad, in your own size: to the right, and down (nest.js moves it, if there is a nest there)
     jig: { x: 0, y: 0, lx: 0, ly: 0 }, // Susan, when something is pulling at her, and where she is looking
     hover: false,
     bigFlies: 1,
@@ -2669,13 +2670,17 @@
           c.fillStyle = 'rgba(3,40,42,.35)';
           c.fill();
         } else if (!q.away) pad(c, q.x, q.y + q.dip - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q), now: q.pad });
-        if (q.hero && st.pond === 'garden') {
-          const open = Math.round(10 * (1 - 0.62 * B.light().night) * (S.lotus === undefined ? 1 : S.lotus)) / 10; // it shuts at night, and when it is touched
-          c.globalAlpha = S.seen;
-          thing(c, 'lotus' + open, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), { z: 'hero', own: 0.7, plain: 0.7 });
-          c.globalAlpha = 1;
-        }
+        const [fx, fy] = S.flower,
+          bloom = front => {
+            if (!q.hero || st.pond !== 'garden' || fy > 0.1 !== front) return;
+            const open = Math.round(10 * (1 - 0.62 * B.light().night) * (S.lotus === undefined ? 1 : S.lotus)) / 10; // it shuts at night, and when it is touched
+            c.globalAlpha = S.seen;
+            thing(c, 'lotus' + open, q.x + q.size * fx, q.y + q.size * fy, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), { z: 'hero', own: 0.7, plain: 0.7 });
+            c.globalAlpha = 1;
+          };
+        bloom(false);
         put(c, q);
+        bloom(true);
         if (q.hero && lamp) TE.light.belly(c, q, where(q), lamp.k);
         if (!q.hero && (q.id === 'wood' || allIce)) ice(c, q);
         if (rock) c.restore();
