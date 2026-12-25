@@ -1126,5 +1126,46 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     ok(grown(some.g, some.a) === all && some.r.spent > some.c, 'and then they go on without you: ' + grown(some.g, some.a));
   }
 }
+/* 14. The propeller beanie: it is earned by catching, takes up no room, is never lost, and changes no number. */
+{
+  const g = TE.createGame(null, 0),
+    S = g.state,
+    head = () => S.worn.join(),
+    on = () => S.worn.includes('propeller');
+  S.life.caught = 249;
+  for (let i = 0; i < 4; i++) g.tick(1);
+  ok(!S.hats.propeller && !head(), 'no propeller after 249 flies');
+  S.life.caught = 250;
+  for (let i = 0; i < 4; i++) g.tick(1);
+  ok(S.hats.propeller && head() === 'propeller' && g.derived.hatSlots === 0, 'a propeller after 250, and it is on your head although there is no room for a hat');
+  const sums = () => ['income', 'click', 'all', 'toadMul', 'specialEvery', 'offRate'].map(k => g.recalc()[k]).join(),
+    was = sums();
+  g.wear('propeller', false);
+  ok(!on() && S.hats.propeller, 'you can take it off');
+  ok(sums() === was, 'it changes no number');
+  g.wear('propeller', true);
+  S.spawn = S.laid = 1e9;
+  g.buyGene('memory');
+  for (const id of ['hat1', 'hat2']) ok(g.buyGene(id) && on(), 'it stays on when there is room for more: ' + id);
+  ok(g.derived.hatSlots === 2 && S.worn.includes('leaf'), 'the leaf is on as well');
+  for (const h of ['top', 'cone', 'pot']) {
+    g.giveHat(h);
+    ok(!S.worn.includes(h), 'any other new hat waits to be put on: ' + h);
+    g.wear(h, true);
+    ok(on() && S.worn.filter(q => q !== 'propeller').length === Math.min(2, S.worn.length - 1) && S.worn.includes(h), 'it is never pushed off and never pushes another one off: ' + head());
+  }
+  ok(S.worn.length === 3, 'two hats and a propeller');
+  S.life.made = S.run.made = 1e12;
+  ok(g.metamorphose(), 'a new life');
+  g.hatch('you', 'garden');
+  ok(on() && S.worn.length === 3, 'it comes with you into the next life: ' + head());
+  g.refund();
+  ok(head() === 'propeller', 'when all genes are given back it is the only one that stays');
+  g.hatch('you', 'garden');
+  ok(head() === 'propeller', 'and it still is after hatching');
+  const again = TE.createGame(JSON.parse(JSON.stringify(S)), 0);
+  for (let i = 0; i < 4; i++) again.tick(1);
+  ok(again.state.worn.join() === 'propeller', 'and after a reload');
+}
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

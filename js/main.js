@@ -512,7 +512,7 @@
         if (D.warts < 3) U.refresh();
       })
       .on('hat', h => {
-        voice(h.id === 'leaf' ? 'You have a leaf on your head. It is a hat now.' : `You have a new hat. ${h.name}.`, { p: 3 });
+        voice(h.say || (h.id === 'leaf' ? 'You have a leaf on your head. It is a hat now.' : `You have a new hat. ${h.name}.`), { p: 3 });
       })
       .on('wear', () => {
         V.hero.hats = S.worn;
