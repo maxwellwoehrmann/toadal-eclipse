@@ -561,7 +561,7 @@
     const busy = (!force && performance.now() - touched < 1500) || !!(sweep && !sweep.turn);
     // improvements. The toads underneath have to be on the screen as well, and the bar at the top takes the place of one card, and whoever wants to be king of two
     const room =
-      allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : Math.max(1, (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (under() ? 1 : 0) - (TE.court.waiting() ? 2 : 0));
+      allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : Math.max(1, (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (under() ? 1 : 0) - (TE.court.open() ? 2 : 0));
     const box = $('#ideas'),
       ups = g.upgradesOpen().sort((a, b) => a.cost - b.cost),
       shown = ups.slice(0, allIdeas ? 99 : room),
@@ -1147,7 +1147,7 @@
     L.innerHTML = '';
     if (page === 'toads') {
       if (S.life.kings || S.run.king)
-        L.append(el('p', 'soft', `Late in every life the frogs want a king, and from the second life on a queen as well. If the two are of the same kind: all flies +${Math.round((X.COUPLE - 1) * 100)}%.`));
+        L.append(el('p', 'soft', `Late in every life the frogs want a king, and from the second life on, a little later, a queen as well. If the two are of the same kind: all flies +${Math.round((X.COUPLE - 1) * 100)}%.`));
       for (const q of ALL) {
         const met = S.met[q.id],
           n = el(
@@ -1532,7 +1532,7 @@
     const list = Object.keys(S.buffs)
       .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
       .filter(b => b.q);
-    if (D.raining) list.push({ id: 'rain', q: { name: `${S.pond === 'frozen' ? 'Snow' : 'Rain'}: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: S.rain.left });
+    if (D.raining) list.push({ id: 'rain', q: { name: `${S.pond === 'frozen' ? 'Snow' : 'Rain'}: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: D.x('always.rain') > 1 ? 0 : S.rain.left });
     if (S.act.left > 0) list.push({ id: 'act', q: { name: ACTS[S.act.id] || 'The Moon', fly: '' }, left: S.act.left });
     const k = list.map(b => b.id).join();
     if (k !== buffKey) {
@@ -1654,7 +1654,7 @@
       );
       T.classList.toggle('one', vis.length < 2);
     }
-    flag($('#tabs [data-tab=pond]'), 'new', tab !== 'pond' && TE.court.waiting());
+    flag($('#tabs [data-tab=pond]'), 'new', TE.court.waiting() && (tab !== 'pond' || TE.court.unseen()));
     const b = $('#tabs [data-tab=genes]');
     if (b) {
       if (!b.lastElementChild) b.append(el('i'));
@@ -2205,8 +2205,12 @@
     $('#tabs').onclick = e => {
       const b = e.target.closest('button');
       if (b) {
+        const again = b.dataset.tab === tab;
         TE.audio.sfx('tick');
         show(b.dataset.tab);
+        if (!again) return;
+        owed = 0;
+        $('#p-' + tab).scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' }); // you are here already, so it is the top you want
       }
     };
     $('#many').onclick = e => {

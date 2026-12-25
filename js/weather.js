@@ -23,6 +23,8 @@
     MOST = 24; // drops landing at any one time
   const S = {
     r: 0, // how hard it is raining, 0 to 1
+    hard: 0.5, // half as hard where it never stops
+    mild: false,
     age: 99, // how long for
     after: 0, // how much is left of the light that comes afterwards
     wet: false,
@@ -36,12 +38,14 @@
     const g = TE.game;
     if (!g) return;
     const D = g.derived,
-      always = D.x('always.rain') > 1, // in the rainforest nobody looks up
+      always = D.x('always.rain') > 1 && !(g.state.rain.left > 0), // in the rainforest nobody looks up. A real storm is something else, also there
       on = D.raining && !V.only;
     S.snow = g.state.pond === 'frozen';
     S.pipe = g.state.pond === 'drain';
-    S.r = V.only ? 0 : V.rainK * (always ? 0.5 : 1);
-    if (on && !S.wet) S.age = always ? 99 : 0;
+    S.hard += ((always ? 0.5 : 1) - S.hard) * Math.min(1, dt * 1.6);
+    S.r = V.only ? 0 : V.rainK * S.hard;
+    if (on && (!S.wet || (S.mild && !always))) S.age = always ? 99 : 0;
+    S.mild = always;
     if (!on && S.wet && S.age > 5 && S.age < 98 && !V.only) S.after = AFTER;
     S.wet = on;
     if (on && !always) S.after = 0;

@@ -334,7 +334,7 @@
   }
   // Who takes which. The nearest mouth gets it, unless that one has enough to do already. Several close together go on one tongue.
   function share(flies) {
-    const asleep = q => q.id === 'spadefoot' && !q.hero && !(V.mudK > 0.5),
+    const asleep = q => q.id === 'spadefoot' && !q.hero && !q.at && !(V.mudK > 0.5),
       able = q => here(q) && !V.NO_TONGUE[q.id] && !asleep(q) && !(q.hero && (V.whip || V.tied || !TE.game.canLick())),
       mouths = all()
         .filter(able)
