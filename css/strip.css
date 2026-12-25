@@ -430,10 +430,18 @@
   justify-items: center;
   gap: 5px;
   pointer-events: none;
-  transition: opacity 0.25s;
+  transition: opacity 0.12s;
 }
 #acting.off {
   opacity: 0;
+}
+/* the narrator sits in the same place: he is quick to leave it, and nobody takes it before he has gone */
+#pond:has(#acting:not(.off)) #voice {
+  opacity: 0;
+  transition-duration: 0.12s;
+}
+#acting:not(.off) {
+  transition: opacity 0.2s 0.14s;
 }
 #acting b {
   font: 800 clamp(17px, 3vmin, 23px)/1.15 var(--text);

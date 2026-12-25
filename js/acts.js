@@ -163,6 +163,7 @@
       sign.setAttribute('role', 'status');
       $('#pond').append(sign);
       bar = sign.querySelector('u');
+      sign.offsetWidth; // so that it fades in the first time as well
     }
     n.shown = true;
     $('#pond').classList.add('acting');
