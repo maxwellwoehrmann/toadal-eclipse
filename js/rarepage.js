@@ -217,16 +217,14 @@
     }
     c.restore();
   }
-  // The small pictures in a piece of page. data-drop: 'storm'. data-act: 'storm+moon', the button that comes of the two of them.
+  // The small pictures in a piece of page. data-drop: 'storm'. data-act: 'storm+moon', the button that comes of the two of them. Other files use
+  // this as well (nest.js), so a canvas may have both, and one of them may be empty.
   function ink(box) {
-    for (const cv of box.querySelectorAll('canvas[data-drop]')) {
-      const z = +cv.dataset.z || 26;
-      U.paint(cv, z, z, c => drop(c, cv.dataset.drop, z / 2, z * 0.6, z * 0.35));
-    }
-    for (const cv of box.querySelectorAll('canvas[data-act]')) {
-      const z = +cv.dataset.z || 44,
-        [p, q] = cv.dataset.act.split('+');
-      U.paint(cv, z, z, c => act(c, p, q, z / 2, z / 2, z / 2));
+    for (const cv of box.querySelectorAll('canvas[data-drop], canvas[data-act]')) {
+      const [p, q] = (cv.dataset.act || cv.dataset.drop || '').split('+'),
+        z = +cv.dataset.z || (q ? 44 : 26);
+      if (!X.ELEMENT[p] || (q && !X.ELEMENT[q])) continue;
+      U.paint(cv, z, z, c => (q ? act(c, p, q, z / 2, z / 2, z / 2) : drop(c, p, z / 2, z * 0.6, z * 0.35)));
     }
   }
   // An ability: the same picture as on its button on the water (acts-d.js), and until there is one, the two drops that it is made of.
@@ -324,7 +322,9 @@
     c.save();
     c.translate(x, y);
     if (TE.box && TE.box.crate) {
-      c.scale(z / 118, z / 118); // it is 100 wide, and a little more because we see a side of it
+      // it is 100 wide, and a little more because we see a side of it, and (0, 0) is the middle of the ground under it
+      c.scale(z / 124, z / 124);
+      c.translate(0, -25);
       TE.box.crate(c);
       return c.restore();
     }
@@ -549,10 +549,11 @@
     for (const u of met) seen.add(u);
     draw();
     if (!to) return;
+    // It is enough if the beginning of it can be seen, so for a few lines more nothing moves.
     const a = P.querySelector(to).getBoundingClientRect(),
       b = P.getBoundingClientRect(),
-      by = Math.min(a.bottom - b.bottom, a.top - b.top) + 12;
-    if (by > 0) P.scrollTop += by;
+      by = a.top + Math.min(a.height, 90) - b.bottom;
+    if (by > 30) P.scrollTop += Math.min(by + 14, a.top - b.top - 8);
   }
   function draw() {
     const first = !S.rares.length && !S.life.boxes; // there is one thing to do, so there is one thing on the page
@@ -1236,7 +1237,7 @@
         q = w && w !== r && R.match(w, r);
       if (!q) return '';
       const [p, o] = q.blends,
-        n = b => `<span class="${b.verb === b.mod ? 'gold' : ''}${b.name.length > 13 ? ' long' : ''}">${esc(b.name)}</span>`;
+        n = b => `<span class="${b.verb === b.mod ? 'alike' : ''}${b.name.length > 13 ? ' long' : ''}">${esc(b.name)}</span>`;
       return q.blends.length < 2 ? n(p) : q.blends.length < 3 ? n(p) + n(o) : `${n(p)}<span>and ${q.blends.length - 1} more</span>`;
     }
     function show(fresh) {
