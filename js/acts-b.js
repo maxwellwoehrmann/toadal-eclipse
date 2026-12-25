@@ -50,13 +50,6 @@
     pay(s);
     return true;
   }
-  // The labels at the side make room while there is something on (style.css).
-  let acting = false;
-  function makeWay() {
-    let some = false;
-    for (const k in on) some = some || !!k;
-    if (some !== acting) document.querySelector('#pond').classList.toggle('acting', (acting = some));
-  }
   // The giga frog of a kind: its feet, and how large it is.
   function her(kind) {
     const G = TE.giants || {},
@@ -1065,11 +1058,9 @@
     c.globalAlpha = 1;
   }
   // What has settled on them: a little on top of each eye, as those are what sticks out.
-  V.join('worn', (c, q, pose, foot, z) => {
-    const s = on.wood;
-    if (!s || !s.stiff.has(q)) return;
+  function brows(c, q, pose, foot, z) {
     const L = TE.toads.LOOKS[q.id];
-    if (!L.mouth || L.eye.r < 9) return;
+    if (!L.mouth || !L.eye || L.eye.r < 9) return;
     const f = foot.size / 100,
       y = foot.y + (L.eye.y - L.eye.r * 0.78) * f * (1 - (pose.squash || 0) * 0.2);
     for (const [k, col] of [
@@ -1086,6 +1077,9 @@
       c.fillStyle = col;
       c.fill();
     }
+  }
+  V.join('worn', (c, q, pose, foot, z) => {
+    if (on.wood && on.wood.stiff.has(q)) brows(c, q, pose, foot, z);
   });
   // Only their eyes can move, and they follow whoever is making that noise.
   V.join('pose', (q, pose) => {
@@ -1856,6 +1850,7 @@
     const b = bolt;
     if (!b) return;
     const a = b.t < 0.05 ? 1 : 1 - ramp(b.t, 0.12, 0.42),
+      thin = b.small ? 0.5 : 1,
       way = pts => pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
     c.globalAlpha = a;
     c.lineJoin = 'miter';
@@ -1868,7 +1863,7 @@
       c.strokeStyle = col;
       c.beginPath();
       way(b.main);
-      c.lineWidth = U * w;
+      c.lineWidth = U * w * thin;
       c.stroke();
       c.beginPath();
       for (const p of b.twigs) way(p);
@@ -1926,7 +1921,9 @@
     const { x, y } = ringAt();
     s.end = s.t;
     s.full = s.t >= s.cast.time;
-    s.at = at || (s.full ? [V.hero.x, V.hero.y - V.hero.size * 0.4] : null);
+    s.show = s.sum;
+    s.R0 = s.R;
+    s.at = at;
     for (const n of ['pointerdown', 'keydown']) root.removeEventListener(n, s.stop, { capture: true });
     document.querySelector('#game').classList.remove('still');
     if (s.quietly) {
@@ -1972,9 +1969,9 @@
     if (!s.end) {
       s.k = Math.min(1, s.t / T);
       s.on = Math.min(1, s.t / 1.2);
-      // quick to begin with, so that you can see what is going to happen, and then slower and slower
-      const p = s.cast.auto ? 0.34 * soft(ramp(s.t, 0, 3)) : 1 - Math.pow(1 - ramp(s.t, 0, T - 1.2), 1.35);
-      s.R = lerp(far, -U * 0.24, p);
+      // You are the last one, and then there are a few seconds left to look at it
+      const p = s.cast.auto ? 0.3 * soft(ramp(s.t, 0, 3)) : ramp(s.t, 0.3, T - 2.6);
+      s.R = lerp(far * 0.86, -U * 0.24, p);
       s.sum = g.rares.worth(s.cast, s.k);
       s.show += (s.sum - s.show) * towards(3, dt);
       // One for every second, and everybody can hear it
@@ -1985,10 +1982,10 @@
       }
       if (s.t >= T) return breathe(s);
     } else {
-      // The colour comes back the way it went, only faster
-      const u = ramp(s.t, s.end, s.end + (s.full ? 1.1 : 0.6));
-      s.R = Math.max(s.R, lerp(s.R, far, soft(u)));
-      s.on = Math.min(s.on, 1 - ramp(u, 0.6, 1));
+      // The colour comes back the way it went, only faster. You get yours first
+      const u = ramp(s.t, s.end, s.end + (s.full ? 1.3 : 0.6));
+      s.R = lerp(s.R0, far, u * u * (s.full ? 1 : 2 - u));
+      s.on = Math.min(s.on, 1 - ramp(u, 0.7, 1));
       if (u >= 1) return done2(s);
     }
     slow(s, dt);
@@ -2019,8 +2016,9 @@
   }
   // Two bumps, and then a rest: lub, dub. p: how far through it one is, in beats.
   const lub = p => {
-    const u = p - Math.floor(p);
-    return u < 0.13 ? Math.sin((u / 0.13) * Math.PI) : u > 0.17 && u < 0.31 ? 0.62 * Math.sin(((u - 0.17) / 0.14) * Math.PI) : 0;
+    const u = p - Math.floor(p),
+      b = u < 0.13 ? Math.sin((u / 0.13) * Math.PI) : u > 0.17 && u < 0.31 ? 0.62 * Math.sin(((u - 0.17) / 0.14) * Math.PI) : 0;
+    return V.calm ? b * 0.4 : b;
   };
   function beat(s, dt) {
     const sync = soft(ramp(s.t, 3, s.cast.time - 2));
@@ -2044,34 +2042,40 @@
       if (!cv) panes.set(base, (cv = blow(id, base)));
       return cv;
     };
-  function blow(id, base) {
+  // Any picture at all, blown in glass. col: what colour of glass.
+  function vitrify(base, col) {
     const w = base.width,
       h = base.height,
-      k = w / 220,
       cv = sheet(w, h),
       c = cv.getContext('2d'),
-      L = TE.toads.LOOKS[id];
+      layer = (how, fill) => {
+        c.globalCompositeOperation = how;
+        c.fillStyle = fill;
+        c.fillRect(0, 0, w, h);
+      };
     c.drawImage(base, 0, 0);
-    c.globalCompositeOperation = 'difference';
-    c.fillStyle = '#ffffff';
-    c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = 'color';
-    c.fillStyle = '#4fb2d8';
-    c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = 'multiply';
+    layer('difference', '#ffffff');
+    layer('color', col);
     const q = c.createLinearGradient(0, h * 0.2, 0, h * 0.8);
-    q.addColorStop(0, '#e6fbff');
-    q.addColorStop(1, '#5aa6c4');
-    c.fillStyle = q;
-    c.fillRect(0, 0, w, h);
+    q.addColorStop(0, '#f0fdff');
+    q.addColorStop(1, '#62adc9');
+    layer('multiply', q);
     c.globalCompositeOperation = 'destination-in';
     c.drawImage(base, 0, 0);
     c.globalCompositeOperation = 'source-over';
+    return cv;
+  }
+  const BLUE = '#4fb2d8';
+  function blow(id, base) {
+    const L = TE.toads.LOOKS[id],
+      cv = vitrify(base, mix(BLUE, L.skin && L.skin[0] === '#' ? L.skin : BLUE, 0.2)),
+      c = cv.getContext('2d'),
+      k = base.width / 220;
     if (L.eye && L.eye.r > 8) {
       c.setTransform(k, 0, 0, k, 110 * k, 125 * k);
       c.lineCap = 'round';
-      c.lineWidth = 3.4;
-      c.strokeStyle = '#dffaff';
+      c.lineWidth = 3.6;
+      c.strokeStyle = '#e6fbff';
       for (const d of [-1, 1]) {
         c.beginPath();
         c.arc(d * L.eye.x, L.eye.y - L.eye.r * 0.1, L.eye.r * 0.7, 0.5, Math.PI - 0.5);
@@ -2080,6 +2084,28 @@
     }
     return cv;
   }
+  // A fly, and there is a small light in it.
+  const spark = () =>
+    keep('spark', V.dpr, () => {
+      const base = sheet(96, 96),
+        k = base.getContext('2d');
+      k.translate(48, 48);
+      k.scale(1.45, 1.45);
+      TE.flies.FLIES.fly(k, 0.2, 0);
+      const cv = sheet(96, 96),
+        c = cv.getContext('2d'),
+        q = c.createRadialGradient(48, 56, 1, 48, 56, 27);
+      c.globalAlpha = 0.62;
+      c.drawImage(vitrify(base, '#8fd0e6'), 0, 0);
+      c.globalAlpha = 1;
+      q.addColorStop(0, 'rgba(255,240,200,.95)');
+      q.addColorStop(0.16, 'rgba(255,212,130,.62)');
+      q.addColorStop(0.5, 'rgba(255,190,100,.16)');
+      q.addColorStop(1, 'rgba(255,190,100,0)');
+      c.fillStyle = q;
+      c.fillRect(0, 0, 96, 96);
+      return cv;
+    });
   const heart = () =>
     keep('heart', V.dpr, () => {
       const cv = sheet(160, 160),
@@ -2136,7 +2162,15 @@
   function drawMotes(c, s) {
     const { W, H, U } = V,
       hz = V.hz * H,
+      M = V.moon,
       z = clamp(U / 700, 0.7, 1.4);
+    if (!M.gone && !M.up && M.act !== 'off') {
+      // it is the only one who was out there already
+      const r = M.r * Math.min(W, H * 1.15) * 1.064;
+      c.globalAlpha = 0.62 * clear(s, M.x * W, M.y * H);
+      c.drawImage((M.full < 1 && M.art) || TE.backdrop.moonSprite(), M.x * W - r, M.y * H - r, r * 2, r * 2);
+      c.globalAlpha = 1;
+    }
     c.fillStyle = '#eaf6ff';
     c.beginPath();
     for (let i = 0; i < 84; i++) {
@@ -2202,74 +2236,58 @@
     c.fill();
   }
   // Somebody lives under all of this. He is very old, and it has never come up.
+  // His outline, nose first, in shares of his length: along the back, round the tail, and home along the belly.
+  const CARP = [
+    [0, 0.012], [0.045, -0.03], [0.13, -0.078], [0.25, -0.118], [0.33, -0.13], [0.375, -0.192], [0.42, -0.198], [0.52, -0.158], [0.61, -0.142], [0.645, -0.098], [0.75, -0.062], [0.835, -0.038],
+    [0.9, -0.095], [0.985, -0.158], [0.968, -0.07], [0.925, 0.004], [0.962, 0.075], [0.985, 0.15], [0.9, 0.092], [0.835, 0.034],
+    [0.755, 0.052], [0.735, 0.112], [0.68, 0.122], [0.665, 0.076], [0.53, 0.104], [0.505, 0.168], [0.44, 0.176], [0.42, 0.117], [0.3, 0.122], [0.17, 0.1], [0.06, 0.062], [0.008, 0.036]
+  ];
   function drawFish(c, s) {
-    const { W, H, U } = V,
-      t = s.t - 4.2,
-      L = U * 0.6;
-    if (t < 0 || !TE.backdrop.wetAt(g.state.pond, 0.5, 0.6) && g.state.pond !== 'frozen') return;
-    const x = W + L * 0.55 - t * U * 0.155,
-      y = V.waterY(0.55) + Math.sin(t * 0.35) * U * 0.03;
-    if (x < -L * 0.7) return;
-    const a = clear(s, clamp(x, 0, W), y),
-      N = 16,
-      up = [],
-      down = [];
-    if (a < 0.05) return;
-    // from his nose to where his tail starts: how thick, and how far to one side by now
-    for (let i = 0; i <= N; i++) {
-      const u = i / N,
-        w = L * 0.115 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + u * 0.92)), 0.72) * (1 - 0.35 * u) + L * 0.012,
-        side = Math.sin(t * 1.9 - u * 3.1) * L * 0.045 * u * u * 1.6;
-      up.push([x - L / 2 + u * L, y + side - w]);
-      down.unshift([x - L / 2 + u * L, y + side + w * 0.92]);
-    }
-    const end = up[N],
-      tail = Math.sin(t * 1.9 - 3.5) * L * 0.06;
+    const { W, U } = V,
+      t = s.t - 3.4,
+      L = U * 0.72;
+    if (t < 0 || TE.water.ground(W / 2, V.waterY(0.55)) === 'mud') return;
+    const x0 = W + L * 0.05 - t * U * 0.145,
+      y0 = V.waterY(0.6) + Math.sin(t * 0.35) * U * 0.03,
+      a = clear(s, clamp(x0 + L * 0.35, 0, W), y0),
+      // he is in no hurry. It starts at his nose and gets to his tail a good deal later
+      at = (u, v) => [x0 + u * L, y0 + (v + Math.sin(t * 1.7 - u * 3.4) * 0.055 * u * u) * L],
+      way = pts => pts.forEach((p, i) => (i ? c.lineTo(...at(...p)) : c.moveTo(...at(...p))));
+    if (a < 0.05 || x0 < -L) return;
     c.globalAlpha = a;
+    c.lineJoin = c.lineCap = 'round';
     c.beginPath();
-    TE.draw.smooth(c, [...up, [end[0] + L * 0.17, end[1] + tail - L * 0.1], [end[0] + L * 0.11, end[1] + tail + L * 0.015], [end[0] + L * 0.18, end[1] + tail + L * 0.13], ...down]);
-    c.fillStyle = 'rgba(120,196,220,.17)';
+    TE.draw.smooth(c, CARP.map(p => at(...p)));
+    c.fillStyle = 'rgba(96,178,208,.24)';
     c.fill();
-    c.lineWidth = Math.max(1.4, U * 0.0036);
-    c.lineJoin = 'round';
-    c.strokeStyle = 'rgba(206,244,255,.62)';
+    c.lineWidth = Math.max(1.6, U * 0.0044);
+    c.strokeStyle = 'rgba(214,247,255,.78)';
     c.stroke();
-    // his bones, his gills, one eye, and a fin
+    // his bones, his gills, and what he has on his chin
     c.beginPath();
-    for (let i = 3; i < N; i++) {
-      const [ux, uy] = up[i],
-        [dx, dy] = down[N - i],
-        my = (uy + dy) / 2;
-      if (i > 3) {
-        const p = up[i - 1],
-          q = down[N - i + 1];
-        c.moveTo(p[0], (p[1] + q[1]) / 2);
-        c.lineTo(ux, my);
-      }
-      if (i > 5 && i < N - 1) {
-        c.moveTo(ux, my);
-        c.quadraticCurveTo(ux + L * 0.012, lerp(my, uy, 0.5), ux + L * 0.03, lerp(my, uy, 0.72));
-        c.moveTo(dx, my);
-        c.quadraticCurveTo(dx + L * 0.012, lerp(my, dy, 0.5), dx + L * 0.03, lerp(my, dy, 0.72));
-      }
+    way([[0.19, -0.004], [0.4, -0.012], [0.62, -0.006], [0.84, 0]]);
+    for (let i = 0; i < 11; i++) {
+      const u = 0.27 + i * 0.05,
+        h = 0.085 * Math.sin(Math.PI * clamp((u - 0.02) / 0.95, 0, 1)) + 0.012;
+      way([[u, -0.008], [u + 0.022, -h * 0.62], [u + 0.05, -h]]);
+      way([[u, -0.008], [u + 0.022, h * 0.6], [u + 0.05, h * 0.96]]);
     }
-    c.lineWidth = Math.max(1, U * 0.0022);
-    c.strokeStyle = 'rgba(206,244,255,.3)';
+    c.lineWidth = Math.max(1, U * 0.0024);
+    c.strokeStyle = 'rgba(214,247,255,.36)';
     c.stroke();
-    const ey = (up[1][1] + down[N - 1][1]) / 2;
     c.beginPath();
-    c.arc(x - L * 0.36, ey, L * 0.075, -0.95, 0.95);
-    c.moveTo(x - L * 0.2, ey + L * 0.05);
-    c.quadraticCurveTo(x - L * 0.1, ey + L * 0.15, x - L * 0.05, ey + L * 0.16);
-    c.quadraticCurveTo(x - L * 0.07, ey + L * 0.1, x - L * 0.1, ey + L * 0.055);
-    c.strokeStyle = 'rgba(206,244,255,.5)';
+    way([[0.155, -0.062], [0.188, -0.03], [0.194, 0.012], [0.172, 0.062], [0.15, 0.084]]);
+    way([[0.012, 0.03], [0.022, 0.058], [0.018, 0.078]]);
+    way([[0.032, 0.04], [0.046, 0.064], [0.046, 0.084]]);
+    c.lineWidth = Math.max(1.2, U * 0.003);
+    c.strokeStyle = 'rgba(214,247,255,.6)';
     c.stroke();
-    oval(c, x - L * 0.42, ey - L * 0.012, L * 0.0125, L * 0.0125);
-    c.fillStyle = '#e9fbff';
+    const [ex, ey] = at(0.082, -0.022);
+    oval(c, ex, ey, L * 0.0135, L * 0.0135);
+    c.fillStyle = '#effcff';
     c.fill();
-    beating(c, x - L * 0.235, ey + L * 0.012, L * 0.11, lub(lerp(s.t * 0.5, s.t, soft(ramp(s.t, 8, 13)))), a);
-    c.globalAlpha = 1;
-    if (s.t > 7.4 && x < W * 0.72 && s.quietly && !s.end && TE.main.once('carp')) TE.main.voice('There is somebody down there. There always has been.', { p: 4 });
+    beating(c, ...at(0.245, 0.03), L * 0.085, lub(lerp(s.t * 0.5, s.t, soft(ramp(s.t, 8, 13)))), a);
+    if (x0 < W * 0.62 && s.quietly && !s.end && TE.main.once('carp')) TE.main.voice('There is somebody down there. There always has been.', { p: 4 });
   }
   const beating = (c, x, y, z, b, a) => {
     const f = z * (1.5 + 0.55 * b);
@@ -2287,9 +2305,9 @@
           b = hearts.get(key),
           p = b ? lub(b.p) : 0,
           sq = 1 + p * 0.012;
-        c.globalAlpha = a * 0.8;
+        c.globalAlpha = a * 0.68;
         c.drawImage(cv, x - 110 * k * sq, y - 125 * k, 220 * k * sq, 170 * k);
-        beating(c, x, y - size * up, size * (q && q.hero ? 0.12 : 0.13), p, a);
+        beating(c, x, y - size * up, size * (q && q.hero ? 0.15 : 0.17), p, a);
       };
     // the large ones first, as far as they can be seen over the bank
     const G = TE.giants;
@@ -2327,6 +2345,33 @@
     drawRoots(c, s);
     drawFish(c, s);
     drawGlassy(c, s);
+    for (const f of V.flies) {
+      const a = f.dead ? 0 : clear(s, f.x, f.y),
+        z = f.size * 1.15;
+      if (a < 0.05) continue;
+      if (f.special) {
+        // An odd one is odd whatever happens. It would be a pity about the silence
+        c.globalAlpha = a;
+        c.drawImage(glow(), f.x - z * 1.5, f.y - z * 1.5, z * 3, z * 3);
+        TE.flies.drawFly(c, f.type, f.x, f.y, f.size * 1.12 * f.grow, f.t, 0);
+        continue;
+      }
+      c.globalAlpha = a * (0.66 + 0.3 * Math.sin(V.t * 1.6 + f.seed));
+      c.drawImage(spark(), f.x - z, f.y - z, z * 2, z * 2);
+    }
+    c.globalAlpha = 1;
+    if (s.end && s.R > 4) {
+      // where the colour has got to by now
+      const [x, y] = s.C;
+      c.beginPath();
+      c.arc(x, y, s.R, 0, TAU);
+      c.lineWidth = U * 0.02;
+      c.strokeStyle = s.full ? `rgba(255,226,122,${0.34 * s.on})` : `rgba(214,247,255,${0.22 * s.on})`;
+      c.stroke();
+      c.lineWidth = U * 0.005;
+      c.strokeStyle = s.full ? `rgba(255,246,214,${0.9 * s.on})` : `rgba(240,252,255,${0.6 * s.on})`;
+      c.stroke();
+    }
     // Every beat goes out over the water, and the later it gets the further it goes
     const k = s.pulse / 1.4;
     if (k < 1 && s.t > 1 && !s.end) {
@@ -2388,9 +2433,310 @@
     if (s.t < 1.6) pose.cheeks = Math.max(pose.cheeks || 0, 0.7 * ramp(s.t, 0.1, 0.4) * (1 - ramp(s.t, 1, 1.6)));
   });
 
+  /* ---------- small versions ---------- */
+  // What a hundred of them do now and then, of their own accord. A second or two, and nobody has to do anything about it.
+  const free = q => !q.dropY && !q.up && !q.on && !q.home && !q.away && !q.mood && !q.show && !q.hidden && !q.gone,
+    ours = kind => V.toads.filter(q => q.id === kind && free(q));
+  let frosts = [], // where it has got cold: { x, y, r, t }
+    drizzle = null; // a cloud that belongs to one of them
+  const small = {
+    // five of them, on a day like any other
+    surinam() {
+      const q = pick(ours('surinam'));
+      if (!q) return;
+      for (let i = 0; i < 5; i++)
+        V.after(0.1 + i * 0.14, () => {
+          if (shut() || !V.toads.includes(q)) return;
+          const x = q.x + rnd(-0.2, 0.2) * q.size,
+            y = q.y - q.size * 0.04;
+          q.sqv += 5;
+          V.smack(x, y, V.U * 0.01);
+          sfx('pop1', { n: i, pan: pan(x) });
+          jump({ x, y, up: V.U * rnd(0.12, 0.2), T: rnd(0.7, 0.9), z: V.U * 0.04, to: landingNear(q) });
+        });
+    },
+    // It gets cold round one of them, and whoever is sitting next to it has frost on their eyes
+    wood() {
+      const q = pick(ours('wood'));
+      if (!q) return;
+      frosts.push({ x: q.x, y: q.y, r: V.U * 0.17, t: 0, seed: 1 + Math.floor(rnd(0, 999)) });
+      sfx('icerace', { v: 0.4, pan: pan(q.x) });
+      V.after(1.25, () => {
+        if (shut() || !V.toads.includes(q)) return;
+        q.cracked = V.t;
+        sfx('chip', { pan: pan(q.x) });
+        V.burst(q.x, q.y - q.size * 0.5, 6, ['#ffffff', '#d8f4ff'], 0.7, 0.9);
+        V.strike(q);
+      });
+    },
+    // They have all had the same thought. One of them does something about it
+    cane() {
+      const a = ours('cane').sort((p, q) => p.x - q.x);
+      a.forEach((q, i) => V.after(i * 0.13, () => (q.lips = V.t)));
+      if (a.length) V.after(a.length * 0.13 + 0.45, () => !shut() && V.strike(pick(a)));
+    },
+    // a small cloud, for private use
+    spadefoot() {
+      const q = pick(ours('spadefoot'));
+      if (q && !drizzle) drizzle = { q, t: 0, hit: false };
+    },
+    // now you see them, and now you see what they had for breakfast
+    glass() {
+      for (const q of ours('glass')) q.clear = V.t;
+    }
+  };
+  const landingNear = q => {
+    let p = null;
+    for (let i = 0; i < 8; i++) {
+      p = [clamp(q.x + rnd(-0.2, 0.2) * V.U, V.U * 0.04, V.W - V.U * 0.04), clamp(q.y + rnd(-0.02, 0.09) * V.U, V.hz * V.H + 6, V.H - 6)];
+      if (!TE.water.padAt(...p)) break;
+    }
+    return p;
+  };
+  function stepSmall(dt) {
+    for (const f of frosts) f.t += dt;
+    if (frosts.length) frosts = frosts.filter(f => f.t < 1.7);
+    const d = drizzle;
+    if (!d) return;
+    const q = d.q,
+      was = d.t;
+    d.t += dt;
+    if (shut() || !V.toads.includes(q) || !free(q) || d.t > 2.1) {
+      if (d.rose) delete q.rise;
+      return void (drizzle = null);
+    }
+    if (d.rose || q.rise === undefined) (d.rose = true), (q.rise = Math.max(V.mudK || 0, 0.9 * ramp(d.t, 0.35, 0.6) * (1 - ramp(d.t, 1.8, 2.1))));
+    if (was < 0.95 && d.t >= 0.95) {
+      const x = q.x,
+        y = q.y - V.U * 0.29,
+        f = V.flies.filter(f => V.plain(f) && !f.still && Math.hypot(f.x - x, f.y - y) < V.U * 0.42).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+      sfx('zap', { far: 1, pan: pan(x) });
+      if (!f) return;
+      bolt = { t: 0, main: jag(x, y + V.U * 0.02, f.x, f.y, 5, 0.3), twigs: [], small: true };
+      V.smack(f.x, f.y, f.size * 0.6);
+      f.dead = true;
+      falling.push({ id: f.look || f.type, x: f.x, y: f.y, x0: f.x, y0: f.y, z: f.size * f.grow, q, t: -0.1, T: 0.5, s: f.seed, spin: 7, puff: 0 });
+    }
+  }
+  // Frost on the water, for as long as it lasts.
+  function drawFrosts(c, W, H, U) {
+    if (!frosts.length) return;
+    const F = frosty();
+    for (const f of frosts) {
+      const k = eOut(ramp(f.t, 0, 0.4)),
+        a = 1 - ramp(f.t, 1.25, 1.7),
+        r = seeded(f.seed);
+      c.beginPath();
+      for (let i = 0; i < 26; i++) {
+        const h = (i / 26) * TAU,
+          R = f.r * k * (i & 1 ? 0.86 + 0.4 * r() : 0.7 + 0.1 * r());
+        c.lineTo(f.x + Math.cos(h) * R, f.y + Math.sin(h) * R * 0.36);
+      }
+      c.closePath();
+      c.globalAlpha = a;
+      c.fillStyle = alpha(F.ice, 0.62);
+      c.fill();
+      c.lineJoin = 'round';
+      c.lineWidth = Math.max(1.4, U * 0.003);
+      c.strokeStyle = F.pale;
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+  function drawDrizzle(c, W, H, U) {
+    const d = drizzle;
+    if (!d) return;
+    const q = d.q,
+      k = spring(ramp(d.t, 0, 0.3)) * (1 - ramp(d.t, 1.75, 2.1)),
+      x = q.x + Math.sin(d.t * 2) * U * 0.006,
+      y = q.y - U * 0.29,
+      w = U * 0.085 * Math.max(0, k),
+      wet = ramp(d.t, 0.3, 0.5) * (1 - ramp(d.t, 1.6, 1.8));
+    if (w < 1) return;
+    if (wet > 0) {
+      c.beginPath();
+      for (let i = 0; i < 9; i++) {
+        const u = (d.t * 2.6 + i * 0.37) % 1,
+          px = x + (((i * 5) % 9) / 8 - 0.5) * w * 1.7;
+        c.moveTo(px, y + w * 0.3 + u * U * 0.2);
+        c.lineTo(px - U * 0.003, y + w * 0.3 + u * U * 0.2 + U * 0.02);
+      }
+      c.lineCap = 'round';
+      c.lineWidth = Math.max(1.4, U * 0.0032);
+      c.strokeStyle = `rgba(222,246,250,${0.85 * wet})`;
+      c.stroke();
+    }
+    // grey, with a flat bottom, and rather pleased with itself
+    const puffs = (more, col) => {
+      c.beginPath();
+      for (const [a, b, r] of [
+        [-0.72, 0.06, 0.4],
+        [-0.26, -0.24, 0.5],
+        [0.3, -0.18, 0.46],
+        [0.76, 0.08, 0.36],
+        [0, 0.12, 0.44]
+      ]) {
+        c.moveTo(x + a * w + r * w + more, y + b * w);
+        c.ellipse(x + a * w, y + b * w, r * w + more, r * w * 0.82 + more, 0, 0, TAU);
+      }
+      c.fillStyle = col;
+      c.fill();
+    };
+    puffs(Math.max(2, U * 0.0045), INK);
+    puffs(0, TE.light.col('#8fa6b0', 'near'));
+    c.save();
+    c.beginPath();
+    c.rect(x - w * 2, y + w * 0.06, w * 4, w * 2);
+    c.clip();
+    puffs(0, TE.light.col('#6d8692', 'near'));
+    c.restore();
+  }
+  V.join('pose', (q, pose) => {
+    if (q.clear !== undefined) {
+      const k = (V.t - q.clear) / 1.7;
+      if (k >= 1 || k < 0) delete q.clear;
+      else pose.fade = 1 - 0.8 * soft(Math.min(1, Math.sin(Math.PI * k) * 1.6));
+    }
+    if (q.lips !== undefined) pose.look = { x: 0.3, y: -0.5 };
+    for (const f of frosts)
+      if (f.t < 1.25 && f.t > 0.2 && !q.hero && q.id !== 'wood' && Math.hypot(q.x - f.x, (q.y - f.y) * 2) < f.r * 1.15) {
+        pose.squash = 0.15;
+        pose.blink = 0;
+        pose.wide = 0.8;
+        pose.puff = 0;
+        pose.look = { x: Math.sign(f.x - q.x) * 0.9, y: 0 };
+        pose.cold = 1;
+      }
+  });
+  V.join('worn', (c, q, pose, foot, z) => {
+    if (pose.cold) brows(c, q, pose, foot, z);
+    if (q.lips !== undefined) {
+      const u = (V.t - q.lips) / 0.7;
+      if (u >= 1 || u < 0) delete q.lips;
+      else lick(c, { id: q.id, x: foot.x, y: foot.y, size: foot.size, sq: pose.squash || 0 }, u);
+    }
+    if (q.clear === undefined || pose.fade > 0.97) return;
+    // what is left of it is a drawing in light, and a heart
+    const id = TE.variants.of(q),
+      k = foot.size / 100,
+      a = 1 - pose.fade;
+    c.globalAlpha = a * 0.9;
+    c.drawImage(glassy(id, foot.size * V.dpr), foot.x - 110 * k, foot.y - 125 * k, 220 * k, 170 * k);
+    beating(c, foot.x, foot.y - foot.size * 0.29, foot.size * 0.19, lub((V.t - q.clear) * 1.7), a);
+  });
+
+  /* ---------- for the buttons ---------- */
+  // In a circle of radius r around (0, 0), and most of the time that is no larger than a fingernail. Drawn as if r were 24.
+  const icon = paint => (c, r) => {
+      c.save();
+      c.scale(r / 24, r / 24);
+      c.lineCap = c.lineJoin = 'round';
+      paint(c);
+      c.restore();
+    },
+    fill = (c, col, edge, w = 3) => {
+      if (edge) {
+        c.lineWidth = w;
+        c.strokeStyle = edge;
+        c.stroke();
+      }
+      c.fillStyle = col;
+      c.fill();
+    };
+  const icons = {
+    // a back, a window with the light on, and somebody who has just left by it
+    surinam: icon(c => {
+      oval(c, 0, 17, 21, 12);
+      fill(c, '#977a62', '#38291f', 4);
+      oval(c, 0, 11.5, 7, 4);
+      fill(c, '#ffd57a', '#38291f', 2.4);
+      c.beginPath();
+      for (const d of [-1, 1]) {
+        c.moveTo(d * 11, 0);
+        c.lineTo(d * 14, 5);
+      }
+      c.lineWidth = 2.6;
+      c.strokeStyle = CREAM;
+      c.stroke();
+      c.beginPath();
+      c.ellipse(0, -7, 10, 7.6, 0, 0, TAU);
+      for (const d of [-1, 1]) {
+        c.moveTo(d * 6 + 4.6, -13.5);
+        c.arc(d * 6, -13.5, 4.6, 0, TAU);
+      }
+      fill(c, '#d0ab77', '#3f2c17', 4);
+      for (const d of [-1, 1]) {
+        oval(c, d * 6, -13.8, 2.2, 2.4);
+        c.fillStyle = '#241708';
+        c.fill();
+      }
+      c.beginPath();
+      c.moveTo(-5, -5);
+      c.quadraticCurveTo(0, -1, 5, -5);
+      c.lineWidth = 2;
+      c.strokeStyle = '#3f2c17';
+      c.stroke();
+    }),
+    wood: icon(c => {
+      c.beginPath();
+      flake(c, 0, 0, 18.5, Math.PI / 2, 2.5);
+      c.fillStyle = '#f2fcff';
+      c.fill();
+    }),
+    // the leaf, and where the light has stopped
+    cane: icon(c => {
+      const a = GAP + TAU / 16;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.arc(0, 0, 18, a, a + TAU - TAU / 8);
+      c.closePath();
+      fill(c, '#6bb04f', '#173f27', 4);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.arc(0, 0, 17, a + (TAU / 8) * 4, a + (TAU / 8) * 5);
+      c.closePath();
+      fill(c, GOLD);
+      c.scale(0.53, 0.53);
+      TE.flies.FLIES.fly(c, 0.35, 0);
+    }),
+    spadefoot: icon(c => {
+      c.beginPath();
+      for (const [x, y, r] of [
+        [-8.5, -4, 7.6],
+        [1, -9, 9],
+        [9.5, -4, 7]
+      ]) {
+        c.moveTo(x + r, y);
+        c.arc(x, y, r, 0, TAU);
+      }
+      c.rect(-9, -6, 19, 9);
+      fill(c, '#b9cbd2', '#22333c', 3.4);
+      c.beginPath();
+      [[2.5, -1], [-6, 10], [-0.5, 10], [-3.5, 20], [8, 6.5], [2.4, 6.5], [6, -1]].forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      c.closePath();
+      fill(c, GOLD, '#22333c', 3.4);
+    }),
+    glass: icon(c => {
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU - Math.PI / 2 + 0.12;
+        c.moveTo(Math.cos(a) * 18.5, Math.sin(a) * 18.5);
+        c.arc(0, 0, 18.5, a, a + TAU / 10 - 0.24);
+      }
+      c.lineWidth = 3;
+      c.strokeStyle = '#dff7ff';
+      c.stroke();
+      c.beginPath();
+      c.moveTo(0, 10.5);
+      c.bezierCurveTo(-17, -1, -10.5, -12.5, 0, -4.5);
+      c.bezierCurveTo(10.5, -12.5, 17, -1, 0, 10.5);
+      fill(c, '#e5453f', '#5c1422', 3);
+    })
+  };
+
   /* ---------- hooks ---------- */
   V.join('step', dt => {
-    if (!g) return;
+    if (!g && !(g = TE.game)) return;
     for (const k in on) {
       on[k].was = on[k].t;
       on[k].t += dt;
@@ -2400,16 +2746,16 @@
     stepCane(dt);
     stepSpade(dt);
     stepGlass(dt);
-    makeWay();
+    stepSmall(dt);
   });
   V.join('sky', (c, W, H, U) => {
     drawRoof(c, W, H, U);
   });
   V.join('water', (c, W, H, U) => {
+    drawFrosts(c, W, H, U);
     drawWet(c, W, H, U);
   });
   V.join('middle', (c, W, H, U) => {
-    drawGlass(c, W, H, U);
     drawHer(c, W, H, U);
     drawDark(c, W, H, U);
   });
@@ -2417,11 +2763,14 @@
     drawKids(c, W, H, U);
     drawCane(c, W, H, U);
     drawBeam(c, W, H, U);
+    drawDrizzle(c, W, H, U);
   });
   V.join('front', (c, W, H, U) => {
     drawGone(c, W, H, U);
     drawBolt(c, W, H, U);
   });
+  // The glass is over everything in the pond, but under everybody's numbers.
+  V.join('top', drawGlass, true);
   V.join('top', (c, W, H, U) => {
     drawRing(c, W, H, U);
     drawBorn(c, W, H, U);
@@ -2433,9 +2782,10 @@
   const at = (d, up = 24) => hz(degree(d) + up);
   Object.assign(A.SFX, {
     // Frost, coming across in a hurry: a great many small things, each a little higher than the last.
-    icerace(d, t) {
-      hiss(d, t, 0.6, 0.3, 700, 5200, 0.8);
-      for (let i = 0; i < 16; i++) hit(out(d, rnd(-0.7, 0.7), t), t + 0.02 + i * 0.032, { f: at(8 + i), a: 1, d: 90 + i * 6, l: 0.05 + 0.02 * Math.random() });
+    icerace(d, t, o) {
+      const v = o.v || 1;
+      hiss(d, t, 0.6, 0.3 * v, 700, 5200, 0.8);
+      for (let i = 0; i < 16; i++) hit(out(d, rnd(-0.7, 0.7), t), t + 0.02 + i * 0.032, { f: at(8 + i), a: 1, d: 90 + i * 6, l: (0.05 + 0.02 * Math.random()) * v });
     },
     // Shut.
     frozen(d, t) {
@@ -2598,10 +2948,11 @@
       for (const p of [-0.6, 0.6]) grit(out(d, p, t), t + 0.12, { f: 1500, f1: 380, q: 0.7, a: 40, d: 900, l: 0.26 });
     }
   });
-  TE.acts.add('giga.glass', { cast: hold, hint: 'Touch nothing' });
-  TE.acts.add('giga.surinam', { cast: term, hint: 'Tap them as they fly' });
-  TE.acts.add('giga.wood', { cast: freeze, hint: 'Break the ice' });
-  TE.acts.add('giga.spadefoot', { cast: storm, hint: t => (t.raining ? 'Point at the flies' : '') });
-  TE.acts.add('giga.cane', { cast: deal, hint: 'Tap the leaf to take it' });
+  const add = (kind, cast, hint) => TE.acts.add('giga.' + kind, { cast, hint, small: small[kind], icon: icons[kind] });
+  add('surinam', term, 'Tap them as they fly');
+  add('wood', freeze, 'Break the ice');
+  add('cane', deal, 'Tap the leaf to take it');
+  add('spadefoot', storm, t => (t.raining ? 'Point at the flies' : ''));
+  add('glass', hold, 'Touch nothing');
   TE.actsb = { on, kids: () => kids };
 })(typeof window !== 'undefined' ? window : globalThis);

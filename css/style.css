@@ -988,7 +988,6 @@ em {
 .reaching .stop b,
 .croaking .stop b,
 .paired .stop b,
-.acting .stop b,
 .landed .stop b {
   visibility: hidden;
 }
