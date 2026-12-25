@@ -280,31 +280,28 @@
       c.fillStyle = col;
       c.fill();
     });
-  // A quaver, for whoever has the sound off.
-  const quaver = col =>
-    sheet('quaver' + col, 48, 60, c => {
-      const shape = () => {
-        c.beginPath();
-        c.ellipse(16, 45, 9.5, 7.2, -0.35, 0, TAU);
-        c.fill();
-        c.stroke();
-      };
-      c.lineCap = c.lineJoin = 'round';
-      for (const [w, col2] of [
-        [11, INK],
-        [4.6, col]
-      ]) {
-        c.strokeStyle = c.fillStyle = col2;
-        c.lineWidth = w;
-        c.beginPath();
-        c.moveTo(24.5, 43);
-        c.lineTo(24.5, 11);
-        c.quadraticCurveTo(29, 21, 39, 25);
-        c.stroke();
-        c.lineWidth = w - 4;
-        shape();
-      }
-    });
+  // A quaver, for whoever has the sound off. It is 48 wide and 60 high.
+  function note(c, col) {
+    c.lineCap = c.lineJoin = 'round';
+    for (const [w, ink] of [
+      [11, INK],
+      [4.6, col]
+    ]) {
+      c.strokeStyle = c.fillStyle = ink;
+      c.lineWidth = w;
+      c.beginPath();
+      c.moveTo(24.5, 43);
+      c.lineTo(24.5, 11);
+      c.quadraticCurveTo(29, 21, 39, 25);
+      c.stroke();
+      c.lineWidth = w - 4;
+      c.beginPath();
+      c.ellipse(16, 45, 9.5, 7.2, -0.35, 0, TAU);
+      c.fill();
+      c.stroke();
+    }
+  }
+  const quaver = col => sheet('quaver' + col, 96, 120, c => (c.scale(2, 2), note(c, col)));
   // A circle in two strokes: the dark one underneath, and the one you are meant to see.
   function hoop(c, x, y, r, w, col, a = 1) {
     if (r <= 0 || a <= 0) return;
@@ -1801,7 +1798,9 @@
     // a note, and a ring that has got there
     peeper: icon(c => {
       hoop(c, 0, 0, 18.5, 3, GOLD);
-      c.drawImage(quaver(CREAM), -10.8, -14.6, 22.4, 28);
+      c.translate(-10.8, -14.6);
+      c.scale(0.467, 0.467);
+      note(c, CREAM);
     }),
     redeye: icon(c => {
       oval(c, 0, 0, 18.5, 18.5);
@@ -1858,8 +1857,8 @@
         c.strokeStyle = col;
         c.stroke();
       }
-      bug(c, -9, 10, 23, -0.25);
-      bug(c, 9, -8, 23, 0.25);
+      bug(c, -8, 9, 21.5, -0.25);
+      bug(c, 8.5, -8, 21.5, 0.25);
     })
   };
 
