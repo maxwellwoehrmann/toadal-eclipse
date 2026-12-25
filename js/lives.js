@@ -588,7 +588,7 @@
   }
   // Clear, with somebody in it who keeps turning over.
   function jelly(c, e, r) {
-    const K = LOOKS[V.eggKind] || LOOKS.you,
+    const K = LOOKS[TE.variants.me() || V.eggKind] || LOOKS.you, // one of your rares has colours of its own
       w = Math.sin(V.t * 34) * e.wob * (V.calm ? 0.03 : 0.12),
       k = 1 + Math.sin(V.t * 1.7) * 0.02 + e.wob * (V.calm ? 0.01 : 0.06),
       turn = V.t * 0.5 + e.n * 1.2;
@@ -893,7 +893,7 @@
   function swim(c, U, near) {
     const [x, y, a, k, deep] = lap(U);
     if (deep > -0.12 !== near) return;
-    const K = TE.light.look(V.hero.id, 'hero');
+    const K = TE.light.look(TE.variants.of(V.hero), 'hero');
     oval(c, x, y + U * 0.018, U * 0.052, U * 0.016);
     c.fillStyle = 'rgba(3,36,40,.28)';
     c.fill();
@@ -924,7 +924,7 @@
       s = lerp(0.32, 1, k * k),
       z = q.size * s,
       tail = 1 - k / 0.75,
-      K = TE.light.look(q.id, 'hero');
+      K = TE.light.look(TE.variants.of(q), 'hero');
     if (tail > 0)
       for (const [w, col] of [
         [z * 0.22, K.ink],
@@ -953,7 +953,7 @@
     c.save();
     c.translate(x, y);
     c.scale(s, s);
-    TE.toads.drawToad(c, q.id, 0, 0, q.size, { hats: q.hats, warts: q.warts, t: V.t, look: { x: 0, y: 0 }, ...pose }, V.dpr, 'hero', V.sideOf(q));
+    TE.toads.drawToad(c, TE.variants.of(q), 0, 0, q.size, { hats: q.hats, warts: q.warts, t: V.t, look: { x: 0, y: 0 }, ...pose }, V.dpr, 'hero', V.sideOf(q));
     c.restore();
   }
 

@@ -72,10 +72,12 @@
       } catch (e) {}
     });
   const FIT = { goliath: 0.74, bullfrog: 0.82, cane: 0.86, flying: 0.78, surinam: 0.9, axolotl: 0.82, clawed: 0.8, purple: 0.86 };
+  const kindOf = id => (LOOKS[id] && LOOKS[id].base) || id; // a rare is drawn under a name of its own (variants.js)
   function face(cv, id, w, h, pose = {}) {
     paint(cv, w, h, c => {
-      const k = h * 0.74 * (FIT[id] || 1),
-        y = id === 'surinam' ? h * 0.62 : id === 'flying' ? h * 0.74 : h * 0.84;
+      const like = kindOf(id),
+        k = h * 0.74 * (FIT[like] || 1),
+        y = like === 'surinam' ? h * 0.62 : like === 'flying' ? h * 0.74 : h * 0.84;
       TE.backdrop.pad(c, w / 2, h * 0.86, w * 0.46, null, { notch: -0.5 });
       drawToad(c, id, w / 2, y, k, { look: { x: 0.2, y: -0.2 }, ...pose }, 2);
     });
@@ -692,7 +694,8 @@
     return p;
   }
   function openEgg() {
-    choice = { body: S.body, pond: S.pond, me: S.me };
+    if (!g.rares.of(S.me)) S.me = 0;
+    choice = { body: S.body, pond: S.pond, me: S.me }; // me: one of your rares (rarepage.js), or 0
     picked = (spare().sort((a, b) => (b.love || 0) - (a.love || 0))[0] || { id: 'memory' }).id;
     const host = $('#eggPool');
     host.append($('#pool'), $('#gene'));
@@ -702,10 +705,10 @@
         ? `You laid ${fmt(S.laid)} spawn. It is quiet in here. Pick something to remember.`
         : `Life number ${S.life.metas + 1}. It is quiet in here.`
     );
-    $('#btnHatch').onclick = () => TE.main.hatch(choice.body, choice.pond, choice.me); // me: one of your rares (rarepage.js)
+    $('#btnHatch').onclick = () => TE.main.hatch(choice.body, choice.pond, choice.me);
     $('#btnRefund').onclick = () => {
       g.refund();
-      choice = { body: S.body, pond: S.pond };
+      choice = { body: S.body, pond: S.pond, me: 0 };
       TE.scene.eggKind = S.body;
       drawEgg(true);
       drawGenes(true);
@@ -765,30 +768,46 @@
     drawYou = force => keep($('#p-you'), () => youPage(force));
   function eggPage(force) {
     if (!S.flags.egg) return;
-    const key = [S.genes.bodies, S.genes.ponds, S.genes.hat1, D.hatSlots, choice.body, choice.pond, S.worn, S.spawn].join('|');
+    const key = [S.genes.bodies, S.genes.ponds, S.genes.hat1, D.hatSlots, choice.body, choice.pond, choice.me, S.rares.length, S.worn, S.spawn].join('|');
     if (key === sig.egg && !force) return;
     sig.egg = key;
     $('#btnRefund').hidden = !Object.values(S.genes).some(Boolean); // there is nothing to put back yet
     set($('#btnHatch'), spare().length ? `Hatch, with ${fmt(S.spawn)} spawn to spare` : 'Hatch');
     document.querySelectorAll('#p-egg .purse b').forEach(n => (n.textContent = fmt(S.spawn)));
     icon($('#p-egg .purse canvas'), 26, I().UI && I().UI.spawn);
-    const B = $('#eggBody'),
+    const p = $('#p-egg'),
+      B = $('#eggBody'),
       P = $('#eggPond'),
       H = $('#eggHats'),
-      was = [B, P].map(n => (n.firstChild ? n.querySelector('.picks').scrollLeft : -1));
-    if (S.genes.bodies) {
-      B.innerHTML = `<h2>What will you be?</h2><div class="picks">${X.BODIES.filter(b => b.id === 'you' || S.met[b.id])
-        .map(b => `<button data-b="${b.id}" aria-pressed="${choice.body === b.id}" aria-label="${esc(b.name)}"><canvas></canvas></button>`)
-        .join('')}</div><p class="chosen"><b>${esc(X.BODY[choice.body].name)}.</b> ${esc(X.BODY[choice.body].rule)}</p>`;
+      rows = () => [...p.querySelectorAll('#eggBody .picks, #eggPond .picks')],
+      was = rows().map(n => n.scrollLeft);
+    if (S.genes.bodies || S.rares.length) {
+      const me = g.rares.of(choice.me),
+        // Nobody needs a gene to be one of their own rares, but it takes one to be anybody else
+        be = (body, r) => {
+          choice.body = body;
+          S.me = choice.me = r ? r.u : 0; // from now on, so that whoever is in the egg has the right colours
+          TE.scene.eggKind = body;
+          drawEgg(true);
+        };
+      B.innerHTML = `<h2>What will you be?</h2><div class="picks">${X.BODIES.filter(b => b.id === 'you' || (S.genes.bodies && S.met[b.id]))
+        .map(b => `<button data-b="${b.id}" aria-pressed="${!me && choice.body === b.id}" aria-label="${esc(b.name)}"><canvas></canvas></button>`)
+        .join('')}</div>${me ? TE.rarepage.being(me) : `<p class="chosen"><b>${esc(X.BODY[choice.body].name)}.</b> ${esc(X.BODY[choice.body].rule)}</p>`}`;
       for (const n of B.querySelectorAll('[data-b]')) {
         face(n.firstChild, n.dataset.b, 66, 58);
         n.onclick = () => {
-          choice.body = n.dataset.b;
-          TE.audio.sfx('ribbit', { id: choice.body });
-          TE.scene.eggKind = choice.body;
-          drawEgg(true);
+          TE.audio.sfx('ribbit', { id: n.dataset.b });
+          be(n.dataset.b);
         };
       }
+      // Your rares stand next to them. If there is a whole row of the others, they get one of their own.
+      if (S.rares.length) {
+        const mine = TE.rarepage.picks(choice, r => be(choice.body, r)),
+          first = B.querySelector('.picks');
+        if (S.genes.bodies) first.after(mine);
+        else first.append(...mine.children);
+      }
+      TE.rarepage.ink(B);
     } else B.innerHTML = '';
     if (S.genes.ponds) {
       P.innerHTML = `<h2>Where?</h2><div class="picks wide">${X.PONDS.map(q => `<button data-p="${q.id}" aria-pressed="${choice.pond === q.id}" aria-label="${esc(q.name)}"><canvas></canvas><b>${esc(q.name)}</b><span class="stars">${starRow(q.id)}</span></button>`).join('')}</div><p class="chosen"><b>${esc(X.POND[choice.pond].name)}.</b> ${esc(X.POND[choice.pond].rule)}</p><p class="stars long">${starRow(choice.pond, true)}</p>`;
@@ -807,12 +826,12 @@
     if (D.hatSlots) {
       H.append(el('h2', '', 'And on your head?'), hatPicker(true));
     }
-    [B, P].forEach((n, i) => {
-      const r = n.querySelector('.picks');
-      if (!r) return;
+    rows().forEach((r, i) => {
       if (was[i] >= 0) r.scrollLeft = was[i];
+      const on = r.querySelector('[aria-pressed=true]');
+      if (!on) return;
       const a = r.getBoundingClientRect(),
-        b = r.querySelector('[aria-pressed=true]').getBoundingClientRect();
+        b = on.getBoundingClientRect();
       if (b.left < a.left || b.right > a.right) r.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
     });
   }
@@ -864,7 +883,7 @@
   function buildYou() {
     const p = el('div', 'panel');
     p.id = 'p-you';
-    p.innerHTML = `<div class="me"><canvas id="me"></canvas><div><input id="myName" maxlength="24" aria-label="Your name" placeholder="A toad" autocomplete="off" spellcheck="false"><p id="myBody"></p><p id="myPond"></p></div></div><div id="hatBox"></div><h2>Warts <small id="wartN"></small></h2><div class="warts" id="warts"></div><p class="chosen" id="wartSay"></p>`;
+    p.innerHTML = `<div class="me"><canvas id="me"></canvas><div><input id="myName" maxlength="24" aria-label="Your name" placeholder="A toad" autocomplete="off" spellcheck="false"><p id="myBody"></p><p id="myPond"></p></div></div><div id="myBlood"></div><div id="hatBox"></div><h2>Warts <small id="wartN"></small></h2><div class="warts" id="warts"></div><p class="chosen" id="wartSay"></p>`;
     const i = p.querySelector('input');
     i.oninput = () => {
       S.name = i.value;
@@ -873,11 +892,15 @@
     return p;
   }
   function youPage(force) {
-    const key = [D.warts, S.worn, D.hatSlots, Object.keys(S.hats).length, S.body, S.pond, S.life.eclipses].join('|');
+    const me = g.rares.of(S.me), // or somebody there is only one of
+      key = [D.warts, S.worn, D.hatSlots, Object.keys(S.hats).length, S.body, S.pond, S.life.eclipses, S.me, me && me.m].join('|');
     if (key !== sig.you || force) {
       sig.you = key;
       if (document.activeElement !== $('#myName')) $('#myName').value = S.name;
-      $('#myBody').innerHTML = `<b>${esc(S.body === 'you' ? 'A toad.' : X.BODY[S.body].name + '.')}</b> ${esc(X.BODY[S.body].rule)}`;
+      $('#myName').placeholder = me ? me.m : 'A toad';
+      $('#myBody').innerHTML = `<b>${esc(me ? me.m : S.body === 'you' ? 'A toad' : X.BODY[S.body].name)}.</b> ${me ? esc(TE.rarepage.short(me)) + ' ' : ''}${esc(X.BODY[S.body].rule)}`;
+      $('#myBlood').innerHTML = me ? TE.rarepage.told(me) : '';
+      TE.rarepage.ink($('#myBlood'));
       $('#myPond').innerHTML = `<b>${esc(X.POND[S.pond].name)}.</b> ${esc(X.POND[S.pond].rule)}`;
       const box = $('#hatBox');
       box.innerHTML = '';
@@ -911,8 +934,8 @@
       t = performance.now() / 1000;
     paint(cv, Math.round(w), h, c => {
       TE.backdrop.pad(c, w / 2, h - 26, w * 0.46, null, { notch: -0.5 });
-      const id = S.body,
-        size = 104 * (FIT[id] || 1) * (id === 'you' ? 1 : 0.95),
+      const id = TE.variants.me() || S.body,
+        size = 104 * (FIT[kindOf(id)] || 1) * (id === 'you' ? 1 : 0.95),
         pose = {
           look: { x: Math.sin(t * 0.7) * 0.5, y: -0.2 },
           blink: Math.sin(t * 1.3) > 0.985 ? 1 : 0,
@@ -1061,7 +1084,7 @@
       c.fillRect(0, 0, 150, 128);
       if (TE.props && TE.props.MARKS[id]) TE.props.drawMark(c, id, 72, 70, 92, 0.3);
       if (id === 'nose') {
-        drawToad(c, S.body, 75, 176, 150 * (FIT[S.body] || 1), { look: { x: 0, y: 0.5 }, hats: S.worn }, 2);
+        drawToad(c, TE.variants.me() || S.body, 75, 176, 150 * (FIT[S.body] || 1), { look: { x: 0, y: 0.5 }, hats: S.worn }, 2);
         TE.scene.drawBent(c, 78, 73, 30, 0.2, 0, true);
       } else TE.scene.drawBent(c, 116, 34, 30, 0.2, 0.1, true);
     });
@@ -1481,12 +1504,16 @@
         })
       );
       T.classList.toggle('one', vis.length < 2);
+      sig.fit = '';
     }
-    const b = $('#tabs [data-tab=genes]');
+    const b = $('#tabs [data-tab=genes]'),
+      r = $('#tabs [data-tab=rares]');
     if (b) {
       if (!b.lastElementChild) b.append(el('i'));
       set(b.lastElementChild, D.canMeta ? '+' + fmt(D.spawnNow) : '');
     }
+    if (r) flag(r, 'new', tab !== 'rares' && TE.rarepage.news());
+    fitTabs(key + (b ? b.textContent.length : 0));
     if (b)
       flag(
         b,
@@ -1496,6 +1523,16 @@
             ? D.canMeta
             : D.spawnNow >= S.laid * 0.5 || X.GENES.some(q => (S.genes[q.id] || 0) < (q.max || 1) && g.geneOpen(q) && S.spawn >= g.geneCost(q)))
       );
+  }
+  // All of them have to be on it, however narrow the bank is: they move up first, and then they get smaller (rares.css).
+  function fitTabs(key) {
+    if (key === sig.fit) return;
+    sig.fit = key;
+    const T = $('#tabs');
+    for (let i = 0; i < 4; i++) {
+      T.dataset.fit = i;
+      if (T.scrollWidth <= T.clientWidth) break;
+    }
   }
   let fresh = '';
   // Something new in the Guide: a dot on the tab, and it opens at that page.
@@ -2034,9 +2071,10 @@
     $('#btnAll').onclick = takeAll;
     show('pond');
     new ResizeObserver(() => {
-      sig.genes = sig.climb = '';
+      sig.genes = sig.climb = sig.fit = '';
       loose = true;
     }).observe($('#bank'));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => (sig.fit = '')); // the letters are not as wide as they were
   }
   // On a phone, something you can afford is often scrolled out of sight. Say so at the edge.
   function edges() {
@@ -2106,6 +2144,8 @@
     el,
     esc,
     paint,
+    payment,
+    refuse,
     face,
     odd,
     icon,

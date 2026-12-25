@@ -863,7 +863,7 @@
       S.me = r ? r.u : 0;
       if (r) {
         S.lead = S.lead.filter(u => u !== r.u); // nobody is in two places
-        body = r.k;
+        body = X.BODY[r.k] ? r.k : 'you'; // a common toad is what you are anyway
       }
       if (body && X.BODY[body]) S.body = body;
       if (pond && X.POND[pond]) S.pond = pond;

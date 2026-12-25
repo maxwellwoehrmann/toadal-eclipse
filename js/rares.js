@@ -368,6 +368,24 @@
       emit('unlead', { rare: of(u) });
       return true;
     }
+    // What it would do for the whole pond to have it in charge, things being as they are just now: 0.1 is ten per cent more. slot: as in lead().
+    // For somebody who is in charge already: what the pond has from it.
+    function would(u, slot) {
+      const r = of(u),
+        was = S.lead,
+        at = r ? was.findIndex(q => of(q) && of(q).k === r.k) : -1,
+        on = was.includes(u),
+        to = at >= 0 ? at : was.length < D.leadSlots ? was.length : slot,
+        peak = S.life.peak;
+      if (!r || S.me === u || (!on && !(to >= 0))) return 0;
+      const now = recalc().income;
+      S.lead = on ? was.filter(q => q !== u) : Object.assign(was.slice(), { [to]: u });
+      const then = recalc().income;
+      S.lead = was;
+      recalc();
+      S.life.peak = peak;
+      return now > 0 && then > 0 ? (on ? now / then : then / now) - 1 : 0;
+    }
     // How many recruits turn up a minute, for one kind. They stop when there are enough for a giga frog, or at five for every one you have bought.
     function calls(id) {
       const own = bought(id),
@@ -811,7 +829,8 @@
       abilities, cast, settle, dare, dig, open,
       minute, least, luck, patience, odds, keepBox, openBox,
       match, lay, warm, hatchEgg, release, rename,
-      make, join, called
+      make, join, called,
+      would
     };
   }
 
