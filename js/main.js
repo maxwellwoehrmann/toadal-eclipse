@@ -460,7 +460,7 @@
       })
       .on('upgrade', u => {
         // The joke is told by him where there is no room for it on the card. What it looks like is up to the shop: see serve() in ui.js
-        if (!S.told[u.id] && u.id !== 'reflex1' && !U.roomy(u.id) && voice(`${u.name}. ${u.joke}`, { p: 0.5 })) S.told[u.id] = 1;
+        if (!S.told[u.id] && u.id !== 'reflex1' && !U.roomy() && voice(`${u.name}. ${u.joke}`, { p: 0.5 })) S.told[u.id] = 1;
         TE.deliveries.bought(u); // and if it is something that stands in the pond, it comes there by itself
       })
       .on('gene', () => {

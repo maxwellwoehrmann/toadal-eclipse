@@ -456,14 +456,15 @@
     setTimeout(() => t.remove(), 1500);
   }
 
+  // What they do now, and the end of the sentence, which has to do without where there is no room for it (style.css).
   function liveLine(id, d) {
-    if (id === 'axolotl') return S.axo ? `All flies +${Math.round((D.axoBonus - 1) * 100)}%, in every life` : '';
-    if (!d.n) return '';
-    if (id === 'surinam') return D.births >= 1 ? `${fmt(D.births)} more toads a second` : `One more toad every ${span(1 / Math.max(1e-9, D.births))}`;
-    if (id === 'purple' && !d.total) return 'Underground. It comes up at night, or when you go';
-    if (id === 'wood' || D.x('all.ice') > 1) return `${fmt(d.total)} a second into the ice`;
+    if (id === 'axolotl') return [S.axo ? `All flies +${Math.round((D.axoBonus - 1) * 100)}%, in every life` : ''];
+    if (!d.n) return [''];
+    if (id === 'surinam') return [D.births >= 1 ? `${fmt(D.births)} more toads a second` : `One more toad every ${span(1 / Math.max(1e-9, D.births))}`];
+    if (id === 'purple' && !d.total) return ['Underground', ' until it is dark'];
+    if (id === 'wood' || D.x('all.ice') > 1) return [`${fmt(d.total)} a second`, ' into the ice'];
     const share = D.perSecAll ? d.total / D.perSecAll : 0;
-    return `${fmt(d.total)} a second` + (share > 0.005 ? `, ${Math.round(share * 100)}% of the pond` : '');
+    return share > 0.005 ? [`${fmt(d.total)} a second, ${Math.round(share * 100)}%`, ' of the pond'] : [`${fmt(d.total)} a second`];
   }
   // 0.09 is 9% more, and 219 is 220× as much, because nobody can picture 21,900%.
   const muchMore = v => (v < 4 ? Math.max(1, Math.round(v * 100)) + '% more' : fmt(Math.round(1 + v)) + '× as much');
@@ -665,7 +666,7 @@
           n = el(
             'button',
             'row buy',
-            `<canvas></canvas><span><b>${esc(q.name)}</b><span class="n"></span><span class="plus"></span><small class="live"></small><small class="rule">${esc(q.rule)}</small><span class="pips"><i></i></span></span><span class="pay">${price()}<small></small></span><small class="until"><b></b><span></span><i></i></small>`
+            `<canvas></canvas><span><span class="name"><b>${esc(q.name)}</b><span class="n"></span><span class="plus"></span></span><small class="live"><b></b><i></i></small><small class="rule">${esc(q.rule)}</small><span class="pips"><i></i></span></span><span class="pay">${price()}<small></small></span><small class="until"><b></b><span></span><i></i></small>`
           );
           n.dataset.buy = 'toad';
           n.dataset.id = q.id;
@@ -704,7 +705,9 @@
         rule = ruleOf(id);
       set(n.querySelector('.n'), d.n ? fmt(d.n) : '');
       set(n.querySelector('.plus'), k > 1 ? '+' + fmt(k) : '');
-      set(n.querySelector('.live'), liveLine(id, d));
+      const [now, rest] = liveLine(id, d);
+      set(n.querySelector('.live b'), now);
+      set(n.querySelector('.live i'), rest || '');
       // Whoever is here already has been explained. After that it is in the tooltip and in the Guide.
       flag(n, 'known', d.n > 0);
       set(n.querySelector('.rule'), rule);
@@ -2350,10 +2353,7 @@
     voice,
     spoke: () => spokeAt,
     news,
-    // Could the joke be read on its card? As in style.css, .idea em. Beside the pond only the first one is a card.
-    roomy: id =>
-      matchMedia('(min-width: 640px) and (max-width: 979px) and (min-height: 431px)').matches ||
-      (matchMedia('(min-width: 980px) and (min-height: 1000px)').matches && !$(`.line[data-id="${id}"]`)),
+    roomy: () => matchMedia('(min-width: 640px) and (max-width: 979px) and (min-height: 431px), (min-width: 980px) and (min-height: 1000px)').matches, // as in style.css, .idea em
     show,
     refresh,
     flip,
