@@ -228,10 +228,6 @@
   const SMALL = 0.42; // how large the badge is
 
   /* ---------- where it is ---------- */
-  function where() {
-    if (innerHeight <= 430 && innerWidth >= 600) return 'side';
-    return innerWidth >= 980 ? 'water' : 'band';
-  }
   // Is there room for their names as well? Some of them have long ones. Each gets as much room as the longest thing it will ever say,
   // or they would all move whenever a second goes by.
   function named(room, size) {
@@ -252,50 +248,53 @@
     c.restore();
     return sum <= room;
   }
-  // How large they are, and how many go in a line. A finger needs 40 pixels, whatever happens.
+  // Where they are, how large, and how many go in a line. A finger needs 40 pixels, whatever happens.
   function lay(n) {
-    const m = where(),
-      pond = V.cv.getBoundingClientRect(),
+    const pond = V.cv.getBoundingClientRect().width,
       croak = $('#btnCroak').classList.contains('on'),
       own = g.derived.add('auto.power') > 0,
-      key = [m, n, Math.round(pond.width), innerWidth, innerHeight, croak, V.lane, own].join();
+      key = [n, Math.round(pond), innerWidth, innerHeight, croak, V.lane, own].join();
     if (key === fit) return;
     fit = key;
-    mode = m;
-    self.hidden = !own;
-    $('#game').dataset.strip = m;
     hide(); // it would be pointing at where somebody was
-    let gap = 6,
+    const low = innerHeight <= 430 && innerWidth >= 600, // a phone held sideways
+      beside = low || innerWidth >= 980, // the shop is next to the pond, and not under it (style.css)
+      left = croak ? 94 : 14,
+      water = pond - left - (V.lane ? 60 : 16) - (own ? 66 : 0),
+      line = (room, gap) => (room + gap) / n - gap; // how large they can be if all of them are to go in one line
+    let gap = 7,
       per = n;
     few = false;
-    if (m === 'water') {
-      const room = pond.width - (croak ? 94 : 14) - (V.lane ? 60 : 16) - (own ? 66 : 0);
-      gap = 7;
-      z = Math.min(56, (room + gap) / n - gap);
+    // on the water, unless they would need two lines of it in a small window: then they would be sitting on your feet
+    mode = !beside ? 'band' : low || (line(water, gap) < 46 && innerHeight < 760) ? 'side' : 'water';
+    const reeds = mode !== 'side' ? 0 : low ? 36 : 54; // which grow over the end of it
+    if (mode === 'water') {
+      z = Math.min(56, line(water, gap));
       if (z < 46) {
         per = Math.ceil(n / 2);
-        z = clamp((room + gap) / per - gap, 40, 48);
+        z = clamp((water + gap) / per - gap, 40, 48);
       }
     } else {
-      const most = m === 'side' ? 42 : innerWidth < 640 ? 46 : 50,
-        room = (m === 'side' ? pond.width - 34 : innerWidth) - 20 - (own ? 60 : 0);
+      const most = mode === 'side' ? (low ? 42 : 44) : innerWidth < 640 ? 46 : 50,
+        least = mode === 'side' ? 40 : 44,
+        room = pond - 20 - reeds - (own ? 60 : 0);
       few = n < 5 && named(room, most);
-      z = few ? most : Math.min(most, (room + gap) / n - gap);
-      if (z < 44 && m === 'band') z = Math.min(most, (room + (gap = 3)) / n - gap);
-      if (z < (m === 'side' ? 40 : 44)) {
+      z = few ? most : Math.min(most, line(room, (gap = 6)));
+      if (z < least) z = Math.min(most, line(room, (gap = 3)));
+      if (z < least) {
         // More than there is room for: they go sideways, and the last one you see is only half of one, so that you know
         gap = 6;
-        z = most;
-        const see = Math.floor((room + 10) / (z + gap) - 0.5) + 0.5;
-        z = Math.min(52, (room + 10) / see - gap);
-        if (m === 'side') z = Math.min(z, 44);
+        z = Math.min(most + 6, (room + 10) / (Math.floor((room + 10) / (most + gap) - 0.5) + 0.5) - gap);
+        if (mode === 'side') z = Math.min(z, 44);
       }
     }
     z = Math.round(z * 2) / 2;
-    for (const c of ['band', 'side', 'water']) box.classList.toggle(c, c === m);
+    self.hidden = !own;
+    $('#game').dataset.strip = mode;
+    for (const c of ['band', 'side', 'water']) box.classList.toggle(c, c === mode);
     box.classList.toggle('few', few);
-    for (const [k, v] of [['--z', z + 'px'], ['--gap', gap + 'px'], ['--per', per], ['--left', (croak ? 94 : 14) + 'px']]) box.style.setProperty(k, v);
-    const rows = m === 'water' ? Math.ceil(n / per) : 1;
+    for (const [k, v] of [['--z', z + 'px'], ['--gap', gap + 'px'], ['--per', per], ['--left', left + 'px'], ['--reeds', reeds + 'px']]) box.style.setProperty(k, v);
+    const rows = Math.ceil(n / per);
     $('#game').style.setProperty('--strip', rows * z + (rows - 1) * gap + 'px');
     for (const b of B.values()) b.sig = '';
   }

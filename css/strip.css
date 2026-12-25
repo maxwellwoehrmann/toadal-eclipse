@@ -161,10 +161,10 @@
   right: 66px;
 }
 #strip.side .edge-r {
-  right: 36px;
+  right: var(--reeds);
 }
 #strip.side:has(.self:not([hidden])) .edge-r {
-  right: 102px;
+  right: calc(var(--reeds) + 66px);
 }
 #strip :is(.edge-l, .edge-r)::before {
   content: '';
@@ -248,7 +248,7 @@
   margin: 0 6px 8px 0;
 }
 #strip.side .self {
-  margin-right: 42px;
+  margin-right: calc(var(--reeds) + 6px);
 }
 #strip.few .rail {
   gap: 22px;
@@ -296,7 +296,7 @@
   grid-area: 1 / 2 / 3 / 3;
 }
 #strip.side .rail {
-  margin-right: 36px; /* that is where the reeds are */
+  margin-right: var(--reeds); /* they grow over the end of it */
 }
 #strip.side:has(.self:not([hidden])) .rail {
   margin-right: 0;
