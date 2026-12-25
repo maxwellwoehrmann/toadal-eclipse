@@ -1107,7 +1107,7 @@
   function strike(q, n) {
     const f = prey(q);
     if (!f) return false;
-    nextLick = V.t + (rnd(2.4, 4.6) / (0.75 + 0.25 * inLine.filter(o => o.giga).length)) * (V.calm ? 1.6 : 1); // the more of them, the more often
+    nextLick = V.t + (rnd(3, 6) / Math.pow(all().length, 0.35)) * (V.calm ? 1.6 : 1); // the more of them, the more often, but there is no hurry
     caught[q.id] = V.t;
     f.spoken = true;
     q.at = f; // it has seen it, and it takes its time
