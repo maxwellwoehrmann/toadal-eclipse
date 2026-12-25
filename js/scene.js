@@ -140,9 +140,6 @@
   // q.rare: it is one of the rare ones, and looks like it.
   const layers = { moon: [], sky: [], bank: [], water: [], middle: [], flies: [], front: [], top: [] },
     hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [], among: [] };
-  layers.mirror = [];
-  hooks.size = [];
-  hooks.many = [];
   const join = (where, fn, first) => (hooks[where] || layers[where])[first ? 'unshift' : 'push'](fn);
   // What is on. Every file that sometimes has something large going on says so in here, under a name of its own, and whoever was only
   // thinking of starting something by themselves asks first. V.taken('bets'): is there anything on that is not a bet?
@@ -150,6 +147,8 @@
     pond: () => S.only || S.egg || S.leaving || S.noHero || S.big > 0 || !!S.belch || !!(TE.finale && TE.finale.on) || S.welcome() || !!document.querySelector('dialog') // welcome: there is a card up that says how long you were gone
   };
   const taken = but => Object.keys(stage).some(k => k !== but && stage[k]());
+  Object.assign(hooks, { size: [], many: [] });
+  layers.mirror = [];
   const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
   const lured = (x, y, far) => hooks.lure.map(fn => fn(x, y, far)).find(Boolean);
   // A mistake in one of these files is said out loud (three times, and then no more), and the rest of the pond carries on without it.
