@@ -353,13 +353,17 @@
       V.hero.sqv += V.calm ? 0 : 5;
     }
     if (!F.soft) return;
-    // In Calm nothing slides. It is there at once, and comes up slowly through the evening there was in that place.
+    // In Calm nothing slides. It is there at once, and comes up slowly through the evening there was in that place, but without him in the
+    // water, because he sits further up now.
     const cv = (F.old = TE.ui.el('canvas', 'before')),
       c = cv.getContext('2d');
     cv.width = V.cv.width;
     cv.height = V.cv.height;
     c.scale(V.dpr, V.dpr);
+    V.noHero = true;
+    TE.mirror.again();
     V.bg.back(c, V.W, V.H, V.env);
+    V.noHero = false;
     document.body.append(cv);
     $('#bank').style.opacity = 0;
     TE.ui.stage(2);

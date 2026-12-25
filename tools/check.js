@@ -870,6 +870,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   ok(/L\.metas \|\| \$\('#game'\)\.dataset\.stage !== '1'\) return;[^]{0,200}L\.caught >= 6\) F = /.test(page), 'the tongue only goes for a shop that is not there yet, and only in the first life');
   ok(/if \(stage > 1 && TE\.page\.fetching\(\)\) return;[^\n]*\n\s*U\.stage\(stage\);/.test(main), 'and the story waits for it');
   ok(/soft: V\.calm/.test(page) && /if \(!F\.soft\) return;/.test(page) && /'resize', \(\) => F/.test(page), 'in Calm it comes up slowly, and it does not mind being turned round');
+  ok(/noHero = true;\s*TE\.mirror\.again\(\);\s*V\.bg\.back\([^\n]*\s*V\.noHero = false;/.test(page) && /again: \(\) =>/.test(fs.readFileSync(J('mirror.js'), 'utf8')), 'and he is not in the water where he does not sit any more');
   ok(TE.text.SAY.shop.length <= 62 && /SAY\.shop/.test(page), 'and what he says about it fits on a phone in one breath');
   ok(/60fr\) minmax\(0, 40fr\)/.test(css) && /max-height: 739px\) \{\s*#game \{\s*--halves: minmax\(0, 55fr\) minmax\(0, 45fr\)/.test(css), 'three fifths of a phone are the pond, and a little less where it is short');
   // where the Moon stands on a phone, and the town in the drain that is lower there
