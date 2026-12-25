@@ -856,19 +856,27 @@
     V.sweepIn = 0.25; // and not the beginning of a long lick
     return true;
   });
-  // The space bar is a tap on the beat too, and a hand going past, for whoever has not got one free.
+  // The space bar is a tap on the beat too, and a hand going past, for whoever has not got one free. So is pressing the same button again.
+  let key = -9; // when the space bar last was
+  const again = {
+    peeper: () => V.t > key + 0.4 && showing('peeper') && showing('peeper').tap(), // or else it was the same press, and it has been counted
+    bullfrog: () => V.t > key + 0.4 && showing('bullfrog') && showing('bullfrog').gust()
+  };
   if (root.addEventListener)
     root.addEventListener(
       'keydown',
       e => {
-        if (e.code !== 'Space' || e.repeat || !shows.length || e.target.matches('input,textarea,select') || document.querySelector('dialog')) return;
+        if (e.code !== 'Space' || !shows.length || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.target.matches('input,textarea,select') || document.querySelector('dialog')) return;
         const own = !!e.target.closest('#strip'), // it is still on the button that started all this
           song = showing('peeper'),
           breath = showing('bullfrog');
         if (e.target.matches('button') && !own) return;
-        if (song) song.tap();
-        if (breath) breath.gust();
-        if (own && (song || breath)) e.preventDefault();
+        if (own) key = V.t;
+        if (song && !e.repeat) song.tap();
+        if (breath && !e.repeat) breath.gust();
+        if (breath || (own && song)) e.preventDefault();
+        if (breath) e.stopPropagation(); // and no tongue comes out, which would only eat what you are pushing
       },
       true
     );
@@ -931,6 +939,7 @@
       A.resume();
       if (!cut) A.sfx('blink');
       solo.back();
+      TE.game.recalc(); // what it is worth goes by an ordinary second, and not by one in which everything was worth four times as much
       done(0.5);
     };
     s.looks = (o, p) => {
@@ -1933,7 +1942,7 @@
   });
 
   const CASTS = { common: together, peeper: encore, redeye: stare, bullfrog: wide, dart: contagious };
-  for (const id in CASTS) TE.acts.add('giga.' + id, { cast: act(id, CASTS[id]), small: small[id], icon: icons[id] });
+  for (const id in CASTS) TE.acts.add('giga.' + id, { cast: act(id, CASTS[id]), small: small[id], icon: icons[id], ...(again[id] && { press: again[id] }) });
   // for looking at them
   TE.actsA = { shows, encore: () => showing('peeper') };
 })(typeof window !== 'undefined' ? window : globalThis);
