@@ -5,8 +5,12 @@
      draw()     from ui.js, eight times a second
      use(key)   press one, wherever the press comes from. True if it has gone off, or is on already. If it cannot, it says so, kindly
      keys(k)    '1' to '9', from left to right
+     all()      who is in it: like g.rares.abilities(), in the order of the row
+     croak()    the Big Croak, as if its button had been pressed
      dial()     how each of them is painted
-     about(n, fn)   any other button that would like a card of its own when it is held, pointed at or focused. fn says what is on it */
+     about(n, fn)   any other button that would like a card of its own when it is held, pointed at or focused. fn says what is on it
+     settings(d)    its part of the settings
+   What is said once ever is kept in S.told, as 'ab.' and the name of the ability. */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
@@ -580,11 +584,18 @@
     word(b, 'One thing at a time.');
     return false;
   }
+  // To where it can be seen, if it is not there already.
+  function bring(b, behavior, middle) {
+    const w = rail.clientWidth,
+      x = b.n.offsetLeft,
+      to = middle ? x - (w - z) / 2 : clamp(rail.scrollLeft, x + z + 30 - w, x - 30);
+    if (rail.scrollWidth > w + 2 && Math.abs(to - rail.scrollLeft) > 1) rail.scrollTo({ left: to, behavior });
+  }
   // Off it goes, whoever pressed it.
   function pressed(t) {
     const b = B.get(whose(t));
     if (!b || t.away || t.auto) return;
-    if (rail.scrollWidth > rail.clientWidth + 2) b.n.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still() ? 'auto' : 'smooth' }); // it may have been a key
+    bring(b, still() ? 'auto' : 'smooth'); // it may have been a key
     A.sfx('press');
     if (still()) return;
     b.dial.animate(
@@ -794,7 +805,7 @@
     draw();
     const b = B.get(q.key);
     if (!b) return;
-    b.n.scrollIntoView({ block: 'nearest', inline: 'center' });
+    bring(b, 'auto', true);
     const tell = () => {
       if (!B.has(q.key)) return;
       open = { b };
@@ -813,5 +824,5 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => (fit = '')); // the names are as wide as their letters
     document.addEventListener('pointerdown', e => open && open.how !== 'over' && !telling() && !open.n.contains(e.target) && hide(), true);
   }
-  TE.strip = { draw, use, keys, settings, croak, telling, dial, about, sprite, all };
+  TE.strip = { draw, use, keys, all, croak, dial, about, settings, telling };
 })(typeof window !== 'undefined' ? window : globalThis);
