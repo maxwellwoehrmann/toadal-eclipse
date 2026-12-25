@@ -990,12 +990,12 @@
       comfort();
     };
     $('#btnMenu').onclick = options;
-    // On a phone flies come right up to these two. In the middle of a run a thumb that has come down nearer to a fly than to the middle of
-    // the button was after the fly.
+    // Flies come right up to these two. In the middle of a run a thumb that has come down nearer to a fly than to the middle of the button was
+    // after the fly.
     $('#corner').addEventListener(
       'click',
       e => {
-        const b = V.phone && S.streak.n > 0 && e.detail && g.canLick() && e.target.closest('button');
+        const b = !V.ptr.mouse && S.streak.n > 0 && e.detail && g.canLick() && e.target.closest('button');
         if (!b) return;
         const a = b.getBoundingClientRect(),
           z = V.cv.getBoundingClientRect(),
