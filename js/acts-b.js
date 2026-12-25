@@ -76,6 +76,396 @@
   const kept = {};
   const keep = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].cv : (kept[id] = { key, cv: fn() }).cv);
 
+  /* ---------- the Surinam toad: Full term ---------- */
+  // She carries her eggs in the skin of her back, each of them in a room of its own with a lid on it, and they stay in there until they are
+  // toads. That is all true. Then one morning the lids go up. Every one of these stands for a good many of the ones that rares.js has counted.
+  const KIDS = 36, // how many of them there are to be seen
+    CHEERS = 10,
+    ROOMS = [[0, 5], [-14, -9], [14, -9], [-26, 5], [26, 5], [-13, 19], [13, 19]], // where they are, in her own units, from the middle of her back
+    WHEE = ['whee', 'look', 'again', 'higher', 'mum', 'hello', 'yes', 'is that a fly', 'who are you', 'all of us'],
+    OFF = ['you as well', 'off you go', 'it is only water', 'the others have gone', 'no'];
+  let kids = []; // the ones who are out, whoever they belong to
+  // Where the middle of her back is, and how large it is next to what it used to be: from her picture, so it does not matter who has painted it.
+  const bulks = {};
+  function bulk(kind) {
+    if (bulks[kind]) return bulks[kind];
+    const b = { x: 0, y: 0, w: 1, h: 1 };
+    try {
+      const cv = sheet(110, 85),
+        c = cv.getContext('2d', { willReadFrequently: true });
+      c.drawImage(TE.toads.bodySprite(kind, 100), 0, 0, 110, 85);
+      const a = c.getImageData(0, 0, 110, 85).data;
+      let n = 0,
+        X = 0,
+        Y = 0;
+      const each = fn => {
+        for (let y = 0; y < 85; y++) for (let x = 0; x < 110; x++) if (a[(y * 110 + x) * 4 + 3] > 200) fn(x * 2 - 109, y * 2 - 124);
+      };
+      each((x, y) => (n++, (X += x), (Y += y)));
+      (X /= n), (Y /= n);
+      let vx = 0,
+        vy = 0;
+      each((x, y) => ((vx += (x - X) ** 2), (vy += (y - Y) ** 2)));
+      if (n > 200) Object.assign(b, { x: X, y: Y + 7.4, w: Math.sqrt(vx / n) / 34, h: Math.sqrt(vy / n) / 24 });
+    } catch (_) {
+      // nobody is allowed to look at the picture. Then it is as it was in the first one
+    }
+    return (bulks[kind] = b);
+  }
+  // Small ones, painted once each: on the way up, on the way down with their eyes shut, and the part of them that is above the water.
+  function tiny(how, z) {
+    const id = TE.variants.dress('common'),
+      Z = Math.max(24, Math.ceil(z / 8) * 8);
+    return keep('tiny' + how, [id, Z, V.dpr, TE.light.stamp ? Math.round(TE.light.night * 4) : 0].join(), () => {
+      const cv = sheet(Z * 1.5 * V.dpr, Z * 1.6 * V.dpr),
+        c = cv.getContext('2d'),
+        pose = { up: { dangle: 1, wide: 1, look: { x: 0.2, y: -0.5 }, open: 0.4, squash: -0.3 }, glad: { dangle: 1, blink: 1, open: 0.8, squash: -0.2 }, swim: { look: { x: 0, y: -0.3 }, wide: 0.4 }, peep: { wide: 1, look: { x: 0, y: 0 } } }[how];
+      c.scale(V.dpr, V.dpr);
+      if (how === 'swim' || how === 'peep') {
+        c.beginPath();
+        c.rect(0, 0, Z * 1.5, Z * (how === 'swim' ? 0.72 : 0.78));
+        c.clip();
+      }
+      TE.toads.drawToad(c, id, Z * 0.75, Z * 1.15, Z, pose, V.dpr, 'near', 1);
+      return cv;
+    });
+  }
+  const stamp = (c, how, x, y, z, a = 0) => {
+    const cv = tiny(how, z),
+      w = z * 1.5,
+      h = z * 1.6;
+    if (!a) return c.drawImage(cv, x - w / 2, y - z * 0.75, w, h);
+    c.save();
+    c.translate(x, y);
+    c.rotate(a);
+    c.drawImage(cv, -w / 2, -z * 0.75, w, h);
+    c.restore();
+  };
+  // Somewhere with water in it and nobody sitting on it, if there is such a place.
+  function landing(x0) {
+    const { W, H } = V;
+    let x = 0,
+      y = 0;
+    for (let i = 0; i < 9; i++) {
+      x = clamp(x0 + rnd(-0.62, 0.62) * W, W * 0.07, W * 0.9);
+      y = V.waterY(rnd(0.12, 1));
+      if (!TE.water.padAt(x, y) && y < H - 8) break;
+    }
+    return [x, y];
+  }
+  // Out it comes. o: { x, y } where from, z how large it is going to be, up: how high it goes, and s, whose show it is.
+  function jump(o) {
+    if (kids.length > 60) return null;
+    const [tx, ty] = o.to || landing(o.x),
+      k = {
+        ...{ x0: o.x, y0: o.y, x: o.x, y: o.y, tx, ty, t: 0, grow: 0.45, T: rnd(1, 1.35), up: rnd(0.3, 0.52) * V.U, z: V.U * 0.062, a: 0, spin: rnd(-1, 1) * TAU, air: true, wet: true, s: null },
+        ...o
+      };
+    k.up = Math.min(k.up, Math.max(V.U * 0.1, Math.min(k.y0, k.ty) - V.H * 0.1));
+    k.wet = TE.water.ground(k.tx, k.ty) === 'water';
+    kids.push(k);
+    return k;
+  }
+  function stepKids(dt) {
+    if (!kids.length) return;
+    const U = V.U;
+    for (const k of kids) {
+      k.t += dt;
+      if (k.air) {
+        const u = Math.min(1, k.t / k.T);
+        k.x = lerp(k.x0, k.tx, u);
+        k.y = lerp(k.y0, k.ty, u * u * 0.4 + u * 0.6) - 4 * k.up * u * (1 - u);
+        k.a = V.calm ? 0 : k.spin * (k.cheered ? 1 - Math.pow(1 - u, 2) : u);
+        k.grow = k.cheered ? 1 : 0.45 + 0.55 * eOut(Math.min(1, u * 3));
+        if (u < 1) continue;
+        k.air = false;
+        k.t = 0;
+        land(k);
+      } else if (k.sat) {
+        // on somebody's head. It is a good place to see from
+        const q = k.sat,
+          p = V.topOf(q);
+        k.x = p.x;
+        k.y = p.y - (q.hero ? hatsOf(q) : 0);
+        if (k.t > 0.85 || !p) {
+          k.sat = null;
+          Object.assign(k, { air: true, t: 0, x0: k.x, y0: k.y, up: U * 0.13, T: 0.6, a: 0, spin: 0 });
+          [k.tx, k.ty] = landing(k.x);
+          q.sqv += 4;
+        }
+      } else if (k.wet) {
+        // the others are over there
+        const far = k.t / 1.9;
+        k.x += k.dir * U * 0.07 * dt * (0.5 + Math.max(0, Math.sin(k.t * 9)));
+        k.y += -U * 0.085 * dt * (0.4 + Math.max(0, Math.sin(k.t * 9)));
+        k.fade = Math.min(1, k.t * 9) * (1 - ramp(far, 0.6, 1));
+        if (far > 1 || k.y < V.hz * V.H + U * 0.012) k.gone = true;
+      } else {
+        // no water. They have legs now, so that is all right
+        k.x += k.dir * U * 0.22 * dt;
+        k.hopping = Math.abs(Math.sin(k.t * 8)) * U * 0.03;
+        k.fade = 1 - ramp(k.t, 0.8, 1.2);
+        if (k.t > 1.2) k.gone = true;
+      }
+    }
+    kids = kids.filter(k => !k.gone);
+  }
+  const hatsOf = q => (q.hats || []).reduce((n, h) => n + (TE.toads.HAT_TALL[h] || 24), 0) * (q.size / 100);
+  function land(k) {
+    if (k.on) {
+      k.sat = k.on;
+      k.on.sqv += 7;
+      k.on = null;
+      sfx('boing', { pan: pan(k.x) });
+      return;
+    }
+    const q = V.toads.find(q => q.id === 'common') || V.hero;
+    k.dir = Math.sign(q.x - k.x) || 1;
+    if (!k.wet) return sfx('pat', { pan: pan(k.x) });
+    TE.water.crown(k.x, k.ty, 0.55);
+    V.ripple(k.x, k.ty, k.z * 0.7);
+    sfx('plop', { size: 0.42, v: 0.45, pan: pan(k.x) });
+  }
+  // Somebody has noticed. It goes up again, and turns over.
+  function cheer(k) {
+    const s = k.s,
+      n = s && !s.paid ? ++s.cheers : 0,
+      U = V.U;
+    Object.assign(k, { cheered: V.t, t: 0, x0: k.x, y0: k.y, T: rnd(0.95, 1.2), spin: (Math.random() < 0.5 ? -1 : 1) * TAU });
+    k.up = Math.min(U * 0.2, Math.max(U * 0.05, k.y - V.H * 0.08));
+    sfx('whee', { n, pan: pan(k.x) });
+    V.burst(k.x, k.y, 5, [MINT, GOLD, '#ffffff'], 0.7, 0.9);
+    V.pop(k.x, k.y - U * 0.03, WHEE[(n - 1 + WHEE.length) % WHEE.length], { size: U * 0.036, col: MINT, life: 0.9, weight: 800 });
+    if (n === CHEERS) for (const o of kids) if (o.air && !o.cheered) o.spin *= 2; // and now all of them
+  }
+
+  // Where she comes up: on the side she belongs to, near enough to see who is who.
+  function berth() {
+    const { W, H, U } = V,
+      left = her('surinam').x < V.hero.x;
+    return { x: (left ? 0.23 : 0.77) * (W - (V.lane ? 40 : 0)), y: V.hz * H + U * 0.1, z: U * 0.38 };
+  }
+  function term(cast, done) {
+    const s = begin('surinam', cast, done, { n: 0, next: 0.85, cheers: 0, last: 0, dark: 0, up: 0, sq: 0, sqv: 0, rooms: ROOMS.map(p => ({ p, open: 0, who: 0 })), q: her('surinam').q, end: 0 });
+    s.at = berth();
+    s.side = s.at.x < V.hero.x ? 1 : -1; // which side of her has the most room
+    s.much = cast.auto ? 14 : V.slow || V.W < 500 ? 28 : KIDS;
+    if (s.q) s.q.gone = true; // she cannot be in two places
+    sfx('surface', { pan: pan(s.at.x) });
+    V.stir(0.7);
+  }
+  // One of the rooms, as it is on the screen.
+  const roomAt = (s, r) => {
+    const { x, y, z } = s.at,
+      b = bulk(TE.variants.dress('surinam')),
+      k = (z / 100) * s.up,
+      f = 1 + s.sq * 0.16;
+    return [x + (b.x + r.p[0] * b.w) * k * f, y + (b.y + r.p[1] * b.h) * k * (1 - s.sq * 0.2), k];
+  };
+  function stepSurinam(dt) {
+    stepKids(dt);
+    const s = on.surinam;
+    if (!s) return;
+    if (dropped(s) || (s.end && s.t > s.end)) {
+      if (s.q) s.q.gone = false;
+      return void delete on.surinam;
+    }
+    s.at = berth();
+    const { x, y, z } = s.at,
+      U = V.U,
+      T = s.cast.time;
+    s.up = s.end ? 1 - soft(ramp(s.t, s.end - 0.45, s.end)) : V.calm ? 1 : Math.max(0.01, spring(ramp(s.t, 0, 0.42)));
+    s.dark += ((s.end ? 0 : 1) - s.dark) * towards(6, dt);
+    for (let i = 0, h = dt / 3; i < 3; i++) {
+      s.sqv += (-s.sq * 260 - s.sqv * 13) * h;
+      s.sq = clamp(s.sq + s.sqv * h, -1, 1);
+    }
+    for (const r of s.rooms) {
+      if (r.open > 0) r.open = Math.max(0, r.open - dt / 0.34);
+      if (r.who > 0) r.who = Math.max(0, r.who - dt);
+    }
+    if (passed(s, 0.12)) {
+      TE.water.crown(x, y + z * 0.1, 1.5, z * 0.34);
+      for (let i = 0; i < 3; i++) V.after(i * 0.12, () => V.ripple(x, y, z * (0.5 + i * 0.12)));
+      for (const q of [...V.toads, V.hero]) q.aimAt = { x, y: y - z * 0.2, t: V.t + 1.4 };
+    }
+    // something is going on in there, and two of them cannot wait
+    if (s.t > 0.4 && s.t < 0.85 && !V.calm) s.sq += Math.sin(s.t * 58) * 0.09;
+    if (passed(s, 0.42)) (s.rooms[3].who = 0.42), sfx('peek', { n: 0 });
+    if (passed(s, 0.6)) (s.rooms[2].who = 0.32), sfx('peek', { n: 2 });
+    // It is like popcorn: one, and one more, and then everybody
+    while (s.n < s.much && s.t >= s.next) {
+      const r = s.rooms[(s.n * 3 + (s.n >> 2)) % s.rooms.length],
+        [rx, ry] = roomAt(s, r),
+        k = s.n / s.much,
+        o = { x: rx, y: ry, s };
+      if (s.n === 7 && !V.noHero) Object.assign(o, { on: V.hero, to: [V.hero.x, V.topOf(V.hero).y - hatsOf(V.hero)], up: U * 0.22 }); // the best place there is
+      if (jump(o)) out1(s, r, rx, ry);
+      s.next += ((T - 2.3) / s.much) * (1.75 - 1.2 * Math.sin(Math.min(1, k * 1.1) * Math.PI));
+      if (s.next < s.t - 0.1) s.next = s.t;
+    }
+    // One of them has changed his mind. His mother has not.
+    if (s.n >= s.much && !s.last && s.t > s.next + 0.12) {
+      s.last = s.t;
+      s.rooms[0].who = 0.6;
+      sfx('peek', { n: 1 });
+      V.after(0.2, () => on.surinam === s && V.say({ id: 'surinam', x: x + z * 0.36 * s.side, y: y - z * 0.04, size: z * 0.26, dropY: 0, hop: 0 }, pick(OFF), '', 0.9));
+    }
+    if (s.last > 0 && s.t > s.last + 0.8) {
+      s.last = -s.t;
+      const [rx, ry] = roomAt(s, s.rooms[0]);
+      s.sqv -= 9;
+      s.lad = jump({ x: rx, y: ry, s, up: U * 0.42, T: 1.1, z: U * 0.068 });
+      out1(s, s.rooms[0], rx, ry);
+    }
+    if (!s.end && s.last < 0 && (!s.lad || !s.lad.air || s.t > T + 1.4)) {
+      s.end = s.t + 0.9;
+      pay(s, 0.5 + Math.min(CHEERS, s.cheers) / (CHEERS * 2), { x, y: Math.max(V.hudH + U * 0.16, y - z * 0.55) });
+    }
+  }
+  function out1(s, r, x, y) {
+    s.n++;
+    r.open = 1;
+    r.who = 0;
+    s.sqv += V.calm ? 0.5 : 2.2;
+    V.smack(x, y, V.U * 0.014);
+    sfx('pop1', { n: s.n, pan: pan(x) });
+  }
+  function drawHer(c, W, H, U) {
+    const s = on.surinam;
+    if (!s) return;
+    if (s.dark > 0.02) {
+      c.fillStyle = `rgba(5,30,36,${s.dark * 0.3})`;
+      c.fillRect(-20, -20, W + 40, H + 40);
+    }
+    const { x, y, z } = s.at,
+      id = TE.variants.dress('surinam'),
+      a = ramp(s.up, 0, 0.35);
+    if (s.up < 0.03) return;
+    c.globalAlpha = a;
+    oval(c, x, y + z * 0.05, z * 0.62 * s.up, z * 0.27 * s.up);
+    c.fillStyle = 'rgba(3,40,42,.42)';
+    c.fill();
+    TE.toads.drawToad(c, id, x, y, z * s.up, { squash: s.sq, look: { x: 0, y: -0.4 }, t: V.t }, V.dpr, 'near', V.sideOf({ x }));
+    const L = TE.light.look(id, 'near');
+    for (const r of s.rooms) {
+      const [rx, ry, k] = roomAt(s, r),
+        w = 7.6 * k,
+        h = 5.9 * k,
+        up = Math.max(r.open, Math.min(1, r.who * 6));
+      // It is warm in there, and somebody has left the light on.
+      if (up > 0.02) {
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = a * 0.7 * up;
+        c.drawImage(glow(), rx - w * 2.6, ry - w * 2.6, w * 5.2, w * 5.2);
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = a;
+      }
+      oval(c, rx, ry, w * 1.16, h * 1.2);
+      c.fillStyle = L.ink;
+      c.fill();
+      oval(c, rx, ry, w * 0.94, h * 0.94);
+      c.fillStyle = up > 0.02 ? '#ffd57a' : L.light;
+      c.fill();
+      if (r.who > 0) {
+        const m = Math.min(1, r.who * 6);
+        c.save();
+        c.beginPath();
+        c.rect(rx - w * 3, ry - h * 6, w * 6, h * 6.4);
+        c.clip();
+        stamp(c, 'peep', rx, ry + h * (2.2 - 1.9 * m), w * 2.7);
+        c.restore();
+      }
+      if (up > 0.02) {
+        // the lid is on a hinge at the back
+        oval(c, rx, ry - h * (0.5 + 0.8 * up), w * 1.05, h * (0.95 - 0.55 * up));
+        c.fillStyle = L.ink;
+        c.fill();
+        oval(c, rx, ry - h * (0.5 + 0.8 * up), w * 0.85, h * Math.max(0.1, 0.72 - 0.5 * up));
+        c.fillStyle = L.light;
+        c.fill();
+      } else {
+        c.beginPath();
+        c.ellipse(rx, ry + h * 0.1, w * 0.5, h * 0.42, 0, 0.3, Math.PI - 0.3);
+        c.lineWidth = Math.max(1, 1.5 * k);
+        c.strokeStyle = L.dark;
+        c.stroke();
+      }
+    }
+    c.globalAlpha = 1;
+  }
+  // The ones in the water are under the lily pads, and the ones in the air are over everything.
+  function drawWet(c, W, H, U) {
+    let some = false;
+    for (const k of kids) {
+      if (k.air || k.sat || !k.wet) continue;
+      if (!some) {
+        some = true;
+        c.lineCap = 'round';
+      }
+      const v = clamp(V.depthOf(k.y), 0, 1),
+        z = k.z * (0.5 + 0.55 * v),
+        kick = Math.max(0, Math.sin(k.t * 9));
+      c.globalAlpha = k.fade * 0.55;
+      c.beginPath();
+      for (const d of [-1, 1]) {
+        c.moveTo(k.x + d * z * 0.34, k.y - z * 0.02);
+        c.quadraticCurveTo(k.x + d * z * (0.6 + 0.2 * kick), k.y + z * 0.18, k.x + d * z * (0.85 + 0.25 * kick), k.y + z * (0.5 + 0.2 * kick));
+      }
+      c.lineWidth = Math.max(1, z * 0.07);
+      c.strokeStyle = '#e8fbf2';
+      c.stroke();
+      c.globalAlpha = k.fade;
+      stamp(c, 'swim', k.x, k.y - z * 0.2 - kick * z * 0.05, z);
+    }
+    c.globalAlpha = 1;
+  }
+  function drawKids(c, W, H, U) {
+    for (const k of kids) {
+      if (k.air) stamp(c, k.cheered ? 'glad' : 'up', k.x, k.y, k.z * k.grow, k.a);
+      else if (k.sat) stamp(c, k.t > 0.5 ? 'glad' : 'peep', k.x, k.y - k.z * 0.28, k.z);
+      else if (!k.wet) {
+        c.globalAlpha = k.fade;
+        stamp(c, 'up', k.x, k.y - k.hopping - k.z * 0.3, k.z);
+        c.globalAlpha = 1;
+      }
+    }
+  }
+  // How many that makes. They have been here since rares.js said so; this is only the counting.
+  function drawBorn(c, W, H, U) {
+    const s = on.surinam;
+    if (!s || !s.n) return;
+    const { x, y, z } = s.at,
+      k = s.last < 0 ? 1 : s.n / (s.much + 1),
+      n = Math.max(s.n, Math.round((s.cast.born || 0) * k * k)),
+      top = Math.max(V.hudH + U * 0.09, y - z * 0.62),
+      zz = clamp(U * 0.062, 22, 56),
+      a = s.end ? 1 - ramp(s.t, s.end - 0.95, s.end - 0.75) : 1;
+    if (a <= 0) return;
+    c.globalAlpha = a;
+    V.text(c, x, top, '+' + TE.fmt(n), zz, MINT);
+    V.text(c, x, top + zz * 0.62, n === 1 ? 'common toad' : 'common toads', zz * 0.44, CREAM, 0.26, 800);
+    if (s.cast.recruits) V.text(c, x, top + zz * 1.12, `and ${TE.fmt(s.cast.recruits)} recruits`, zz * 0.4, CREAM, 0.26, 800);
+    c.globalAlpha = 1;
+  }
+  V.join(
+    'touch',
+    (x, y, r, how) => {
+      if (how !== 'tap' || !kids.length) return false;
+      let best = null,
+        bd = r * 1.15;
+      for (const k of kids) {
+        if (!k.air || k.cheered) continue;
+        const d = Math.hypot(k.x - x, k.y - y) - k.z * 0.4;
+        if (d < bd) (bd = d), (best = k);
+      }
+      if (!best) return false;
+      cheer(best);
+      return !V.near(x, y, r).length;
+    },
+    true
+  );
+
   /* ---------- the wood frog: Ice age ---------- */
   // Wood frogs freeze solid every winter, and start again in spring. This time everybody does. The ice is one sheet, over everything.
   // It breaks where it is hit: every crack runs until it meets another one, so what falls out of the picture in the end are the very pieces
@@ -1172,20 +1562,27 @@
       on[k].was = on[k].t;
       on[k].t += dt;
     }
+    stepSurinam(dt);
     stepWood(dt);
     stepCane(dt);
     makeWay();
   });
+  V.join('water', (c, W, H, U) => {
+    drawWet(c, W, H, U);
+  });
   V.join('middle', (c, W, H, U) => {
+    drawHer(c, W, H, U);
     drawDark(c, W, H, U);
   });
   V.join('flies', (c, W, H, U) => {
+    drawKids(c, W, H, U);
     drawCane(c, W, H, U);
   });
   V.join('front', (c, W, H, U) => {
     drawGone(c, W, H, U);
   });
   V.join('top', (c, W, H, U) => {
+    drawBorn(c, W, H, U);
     drawPot(c, W, H, U);
     drawWood(c, W, H, U);
   });
@@ -1277,7 +1674,34 @@
     }
   });
 
+  Object.assign(A.SFX, {
+    // Somebody very large and flat has come up.
+    surface(d, t) {
+      hiss(d, t, 0.5, 0.42, 300, 900, 0.6);
+      tone(d, t, 'sine', [[0, 70], [0.3, 150], [0.5, 110]], [[0.08, 0.3], [0.3, 0.2], [0.55, 0]]);
+      for (let i = 0; i < 6; i++) hit(d, t + 0.18 + i * 0.05, { f: [[0, 280 + i * 60], [30, 520 + i * 80]], a: 2, d: 50, l: 0.08 });
+    },
+    peek(d, t, o) {
+      hit(d, t, { f: [[0, at(12 + (o.n || 0))], [40, at(14 + (o.n || 0))]], a: 3, d: 90, l: 0.12 });
+    },
+    // A lid, and somebody who has been waiting for months. n: which, and they go up and down the scale like somebody running along a fence.
+    pop1(d, t, o) {
+      const i = (o.n || 0) % 14,
+        f = at(5 + (i < 7 ? i : 14 - i));
+      hit(d, t, { f: [[0, f * 0.45], [16, f * 1.1], [60, f]], a: 1, h: 6, d: 90, l: 0.24 });
+      grit(d, t, { f: 1500, q: 1.2, a: 0.4, d: 12, l: 0.2 });
+    },
+    whee(d, t, o) {
+      const f = at(9 + Math.min(10, o.n || 0));
+      tone(d, t, 'sine', [[0, f * 0.7], [0.1, f * 1.12], [0.24, f]], [[0.015, 0.15], [0.12, 0.13], [0.28, 0]]);
+      hit(d, t + 0.02, { type: 'triangle', f: f / 2, a: 2, d: 160, l: 0.1 });
+    },
+    boing(d, t) {
+      tone(d, t, 'triangle', [[0, 150], [0.05, 330], [0.12, 210], [0.18, 290], [0.26, 230]], [[0.006, 0.26], [0.16, 0.12], [0.3, 0]]);
+    }
+  });
+  TE.acts.add('giga.surinam', { cast: term, hint: 'Tap them as they fly' });
   TE.acts.add('giga.wood', { cast: freeze, hint: 'Break the ice' });
   TE.acts.add('giga.cane', { cast: deal, hint: 'Tap the leaf to take it' });
-  TE.actsb = { on };
+  TE.actsb = { on, kids: () => kids };
 })(typeof window !== 'undefined' ? window : globalThis);
