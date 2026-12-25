@@ -469,6 +469,7 @@
           best: best || (!!m.night && D.night),
           auto: !!o.auto,
           copy: !!o.copy,
+          away: away(), // nobody is looking
           raining: D.raining,
           power:
             x('power.power') *
@@ -541,7 +542,7 @@
       if (t.lumps) k = t.dug === undefined ? 0.8 : t.lumps[t.dug].k;
       const n = Math.max(1, Math.floor(seconds(t.secs * k * t.power * (t.auto ? 0.6 : 1) + t.extra)));
       gain(n);
-      emit('castEnd', { cast: t, n, score });
+      emit('castEnd', { cast: t, n, score, away: away() });
       // some of them do it twice
       if (t.again) later.push({ left: 5, q: t.q, again: t.again, auto: t.auto });
       return n;

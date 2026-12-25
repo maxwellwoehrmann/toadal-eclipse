@@ -1,46 +1,640 @@
-/* Toadal Eclipse: the row of abilities. One round button for each; 1 to 9 on the keyboard. */
+/* Toadal Eclipse: the row of abilities.
+   One round button for each, and the Big Croak is the oldest of the family. On a phone the pond is full, so there they have a strip of dark
+   ground of their own, between the pond and the shop. Where there is more room they lie on the water, next to the Croak.
+   Whoever is having a rest is asleep. Whoever is ready looks at you, and has a golden rim for as long as it is twice as good.
+     draw()     from ui.js, eight times a second
+     use(key)   press one, wherever the press comes from. True if it has gone off. If it cannot, it says so, kindly
+     keys(k)    '1' to '9', from left to right
+     dial()     how each of them is painted
+     about(n, fn)   any other button that would like a card of its own when it is held, pointed at or focused. fn says what is on it */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
-  let box = null,
-    key = '';
-  function draw() {
-    const g = TE.game;
-    if (!g) return;
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'strip';
-      box.setAttribute('role', 'group');
-      box.setAttribute('aria-label', 'Abilities');
-      document.querySelector('#pond').append(box);
+  const V = TE.scene,
+    A = TE.audio,
+    X = TE.data,
+    { mix, TAU } = TE.draw,
+    { tone, hit, grit, rattle, hz, degree } = A.kit;
+  const $ = q => document.querySelector(q),
+    clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
+    pick = a => a[Math.floor(Math.random() * a.length)],
+    ms = () => performance.now(),
+    still = () => V.calm || !document.body.animate;
+  const POND = '#2b6b60', // the same green water as behind the Croak
+    DARK = 'rgba(13,58,53,.8)',
+    CREAM = '#fff6d6',
+    GOLD = '#ffd35a',
+    LEAF = '#a9dc7c',
+    INK = '#0d3a35';
+  let g = null,
+    S = null,
+    box = null, // the strip
+    rail = null, // what it scrolls in
+    mode = '', // where it is: band, side or water
+    fit = '', // what it was last laid out for
+    z = 46, // how large a button is
+    keysNow = []; // who is in it, from left to right
+  const B = new Map(); // by key: { q, n: the button, dial, cv, ... }
+
+  /* ---------- sounds ---------- */
+  Object.assign(A.SFX, {
+    // Somebody has woken up. Two small notes, and the more of them there are the quieter they do it.
+    awake(d, t, o) {
+      const v = o.v || 1;
+      hit(d, t, { type: 'triangle', f: hz(degree(o.gold ? 7 : 4) + 24), a: 4, d: 190, l: 0.07 * v });
+      hit(d, t + 0.09, { type: 'triangle', f: hz(degree(o.gold ? 9 : 7) + 24), a: 4, d: 320, l: 0.075 * v });
+    },
+    // Off it goes.
+    press(d, t) {
+      hit(d, t, { f: [[0, 190], [40, 74]], a: 1, d: 110, l: 0.3 });
+      grit(d, t, { f: 2400, f1: 900, q: 0.8, a: 0.5, d: 26, l: 0.12 });
+      hit(d, t + 0.02, { type: 'triangle', f: hz(degree(5) + 24), a: 2, d: 170, l: 0.1 });
+    },
+    // It is asleep. It says so.
+    snore(d, t) {
+      rattle(d, t, 68, { dur: 0.42, rate: 26, from: 0.9, to: 1.25, level: 0.2, floor: 0.3, mouth: [[330, 3, 1], [760, 5, 0.3]] });
+      tone(d, t + 0.46, 'sine', [[0, 520], [0.16, 330]], [[0.03, 0.03], [0.17, 0]]);
+    },
+    // Somebody new can do something.
+    learned(d, t) {
+      [0, 2, 4, 7].forEach((n, i) => hit(d, t + i * 0.075, { type: 'triangle', f: hz(degree(n + 5) + 12), a: 3, d: 420, l: 0.11 }));
     }
-    const list = g.state.flags.egg || g.state.flags.ending ? [] : g.rares.abilities(),
-      now = list.map(q => q.key).join();
-    if (now !== key) {
-      key = now;
-      box.replaceChildren(
-        ...list.map(q => {
-          const b = document.createElement('button');
-          b.dataset.key = q.key;
-          b.innerHTML = '<canvas></canvas><b></b>';
-          b.title = q.name + '. ' + q.does;
-          b.setAttribute('aria-label', b.title);
-          TE.ui.face(b.firstChild, q.rare ? TE.variants.look(q.rare) : TE.variants.dress(q.kind), 40, 36);
-          b.onclick = () => g.rares.cast(q.key);
-          return b;
-        })
-      );
+  });
+
+  /* ---------- faces ---------- */
+  // Close up, because at this size a whole toad is only a colour. Where its face is, and how wide, is measured once from its own picture, so
+  // that it is still in the middle whoever has painted it.
+  const frames = new Map(),
+    sprites = new Map(),
+    paper = (w, h = w) => {
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.ceil(w));
+      cv.height = Math.max(1, Math.ceil(h));
+      return cv;
+    };
+  function frame(name) {
+    let f = frames.get(name);
+    if (f) return f;
+    const L = TE.toads.LOOKS[name],
+      E = L.eye || { x: 26, y: -80, r: 14 },
+      M = L.mouth,
+      W = 300,
+      H = 250,
+      cv = paper(W, H),
+      c = cv.getContext('2d', { willReadFrequently: true }),
+      top = E.y - E.r,
+      chin = M ? M.y + (M.dip || 0) : E.y + E.r * 2.4;
+    TE.toads.drawToad(c, name, W / 2, 210, 100, {}, 1);
+    const d = c.getImageData(0, 0, W, H).data,
+      on = (x, y) => d[(Math.round(y + 210) * W + Math.round(x + W / 2)) * 4 + 3] > 120;
+    let wide = E.x + E.r;
+    for (let y = Math.ceil(top); y <= chin; y += 2) {
+      if (!on(0, y)) continue; // between the eyes there may be nothing
+      let r = 0,
+        l = 0;
+      while (r < 140 && on(r, y)) r += 2;
+      while (l < 140 && on(-l, y)) l += 2;
+      wide = Math.max(wide, Math.min((l + r) / 2, (E.x + E.r) * 1.75));
     }
-    list.forEach((q, i) => {
-      const b = box.children[i];
-      b.classList.toggle('ready', !q.left);
-      b.classList.toggle('now', !q.left && q.now);
-      b.lastChild.textContent = q.left ? Math.ceil(q.left) : '';
+    f = { top, chin, wide: Math.max(wide, (chin - top) * 0.62) };
+    frames.set(name, f);
+    return f;
+  }
+  const nameOf = q => (q.rare ? TE.variants.look(q.rare) : TE.variants.dress(q.kind));
+  // What each of them looks like, whatever it is doing just now. look: straight ahead, and a little up, because that is where the flies are.
+  const MOOD = {
+    up: { awake: true, look: { x: 0, y: -0.25 } },
+    wide: { wide: 0.9, awake: true, look: { x: 0, y: -0.1 } },
+    shut: { blink: 1 },
+    peek: { wink: [1, 0.42], look: { x: 0.1, y: 0.1 } },
+    sing: { open: 0.75, puff: 1, awake: true, look: { x: 0, y: -0.5 } }
+  };
+  // The disc and who is on it, painted once for each size and mood.
+  function sprite(q, r, mood) {
+    const d = Math.min(3, root.devicePixelRatio || 1),
+      name = nameOf(q),
+      key = [name, q.verb || '', q.mod || '', Math.round(r * 4), mood, d].join('|');
+    let cv = sprites.get(key);
+    if (cv) return cv;
+    if (sprites.size > 160) sprites.clear();
+    cv = paper(r * 2 * d);
+    const c = cv.getContext('2d'),
+      f = frame(name),
+      k = Math.max((r * 0.9) / f.wide, (r * 1.5) / -f.top), // whoever is wide and low comes a little nearer, or there would be nothing under him
+      own = q.verb && X.ELEMENT[q.verb],
+      base = own ? mix(POND, own.col, 0.45) : POND;
+    c.scale(d, d);
+    c.translate(r, r);
+    c.beginPath();
+    c.arc(0, 0, r, 0, TAU);
+    c.clip();
+    c.fillStyle = base;
+    c.fillRect(-r, -r, r * 2, r * 2);
+    c.beginPath();
+    c.ellipse(-r * 0.38, r * 0.58, r * 1.1, r * 0.98, 0, 0, TAU);
+    c.fillStyle = 'rgba(4,32,37,.28)';
+    c.fill();
+    TE.toads.drawToad(c, name, 0, -r * 0.8 - f.top * k, k * 100, { ...MOOD[mood] }, d);
+    if (mood === 'shut' || mood === 'peek') {
+      c.fillStyle = 'rgba(8,40,42,.46)';
+      c.fillRect(-r, -r, r * 2, r * 2);
+    }
+    sprites.set(key, cv);
+    return cv;
+  }
+  // The rim, the picture, and the ring that fills up. (0, 0) is the middle, R the outside. o: { art(c, r), k: how far it has got (1 is ready),
+  // now: twice as good, run: what is left of it while it goes on, secs: a number to go in front }
+  function dial(c, R, o) {
+    const w = Math.max(3, R * 0.09),
+      r = R - w,
+      ready = !(o.k < 1) && o.run === undefined,
+      ring = (rad, wide, col, a = 1) => {
+        c.beginPath();
+        c.arc(0, 0, rad, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(a, 0, 1));
+        c.lineWidth = wide;
+        c.strokeStyle = col;
+        c.stroke();
+      };
+    c.beginPath();
+    c.arc(0, 0, R, 0, TAU);
+    c.fillStyle = ready ? (o.now ? GOLD : CREAM) : DARK;
+    c.fill();
+    c.save();
+    c.beginPath();
+    c.arc(0, 0, r, 0, TAU);
+    c.clip();
+    o.art(c, r);
+    c.restore();
+    ring(r, Math.max(1, R * 0.035), ready ? (o.now ? '#a86a00' : '#8fd3b4') : '#5d9a86');
+    if (o.run !== undefined) ring(R - w / 2, w + 0.6, GOLD, o.run);
+    else if (o.k < 1) ring(R - w / 2, w + 0.6, LEAF, o.k);
+    if (o.secs) V.text(c, 0, R * 0.62, String(o.secs), R * 0.72, CREAM, 0.3);
+  }
+
+  /* ---------- where it is ---------- */
+  function where() {
+    if (innerHeight <= 430 && innerWidth >= 600) return 'side';
+    return innerWidth >= 980 ? 'water' : 'band';
+  }
+  // How large they are, and how many go in a line. A finger needs 40 pixels, whatever happens.
+  function lay(n) {
+    const m = where(),
+      pond = V.cv.getBoundingClientRect(),
+      croak = $('#btnCroak').classList.contains('on'),
+      key = [m, n, Math.round(pond.width), innerWidth, innerHeight, croak, V.lane].join();
+    if (key === fit) return;
+    fit = key;
+    mode = m;
+    $('#game').dataset.strip = m;
+    let gap = 6,
+      per = n,
+      few = false;
+    if (m === 'water') {
+      const room = pond.width - (croak ? 94 : 14) - (V.lane ? 60 : 16);
+      gap = 7;
+      z = Math.min(56, (room + gap) / n - gap);
+      if (z < 46) {
+        per = Math.ceil(n / 2);
+        z = clamp((room + gap) / per - gap, 40, 48);
+      }
+    } else {
+      const most = m === 'side' ? 42 : innerWidth < 640 ? 46 : 50,
+        room = (m === 'side' ? pond.width - 34 : innerWidth) - 20;
+      few = room / n >= 180;
+      z = few ? most : Math.min(most, (room + gap) / n - gap);
+      if (z < 44 && m === 'band') z = Math.min(most, (room + (gap = 3)) / n - gap);
+      if (z < (m === 'side' ? 40 : 44)) {
+        // More than there is room for: they go sideways, and the last one you see is only half of one, so that you know
+        gap = 6;
+        z = most;
+        const see = Math.floor((room + 10) / (z + gap) - 0.5) + 0.5;
+        z = Math.min(52, (room + 10) / see - gap);
+        if (m === 'side') z = Math.min(z, 44);
+      }
+    }
+    z = Math.round(z * 2) / 2;
+    box.className = m + (few ? ' few' : '');
+    for (const [k, v] of [['--z', z + 'px'], ['--gap', gap + 'px'], ['--per', per], ['--left', (croak ? 94 : 14) + 'px']]) box.style.setProperty(k, v);
+    const rows = m === 'water' ? Math.ceil(n / per) : 1;
+    $('#game').style.setProperty('--strip', rows * z + (rows - 1) * gap + 'px');
+    for (const b of B.values()) b.sig = '';
+  }
+
+  /* ---------- who is in it ---------- */
+  const fin = () => !!(TE.finale && TE.finale.on);
+  const here = () => $('#game').dataset.stage === '2' && !(S.flags.egg || S.flags.ending || fin() || V.only || V.egg);
+  // Your rares first, because you have them from the first day of every life. Then the giga frogs, in the order they came in.
+  function all() {
+    const list = g.rares.abilities(),
+      came = Object.keys(S.giga);
+    return [...list.filter(q => q.rare), ...list.filter(q => !q.rare).sort((a, b) => came.indexOf(a.kind) - came.indexOf(b.kind))];
+  }
+  const idOf = q => 'ab.' + (q.verb ? q.verb + '.' + q.mod : q.kind);
+  // The one whose button has been pressed, while it goes on. The clawed frog does what somebody else did last, but it is still him.
+  const whose = t => (t.copy ? 'giga.clawed' : t.key);
+
+  function build() {
+    box = document.createElement('div');
+    box.id = 'strip';
+    box.setAttribute('role', 'toolbar');
+    box.setAttribute('aria-label', 'Abilities');
+    rail = document.createElement('div');
+    rail.className = 'rail';
+    box.append(rail);
+    $('#game').insertBefore(box, $('#bank'));
+    rail.addEventListener(
+      'wheel',
+      e => {
+        if (rail.scrollWidth > rail.clientWidth + 2 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          rail.scrollLeft += e.deltaY;
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+    rail.addEventListener('scroll', () => (hide(), edges()), { passive: true });
+    box.addEventListener('keydown', e => {
+      const to = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key],
+        list = [...rail.children],
+        i = list.indexOf(document.activeElement);
+      if (i < 0 || (!to && e.key !== 'Home' && e.key !== 'End')) return;
+      e.preventDefault();
+      const n = to ? list[(i + to + list.length) % list.length] : list[e.key === 'Home' ? 0 : list.length - 1];
+      n.focus();
     });
   }
-  function keys(k) {
-    const q = TE.game.rares.abilities()[+k - 1];
-    return !!q && !!TE.game.rares.cast(q.key);
+  function button(q) {
+    const n = document.createElement('button');
+    n.className = 'abil';
+    n.dataset.key = q.key;
+    n.innerHTML = '<span class="dial"><canvas></canvas></span><span class="say"><b></b><small></small></span>';
+    const b = { q, n, dial: n.firstChild, cv: n.querySelector('canvas'), sig: '', was: q.left > 0, wasNow: q.now, peek: 0, blink: 0 };
+    n.onclick = e => {
+      if (b.held && e.detail) return void (b.held = false);
+      use(q.key);
+    };
+    about(n, () => card(b.q), b);
+    return b;
   }
-  TE.strip = { draw, keys };
+  function draw() {
+    if (!TE.game) return;
+    if (g !== TE.game) wire();
+    const list = here() ? all() : [],
+      seen = list.filter(q => S.told[idOf(q)] || (now && now.key === q.key)), // whoever has not been introduced yet is still backstage
+      key = seen.map(q => q.key).join();
+    if (key !== keysNow.join()) shuffle(seen);
+    if (seen.length) {
+      lay(seen.length);
+      seen.forEach(paint);
+      blinks();
+    }
+    first = false; // whoever was here already when you came is not making an entrance
+    if (list.length > seen.length) introduce(list.find(q => !S.told[idOf(q)]));
+    if (open && open.b && !B.has(open.b.q.key)) hide();
+    if (open) refresh();
+  }
+  // Somebody has come, or gone, or changed places.
+  let first = true;
+  function shuffle(list) {
+    if (!box) build();
+    const had = keysNow.length;
+    keysNow = list.map(q => q.key);
+    for (const [k, b] of B)
+      if (!keysNow.includes(k)) {
+        b.n.remove();
+        B.delete(k);
+      }
+    const fresh = [];
+    for (const q of list)
+      if (!B.has(q.key)) {
+        B.set(q.key, button(q));
+        fresh.push(q.key);
+      }
+    const at = document.activeElement;
+    rail.replaceChildren(...keysNow.map(k => B.get(k).n));
+    if (at && rail.contains(at)) at.focus({ preventScroll: true });
+    fit = '';
+    if (!list.length) {
+      delete $('#game').dataset.strip;
+      hide();
+    } else lay(list.length);
+    keysNow.forEach((k, i) => (B.get(k).n.tabIndex = i ? -1 : 0));
+    if (first || still() || $('#game').matches('.between, .waking, .dark, .hushed')) return;
+    // the shop makes room for them, and does not jump
+    if (!had !== !list.length && mode === 'band') $('#bank').animate([{ transform: `translateY(${list.length ? -60 : 60}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.3,1.2,.5,1)' });
+    fresh.forEach((k, i) =>
+      B.get(k).dial.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.18)', offset: 0.55 }, { transform: 'scale(.95)', offset: 0.78 }, { transform: 'none' }], { duration: 460, delay: 120 + Math.min(i * 60, 480), fill: 'backwards', easing: 'ease-out' })
+    );
+  }
+
+  /* ---------- how they look just now ---------- */
+  function paint(q, i) {
+    const b = B.get(q.key),
+      t = ms(),
+      act = TE.acts.now,
+      run = act && whose(act) === q.key,
+      ready = !(q.left > 0),
+      gold = ready && q.now && !run,
+      dim = !run && TE.acts.full();
+    b.q = q;
+    b.i = i;
+    if (ready && b.was) breathe(b, gold);
+    else if (gold && !b.wasNow) breathe(b, true, true);
+    b.was = !ready;
+    b.wasNow = gold;
+    b.act = run ? act : null; // what it is busy with
+    for (const [c, on] of [['ready', ready && !run], ['now', gold], ['run', run], ['dim', dim]])
+      if (b[c] !== on) {
+        b[c] = on;
+        b.n.classList.toggle(c, on);
+      }
+    face(b, t);
+    const off = !ready || dim;
+    if (b.off !== off) {
+      b.off = off;
+      b.n.setAttribute('aria-disabled', off);
+    }
+    const label = `${q.name}. ${q.does}${q.best ? ' ' + X.WHEN[q.best] : ''}${ready ? '' : ' It is having a rest.'}${i < 9 ? ` Key ${i + 1}.` : ''}`;
+    if (b.label !== label) b.n.setAttribute('aria-label', (b.label = label));
+    if (box.classList.contains('few')) {
+      TE.ui.set(b.n.querySelector('.say b'), q.name);
+      TE.ui.set(b.n.querySelector('.say small'), run ? 'now' : !ready ? 'ready in ' + mins(q.left) : gold ? 'twice as good now' : B.size < 2 && q.best ? X.WHEN[q.best].replace(/\.$/, '') : 'ready');
+    }
+  }
+  function face(b, t = ms()) {
+    const q = b.q,
+      R = z / 2 - 1,
+      run = b.act ? clamp(1 - (V.t - b.act.began) / b.act.time, 0, 1) : undefined,
+      k = q.left > 0 ? 1 - q.left / q.secs : 1,
+      mood = b.act ? 'sing' : k < 1 ? (b.peek > t ? 'peek' : 'shut') : b.blink > t ? 'shut' : b.now ? 'wide' : 'up',
+      secs = !b.act && q.left > 0 && q.left < 20 ? Math.ceil(q.left) : 0,
+      sig = [nameOf(q), z, mood, b.now, secs, run === undefined ? Math.round(k * 180) : run.toFixed(3)].join();
+    if (sig === b.sig) return;
+    b.sig = sig;
+    TE.ui.paint(b.cv, z, z, c => {
+      c.translate(z / 2, z / 2);
+      dial(c, R, {
+        k,
+        run,
+        secs,
+        now: b.now,
+        art: (c, r) => {
+          const s = sprite(q, r, mood === 'shut' && k >= 1 ? 'blink' : mood);
+          c.drawImage(s, -r, -r, r * 2, r * 2);
+        }
+      });
+    });
+  }
+  MOOD.blink = { blink: 1 };
+  // Now and then one of those who are awake blinks. You are being looked at.
+  let blinkIn = 0;
+  function blinks() {
+    const t = ms();
+    if (t < blinkIn || still()) return;
+    blinkIn = t + 700 + Math.random() * 2600;
+    const list = [...B.values()].filter(b => b.ready && !b.now);
+    if (list.length) pick(list).blink = t + 150;
+  }
+  const ring = (r, col, a) => `0 0 0 ${r}px rgba(${col},${a})`;
+  // It has had its rest: one soft breath. gold: and this is a good moment for it.
+  let breaths = 0;
+  function breathe(b, gold, quietly) {
+    const col = gold ? '255,211,90' : '255,246,214',
+      t = ms(),
+      wait = Math.max(0, breaths - t);
+    breaths = Math.max(t, breaths) + 90; // when several of them wake up at once it goes along the row
+    if (!quietly && wait < 100) A.sfx('awake', { gold, v: clamp(1.1 - B.size * 0.06, 0.3, 1) });
+    if (still()) return;
+    b.dial.animate(
+      [
+        { transform: 'scale(1)', boxShadow: ring(0, col, 0.7) },
+        { transform: 'scale(1.13)', boxShadow: ring(3, col, 0.5), offset: 0.36 },
+        { transform: 'none', boxShadow: ring(13, col, 0) }
+      ],
+      { duration: 900, delay: wait, easing: 'ease-in-out' }
+    );
+  }
+  // While one of them goes on, its ring is painted as often as the pond is.
+  V.join('step', () => {
+    const t = TE.acts && TE.acts.now,
+      b = t && B.get(whose(t));
+    if (!t) return;
+    if (t.began === undefined) t.began = V.t;
+    if (b && b.act) face(b);
+  });
+  // There are more of them than you can see. If one of those is ready, or golden, the edge says so.
+  function edges() {
+    if (!box || mode === 'water') return;
+    const x = rail.scrollLeft,
+      most = rail.scrollWidth - rail.clientWidth;
+    for (const [side, on, hid] of [['l', x > 6, b => b.n.offsetLeft + z < x + z * 0.4], ['r', x < most - 6, b => b.n.offsetLeft > x + rail.clientWidth - z * 0.4]]) {
+      const out = on ? [...B.values()].filter(hid) : [];
+      box.classList.toggle('more-' + side, on && most > 6);
+      box.classList.toggle('gold-' + side, out.some(b => b.now));
+    }
+  }
+
+  /* ---------- pressing one ---------- */
+  function use(key) {
+    if (!g || !here()) return false;
+    const q = all().find(q => q.key === key),
+      b = B.get(key);
+    if (!q) return false;
+    if (q.left > 0) return rest(q, b);
+    if (TE.acts.full()) return busy(b);
+    hide();
+    return !!g.rares.cast(key);
+  }
+  // It cannot, just now. It opens one eye and says when.
+  const NOT = [
+    [90, ['It has only just sat down.', 'It has only just shut its eyes.', 'Let it sleep.']],
+    [25, ['It is still getting its breath back.', 'It is having a lie down.']],
+    [6, ['Nearly.', 'It is waking up.']],
+    [0, ['Any moment now.']]
+  ];
+  function rest(q, b) {
+    if (!b) return false;
+    b.peek = ms() + 1100;
+    A.sfx('snore', {});
+    const [, list] = NOT.find(r => q.left >= r[0]);
+    word(b, pick(list) + (q.left < 6 ? '' : ' ' + mins(q.left) + '.'));
+    if (!still()) b.dial.animate([{ rotate: '0deg' }, { rotate: '-7deg' }, { rotate: '5deg' }, { rotate: '0deg' }], { duration: 340, easing: 'ease-in-out' });
+    return false;
+  }
+  function busy(b) {
+    if (!b) return false;
+    A.sfx('tick');
+    word(b, 'One thing at a time.');
+    return false;
+  }
+  // Off it goes, whoever pressed it.
+  function pressed(t) {
+    const b = B.get(whose(t));
+    if (!b || t.away) return;
+    if (t.auto || still()) return;
+    A.sfx('press');
+    b.dial.animate(
+      [
+        { scale: 0.82, boxShadow: ring(0, '255,211,90', 0.8) },
+        { scale: 1.16, boxShadow: ring(5, '255,211,90', 0.5) },
+        { scale: 1, boxShadow: ring(15, '255,211,90', 0) }
+      ],
+      { duration: 380, easing: 'ease-out' }
+    );
+  }
+  function keys(k) {
+    const key = keysNow[+k - 1];
+    return !!key && use(key);
+  }
+
+  /* ---------- the card ---------- */
+  // What it is, what it does, when it is twice as good and how long it rests. Hold it, point at it, or go to it with the keyboard.
+  let open = null, // { n, b, fn, how: 'held' | 'over' | 'focus' | 'new' | 'word', till }
+    slip = null;
+  function mins(s) {
+    s = Math.max(1, Math.ceil(s));
+    if (s < 60) return s + ' s';
+    const m = Math.floor(s / 60),
+      r = s % 60;
+    return m + ' min' + (r ? ' ' + r + ' s' : '');
+  }
+  const esc = t => TE.ui.esc(t);
+  function card(q) {
+    const i = keysNow.indexOf(q.key),
+      rests = mins(Math.round(q.secs / 5) * 5),
+      who = q.rare ? q.rare.m : '';
+    return {
+      name: q.name,
+      who,
+      key: i >= 0 && i < 9 ? i + 1 : '',
+      does: q.does,
+      when: q.best ? (q.now && !(q.left > 0) ? 'Twice as good just now.' : X.WHEN[q.best]) : '',
+      gold: q.now && !(q.left > 0),
+      rest: q.left > 0 ? `Ready again in ${mins(q.left)}.` : `Afterwards it rests for ${rests}.`
+    };
+  }
+  function put(n, how, inner, till) {
+    if (!slip) {
+      slip = document.createElement('div');
+      slip.id = 'slip';
+      $('#game').append(slip);
+    }
+    open = { ...open, n, how, till };
+    slip.className = how;
+    slip._h = '';
+    write(inner);
+  }
+  function write(inner) {
+    if (slip._h === inner) return;
+    slip._h = inner;
+    slip.innerHTML = inner;
+    const a = open.n.getBoundingClientRect(),
+      dial = (open.n.querySelector('.dial') || open.n).getBoundingClientRect(),
+      w = slip.offsetWidth,
+      h = slip.offsetHeight,
+      mid = dial.left + dial.width / 2,
+      x = clamp(mid - w / 2, 8, innerWidth - w - 8);
+    slip.style.left = x + 'px';
+    slip.style.top = Math.max(8, a.top - h - 13) + 'px';
+    slip.style.setProperty('--tail', clamp(mid - x, 18, w - 18) + 'px');
+  }
+  const full = o =>
+    `<p class="top"><b>${esc(o.name)}</b>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</p>${o.who ? `<p class="who">${esc(o.who)}</p>` : ''}<p>${esc(o.does)}</p>${o.when ? `<p class="when${o.gold ? ' gold' : ''}">${esc(o.when)}</p>` : ''}${o.rest ? `<p class="soft">${esc(o.rest)}</p>` : ''}`;
+  function word(b, text) {
+    if (open && open.how === 'new') return;
+    open = { b };
+    put(b.n, 'word', `<p>${esc(text)}</p>`, ms() + 1900);
+  }
+  function hide() {
+    if (!open) return;
+    open = null;
+    if (slip) slip.className = 'off';
+  }
+  function refresh() {
+    if (open.till && ms() > open.till) return hide();
+    if (open.fn) write(full(open.fn()));
+  }
+  // Give a button a card of its own.
+  function about(n, fn, b = {}) {
+    let t = 0,
+      x = 0,
+      y = 0;
+    const show = (how, till) => {
+        if (open && open.how === 'new' && open.n !== n) return;
+        open = { b: b.q ? b : null, fn };
+        put(n, how, full(fn()), till);
+      },
+      stop = () => {
+        clearTimeout(t);
+        t = 0;
+      };
+    n.addEventListener('pointerdown', e => {
+      b.held = false;
+      if (e.button > 0) return;
+      x = e.clientX;
+      y = e.clientY;
+      stop();
+      t = setTimeout(() => {
+        b.held = true;
+        show('held', ms() + 6000);
+      }, 400);
+    });
+    n.addEventListener('pointermove', e => t && Math.hypot(e.clientX - x, e.clientY - y) > 10 && stop());
+    for (const k of ['pointerup', 'pointercancel']) n.addEventListener(k, stop);
+    n.addEventListener('pointerenter', e => {
+      if (e.pointerType !== 'mouse') return;
+      stop();
+      t = setTimeout(() => show('over'), open && open.how === 'over' ? 0 : 260);
+    });
+    n.addEventListener('pointerleave', e => {
+      stop();
+      if (e.pointerType === 'mouse' && open && open.n === n && (open.how === 'over' || open.how === 'held')) hide();
+    });
+    n.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      stop();
+      b.held = true;
+      show('held', ms() + 6000);
+    });
+    n.addEventListener('focus', () => n.matches(':focus-visible') && show('focus'));
+    n.addEventListener('blur', () => open && open.n === n && open.how === 'focus' && hide());
+  }
+
+  /* ---------- somebody new ---------- */
+  // The first time ever that there is one like this it is introduced, once, when there is nothing else to look at.
+  let now = null, // { key, t }
+    since = 0,
+    next = 0;
+  function introduce(q) {
+    const t = ms();
+    if (now) {
+      if (t < now.till) return;
+      now = null;
+    }
+    since = since || t;
+    if (t < next || document.querySelector('dialog') || TE.acts.full() || (V.taken() && t - since < 12000)) return;
+    since = 0;
+    S.told[idOf(q)] = 1;
+    now = { key: q.key, till: t + 5200 };
+    next = now.till;
+    A.sfx('learned');
+    draw();
+    const b = B.get(q.key);
+    if (!b) return;
+    b.n.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const tell = () => {
+      if (!B.has(q.key)) return;
+      open = { b };
+      put(b.n, 'new', full({ name: q.name, does: q.does }), ms() + 7000);
+    };
+    setTimeout(tell, still() ? 0 : 420);
+  }
+
+  function wire() {
+    g = TE.game;
+    S = g.state;
+    g.on('cast', t => pressed(t));
+    document.addEventListener('pointerdown', e => open && open.how !== 'over' && !open.n.contains(e.target) && open.how !== 'new' && hide(), true);
+  }
+  TE.strip = { draw, use, keys, dial, about, sprite, all };
 })(typeof window !== 'undefined' ? window : globalThis);

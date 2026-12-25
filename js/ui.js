@@ -167,8 +167,9 @@
     talkT -= dt;
     talkMin -= dt;
     const v = $('#voice');
-    // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him.
-    if (TE.scene.H < 360 && talkP < 9 && (TE.moments.now || TE.scene.welcome())) {
+    // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him. And while an
+    // ability is going on, what there is to do is written where he speaks (acts.js).
+    if (talkP < 9 && (TE.acts.speaking() || (TE.scene.H < 360 && (TE.moments.now || TE.scene.welcome())))) {
       v.classList.add('off');
       // What had only just been said is said again when there is room. (The second half of it is in the queue already.)
       if (saying && talkMin > 0) talk.unshift({ ...saying, rest: [], on: null, keep: 1, at: performance.now(), p: Math.min(8.6, saying.p + 1.1) });
