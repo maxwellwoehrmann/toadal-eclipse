@@ -1165,7 +1165,7 @@
   // Something painted once, in plain colours, and stamped in the light of the hour. box: left, top, wide, high, in its own units. px: the size of
   // one of them on the screen.
   const papers = new Map();
-  function print(c, id, x, y, px, box, fn, o = {}) {
+  function print(c, id, fn, px, box) {
     const k = Math.max(0.2, Math.ceil(px * V.dpr * 8) / 8),
       key = 'c.' + id + '@' + k;
     let cv = papers.get(key);
@@ -1178,12 +1178,18 @@
       fn(q);
       papers.set(key, cv);
     }
-    c.drawImage(TE.light.lit(key, cv, o.zone || 'near', V.sideOf({ x }), k, { tall: true, own: o.own }), x + box[0] * px, y + box[1] * px, box[2] * px, box[3] * px);
+    c.drawImage(TE.light.lit(key, cv, 'near', 1, k, { tall: true }), box[0] * px, box[1] * px, box[2] * px, box[3] * px);
   }
   // A lump of mud, about a hundred across, with whatever was growing on it still growing on it. There is a number in it, by somebody with one finger.
   const LUMP = [-66, -98, 132, 118],
     SOD = [[-49, -58], [-20, -66], [16, -65], [48, -57], [55, -34], [53, -8], [40, 9], [12, 14], [-18, 13], [-43, 8], [-55, -10], [-56, -36]];
-  function lump(c, n, sign = n) {
+  // What grows on the bank there: two sorts of blade, and the light on it.
+  const TURF = { frozen: ['#dcecf5', '#f4fbff', '#ffffff'], desert: ['#b8954a', '#d8b766', '#ecd08a'], other: ['#6fa347', '#8cc057', '#95c55c'] };
+  const lumpOf = (n, sign = n) => {
+    const pond = TURF[G().state.pond] ? G().state.pond : 'other';
+    return ['lump' + n + sign + pond, c => lump(c, n, sign, TURF[pond])];
+  };
+  function lump(c, n, sign, turf = TURF.other) {
     const r = seeded(n * 71 + 3),
       edge = '#23170d',
       flip = n === 2 ? -1 : 1,
@@ -1234,10 +1240,10 @@
     }
     c.restore();
     // the grass, hanging over the sides a little
-    const turf = [[-57 * flip, -45], [-52 * flip, -62], [-22 * flip, -73], [15 * flip, -72], [50 * flip, -62], [58 * flip, -42], [47 * flip, -46], [36 * flip, -39], [24 * flip, -48], [10 * flip, -43], [-4 * flip, -49], [-18 * flip, -41], [-31 * flip, -48], [-44 * flip, -38]],
+    const rug = [[-57 * flip, -45], [-52 * flip, -62], [-22 * flip, -73], [15 * flip, -72], [50 * flip, -62], [58 * flip, -42], [47 * flip, -46], [36 * flip, -39], [24 * flip, -48], [10 * flip, -43], [-4 * flip, -49], [-18 * flip, -41], [-31 * flip, -48], [-44 * flip, -38]],
       grass = () => {
         c.beginPath();
-        smooth(c, turf);
+        smooth(c, rug);
       };
     for (const outline of [true, false])
       for (let i = 0; i < 8; i++) {
@@ -1252,19 +1258,19 @@
         c.lineWidth = 6.4;
         c.strokeStyle = edge;
         if (outline) c.stroke();
-        c.fillStyle = i % 2 ? '#8cc057' : '#6fa347';
+        c.fillStyle = turf[i % 2];
         if (!outline) c.fill();
       }
     grass();
     c.lineWidth = 7.4;
     c.strokeStyle = edge;
     c.stroke();
-    c.fillStyle = '#6fa347';
+    c.fillStyle = turf[0];
     c.fill();
     c.save();
     c.clip();
     oval(c, 8, -70, 50, 13);
-    c.fillStyle = '#95c55c';
+    c.fillStyle = turf[2];
     c.fill();
     c.restore();
     for (let i = 1; i < 8; i += 2) {
@@ -1290,7 +1296,8 @@
       s = (U * 0.156) / 100, // one unit of a lump of mud
       near = 0.028, // they stand in front of whoever sits on the bank
       z = clamp(at.z, U * 0.26, U * 0.33), // the frog, when it looks out
-      seen = { x: 0, y: 0, wow: true };
+      seen = { x: 0, y: 0, wow: true },
+      art = [1, 2, 3].map(n => lumpOf(n));
     const spots = places(), // where they come up
       list = t.lumps.map((l, i) => ({ i, l, x: spots[i], up: 0, open: 0, kind: '', lift: 0, seed: rnd(0, 9) })),
       o = {
@@ -1575,7 +1582,7 @@
       c.translate(q.x + (hit && !V.calm ? Math.sin(T * 90) * 2.4 * s : 0), y + 4 * s);
       c.rotate(0.05 * turn * Math.sin(T * 17));
       c.scale(sx, sy);
-      print(c, 'lump' + (q.i + 1), 0, 0, s, LUMP, c => lump(c, q.i + 1));
+      print(c, ...art[q.i], s, LUMP);
       if (hit) {
         const n = Math.ceil(hit * CRACK.length);
         for (const [w, col] of [[5.4, '#20150d'], [2, '#ffe9b0']]) {
@@ -1620,7 +1627,7 @@
         c.lineTo(d * 90 * s, -110 * s);
         c.closePath();
         c.clip();
-        print(c, 'lump' + (q.i + 1), 0, 0, s, LUMP, c => lump(c, q.i + 1));
+        print(c, ...art[q.i], s, LUMP);
         c.lineJoin = 'round';
         for (const [w, col] of [[17, MUD[2]], [6, '#23170d']]) {
           edge();
@@ -2075,6 +2082,7 @@
     const { U } = V,
       s = (U * 0.075) / 100,
       x = clamp(q.x + (q.x < V.W / 2 ? 1 : -1) * q.size * 0.72, U * 0.12, V.W - U * 0.14),
+      hill = lumpOf(2, ''),
       o = { id: 'molehill', out: 0 };
     V.purpleUp = Math.max(V.purpleUp, 1.9);
     open(
@@ -2101,7 +2109,7 @@
               c.save();
               c.translate(x, q.y + 3 * s);
               c.scale(1 + 0.3 * (1 - k) * (o.t > 1 ? 1 : 0), k * (1 + 0.05 * bump(o.t, 0.7, 0.98) * Math.sin(o.t * 60)));
-              print(c, 'hill', 0, 0, s, LUMP, c => lump(c, 2, ''));
+              print(c, ...hill, s, LUMP);
               c.restore();
             }
           }
