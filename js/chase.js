@@ -61,11 +61,13 @@
     WIDE = 0.125, // almost twice as large as the others
     PUSH = [0.35, 0.75, 1.15]; // he tries harder, three times
   let C = null,
-    L = null; // where the ladder is
+    L = null, // where the ladder is
+    gerald = 10; // so long it waits for him, if he has moved in and has not caught anything yet
   // Is there anything on that should be over first?
   function look() {
     const S = TE.game.state;
-    if (C || !F.due(S) || S.specials.length || V.taken('chase') || V.whip || V.carry || V.lent || document.querySelector('.back,.post')) return;
+    if (C || !F.due(S) || S.specials.length || V.taken('chase') || TE.ui.showing() || V.whip || V.carry || V.lent || document.querySelector('.back,.post')) return;
+    if (S.flags.gerald && (gerald -= 0.25) > 0) return;
     const f = V.newFly('fly', { x: -V.U * 0.1, y: V.H * 0.42, size: V.U * WIDE, grow: 1, held: true, paint });
     C = F.now = { t: 0, seen: V.t, f, from: [f.x, f.y], push: -9, tap: false };
     V.flies.push(f);
@@ -107,7 +109,7 @@
     V.hero.awe = { x: f.x, y: f.y, from: C.seen, until: V.t + 0.2 };
     for (const q of V.toads) q.awake = V.t + 0.2;
     if (C.on === undefined) {
-      if (C.t < IN) return;
+      if (C.t < IN || elsewhere()) return;
       C.on = C.t;
       say(SAY.bent);
     }
@@ -128,7 +130,8 @@
   }
 
   /* ---------- how far you get ---------- */
-  const free = () => !V.whip && !V.lent && !V.carry && !V.tongues.some(g => g.q === V.hero && !g.over);
+  const elsewhere = () => V.lent || TE.ui.telling(SAY.reflex), // the first thing you eat off a price is a story of its own, and the fly waits for it
+    free = () => !V.whip && !elsewhere() && !V.carry && !V.tongues.some(g => g.q === V.hero && !g.over);
   const wide = text => {
     V.c.save();
     V.c.font = `100px ${FAT}`;

@@ -11,10 +11,11 @@
   const LOOK = 0.28, // how long they look at it, at the least. The tongue lands on the beat after that: about a third of a second
     GLANCE = 0.12, // and at another one, if you have taken the first from under his nose
     MANNERS = 0.7, // so long he waits for you to finish your mouthful, because nobody can look up while they swallow
+    TURN = 4.5, // so long for what is being told just then: who he is, or what you have licked off a price. The count waits a little longer
     PATIENCE = 1.5; // and so long for a good one in the open sky, and then any will do
   const flags = () => TE.game.state.flags, // gerald: he has moved in, and has not caught anything so far
     shut = () => V.only || V.egg || V.leaving;
-  let due = null, // his first fly, which has been earned and not been seen yet. tell: how to say so, at last
+  let due = null, // his first fly, which has been earned and not been seen yet. tell: how to say so, at last. told: how long he has been listening
     now = null; // the fly they are both looking at, and since when
 
   // Not one that is close to your hand. A good one is in the sky, and a little way off, so that everybody can see how far he gets, and
@@ -51,7 +52,8 @@
     f.spoken = false;
     now = null;
   };
-  const eating = () => V.hero.gulp > 0 || !!V.whip || V.tongues.some(g => g.q === V.hero && !g.over);
+  const eating = () => V.hero.gulp > 0 || !!V.whip || V.tongues.some(g => g.q === V.hero && !g.over),
+    listening = () => TE.ui.showing() || [TE.data.TOAD.common.hello, TE.text.SAY.daisy].some(TE.ui.telling);
   function step(dt) {
     if (!due) return;
     if (shut()) return drop();
@@ -59,7 +61,8 @@
     if (!now) {
       const q = V.toads.find(q => q.id === 'common' && q.i === 0 && !q.at);
       if (!q || q.busy > 0 || q.dropY || q.up || q.home || q.away) return;
-      if (V.noFlies || V.taken() || (due.t < MANNERS && eating())) return; // it can wait until everybody is looking
+      if (V.noFlies || V.taken() || V.lent || (due.t < MANNERS && eating())) return; // it can wait until everybody is looking
+      if (due.told < TURN && listening()) return void (due.told += dt);
       const f = choose(q);
       return f && look(q, f, LOOK);
     }
@@ -99,7 +102,7 @@
         const o = { size: V.U * 0.05, col: '#fff6d6' }, // as large as one of yours, and the same colour
           at = [f.x, V.above(f, o.size)];
         V.after(V.BEAT, () => (late ? V.pop(...at, '+' + TE.fmt(n), o) : tell(...at, o)));
-        TE.main.voice('Gerald has caught one. He says you can count it.', { p: 5, cue: 1 });
+        TE.main.voice('Gerald has caught one. He says you can count it.', { p: 5, cue: 1, tag: q.id }); // if nobody has had time to say who he is: that is him
       },
       onHome() {
         // and now he would like to know whether you saw that
@@ -133,7 +136,7 @@
   V.autoLick = (id, n) => {
     if (id !== 'common' || !flags().gerald || shut()) return others(id, n);
     if (due) V.owed[id] = (V.owed[id] || 0) + n; // one thing at a time
-    else due = { n, t: 0, tell: TE.ui.owe(n) };
+    else due = { n, t: 0, told: 0, tell: TE.ui.owe(n) };
   };
   V.stage.gerald = () => !!now;
 })(typeof window !== 'undefined' ? window : globalThis);

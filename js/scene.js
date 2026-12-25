@@ -56,6 +56,7 @@
     W: 0,
     H: 0,
     U: 0,
+    phone: false, // whichever way it is held: there is next to no room under your feet, and the narrator needs that
     dpr: 1,
     t: 0,
     hz: 0.55,
@@ -192,6 +193,7 @@
     S.W = r.width;
     S.H = r.height;
     S.U = Math.min(S.W, S.H * 1.15);
+    S.phone = S.W < 640 || S.H < 460;
     if (!S.room) {
       S.dpr = Math.min(root.devicePixelRatio || 1, 2) * (S.slow ? 0.8 : 1);
       S.cv.width = Math.round(S.W * S.dpr);
@@ -2947,7 +2949,7 @@
     w += z * 1.3;
     const h = z * (s.name ? 2.5 : 1.8),
       aside = rider ? (q.x < S.W / 2 ? 1 : -1) * (place(rider).size * 0.42 + w / 2) : 0,
-      x = clamp(q.x + aside, w / 2 + (S.H < 460 && S.others.includes(q0) ? 88 : 6), S.W - w / 2 - 6),
+      x = clamp(q.x + aside, w / 2 + (S.phone && S.others.includes(q0) ? 88 : 6), S.W - w / 2 - 6), // not behind the button that croaks
       y = Math.max(h + 6, q.y + q.dropY - q.hop - q.size * (1.12 + tallOf(q) * 0.009)),
       tail = clamp(q.x - x, z * 0.9 - w / 2, w / 2 - z * 0.9);
     c.save();

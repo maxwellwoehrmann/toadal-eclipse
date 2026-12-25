@@ -354,7 +354,7 @@
     if (hit) {
       [g.x, g.y] = edge();
       A.sfx('slap');
-      V.smack(g.x, g.y, V.U * 0.034);
+      V.hit(g.x, g.y, V.U * 0.07); // whatever your tongue lands on, it looks the same
       V.hero.sqv += V.calm ? 0 : 5;
     }
     if (!F.soft) return;
@@ -445,6 +445,7 @@
     V.resize(); // which looks how large everything is now, so that nothing is left to slide when that is allowed again
     G.classList.remove('pulled');
   }
+  V.stage.shop = fetching;
   V.join('step', bring);
   V.join('front', () => F && (F.seen = F.k));
   addEventListener('resize', () => F && F.how !== 'wait' && there()); // somebody has turned their phone round

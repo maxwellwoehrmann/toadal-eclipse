@@ -714,7 +714,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
           ...Object.fromEntries(['stick', 'hit', 'hop', 'pop', 'bang', 'above'].map(k => [k, () => 1]))
         });
       TE.audio = { next: s => ({ at: 0, wait: s, k: 0 }), sfx() {} };
-      TE.ui = { owe: n => () => (did.told += n) };
+      TE.ui = { owe: n => () => (did.told += n), showing: () => did.busy > V.t, telling: () => false };
       TE.main = { voice: () => true };
       TE.arrivals = { watch() {}, face: () => [0, 0] };
       delete require.cache[require.resolve(J('gerald.js'))];
@@ -730,6 +730,18 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       g.on('lick', p => TE.scene.autoLick(p.id, p.n));
       return { g, V, did, go };
     };
+  // Somebody is just being told about something else: he waits for that, but not for ever.
+  for (const [busy, from, to] of [[6, 6, 6.6], [60, 8, 9.5]]) {
+    const E = play(null);
+    E.go(0.1);
+    E.g.gain(1e4);
+    E.g.state.life.caught = E.g.state.run.caught = 12;
+    E.g.buyToad('common');
+    E.did.busy = busy;
+    let at = 0;
+    while (!E.did.scenes && at < 20) E.go(0.1), (at += 0.1);
+    ok(at > from && at < to, `he catches one when it has been read, after ${at.toFixed(1)} seconds, and at the latest after ${to}`);
+  }
   const A = play(null);
   A.go(0.1);
   A.g.gain(1e4);
@@ -1838,7 +1850,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       let now = 1e6;
       const off = new Set(['off']),
         v = { textContent: '', classList: { add: k => off.add(k), remove: k => off.delete(k), contains: k => off.has(k), toggle: () => 0 } },
-        W = { scene: { H: tall, welcome: () => false }, moments: { now: null }, chase: { now: null } },
+        W = { scene: { H: tall, welcome: () => false }, moments: { now: null }, chase: { now: null, title: false, titled: () => W.chase.title } },
         f = new Function(
           'TE, $, clamp, document, performance, innerWidth',
           `let talk = [], talkT = 0, talkP = 0; ${code}; return { voice, speak, breaths, mute, queue: () => talk }`
@@ -1936,6 +1948,62 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     him.go(30);
     ok(him.said().endsWith(`| ${TE.text.SAY.daisy} | It gets dark. | You have a new wart. Peckish. All flies +1%. | There is something else.`), 'and it is all said afterwards: ' + him.said());
   }
+  {
+    // The first thing you eat off a price is told even then, because he is eating it just now. Whatever else has happened has gone by afterwards.
+    const him = narrator(1280);
+    him.W.chase.now = {};
+    him.voice(TE.text.SAY.bent, { p: 7, cue: 1, tag: 'chase' });
+    him.go(3);
+    him.voice(X.TOAD.peeper.hello, { p: 3, cue: 1, tag: 'peeper' });
+    him.voice(TE.text.SAY.reflex, { p: 5, cue: 1, tag: 'neck' });
+    him.go(4);
+    him.W.chase.now = null;
+    him.voice(TE.text.SAY.daisy, { p: 5 });
+    him.go(20);
+    ok(him.said() === [TE.text.SAY.bent, TE.text.SAY.reflex, TE.text.SAY.daisy, X.TOAD.peeper.hello].join(' | '), 'the card, then the daisy, then whoever has moved in: ' + him.said());
+  }
+  {
+    // under the title of a film nobody begins to talk
+    const him = narrator(390);
+    him.voice(X.MARK.eyebrow.say, { p: 4, cue: 1 });
+    him.go(1);
+    him.voice(TE.text.SAY.daisy, { p: 5 });
+    him.voice('You have a new wart. Peckish. All flies +1%.', { p: 1 });
+    him.W.chase.title = true;
+    him.go(4);
+    ok(him.said() === X.MARK.eyebrow.say && him.heard[him.heard.length - 1][0] === '', 'he finishes, and then the title has the sky to itself');
+    him.voice('Look, there is one.', { p: 3, cue: 1 });
+    him.go(0.2);
+    ok(him.said().endsWith('| Look, there is one.'), 'unless you have just done something');
+    him.W.chase.title = false;
+    him.go(30);
+    ok(him.said().endsWith(`| ${TE.text.SAY.daisy} | You have a new wart. Peckish. All flies +1%.`), 'and nothing has got lost by waiting: ' + him.said());
+    const two = narrator(390),
+      long = 'This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.';
+    two.voice(long, { p: 4 });
+    two.go(1);
+    two.W.chase.title = true;
+    two.go(6);
+    ok(two.said() === two.breaths(long).join(' | ') && two.breaths(long).length === 2, 'nor does he stop in the middle of a remark');
+  }
+  {
+    // on a phone nobody gets in between the two halves of a remark, unless there is something to look at, and then he begins again
+    const [a, b] = ['Your tongue is longer than it was.', 'This is not how tongues work.'],
+      card = 'There is a postcard for you.';
+    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 1], [card, { p: 4 }, 0]], 390) === [a, b, card].join(' | '), 'whoever has begun finishes first');
+    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 1], [card, { p: 4 }, 0], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, 'Look.', a, b, card].join(' | '), 'or says all of it afterwards');
+  }
+  {
+    // a remark that is no longer true by the time there is room for it
+    const him = narrator(1280);
+    let flies = 3;
+    him.voice('A long story about a cow and a hat.', { p: 6 });
+    him.voice(TE.text.BEATS[0].say, { p: 2, keep: 1, until: () => TE.text.BEATS[0].until({ life: { caught: flies } }) });
+    him.go(1);
+    flies = 90;
+    him.go(20);
+    ok(TE.text.BEATS[0].id === 'more' && him.said() === 'A long story about a cow and a hat.', 'after ninety flies nobody has to be told that there are more');
+  }
   // Every landmark has its glass open for four seconds at most, and by then the last thing about it has been there for one, or nearly.
   const him = narrator(390),
     first = s => him.breaths(s).slice(0, -1).reduce((a, b) => a + Math.max(2.4, b.length * 0.062), 0);
@@ -2020,6 +2088,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     B = eval('(' + read('moments.js').match(/const BROW = (\{[^}]+\})/)[1] + ')'),
     [, out, , stick, home] = read('page.js').match(/const OUT = ([\d.]+),\s+NEXT = ([\d.]+),\s+STICK = ([\d.]+),\s+HOME = ([\d.]+)/).map(Number);
   ok(B.wait === 1.5 && Math.abs(B.off - B.hit - 1.5) < 1e-9 && B.home > B.off, 'your tongue is on your eyebrow for a second and a half, and waits for as long at most');
+  ok(B.turn >= 0.8 + 0.042 * Math.max(...[T.SAY.reflex, X.TOAD.common.hello, 'Gerald has caught one. He says you can count it.'].map(s => s.length)), 'or until what is being said about somebody else has been read');
   ok(Math.abs((out + stick + home) * 3 - 1) < 0.05 && /slow: o\.first \? 3 :/.test(read('page.js')), 'the first thing off a card takes a second');
   const sounds = new Set(fs.readdirSync(J('')).flatMap(f => [...read(f).matchAll(/^ +(\w+)\(\w+, t(?:, \w+)?\) \{/gm)].map(m => m[1])));
   for (const [, id] of read('chase.js').matchAll(/sfx\('(\w+)'/g)) ok(sounds.has(id), 'there is no such sound: ' + id);

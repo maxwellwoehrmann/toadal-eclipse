@@ -334,6 +334,7 @@
   // where it is, and comes back there.
   const BROW = {
     wait: 1.5,
+    turn: 3, // if he is just talking about something else that has happened for the first time, that is told first
     out: 0.06,
     hit: 0.2,
     along: 0.42,
@@ -341,8 +342,9 @@
     home: 1.88,
     down: 0.2 // how long a fly takes from there to your mouth
   };
+  const first = () => V.stage.gerald() || TE.ui.showing(); // somebody else is doing something for the first time, or it is just being told
   function ownFace(mark, say) {
-    M.face = { t: 0, wait: BROW.wait, say, mark, down: [] };
+    M.face = { t: 0, waited: 0, say, mark, down: [] };
   }
   function stepFace(dt) {
     const L = M.face;
@@ -352,7 +354,9 @@
     if (quiet() || V.leaving) return faceOver(L, q);
     if (!was) {
       // Until his tongue is free, and until you know where the fly has gone. But not for long.
-      if ((V.whip || V.lent || V.tongues.some(g => g.q === q && !g.over) || TE.ui.telling(TE.text.SAY.daisy)) && (L.wait -= dt) > 0) return;
+      L.waited += dt;
+      if (L.waited < BROW.wait && (V.whip || V.lent || V.tongues.some(g => g.q === q && !g.over) || TE.ui.telling(TE.text.SAY.daisy))) return;
+      if (L.waited < BROW.turn && first()) return;
       TE.audio.sfx('stretch', { n: 1 });
     }
     L.t += dt;
@@ -433,8 +437,9 @@
   function stepGlass(dt) {
     const L = M.now;
     if (!L) {
-      // a croak, a burp, a caller at the water, a letter, the title or two flies who have just met go first
-      if (M.next.length && !quiet() && !M.face && !M.up && !V.stage.pond() && !V.stage.powers() && !V.stage.chase() && !(TE.guests && TE.guests.now) && !(TE.pairs && TE.pairs.now)) begin(M.next.shift());
+      // a croak, a burp, a caller at the water, a letter, the title or two flies who have just met go first, and so does whoever is just being introduced
+      if (M.next.length && !quiet() && !M.face && !M.up && !V.stage.pond() && !V.stage.powers() && !V.stage.chase() && !first() && !(TE.guests && TE.guests.now) && !(TE.pairs && TE.pairs.now))
+        begin(M.next.shift());
       return;
     }
     if (quiet() || V.leaving) return end();

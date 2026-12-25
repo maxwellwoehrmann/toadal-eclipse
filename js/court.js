@@ -265,8 +265,8 @@
   }
 
   /* ---------- one of them ---------- */
-  // On a small pond there is room for one voice at a time, and the narrator was first.
-  const quietNow = () => V.H >= 460 || $('#voice').classList.contains('off');
+  // On a phone there is room for one voice at a time, and the narrator was first.
+  const quietNow = () => !V.phone || $('#voice').classList.contains('off');
   const spot = q => {
     const p = V.where(q);
     return [p.x, p.y - (V.place(q).size || q.size) * 0.95];

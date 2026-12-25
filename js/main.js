@@ -294,7 +294,7 @@
       if (!S.flags['b_' + b.id] && b.when(S, D, g) && !TE.deliveries.coming(b.id)) {
         S.flags['b_' + b.id] = 1;
         if (b.until && b.until(S, D)) continue;
-        voice(b.say, { p: b.p || 2, keep: 1, tag: b.tag, on: b.art === 'tadpole' ? U.tadpole : null });
+        voice(b.say, { p: b.p || 2, keep: 1, tag: b.tag, until: b.until && (() => b.until(S, D)), on: b.art === 'tadpole' ? U.tadpole : null });
         break;
       }
     TE.chase.look(); // is it time for the one with the bent wing?
@@ -352,10 +352,12 @@
     if (!at || S.cards.includes(at) || TE.chase.late(S, at) || !CARDS.some(c => c.at === at)) return;
     S.flags.card = 0;
     S.cards.push(at);
-    if (!quietly) arrive(at, S.cards.length < 2);
+    if (!quietly) bring(at);
     return at;
   }
-  // first: nobody has ever written to you, so you do not know what that is on the water, and will certainly be told.
+  // If there is something else to look at the post is a little late, but not by more than this.
+  const bring = (at, left = 20) => (left > 0 && V.taken() ? V.after(0.5, () => bring(at, left - 0.5)) : arrive(at, at === CARDS[0].at));
+  // first: nobody has ever written to you before, so you do not know what that is on the water, and will certainly be told.
   function arrive(at, first) {
     const n = U.el('button', 'post', '<canvas width="96" height="72"></canvas>');
     n.setAttribute('aria-label', 'A postcard');
@@ -383,7 +385,7 @@
       n.remove();
       U.news('cards'); // it is in the Guide now
     }, 60000);
-    voice('There is a postcard for you.', { p: first ? 4 : 2 });
+    voice('There is a postcard for you.', { p: first ? 4 : 2, until: () => !n.isConnected }); // unless you have it already
   }
   function landOnWall() {
     const box = $('#bank').getBoundingClientRect();
@@ -473,12 +475,12 @@
         if (!p.first) return p.auto || TE.lives.on || TE.moments.pass(p.mark); // on: you have hatched with it already behind you
         const to = nx && nx.m < g.moonM() ? nx : X.MARK.moon,
           post = !S.life.eclipses && S.flags.card !== to.id && deliver(true);
-        // one thing at a time: first the lick, then what it was, then where the fly is now, and then the post
+        // one thing at a time: first the lick, then what it was, then where the fly is now, and then the post, if it was still on its way
         TE.moments.reach(p.mark, cue => {
           voice(p.mark.say, { p: 4, cue });
           if (p.mark.id === 'eyebrow') TE.chase.owe(S); // and then there is the title
           else if (!S.life.eclipses) voice(to.fly, { p: 3, tag: 'fly' });
-          if (post) arrive(post);
+          if (post) bring(post);
         });
         if (!TE.chase.writes(S, to.id)) return;
         S.flags.card = to.id;
