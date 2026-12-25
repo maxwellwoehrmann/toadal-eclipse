@@ -102,6 +102,7 @@
       wide = Math.max(wide, Math.min((l + r) / 2, (E.x + E.r) * 1.75));
     }
     f = { top, chin, wide: Math.max(wide, (chin - top) * 0.62) };
+    if (frames.size > 99) frames.clear();
     frames.set(name, f);
     return f;
   }
@@ -297,7 +298,8 @@
     $('#game').dataset.strip = mode;
     for (const c of ['band', 'side', 'water']) box.classList.toggle(c, c === mode);
     box.classList.toggle('few', few);
-    for (const [k, v] of [['--z', z + 'px'], ['--gap', gap + 'px'], ['--per', per], ['--left', left + 'px'], ['--reeds', reeds + 'px']]) box.style.setProperty(k, v);
+    const size = { z: z + 'px', gap: gap + 'px', per, left: left + 'px', reeds: reeds + 'px' };
+    for (const k in size) box.style.setProperty('--' + k, size[k]);
     const rows = Math.ceil(n / per);
     $('#game').style.setProperty('--strip', rows * z + (rows - 1) * gap + 'px');
     for (const b of B.values()) b.sig = '';
@@ -337,7 +339,11 @@
       A.sfx('tick');
       draw();
     };
-    about(self, () => ({ name: 'By themselves', does: 'Abilities go off when they are ready, and wait a little for a good moment. They pay more if you press them yourself.', rest: S.auto.power === 0 ? 'Just now this is switched off.' : 'Just now this is switched on.' }));
+    about(self, () => ({
+      name: 'By themselves',
+      does: 'Abilities go off when they are ready, and wait a little for a good moment. They pay more if you press them yourself.',
+      rest: S.auto.power === 0 ? 'Just now this is switched off.' : 'Just now this is switched on.'
+    }));
     box.append(self);
     $('#game').insertBefore(box, $('#bank'));
     rail.addEventListener(
@@ -350,7 +356,14 @@
       },
       { passive: false }
     );
-    rail.addEventListener('scroll', () => (hide(), edges()), { passive: true });
+    rail.addEventListener(
+      'scroll',
+      () => {
+        if (Math.abs(rail.scrollLeft - mine) > 1.5) hide(); // it would be pointing at somebody else
+        edges();
+      },
+      { passive: true }
+    );
     box.addEventListener('keydown', e => {
       const to = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key],
         list = [...rail.children],
@@ -427,10 +440,19 @@
     // the shop makes room for them, and does not jump
     if (!had !== !list.length && mode === 'band') {
       const boxShadow = '0 70px 0 ' + getComputedStyle($('#panels')).backgroundColor; // it goes on for a little below the edge
-      $('#bank').animate([{ transform: `translateY(${list.length ? -60 : 60}px)`, boxShadow }, { transform: 'none', boxShadow }], { duration: 340, easing: 'cubic-bezier(.3,1.2,.5,1)' });
+      $('#bank').animate(
+        [
+          { transform: `translateY(${list.length ? -60 : 60}px)`, boxShadow },
+          { transform: 'none', boxShadow }
+        ],
+        { duration: 340, easing: 'cubic-bezier(.3,1.2,.5,1)' }
+      );
     }
     fresh.forEach((k, i) =>
-      B.get(k).dial.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.18)', offset: 0.55 }, { transform: 'scale(.95)', offset: 0.78 }, { transform: 'none' }], { duration: 460, delay: 120 + Math.min(i * 60, 480), fill: 'backwards', easing: 'ease-out' })
+      B.get(k).dial.animate(
+        [{ transform: 'scale(0)' }, { transform: 'scale(1.18)', offset: 0.55 }, { transform: 'scale(.95)', offset: 0.78 }, { transform: 'none' }],
+        { duration: 460, delay: 120 + Math.min(i * 60, 480), fill: 'backwards', easing: 'ease-out' }
+      )
     );
   }
 
@@ -463,8 +485,17 @@
     const label = `${q.name}. ${q.does}${q.best ? ' ' + X.WHEN[q.best] : ''}${ready ? '' : ' It is having a rest.'}${i < 9 ? ` Key ${i + 1}.` : ''}`;
     if (b.label !== label) b.n.setAttribute('aria-label', (b.label = label));
     if (few) {
+      const line = run
+        ? 'now'
+        : !ready
+          ? 'ready in ' + mins(q.left)
+          : gold
+            ? 'twice as good now'
+            : B.size < 2 && q.best
+              ? X.WHEN[q.best].replace(/\.$/, '')
+              : 'ready';
       TE.ui.set(b.n.querySelector('.say b'), q.name);
-      TE.ui.set(b.n.querySelector('.say small'), run ? 'now' : !ready ? 'ready in ' + mins(q.left) : gold ? 'twice as good now' : B.size < 2 && q.best ? X.WHEN[q.best].replace(/\.$/, '') : 'ready');
+      TE.ui.set(b.n.querySelector('.say small'), line);
     }
   }
   function face(b, t = ms()) {
@@ -534,8 +565,8 @@
       x = wide ? rail.scrollLeft : 0,
       to = wide ? rail.scrollWidth - rail.clientWidth - 6 : 0;
     for (const [side, on] of [['l', x > 6], ['r', x < to]]) {
-      let gold = false;
-      if (on) for (const b of B.values()) if (b.now && !b.dim && (side === 'l' ? b.n.offsetLeft < x - z * 0.4 : b.n.offsetLeft > x + rail.clientWidth - z * 0.6)) gold = true;
+      const out = b => (side === 'l' ? b.n.offsetLeft < x - z * 0.4 : b.n.offsetLeft > x + rail.clientWidth - z * 0.6),
+        gold = on && [...B.values()].some(b => b.now && !b.dim && out(b));
       if (box['_' + side] !== on) box.classList.toggle('more-' + side, (box['_' + side] = on));
       if (box['_g' + side] !== gold) box.classList.toggle('gold-' + side, (box['_g' + side] = gold));
     }
@@ -573,7 +604,7 @@
     A.sfx('snore', {});
     const [, list] = NOT.find(r => q.left >= r[0]);
     word(b, pick(list) + (q.left < 6 ? '' : ' ' + mins(q.left) + '.'));
-    if (!still()) b.dial.animate([{ rotate: '0deg' }, { rotate: '-7deg' }, { rotate: '5deg' }, { rotate: '0deg' }], { duration: 340, easing: 'ease-in-out' });
+    if (!still()) b.dial.animate([{ rotate: '0deg' }, { rotate: '-7deg' }, { rotate: '5deg' }, { rotate: '0deg' }], { duration: 340 });
     return false;
   }
   function busy(b) {
@@ -583,11 +614,13 @@
     return false;
   }
   // To where it can be seen, if it is not there already.
+  let mine = -1; // where the row has been sent from here, and not by a finger
   function bring(b, behavior, middle) {
     const w = rail.clientWidth,
       x = b.n.offsetLeft,
-      to = middle ? x - (w - z) / 2 : clamp(rail.scrollLeft, x + z + 30 - w, x - 30);
-    if (rail.scrollWidth > w + 2 && Math.abs(to - rail.scrollLeft) > 1) rail.scrollTo({ left: to, behavior });
+      most = rail.scrollWidth - w,
+      to = clamp(middle ? x - (w - z) / 2 : clamp(rail.scrollLeft, x + z + 30 - w, x - 30), 0, most);
+    if (most > 2 && Math.abs(to - rail.scrollLeft) > 1) rail.scrollTo({ left: (mine = to), behavior });
   }
   // Off it goes, whoever pressed it.
   function pressed(t) {
@@ -609,13 +642,17 @@
     const key = keysNow[+k - 1];
     return !!key && use(key);
   }
-  const keysLine = () => (keysNow.length > 1 ? ` 1 to ${Math.min(9, keysNow.length)} use abilities, from left to right.` : keysNow.length ? ' 1 uses your ability.' : '');
+  const keysLine = () => {
+    const n = Math.min(9, keysNow.length);
+    return n > 1 ? ` 1 to ${n} use abilities, from left to right.` : n ? ' 1 uses your ability.' : '';
+  };
   // In the settings: the switch, next to the other instincts, and which keys they are on.
   function settings(d) {
     const keys = d.querySelector('p.keys');
     if (keys) keys.append(keysLine());
     if (!(g.derived.add('auto.power') > 0)) return;
-    const n = TE.ui.el('label', 'tick', '<input type="checkbox" id="a-power"><span><b>Uses abilities by itself</b><small>whenever one is ready. They pay more if you press them yourself</small></span>'),
+    const say = '<b>Uses abilities by itself</b><small>whenever one is ready. They pay more if you press them yourself</small>',
+      n = TE.ui.el('label', 'tick', `<input type="checkbox" id="a-power"><span>${say}</span>`),
       i = n.firstChild,
       others = [...d.querySelectorAll('.tick')].filter(q => q.querySelector('[data-a]')),
       next = d.querySelector('h3');
@@ -709,10 +746,15 @@
     slip.style.top = Math.max(8, a.top - h - 13) + 'px';
     slip.style.setProperty('--tail', clamp(mid - x, 18, w - 18) + 'px');
   }
-  const full = o =>
-    `<p class="top">${o.pic ? '<canvas></canvas>' : ''}<b>${esc(o.name)}</b>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</p>${o.who ? `<p class="who">${esc(o.who)}</p>` : ''}<p>${esc(o.does)}</p>${o.when ? `<p class="when${o.gold ? ' gold' : ''}">${esc(o.when)}</p>` : ''}${o.rest ? `<p class="soft">${esc(o.rest)}</p>` : ''}`;
+  const line = (kind, text) => (text ? `<p class="${kind}">${esc(text)}</p>` : '');
+  function full(o) {
+    const top = `<p class="top">${o.pic ? '<canvas></canvas>' : ''}<b>${esc(o.name)}</b>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</p>`;
+    return top + line('who', o.who) + line('does', o.does) + line(o.gold ? 'when gold' : 'when', o.when) + line('soft', o.rest);
+  }
   function word(b, text) {
     if (telling()) return;
+    const x = b.q ? b.n.offsetLeft + z / 2 - rail.scrollLeft : 0;
+    if (b.q && (x < 0 || x > rail.clientWidth)) bring(b, 'auto'); // it was a key, and whoever it was cannot be seen
     open = { b: b.q ? b : null };
     put(b.n, 'word', `<p>${esc(text)}</p>`, ms() + 1900);
   }

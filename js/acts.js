@@ -46,7 +46,12 @@
   // Is there no room for another one? Whatever has the whole pond to itself for a moment: your own Croak, something you are licking for the
   // first time, five hundred of them becoming one. Midges, a small bet, a caller or a croak that came out by itself do not mind company.
   // Nor does one that goes off by itself: whoever presses a button comes first.
-  const full = () => shut() || (now ? !now.t.auto : V.t < lull) || V.hushed > V.t || $('#pond').matches('.croaking') || ['glass', 'pairs', 'giants'].some(k => V.stage[k] && V.stage[k]());
+  const full = () =>
+    shut() ||
+    (now ? !now.t.auto : V.t < lull) ||
+    V.hushed > V.t ||
+    $('#pond').matches('.croaking') ||
+    ['glass', 'pairs', 'giants'].some(k => V.stage[k] && V.stage[k]());
   const settle = (t, score) => t.done || TE.game.rares.settle(t, score);
 
   function cast(t) {
@@ -185,7 +190,17 @@
   const speaking = () => !!(now && now.shown && sign && !sign.classList.contains('off'));
 
   /* ---------- what it was worth ---------- */
-  const WHY = { night: 'at night', day: 'by day', rain: 'in the rain', dry: 'in the dry', quiet: 'for keeping still', streak: 'for the streak', odd: 'with an odd fly about', ice: 'with all that ice', after: 'one after another' },
+  const WHY = {
+      night: 'at night',
+      day: 'by day',
+      rain: 'in the rain',
+      dry: 'in the dry',
+      quiet: 'for keeping still',
+      streak: 'for the streak',
+      odd: 'with an odd fly about',
+      ice: 'with all that ice',
+      after: 'one after another'
+    },
     // for whoever did it well, and for whoever did it as well as it can be done
     GOOD = ['very good', 'not bad at all', 'better than Gerald', 'they are impressed'],
     BEST = ['nobody could do it better', 'you have done this before', 'every single one', 'that was perfect'];
@@ -209,7 +224,8 @@
       word = t.word !== undefined ? t.word : p.score >= 0.97 ? pick(BEST) : p.score >= 0.8 ? pick(GOOD) : '';
     TE.ui.owe(p.n)(at.x, at.y, { size, wait: 0.62, up: 0.03 });
     if (word) V.pop(at.x, at.y - size * 1.05, word, { size: U * 0.05, col: GOLD, life: V.calm ? 1.6 : 1.9, rise });
-    if (t.best && t.q.best && WHY[t.q.best]) V.pop(at.x, at.y + size * 0.72, '×2 ' + WHY[t.q.best], { size: Math.max(14, U * 0.036), col: CREAM, life: 1.5, rise });
+    if (t.best && t.q.best && WHY[t.q.best])
+      V.pop(at.x, at.y + size * 0.72, '×2 ' + WHY[t.q.best], { size: Math.max(14, U * 0.036), col: CREAM, life: 1.5, rise });
   }
 
   /* ---------- small tricks ---------- */
@@ -346,7 +362,10 @@
       if (k >= 1) {
         delete q.round;
         q.loop = null;
-      } else if (k > 0) q.loop = V.calm ? { x: 0, y: 0, turn: 0.22 * Math.sin(a) } : { x: Math.sin(a) * V.U * 0.05, y: (Math.cos(a) - 1) * V.U * 0.05, turn: -a * (q.d || 1) };
+      } else if (k > 0)
+        q.loop = V.calm
+          ? { x: 0, y: 0, turn: 0.22 * Math.sin(a) }
+          : { x: Math.sin(a) * V.U * 0.05, y: (Math.cos(a) - 1) * V.U * 0.05, turn: -a * (q.d || 1) };
     }
   });
   V.join('water', c => {
