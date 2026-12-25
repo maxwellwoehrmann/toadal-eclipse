@@ -846,6 +846,36 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   for (let i = 0; i < 20 && by.length < 2; i++) g.tick(0.1);
   ok(by.join() === 'false,true', 'a croak knows whether it was you: ' + by);
 }
+// What an ability says that it is going to pay, and what it pays. And the heap of the cane toad: half as much again, or nothing.
+{
+  const g = fresh(),
+    S = g.state,
+    R = g.rares;
+  S.toads.common = 60;
+  S.giga = { cane: { n: 1000, m: 500, o: 100, k: 3, lv: 1 }, glass: { n: 1000, m: 500, o: 100, k: 3, lv: 1 } };
+  g.recalc();
+  g.on('cast', t => (t.mine = true));
+  const pays = (kind, score, pot) => {
+    S.cool = {};
+    const t = R.cast('giga.' + kind),
+      a = S.flies;
+    if (pot !== undefined) t.pot = pot;
+    const said = R.worth(t, score);
+    ok(R.settle(t, score) === said && S.flies - a === said, `${kind} pays what it said: ${said}`);
+    return said;
+  };
+  ok(pays('glass', 0) < pays('glass', 0.5) && pays('glass', 0.5) < pays('glass', 1), 'and more of it if it went well');
+  ok(pays('cane', 0, 0) < pays('cane', 0, 0.3) && pays('cane', 0, 0.3) < pays('cane', 0, 4), 'a heap that has been eaten is worth less than the smallest one');
+  let eaten = 0;
+  const many = 20000;
+  for (let i = 0; i < many; i++) {
+    const t = { pot: 0.8 },
+      now = R.dare(t);
+    if (!now) eaten++;
+    else if (now !== 0.8 * 1.5) ok(false, 'the heap grows by half');
+  }
+  ok(Math.abs(eaten / many - 1 / 8) < 0.02, 'and about one time in eight there is no heap, like the leaf says: ' + eaten / many);
+}
 // 12. What a finger finds in the water. The ponds are painted with a pen that leaves no mark, to hear what is standing where.
 {
   const pen = new Proxy(

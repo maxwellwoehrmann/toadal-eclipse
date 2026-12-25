@@ -61,6 +61,20 @@
       p = i >= 0 && G.seat && G.seat(i, all.length);
     return p ? { x: p.x, y: p.y, z: p.z } : { x: V.W * 0.3, y: V.hz * V.H + V.U * 0.03, z: V.U * 0.3 };
   }
+  // The ones behind the bank who are at home.
+  const giants = () => {
+    const G = TE.giants || {};
+    return G.all && G.of
+      ? G.all()
+          .map(k => G.of(k))
+          .filter(q => q && !q.gone && !(G.away && G.away[q.id]))
+      : [];
+  };
+  // Everybody looks over there for so many seconds, however large they are.
+  function heads(x, y, secs) {
+    for (const q of [...V.toads, V.hero]) q.aimAt = { x, y, t: V.t + secs };
+    if (TE.giants && TE.giants.watch) for (const q of giants()) TE.giants.watch(q, x, y, secs);
+  }
   const sheet = (w, h) => {
     const cv = document.createElement('canvas');
     cv.width = Math.max(1, Math.ceil(w));
@@ -288,15 +302,21 @@
       sq: 0,
       sqv: 0,
       rooms: ROOMS.map(p => ({ p, open: 0, who: 0 })),
-      q: her('surinam').q,
       end: 0
     });
     s.at = berth();
     s.side = s.at.x < V.hero.x ? 1 : -1; // which side of her has the most room
     s.much = cast.auto ? 14 : V.slow || V.W < 500 ? 28 : KIDS;
-    if (s.q) s.q.gone = true; // she cannot be in two places
+    there(false);
     sfx('term.up', { pan: pan(s.at.x) });
     V.stir(0.7);
+  }
+  // She cannot be in two places, so for now her place behind the bank is empty.
+  function there(yes) {
+    const list = TE.giants && TE.giants.away;
+    if (!list) return;
+    if (yes) delete list.surinam;
+    else list.surinam = true;
   }
   // One of the rooms, as it is on the screen.
   const roomAt = (s, r) => {
@@ -311,15 +331,18 @@
     const s = on.surinam;
     if (!s) return;
     if (dropped(s) || (s.end && s.t > s.end)) {
-      if (s.q) s.q.gone = false;
+      there(true);
       return void delete on.surinam;
     }
     s.at = berth();
     const { x, y, z } = s.at,
       U = V.U,
       T = s.cast.time;
-    s.up = s.end ? 1 - soft(ramp(s.t, s.end - 0.45, s.end)) : V.calm ? 1 : Math.max(0.01, spring(ramp(s.t, 0, 0.42)));
-    s.dark += ((s.end ? 0 : 1) - s.dark) * towards(6, dt);
+    // Up, and down again when it is over. In Calm she is simply there, and then she is not
+    const out = s.end ? soft(ramp(s.t, s.end - 0.45, s.end)) : 0;
+    s.seen = V.calm ? ramp(s.t, 0, 0.5) * (1 - out) : 1;
+    s.up = V.calm ? 1 : s.end ? 1 - out : Math.max(0.01, spring(ramp(s.t, 0, 0.42)));
+    s.dark += ((s.end || s.cast.auto ? 0 : 1) - s.dark) * towards(6, dt);
     for (let i = 0, h = dt / 3; i < 3; i++) {
       s.sqv += (-s.sq * 260 - s.sqv * 13) * h;
       s.sq = clamp(s.sq + s.sqv * h, -1, 1);
@@ -331,7 +354,7 @@
     if (passed(s, 0.12)) {
       TE.water.crown(x, y + z * 0.1, 1.5, z * 0.34);
       for (let i = 0; i < 3; i++) V.after(i * 0.12, () => V.ripple(x, y, z * (0.5 + i * 0.12)));
-      for (const q of [...V.toads, V.hero]) q.aimAt = { x, y: y - z * 0.2, t: V.t + 1.4 };
+      heads(x, y - z * 0.2, 1.6);
     }
     // something is going on in there, and two of them cannot wait
     if (s.t > 0.4 && s.t < 0.85 && !V.calm) s.sq += Math.sin(s.t * 58) * 0.09;
@@ -389,8 +412,8 @@
     }
     const { x, y, z } = s.at,
       id = TE.variants.dress('surinam'),
-      a = ramp(s.up, 0, 0.35);
-    if (s.up < 0.03) return;
+      a = ramp(s.up, 0, 0.35) * s.seen;
+    if (s.up < 0.03 || a < 0.02) return;
     c.globalAlpha = a;
     oval(c, x, y + z * 0.05, z * 0.62 * s.up, z * 0.27 * s.up);
     c.fillStyle = 'rgba(3,40,42,.42)';
@@ -1006,6 +1029,7 @@
     V.stir(1);
     if (k > 0.5 && !V.calm) V.shake = 1;
     // and there they all are again
+    for (const q of giants()) q.sqv = V.calm ? 0 : -7;
     for (const f of V.flies) if (V.plain(f) && !f.still) f.vy = -U * rnd(0, 0.25);
     [...V.toads].forEach((q, i) =>
       V.after((k > 0.5 ? 0.12 : 0.3) + rnd(0, 0.35), () => {
@@ -1046,6 +1070,11 @@
         q.hopv = 0;
         q.puffTo = q.sqv = q.sq = 0;
       }
+      for (const q of giants())
+        if (caughtIn(s, q.x, q.y - q.size * 0.5)) {
+          if (!s.stiff.has(q)) s.stiff.set(q, { hop: 0, sq: 0, lean: 0 });
+          q.puffTo = q.sqv = q.sq = q.breath = 0;
+        }
     }
     if (passed(s, FREEZE)) {
       sfx('ice.shut');
@@ -1187,10 +1216,11 @@
       ow = s.kick && V.t - s.kick < 0.11 ? 1 : 0;
     pose.squash = k.sq;
     pose.lean = k.lean;
-    pose.look = { x: dx / m, y: dy / m };
+    const n = q.giga ? 9 : 99; // the large ones are painted anew for every new look
+    pose.look = { x: Math.round((dx / m) * n) / n, y: Math.round((dy / m) * n) / n };
     pose.blink = ow;
     pose.puff = pose.open = 0;
-    pose.wide = 0.5;
+    pose.wide = 0.6;
   });
   V.join(
     'touch',
@@ -1422,6 +1452,7 @@
     s.guests = RIM.map(([a, from], i) => extra('cane', { a, from, out: 0, lips: -rnd(0.3, 1.6), name: (TE.text.NAMES.cane || [])[i % 5], v: 0.3 }));
     s.guests.forEach(q => sit(s, q));
     pile(s, HEAPS[0], 0.2);
+    heads(s.at.x, s.at.y, BEATS[0] + 1);
     sfx('dare.deal', { pan: pan(s.at.x) });
   }
   function pile(s, n, wait = 0) {
@@ -1470,7 +1501,7 @@
     // the light
     if (s.t < s.next - RUN) {
       const was = Math.floor(s.lamp);
-      if (s.t > 0.7) s.lamp += (12 + s.round * 0.8) * dt;
+      if (s.t > 0.7) s.lamp += (V.calm ? 2.5 : 12 + s.round * 0.8) * dt;
       if (Math.floor(s.lamp) !== was) sfx('dare.tick', { n: Math.floor(s.lamp) % PARTS, v: 0.35 + s.round * 0.08, pan: pan(x) });
     } else {
       if (!s.fate) {
@@ -1481,7 +1512,7 @@
         while ((to % PARTS === 0) !== (s.fate === 'none')) to++;
         s.run = [s.lamp, to + 0.5];
       }
-      s.lamp = lerp(s.run[0], s.run[1], eOut(ramp(s.t, s.next - RUN, s.next)));
+      s.lamp = V.calm ? s.run[0] : lerp(s.run[0], s.run[1], eOut(ramp(s.t, s.next - RUN, s.next)));
       if (s.t >= s.next) {
         const f = s.fate;
         s.fate = null;
@@ -1504,7 +1535,7 @@
       for (const q of [...V.toads, V.hero]) q.sqv += 1.5 + s.round * 0.5;
       for (const q of s.guests) q.sqv += 5;
     }
-    for (const q of [...V.toads, V.hero]) q.aimAt = { x: s.at.x, y: s.at.y, t: V.t + 1.6 };
+    heads(s.at.x, s.at.y, 1.6);
     // The leaf is full. That is as far as it goes
     if (s.round >= BEATS.length) V.after(0.35, () => on.cane === s && take(s, true));
   }
@@ -1579,7 +1610,7 @@
       o.lips = -9;
       if (i) o.stare = q;
     });
-    for (const o of [...V.toads, V.hero]) o.aimAt = { x: q.x, y: q.y - q.size * 0.6, t: V.t + 1.5 };
+    heads(q.x, q.y - q.size * 0.6, 1.5);
   }
   // Everything else steps back, and there is a light on it. The light has a pulse.
   function drawDark(c, W, H, U) {
@@ -1601,7 +1632,7 @@
     const f = r * k * (1 + 0.045 * beat),
       R = Math.round(r),
       at = ((Math.floor(s.lamp) % PARTS) + PARTS) % PARTS,
-      light = !s.end && s.t > 0.7,
+      light = !s.end && s.t > 0.7 && !(V.calm && s.fate), // in Calm it does not run. It goes out, and comes on somewhere else
       // which part it is on
       part = (fill, edge) => {
         c.save();
@@ -1748,7 +1779,7 @@
     V.stir(0.5 + 0.25 * k);
     if (s.q) s.q.sqv = 9;
     if (V.calm) return;
-    V.shake = Math.max(V.shake, 0.45 + 0.2 * k);
+    V.shake = Math.max(V.shake, (0.45 + 0.2 * k) * (s.cast.auto ? 0.4 : 1));
     for (let i = 0; i < 5; i++) V.burst(rnd(0.05, 0.95) * V.W, y + U * 0.004, 2, ['#6a5340', '#4b3a2a', '#8a7352'], 0.55, 0.9);
     for (const q of [...V.toads, V.hero]) V.after(Math.min(0.3, Math.hypot(q.x - x, (q.y - y) * 2) / (U * 3.4)), () => V.hop(q, 0.3 + 0.14 * k));
     for (const f of V.flies) if (V.plain(f) && !f.still) f.vy -= U * rnd(0.1, 0.3);
@@ -1796,7 +1827,10 @@
     s.x += (clamp(gx, U * 0.03, V.W - U * 0.03) - s.x) * k;
     s.y += (clamp(gy, U * 0.05, V.hz * V.H + V.H * 0.12) - s.y) * k;
     if (lit) {
-      if (passed(s, at - AIM + 0.02)) sfx('storm.charge', { secs: AIM, pan: pan(s.x) });
+      if (passed(s, at - AIM + 0.02)) {
+        heads(gx, gy, AIM);
+        sfx('storm.charge', { secs: AIM, pan: pan(s.x) });
+      }
       const R = ringR() * 1.75;
       for (const f of V.flies) {
         if (!V.plain(f) || f.perch || f.grow < 0.5) continue;
@@ -2092,6 +2126,7 @@
   // You can see right through a glass frog: its bones, its breakfast, and its heart, which is red. If nobody touches anything for a while, you can
   // see through the others as well. It starts at the edges. Every one of them has a heart, and to begin with each keeps its own time. By the
   // fifteenth second there is only the one beat. Then somebody has to breathe out.
+  // If it goes off by itself nobody has promised to keep still. Then it is only a glimpse, round the edges, and you may do what you like.
   // Small hearts are quick ones. In beats a second.
   const BEAT_OF = { peeper: 2.1, dart: 2.4, redeye: 1.7, glass: 1.9, wood: 1.5, bullfrog: 0.7, goliath: 0.5, cane: 0.8, purple: 0.6 };
   let hearts = new Map(), // whose, and how far on
@@ -2123,8 +2158,8 @@
         y = e.clientY - b.top;
       breathe(s, x > 0 && x < V.W && y > 0 && y < V.H ? [x, y] : null);
     };
-    for (const n of ['pointerdown', 'keydown']) root.addEventListener(n, s.stop, { capture: true, passive: true });
     if (s.quietly) {
+      for (const n of ['pointerdown', 'keydown']) root.addEventListener(n, s.stop, { capture: true, passive: true });
       TE.ui.hush();
       document.querySelector('#game').classList.add('still');
       A.hold(cast.time + 0.3, 0.5);
@@ -2132,6 +2167,7 @@
       V.after(0.7, () => on.glass === s && !s.end && A.dip(0.2, 0, cast.time));
       V.after(1.6, () => on.glass === s && !s.end && A.dip(0.04, 0, cast.time));
     }
+    if (!s.quietly) return;
     sfx('hush.in');
     for (const q of [...V.toads, V.hero]) q.sqv -= 3;
   }
@@ -2150,6 +2186,7 @@
       A.resume(s.full ? 1.6 : 0.6);
       A.dip(1, 0, 0.01);
     }
+    if (!s.quietly) return pay(s, 0.5);
     sfx(s.full ? 'hush.whole' : 'hush.out', { k: s.k });
     if (s.t > 1.5) for (const q of [...V.toads, V.hero]) V.after(rnd(0, 0.35), () => puffOut(q));
     if (s.full) s.cast.word = 'you may breathe now';
@@ -2200,7 +2237,7 @@
       s.k = Math.min(1, s.t / T);
       s.on = Math.min(1, s.t / 1.2);
       // You are the last one, and then there are a few seconds left to look at it
-      const p = s.cast.auto ? 0.3 * soft(ramp(s.t, 0, 3)) : ramp(s.t, 0.3, T - 2.6);
+      const p = s.quietly ? ramp(s.t, 0.3, T - 2.6) : 0.34 * soft(ramp(s.t, 0, 1.6));
       s.R = lerp(far * 0.86, -U * 0.24, p);
       s.sum = g.rares.worth(s.cast, s.k);
       s.show += (s.sum - s.show) * towards(3, dt);
@@ -2210,7 +2247,7 @@
         s.pulse = 0;
         if (s.quietly) sfx('hush.beat', { n: s.n, k: s.k });
       }
-      if (s.t >= T) return breathe(s);
+      if (s.t >= (s.quietly ? T : 3)) return breathe(s);
     } else {
       // The colour comes back the way it went, only faster. You get yours first
       const u = ramp(s.t, s.end, s.end + (s.full ? 1.3 : 0.6));
@@ -2222,7 +2259,7 @@
     if (!s.end && s.quietly && S.croak < 0.3 && g.derived.add('auto.croak')) S.croak = 0.3; // it may come out by itself, but it can wait until then
     slow(s, dt);
     beat(s, dt);
-    V.lickBank = Math.min(V.lickBank, s.end ? 1 : 0.2);
+    if (s.quietly) V.lickBank = Math.min(V.lickBank, s.end ? 1 : 0.2);
   }
   function done2(s) {
     if (on.glass === s) delete on.glass;
@@ -2230,7 +2267,7 @@
   }
   // Whatever is in the air hangs in it, very nearly.
   function slow(s, dt) {
-    const k = s.end ? 0 : 0.94 * soft(ramp(s.t, 0.2, 3));
+    const k = s.end || !s.quietly ? 0 : 0.94 * soft(ramp(s.t, 0.2, 3));
     for (const f of V.flies) {
       const p = s.was0.get(f);
       if (p && k > 0 && !f.held && !f.leaving) {
@@ -2613,7 +2650,7 @@
         const p = her(kind),
           L = TE.toads.LOOKS[kind],
           size = p.q ? p.z : p.z / Math.sqrt(L.scale);
-        if (p.q && p.q.gone) continue;
+        if (p.q && !giants().includes(p.q)) continue;
         let b = hearts.get(kind);
         if (!b) hearts.set(kind, (b = { p: rnd(0, 1), big: 1 }));
         b.p = lerp(s.t * 0.42 + 0.3, s.t, soft(ramp(s.t, 4, s.cast.time - 2)));
@@ -2689,7 +2726,7 @@
   // One light for every second. In the middle of them, very quietly, what it is worth so far.
   function drawRing(c, W, H, U) {
     const s = on.glass;
-    if (!s || !s.C) return;
+    if (!s || !s.C || !s.quietly) return;
     const { x, y, r } = ringAt(),
       T = Math.round(s.cast.time),
       b = Math.exp(-s.pulse * 5) * (s.t > 1 ? 1 : 0),
@@ -2726,7 +2763,7 @@
   // They have all shut their eyes, and there is a lot of air in their cheeks.
   V.join('pose', (q, pose) => {
     const s = on.glass;
-    if (!s || s.end || (q.hero && (q.busy > 0 || V.whip))) return;
+    if (!s || s.end || !s.quietly || (q.hero && (q.busy > 0 || V.whip))) return;
     const k = soft(ramp(s.t, 0.1 + ((q.seed || 0) % 0.4), 0.9));
     pose.blink = Math.max(pose.blink || 0, k);
     pose.squash = lerp(pose.squash || 0, -0.12, k);
