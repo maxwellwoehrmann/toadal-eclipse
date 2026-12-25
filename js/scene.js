@@ -125,21 +125,24 @@
   // join('lure', (x, y, far) => ...)     something nearer than far that is not a fly but wants licking: { x, y }, for whoever is not pointing
   // A third argument of true puts you first in the line.
   // join('among', () => [{ v, draw(c, W, H, U) }, ...])  something that is in among the toads (a present, a swimmer): painted in its turn, by v
-  // join('size', q => ...)               how much larger or smaller than usual somebody is: 1.1. Afterwards V.seat(q) measures it again
-  // join('many', (id, n) => ...)         how many of a kind sit in the pond, if it is not n just now
   // stir(k, y): the water shakes (mirror.js), from 0 to 1, near y or everywhere.
   // Smaller things: q.dx is how far a toad has slid on its pad, q.dip how far it has sunk with it. S.stare: until when everybody looks at you.
   // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
   // S.few: how much of the usual crowd of flies is about, if something else has the sky for a while.
   // join('seat', q => ...)               somebody new has taken a seat (not while loading, and not after time away)
   // join('way', (what, i) => ...)        a cow, a log or a king that is not in its place yet: { x, y } is how far from it, { gone } not here at all
+  // join('size', q => ...)               how much larger or smaller than usual somebody is: 1.1. Afterwards V.seat(q) measures it again
+  // join('many', (id, n) => ...)         how many of a kind sit in the pond, if it is not n just now
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
   // q.paint = (c, draw) => ...           turns, stretches or cuts off a toad, and calls draw()
   // S.whip.by = (whip, dt) => ...        somebody else has hold of the long tongue, and says where it goes until they reel() it in
   // q.pad = { a, k } is how its lily pad is lying just now: tilted by a, and k times its size. q.hidden: nobody is there yet.
   // q.rare: it is one of the rare ones, and looks like it.
-  const layers = { moon: [], sky: [], bank: [], mirror: [], water: [], middle: [], flies: [], front: [], top: [] },
-    hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [], among: [], size: [], many: [] };
+  const layers = { moon: [], sky: [], bank: [], water: [], middle: [], flies: [], front: [], top: [] },
+    hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [], among: [] };
+  layers.mirror = [];
+  hooks.size = [];
+  hooks.many = [];
   const join = (where, fn, first) => (hooks[where] || layers[where])[first ? 'unshift' : 'push'](fn);
   // What is on. Every file that sometimes has something large going on says so in here, under a name of its own, and whoever was only
   // thinking of starting something by themselves asks first. V.taken('bets'): is there anything on that is not a bet?

@@ -231,7 +231,7 @@
   // picture getting a little larger and smaller. What it sits behind is on another sheet, and does not breathe.
   const WIDE = 1.94, // from one side of the sheet to the other, as a share of its size
     MOST = 440; // no larger than this in real pixels. It is far away, and there is some mist
-  const high = q => TALL - q.hide + 0.09, // how far up the sheet goes from the edge of the bank
+  const high = q => TALL - q.hide + 0.18, // how far up the sheet goes from the edge of the bank. At night there is some light round the eyes
     step = (v, n) => Math.round(v * n) / n;
   let budget = 0,
     digging = 0;
@@ -986,7 +986,7 @@
   function strike(q, n) {
     const f = prey(q);
     if (!f) return false;
-    nextLick = V.t + rnd(1.7, 3.4) * (V.calm ? 1.8 : 1);
+    nextLick = V.t + (rnd(2.4, 4.6) / (0.75 + 0.25 * inLine.filter(o => o.giga).length)) * (V.calm ? 1.6 : 1); // the more of them, the more often
     caught[q.id] = V.t;
     f.spoken = true;
     q.at = f; // it has seen it, and it takes its time
@@ -2087,7 +2087,7 @@
     drawBehind(c, W, H, U);
   });
   V.join('mirror', c => inLine.length && range.cv && c.drawImage(range.cv, 0, range.top, range.cv.width / V.dpr, range.tall));
-  V.join('front', drawSign);
+  V.join('top', drawSign);
   V.stage.giants = () => !!show || queue.length > 0;
   // Its throat goes with the song, like everybody's. Slowly.
   const croaks = V.puffUp;
@@ -2219,7 +2219,7 @@
         more = r.calls(id);
       if (bar._w !== w) bar.firstChild.style.setProperty('--w', (bar._w = w));
       // the copies that clawed frogs count as are not anybody, so there are fewer here than next to the name
-      set(bar.lastChild, `${TE.fmt(have)} of ${TE.fmt(need)}` + (more >= 1 ? `, ${Math.round(more)} more a minute` : G().derived.clones ? ', without the copies' : ''));
+      set(bar.lastChild, k >= 1 ? 'That is enough of them.' : `${TE.fmt(have)} of ${TE.fmt(need)}` + (more >= 1 ? `, ${Math.round(more)} more a minute` : G().derived.clones ? ', without the copies' : ''));
       bar.classList.toggle('full', k >= 1);
     }
     let b = n.nextSibling && n.nextSibling.className === 'merge' ? n.nextSibling : null;
@@ -2242,7 +2242,8 @@
       together(b.firstChild, id);
       b.children[1].textContent = g ? 'Climb on' : 'Become one';
     }
-    set(b.lastChild, g ? `All ${TE.fmt(have)}. It gets larger and catches more, and their price starts again.` : `All ${TE.fmt(have)}. One giga frog catches twice what they do, and their price starts again.`);
+    const does = id === 'surinam' ? 'carries' : 'catches'; // she does not catch anything, but there are a good many people on her back
+    set(b.lastChild, `All ${TE.fmt(have)}. ${g ? `It gets larger and ${does} more` : `One giga frog ${does} twice what they do`}, and their price starts again.`);
   }
   // A great many small ones, and a large one.
   function together(cv, id) {
