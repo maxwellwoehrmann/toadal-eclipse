@@ -342,6 +342,7 @@
       seen = list.filter(q => S.told[idOf(q)] || (now && now.key === q.key)), // whoever has not been introduced yet is still backstage
       key = seen.map(q => q.key).join();
     if (key !== keysNow.join()) shuffle(seen);
+    if (box && box.inert !== (!here() || !!V.leaving)) box.inert = !box.inert; // what has been put away cannot be reached with the keyboard
     if (seen.length) {
       lay(seen.length);
       const act = TE.acts.now,
