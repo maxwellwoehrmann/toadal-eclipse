@@ -787,11 +787,12 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
         ['ink', 'lift'],
         ['ink', 'bank'],
         ['ink', 'plaque'],
+        ['ink', 'sprout'],
         ['ink', 'tongue-pale'],
         ['soft', 'card'],
         ['soft', 'lift'],
         ['soft', 'bank'],
-        ['leaf', 'card'],
+        ['leaf', 'card'], // and the other way round, on a switch that is on
         ['news', 'bank']
       ]) {
         const r = ratio(colour(text, dark, tint, all), colour(on, dark, tint, all));
@@ -880,6 +881,231 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     return stems.filter(q => q.is === 'cattail').length;
   };
   ok(heads('garden') === 4 && heads('golf') === 8 && heads('frozen') === 4, 'the cattails have their heads on');
+}
+// 13. What is bought without you: the switches, and saving up for one thing.
+{
+  const KINDS = ['toads', 'stretch', 'up'],
+    pond = (genes = ['toadbuy', 'stretchbuy', 'upbuy']) => {
+      const g = fresh(),
+        S = g.state;
+      for (const id of genes) S.genes[id] = 1;
+      S.flags.bent = 1;
+      S.run.made = S.life.made = 1e9;
+      Object.assign(S.toads, { common: 30, peeper: 20, redeye: 10 });
+      S.nextSpecial = S.stork = 1e9;
+      g.recalc();
+      g.got = [];
+      g.on('saved', q => g.got.push(q));
+      return g;
+    },
+    has = g => ({ toads: g.data.TOADS.reduce((a, q) => a + g.bought(q.id), 0), stretch: g.state.run.stretch, up: Object.keys(g.state.up).length }),
+    wait = (g, secs, dt = 0.1) => {
+      for (let t = 0; t < secs; t += dt) g.tick(dt);
+    },
+    grown = (g, a) => KINDS.filter(k => has(g)[k] > a[k]).join(), // which kinds there are more of than there were
+    all = KINDS.join();
+  {
+    const g = pond(),
+      S = g.state;
+    let a = has(g);
+    S.flies = 1e9;
+    wait(g, 2);
+    ok(grown(g, a) === all && g.buying() && KINDS.every(k => g.buying(k)), 'to begin with everything is bought by itself: ' + grown(g, a));
+    g.setBuying('', false);
+    ok(S.auto.off === 1 && !g.buying() && !KINDS.some(k => g.buying(k)), 'the big switch is off, and so is everything under it');
+    a = has(g);
+    S.flies = 1e15;
+    S.genes.croakbuy = 1;
+    let croaks = S.run.croaks;
+    g.recalc();
+    wait(g, 5);
+    ok(!grown(g, a) && S.flies >= 1e15, 'and then nothing is bought: ' + grown(g, a));
+    ok(S.run.croaks === croaks + 1, 'but it still croaks by itself, which costs nothing');
+    ok(g.buyToad('common') && g.buyStretch() && g.buyUp(g.upgradesOpen()[0].id), 'and you can still buy whatever you like yourself');
+    g.setBuying('', true);
+    a = has(g);
+    wait(g, 2);
+    ok(grown(g, a) === all && g.buying(), 'and on again: ' + grown(g, a));
+  }
+  for (const k of KINDS) {
+    const g = pond(),
+      S = g.state,
+      a = has(g);
+    g.setBuying(k, false);
+    ok(S.auto[k] === 0 && !g.buying(k) && g.buying() && KINDS.every(q => q === k || g.buying(q)), k + ' is switched off, and nothing else is');
+    S.flies = 1e9;
+    wait(g, 2);
+    ok(grown(g, a) === KINDS.filter(q => q !== k).join(), `without ${k}, only the others are bought: ${grown(g, a)}`);
+    g.setBuying('', false);
+    g.setBuying('', true);
+    ok(!g.buying(k) && KINDS.every(q => q === k || g.buying(q)), 'the big switch remembers which of them were on');
+    g.setBuying('', false);
+    g.setBuying(k, true);
+    ok(g.buying() && KINDS.every(q => g.buying(q) === (q === k)), 'when everything is off, switching one of them on means that one: ' + k);
+    g.setBuying(k, false);
+    ok(!g.buying() && !S.auto.off, 'and when the last of them goes off, the big switch says so');
+    g.setBuying('', true);
+    ok(KINDS.every(q => g.buying(q)), 'and it is never a switch that does nothing');
+  }
+  {
+    const g = pond(['toadbuy']),
+      a = has(g);
+    ok(g.instincts().join() === 'toads' && !g.buying('up'), 'there is a switch for what you have, and not for what you have not');
+    g.state.flies = 1e9;
+    wait(g, 2);
+    ok(grown(g, a) === 'toads', 'and only that is bought');
+    const h = pond([]);
+    ok(!h.instincts().length && !h.buying() && !h.saveFor('stretch') && !h.state.save, 'without an instinct there is nothing to switch off, and nothing to save up from');
+  }
+  // One thing you have set your heart on, of every kind. What it costs is a good deal more than the others would have left there.
+  for (const [k, id, n] of [
+    ['toad', 'bullfrog', 1],
+    ['toad', 'redeye', 10],
+    ['toad', 'axolotl', 1],
+    ['up', 'blink', 1],
+    ['stretch', '', 1]
+  ]) {
+    const g = pond(),
+      S = g.state,
+      what = `${n} ${k} ${id}`;
+    if (id === 'axolotl') S.life.metas = 1;
+    if (k === 'stretch') S.run.stretch = 24;
+    g.recalc();
+    ok(g.saveFor(k, id, n) && S.save.k === k && S.save.id === id && S.save.n === n, 'you can save up for ' + what);
+    const c = g.goalCost(),
+      a = has(g),
+      had = k === 'stretch' ? S.run.stretch : k === 'up' ? 0 : g.bought(id);
+    ok(c > 0 && isFinite(c), 'and it has a price: ' + what);
+    S.flies = c * 0.9;
+    const cheap = Math.min(...X.TOADS.filter(q => g.toadShown(q.id)).map(q => g.toadCost(q.id)));
+    ok(cheap < S.flies * 0.2, 'although there is something to be had for less: ' + what);
+    let most = 0;
+    for (let i = 0; i < 100 && S.save && S.flies + g.derived.income * 0.2 < c; i++) {
+      g.tick(0.1);
+      most = Math.max(most, S.flies);
+    }
+    ok(S.save && !grown(g, a) && most >= c * 0.9 && !g.got.length, 'nobody buys anything else until then: ' + what + ' ' + grown(g, a));
+    if (n === 1 && k !== 'toad') ok(g.buyToad('common') && S.save, 'unless you do it yourself, and you are still saving up');
+    S.flies = c;
+    const f0 = S.run.made;
+    g.tick(0.01);
+    const now = k === 'stretch' ? S.run.stretch : k === 'up' ? S.up[id] || 0 : g.bought(id);
+    ok(now === had + n && !S.save, 'the moment there is enough for it, it is yours: ' + what);
+    ok(g.got.length === 1 && g.got[0].k === k && g.got[0].id === id && g.got[0].n === n && g.got[0].cost === c && !g.got[0].unseen, 'and that is said, once');
+    ok(S.flies <= S.run.made - f0, 'and it has been paid for');
+    const b = has(g);
+    S.flies = 1e12;
+    wait(g, 2);
+    ok(g.buying() && grown(g, b).includes('toads'), 'and everything goes on as before: ' + grown(g, b));
+  }
+  {
+    const g = pond(),
+      S = g.state;
+    ok(!g.saveFor('up', 'nothing') && !g.saveFor('toad', 'nobody') && !g.saveFor('toad', 'clawed') && !g.saveFor('moon') && !S.save, 'you cannot save up for what is not for sale');
+    // the big switch is about what they buy without being asked, and this has been asked for
+    g.setBuying('', false);
+    g.saveFor('toad', 'bullfrog');
+    S.flies = g.goalCost() * 5;
+    const a = has(g);
+    wait(g, 2);
+    ok(g.got.length === 1 && has(g).toads === a.toads + 1 && has(g).stretch === a.stretch && has(g).up === a.up, 'with the big switch off you still get the one thing you are saving up for, and nothing else');
+    ok(S.auto.off === 1 && !g.buying(), 'and the switch is as you left it');
+    g.setBuying('', true);
+    g.saveFor('toad', 'bullfrog');
+    g.stopSaving();
+    S.flies = 1e9;
+    wait(g, 2);
+    ok(!S.save && grown(g, a) === all && g.got.length === 1, 'and you may think better of it');
+  }
+  for (const [k, id, buy] of [
+    ['toad', 'bullfrog', g => g.buyToad('bullfrog')],
+    ['toad', 'redeye', g => g.buyToad('redeye', 25)],
+    ['up', 'blink', g => g.buyUp('blink')],
+    ['stretch', '', g => g.buyStretch()]
+  ]) {
+    const g = pond(),
+      S = g.state;
+    g.saveFor(k, id, k === 'toad' ? 3 : 1);
+    S.flies = 1e12;
+    ok(buy(g) && !S.save, 'buying it yourself is the end of it: ' + k + ' ' + id);
+    g.tick(0.01);
+    ok(!g.got.length, 'and nobody tells you what you have just done');
+  }
+  {
+    // one of two that shut each other out
+    const u = X.UPGRADES.find(q => q.rival),
+      g = pond(),
+      S = g.state;
+    S.run.made = S.life.made = 1e40;
+    for (const q of X.UPGRADES) if (q !== u && q.id !== u.rival && !q.rival) S.up[q.id] = 1;
+    for (const q of X.TOADS) S.toads[q.id] = 200;
+    S.life.metas = 5;
+    g.recalc();
+    ok(g.saveFor('up', u.id), 'you may save up for a king, if you choose him yourself: ' + u.id);
+    S.flies = 1e60;
+    g.buyUp(u.rival);
+    S.flies = 0;
+    const a = has(g);
+    g.tick(0.01);
+    ok(!S.save && !g.got.length && has(g).up === a.up, 'and when he is no longer to be had, you are not saving up any more');
+  }
+  {
+    const g = pond(),
+      S = g.state;
+    g.saveFor('toad', 'redeye', 10);
+    g.setBuying('up', false);
+    g.setBuying('', false);
+    const h = TE.createGame(TE.loadText(TE.saveText(S)), 0);
+    ok(JSON.stringify(h.state.save) === '{"k":"toad","id":"redeye","n":10}' && h.state.auto.off === 1 && h.state.auto.up === 0, 'what you are saving up for, and the switches, are still there tomorrow');
+    let got = 0;
+    h.on('saved', () => got++);
+    h.state.flies = h.goalCost();
+    h.tick(0.01);
+    ok(got === 1 && h.bought('redeye') === 20, 'and it still comes');
+    const old = JSON.parse(JSON.stringify(S));
+    delete old.save;
+    old.auto = { toads: 0 };
+    const o = TE.createGame(old, 0);
+    ok(o.state.save === null && !o.state.auto.off && !o.buying('toads') && o.buying('up'), 'an older save knows nothing of it, and keeps the switches it had');
+    delete old.auto;
+    ok(TE.createGame(old, 0).buying('toads'), 'or has never touched one');
+    for (const junk of [{ k: 'up', id: 'nothing', n: 1 }, { k: 'toad' }, { k: 'toad', id: 'redeye', n: 'x' }, {}, 'x', 7, { k: 'stretch' }]) {
+      const j = TE.createGame({ ...JSON.parse(JSON.stringify(S)), save: junk, flies: 1e9 }, 0);
+      wait(j, 1);
+      ok(!j.state.save && isFinite(j.state.flies) && j.state.flies >= 0, 'something nobody can save up for is forgotten: ' + JSON.stringify(junk));
+    }
+    g.saveFor('stretch');
+    g.gain(3e9);
+    g.recalc();
+    ok(g.metamorphose() && S.save === null, 'and a new life begins with nothing in mind');
+    ok(S.auto.off === 1, 'but with the switches where they were');
+  }
+  {
+    // The same when you are not there. One of them can be had about half way through the night, and the other not before next year.
+    const night = goal => {
+      const g = pond(),
+        S = g.state;
+      S.up.reflex1 = 1;
+      g.recalc();
+      S.flies = 0;
+      const a = has(g);
+      if (goal) ok(g.saveFor('toad', goal, 1), 'saving up for ' + goal);
+      if (goal === 'bullfrog') S.toads.bullfrog = 78; // so that the next one is worth a wait
+      if (goal === 'dart') S.toads.dart = 200;
+      g.recalc();
+      const c = g.goalCost(),
+        r = g.away(8 * 3600);
+      return { g, S, a, c, r, inc: g.derived.income };
+    };
+    const none = night(''),
+      some = night('bullfrog'),
+      never = night('dart');
+    ok(grown(none.g, none.a) === all, 'they go shopping while you are out: ' + grown(none.g, none.a));
+    ok(never.S.save && never.g.bought('dart') === 200 && !never.g.got.length && never.S.up.reflex1 && has(never.g).stretch === never.a.stretch && has(never.g).up === never.a.up, 'but not if you are saving up for something, however long it takes');
+    ok(never.r.spent === 0 && never.S.flies > 0, 'and it is all still there in the morning');
+    ok(some.g.got.length === 1 && some.g.got[0].unseen === true && !some.S.save && some.g.bought('bullfrog') >= 79, 'and when it can be had in the middle of the night, it is, and you are told');
+    ok(grown(some.g, some.a) === all && some.r.spent > some.c, 'and then they go on without you: ' + grown(some.g, some.a));
+  }
 }
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

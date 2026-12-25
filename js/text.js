@@ -54,6 +54,11 @@
       say: 'Somebody has turned up who is not a frog. Everybody is being very polite.'
     },
     { id: 'third', when: S => S.life.metas >= 2 && S.run.secs > 5, say: 'You are getting quite good at hatching.' },
+    {
+      id: 'shopping',
+      when: (S, D, g) => g.instincts().length > 0 && S.run.secs > 15,
+      say: 'They do some of the shopping without you. The switch for that is at the top of the shop.'
+    },
     { id: 'hats', when: S => S.worn.length >= 3, say: 'Three hats. A heron saw you, and left.' },
     {
       id: 'halfway',
