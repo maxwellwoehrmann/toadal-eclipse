@@ -281,7 +281,7 @@
   const fetching = () => !!F;
   // Where he licks: in the middle of the edge if it is underneath, and a little higher up if it is beside him.
   const edge = () => (F.side ? [V.W - 3, V.H * 0.36] : [V.W * 0.5, V.H - 3]);
-  function fetch(dt) {
+  function bring(dt) {
     if (!F) {
       const L = TE.game.state.life;
       if (L.caught >= 6 && !L.metas && $('#game').dataset.stage === '1') F = { t: 0, how: 'wait' };
@@ -292,12 +292,12 @@
       const busy = V.whip || V.tongues.some(o => o.q === V.hero && !o.over),
         read = !TE.ui.reading();
       if (read) TE.ui.quiet(0.4);
-      if ((!busy && read) || F.t > 1.5) reach(busy);
+      if ((!busy && read) || F.t > 1.5) lickEdge(busy);
     } else if (F.how !== 'out') pull(dt);
   }
   // How large it is going to be, and how far everybody has to move up for it. All of it is made now, while he is still swallowing and nothing
   // else moves, and stands just outside. Then he licks, if he is not licking something else.
-  function reach(busy) {
+  function lickEdge(busy) {
     const G = $('#game'),
       { W, H } = V,
       look = to => {
@@ -419,7 +419,7 @@
     V.resize(); // which looks how large everything is now, so that nothing is left to slide when that is allowed again
     G.classList.remove('pulled');
   }
-  V.join('step', fetch);
+  V.join('step', bring);
   V.join('front', () => F && (F.seen = F.k));
   addEventListener('resize', () => F && F.how !== 'wait' && there()); // somebody has turned their phone round
   V.join('pose', (q, pose) => {
