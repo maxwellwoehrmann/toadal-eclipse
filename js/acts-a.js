@@ -73,7 +73,8 @@
   // One that is not in the pond's own list, with all that anybody asks of those who are.
   const somebody = (id, x, y, size) => ({
     ...{ id, giga: true, x, y, size, u: x / V.W, v: 0, seed: 1, hats: [], look: { x: 0, y: 0 }, aim: { x: 0, y: 0 } },
-    ...{ lean: 0, dx: 0, dip: 0, hop: 0, dropY: 0, sq: 0, sqv: 0, breath: 0, blink: 0, busy: 0 }
+    ...{ lean: 0, dx: 0, dip: 0, hop: 0, dropY: 0, sq: 0, sqv: 0, breath: 0, blink: 0, busy: 0 },
+    ...{ strike: 0, gape: 0, aimed: 0, aimA: 0, nod: 0 } // how it goes for a fly
   });
   // The giga frog of a kind, wherever it is sitting (giants.js). If there is none to be seen, it is you.
   function star(kind) {
@@ -193,25 +194,49 @@
     c.drawImage(of(rgb), x - r, y - r, r * 2, r * 2);
     c.globalAlpha = 1;
   };
-  // It gets dark, except round one place.
+  // Something over the whole pond, with a hole in it where you are: you keep your own colours, and so does whatever is painted of you later on
+  // (your tongue, and the lip in front of it). It is painted small, drawn large, and painted again only if anybody has moved.
+  //   paint(g, w, h, at): at(x, y, r) is a place in the pond, in there
+  const veils = new Map();
+  function veil(c, W, H, name, sig, paint) {
+    const k = 160 / Math.max(W, H),
+      at = (x, y, r) => [(x + 20) * k, (y + 20) * k, r * k],
+      you = V.hero,
+      hole = at(you.x, you.y - you.size * 0.55, you.size).map(Math.round),
+      w = Math.ceil((W + 40) * k),
+      h = Math.ceil((H + 40) * k),
+      key = [sig, w, h, ...hole].join('|');
+    let v = veils.get(name);
+    if (!v) veils.set(name, (v = { cv: document.createElement('canvas') }));
+    if (v.key !== key) {
+      v.key = key;
+      Object.assign(v.cv, { width: w, height: h });
+      const g = v.cv.getContext('2d'),
+        [x, y, r] = hole,
+        soft = g.createRadialGradient(x, y, r * 0.45, x, y, r);
+      paint(g, w, h, at);
+      soft.addColorStop(0, '#000');
+      soft.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalCompositeOperation = 'destination-out';
+      g.fillStyle = soft;
+      g.fillRect(0, 0, w, h);
+    }
+    c.drawImage(v.cv, -20, -20, W + 40, H + 40);
+  }
+  // It gets dark, except round one place, and round you.
   function spotlight(c, x, y, r, a, W, H) {
-    const far = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) + 24,
-      k = Math.round(clamp(r / far, 0.05, 0.9) * 20) / 20;
+    if (a <= 0) return;
+    const far = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) + 24;
     c.globalAlpha = a;
-    c.drawImage(
-      sheet('stage' + k, 128, 128, (g, w) => {
-        const v = g.createRadialGradient(w / 2, w / 2, (k * w) / 2, w / 2, w / 2, w / 2);
-        v.addColorStop(0, 'rgba(4,26,36,0)');
-        v.addColorStop(0.4, 'rgba(4,26,36,.8)');
-        v.addColorStop(1, 'rgba(4,26,36,1)');
-        g.fillStyle = v;
-        g.fillRect(0, 0, w, w);
-      }),
-      x - far,
-      y - far,
-      far * 2,
-      far * 2
-    );
+    veil(c, W, H, 'dark', [x, y, r].map(v => Math.round(v / 6)).join(), (g, w, h, at) => {
+      const [X, Y, R] = at(x, y, r),
+        v = g.createRadialGradient(X, Y, R, X, Y, at(0, 0, far)[2]);
+      v.addColorStop(0, 'rgba(4,26,36,0)');
+      v.addColorStop(0.4, 'rgba(4,26,36,.8)');
+      v.addColorStop(1, 'rgba(4,26,36,1)');
+      g.fillStyle = v;
+      g.fillRect(0, 0, w, h);
+    });
     c.globalAlpha = 1;
   }
   // It gets red round one place.
@@ -441,6 +466,9 @@
         q.sq = clamp(q.sq + (q.sqv * dt) / n, -1.2, 1.3);
       }
     q.breath = Math.sin(V.t * 1.3) * 0.05;
+    const g = V.tongues.find(g => g.q === q && !g.over);
+    q.strike = q.gape = clamp(q.strike + dt / (g ? 0.035 : -0.13), 0, 1);
+    if (g) q.aimed = q.aimA = Math.atan2(g.tx - g.m.x, g.m.y - g.ty); // from straight up, and minus is to the left
     if ((o.next -= dt) < 0) o.next = rnd(2, 5);
     q.blink = o.next < 0.22 ? Math.sin((o.next / 0.22) * Math.PI) : 0;
     const f = V.ptr.in ? V.ptr : nearest(V.flies, q);
@@ -462,6 +490,9 @@
       const { q } = o,
         p = { look: q.look, blink: q.blink, open: 0, puff: 0, squash: clamp(q.sq + q.breath, -1, 1), t: V.t };
       if (o.pose) o.pose(q, p);
+      // whoever has a jaw opens it another way when it is after something (toads.js)
+      if (q.strike && TE.toads.drawJaw) Object.assign(p, { strike: q.strike, aim: q.aimed, open: 0 });
+      else p.open = Math.max(p.open, q.strike);
       const rx = q.size * 0.56 * Math.min(1, o.u * 2),
         ry = q.size * 0.055;
       if (o.deep && !o.wet) {
@@ -485,10 +516,13 @@
         c.fill();
       }
       // always from the same picture, however far away it is
-      c.translate(q.x + (p.x || 0), q.y - q.hop + (p.y || 0));
+      const at = { id: TE.variants.dress(q.id), x: q.x + (p.x || 0), y: q.y - q.hop + (p.y || 0) };
+      Object.assign(at, { size: q.size, pose: p, z: 'mid', side: V.sideOf(q) });
+      c.translate(at.x, at.y);
       c.scale(o.k || 1, o.k || 1);
-      TE.toads.drawToad(c, TE.variants.dress(q.id), 0, 0, q.size, p, V.dpr, 'mid', V.sideOf(q));
+      TE.toads.drawToad(c, at.id, 0, 0, q.size, p, V.dpr, at.z, at.side);
       c.restore();
+      q.drawn = { ...at, at: V.t, t: V.t, frame: V.frame, a: 1, alpha: 1 }; // its lower lip goes in front of its tongue, later on (scene.js)
       if (!o.deep || !o.wet) continue;
       for (let i = 0; i < 2; i++) {
         c.beginPath();
@@ -533,20 +567,26 @@
         mouths = [...who.keys()].filter(able).map(q => ({ q, m: V.mouthOf(q), list: [] }));
       shot = true;
       A.sfx('forty', { out: Math.max(0.03, A.until(beat.at)), n: all.length });
-      // the nearest mouth that has not got enough to do already
+      // whoever is that large does not bother with what is right in front of its nose
+      const big = mouths.find(o => o.q.giga),
+        far = big && least(all, f => Math.abs(away(f, big.m) / V.U - 0.46));
+      if (far) big.list = [far, ...all.filter(f => f !== far && away(f, far) < V.U * 0.17).slice(0, 3)];
+      const rest = mouths.filter(o => o !== big || mouths.length < 2);
+      // and for everything else, the nearest mouth that has not got enough to do already
       for (const f of all) {
-        const o = least(mouths, o => away(f, o.m) / V.U + o.list.length * 0.24);
+        const o = !(far && big.list.includes(f)) && least(rest, o => away(f, o.m) / V.U + o.list.length * 0.24);
         if (o) o.list.push(f);
       }
       const after = new Map(); // how many are after the same one
       for (const o of mouths) {
-        const list = o.list.sort((a, b) => away(a, o.m) - away(b, o.m)),
+        const list = o === big ? o.list : o.list.sort((a, b) => away(a, o.m) - away(b, o.m)),
           // whoever has nothing of their own goes for somebody else's
           theirs = list.length ? null : least(all, f => away(f, o.m) / V.U + (after.get(f) || 0) * 0.16),
           first = list[0] || theirs || { x: o.m.x + rnd(-0.12, 0.12) * V.U, y: o.m.y - rnd(0.24, 0.42) * V.U, dead: true };
         if (theirs) after.set(theirs, (after.get(theirs) || 0) + 1);
         for (const f of list) f.held = true;
-        V.shoot(o.q, first, { quiet: 1, out: OUT, hold: 0.16, w: o.q.giga ? 2.3 : 1.15, chain: list.slice(1), onHit: g => land(g, list) });
+        const g = V.shoot(o.q, first, { quiet: 1, out: OUT, hold: 0.16, w: o.q.giga ? 1 : 1.15, chain: list.slice(1), onHit: g => land(g, list) });
+        if (o.q.giga && g.w) g.w = o.q.size * 0.08; // there is a limit to them in the pond, and somebody so large is over it
         o.q.sqv = V.calm ? 0 : -9;
       }
       for (const q of who.keys()) if (V.NO_TONGUE[q.id]) q.sqv = 9; // it is the thought that counts
@@ -622,10 +662,6 @@
       const w = who.get(q);
       if (!w) return;
       const k = held(w);
-      if (q.giga && V.tongues.some(g => g.q === q && !g.over)) {
-        p.open = 1;
-        p.awake = true;
-      }
       if (k <= 0) return;
       p.awake = true;
       p.blink = 0;
@@ -634,7 +670,9 @@
       p.lean = (p.lean || 0) + w.side * 0.12 * k + (V.calm ? 0 : Math.sin(V.t * 67 + q.x) * 0.014 * ramp(s.time, fire - 0.3, fire));
     };
     s.middle = (c, W, H) => {
-      const k = s.time < fire ? soft(ramp(s.time, cue, cue + 0.4)) : 1 - ramp(s.time, fire + OUT + 0.05, fire + OUT + 0.4);
+      // it gets darker while they hold their breath, and it is light again the moment they do not
+      const up = V.calm ? 0.35 : 0.04,
+        k = soft(ramp(s.time, cue, cue + 0.4)) * (1 - ramp(s.time, fire - up, fire));
       if (k <= 0) return;
       c.fillStyle = `rgba(6,40,46,${0.3 * k})`;
       c.fillRect(-20, -20, W + 40, H + 40);
@@ -980,33 +1018,29 @@
     };
     s.middle = (c, W, H, U) => {
       if (k < 0.01) return;
-      // By day it takes the other colours away, and by night, when there are not many left, it adds some of its own. One sheet for all of it.
+      // By day it takes the other colours away, and by night, when there are not many left, it adds some of its own.
       const n = Math.round((TE.light.night || 0) * 4) / 4,
         share = (much, v) => Math.round(255 - (255 - v) * much);
       c.globalCompositeOperation = 'multiply';
       c.globalAlpha = k;
-      c.drawImage(
-        sheet('hush' + n, 96, 96, (g, w) => {
-          const v = g.createRadialGradient(w / 2, w * 0.42, w * 0.2, w / 2, w * 0.42, w * 0.72),
-            much = lerp(0.62, 0.4, n),
-            col = [190, 72, 58].map(q => share(much, q)),
-            dark = lerp(0.34, 0.55, n);
-          v.addColorStop(0, `rgb(${col})`);
-          v.addColorStop(1, `rgb(${col.map(q => Math.round(q * dark))})`);
-          g.fillStyle = v;
-          g.fillRect(0, 0, w, w);
-        }),
-        -20,
-        -20,
-        W + 40,
-        H + 40
-      );
-      c.globalAlpha = 1;
+      veil(c, W, H, 'hush', n, (g, w, h) => {
+        const v = g.createRadialGradient(w / 2, h * 0.42, h * 0.2, w / 2, h * 0.42, h * 0.8),
+          col = [190, 72, 58].map(q => share(lerp(0.62, 0.4, n), q)),
+          dark = lerp(0.34, 0.55, n);
+        v.addColorStop(0, `rgb(${col})`);
+        v.addColorStop(1, `rgb(${col.map(q => Math.round(q * dark))})`);
+        g.fillStyle = v;
+        g.fillRect(0, 0, w, h);
+      });
       c.globalCompositeOperation = 'source-over';
       if (n) {
-        c.fillStyle = `rgba(150,38,34,${0.24 * n * k})`;
-        c.fillRect(-20, -20, W + 40, H + 40);
+        c.globalAlpha = 0.24 * n * k;
+        veil(c, W, H, 'wash', '', (g, w, h) => {
+          g.fillStyle = 'rgb(150,38,34)';
+          g.fillRect(0, 0, w, h);
+        });
       }
+      c.globalAlpha = 1;
       c.globalCompositeOperation = 'lighter';
       const late = time() < 2 && !V.calm ? 0.8 + 0.2 * Math.sin(V.t * 19) : 1;
       for (const e of E) shine(c, '255,60,40', e.x, e.y, e.r * 2.4, 0.62 * open * late, halo);
@@ -1264,9 +1298,8 @@
       if (o.hero && p.hats && p.hats.length) p.lift = (5 + 3 * Math.sin(V.t * 21)) * wind;
     };
     s.middle = (c, W, H, U) => {
-      const k = shut ? Math.max(0, 1 - (s.time - shut) * 4) : soft(ramp(s.time, YAWN, YAWN + 0.5)),
-        m = mouth();
-      if (k > 0.01) spotlight(c, m.x, m.y - q.size * 0.1, q.size * 0.62, 0.42 * k, W, H);
+      const k = shut ? Math.max(0, 1 - (s.time - shut) * 4) : soft(ramp(s.time, YAWN, YAWN + 0.5));
+      if (k > 0.01) spotlight(c, q.x, q.y - q.size * 0.55, q.size * 0.62, 0.42 * k, W, H);
     };
     s.flies = (c, W, H, U) => {
       const m = mouth(),
@@ -1623,6 +1656,7 @@
         had = [],
         k = () => soft(ramp(s.time, 0.12, 0.3)) * (1 - soft(ramp(s.time, 1.5, 1.8)));
       s.step = dt => {
+        V.lickBank = Math.min(V.lickBank, 0); // the others are too polite to eat in the middle of it
         if (k() > 0.6)
           for (const f of flies())
             if (!f.hung && had.length < 14 && Math.hypot(f.x - x, f.y - y) < V.U * 0.34) {
