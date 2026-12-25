@@ -397,6 +397,9 @@
         const k = ramp(o.t, FLY.enter, FLY.flare);
         return lerp(-z * 0.4, bank() - z * 0.4, Math.pow(k, 0.8) * (1 - 0.12 * Math.sin(k * Math.PI)));
       };
+    // Is somebody showing it the way? A mouse that has not been moved since is only lying there.
+    const pointing = () => hand.at > o.born && (hand.touch ? V.ptr.down || V.t - hand.at < 1.1 : V.ptr.in),
+      steering = () => !o.told && o.t > FLY.up && o.t < FLY.land;
     const finish = () => {
       if (o.told) return;
       o.told = true;
@@ -407,13 +410,12 @@
     function aim(dt) {
       const k = hand.keys,
         dx = (k.ArrowRight || 0) - (k.ArrowLeft || 0),
-        dy = (k.ArrowDown || 0) - (k.ArrowUp || 0),
-        you = hand.at > o.born && (hand.touch ? V.ptr.down || V.t - hand.at < 1.1 : V.ptr.in);
+        dy = (k.ArrowDown || 0) - (k.ArrowUp || 0);
       if (dx || dy) o.typed = V.t;
       if (o.typed > V.t - 0.9) {
         o.gx = o.x + dx * U * 0.55;
         o.gy = way() + dy * U * 0.2;
-      } else if (you) {
+      } else if (pointing()) {
         o.gx = hand.x;
         o.gy = clamp(hand.y - (hand.touch ? U * 0.05 : 0), way() - U * 0.17, way() + U * 0.15);
       } else {
@@ -530,6 +532,10 @@
             TE.water.gust(q => (q.x < at.x ? 0.5 : -0.5));
           }
           look();
+          if (steering() && pointing()) {
+            V.sweepIn = Math.max(V.sweepIn || 0, 0.12);
+            if (V.ptr.down) V.grab = { q: V.hero, x: hand.x, y: hand.y };
+          }
           if (o.t >= FLY.enter && o.t < FLY.flare) glide(dt);
           else if (o.t >= FLY.flare && !o.down) {
             // it puts its feet forward, and stops being in the air
@@ -562,13 +568,9 @@
           o.y *= ky;
           o.wake.length = 0;
         },
-        hand(what) {
-          // a finger that is steering is not also a tongue
-          if (!hand.touch || !V.ptr.down || o.t >= FLY.land) return false;
-          V.grab = { q: V.hero, x: hand.x, y: hand.y };
-          return what === 'move';
-        },
-        tap: () => hand.touch && o.t < FLY.land,
+        // Whoever is steering is not sweeping as well, or your tongue would always be there first. A tap on a fly is still a tap on a fly.
+        hand: what => what === 'move' && V.ptr.down && steering(),
+        tap: () => hand.touch && steering(),
         key(e) {
           if (!TURN[e.key] || o.t > FLY.land) return false;
           hand.keys[e.key] = 1;
