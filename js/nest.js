@@ -55,7 +55,7 @@
     return i;
   };
   function newEgg(e, hidden) {
-    const q = { e, i: seat(), pop: hidden ? 0 : 1, sq: 0, sqv: 0, lean: 0, leanv: 0, stir: 0, press: 0, tap: -9, saved: 0, savedAt: -9, told: -9, word: -9, knock: 1.2, knocks: 0, ripe: !e.left && !hidden };
+    const q = { e, i: seat(), pop: hidden ? 0 : 1, sq: 0, sqv: 0, lean: 0, leanv: 0, stir: 0, press: 0, tap: -9, saved: 0, savedAt: -9, told: -9, word: -9, asked: 0, knock: 1.2, knocks: 0, ripe: !e.left && !hidden };
     eggs.set(e.u, q);
     return q;
   }
@@ -396,6 +396,7 @@
     const ok = R.warm(e.u),
       p = spot(q.i),
       n = age(e);
+    first('sat');
     S.quiet = 0;
     q.tap = V.t;
     q.stir = 1;
@@ -461,10 +462,12 @@
   });
   // Nobody in it. The page with the rare ones on it knows what can be done about that.
   function empty(i) {
-    const p = spot(i);
+    const p = spot(i),
+      P = TE.rarepage;
     sfx('plop', { size: 0.5, pan: pan(p.x) });
     V.ripple(p.x, p.y, p.z);
     TE.ui.show('rares');
+    if (P && P.breed && S.rares.length > 1 && S.eggs.length < g.derived.nests) P.breed();
   }
   // E is for egg.
   addEventListener('keydown', ev => {
@@ -603,7 +606,7 @@
         arcTo(a, door, seat, k, h.size * 0.5);
         a.k = k > 0 ? 1 : 0;
       }
-      a.item.v = NEAR[q.i] - 0.002 + i * 0.0005 + (o > 0.3 || k < 0.6 ? 0.1 : 0); // behind the nest, but in front of whoever lives there
+      a.item.v = NEAR[q.i] - 0.002 + i * 0.0005 + (!V.calm && (o > 0.3 || k < 0.6) ? 0.1 : 0); // behind the nest, but in front of whoever lives there
       a.puff += ((a.puffT > V.t ? 1 : 0) - a.puff) * Math.min(1, dt * (a.puffT > V.t ? 22 : 9));
       for (let n = 0; n < 3; n++) {
         a.sqv += ((-a.sq * 260 - a.sqv * 15) * dt) / 3;
@@ -930,7 +933,7 @@
       `<div class="up"><canvas aria-hidden="true"></canvas></div><div class="in"><p class="tier" style="--t:${t.col}">${t.name}</p><h2 id="bornName" tabindex="-1">${esc(r.m)}</h2><p class="what">${esc(an(kind(r.k)))}${r.w ? ', half ' + esc(kind(r.w)) : ''}.${looks.length ? ` ${esc(looks[0][0].toUpperCase() + and(looks).slice(1))}.` : ''}</p>${r.p && r.p.length ? `<p class="soft of">Out of ${esc(and(r.p))}.</p>` : ''}<div class="can"><canvas data-act="${m ? p + '+' + m : ''}" data-drop="${m ? '' : p}" data-z="46" aria-hidden="true"></canvas><p><b>${esc(act.name)}</b> ${esc(act.does)}</p></div><ul class="also">${Object.entries(r.n)
         .filter(([k]) => X.KNACK[k])
         .map(([k, l]) => `<li><b>${esc(X.KNACK[k].name)}.</b> ${esc(X.KNACK[k].does(l))}</li>`)
-        .join('')}</ul><div class="ask"><button class="quiet" data-keep>Keep</button>${can ? `<button class="big" data-lead>${same ? `Put in charge instead of ${esc(same.m)}` : 'Put in charge'}</button>` : ''}</div>${can ? `<p class="soft then">In charge, it makes all ${esc(low(X.TOAD[r.k].many))} ${Math.round(better * 100)}% better.</p>` : ''}</div>`,
+        .join('')}</ul>${can ? `<p class="soft then">In charge, it makes all ${esc(low(X.TOAD[r.k].many))} ${Math.round(better * 100)}% better.</p>` : ''}<div class="ask"><button class="quiet" data-keep>Keep</button>${can ? `<button class="big" data-lead>${same ? `Put in charge instead of ${esc(same.m)}` : 'Put in charge'}</button>` : ''}</div></div>`,
       'born t' + r.t
     );
     d.setAttribute('aria-labelledby', 'bornName');
@@ -1220,6 +1223,15 @@
       spring(q, 'sq', 'sqv', 300, 9, dt);
       spring(q, 'lean', 'leanv', 210, 6, dt);
       q.stir = Math.max(0, q.stir - dt * 0.9);
+      // The first one ever has to say what it wants, if nobody has thought of it.
+      if (e.left && !S.flags.b_sat && q.asked < 3 && q.pop >= 1 && !show && V.t - Math.max(q.tap, q.word) > (q.asked ? 40 : 16) && !V.ptr.down) {
+        q.asked++;
+        q.word = V.t;
+        q.stir = 1;
+        q.leanv += V.calm ? 0 : 2;
+        sfx('eggsays', { s: e.s, n: 3, pan: pan(spot(q.i).x) });
+        V.say(voiceOf(q), pick(['it is cold in here', 'could somebody sit on this']), '', 2.6);
+      }
       if (e.left || q.pop < 1 || (out && out.q === q)) continue;
       // It is ready, and it would like to be asked.
       if (!q.ripe) {

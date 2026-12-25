@@ -1,14 +1,22 @@
 /* Toadal Eclipse: nest. Somebody new is introduced (js/nest.js, meet()). Everything else about the nest is painted in the pond. */
 dialog.born {
+  /* room at the top for a head */
+  --head: 92px;
+  inset-block: var(--head) 10px;
+  margin: auto;
+  max-height: calc(100vh - var(--head) - 10px);
   overflow: visible;
   padding: 0;
   text-align: center;
-  background: var(--card);
 }
-/* it lands on top of the card, and is not cut off by it */
+dialog.born[open] {
+  display: flex;
+  flex-direction: column;
+}
 .born .up {
   position: relative;
   z-index: 1;
+  flex: none;
   height: 206px;
   margin-top: -52px;
   pointer-events: none;
@@ -23,10 +31,12 @@ dialog.born {
   cursor: pointer;
 }
 .born .in {
-  max-height: calc(88vh - 150px);
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 4px 22px 20px;
+  padding: 4px 22px 0;
+  border-radius: 0 0 26px 26px;
 }
 .born .tier {
   display: inline-block;
@@ -76,9 +86,19 @@ dialog.born {
 .born .also li + li {
   margin-top: 3px;
 }
+.born .then {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+/* What there is to press can always be seen, however much there is to say. */
 .born .ask {
+  position: sticky;
+  bottom: 0;
   justify-content: center;
   align-items: center;
+  margin: 0 -22px !important;
+  padding: 14px 22px 18px;
+  background: linear-gradient(transparent, var(--card) 14px);
 }
 .born .ask p {
   flex-basis: 100%;
@@ -92,12 +112,12 @@ dialog.born {
   padding: 10px 22px;
   line-height: 1.1;
 }
-.born .then {
-  margin-top: 8px;
-  font-size: 14px;
-}
 /* The words wait until it has landed, and then they come one after the other. */
-.born.coming .in {
+.born.coming {
+  background: transparent;
+}
+.born.coming .in,
+.born.coming .x {
   visibility: hidden;
 }
 .born .in > * {
@@ -127,10 +147,6 @@ dialog.born {
     transform: translateY(10px);
   }
 }
-.born.coming {
-  background: transparent;
-  box-shadow: none;
-}
 .born::backdrop {
   animation: dusk 0.7s;
 }
@@ -142,20 +158,39 @@ dialog.born {
 .born .x {
   z-index: 2;
 }
-.born.coming .x {
-  visibility: hidden;
-}
 @media (prefers-reduced-motion: reduce) {
   .born .in > * {
     animation: none;
   }
 }
-@media (max-height: 560px) {
+/* a phone on its side: the two of them next to each other */
+@media (max-height: 480px) and (min-width: 600px) {
+  dialog.born {
+    --head: 8px;
+    inset-block: 8px;
+    width: min(94vw, 740px);
+    max-height: calc(100vh - 16px);
+  }
+  dialog.born[open] {
+    flex-direction: row;
+    align-items: center;
+  }
   .born .up {
-    height: 150px;
-    margin-top: -44px;
+    width: 296px;
+    height: 262px;
+    margin: 0;
   }
   .born .in {
-    max-height: calc(92vh - 106px);
+    align-self: stretch;
+    padding: 16px 22px 0 0;
+    border-radius: 0 26px 26px 0;
+  }
+  .born .ask {
+    margin: 0 !important;
+    padding: 12px 0 14px;
+  }
+  .born .x {
+    right: 4px;
+    top: 4px;
   }
 }

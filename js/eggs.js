@@ -937,8 +937,10 @@
   const BOX = { x: -80, y: -122, w: 160, h: 142 },
     kept = new Map();
   let turn = 0;
+  // A few sizes, so that one that is only bouncing does not have to be painted again. px: how many pixels tall.
+  const sizes = [32, 48, 64, 96, 128, 192, 256, 384, 512];
   function pictures(P, px) {
-    const step = Math.max(24, Math.ceil(px / 12) * 12),
+    const step = sizes.find(v => v >= px) || 640,
       key = P.id + '@' + step;
     let s = kept.get(key);
     if (!s) {
