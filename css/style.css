@@ -964,6 +964,9 @@ em {
   background: var(--card);
   container-type: inline-size;
 }
+.saver #p-pond {
+  scroll-padding-top: 62px; /* whatever you get to with the keyboard is not to end up behind it */
+}
 .tray {
   display: flex;
   align-items: stretch;
@@ -988,6 +991,7 @@ em {
   font-weight: inherit;
 }
 .sw i {
+  flex: none;
   position: relative;
   width: 32px;
   height: 18px;
@@ -1073,9 +1077,18 @@ em {
   gap: 6px;
 }
 .kinds .sw {
-  padding-inline: 5px;
+  flex: 0 1 auto;
+  padding-inline: 2px;
+}
+.kinds b {
+  max-width: 100%;
+  margin-block: -2px;
+  line-height: 1.32;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kinds small {
+  flex: 1 1 0;
   align-self: center;
   padding-left: 4px;
   font-size: 12.5px;
@@ -1083,7 +1096,11 @@ em {
   text-wrap: balance;
 }
 .three .kinds {
+  gap: 2px;
   justify-content: space-between;
+}
+.three .kinds small {
+  display: none;
 }
 /* and that fills up the way a price does, only that it is not a tongue */
 .aim {
@@ -1109,8 +1126,9 @@ em {
   scale: var(--f, 0) 1;
   transition: scale 0.25s linear;
 }
-.aim canvas {
-  flex: none;
+.aim canvas,
+.aim u {
+  display: none; /* on the smallest phones the words need all the room there is */
 }
 .aim > span {
   flex: 1;
@@ -1140,6 +1158,10 @@ em {
   background: var(--bank);
   font: 700 14px/1 var(--text);
 }
+.aim button:focus-visible {
+  outline-offset: -3px;
+  border-radius: 99px;
+}
 .aim.got {
   background: #ffd35a;
   color: #3c2c00;
@@ -1147,16 +1169,22 @@ em {
 .aim.got::before {
   opacity: 0;
 }
-/* on the smallest phones the words need all the room there is */
-@container (max-width: 329px) {
+@container (min-width: 330px) {
   .kinds .sw {
-    padding-inline: 2px;
+    padding-inline: 4px;
   }
-  .aim canvas,
-  .aim u {
-    display: none;
+  .aim canvas {
+    display: block;
+    flex: none;
   }
 }
+@container (min-width: 345px) {
+  .aim u {
+    display: inline;
+    text-decoration: none;
+  }
+}
+/* where there is room for it, the big one is written large */
 @container (min-width: 405px) {
   .tray:not(.saving) .sw.all {
     flex-direction: row;
@@ -1194,9 +1222,6 @@ em {
     padding-bottom: 0;
     font-size: 15px;
   }
-}
-.aim u {
-  text-decoration: none;
 }
 /* the button for it, under the price. The room for it is always there, so that nothing moves when it comes and goes */
 .offer {
@@ -1271,6 +1296,7 @@ em {
 }
 .saver .idea .pay {
   align-self: start;
+  justify-content: center;
   min-height: 61px;
 }
 .saver .idea em {

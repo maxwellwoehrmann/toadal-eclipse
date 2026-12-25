@@ -265,7 +265,7 @@
       low = t => (/^Surinam/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
     return q.n > 1 ? `${q.n} ${low(T.many)}` : how === 'a' ? (/^[aeiou]/i.test(T.name) ? 'an ' : 'a ') + low(T.name) : T.name;
   }
-  let got = { name: '', until: 0 }; // what you had been saving up for, just after it has come
+  let got = { q: null, until: 0 }; // what you had been saving up for, just after it has come
   function drawBar() {
     const B = $('#autoBar'),
       mine = g.instincts(),
@@ -281,11 +281,13 @@
     for (const n of B.querySelectorAll('.sw')) {
       const k = n.dataset.k,
         yes = g.buying(k);
-      if (k) n.hidden = !mine.includes(k);
+      if (k && n.hidden === mine.includes(k)) n.hidden = !n.hidden;
       if (n._on !== yes) n.setAttribute('aria-checked', (n._on = yes));
     }
     set(all.firstChild, !all._on ? 'Off' : q ? '' : 'On');
-    flag(all, 'wait', q && all._on);
+    const held = !!q && all._on;
+    if (all._wait !== held) all.setAttribute('aria-label', 'Auto-buy' + (held ? ', waiting until you have what you are saving up for' : ''));
+    flag(all, 'wait', held);
     flag(tray, 'three', mine.length > 2);
     // as long as there is only one of them, there is room to say what it does
     set(kinds.lastChild, mine.length > 1 ? '' : all._on ? rule(mine[0]) : 'Nothing is bought by itself');
@@ -294,24 +296,25 @@
       flag(tray, 'saving', busy);
       aim.hidden = !busy;
       kinds.hidden = busy;
-      all.setAttribute('aria-label', 'Auto-buy' + (q ? ', waiting until you have what you are saving up for' : ''));
     }
     if (!busy) return;
     const [pic, text, stop] = aim.children,
       [what, name, when] = text.children,
-      c = g.goalCost(),
-      id = q ? q.k + q.id : aim._id;
-    if (aim._there !== there) what.innerHTML = there ? 'Bought' : 'Saving up<u> for</u>'; // there is not always room for all of it
-    aim._there = there;
-    set(when, there ? '' : wait(c));
-    set(name, there ? got.name : goal(q));
-    prop(aim, '--f', there ? 1 : Math.round(clamp(S.flies / c, 0, 1) * 200) / 200);
+      it = q || got.q,
+      c = g.goalCost();
+    if (aim._there !== there) {
+      aim._there = there;
+      what.innerHTML = there ? 'Bought' : 'Saving up<u> for</u>'; // there is not always room for all of it
+      stop.hidden = there;
+    }
     flag(aim, 'got', there);
-    stop.hidden = there;
-    if (aim._id === id) return;
-    aim._id = id;
-    if (q.k === 'toad') face(pic, q.id, 40, 34);
-    else if (q.k === 'up') upIcon(pic, 34, X.UP[q.id]);
+    set(name, goal(it, there && 'had'));
+    set(when, there ? '' : wait(c));
+    prop(aim, '--f', there ? 1 : Math.round(clamp(S.flies / c, 0, 1) * 200) / 200);
+    if (aim._id === it.k + it.id) return;
+    aim._id = it.k + it.id;
+    if (it.k === 'toad') face(pic, it.id, 40, 34);
+    else if (it.k === 'up') upIcon(pic, 34, X.UP[it.id]);
     else icon(pic, 34, I().GENES && I().GENES.stretchbuy);
   }
   // The switches. Without a kind it is the big one.
@@ -544,8 +547,7 @@
     drawBar();
     // Somebody is buying toads: nothing above their finger moves until they stop. Nor does it while a tongue is going down the list.
     const busy = (!force && performance.now() - touched < 1500) || !!(sweep && !sweep.turn);
-    // improvements
-    // the toads underneath have to be on the screen as well, and the bar at the top takes the place of one card
+    // improvements. The toads underneath have to be on the screen as well, and the bar at the top takes the place of one card
     const room = allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (under() ? 1 : 0);
     const box = $('#ideas'),
       ups = g.upgradesOpen().sort((a, b) => a.cost - b.cost),
@@ -2005,7 +2007,7 @@
   }
   // What you have been saving up for has come, just as if you had pressed the button.
   function saved(q) {
-    got = { name: goal(q, 'had'), until: performance.now() + 3600 };
+    got = { q, until: performance.now() + 3600 };
     if (q.unseen) return;
     const n = [...document.querySelectorAll(`.buy[data-buy="${q.k}"]${q.id && `[data-id="${q.id}"]`}`)].find(n => n.offsetParent);
     if (q.k !== 'up') n && cheer(n);
