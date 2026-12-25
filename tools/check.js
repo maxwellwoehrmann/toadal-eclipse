@@ -1080,7 +1080,8 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     const live = (g, secs, dt = 0.5) => {
       for (let t = 0; t < secs; t += dt) g.tick(dt);
     };
-    for (const [own, lv, stop] of [[20, 0, 20 * X.CALL[2]], [200, 0, X.NEED], [260, 1, X.NEED * 2]]) {
+    for (const [own, lv] of [[20, 0], [200, 0], [260, 1]]) {
+      const stop = Math.min(own * X.CALL[2], X.NEED * 2 ** lv);
       const g = pond({ toads: { bullfrog: own }, ...(lv ? { giga: { bullfrog: { n: 1000, m: 500, o: 200, k: 6, lv } } } : {}) }),
         R = g.rares,
         r = rare(g, 4, 'bullfrog');
@@ -1091,7 +1092,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       ok(Math.abs(g.state.free.bullfrog - one) <= 1 + one * 0.12, `as many as it says in a minute: ${g.state.free.bullfrog} and ${one.toFixed(1)}`);
       live(g, 7200, 5);
       ok(R.mass('bullfrog') === stop && R.calls('bullfrog') === 0, `${own} of them have ${R.mass('bullfrog')} between them after two hours, and that is enough`);
-      if (stop === X.NEED) ok(R.ready().join() === 'bullfrog', 'for a giga frog');
+      if (R.mass('bullfrog') >= R.need('bullfrog')) ok(R.ready().join() === 'bullfrog', 'for a giga frog');
     }
     // whoever stands in for somebody of the same kind takes their place; a cross is in charge of both, and the second at half strength
     const g = pond({ life: { ...TE.freshState(0).life, hatched: 1, gigas: 1 } }),
