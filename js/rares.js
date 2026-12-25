@@ -565,7 +565,14 @@
       S.box.afloat = 0;
       if (S.box.have >= D.boxRoom) return false;
       S.box.have++;
+      if (how === 'stuck' || how === 'away') S.box.reeds = (S.box.reeds || 0) + 1; // of those that wait, how many are still in the reeds
       emit('boxKept', { how, have: S.box.have });
+      return true;
+    }
+    // One of them is brought out of the reeds.
+    function fetchBox() {
+      if (!(S.box.reeds > 0)) return false;
+      S.box.reeds--;
       return true;
     }
     function kindFor() {
@@ -583,6 +590,7 @@
       while (t < o.length - 1 && (v -= o[t]) > 0) t++;
       while (t && !o[t]) t--;
       S.box.have--;
+      S.box.reeds = Math.min(S.box.reeds || 0, S.box.have);
       S.life.boxes = (S.life.boxes || 0) + 1;
       S.box.dry = t >= 3 ? 0 : (S.box.dry || 0) + 1;
       S.box.kind = 0;
@@ -809,7 +817,7 @@
       of, led, active, mass, need, ready, calls, now, leads, strength, full, room: ROOM,
       lead, unlead, merge, recruit,
       abilities, cast, settle, dare, dig, open,
-      minute, least, luck, patience, odds, keepBox, openBox,
+      minute, least, luck, patience, odds, keepBox, fetchBox, openBox,
       match, lay, warm, hatchEgg, release, rename,
       make, join, called
     };

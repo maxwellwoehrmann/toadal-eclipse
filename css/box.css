@@ -1,1 +1,509 @@
-/* Toadal Eclipse: box. See js/ of the same name. */
+/* Toadal Eclipse: the box, open in front of you (js/box.js). The picture is a canvas behind all of it. It is always evening in here, on a light
+   device and on a dark one, so it has colours of its own. Pink is what takes your flies, and gold is what comes of it. */
+dialog.boxing {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: none;
+  color: #fff6d6;
+  color-scheme: dark;
+  --gold: #ffd35a;
+}
+dialog.boxing[open] {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+dialog.boxing:focus {
+  outline: none;
+}
+dialog.boxing::backdrop {
+  background: none;
+}
+.boxing > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+/* your count, in the place where it always is */
+.boxing .purse {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  top: max(10px, env(safe-area-inset-top));
+  font: 400 clamp(30px, 8.4vmin, 58px)/1 var(--fat);
+  white-space: nowrap;
+  pointer-events: none;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px var(--deep);
+  stroke-linejoin: round;
+}
+.boxing .purse span {
+  font-size: 0.5em;
+}
+.boxing .purse i {
+  display: inline-block;
+  width: 0.665em;
+  text-align: center;
+  font-style: normal;
+}
+.boxing .purse u {
+  display: inline-block;
+  text-decoration: none;
+}
+.boxing .x {
+  z-index: 2;
+  color: #fff6d6;
+  background: rgba(13, 58, 53, 0.62);
+  border-radius: 50%;
+  right: max(10px, env(safe-area-inset-right));
+  top: max(10px, env(safe-area-inset-top));
+}
+.boxing .side {
+  width: min(100%, 480px);
+  margin: 0 auto;
+  padding: 0 14px max(14px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 12px;
+}
+.boxing :is(.side, .x, .purse) {
+  transition: opacity 0.25s;
+}
+.boxing.dark :is(.side, .x, .purse) {
+  opacity: 0;
+  pointer-events: none;
+}
+.boxing.told :is(.odds, .pour) {
+  display: none;
+}
+.boxing.told .purse {
+  opacity: 0; /* nobody is counting just now */
+}
+.boxing h2 {
+  display: block;
+  margin: 0 0 6px;
+  font: 400 19px/1.15 var(--fat);
+}
+.boxing h2:focus {
+  outline: none;
+}
+
+/* the odds: how likely each of them is, and the bars are as long as the numbers say */
+.odds li {
+  display: grid;
+  grid-template-columns: 5.4em 1fr 3.5em;
+  gap: 10px;
+  align-items: center;
+  font: 700 15px/1.6 var(--text);
+}
+.odds li i {
+  display: block;
+  height: 10px;
+  border-radius: 9px;
+  background: rgba(255, 246, 214, 0.13);
+}
+.odds li u {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--c);
+}
+.odds li b {
+  text-align: right;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.boxing .note {
+  font-size: 14px;
+  line-height: 1.3;
+  color: #cfe6d8;
+  margin-top: 4px;
+}
+.boxing p:empty {
+  display: none;
+}
+
+/* what goes in */
+.pour {
+  display: grid;
+  gap: 8px;
+}
+.boxing p + p {
+  margin-top: 0;
+}
+.amount {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.amount b {
+  font: 400 21px/1.1 var(--fat);
+}
+.amount small {
+  font-size: 15px;
+  font-weight: 700;
+  color: #cfe6d8;
+  white-space: nowrap;
+}
+.hold {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-height: 58px;
+  border-radius: 99px;
+  background: var(--tongue);
+  color: #fff;
+  font: 400 21px/1 var(--fat);
+  box-shadow: 0 4px 0 var(--tongue-deep);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  isolation: isolate;
+  transition:
+    translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1),
+    box-shadow 0.16s;
+}
+/* how much of what you have is in there already */
+.hold i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--tongue-deep);
+  transform-origin: 0 50%;
+  scale: var(--f, 0) 1;
+}
+.hold.on {
+  translate: 0 4px;
+  box-shadow: 0 0 0 var(--tongue-deep);
+  transition-duration: 0.03s;
+}
+.hold[aria-disabled='true'] {
+  background: rgba(214, 48, 93, 0.42);
+  box-shadow: none;
+}
+.boxing input[type='range'] {
+  height: 40px;
+  margin: 0;
+  accent-color: #ff6d8a;
+}
+.boxing .ask {
+  margin: 0 !important;
+  flex-wrap: nowrap;
+}
+.gold {
+  min-height: 54px;
+  padding: 6px 26px;
+  border-radius: 99px;
+  background: #ffd35a;
+  color: #3c2c00;
+  font: 400 20px/1.05 var(--fat);
+  box-shadow: 0 4px 0 #a87a14;
+  transition:
+    translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1),
+    box-shadow 0.16s;
+}
+.gold small {
+  display: block;
+  margin-top: 3px;
+  font: 700 13px/1.1 var(--text);
+  color: #5a4300;
+}
+.gold:active {
+  translate: 0 4px;
+  box-shadow: 0 0 0 #a87a14;
+  transition-duration: 0.03s;
+}
+.gold:disabled {
+  background: rgba(255, 211, 90, 0.2);
+  color: rgba(255, 246, 214, 0.62);
+  box-shadow: none;
+  cursor: default;
+}
+.boxing .quiet {
+  background: rgba(255, 246, 214, 0.15);
+  color: #fff6d6;
+  min-height: 54px;
+}
+.boxing .quiet:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.boxing .quiet small {
+  display: block;
+  color: #cfe6d8;
+}
+.pour .ask .gold {
+  flex: 1;
+}
+.boxing .tell {
+  font-weight: 600;
+  line-height: 1.3;
+  color: #ffe3b0;
+}
+.boxing .room {
+  font-weight: 600;
+}
+
+/* and who it is */
+.who {
+  background: rgba(10, 48, 46, 0.9);
+  border-radius: 26px;
+  padding: 16px 18px 16px;
+  max-height: 62vh;
+  max-height: 62dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  animation: told-in 0.4s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes told-in {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+  }
+}
+.who .tier {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 99px;
+  background: var(--c);
+  color: #14302c;
+  font: 400 17px/1.1 var(--fat);
+}
+.who h2 {
+  margin: 8px 0 3px;
+  font-size: 27px;
+  text-wrap: balance;
+}
+.who .kind {
+  line-height: 1.35;
+}
+.who h3 {
+  margin: 12px 0 4px;
+  font: 700 14px/1.2 var(--text);
+  color: #cfe6d8;
+}
+.who li {
+  position: relative;
+  padding-left: 18px;
+  margin: 5px 0;
+  font-size: 15px;
+  line-height: 1.32;
+}
+.who li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.38em;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c, #a9dc7c);
+}
+.who .ask {
+  position: sticky;
+  bottom: -16px;
+  margin: 10px -18px -16px !important;
+  padding: 10px 18px 16px;
+  background: linear-gradient(rgba(11, 47, 45, 0), #0b2f2d 12px);
+  justify-content: stretch;
+}
+.who .ask {
+  flex-wrap: wrap;
+}
+.who .ask button {
+  flex: 1 1 40%;
+  padding-inline: 12px;
+}
+.who .ask .gold {
+  flex-basis: 100%;
+}
+
+/* side by side, where there is the width for it: the box where the pond was, and the words where the bank was */
+@media (min-width: 980px) {
+  dialog.boxing[open] {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) 440px;
+  }
+  .boxing .side {
+    align-self: center;
+    padding: 0 34px 0 0;
+    gap: 22px;
+  }
+  .odds li {
+    font-size: 17px;
+    grid-template-columns: 5.4em 1fr 3.6em;
+  }
+  .odds li i {
+    height: 13px;
+  }
+  .boxing h2 {
+    font-size: 24px;
+  }
+  .who h2 {
+    font-size: 32px;
+  }
+  .who li {
+    font-size: 16px;
+  }
+}
+@media (min-width: 1500px) {
+  dialog.boxing[open] {
+    grid-template-columns: minmax(0, 1fr) 560px;
+  }
+  .boxing .side {
+    width: 100%;
+    padding-right: 80px;
+  }
+}
+@media (max-height: 430px) and (min-width: 600px) {
+  dialog.boxing[open] {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) min(46vw, 390px);
+  }
+  .boxing .x {
+    right: calc(min(46vw, 390px) + 12px);
+  }
+  .boxing .side {
+    align-self: center;
+    padding: 0 14px 0 0;
+    gap: 8px;
+  }
+  .boxing .pour {
+    gap: 6px;
+  }
+  .boxing .odds h2 {
+    display: none;
+  }
+  .odds li {
+    line-height: 1.45;
+  }
+  .hold,
+  .gold,
+  .boxing .quiet {
+    min-height: 46px;
+  }
+  .boxing input[type='range'] {
+    height: 32px;
+  }
+  .who {
+    max-height: 94vh;
+    max-height: 94dvh;
+    padding: 12px 16px;
+  }
+  .who .ask {
+    margin: 6px -16px -12px !important;
+    padding: 10px 16px 12px;
+    bottom: -12px;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .who .ask button {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .who .ask .gold {
+    flex: 3 1 auto;
+    font-size: 17px;
+  }
+  .who .ask .gold small {
+    white-space: normal;
+    font-size: 11.5px;
+  }
+  .who h2 {
+    margin: 5px 0 2px;
+    font-size: 23px;
+  }
+  .who h3 {
+    margin: 8px 0 2px;
+  }
+  .who li,
+  .who .kind {
+    font-size: 14px;
+    line-height: 1.28;
+  }
+  .who li {
+    margin: 3px 0;
+  }
+  .who .tier {
+    font-size: 15px;
+    padding: 3px 11px;
+  }
+}
+/* the very small phones */
+@media (max-width: 639px) and (max-height: 640px) {
+  .boxing .side {
+    gap: 6px;
+    padding-bottom: 10px;
+  }
+  .boxing .odds h2 {
+    display: none;
+  }
+  .odds li {
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  .pour {
+    gap: 5px;
+  }
+  .hold,
+  .gold,
+  .boxing .quiet {
+    min-height: 48px;
+    font-size: 18px;
+  }
+  .boxing .quiet {
+    font-size: 15px;
+    padding: 0 13px;
+  }
+  .boxing input[type='range'] {
+    height: 32px;
+  }
+  .who {
+    max-height: 66dvh;
+    padding: 12px 14px;
+  }
+  .who h2 {
+    margin: 5px 0 2px;
+    font-size: 22px;
+  }
+  .who h3 {
+    margin: 7px 0 2px;
+  }
+  .who li,
+  .who .kind {
+    font-size: 14px;
+    line-height: 1.27;
+  }
+  .who li {
+    margin: 3px 0;
+    padding-left: 15px;
+  }
+  .who .tier {
+    font-size: 15px;
+    padding: 3px 11px;
+  }
+  .who .ask {
+    margin: 6px -14px -12px !important;
+    padding: 10px 14px 12px;
+    bottom: -12px;
+    gap: 7px;
+  }
+  .who .ask button {
+    flex: 1 1 auto;
+    font-size: 15px;
+  }
+  .who .ask .gold {
+    flex: 2 1 auto;
+    font-size: 18px;
+  }
+}
