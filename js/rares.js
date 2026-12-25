@@ -313,7 +313,7 @@
       'An albino has no black in it anywhere. Its eyes are pink because there is nothing in front of the blood.',
     // patterns
     'p.freckled':
-      'In 2017 somebody shone an ultraviolet lamp on a polka-dot tree frog, looking for something else. The whole frog lit up.',
+      'Somebody once shone an ultraviolet lamp on a polka-dot tree frog, looking for something else. The whole frog lit up.',
     'p.spotted':
       'A new kind of leopard frog was found in New York City. It had been there the whole time. It was the croak that gave it away.',
     'p.blotched':
@@ -355,7 +355,7 @@
     'x.wrinkled':
       'The Titicaca water frog breathes through its skin, so it has brought plenty. When that is not enough it does push-ups.',
     'x.spiny':
-      'Every year the male Emei moustache toad grows a moustache of ten to sixteen spines, fights about it, and loses it again.',
+      'Every year the male Emei moustache toad grows a moustache of ten to sixteen spines, fights with it, and loses it again.',
     'x.fringed':
       'The last Rabbs\' fringe-limbed tree frog lived in Atlanta until 2016, and was called Toughie. There is one recording of him.',
     'x.nosed':
