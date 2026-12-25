@@ -481,12 +481,15 @@
   });
 
   /* ---------- the common toad: all together ---------- */
-  // They lean back and hold their breath, all the way across the pond, and strike on the same beat. How full the sky was is how well it went.
+  // It comes down with a thump, and that is what they were waiting for: they lean back and hold their breath, all the way across the pond, and
+  // strike on the same beat. How full the sky was is how well it went.
   const OUT = 0.085, // how long forty tongues are in the air
-    FULL = 15; // this many flies are a full sky
+    FULL = 15; // this many flies are a full sky, if there is room for them
   function together(s, t, done) {
-    const lead = star('common'),
-      beat = A.next(0.6 + OUT, 2),
+    const solo = forward('common', 0.42, (q, p) => s.pose(q, p)),
+      lead = solo.q,
+      cue = solo.u < 1 ? LEAP : 0,
+      beat = A.next((cue ? 0.94 : 0.6) + OUT, 2),
       fire = beat.wait - OUT,
       who = new Map(),
       had = [],
@@ -497,9 +500,9 @@
       each = '',
       score = 0;
     for (const q of [...V.toads, V.hero, lead])
-      if (here(q) && !asleep(q)) who.set(q, { late: Math.min(0.2, (Math.hypot(q.x - lead.x, (q.y - lead.y) * 1.6) / V.U) * 0.18), side: q.x < V.W / 2 ? -1 : 1 });
+      if (here(q) && !asleep(q)) who.set(q, { late: cue + Math.min(0.2, (Math.hypot(q.x - lead.x, (q.y - lead.y) * 1.6) / V.U) * 0.18), side: q.x < V.W / 2 ? -1 : 1 });
     A.hold(beat.wait + 0.25); // and nobody says anything
-    A.sfx('gasp', { secs: fire });
+    V.after(cue, () => A.sfx('gasp', { secs: fire - cue }));
     V.lickBank = -8;
     const held = w => (s.time < fire ? soft(ramp(s.time, w.late, w.late + 0.34)) : 1 - ramp(s.time, fire, fire + 0.05));
 
@@ -521,7 +524,7 @@
           first = list[0] || theirs || { x: o.m.x + rnd(-0.12, 0.12) * V.U, y: o.m.y - rnd(0.24, 0.42) * V.U, dead: true };
         if (theirs) after.set(theirs, (after.get(theirs) || 0) + 1);
         for (const f of list) f.held = true;
-        V.shoot(o.q, first, { quiet: 1, out: OUT, hold: 0.16, w: o.q.giga ? 1.6 : 1.15, chain: list.slice(1), onHit: g => land(g, list) });
+        V.shoot(o.q, first, { quiet: 1, out: OUT, hold: 0.16, w: o.q.giga ? 2.3 : 1.15, chain: list.slice(1), onHit: g => land(g, list) });
         o.q.sqv = V.calm ? 0 : -9;
       }
       for (const q of who.keys()) if (V.NO_TONGUE[q.id]) q.sqv = 9; // it is the thought that counts
@@ -548,7 +551,7 @@
     }
     // What it was worth comes down like rain, a drop for every fly, once the flies themselves are out of the way.
     function tell() {
-      score = clamp(had.length / FULL, 0, 1);
+      score = clamp(had.length / clamp(V.want * 0.8, 5, FULL), 0, 1); // on a small phone, early on, there never are fifteen
       each = '+' + TE.fmt(TE.game.rares.worth(t, score) / Math.max(1, had.length));
       had.slice(0, V.W < 500 ? 26 : 40).forEach((f, i) => {
         const k = ((i * 0.618) % 1) * 0.95; // how near it is: large ones come down at the front
@@ -560,10 +563,11 @@
     s.step = dt => {
       if (s.time < fire) {
         if (s.time > fire - 0.2) V.hushed = Math.max(V.hushed || 0, V.t + 0.05); // they have noticed
-        for (const [q, w] of who) {
-          q.sq += ((V.calm ? 0.3 : 0.95) * held(w) - q.sq) * towards(24, dt);
-          q.sqv = 0;
-        }
+        if (s.time > cue)
+          for (const [q, w] of who) {
+            q.sq += ((V.calm ? 0.3 : 0.95) * held(w) - q.sq) * towards(24, dt);
+            q.sqv = 0;
+          }
         return false;
       }
       if (!shot) strike();
@@ -584,25 +588,26 @@
     };
     s.end = () => {
       t.word = score >= 1 ? 'every single one' : '';
-      done(score);
+      solo.back();
+      done(hitAt < 0 && !shot ? 0.5 : score);
     };
     s.pose = (q, p) => {
       const w = who.get(q);
       if (!w) return;
       const k = held(w);
-      if (q.giga) {
-        if (V.tongues.some(g => g.q === q && !g.over)) p.open = 1;
-        p.squash = (V.calm ? 0.3 : 0.9) * k - 0.5 * ramp(s.time, fire, fire + 0.06) * (1 - ramp(s.time, fire + 0.2, fire + 0.5));
+      if (q.giga && V.tongues.some(g => g.q === q && !g.over)) {
+        p.open = 1;
+        p.awake = true;
       }
       if (k <= 0) return;
       p.awake = true;
       p.blink = 0;
-      p.cheeks = 0.75 * k;
+      p.cheeks = 0.75 * (q.giga ? Math.round(k * 3) / 3 : k); // whoever is that large is not painted sixty times a second
       p.look = { x: clamp((V.W / 2 - q.x) / V.W, -0.6, 0.6), y: -0.9 };
       p.lean = (p.lean || 0) + w.side * 0.12 * k + (V.calm ? 0 : Math.sin(V.t * 67 + q.x) * 0.014 * ramp(s.time, fire - 0.3, fire));
     };
     s.middle = (c, W, H) => {
-      const k = s.time < fire ? soft(ramp(s.time, 0.05, 0.5)) : 1 - ramp(s.time, fire + OUT + 0.05, fire + OUT + 0.4);
+      const k = s.time < fire ? soft(ramp(s.time, cue, cue + 0.4)) : 1 - ramp(s.time, fire + OUT + 0.05, fire + OUT + 0.4);
       if (k <= 0) return;
       c.fillStyle = `rgba(6,40,46,${0.3 * k})`;
       c.fillRect(-20, -20, W + 40, H + 40);
@@ -826,21 +831,30 @@
       else if (l > 0 && l < gap * 2) say(l > gap ? 'three' : 'four', z * (1 + 0.15 * ((l / gap) % 1)), CREAM);
     };
   }
-  // A tap anywhere is a tap on the beat. If there is a fly under it, it is that as well.
+  // A tap anywhere is a tap on the beat. If there is a fly under it, it is that as well. And whoever puts a finger down to push the flies about
+  // (the bullfrog) does not want a tongue to come out.
   V.join('hand', (what, x, y) => {
-    const s = what === 'down' && showing('peeper');
-    if (!s) return false;
-    const fly = V.near(x, y, V.reach()).length > 0;
-    if (!s.tap(fly) || fly) return false;
+    if (what !== 'down' || !shows.length) return false;
+    const song = showing('peeper'),
+      fly = V.near(x, y, V.reach()).length > 0;
+    if (!(song && song.tap(fly)) && !showing('bullfrog')) return false;
+    if (fly) return false;
     V.sweepIn = 0.25; // and not the beginning of a long lick
     return true;
   });
+  // The space bar is a tap on the beat too, and a hand going past, for whoever has not got one free.
   if (root.addEventListener)
     root.addEventListener(
       'keydown',
       e => {
-        const s = e.code === 'Space' && !e.repeat && showing('peeper');
-        if (s && !document.querySelector('dialog') && !e.target.matches('input,textarea,select')) s.tap();
+        if (e.code !== 'Space' || e.repeat || !shows.length || e.target.matches('input,textarea,select') || document.querySelector('dialog')) return;
+        const own = !!e.target.closest('#strip'), // it is still on the button that started all this
+          song = showing('peeper'),
+          breath = showing('bullfrog');
+        if (e.target.matches('button') && !own) return;
+        if (song) song.tap();
+        if (breath) breath.gust();
+        if (own && (song || breath)) e.preventDefault();
       },
       true
     );
@@ -848,8 +862,8 @@
   /* ---------- the red-eyed tree frog: the stare ---------- */
   // It opens its eyes, and that is that. Whatever it can see hangs where it is for as long as the effect lasts (S.buffs.stare), and so does
   // whatever comes to see what is going on. When it has to blink, they all go on as if nothing had happened.
-  const SPREAD = 1.9; // how fast it goes across the pond
-  const SHUT = 0.42; // until it has come up
+  const SPREAD = 1.9, // how fast it goes across the pond
+    SHUT = 0.42; // until it has come up
   function stare(s, t, done) {
     const solo = forward('redeye', 0.5, (q, p) => s.looks(q, p), 0.42),
       q = solo.q,
@@ -1174,7 +1188,7 @@
       if (cut) A.resume();
       A.sfx('still');
       solo.back();
-      done(clamp(n / ROOM, 0, 1));
+      done(Math.max(cut ? 0.5 : 0, Math.min(1, n / ROOM)));
     };
     s.gapes = (o, p) => {
       const k = soft(ramp(s.time, YAWN, YAWN + 0.3));
@@ -1256,15 +1270,6 @@
       V.text(c, q.x, Math.max(V.hudH + z, q.y - q.size * 1.06), String(n), z, n >= ROOM ? GOLD : CREAM);
     };
   }
-  if (root.addEventListener)
-    root.addEventListener(
-      'keydown',
-      e => {
-        const s = e.code === 'Space' && showing('bullfrog');
-        if (s && !document.querySelector('dialog') && !e.target.matches('input,textarea,select,button')) s.gust();
-      },
-      true
-    );
 
   /* ---------- the dart frog: contagious ---------- */
   // Your tongue has gone blue. Whatever you catch passes it on to the nearest one, and that one does the same, and so on for a dozen of them.
@@ -1417,13 +1422,12 @@
     if (q.giga) q.sqv = 9;
     // One more has caught it. It is counted like any other fly that your tongue has bounced on to.
     function take(f) {
-      if (t.auto) return 0;
       mine = true;
       const r = TE.game.catchFly('fly', undefined, f.daze ? 2 : f.still ? 1 : 0, true);
       mine = false;
       return r ? r.n : 0;
     }
-    const infect = from => (from.length && strands.length < 9 ? strand(from, V.hero, take, MOST) : null);
+    const infect = (from, count = take) => (from.length && strands.length < 9 ? strand(from, V.hero, count, MOST) : null);
     // Whatever has stuck to your tongue since the last time.
     function look() {
       for (const g of V.tongues) {
@@ -1446,7 +1450,7 @@
         const E = eyesOf(q);
         s.gave = true;
         flash = V.t;
-        const ch = infect([{ x: (E[0].x + E[1].x) / 2, y: E[0].y }]);
+        const ch = infect([{ x: (E[0].x + E[1].x) / 2, y: E[0].y }], t.auto ? () => 0 : take); // if nobody has asked for it, it is only for show
         if (ch) ch.far = 0.6; // it is a long way to the first one
       }
       if (time() > 0) look();
