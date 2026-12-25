@@ -648,6 +648,15 @@
         const f = cutout.getContext('2d');
         f.setTransform(d, 0, 0, d, -x, -y);
         ((ART[s.pond] || ART.garden).far || ART.garden.far)(f, w, s.horizon * h, u, L);
+        try {
+          // a tree hides the Moon, and a sunbeam or a bit of mist does not
+          const all = f.getImageData(0, 0, z, z),
+            a = all.data;
+          for (let i = 3; i < a.length; i += 4) a[i] = a[i] < 100 ? 0 : Math.min(255, (a[i] - 100) * 1.7);
+          f.putImageData(all, 0, 0);
+        } catch (_) {
+          // then the mist does, a little
+        }
       }
       const p = paper.getContext('2d');
       p.setTransform(1, 0, 0, 1, 0, 0);

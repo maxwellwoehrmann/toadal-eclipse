@@ -708,7 +708,7 @@
     [
       '193 days',
       [x('ice.time', 2), x('thaw.power', 1.25)],
-      'Every thaw pays 25% more, and comes half as often.',
+      'Thaws come half as often, and pay two and a half times as much.',
       'He did not go once. All winter. He would like you to know that.'
     ],
     ['Spring forward', by('wood', 3.5), 'Wood frogs catch three and a half times as much.', 'First to the pond every year, still slightly crunchy.'],
