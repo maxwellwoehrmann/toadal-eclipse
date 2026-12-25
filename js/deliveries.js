@@ -41,7 +41,7 @@
     const d = V.dpr,
       n = Math.ceil(r * 2 * d);
     if (!hazy) hazy = document.createElement('canvas');
-    if (hazy.width < n) hazy.width = hazy.height = n;
+    if (hazy.width < n || hazy.height < n) hazy.width = hazy.height = n;
     const k = hazy.getContext('2d');
     k.setTransform(1, 0, 0, 1, 0, 0);
     k.globalCompositeOperation = 'source-over';
