@@ -2087,7 +2087,7 @@
       title: 'Surinam Toad',
       tag: 'somebody new all the time',
       fx: [p('nursery', 0.01), p('nursery.room', 1)], // of every kind, for each one you have bought: so many a second, and room for so many
-      does: 'Somebody new joins you all the time, until there are twice as many of you.'
+      does: 'Somebody new joins you all the time: up to one more for every one you have bought.'
     },
     {
       id: 'wood',

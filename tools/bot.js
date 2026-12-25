@@ -196,8 +196,9 @@ function play(o) {
     // Three want to be king, or queen. It thinks for a few seconds and takes one by lot, or, with o.court = 'best', whoever is worth most right now.
     if (S.run.court && here && Math.random() < dt / 4) {
       const { who, ids } = S.run.court,
-        // what cannot be seen in the income of this moment, measured in the flies of the next ten minutes at 60 real moments. Real rain would have come as well
-        GUESS = { surinam: 1.75, glass: 1.6, goliath: 1.5, peeper: 1.4, flying: 1.4, cane: 1.35, dart: 1.3, clawed: 1.2, spadefoot: 0.9 };
+        // What cannot be seen in the income of this moment, as if it could: measured in the flies of the next 3 and 10 minutes at 90 real moments,
+        // next to those of King Toad. (A spadefoot is worth a little less than it looks, because it would have rained now and then anyway.)
+        GUESS = { surinam: 1.65, glass: 1.55, goliath: 1.45, peeper: 1.4, flying: 1.4, cane: 1.4, dart: 1.35, clawed: 1.2, spadefoot: 0.9 };
       let id = ids[Math.floor(Math.random() * ids.length)];
       if (o.court === 'best') {
         const was = income(),
