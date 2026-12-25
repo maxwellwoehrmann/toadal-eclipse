@@ -365,6 +365,7 @@
     if (n.hidden === on) {
       if (!on && document.activeElement === n) box.focus({ preventScroll: true });
       n.hidden = !on;
+      n._since = performance.now();
       box.classList.toggle('offers', on);
     }
     if (!on) return;
@@ -2073,7 +2074,10 @@
     });
     host.addEventListener('click', e => {
       const p = e.target.closest('.saveup');
-      if (p) return pin(p);
+      if (p) {
+        if (!e.detail || performance.now() - p._since > 450) pin(p); // if it has only just come, that was meant for the price
+        return;
+      }
       const n = aimed(e);
       if (!n) return;
       if (held) held = false;

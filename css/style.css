@@ -1246,7 +1246,7 @@ em {
 .saveup::after {
   content: '';
   position: absolute;
-  inset: -5px 0 -13px; /* it is larger to a finger than it looks */
+  inset: -3px 0 -15px; /* it is larger to a finger than it looks */
 }
 .saveup span {
   color: var(--soft);
