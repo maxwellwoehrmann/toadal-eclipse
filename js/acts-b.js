@@ -49,6 +49,13 @@
     s.done(score);
     return paid;
   }
+  // The labels at the side make room while there is something on (style.css).
+  let acting = false;
+  function makeWay() {
+    let some = false;
+    for (const k in on) some = some || !!k;
+    if (some !== acting) document.querySelector('#pond').classList.toggle('acting', (acting = some));
+  }
   // The sum: it hangs there for as long as it takes to read, and goes to be counted.
   const tell = (n, x, y, o = {}) => n > 0 && TE.ui.travel(n, x, y, { size: V.U * 0.074, wait: 0.55, ...o });
   // Where the giga frog of a kind is sitting: its feet, and how large it is.
@@ -735,6 +742,449 @@
     true
   );
 
+  /* ---------- the cane toad: Double or quits ---------- */
+  // A leaf, seen from above, with a heap of flies on it. A leaf like that has eight parts, and one of them is the gap, and in the gap there is
+  // somebody with his mouth open. On every beat a light runs round and stops. The heap grows by half, or there is no heap.
+  // rares.js says which, with dare(), and it is about one in eight there as well.
+  const PARTS = 8,
+    BEATS = [1.5, 1.35, 1.25, 1.15, 1.05, 1, 0.95], // how long until the next one. It is a heart, and it is not getting any slower
+    RUN = 0.26, // the light has made up its mind, and is on its way there
+    HEAPS = [9, 13, 19, 27, 38, 52, 68, 86],
+    GAP = 0.98; // which way the gap points: down, and away from you
+  const TAKEN = ['typical', 'fine', 'we were looking at that', 'some of us had formed a queue', 'he said there would be some left'],
+    EATEN = ['it was just lying there', 'I thought you had finished', 'what heap', 'somebody had to', 'sorry, was that yours'];
+
+  // Somebody who has turned up for this and is not one of the pond's own. He has everything that a toad in the pond has, so he can stick his tongue out.
+  const extra = (id, o) => ({
+    ...{ id, x: 0, y: 0, size: 1, v: 0.5, seed: rnd(0, 9), look: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, open: 0, puff: 0, puffTo: 0, sq: 0, sqv: 0, hop: 0, hopv: 0 },
+    ...{ busy: 0, gulp: 0, blink: 0, nextBlink: rnd(1, 3), dropY: 0, dx: 0, dip: 0, full: 0, lean: 0, leanTo: 0, wings: 0, side: 0, hats: [], thinkIn: 9 },
+    ...o
+  });
+  function stepExtra(q, dt) {
+    for (let n = Math.ceil(dt / 0.02), i = 0; i < n; i++) {
+      q.sqv += ((-q.sq * 260 - q.sqv * 15) * dt) / n;
+      q.sq = clamp(q.sq + (q.sqv * dt) / n, -1.2, 1.2);
+    }
+    q.busy = Math.max(0, q.busy - dt);
+    q.open += ((q.busy > 0 ? 1 : 0) - q.open) * Math.min(1, dt * (q.busy > 0 ? 26 : 60));
+    if (q.gulp > 0) q.gulp = Math.max(0, q.gulp - dt * 4.2);
+    if ((q.nextBlink -= dt) < 0) q.nextBlink = rnd(1.6, 5);
+    q.blink = q.nextBlink < 0.12 ? 1 : 0;
+    q.look.x += (q.aim.x - q.look.x) * towards(9, dt);
+    q.look.y += (q.aim.y - q.look.y) * towards(9, dt);
+  }
+  const lookAt = (q, x, y) => {
+    const dx = x - q.x,
+      dy = y - (q.y - q.size * 0.8),
+      m = Math.max(V.U * 0.1, Math.hypot(dx, dy));
+    q.aim = { x: dx / m, y: dy / m };
+  };
+  function drawExtra(c, q, more) {
+    const pose = { look: q.look, blink: q.blink, open: q.open, squash: clamp(q.sq, -1, 1), gulp: q.gulp ? Math.sin(q.gulp * Math.PI) : 0, t: V.t, ...more };
+    TE.toads.drawToad(c, TE.variants.dress(q.id), q.x, q.y, q.size, pose, V.dpr, 'near', V.sideOf(q));
+  }
+  // Licking his lips. u: how far along them he has got, 0 to 1.
+  function lick(c, q, u) {
+    const L = TE.toads.LOOKS[q.id],
+      m = L.mouth;
+    if (!m || u <= 0 || u >= 1) return;
+    const k = q.size / 100,
+      p = lerp(-0.78, 0.78, soft(u)),
+      up = Math.min(1, Math.min(u, 1 - u) * 6),
+      lip = v => m.y + m.dip * (1 - v * v) * 0.8,
+      way = () => {
+        c.beginPath();
+        c.moveTo(p * 0.5 * m.x, lip(p * 0.5) + 1);
+        c.quadraticCurveTo(p * m.x, lip(p) + 7, p * m.x * 1.04, lip(p) - 5 * up);
+      };
+    c.save();
+    c.translate(q.x, q.y);
+    c.scale(k * (1 + q.sq * 0.16), k * (1 - q.sq * 0.2));
+    c.lineCap = 'round';
+    way();
+    c.lineWidth = 14 * up;
+    c.strokeStyle = V.PINK.edge;
+    c.stroke();
+    way();
+    c.lineWidth = 9.5 * up;
+    c.strokeStyle = V.PINK.mid;
+    c.stroke();
+    c.restore();
+  }
+
+  // Where the leaf is: held up in front of the giga toad, who looks over the top of it. Never behind the count or the climb, not in front of your
+  // own face if there is another way, and with room for the others to look round the edge.
+  function table() {
+    const { W, H, U } = V,
+      r = Math.min(U * 0.175, H * 0.2),
+      room = r * 1.42 + 4,
+      p = her('cane'),
+      m = p.x < V.hero.x ? -1 : 1,
+      x = clamp(m < 0 ? Math.min(p.x, V.hero.x - r * 1.15) : Math.max(p.x, V.hero.x + r * 1.15), room, W - room - (V.lane ? 36 : 0)),
+      y = Math.max(V.hz * H - r * 0.15, (x - r < V.hudW ? V.hudH : 0) + r * 1.1);
+    return { x, y, r, m }; // m: which side of you it is on. Everything about it is the other way round over there
+  }
+  const wedge = (c, x, y, r, i, more = 0) => {
+    const a = GAP + ((i - 0.5) * TAU) / PARTS;
+    c.moveTo(x, y);
+    c.arc(x, y, r, a - more, a + TAU / PARTS + more);
+    c.closePath();
+  };
+  const leaf = r =>
+    keep('leaf', [r, V.dpr].join(), () => {
+      const cv = sheet(r * 2.3 * V.dpr, r * 2.3 * V.dpr),
+        c = cv.getContext('2d'),
+        w = Math.max(2.5, r * 0.035);
+      c.scale(V.dpr, V.dpr);
+      c.translate(r * 1.15, r * 1.15);
+      c.lineJoin = 'round';
+      const all = more => {
+        c.beginPath();
+        const a = GAP + TAU / PARTS / 2;
+        c.moveTo(Math.cos(GAP) * r * 0.1, Math.sin(GAP) * r * 0.1);
+        c.arc(0, 0, r + more, a + 0.03, a + TAU - TAU / PARTS - 0.03);
+        c.closePath();
+      };
+      all(0);
+      c.lineWidth = w * 2;
+      c.strokeStyle = '#173f27';
+      c.stroke();
+      c.fillStyle = '#2f7a3f';
+      c.fill();
+      c.save();
+      c.clip();
+      const q = c.createRadialGradient(r * 0.2, -r * 0.3, r * 0.1, 0, 0, r);
+      q.addColorStop(0, '#a3d566');
+      q.addColorStop(1, '#58a34a');
+      for (let i = 1; i < PARTS; i++) {
+        c.beginPath();
+        wedge(c, 0, 0, r * 0.94, i, -0.012);
+        c.fillStyle = q;
+        c.fill();
+        if (i & 1) {
+          c.fillStyle = 'rgba(22,86,48,.2)';
+          c.fill();
+        }
+      }
+      // veins, and one down the middle of every part
+      c.lineCap = 'round';
+      for (let i = 0; i < PARTS * 2; i++) {
+        const a = GAP + ((i + 1) * TAU) / PARTS / 2;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(Math.cos(a) * r * (i & 1 ? 0.8 : 0.97), Math.sin(a) * r * (i & 1 ? 0.8 : 0.97));
+        c.lineWidth = w * (i & 1 ? 0.36 : 0.75);
+        c.strokeStyle = i & 1 ? 'rgba(235,255,190,.3)' : 'rgba(235,255,190,.62)';
+        c.stroke();
+      }
+      c.restore();
+      return cv;
+    });
+  // How a heap lies: the first of them in the middle, and everybody after that wherever there is room. Nobody lies in the gap.
+  const HEAP = (() => {
+    const r = seeded(29),
+      a = [];
+    for (let i = 0; a.length < HEAPS[HEAPS.length - 1]; i++) {
+      const h = i * 2.39996,
+        d = 0.092 * Math.sqrt(i + 0.4),
+        off = Math.abs(((h - GAP + Math.PI * 9) % TAU) - Math.PI);
+      if (d > 0.16 && off < 0.5) continue;
+      a.push({ x: Math.cos(h) * d + (r() - 0.5) * 0.03, y: Math.sin(h) * d * 0.94 + (r() - 0.5) * 0.03, d, z: 0.88 + r() * 0.26, a: (r() - 0.5) * 1.6, t: r() * 9, k: r() });
+    }
+    return a;
+  })();
+  // Who is looking round the edge of it, which way, and from which beat on. The first is the one in the gap.
+  const RIM = [
+    [GAP, 0],
+    [3.35, 1],
+    [-0.35, 2],
+    [2.55, 3],
+    [-2.6, 4],
+    [-0.95, 5]
+  ];
+  function deal(cast, done) {
+    const s = begin('cane', cast, done, { round: 0, next: 0.75 + BEATS[0], lamp: 1.5, heap: [], kick: 9, guests: [], dark: 0, end: 0 }),
+      tier = g.derived.flyTier;
+    s.fly = tier ? 'fly' + tier : 'fly';
+    s.at = table();
+    s.sum = s.show = g.rares.worth(cast);
+    s.guests = RIM.map(([a, from], i) => extra('cane', { a, from, out: 0, lips: -rnd(0.3, 1.6), name: (TE.text.NAMES.cane || [])[i % 5], v: 0.3 }));
+    s.guests.forEach(q => sit(s, q));
+    pile(s, HEAPS[0], 0.2);
+    sfx('dealt', { pan: pan(s.at.x) });
+  }
+  function pile(s, n, wait = 0) {
+    const had = s.heap.length;
+    for (let i = had; i < n; i++) s.heap.push({ p: HEAP[i], i, t: -wait - (i - had) * 0.011 - rnd(0, 0.04) });
+  }
+  // The middle of it is higher than the edge, and the more there are the higher it is.
+  const heapAt = (s, p) => {
+    const { x, y, r, m } = s.at,
+      n = s.heap.length;
+    return [x + p.x * r * m, y + p.y * r - Math.max(0, 0.012 * n ** 0.75 * (1 - p.d / (0.1 * Math.sqrt(n) + 0.02))) * r - r * 0.04];
+  };
+  function sit(s, q) {
+    const { x, y, r, m } = s.at,
+      gap = q === s.guests[0],
+      far = gap ? lerp(1.5, 0.98, q.out) : lerp(0.62, 1.02 + 0.13 * Math.abs(Math.cos(q.a)), q.out);
+    q.size = r * (gap ? 0.72 : 0.62);
+    q.x = x + Math.cos(q.a) * r * far * m;
+    q.y = y + Math.sin(q.a) * r * far + q.size * (gap ? 0.62 : 0.56);
+  }
+  function stepCane(dt) {
+    const s = on.cane;
+    if (!s) return;
+    if (shut() || (s.paid && !s.end)) {
+      delete on.cane;
+      return void pay(s, 0.5);
+    }
+    s.at = table();
+    s.dark += ((s.end ? 0 : 1) - s.dark) * towards(s.end ? 5 : 7, dt);
+    s.kick += dt;
+    s.show += (s.sum - s.show) * towards(16, dt);
+    for (const f of s.heap) f.t += dt;
+    if (!s.end) V.lickBank = Math.min(V.lickBank, 0.2); // nobody helps themselves. They are watching
+    const { x, y } = s.at;
+    s.guests.forEach((q, i) => {
+      stepExtra(q, dt);
+      if (q.stare) lookAt(q, q.stare.x, q.stare.y - q.stare.size * 0.7);
+      else lookAt(q, x, y);
+      if ((q.lips += dt) > 0.62) q.lips = -rnd(0.4, 1.8) * (1 - s.round * 0.08);
+      // each beat brings one more of them, and the ones who are there already come a little further round
+      const to = q.gone && s.t > q.gone ? 0 : s.t < 0.35 ? 0 : i ? (s.round >= q.from ? Math.min(1, 0.55 + 0.12 * (s.round - q.from)) : 0) : 1;
+      q.out += (to - q.out) * towards(to ? 9 : 7, dt);
+      sit(s, q);
+    });
+    if (s.end) {
+      if (s.t > s.end) delete on.cane;
+      return;
+    }
+    // the light
+    if (s.t < s.next - RUN) {
+      const was = Math.floor(s.lamp);
+      if (s.t > 0.7) s.lamp += (12 + s.round * 0.8) * dt;
+      if (Math.floor(s.lamp) !== was) sfx('ticker', { n: Math.floor(s.lamp) % PARTS, v: 0.35 + s.round * 0.08, pan: pan(x) });
+    } else {
+      if (!s.fate) {
+        s.before = s.cast.pot;
+        s.fate = g.rares.dare(s.cast) ? 'more' : 'none';
+        // to the next part that will do
+        let to = Math.floor(s.lamp) + 3;
+        while ((to % PARTS === 0) !== (s.fate === 'none')) to++;
+        s.run = [s.lamp, to + 0.5];
+      }
+      s.lamp = lerp(s.run[0], s.run[1], eOut(ramp(s.t, s.next - RUN, s.next)));
+      if (s.t >= s.next) {
+        const f = s.fate;
+        s.fate = null;
+        s.lamp = s.run[1];
+        f === 'more' ? grow(s) : eaten(s);
+      }
+    }
+    if (s.cast.auto && s.round >= 4 && !s.end) take(s);
+  }
+  function grow(s) {
+    s.round++;
+    s.kick = 0;
+    s.sum = g.rares.worth(s.cast);
+    s.next += BEATS[Math.min(s.round, BEATS.length - 1)];
+    pile(s, HEAPS[s.round]);
+    sfx('thump', { k: s.round / BEATS.length });
+    sfx('raise', { n: s.round, pan: pan(s.at.x) });
+    if (!V.calm) {
+      V.shake = Math.max(V.shake, 0.1 + s.round * 0.045);
+      for (const q of [...V.toads, V.hero]) q.sqv += 1.5 + s.round * 0.5;
+      for (const q of s.guests) q.sqv += 5;
+    }
+    for (const q of [...V.toads, V.hero]) q.aimAt = { x: s.at.x, y: s.at.y, t: V.t + 1.6 };
+    // The leaf is full. That is as far as it goes
+    if (s.round >= BEATS.length) V.after(0.35, () => on.cane === s && take(s, true));
+  }
+  // The flies that go home on somebody's tongue. The rest of them are taken as read.
+  function load(s, tongue) {
+    const { x, y, r } = s.at;
+    s.heap
+      .filter(f => f.t > 0)
+      .slice(0, 16)
+      .forEach(f => {
+        const [fx, fy] = heapAt(s, f.p);
+        tongue.load.push({ id: s.fly, x: fx, y: fy, size: V.U * 0.05 * f.p.z, rot: f.p.a, t: f.p.t });
+      });
+    s.heap.length = 0;
+    V.burst(x, y, 14, [GOLD, CREAM, '#8fa3ad'], 1.1, 1.1);
+    V.smack(x, y, r * 0.4, true);
+    if (!V.calm) V.stop = 0.06;
+  }
+  // all: nobody dared to go on, because there was nowhere to go.
+  function take(s, all) {
+    if (s.end || s.paid) return;
+    if (s.fate === 'none') s.cast.pot = s.before; // nobody has seen him move yet, so it is yours
+    const { x, y } = s.at,
+      n = pay(s, Math.min(1, s.cast.pot / 4)),
+      big = Math.min(0.11, 0.074 + 0.005 * s.round);
+    learnt('cane');
+    s.end = s.t + 1.5;
+    const count = () => {
+      tell(n, x, y, { size: V.U * big, wait: all ? 0.8 : 0.55 });
+      sfx('ours', { n: s.round, pan: pan(x) });
+    };
+    if (g.canLick() && !s.cast.auto && !V.tied && !V.lent)
+      V.shoot(V.hero, { x, y, dead: true }, { w: 1.9, hold: 0.09, onHit: q => (load(s, q), (q.feast = true), count()) });
+    else {
+      s.heap.length = 0;
+      count();
+    }
+    // the others had been hoping
+    s.guests.forEach((q, i) => {
+      q.gone = s.t + 0.6 + i * 0.07;
+      q.stare = V.hero;
+      q.lips = -9;
+    });
+    if (Math.random() < 0.6) V.after(0.4, () => on.cane === s && V.say({ ...s.guests[0], hop: 0 }, pick(TAKEN), '', 1.1));
+  }
+  function eaten(s) {
+    const { x, y, r } = s.at,
+      q = s.guests[0];
+    s.end = s.t + 2.2;
+    s.kick = 0;
+    sfx('gone', { pan: pan(x) });
+    V.shoot(q, { x, y, dead: true }, {
+      w: 2.6,
+      hold: 0.07,
+      onHit: o => load(s, o),
+      onHome: () => {
+        q.full = q.gulp = 1;
+        q.sqv = 9;
+        sfx('glp', { big: true });
+      }
+    });
+    const n = pay(s, 0);
+    V.after(0.6, () => V.pop(x, y, '+' + TE.fmt(n), { size: V.U * 0.042, life: 1.4 })); // there are always a few left over
+    V.after(0.65, () => on.cane === s && V.say(q, pick(EATEN), q.name, 1.4));
+    s.guests.forEach((o, i) => {
+      o.gone = s.t + (i ? 1 + i * 0.1 : 2);
+      o.lips = -9;
+      if (i) o.stare = q;
+    });
+    for (const o of [...V.toads, V.hero]) o.aimAt = { x: q.x, y: q.y - q.size * 0.6, t: V.t + 1.5 };
+  }
+  // Everything else steps back, and there is a light on it. The light has a pulse.
+  function drawDark(c, W, H, U) {
+    const s = on.cane;
+    if (!s || s.dark < 0.02) return;
+    const beat = V.calm ? 0 : Math.exp(-s.kick * 6);
+    c.fillStyle = `rgba(5,30,36,${s.dark * (0.5 + 0.12 * beat)})`;
+    c.fillRect(-20, -20, W + 40, H + 40);
+  }
+  function drawCane(c, W, H, U) {
+    const s = on.cane;
+    if (!s) return;
+    const { x, y, r, m } = s.at,
+      come = V.calm ? ramp(s.t, 0, 0.2) : Math.max(0, spring(ramp(s.t, 0, 0.32))),
+      go = s.end ? soft(ramp(s.t, s.end - 0.5, s.end - 0.15)) : 0,
+      k = come * (1 - go),
+      beat = V.calm ? 0 : Math.exp(-s.kick * 9);
+    if (k < 0.02) return;
+    const f = r * k * (1 + 0.045 * beat),
+      R = Math.round(r),
+      at = ((Math.floor(s.lamp) % PARTS) + PARTS) % PARTS,
+      light = !s.end && s.t > 0.7,
+      // which part it is on
+      part = (fill, edge) => {
+        c.save();
+        c.translate(x, y);
+        c.scale(m, 1);
+        c.beginPath();
+        wedge(c, 0, 0, f * (at ? 0.97 : 1.3), at);
+        c.fillStyle = fill;
+        c.fill();
+        if (edge) {
+          c.lineWidth = Math.max(2, r * 0.03);
+          c.lineJoin = 'round';
+          c.strokeStyle = edge;
+          c.stroke();
+        }
+        c.restore();
+      };
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = (0.34 + 0.06 * s.round + 0.25 * beat) * s.dark;
+    c.drawImage(glow(), x - r * 2, y - r * 2, r * 4, r * 4);
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+    if (light && !at) part('rgba(255,140,70,.75)'); // in the gap there is nothing for it to fall on but him
+    for (let i = s.guests.length; i--; ) guest(c, s, s.guests[i], i, light && !at);
+    c.save();
+    c.translate(x, y);
+    c.scale(m, 1);
+    c.drawImage(leaf(R), -f * 1.15, -f * 1.15, f * 2.3, f * 2.3);
+    c.restore();
+    if (light && at) part(s.kick < 0.3 && s.round ? 'rgba(255,244,180,.88)' : 'rgba(255,226,122,.62)', '#fff6d6');
+    // the heap, and it jumps when the heart does. From the outside in, so that the middle is on top
+    for (let i = s.heap.length; i--; ) {
+      const q = s.heap[i],
+        p = q.p;
+      if (q.t <= 0) continue;
+      const [hx, hy] = heapAt(s, p),
+        fall = ramp(q.t, 0, 0.24),
+        b = beat * U * 0.012 * (1.2 - p.d) * Math.sin(p.t * 3 + s.kick * 30),
+        buzz = p.k < 0.22 ? Math.abs(Math.sin(V.t * 21 + p.t)) : p.k;
+      TE.flies.drawFly(c, s.fly, lerp(x, hx, k), lerp(y, hy, k) + b - (1 - fall * fall) * U * 0.14, U * 0.05 * p.z * (0.5 + 0.5 * k), p.t, p.a * fall + (1 - fall) * 3, 0.15 + 0.35 * buzz);
+    }
+  }
+  // What is in it just now, in front of everything else.
+  function drawPot(c, W, H, U) {
+    const s = on.cane;
+    if (!s || s.end) return;
+    const { x, y, r } = s.at,
+      beat = V.calm ? 0 : Math.exp(-s.kick * 9),
+      z = U * (0.07 + 0.005 * s.round) * (1 + 0.25 * beat);
+    c.globalAlpha = ramp(s.t, 0.4, 0.55);
+    V.text(c, x, y + r * 1.02 + z * 0.92, '+' + TE.fmt(Math.max(1, Math.round(s.show))), z, GOLD);
+    c.globalAlpha = 1;
+    if (!knows('cane')) cue(c, 'Tap it to take it', x, y - r * 0.56, ramp(s.t, 0.8, 1));
+  }
+  function guest(c, s, q, i, lit) {
+    if (q.out < 0.04) return;
+    const full = q.full && s.t < q.gone,
+      hungry = !i && !s.end ? 0.55 + 0.2 * Math.sin(V.t * 5) : 0;
+    drawExtra(c, q, {
+      open: Math.max(q.open, q.lips > 0 ? 0 : hungry),
+      wide: s.end ? 0 : i ? 0.3 + s.round * 0.09 : 1,
+      glow: lit && !i ? 0.35 : 0,
+      cheeks: full ? 0.95 : 0,
+      blink: full ? 1 : q.stare ? Math.max(q.blink, 0.45) : q.blink
+    });
+    if (!s.end) lick(c, q, q.lips / 0.62);
+  }
+  const glow = () =>
+    keep('glow', 'x', () => {
+      const cv = sheet(128, 128),
+        k = cv.getContext('2d'),
+        q = k.createRadialGradient(64, 64, 0, 64, 64, 64);
+      q.addColorStop(0, 'rgba(255,214,120,1)');
+      q.addColorStop(0.45, 'rgba(255,190,90,.42)');
+      q.addColorStop(1, 'rgba(255,170,70,0)');
+      k.fillStyle = q;
+      k.fillRect(0, 0, 128, 128);
+      return cv;
+    });
+  V.join(
+    'touch',
+    (x, y, r, how) => {
+      const s = on.cane;
+      if (how !== 'tap' || !s || s.end || s.t < 0.35 || Math.hypot(x - s.at.x, y - s.at.y) > s.at.r * 1.12 + 6) return false;
+      take(s);
+      return !V.near(x, y, r).length;
+    },
+    true
+  );
+  // The space bar goes for the heap before it goes for anything else.
+  V.join('lure', () => (on.cane && !on.cane.end && on.cane.t > 0.35 ? { x: on.cane.at.x, y: on.cane.at.y } : null), true);
+  root.addEventListener &&
+    root.addEventListener('keydown', e => {
+      if (e.code === 'Space' && !e.repeat && on.cane && on.cane.t > 0.35 && !g.canLick()) take(on.cane); // some of us have no tongue
+    });
+
   /* ---------- hooks ---------- */
   V.join('step', dt => {
     if (!g) return;
@@ -743,11 +1193,20 @@
       on[k].t += dt;
     }
     stepWood(dt);
+    stepCane(dt);
+    makeWay();
+  });
+  V.join('middle', (c, W, H, U) => {
+    drawDark(c, W, H, U);
+  });
+  V.join('flies', (c, W, H, U) => {
+    drawCane(c, W, H, U);
   });
   V.join('front', (c, W, H, U) => {
     drawGone(c, W, H, U);
   });
   V.join('top', (c, W, H, U) => {
+    drawPot(c, W, H, U);
     drawWood(c, W, H, U);
   });
 
@@ -800,7 +1259,46 @@
     }
   });
 
+  Object.assign(A.SFX, {
+    dealt(d, t) {
+      for (let i = 0; i < 7; i++) hit(out(d, rnd(-0.3, 0.3), t), t + 0.1 + i * 0.035, { f: [[0, 520 + i * 40], [24, 300]], a: 1, d: 46, l: 0.11 });
+      hit(d, t + 0.02, { type: 'triangle', f: at(5, 12), a: 3, d: 300, l: 0.14 });
+    },
+    // The light, going round.
+    ticker(d, t, o) {
+      hit(d, t, { type: 'triangle', f: o.n === 0 ? 1650 : 1320, a: 0.5, d: 22, l: 0.1 * (o.v || 1) });
+    },
+    // Your own heart. k: how much there is to lose by now.
+    thump(d, t, o) {
+      const k = o.k || 0;
+      for (const [w, v] of [[0, 1], [0.15 - 0.04 * k, 0.72]]) {
+        hit(d, t + w, { f: [[0, 84], [90, 44]], a: 6, h: 14, d: 130, l: (0.5 + 0.25 * k) * v });
+        grit(d, t + w, { type: 'lowpass', f: 260, f1: 90, q: 0.8, a: 2, d: 60, l: 0.16 * v });
+      }
+    },
+    raise(d, t, o) {
+      const n = o.n || 1;
+      for (let i = 0; i < 3; i++) hit(d, t + 0.03 + i * 0.05, { type: 'triangle', f: at(3 + n + i * 2), a: 1.5, d: 190 + i * 90, l: 0.15 });
+    },
+    ours(d, t, o) {
+      const n = Math.min(7, o.n || 0);
+      for (let i = 0; i < 3 + n; i++) hit(d, t + i * 0.045, { type: 'triangle', f: at(5 + i), a: 1.5, d: 260, l: 0.16 });
+      hit(d, t, { f: [[0, 150], [70, 73]], a: 2, h: 20, d: 260, l: 0.3 });
+      A.duck(0.3, 0.8);
+    },
+    // And then there was none.
+    gone(d, t) {
+      hit(d, t, { type: 'triangle', f: [[0, 330], [260, 98]], a: 2, h: 20, d: 360, l: 0.3 });
+      hit(d, t + 0.02, { f: at(1, 12), a: 3, d: 500, l: 0.16 });
+      A.duck(0.1, 0.9);
+    },
+    pat(d, t, o) {
+      grit(d, t, { type: 'lowpass', f: 700, f1: 240, q: 0.8, a: 1, d: 46, l: 0.24 * (o.v || 1) });
+    }
+  });
+
   TE.acts.add('giga.wood', { cast: freeze });
+  TE.acts.add('giga.cane', { cast: deal });
   // for the test bench: what there is to hit
-  TE.acts.peek = what => null;
+  TE.acts.peek = what => (what === 'pile' && on.cane && !on.cane.end ? { x: on.cane.at.x, y: on.cane.at.y } : null);
 })(typeof window !== 'undefined' ? window : globalThis);

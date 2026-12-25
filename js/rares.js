@@ -530,16 +530,20 @@
       if (l.what === 'odd') l.fly = (spawnSpecial('') || {}).uid;
       return l;
     }
+    // What it would pay if it were over now, and had gone this well.
+    function worth(t, score = 0.5) {
+      let k = 0.4 + 0.8 * clamp(+score || 0, 0, 1);
+      if (t.q.row.id === 'cane') k = !t.mine ? 0.8 : t.pot ? Math.min(4, t.pot) : 0.15;
+      if (t.lumps) k = t.dug === undefined ? 0.8 : t.lumps[t.dug].k;
+      return Math.max(1, Math.floor(seconds(t.secs * k * t.power * (t.auto ? 0.6 : 1) + t.extra)));
+    }
     function settle(t, score = 0.5) {
       if (!t || t.done) return 0;
       t.done = true;
       const i = open.indexOf(t);
       if (i >= 0) open.splice(i, 1);
       score = clamp(+score || 0, 0, 1);
-      let k = 0.4 + 0.8 * score;
-      if (t.q.row.id === 'cane') k = !t.mine ? 0.8 : t.pot ? Math.min(4, t.pot) : 0.15;
-      if (t.lumps) k = t.dug === undefined ? 0.8 : t.lumps[t.dug].k;
-      const n = Math.max(1, Math.floor(seconds(t.secs * k * t.power * (t.auto ? 0.6 : 1) + t.extra)));
+      const n = worth(t, score);
       gain(n);
       emit('castEnd', { cast: t, n, score });
       // some of them do it twice
@@ -808,7 +812,7 @@
       first, then, tick, meta,
       of, led, active, mass, need, ready, calls, now, leads, strength, full, room: ROOM,
       lead, unlead, merge, recruit,
-      abilities, cast, settle, dare, dig, open,
+      abilities, cast, settle, worth, dare, dig, open,
       minute, least, luck, patience, odds, keepBox, openBox,
       match, lay, warm, hatchEgg, release, rename,
       make, join, called
