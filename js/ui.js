@@ -931,7 +931,7 @@
             pond: id,
             time: id === 'garden' ? 0.5 : id === 'drain' ? 0.77 : 0.3,
             horizon: 0.6,
-            moon: { x: 0.8, y: 0.24, r: 0.1 },
+            moon: { x: TE.scene.moon.x, y: 0.24, r: 0.1 }, // where it hangs outside as well
             t: 3,
             dpr: 2,
             rain: 0

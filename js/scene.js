@@ -194,6 +194,7 @@
     TE.flies.dpr = S.dpr;
     S.hz = S.H / S.W > 1.25 ? 0.6 : 0.55;
     S.moon.y = clamp(0.115 + (0.1 * S.U) / S.H, 0.17, 0.25);
+    S.moon.x = S.W < 500 ? 0.64 : 0.79; // on a phone it would hang behind the ladder and the button for the sound
     if (S.hero) {
       seat(S.hero);
       S.cv.parentNode.style.setProperty('--head', Math.round(S.H - S.hero.y + S.hero.size * 1.06) + 'px');

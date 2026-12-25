@@ -661,6 +661,7 @@
       const n = el('p', 'reign', `<canvas></canvas><span><b>${esc(t)}:</b> ${esc(does)}</span>`);
       n.dataset.who = k;
       n.tabIndex = -1;
+      n.onclick = () => n.classList.toggle('open'); // on a phone it is one line, and the rest of it when you touch it (style.css)
       if (k !== 'couple') face(n.firstChild, R[k], 30, 28);
       else n.firstChild.remove();
       return n;
