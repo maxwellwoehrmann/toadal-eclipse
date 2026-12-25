@@ -161,7 +161,8 @@
   // The pictures there will be of it (mouth shut, mouth open, in the light of wherever it is going to be), to be painted before it moves.
   // where: [zone, side of the Moon], several of them.
   const nowhere = canvas(1, 1).getContext('2d');
-  const ready = (name, on, ...where) => where.flatMap(([zone, side]) => [0, 1].map(open => () => put(nowhere, name, -9e3, 0, on, { open }, zone, on, side)));
+  const ready = (name, on, ...where) =>
+    where.flatMap(([zone, side]) => [0, 1].map(open => () => put(nowhere, name, -9e3, 0, on, { open }, zone, on, side)));
   // The shape of somebody, in one colour, in a box of 220 by 170 with their feet at 110, 125. Painted once.
   const flats = new Map();
   function flat(name, z, col) {
@@ -218,17 +219,19 @@
     const L = V.bg.light();
     if (L === hour) return wet;
     hour = L;
-    const deep = mix(L.water[2], '#06181c', 0.3);
+    const deep = mix(L.water[2], '#06181c', 0.3),
+      dust = mix(L.near, L.glow, 0.35);
     return (wet = {
       water: [mix('#d3f1e6', L.water[0], 0.16), mix('#9fd6ca', L.water[1], 0.3), alpha(deep, 0.85), '#f6fffb'],
       ice: [mix('#f4fbff', '#b4d0e8', L.night * 0.8), '#c9e4f2', alpha(mix(L.water[2], '#1d4f80', 0.4), 0.75), '#ffffff'],
-      mud: [mix(mix(L.near, L.glow, 0.35), '#e8cfa8', 0.25), mix(L.near, L.glow, 0.2), alpha(mix(L.mid, L.frame, 0.6), 0.85), mix(L.glow, '#ffffff', 0.3)]
+      mud: [mix(dust, '#e8cfa8', 0.25), mix(L.near, L.glow, 0.2), alpha(mix(L.mid, L.frame, 0.6), 0.85), mix(L.glow, '#ffffff', 0.3)]
     });
   }
   const spouts = [];
   // r: how wide, h: how high, both in pixels. v: how near it is, among the toads.
   function spout(x, y, r, h, life, v, o) {
-    const s = { x, y, r, h, life, v, t: 0, seed: Math.random() * 9, of: TE.water.ground(x, y) || 'water', n: Math.round(clamp(3.5 + r / (V.U * 0.026), 5, 12)), ...o };
+    const n = Math.round(clamp(3.5 + r / (V.U * 0.026), 5, 12)),
+      s = { x, y, r, h, life, v, n, t: 0, seed: Math.random() * 9, of: TE.water.ground(x, y) || 'water', ...o };
     if (V.calm) s.h *= 0.55;
     if (spouts.length > 9) spouts.shift();
     spouts.push(s);
@@ -309,8 +312,10 @@
       of = TE.water.ground(x, y) || 'water';
     for (let i = 0; i < (V.calm ? n / 3 : n); i++) {
       const a = rnd(0, TAU),
+        dx = Math.cos(a),
+        dy = Math.sin(a) * 0.3,
         v = U * rnd(0.08, 0.3) * k;
-      TE.water.drop(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.3, Math.cos(a) * v, Math.sin(a) * v * 0.3, U * rnd(0.3, 0.75) * k, U * rnd(0.0035, 0.0075) * Math.sqrt(k), { of });
+      TE.water.drop(x + dx * r, y + dy * r, dx * v, dy * v, U * rnd(0.3, 0.75) * k, U * rnd(0.0035, 0.0075) * Math.sqrt(k), { of });
     }
   }
 
@@ -319,7 +324,8 @@
   const hand = { x: 0, y: 0, at: -9, touch: false, keys: {} };
   const TURN = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   // Is somebody who is typing, or reading a card, talking to us? No.
-  const typing = e => e.ctrlKey || e.metaKey || e.altKey || (e.target.matches && e.target.matches('input,textarea,select')) || !!document.querySelector('dialog');
+  const within = (e, q) => !!(e.target.closest && e.target.closest(q)),
+    typing = e => e.ctrlKey || e.metaKey || e.altKey || within(e, 'input,textarea,select') || !!document.querySelector('dialog');
   V.join('hand', (what, x, y, e) => {
     if (what !== 'up') Object.assign(hand, { x, y, at: V.t, touch: e.pointerType !== 'mouse' });
     let mine = false;
@@ -340,7 +346,7 @@
     true
   );
   // Whoever has just pressed the button for it may go on pressing that.
-  root.addEventListener('pointerdown', e => e.target.closest && e.target.closest('#strip') && shows.forEach(o => o.press && !(o.hold > 0) && o.press()), true);
+  root.addEventListener('pointerdown', e => within(e, '#strip') && shows.forEach(o => o.press && !(o.hold > 0) && o.press()), true);
   root.addEventListener('keyup', e => delete hand.keys[e.key], true);
   root.addEventListener('blur', () => (hand.keys = {}));
   // A tap that nobody else has a use for. A fly under the finger is always a fly.
@@ -539,7 +545,8 @@
       o.sheet = spout(o.x, y, s * 0.95, s * 0.75, 0.7, o.lane, { own: true });
       spatter(o.x, y, s * 0.7, 26, 1.15);
       V.rings.push({ x: o.x, y, t: 0, r: s * 0.9 }, { x: o.x, y, t: -0.12, r: s * 0.8 });
-      for (let i = 0; i < (V.calm ? 1 : 3); i++) TE.powers.ring({ x: o.x, y, from: 0.2, to: 1.5 - i * 0.3, life: 1 + i * 0.1, w: 0.036, a: 0.55, t: -i * 0.13 });
+      for (let i = 0; i < (V.calm ? 1 : 3); i++)
+        TE.powers.ring({ x: o.x, y, from: 0.2, to: 1.5 - i * 0.3, life: 1 + i * 0.1, w: 0.036, a: 0.55, t: -i * 0.13 });
       swell(o.x, y, 1.15, 1.5);
       A.sfx('belly', { pan: pan(o.x) });
       const near = V.toads.filter(q => Math.hypot(q.x - o.x, (q.y - y) * 1.7) < U * 0.36);
@@ -636,7 +643,8 @@
           if (T < FLY.enter || o.down) return;
           const flap = V.calm ? 0 : Math.sin(T * 27) * 0.012 * clamp(Math.abs(o.vx) / U + 0.4, 0, 1.4),
             k = grow(),
-            P = { look: { x: clamp(o.vx / U, -0.8, 0.8), y: 0.45 }, open: Math.min(1, o.open), wide: 1, squash: -0.5 * ramp(T, FLY.flare, FLY.land), t: V.t, glide: 1 };
+            look = { x: clamp(o.vx / U, -0.8, 0.8), y: 0.45 },
+            P = { look, open: Math.min(1, o.open), wide: 1, squash: -0.5 * ramp(T, FLY.flare, FLY.land), t: V.t, glide: 1 };
           streaks(c, k);
           c.save();
           c.translate(o.x, o.y);
@@ -706,8 +714,10 @@
     function bites(c, s) {
       const my = z * s * (0.44 + lips(name) / 100);
       for (const b of o.bites) {
-        const k = soft(ramp(b.t, 0, 0.15));
-        drawFly(c, b.id, o.x + lerp(b.x, -my * Math.sin(o.turn), k), o.y + lerp(b.y, my * Math.cos(o.turn), k), b.z * (1 - 0.65 * k), b.seed, b.t * 9);
+        const k = soft(ramp(b.t, 0, 0.15)),
+          x = lerp(b.x, -my * Math.sin(o.turn), k),
+          y = lerp(b.y, my * Math.cos(o.turn), k);
+        drawFly(c, b.id, o.x + x, o.y + y, b.z * (1 - 0.65 * k), b.seed, b.t * 9);
       }
     }
     // Flat out on the water. It has gone very well, and it would like a moment. Then it goes home.
@@ -746,9 +756,15 @@
     LEGS = [0.76, 0.9, 0.8, 0.71, 0.63, 0.56, 0.5], // how long it is in the air before each of them
     SKIM = { up: 0.16, there: 0.64, dive: 0.86, find: 0.98, rise: 1.18, wind: 1.44, go: 1.56 };
   // A stone, flat enough, turning. a: how far round it is. r: half its width.
-  const PEBBLE = [[-1, 0.04], [-0.9, -0.22], [-0.52, -0.42], [0.02, -0.49], [0.55, -0.4], [0.92, -0.18], [1, 0.08], [0.82, 0.3], [0.4, 0.42], [-0.1, 0.45], [-0.6, 0.38], [-0.9, 0.24]],
+  const PEBBLE = [
+      ...[[-1, 0.04], [-0.9, -0.22], [-0.52, -0.42], [0.02, -0.49], [0.55, -0.4], [0.92, -0.18]],
+      ...[[1, 0.08], [0.82, 0.3], [0.4, 0.42], [-0.1, 0.45], [-0.6, 0.38], [-0.9, 0.24]]
+    ],
     // what grows on it, and what has chipped off it: [how far round, how far up, how wide, how high, what colour]
-    GROWS = [[0.3, -0.2, 0.42, 0.19, 1], [1.5, 0.12, 0.16, 0.08, 0], [2.7, -0.1, 0.3, 0.15, 1], [3.8, 0.06, 0.2, 0.1, 0], [4.9, -0.22, 0.34, 0.16, 1], [5.6, 0.18, 0.13, 0.07, 0]];
+    GROWS = [
+      ...[[0.3, -0.2, 0.42, 0.19, 1], [1.5, 0.12, 0.16, 0.08, 0], [2.7, -0.1, 0.3, 0.15, 1]],
+      ...[[3.8, 0.06, 0.2, 0.1, 0], [4.9, -0.22, 0.34, 0.16, 1], [5.6, 0.18, 0.13, 0.07, 0]]
+    ];
   function stone(c, x, y, r, a, tip, grey, zone = 'near') {
     const H = V.bg.light(),
       L = h => mix(TE.light.col(grey ? wash(h) : h, zone), h, 0.4 * H.night), // at night it would be gone otherwise
@@ -921,7 +937,11 @@
       else if (o.hit - o.t > EARLY) A.sfx('tick'); // much too soon
     }
     // Everybody can see what is coming, and gets their head down. How far down, 0 to 1.
-    const low = q => (o.t < SKIM.go || o.sunk || q.v < lane || q.v > 0.8 ? 0 : clamp((1 - Math.abs(q.x - o.x - d * U * 0.05) / (U * 0.15)) * 1.8, 0, 1) * (q.hero ? 0.35 : 1) * (V.calm ? 0.4 : 1));
+    const low = q => {
+      if (o.t < SKIM.go || o.sunk || q.v < lane || q.v > 0.8) return 0;
+      const near = 1 - Math.abs(q.x - o.x - d * U * 0.05) / (U * 0.15);
+      return clamp(near * 1.8, 0, 1) * (q.hero ? 0.35 : 1) * (V.calm ? 0.4 : 1);
+    };
     return open(
       Object.assign(o, {
         step(dt) {
@@ -935,7 +955,8 @@
           }
           if (passed(o, SKIM.up)) A.sfx('heave', { pan: pan(at.x) });
           if (passed(o, SKIM.there)) arrive();
-          if (passed(o, SKIM.dive)) for (let i = 0; i < 5; i++) V.after(i * 0.05, () => V.ripple(sx + d * z * rnd(-0.1, 0.5), V.waterY(sv), z * rnd(0.05, 0.12)));
+          if (passed(o, SKIM.dive))
+            for (let i = 0; i < 5; i++) V.after(i * 0.05, () => V.ripple(sx + d * z * rnd(-0.1, 0.5), V.waterY(sv), z * rnd(0.05, 0.12)));
           if (passed(o, SKIM.find)) {
             A.sfx('plop', { size: 1.3, pan: pan(sx) });
             spout(sx, V.waterY(sv), z * 0.4, z * 0.26, 0.45, sv + 0.001);
@@ -979,9 +1000,10 @@
         hand: what => what === 'down' && (press(), false),
         tap: () => o.t > SKIM.go && !o.sunk && !o.away,
         key(e) {
-          if (e.repeat || o.sunk || o.away || o.t < SKIM.go || !(e.code === 'Space' || e.key === 'Enter' || (e.key >= '1' && e.key <= '9'))) return false;
+          const mine = e.code === 'Space' || e.key === 'Enter' || (e.key >= '1' && e.key <= '9');
+          if (!mine || e.repeat || o.sunk || o.away || o.t < SKIM.go) return false;
           press();
-          return e.code !== 'Space' || !!(e.target.matches && e.target.matches('button')); // Space is also for flies
+          return e.code !== 'Space' || within(e, 'button'); // Space is also for flies
         },
         pose(q, P) {
           const k = low(q);
@@ -1014,7 +1036,8 @@
     // How far it is between the bank (just above 0) and the edge of the water (1). 0 if it is not on its way.
     function air() {
       const T = o.t;
-      return T > o.leaves ? Math.max(0.001, 1 - ramp(T, o.leaves, o.leaves + 0.6)) : T < SKIM.there ? Math.max(0.001, ramp(T, SKIM.up, SKIM.there)) : 0;
+      if (T > o.leaves) return Math.max(0.001, 1 - ramp(T, o.leaves, o.leaves + 0.6));
+      return T < SKIM.there ? Math.max(0.001, ramp(T, SKIM.up, SKIM.there)) : 0;
     }
     function arrive() {
       const y = V.waterY(sv);
@@ -1240,7 +1263,7 @@
     }
     c.restore();
     // the grass, hanging over the sides a little
-    const rug = [[-57 * flip, -45], [-52 * flip, -62], [-22 * flip, -73], [15 * flip, -72], [50 * flip, -62], [58 * flip, -42], [47 * flip, -46], [36 * flip, -39], [24 * flip, -48], [10 * flip, -43], [-4 * flip, -49], [-18 * flip, -41], [-31 * flip, -48], [-44 * flip, -38]],
+    const rug = RUG.map(([x, y]) => [x * flip, y]),
       grass = () => {
         c.beginPath();
         smooth(c, rug);
@@ -1285,6 +1308,11 @@
     c.fillStyle = '#e2c597';
     c.fillText(sign, 0, 0);
   }
+  // The edge of the grass, all the way round.
+  const RUG = [
+    ...[[-57, -45], [-52, -62], [-22, -73], [15, -72], [50, -62], [58, -42], [47, -46]],
+    ...[[36, -39], [24, -48], [10, -43], [-4, -49], [-18, -41], [-31, -48], [-44, -38]]
+  ];
   // Which way it breaks.
   const CRACK = [[1, -96], [-6, -72], [7, -52], [-6, -35], [8, -17], [-3, 0], [1, 20]];
   function digging(t, done) {
@@ -1327,7 +1355,8 @@
         hero = V.hero,
         tall = hero.hats.reduce((n, h) => n + (HAT_TALL[h] || 24), 0) / 100,
         inFront = V.toads.filter(q => q.v > near && !q.away && !q.on),
-        cover = (x, q, w, h, k) => (Math.max(0, Math.min(x + half, q.x + w) - Math.max(x - half, q.x - w)) * Math.max(0, Math.min(y, q.y) - Math.max(y - high, q.y - h)) * k) / (half * 2 * high),
+        both = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c)), // how much two stretches have in common
+        cover = (x, q, w, h, k) => (both(x - half, x + half, q.x - w, q.x + w) * both(y - high, y, q.y - h, q.y) * k) / (half * 2 * high),
         xs = [],
         n = 34;
       for (let i = 0; i <= n; i++) {
@@ -1353,8 +1382,7 @@
       return best;
     }
     // The way it goes: first to the nearer end of them, and then along all three.
-    const last = list[2].x > at.x || list[0].x > at.x ? 1 : -1,
-      from = Math.abs(at.x - list[0].x) < Math.abs(at.x - list[2].x) ? list[0].x - U * 0.1 : list[2].x + U * 0.1,
+    const from = Math.abs(at.x - list[0].x) < Math.abs(at.x - list[2].x) ? list[0].x - U * 0.1 : list[2].x + U * 0.1,
       to = from < list[1].x ? list[2].x + U * 0.1 : list[0].x - U * 0.1,
       L1 = Math.abs(from - at.x),
       L = L1 + Math.abs(to - from);
@@ -1366,7 +1394,10 @@
       done(1);
     };
     // Which one is there, if any.
-    const lumpAt = (x, y) => list.find(q => q.up && !q.open && Math.abs(x - q.x) < Math.max(24, 58 * s) && y > ground() - Math.max(48, 96 * s) && y < ground() + Math.max(14, 20 * s));
+    const lumpAt = (x, y) => {
+      const h = ground() - y;
+      return list.find(q => q.up && !q.open && Math.abs(x - q.x) < Math.max(24, 58 * s) && h < Math.max(48, 96 * s) && h > -Math.max(14, 20 * s));
+    };
     function choose(q) {
       if (!q || o.dug >= 0 || o.told || !q.up || o.t < q.up + 0.2) return false;
       const l = R.dig(t, q.i);
@@ -1398,12 +1429,16 @@
     function free(q) {
       const f = q.l.fly && V.flies.find(f => f.uid === q.l.fly);
       if (!f) return;
-      Object.assign(f, { x: q.x, y: ground() - 50 * s, grow: 0.3, vx: rnd(-0.2, 0.2) * U, vy: -U * 0.5, wx: clamp(q.x + rnd(-0.12, 0.12) * U, U * 0.12, W - U * 0.14), wy: ground() - U * rnd(0.24, 0.32), wait: 0 });
+      Object.assign(f, { x: q.x, y: ground() - 50 * s, grow: 0.3, vx: rnd(-0.2, 0.2) * U, vy: -U * 0.5, wait: 0 });
+      f.wx = clamp(q.x + rnd(-0.12, 0.12) * U, U * 0.12, W - U * 0.14);
+      f.wy = ground() - U * rnd(0.24, 0.32);
     }
     function crumbs(x, y, n, k) {
       if (V.calm) n /= 3;
-      for (let i = 0; i < n && V.bits.length < 250; i++)
-        V.bits.push({ x: x + rnd(-24, 24) * s, y, vx: rnd(-0.32, 0.32) * U * k, vy: -U * rnd(0.12, 0.5) * k, t: 0, life: rnd(0.4, 0.8), s: U * rnd(0.004, 0.009), col: pick(MUD), spin: rnd(-6, 6) });
+      for (let i = 0; i < n && V.bits.length < 250; i++) {
+        const [vx, vy] = [rnd(-0.32, 0.32) * U * k, -U * rnd(0.12, 0.5) * k];
+        V.bits.push({ x: x + rnd(-24, 24) * s, y, vx, vy, t: 0, life: rnd(0.4, 0.8), s: U * rnd(0.004, 0.009), col: pick(MUD), spin: rnd(-6, 6) });
+      }
     }
     return open(
       Object.assign(o, {
@@ -1543,7 +1578,10 @@
       }
       if (w > 1) {
         c.beginPath();
-        smooth(c, [[x - w * 1.15, y + h * 0.08], [x - w * 0.75, y - h * 0.18], [x - w * 0.42, y - h * 0.8], [x, y - h * 1.05], [x + w * 0.42, y - h * 0.8], [x + w * 0.75, y - h * 0.18], [x + w * 1.15, y + h * 0.08], [x, y + h * 0.2]]);
+        smooth(
+          c,
+          HILL.map(([a, b]) => [x + a * w, y + b * h])
+        );
         c.lineWidth = Math.max(2, U * 0.006);
         c.strokeStyle = '#20150d';
         c.stroke();
@@ -1555,7 +1593,10 @@
         c.fillStyle = col;
         c.fill();
         c.restore();
-        for (let i = -3; i < 4; i++) TE.backdrop.blade(c, x + i * w * 0.17, y - h * (0.98 - Math.abs(i) * 0.09), U * (0.018 + ((i * 7) & 3) * 0.003), i * U * 0.004, 0, 2.6, i % 2 ? col : L.near);
+        for (let i = -3; i < 4; i++) {
+          const [bx, by] = [x + i * w * 0.17, y - h * (0.98 - Math.abs(i) * 0.09)];
+          TE.backdrop.blade(c, bx, by, U * (0.018 + ((i * 7) & 3) * 0.003), i * U * 0.004, 0, 2.6, i % 2 ? col : L.near);
+        }
       }
       c.globalAlpha = 1;
     }
@@ -1668,6 +1709,8 @@
       }
     }
   }
+  // The swelling: how far across, how far up.
+  const HILL = [[-1.15, 0.08], [-0.75, -0.18], [-0.42, -0.8], [0, -1.05], [0.42, -0.8], [0.75, -0.18], [1.15, 0.08], [0, 0.2]];
   const FOUND = { flies: 'mostly flies', odd: 'somebody odd', box: 'a box', worm: 'a worm' };
   // What there may be in a lump of mud. O: how long it has been open. q.quiet: it is only being shown.
   const SHOWN = {
@@ -1683,8 +1726,9 @@
         const k = t / life,
           a = i * 2.4 + q.seed + t * 5,
           r = U * (q.quiet ? 0.05 : 0.13) * eOut(k) * (0.5 + 0.5 * ((i * 7) % 5) * 0.25);
+        const up = U * (0.06 + (q.quiet ? 0.12 : 0.24) * eOut(k));
         c.globalAlpha = Math.min(1, (1 - k) * 4) * (q.quiet ? 0.8 : 1);
-        drawFly(c, id, q.x + Math.cos(a) * r, y - U * 0.06 - U * (q.quiet ? 0.12 : 0.24) * eOut(k) + Math.sin(a) * r * 0.5, U * 0.044, V.t + i, Math.cos(a) * 0.4);
+        drawFly(c, id, q.x + Math.cos(a) * r, y - up + Math.sin(a) * r * 0.5, U * 0.044, V.t + i, Math.cos(a) * 0.4);
       }
     },
     // It is a real one, and is flying about already. If it is not yours, it was only a gold one, on its way through.
@@ -1721,7 +1765,8 @@
         V.say({ x: q.x, y: y + V.U * 0.02, size: V.U * 0.17, dropY: 0, hop: 0, v: 0.03 }, 'sorry', 'A worm', 1.2);
         A.sfx('worm', { pan: pan(q.x) });
       }
-      worm(c, q.x, y + V.U * 0.012, (V.U * (q.quiet ? 0.1 : 0.125)) / 100, up, q.quiet ? 0 : soft(ramp(O, 0.4, 0.62)) * (1 - soft(ramp(O, 1, 1.2))), q.seed);
+      const bow = q.quiet ? 0 : soft(ramp(O, 0.4, 0.62)) * (1 - soft(ramp(O, 1, 1.2)));
+      worm(c, q.x, y + V.U * 0.012, (V.U * (q.quiet ? 0.1 : 0.125)) / 100, up, bow, q.seed);
     }
   };
   // A box, for whenever there is nobody to ask what they look like (box.js).
@@ -1788,7 +1833,7 @@
     c.fill('nonzero');
     line(c, [P[3], [(P[4][0] + P[3][0]) / 2, (P[4][1] + P[3][1]) / 2], P[4], P[5]], 21, TE.light.col('#d99a7d', 'near')); // it is a grown worm
     line(c, P.slice(1).map(([x, y]) => [x + 4, y]), 3.6, 'rgba(255,226,205,.5)');
-    for (const i of [1, 2, 6, 7, 8]) line(c, [[P[i][0] - 7, P[i][1] - 1], [P[i][0], P[i][1] + 1.6], [P[i][0] + 7, P[i][1] - 1]], 1.6, 'rgba(67,33,26,.4)');
+    for (const [x, y] of [1, 2, 6, 7, 8].map(i => P[i])) line(c, [[x - 7, y - 1], [x, y + 1.6], [x + 7, y - 1]], 1.6, 'rgba(67,33,26,.4)');
     // two small eyes, and brows that have gone up in the middle
     const ex = hx + bow * 3,
       ey = hy + bow * 5;
@@ -1909,8 +1954,9 @@
         while (o.next < TWENTY && T >= o.t0 + o.next * 0.09) {
           const u = (o.next + 1) / (TWENTY + 1),
             v = lerp(h.v, -0.02, Math.sin(u * Math.PI)),
-            x = clamp(h.x - Math.sin(u * TAU) * W * 0.41, U * 0.08, W - U * 0.12);
-          o.line.push({ i: o.next, id: h.id, x, y: V.waterY(v), u: x / W, v, size: (h.size * (0.4 + 0.5 * v)) / (0.4 + 0.5 * h.v), t: 0, a: 0, open: 0, ...PLAIN() });
+            x = clamp(h.x - Math.sin(u * TAU) * W * 0.41, U * 0.08, W - U * 0.12),
+            size = (h.size * (0.4 + 0.5 * v)) / (0.4 + 0.5 * h.v);
+          o.line.push({ ...plain(), i: o.next, id: h.id, x, y: V.waterY(v), u: x / W, v, size, t: 0, a: 0, open: 0 });
           o.next++;
         }
         if (o.next >= TWENTY && T > o.t0 + TWENTY * 0.09 + 0.25) finish();
@@ -1933,7 +1979,11 @@
         const d = Math.hypot(g.x - q.x, g.y - q.y);
         if (V.plain(g) && !g.still && d < bd) [f, bd] = [g, d];
       }
-      if (!f) V.flies.push((f = V.newFly('fly', { x: clamp(q.x + rnd(-0.1, 0.1) * U, 20, W - 20), y: Math.max(U * 0.12, q.y - rnd(0.3, 0.45) * U), grow: 0.8, look: tierFly() })));
+      if (!f) {
+        const x = clamp(q.x + rnd(-0.1, 0.1) * U, 20, W - 20);
+        f = V.newFly('fly', { x, y: Math.max(U * 0.12, q.y - rnd(0.3, 0.45) * U), grow: 0.8, look: tierFly() });
+        V.flies.push(f);
+      }
       f.held = true;
       V.shoot(q, f, {
         w: 0.95,
@@ -2011,7 +2061,11 @@
   }
   const TWENTY = 20,
     // what scene.js wants to know about anybody who has a tongue
-    PLAIN = () => ({ rise: 1, look: { x: 0, y: -0.6 }, aim: { x: 0, y: -0.6 }, dx: 0, dip: 0, dropY: 0, hop: 0, lean: 0, sq: 0, sqv: 0, busy: 0, gulp: 0, seed: 1, gape: 0, aimed: 0, lick: null });
+    plain = () => {
+      const q = { rise: 1, seed: 1, lick: null, look: { x: 0, y: -0.6 }, aim: { x: 0, y: -0.6 } };
+      for (const k of ['dx', 'dip', 'dropY', 'hop', 'lean', 'sq', 'sqv', 'busy', 'gulp', 'gape', 'aimed']) q[k] = 0;
+      return q;
+    };
   // What goes over: bright in the middle, and a hard edge in front. Painted once.
   let bar = null;
   function beam() {
@@ -2041,27 +2095,30 @@
 
   /* ---------- small ones ---------- */
   // What a hundred of them do now and then, a second or two of it, and nobody has to do anything. o: { id, step(dt) ... }, like the large ones.
-  // Three come over together, and each of them goes round once, one after another.
+  // Whoever is up there goes round once, one after another. If there is nobody, three of them come over together, for this.
   function looping() {
     const { U, H } = V,
       d = Math.random() < 0.5 ? 1 : -1,
       top = (V.hudH + U * 0.16) / H,
-      list = [0, 1, 2].map(i => ({ id: 'flying', d, t: 0.02 - 0.15 * i, y0: top + 0.035 * i, size: U * 0.09, life: 3, aim: { x: 0, y: 0 }, look: { x: 0, y: 0 }, open: 0 })),
+      one = i => ({ ...plain(), id: 'flying', d, t: 0.02 - 0.15 * i, y0: top + 0.035 * i, size: U * 0.09, life: 3, open: 0 }),
+      up = V.gliders.filter(q => q.t > 0.12 && q.t < 0.75 && !q.loop),
+      list = up.length ? up.slice(0, 3) : [0, 1, 2].map(one),
+      from = up.length ? 0.1 : 0.9,
       o = { id: 'three' };
-    if (V.gliders.length > 2 || shows.some(o => o.id === 'flying')) return;
-    V.gliders.push(...list);
+    if (shows.some(o => o.id === 'flying')) return; // they have something better to do
+    if (!up.length) V.gliders.push(...list);
     A.sfx('leap', { v: 0.3 });
     open(
       Object.assign(o, {
         step() {
           list.forEach((q, i) => {
-            const k = ramp(o.t, 0.9 + i * 0.34, 1.6 + i * 0.34),
+            const k = ramp(o.t, from + i * 0.34, from + 0.7 + i * 0.34),
               a = soft(k) * TAU,
               r = U * 0.085;
-            q.loop = V.calm || k <= 0 || k >= 1 ? null : { x: d * Math.sin(a) * r, y: (Math.cos(a) - 1) * r, turn: -d * a };
-            if (k <= 0 || q.fed) return;
-            // there is always one about, up there
-            q.fed = true;
+            q.loop = V.calm || k <= 0 || k >= 1 ? null : { x: q.d * Math.sin(a) * r, y: (Math.cos(a) - 1) * r, turn: -q.d * a };
+            if (k <= 0 || q.fed === o) return;
+            // there is always a fly about, up there
+            q.fed = o;
             q.open = 1;
             const f = V.flies.find(f => V.plain(f) && !f.still && Math.hypot(f.x - q.x, f.y - q.y) < U * 0.3);
             if (!f) return;
@@ -2069,7 +2126,7 @@
             V.smack(f.x, f.y, f.size * 0.5);
             A.sfx('bead', { i: i * 2 + 2, pan: pan(f.x) });
           });
-          if (o.t > 4) o.over = true;
+          if (o.t > from + 1.7) o.over = true;
         }
       })
     );
@@ -2175,10 +2232,9 @@
 
   /* ---------- for the buttons ---------- */
   // Each in a circle of radius r, in plain colours.
-  const LINE = '#0d3a35';
   function outlined(c, w, col, path) {
     c.lineCap = c.lineJoin = 'round';
-    for (const [k, s] of [[w * 2.4, LINE], [w, col]]) {
+    for (const [k, s] of [[w * 2.4, INK], [w, col]]) {
       path();
       c.lineWidth = k;
       c.strokeStyle = s;
@@ -2240,7 +2296,7 @@
   TE.acts.c = { shows }; // what is going on, for the test bench
 
   /* ---------- what it sounds like ---------- */
-  const { tone, hiss, hit, grit, rattle, hz, degree, out: panned, VOICES } = A.kit,
+  const { tone, hiss, hit, grit, rattle, hz, degree, out: panned } = A.kit,
     deg = d => degree(d, A.state.night > 0.5);
   Object.assign(A.SFX, {
     // Up, and gone.
@@ -2259,7 +2315,8 @@
       const n = o.n || 1,
         f = hz(deg(4 + n) + 24),
         v = (o.neat ? 1.35 : 1.05) * (o.v || 1);
-      if (o.of === 'ice') tone(d, t, 'sine', [[0, 2600 + n * 200], [0.03, 900 + n * 60], [0.2, 240]], [[0.002, 0.3 * v], [0.24, 0]]); // which is what a lake says when you do this to it
+      // on ice it is what a lake says when you do this to it
+      if (o.of === 'ice') tone(d, t, 'sine', [[0, 2600 + n * 200], [0.03, 900 + n * 60], [0.2, 240]], [[0.002, 0.3 * v], [0.24, 0]]);
       else hiss(d, t, 0.05 + 0.02 * n, 0.5 * v, 2600, 900, 0.7);
       hit(d, t, { type: 'triangle', f: [[0, f * 1.6], [9, f]], a: 1, d: 300 + n * 40, l: 0.3 * v });
       hit(d, t, { f: f * 2.01, a: 1, d: 220 + n * 30, l: 0.12 * v });
@@ -2270,7 +2327,8 @@
     bloop(d, t) {
       tone(d, t, 'sine', [[0, 330], [0.09, 120], [0.2, 260]], [[0.006, 0.42], [0.1, 0.3], [0.24, 0]]);
       hiss(d, t, 0.12, 0.3, 900, 300, 0.7);
-      for (let i = 0; i < 4; i++) tone(d, t + 0.34 + i * 0.13, 'sine', [[0, 300 + i * 70], [0.05, 620 + i * 90]], [[0.008, 0.09 - i * 0.015], [0.07, 0]]);
+      for (let i = 0; i < 4; i++)
+        tone(d, t + 0.34 + i * 0.13, 'sine', [[0, 300 + i * 70], [0.05, 620 + i * 90]], [[0.008, 0.09 - i * 0.015], [0.07, 0]]);
     },
     // One more lump. Each of the three is a little higher than the last.
     mudup(d, t, o) {
@@ -2289,7 +2347,8 @@
     // Three things that are good news,
     mudflies(d, t) {
       A.SFX.mudopen(d, t, {});
-      for (let i = 0; i < 9; i++) hit(panned(d, Math.sin(i * 2) * 0.6, t), t + 0.02 + i * 0.03, { type: 'triangle', f: hz(deg(5 + i) + 24), a: 2, d: 210, l: 0.12 });
+      for (let i = 0; i < 9; i++)
+        hit(panned(d, Math.sin(i * 2) * 0.6, t), t + 0.02 + i * 0.03, { type: 'triangle', f: hz(deg(5 + i) + 24), a: 2, d: 210, l: 0.12 });
     },
     mudodd(d, t) {
       A.SFX.mudopen(d, t, {});
@@ -2306,7 +2365,10 @@
       tone(d, t + 0.12, 'triangle', [[0, hz(deg(5) + 12)], [0.16, hz(deg(4) + 12)], [0.4, hz(deg(2) + 12)]], [[0.02, 0.16], [0.3, 0.1], [0.45, 0]]);
     },
     worm(d, t) {
-      for (const [at, n] of [[0, 9], [0.13, 7]]) tone(d, t + at, 'sine', [[0, hz(deg(n) + 36)], [0.09, hz(deg(n) + 36) * 0.86]], [[0.01, 0.07], [0.12, 0]]);
+      for (const [at, n] of [[0, 9], [0.13, 7]]) {
+        const f = hz(deg(n) + 36);
+        tone(d, t + at, 'sine', [[0, f], [0.09, f * 0.86]], [[0.01, 0.07], [0.12, 0]]);
+      }
     },
     // A motor, a light, and something that slides. Clunk at both ends.
     copier(d, t, o) {
@@ -2315,7 +2377,8 @@
         hit(d, t + at, { type: 'triangle', f: [[0, 190], [18, 92]], a: 1, d: 70, l: 0.34 });
         grit(d, t + at, { f: 1500, f1: 600, q: 0.9, a: 1, d: 34, l: 0.3 });
       }
-      tone(d, t + 0.05, 'sawtooth', [[0, hz(deg(0) + 12)], [s * 0.5, hz(deg(1) + 12)], [s, hz(deg(0) + 12)]], [[0.06, 0.075], [s - 0.1, 0.075], [s, 0]], { type: 'lowpass', f: 700, q: 2 });
+      const motor = [[0, hz(deg(0) + 12)], [s * 0.5, hz(deg(1) + 12)], [s, hz(deg(0) + 12)]];
+      tone(d, t + 0.05, 'sawtooth', motor, [[0.06, 0.075], [s - 0.1, 0.075], [s, 0]], { type: 'lowpass', f: 700, q: 2 });
       hiss(d, t + 0.04, s, 0.13, 1400, 3200, 1.4);
       tone(d, t + 0.05, 'sine', [[0, hz(deg(5) + 24)], [s, hz(deg(7) + 24)]], [[0.1, 0.05], [s * 0.8, 0.05], [s, 0]]);
     },
