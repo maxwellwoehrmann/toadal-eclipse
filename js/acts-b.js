@@ -105,7 +105,7 @@
   const bulks = {};
   function bulk(kind) {
     if (bulks[kind]) return bulks[kind];
-    const b = { x: 0, y: 0, w: 1, h: 1 };
+    const b = { x: 0, y: 0, w: 1, h: 1, mid: -40 };
     try {
       const cv = sheet(110, 85),
         c = cv.getContext('2d', { willReadFrequently: true });
@@ -122,12 +122,14 @@
       let vx = 0,
         vy = 0;
       each((x, y) => ((vx += (x - X) ** 2), (vy += (y - Y) ** 2)));
-      if (n > 200) Object.assign(b, { x: X, y: Y + 7.4, w: Math.sqrt(vx / n) / 34, h: Math.sqrt(vy / n) / 24 });
+      if (n > 200) Object.assign(b, { mid: Y, x: X, y: Y + 7.4, w: Math.sqrt(vx / n) / 34, h: Math.sqrt(vy / n) / 24 });
     } catch (_) {
       // nobody is allowed to look at the picture. Then it is as it was in the first one
     }
     return (bulks[kind] = b);
   }
+  // And where the heart is, from the ground up, as a share of its size: a little under the middle of it, whoever it is.
+  const chest = id => (-bulk(id).mid * 0.71) / 100;
   // Small ones, painted once each: on the way up, on the way down with their eyes shut, and the part of them that is above the water.
   function tiny(how, z) {
     const id = TE.variants.dress('common'),
@@ -2602,6 +2604,14 @@
       at = (u, v) => [x0 + u * L, y0 + (v + Math.sin(t * 1.7 - u * 3.4) * 0.055 * u * u) * L],
       way = pts => pts.forEach((p, i) => (i ? c.lineTo(...at(...p)) : c.moveTo(...at(...p))));
     if (a < 0.05 || x0 < -L) return;
+    c.save();
+    if (s.R > 0) {
+      // you are not made of glass yet, and he is under your lily pad
+      c.beginPath();
+      c.rect(-20, -20, W + 40, V.H + 40);
+      c.arc(s.C[0], s.C[1], s.R + U * 0.02, 0, TAU, true);
+      c.clip('evenodd');
+    }
     c.globalAlpha = a;
     c.lineJoin = c.lineCap = 'round';
     c.beginPath();
@@ -2665,7 +2675,8 @@
     c.fillStyle = '#effcff';
     c.fill();
     beating(c, ...at(0.245, 0.03), L * 0.085, lub(lerp(s.t * 0.5, s.t, soft(ramp(s.t, 8, 13)))), a);
-    if (x0 < W * 0.62 && s.quietly && !s.end && TE.main.once('carp')) TE.main.voice('There is somebody down there. There always has been.', { p: 4 });
+    c.restore();
+    if (x0 + L * 0.3 < W * 0.5 && s.quietly && !s.end && TE.main.once('carp')) TE.main.voice('There is somebody down there. There always has been.', { p: 4 });
   }
   const beating = (c, x, y, z, b, a) => {
     const f = z * (1.5 + 0.55 * b);
@@ -2709,16 +2720,7 @@
         at = V.place(q),
         size = q.size0 || at.size || q.size,
         id = TE.variants.of(q.size0 ? { id: 'flying' } : q);
-      one(
-        id,
-        p.x + (q.dx || 0),
-        p.y + (q.dip || 0),
-        size,
-        clear(s, p.x, p.y - size * 0.4),
-        q,
-        q,
-        TE.toads.LOOKS[id].custom === 'surinam' ? 0.02 : 0.29
-      );
+      one(id, p.x + (q.dx || 0), p.y + (q.dip || 0), size, clear(s, p.x, p.y - size * 0.4), q, q, chest(id));
     }
   }
   function drawGlass(c, W, H, U) {
@@ -2996,8 +2998,9 @@
     // what is left of it is a drawing in light, and a heart
     const a = 1 - pose.fade;
     c.globalAlpha = a * 0.9;
-    blown(c, TE.variants.of(q), foot.x, foot.y, foot.size);
-    beating(c, foot.x, foot.y - foot.size * 0.29, foot.size * 0.19, lub((V.t - q.clear) * 1.7), a);
+    const id = TE.variants.of(q);
+    blown(c, id, foot.x, foot.y, foot.size);
+    beating(c, foot.x, foot.y - foot.size * chest(id), foot.size * 0.19, lub((V.t - q.clear) * 1.7), a);
   });
 
   /* ---------- for the buttons ---------- */
