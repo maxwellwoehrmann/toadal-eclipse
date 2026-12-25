@@ -300,6 +300,8 @@
     const share = D.perSecAll ? d.total / D.perSecAll : 0;
     return `${fmt(d.total)} a second` + (share > 0.005 ? `, ${Math.round(share * 100)}% of the pond` : '');
   }
+  // 0.09 is 9% more, and 219 is 220× as much, because nobody can picture 21,900%.
+  const muchMore = v => (v < 4 ? Math.max(1, Math.round(v * 100)) + '% more' : fmt(Math.round(1 + v)) + '× as much');
   // What another one would do for the whole pond, with everything that comes of it. Worked out about once a second for each kind.
   const worths = {};
   function worth(id, k) {
@@ -565,7 +567,7 @@
       set(
         $('#metaNote'),
         n
-          ? `That makes all flies worth ${Math.max(1, Math.round((n * (X.SPAWN_EACH + D.add('spawn.each')) * 100) / D.spawnBonus))}% more, in every life after this one. The next is ${wait(need + S.flies)}.`
+          ? `That makes all flies worth ${muchMore((n * (X.SPAWN_EACH + D.add('spawn.each'))) / D.spawnBonus)}, in every life after this one. The next is ${wait(need + S.flies)}.`
           : `You are ${fmt(need)} flies away from feeling the urge${income() > 0 ? ', about ' + span(need / income()) : ''}.`
       );
     }
