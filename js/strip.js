@@ -143,8 +143,44 @@
     sprites.set(key, cv);
     return cv;
   }
+  // What it does, as small as it goes: a badge at the shoulder of whoever does it, if there is a picture of it (acts-*.js).
+  const iconOf = q => {
+    const o = TE.acts.list[q.verb ? 'verb.' + q.verb : 'giga.' + q.kind];
+    return o && o.icon;
+  };
+  function badge(q, r, asleep) {
+    const d = Math.min(3, root.devicePixelRatio || 1),
+      key = ['badge', q.verb || q.kind, Math.round(r * 4), asleep, d].join('|');
+    let cv = sprites.get(key);
+    if (cv) return cv;
+    cv = paper(r * 2 * d);
+    const c = cv.getContext('2d');
+    c.scale(d, d);
+    c.translate(r, r);
+    const disc = (rad, col) => {
+      c.beginPath();
+      c.arc(0, 0, rad, 0, TAU);
+      c.fillStyle = col;
+      c.fill();
+    };
+    disc(r, asleep ? '#5d9a86' : CREAM);
+    disc(r - 1.6, q.verb ? mix(POND, X.ELEMENT[q.verb].col, 0.3) : '#1f544c');
+    c.save();
+    c.beginPath();
+    c.arc(0, 0, r - 1.6, 0, TAU);
+    c.clip();
+    try {
+      iconOf(q)(c, r - 1.6);
+    } catch (e) {
+      V.oops(e);
+    }
+    c.restore();
+    if (asleep) disc(r - 1.6, 'rgba(8,40,42,.5)');
+    sprites.set(key, cv);
+    return cv;
+  }
   // The rim, the picture, and the ring that fills up. (0, 0) is the middle, R the outside. o: { art(c, r), k: how far it has got (1 is ready),
-  // now: twice as good, run: what is left of it while it goes on, secs: a number to go in front }
+  // now: twice as good, run: what is left of it while it goes on, secs: a number to go in front, badge: a small picture for its shoulder }
   function dial(c, R, o) {
     const w = Math.max(3, R * 0.09),
       r = R - w,
@@ -170,7 +206,12 @@
     if (o.run !== undefined) ring(R - w / 2, w + 0.6, GOLD, o.run);
     else if (o.k < 1) ring(R - w / 2, w + 0.6, LEAF, o.k);
     if (o.secs) V.text(c, 0, R * 0.62, String(o.secs), R * 0.72, CREAM, 0.3);
+    else if (o.badge) {
+      const b = R * SMALL;
+      c.drawImage(o.badge, R + 1 - b * 2, R + 1 - b * 2, b * 2, b * 2);
+    }
   }
+  const SMALL = 0.42; // how large the badge is
 
   /* ---------- where it is ---------- */
   function where() {
@@ -402,6 +443,7 @@
         run,
         secs,
         now: b.now,
+        badge: iconOf(q) && badge(q, R * SMALL, k < 1 && !b.act),
         art: (c, r) => {
           const s = sprite(q, r, mood === 'shut' && k >= 1 ? 'blink' : mood);
           c.drawImage(s, -r, -r, r * 2, r * 2);
@@ -555,6 +597,7 @@
       rests = mins(Math.round(q.secs / 5) * 5);
     return {
       name: q.name,
+      pic: iconOf(q),
       who: q.rare ? q.rare.m : q.lv > 1 ? `Level ${q.lv}, ${25 * Math.min(4, q.lv - 1)}% stronger` : '',
       key: i >= 0 && i < 9 ? i + 1 : '',
       does: q.does,
@@ -578,6 +621,8 @@
     if (slip._h === inner) return;
     slip._h = inner;
     slip.innerHTML = inner;
+    const pic = slip.querySelector('canvas');
+    if (pic) TE.ui.paint(pic, 34, 34, c => c.drawImage(badge(open.b.q, 17, false), 0, 0, 34, 34));
     const a = open.n.getBoundingClientRect(),
       dial = (open.n.querySelector('.dial') || open.n).getBoundingClientRect(),
       w = slip.offsetWidth,
@@ -589,7 +634,7 @@
     slip.style.setProperty('--tail', clamp(mid - x, 18, w - 18) + 'px');
   }
   const full = o =>
-    `<p class="top"><b>${esc(o.name)}</b>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</p>${o.who ? `<p class="who">${esc(o.who)}</p>` : ''}<p>${esc(o.does)}</p>${o.when ? `<p class="when${o.gold ? ' gold' : ''}">${esc(o.when)}</p>` : ''}${o.rest ? `<p class="soft">${esc(o.rest)}</p>` : ''}`;
+    `<p class="top">${o.pic ? '<canvas></canvas>' : ''}<b>${esc(o.name)}</b>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</p>${o.who ? `<p class="who">${esc(o.who)}</p>` : ''}<p>${esc(o.does)}</p>${o.when ? `<p class="when${o.gold ? ' gold' : ''}">${esc(o.when)}</p>` : ''}${o.rest ? `<p class="soft">${esc(o.rest)}</p>` : ''}`;
   function word(b, text) {
     if (telling()) return;
     open = { b: b.q ? b : null };
@@ -688,7 +733,7 @@
       open = { b };
       const again = S.told.ab ? '' : matchMedia('(pointer: coarse)').matches ? 'Hold it to read this again.' : 'Point at it to read this again.';
       S.told.ab = 1;
-      put(b.n, 'new', full({ name: q.name, does: q.does, rest: again }), ms() + (again ? 8500 : 7000));
+      put(b.n, 'new', full({ name: q.name, pic: iconOf(q), does: q.does, rest: again }), ms() + (again ? 8500 : 7000));
     };
     setTimeout(tell, still() ? 0 : 420);
   }

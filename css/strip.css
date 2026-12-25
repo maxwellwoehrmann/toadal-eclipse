@@ -356,8 +356,13 @@
 #slip .top {
   display: flex;
   align-items: center;
-  gap: 10px;
-  justify-content: space-between;
+  gap: 9px;
+}
+#slip .top b {
+  flex: 1;
+}
+#slip .top canvas {
+  margin: -4px 0 -3px -4px;
 }
 #slip b {
   font: 400 19px/1.1 var(--fat);

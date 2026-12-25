@@ -3,7 +3,8 @@
      TE.acts.add('giga.peeper', { cast(t, done) { ... }, small(p) { ... }, icon(c, r) { ... } })
    or 'verb.storm' and so on, for what comes out of an egg.
      cast(t, done)   show it. t is what g.rares.cast() made (see begin() there): t.time, t.power, t.best, t.mod ... Call done(score) once, 0 to 1.
-     small(p)        a kind that is grown up does its trick by itself, for a second or two, and nobody has to do anything. p: { kind, n }
+     small(p)        a kind that is grown up does its trick by itself, for a second or two, and nobody has to do anything. p: { kind, n }.
+                     p.told = true: you have shown the sum as well
      icon(c, r)      for its button: paints in a circle of radius r around (0, 0)
    and if you like:
      hint            what there is to do, in a few words: 'Tap on the beat'. It is on the water with the time that is left, for as long as the
@@ -12,12 +13,15 @@
    What you may say on t: t.at = { x, y } is where the sum comes from, instead of over your head. t.word: what is said over it, if it is not to be
    one of ours. t.told = true: you have shown the sum yourself. t.auto: nobody pressed anything, so make less of it.
    Look at t.done: it is true as soon as it is over, whoever ended it. One goes on at a time. If a file breaks, or never says that it is done, or
-   the pond is left in the middle of it, it ends here, and it has been paid. Whatever has nobody to show it gets a ring on the water. */
+   the pond is left in the middle of it, it ends here, and it has been paid. Whatever has nobody to show it gets a ring on the water.
+   For everybody else: TE.acts.now is what is going on (t, or null), full() whether there is no room for another one just now. To have one go off
+   as if its button had been pressed, whatever was pressed: TE.strip.use('giga.peeper'). */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
   const V = TE.scene,
     A = TE.audio,
+    X = TE.data,
     { oval } = TE.draw,
     list = {};
   const $ = q => document.querySelector(q),
@@ -96,8 +100,8 @@
   function cut() {
     for (const t of [...line.splice(0), ...(now ? [now.t] : [])]) {
       t.told = true;
-      settle(t, 0.5);
-      t.done = true; // if the rules have forgotten about it already
+      if (TE.game.rares.open.includes(t)) settle(t, 0.5); // or else the rules have forgotten about it, and this is another life
+      t.done = true;
     }
     if (now) end(now);
   }
@@ -116,18 +120,20 @@
 
   /* ---------- how long, and what to do ---------- */
   // In the place where the narrator speaks: what there is to do, and under it what is left of the time. He waits until it is over.
+  const hand = buff => () => `Your catches are worth ${X.BUFF[buff].fx[0][2]}×`;
   const HINT = {
     'giga.peeper': 'Tap on the beat',
-    'giga.redeye': 'Your catches are worth 4×',
+    'giga.redeye': hand('stare'),
     'giga.bullfrog': 'Push the flies its way',
     'giga.dart': 'Every catch takes its neighbours',
     'giga.wood': 'Crack the ice',
     'giga.cane': 'Tap to take it in time',
     'giga.glass': 'Touch nothing',
     'giga.flying': 'Steer',
+    'giga.spadefoot': t => (t.raining ? 'Tap where it should strike' : ''),
     'giga.purple': 'You may have one',
     'giga.goliath': 'Tap as it lands',
-    'verb.frost': 'Your catches are worth 3×',
+    'verb.frost': hand('chill'),
     'verb.ember': 'Every catch sets fire to the next',
     'verb.gold': 'Every catch pays double'
   };
@@ -135,7 +141,7 @@
     bar = null;
   const words = n => {
     const id = n.t.verb ? 'verb.' + n.t.verb : 'giga.' + (n.t.q.row.id || n.t.kind),
-      h = n.t.hint !== undefined ? n.t.hint : n.o && n.o.hint !== undefined ? n.o.hint : id === 'giga.spadefoot' && n.t.raining ? 'Tap where it should strike' : HINT[id];
+      h = n.t.hint !== undefined ? n.t.hint : n.o && n.o.hint !== undefined ? n.o.hint : HINT[id];
     return (typeof h === 'function' ? h(n.t) : h) || '';
   };
   function show(n) {
@@ -189,7 +195,7 @@
       word = t.word !== undefined ? t.word : p.score >= 0.97 ? pick(BEST) : p.score >= 0.8 ? pick(GOOD) : '';
     TE.ui.owe(p.n)(at.x, at.y, { size, wait: 0.62, up: 0.03 });
     if (word) V.pop(at.x, at.y - size * 1.05, word, { size: U * 0.05, col: GOLD, life: 1.9, rise: 0.02 });
-    if (t.best && t.q.best && WHY[t.q.best]) V.pop(at.x, at.y + size * 0.72, '×2 ' + WHY[t.q.best], { size: U * 0.036, col: CREAM, life: 1.5, rise: 0.02 });
+    if (t.best && t.q.best && WHY[t.q.best]) V.pop(at.x, at.y + size * 0.72, '×2 ' + WHY[t.q.best], { size: Math.max(14, U * 0.036), col: CREAM, life: 1.5, rise: 0.02 });
   }
 
   /* ---------- small tricks ---------- */
