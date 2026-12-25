@@ -2352,11 +2352,6 @@
     update,
     voice,
     spoke: () => spokeAt,
-    reading: () => talkMin > 0, // what he has said has only just been said
-    quiet: secs => {
-      talkT = Math.max(talkT, secs); // he has finished, and for so long he does not begin
-      $('#voice').classList.add('off');
-    },
     news,
     roomy: () => matchMedia('(min-width: 640px) and (max-width: 979px) and (min-height: 431px), (min-width: 980px) and (min-height: 1000px)').matches, // as in style.css, .idea em
     show,
@@ -2391,6 +2386,11 @@
     },
     get tab() {
       return tab;
+    },
+    reading: () => talkMin > 0, // what he has said has only just been said
+    quiet: secs => {
+      talkT = Math.max(talkT, secs); // he has finished, and for so long he does not begin
+      $('#voice').classList.add('off');
     },
     hush: () => {
       talk = [];

@@ -70,7 +70,6 @@
   const SAY = {
     start: 'You are a toad. There is a fly.',
     first: 'You are a toad. There was a fly.',
-    shop: 'That was not a fly. It has prices on it.',
     bent: 'This one has a bent wing.',
     missed: 'It got away.',
     bored: 'It had a look at you, and left.',
@@ -80,6 +79,7 @@
     wall: 'There is a fly on the wall. Not in the pond. On the wall.',
     wallGot: 'You did not know you could do that either.',
     silk: 'You have eaten the wrapping as well.',
+    shop: 'That was not a fly. It has prices on it.',
     moon: [
       'That is the Moon. It is 384,400 kilometres away. You have {reach}.',
       'Still the Moon.',
