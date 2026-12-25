@@ -26,7 +26,9 @@
   let g = null,
     S,
     R;
-  const nobody = () => V.only || V.egg || V.leaving || V.noHero || !V.hero || !!(TE.finale && TE.finale.on),
+  // Between two lives there is no nest to be seen. While you are saying goodbye, and in the ending, there is one, and nobody touches it.
+  const away = () => V.only || V.egg || !V.hero,
+    nobody = () => away() || V.leaving || V.noHero || !!(TE.finale && TE.finale.on),
     first = id => TE.main.once(id),
     pan = x => (x / V.W) * 1.4 - 0.7,
     sfx = (name, o) => A.sfx(name, o),
@@ -237,7 +239,7 @@
     list = [];
   V.join('among', () => {
     list.length = 0;
-    if (!g || nobody()) return list;
+    if (!g || away()) return list;
     for (let i = 0; i < row.length; i++) {
       if (!wanted(i) || (sit && sit.i === i && sit.over)) continue;
       row[i].v = NEAR[i];
@@ -525,17 +527,12 @@
   const waiting = [];
   function laid(x, a, b) {
     const e = g && byNumber(x);
-    if (!e || (eggs.has(e.u) && !eggs.get(e.u).fresh)) return;
-    const q = eggs.get(e.u) || newEgg(e, true);
-    if (q.fresh) {
-      q.fresh = false;
-      a = a || q.a;
-      b = b || q.b;
-    }
+    if (!e || eggs.has(e.u)) return; // it is there already
+    const q = newEgg(e, true);
     a = a || S.rares.find(r => r.l === e.a.l);
     b = b || S.rares.find(r => r.l === e.b.l);
     if (nobody() || TE.lives.fast || !a || !b) return void (q.pop = 1);
-    if (show) return void waiting.push([e, a, b]);
+    if (show) return void waiting.push([q, a, b]);
     begin(q, a, b);
   }
   function begin(q, a, b) {
@@ -578,12 +575,13 @@
       p = spot(q.i),
       h = V.hero,
       quick = V.calm ? 1.5 : s.rate;
+    if (!s.t && document.querySelector('dialog')) return; // when you are looking
     s.was = s.t;
     s.t += dt * quick;
     const t = s.t,
       now = at => s.was < at && t >= at,
       top = p.y - p.z * 0.5;
-    if (nobody() || !S.eggs.includes(q.e)) return over();
+    if (!S.eggs.includes(q.e)) return over();
     s.actors.forEach((a, i) => {
       const late = i * 0.13,
         seat = seatOf(a),
@@ -631,10 +629,11 @@
         sfx('ribbit', { id: n.r.k, deg, v: 0.8, pan: pan(n.x) });
       };
     // you make room, and then you do not know where to look
-    if (!a.hero && !b.hero && !sit) {
+    if (!a.hero && !b.hero && !sit && !nobody()) {
       const k = soft(ramp(t, 0.05, 0.5)) * (1 - soft(ramp(t, T.off + 0.5, T.end)));
       h.dx = -h.size * (q.i ? 0.16 : 0.36) * k * (V.calm ? 0.8 : 1);
     }
+    if (nobody()) return void (t > T.end + 0.2 && over()); // no speeches now
     if (now(0.05)) eyesOn(p.x, top);
     if (now(T.one)) say(a, 2);
     if (now(T.two)) say(b, 4);
@@ -677,11 +676,7 @@
       }
     eyesOn();
     const n = !nobody() && waiting.shift();
-    if (n) laidLater(...n);
-  }
-  function laidLater(e, a, b) {
-    const q = eggs.get(e.u);
-    if (q) begin(q, a, b);
+    if (n) begin(...n);
   }
   function poseOf(a, t, P) {
     const shy = soft(ramp(t, T.see - 0.1, T.see + 0.12)) * (1 - soft(ramp(t, T.egg - 0.1, T.egg + 0.05))), // it is easier if you do not look
@@ -799,11 +794,9 @@
       e = q.e,
       p = spot(q.i),
       h = V.hero;
-    if (nobody() || !S.eggs.includes(e)) {
-      // later, then. It is still an egg
+    if (!S.eggs.includes(e)) {
       out = null;
-      eyesOn();
-      return;
+      return eyesOn();
     }
     if (document.querySelector('dialog')) return; // somebody is reading something
     o.was = o.t;
@@ -946,7 +939,7 @@
     pictures(d, r);
     // Whoever was tapping flies a moment ago does not mean any of these buttons.
     let deaf = true;
-    setTimeout(() => (deaf = false), 700);
+    setTimeout(() => (deaf = false), me.landed ? 700 : LEAP + 450);
     for (const k of ['click', 'pointerdown', 'keydown'])
       d.addEventListener(
         k,
@@ -1163,8 +1156,8 @@
     a.hop = Math.sin(k * Math.PI) * h.size * 0.5;
     a.item.v = V.depthOf(a.y) + 0.006;
     if (a.was < 0.78 && a.t >= 0.78 && !V.calm) sfx('blink');
-    if (k >= 1 || (V.calm && a.t > 0.9) || nobody()) {
-      if (!V.calm && !nobody()) wet(a.x, a.y, a.size);
+    if (k >= 1 || (V.calm && a.t > 0.9)) {
+      if (!V.calm) wet(a.x, a.y, a.size);
       gone = null;
     }
   }
@@ -1192,10 +1185,20 @@
     for (const e of S.eggs) if (!eggs.has(e.u)) newEgg(e);
     for (const [u, q] of eggs) if (!S.eggs.includes(q.e)) eggs.delete(u);
     if (nobody()) {
+      // Something larger is going on. The two of them leave quietly, and whoever was just coming out waits
       stand();
-      if (show) over();
-      if (out) stepOut(0);
-      gone = held = null;
+      held = null;
+      if (away()) {
+        if (show) over();
+        out = gone = null;
+      } else {
+        if (show) {
+          if (show.t < T.off) show.t = show.was = T.off;
+          show.talk = false;
+          stepShow(dt);
+        }
+        if (gone) stepGone(dt);
+      }
       waiting.length = 0;
       for (const q of eggs.values()) q.pop = 1;
       return;

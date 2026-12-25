@@ -881,5 +881,74 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   };
   ok(heads('garden') === 4 && heads('golf') === 8 && heads('frozen') === 4, 'the cattails have their heads on');
 }
+// 13. The eggs of the rare ones. Painted with a pen that leaves no mark and complains about numbers that are not numbers.
+{
+  const wrong = [],
+    pen = new Proxy(
+      { canvas: { width: 700, height: 700 } },
+      {
+        get: (t, k) =>
+          k in t
+            ? t[k]
+            : (...a) => {
+                if (a.some(v => typeof v === 'number' && !isFinite(v))) wrong.push(String(k));
+                return /Gradient/.test(k) ? { addColorStop() {} } : k === 'getImageData' ? { data: new Uint8Array(a[2] * a[3] * 4) } : { a: 1, b: 0 };
+              },
+        set: (t, k, v) => ((t[k] = v), true)
+      }
+    );
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  for (const f of ['toads', 'variants', 'eggs']) require(J(f + '.js'));
+  const g = fresh(),
+    S = g.state,
+    R = g.rares,
+    E = TE.eggs,
+    seen = new Set();
+  g.recalc();
+  // every kind lays, every marking and every sort of skin comes out in jelly, and so does whatever is in the blood
+  for (const q of X.ABILITIES) ok(!!E.BEDS[E.BED[q.id]], 'there is a way this one lays its eggs: ' + q.id);
+  for (const [id] of X.GENOME.p) ok(!!E.MARKS[id], 'there is a way this looks in jelly: ' + id);
+  for (const q of X.ELEMENTS) ok(!!E.BLOOD[q.id], 'there is something of this in the jelly: ' + q.id);
+  for (let i = 0; i < 260; i++) {
+    S.rares = [];
+    S.eggs = [];
+    S.flies = 1e60;
+    const [a, b] = [0, 1].map(j => R.join(R.make((i + j) % 5, X.ABILITIES[(i * (j ? 5 : 1) + j) % X.ABILITIES.length].id)));
+    a.l.p = [X.GENOME.p[i % 12][0], X.GENOME.p[i % 12][0]];
+    b.l.x = [X.GENOME.x[i % 10][0], X.GENOME.x[i % 10][0]];
+    a.l.a = [X.GENOME.a[i % 7][0], X.GENOME.a[i % 7][0]];
+    const e = R.lay(a.u, b.u),
+      P = E.plan(e);
+    seen.add([P.one, P.two, P.bed, P.rx.toFixed(1), P.win.toFixed(2)].join());
+    ok(P.air === e.c.t + 1 && P.blood[0] === e.c.e[0], 'whoever counts the bubbles knows how rare it is');
+    for (const k of [0, 0.05, 0.12, 0.3, 0.6, 0.74, 0.86, 0.9, 1]) E.draw(pen, e, 50, 50, 70, { t: i * 1.7 + k, k, ripe: k === 1, squash: k - 0.5, clear: i % 9 ? 0 : k, dpr: 2 });
+    E.bed(pen, e, 50, 50, 70, true, { dpr: 2 });
+  }
+  ok(!wrong.length, 'an egg can be painted at every age: ' + [...new Set(wrong)]);
+  ok(seen.size === 260, 'and no two of them are the same: ' + seen.size);
+  E.draw(pen, { u: 0, a: { k: 'dart', l: R.make(2, 'dart').l, e: ['frost'] }, b: { k: 'cane', l: R.make(1, 'cane').l, e: ['gold'] }, secs: 100, left: 60, warm: 0, s: 77, c: {} }, 0, 0, 60, { t: 1, k: 0.4 });
+  ok(!wrong.length, 'not even one that nobody has laid');
+}
+{
+  // However an egg gets there, it says when it is ready, once.
+  const g = fresh(),
+    S = g.state,
+    R = g.rares,
+    said = [];
+  S.flies = 1e60;
+  g.recalc();
+  const e = R.lay(R.join(R.make(1, 'dart')).u, R.join(R.make(1, 'cane')).u);
+  g.on('ripe', p => said.push(p.egg.u));
+  e.left = 5;
+  ok(R.warm(e.u) && !said.length && R.warm(e.u) && said.length === 1 && e.left === 0, 'warmed until it was ready');
+  ok(!R.warm(e.u) && e.warm === 6, 'and then it is too warm for that');
+  g.tick(0.1);
+  ok(said.length === 1, 'and it does not say so twice');
+  ok(R.hatchEgg(e.u) && !S.eggs.length && S.life.hatched === 1, 'and out it comes');
+  S.rares.forEach(r => (r.z = 0));
+  const f = R.lay(S.rares[0].u, S.rares[1].u);
+  while (R.warm(f.u));
+  ok(f.warm >= f.secs / 3 && f.warm < f.secs / 3 + 3 && Math.abs(f.secs - f.warm - f.left) < 1e-6, 'sitting on it is good for a third of the time, and no more');
+}
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

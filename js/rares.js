@@ -494,7 +494,7 @@
         touch();
       }
       if (r.recruits || m.recruits) t.recruits = recruit(Math.round(((r.recruits || 0) + (o.again ? 0 : m.recruits || 0)) * Math.min(3, t.power)));
-      if (r.older) for (const e of S.eggs) e.left = Math.max(0, e.left - r.older * t.power);
+      if (r.older) for (const e of S.eggs) older(e, r.older * t.power);
       if (q.row.id === 'spadefoot' && !D.raining && x('never.rain') === 1) {
         rain(40 * x('rain.len'));
         t.secs = 15;
@@ -698,9 +698,13 @@
       const e = S.eggs.find(q => q.u === u);
       if (!e || e.left <= 0 || e.warm >= e.secs / 3) return false;
       e.warm += 3;
-      e.left = Math.max(0, e.left - 3);
+      older(e, 3);
       S.quiet = 0;
       return true;
+    }
+    // However it gets there, it says when it is ready.
+    function older(e, secs) {
+      if (e.left > 0 && !(e.left = Math.max(0, e.left - secs))) emit('ripe', { egg: e });
     }
     function hatchEgg(u) {
       const e = S.eggs.find(q => q.u === u);

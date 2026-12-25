@@ -1409,5 +1409,5 @@
     c.restore();
   }
 
-  TE.eggs = { draw, plan, bed, room, STAGE, BEDS, MARKS };
+  TE.eggs = { draw, plan, bed, room, STAGE, BED, BEDS, MARKS, BLOOD };
 })(typeof window !== 'undefined' ? window : globalThis);
