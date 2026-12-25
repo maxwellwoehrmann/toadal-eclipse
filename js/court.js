@@ -27,7 +27,9 @@
   const titleOf = (who, id) => (who === 'queen' ? 'Queen ' : 'King ') + X.ROYAL[id].title,
     both = `all flies +${Math.round((X.COUPLE - 1) * 100)}%`,
     kin = (who, id) => who === 'queen' && id === S().run.king,
-    gives = (who, id) => (kin(who, id) && X.ROYAL[id].again) || X.ROYAL[id].does,
+    icy = () => S().pond === 'frozen',
+    air = t => (icy() ? t.replace(/\brain/g, 'snow') : t), // on the frozen lake it snows
+    gives = (who, id) => air((kin(who, id) && X.ROYAL[id].again) || X.ROYAL[id].does),
     THING = { log: 1, stork: 1 }; // two are not frogs. They live on the far bank, and have their own way of getting there (deliveries.js)
 
   /* ---------- where they sit ---------- */
@@ -83,8 +85,7 @@
 
   /* ---------- getting there ---------- */
   // Off the pad, into the water, along the way, and then whatever is next. On the ice they slide, and the log and the stork have their own ideas.
-  const LEAP = 0.26,
-    icy = () => S().pond === 'frozen';
+  const LEAP = 0.26;
   function send(q, way, o = {}) {
     q.trip = { way: way.slice(), t: -(o.wait || 0), pace: o.pace || 0.46, leap: !!o.leap, to: o.size || q.size, then: o.then };
   }
@@ -358,7 +359,7 @@
     });
     if (show.couple) V.after(1.7, pair);
   }
-  const line = (who, id) => (TE.main.once('crown_' + id) && T.CROWNED[id]) || `Long live ${titleOf(who, id)}.`;
+  const line = (who, id) => (TE.main.once('crown_' + id) && T.CROWNED[id] && air(T.CROWNED[id])) || `Long live ${titleOf(who, id)}.`;
   // The two of them, past you. You are sitting in the middle of it.
   function pair() {
     const [k, q] = ['king', 'queen'].map(royal),
@@ -391,7 +392,7 @@
   // What it is that they do for you, over their heads.
   const over = (id, x, y, life = 2.4, who = 'king') => {
     const R = X.ROYAL[id];
-    V.pop(x, y, kin(who, id) && R.again ? both : R.tag, { size: Math.max(13, V.U * 0.03), col: '#ffe27a', weight: 700, life, rise: 0.03 });
+    V.pop(x, y, kin(who, id) && R.again ? both : air(R.tag), { size: Math.max(13, V.U * 0.03), col: '#ffe27a', weight: 700, life, rise: 0.03 });
   };
   function gift(q, life, up = 0) {
     const [x, y] = spot(q);
@@ -427,7 +428,7 @@
       }
       if (!q.reigns) return false;
       if (!TE.game.canLick()) TE.game.cheer(q.id);
-      const said = pick((Math.random() < 0.4 && T.REIGN[q.id]) || T.REIGN.all);
+      const said = air(pick((Math.random() < 0.4 && T.REIGN[q.id]) || T.REIGN.all));
       q.sqv = -5;
       q.happy = 0.5;
       q.puffTo = 1;
