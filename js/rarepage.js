@@ -931,9 +931,8 @@
         box.append(l);
         add('quiet', 'no', 'Nobody', () => go(''));
       } else if (mode === 'free') {
-        const k = Math.round((Math.pow(2, 0.1 * (1 + r.t)) - 1) * 100),
-          most = 0.1 * (S.box.kind || 0) >= 3;
-        box.append(el('p', '', `<b>Let ${esc(r.m)} go?</b> It will not be back. It puts in a word for you with whoever loses the boxes${most ? ', though they cannot like you any better than they do' : `, and the next one is as lucky as if you had poured in ${k}% more`}.`));
+        const k = Math.round((Math.pow(2, goodwill(r)) - 1) * 100);
+        box.append(el('p', '', `<b>Let ${esc(r.m)} go?</b> It will not be back. It puts in a word for you with whoever loses the boxes${k ? `, and the next one is as lucky as if you had poured in ${k}% more` : ', though they cannot like you any better than they do'}.`));
         add('quiet', 'no', 'Keep it', () => go(''));
         add('leafy', 'yes', 'Let it go', () => {
           d.close();
@@ -967,6 +966,16 @@
     }
     news();
     return d;
+  }
+  // How much luckier the next box would be for letting it go (see release() in rares.js).
+  function goodwill(r) {
+    const B = S.box,
+      had = B.kind || 0,
+      was = R.patience();
+    B.kind = had + 1 + r.t;
+    const now = R.patience();
+    B.kind = had;
+    return now - was;
   }
   // Where it is from, and whom it has seen grow up.
   function from(r) {

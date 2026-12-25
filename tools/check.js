@@ -881,5 +881,77 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   };
   ok(heads('garden') === 4 && heads('golf') === 8 && heads('frozen') === 4, 'the cattails have their heads on');
 }
+// The page for the rare ones. What it says about putting somebody in charge is what happens then, and every name on it can be read.
+{
+  const g = fresh(),
+    S = g.state,
+    R = g.rares,
+    D = g.derived,
+    same = (a, b) => Math.abs(a - b) < 1e-9,
+    // nothing in its blood and good at nothing that a minute more or less would change
+    plain = (t, k) => Object.assign(R.join(R.make(t, k)), { e: ['frost'], n: {} });
+  Object.assign(S.toads, { common: 30, peeper: 20, bullfrog: 12 });
+  S.life.caught = 500;
+  S.life.metas = 1;
+  S.time = 0.3;
+  const [a, b, c] = [plain(2, 'bullfrog'), plain(3, 'bullfrog'), plain(1, 'peeper')],
+    known = () => JSON.stringify([S.lead, S.toads, S.free, S.life, S.flies, D.dress]);
+  g.recalc();
+  let was = known(),
+    now = D.income,
+    said = R.would(a.u);
+  ok(said > 0 && known() === was && same(D.income, now), 'thinking about somebody in charge changes nothing');
+  R.lead(a.u);
+  ok(same(D.income / now - 1, said), 'putting it in charge does what was said: ' + said);
+  ok(same(R.would(a.u), said), 'and that is what the pond has from it');
+  now = D.income;
+  said = R.would(b.u);
+  ok(said > 0 && R.lead(b.u) && S.lead.join() === String(b.u) && same(D.income / now - 1, said), 'somebody of the same kind takes its place, and is worth the difference');
+  ok(R.would(a.u) < 0, 'and the other way round it is less');
+  ok(R.would(c.u) === 0 && !R.lead(c.u), 'if there is no room, somebody has to make way first');
+  now = D.income;
+  said = R.would(c.u, 0);
+  ok(R.lead(c.u, 0) && same(D.income / now - 1, said), 'and it says what comes of that as well');
+  S.me = a.u;
+  ok(R.would(a.u) === 0, 'you are not in charge of anybody');
+  const luck = R.luck(1e6);
+  R.release(b.u);
+  ok(same(R.luck(1e6) - luck, R.patience()) && R.patience() > 0, 'letting one go makes the next box luckier');
+  const d = plain(0, 'common');
+  S.body = 'goliath';
+  g.hatch('', '', d.u);
+  ok(S.me === d.u && S.body === 'you', 'a rare common toad is a toad, whatever you were before');
+  g.hatch('', '', a.u);
+  ok(S.me === a.u && S.body === 'bullfrog', 'and a rare bullfrog is a bullfrog, with or without the gene for it');
+}
+{
+  const css = f => fs.readFileSync(path.join(__dirname, '..', 'css', f + '.css'), 'utf8'),
+    rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)),
+    mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
+    lin = v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)),
+    lum = c => c.reduce((a, v, i) => a + lin(v / 255) * [0.2126, 0.7152, 0.0722][i], 0),
+    ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05),
+    page = css('rares'),
+    // how much of the colour of its tier there is in a tile, on a light device and on a dark one, and in the water between two lives
+    much = page.match(/--tile: light-dark\(color-mix\(in srgb, var\(--tier\) (\d+)%, var\(--card\)\), color-mix\(in srgb, var\(--tier\) (\d+)%, var\(--card\)\)\)/),
+    wet = page.match(/\.panel\.water \.somebody \{\s*--tile: color-mix\(in srgb, var\(--tier\) (\d+)%/),
+    water = css('style').match(/\.panel\.water \{[^}]*?--card: (#\w{6});[^}]*?--ink: (#\w{6});/),
+    rare = page.match(/\.somebody\.t5 \{\s*--tile: (#\w{6});\s*color: (#\w{6});/);
+  ok(much && wet && water && rare, 'the tiles of the rares are where they were');
+  const hours = [...fs.readFileSync(J('page.js'), 'utf8').matchAll(/\['(dawn|dusk|night)', '(#[0-9a-f]{6})', (\d+)\]/g)].map(m => [m[1], rgb(m[2]), m[3] / 100]).concat([['noon', [0, 0, 0], 0]]);
+  for (const q of X.TIERS.slice(0, 5)) {
+    for (const [name, tint, k] of hours) {
+      const day = ratio(rgb('#1b3a33'), mix(mix(rgb('#faf5dc'), tint, k), rgb(q.col), much[1] / 100)),
+        dark = ratio(rgb('#f8f1d3'), mix(mix(rgb('#17423a'), tint, k / 2), rgb(q.col), much[2] / 100));
+      ok(day >= 4.5 && dark >= 4.5, `the name of somebody ${q.name.toLowerCase()} can be read at ${name}: ${day.toFixed(2)} and ${dark.toFixed(2)}`);
+    }
+    const r = ratio(rgb(water[2]), mix(rgb(water[1]), rgb(q.col), wet[1] / 100));
+    ok(r >= 4.5, `and between two lives: ${r.toFixed(2)}`);
+  }
+  ok(ratio(rgb(rare[1]), rgb(rare[2])) >= 4.5, 'and so can that of somebody nobody has ever heard of');
+  const dark = rgb('#10302b');
+  for (const q of X.TIERS) ok(ratio(rgb(q.col), dark) >= 4.5, `dark letters can be read on ${q.name}: ${ratio(rgb(q.col), dark).toFixed(2)}`);
+  for (const q of X.ELEMENTS) ok(ratio(rgb(q.col), dark) >= 3, `the sign on a drop of ${q.name} can be made out: ${ratio(rgb(q.col), dark).toFixed(2)}`);
+}
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

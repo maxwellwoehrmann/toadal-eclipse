@@ -56,7 +56,7 @@
 }
 
 /* ---------- one of them, as something to press ---------- */
-/* --tier is the colour of its tier. On a dark bank there is less of it, so that the name on it can be read (tools/check.js, 13). */
+/* --tier is the colour of its tier. On a dark bank there is less of it, so that the name on it can be read (tools/check.js). */
 .somebody {
   --tile: var(--lift);
   position: relative;
