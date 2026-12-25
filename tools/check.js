@@ -1490,7 +1490,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   for (let i = 0; i < 4; i++) again.tick(1);
   ok(again.state.worn.join() === 'propeller', 'and after a reload');
 }
-// 15. The first hour. How far it is to the first egg is counted down to nothing, never past it.
+// 16. The first hour. How far it is to the first egg is counted down to nothing, never past it.
 {
   const g = TE.createGame(null, 0),
     S = g.state;
