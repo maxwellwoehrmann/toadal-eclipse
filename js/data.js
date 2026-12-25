@@ -2101,7 +2101,7 @@
       fx: [x('special.stay', 2), x('buff.time', 2)],
       does: 'Odd flies stay twice as long, and so does what they do.'
     },
-    { id: 'flying', title: 'Flying Frog', tag: 'stretches −90%', needs: 'stretch', fx: [x('cost.stretch', 0.1)], does: 'Stretches cost a tenth as much.' },
+    { id: 'flying', title: 'Flying Frog', tag: 'stretches cost a tenth', needs: 'stretch', fx: [x('cost.stretch', 0.1)], does: 'Stretches cost a tenth as much.' },
     {
       id: 'purple',
       title: 'Purple Frog',
@@ -2109,7 +2109,7 @@
       fx: [x('pond.still', 1.75)],
       does: 'Leave everything alone for ten seconds, and all your toads catch 75% more.'
     },
-    { id: 'goliath', title: 'Goliath', tag: 'toads −50%', fx: [x('cost.toad', 0.5)], does: 'Toads are half price.' },
+    { id: 'goliath', title: 'Goliath', tag: 'toads at half price', fx: [x('cost.toad', 0.5)], does: 'Toads are half price.' },
     { id: 'clawed', title: 'Clawed Frog', tag: 'spawn +25%', fx: [x('spawn', 1.25)], does: 'Lay 25% more spawn.' },
     {
       id: 'log',
