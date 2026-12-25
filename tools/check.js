@@ -714,7 +714,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
           ...Object.fromEntries(['stick', 'hit', 'hop', 'pop', 'bang', 'above'].map(k => [k, () => 1]))
         });
       TE.audio = { next: s => ({ at: 0, wait: s, k: 0 }), sfx() {} };
-      TE.ui = { owe: n => () => (did.told += n), showing: () => did.busy > V.t, telling: () => false };
+      TE.ui = { owe: n => () => (did.told += n), showing: () => did.busy > V.t, telling: () => false, hold() {} };
       TE.main = { voice: () => true };
       TE.arrivals = { watch() {}, face: () => [0, 0] };
       delete require.cache[require.resolve(J('gerald.js'))];
@@ -1850,10 +1850,10 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       let now = 1e6;
       const off = new Set(['off']),
         v = { textContent: '', classList: { add: k => off.add(k), remove: k => off.delete(k), contains: k => off.has(k), toggle: () => 0 } },
-        W = { scene: { H: tall, welcome: () => false }, moments: { now: null }, chase: { now: null, title: false, titled: () => W.chase.title } },
+        W = { scene: { H: tall, welcome: () => false }, moments: { now: null }, chase: { now: null } },
         f = new Function(
           'TE, $, clamp, document, performance, innerWidth',
-          `let talk = [], talkT = 0, talkP = 0; ${code}; return { voice, speak, breaths, mute, queue: () => talk }`
+          `let talk = [], talkT = 0, talkP = 0; ${code}; return { voice, speak, breaths, mute, hold, queue: () => talk }`
         )(W, () => v, (a, b, c) => Math.max(b, Math.min(c, a)), { querySelector: () => v }, { now: () => now }, wide),
         heard = []; // what there was to read, and for how long
       const go = secs => {
@@ -1969,20 +1969,19 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     him.go(1);
     him.voice(TE.text.SAY.daisy, { p: 5 });
     him.voice('You have a new wart. Peckish. All flies +1%.', { p: 1 });
-    him.W.chase.title = true;
+    him.hold(4.1);
     him.go(4);
     ok(him.said() === X.MARK.eyebrow.say && him.heard[him.heard.length - 1][0] === '', 'he finishes, and then the title has the sky to itself');
     him.voice('Look, there is one.', { p: 3, cue: 1 });
     him.go(0.2);
     ok(him.said().endsWith('| Look, there is one.'), 'unless you have just done something');
-    him.W.chase.title = false;
     him.go(30);
     ok(him.said().endsWith(`| ${TE.text.SAY.daisy} | You have a new wart. Peckish. All flies +1%.`), 'and nothing has got lost by waiting: ' + him.said());
     const two = narrator(390),
       long = 'This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.';
     two.voice(long, { p: 4 });
     two.go(1);
-    two.W.chase.title = true;
+    two.hold(6.1);
     two.go(6);
     ok(two.said() === two.breaths(long).join(' | ') && two.breaths(long).length === 2, 'nor does he stop in the middle of a remark');
   }
@@ -1992,6 +1991,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
       card = 'There is a postcard for you.';
     ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 1], [card, { p: 4 }, 0]], 390) === [a, b, card].join(' | '), 'whoever has begun finishes first');
     ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 1], [card, { p: 4 }, 0], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, 'Look.', a, b, card].join(' | '), 'or says all of it afterwards');
+    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 3], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, b, 'Look.'].join(' | '), 'and nobody cuts off the end of it');
   }
   {
     // a remark that is no longer true by the time there is room for it

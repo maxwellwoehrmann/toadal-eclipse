@@ -139,7 +139,8 @@
     if (talk.some(q => q.full === text) || (p < 1 && talk.length) || (p === 0 && !document.querySelector('#voice').classList.contains('off'))) return;
     if (o.tag) talk = talk.filter(q => q.tag !== o.tag); // only the latest news of the same thing
     const cue = o.cue && !(TE.chase.now && !NOW.includes(o.tag)) ? 1 : 0; // what you were looking at will have gone by the time he may speak of it
-    if (cue && saying && !saying.cue && talkMin > saying.min / 4 && !(o.tag && saying.tag === o.tag)) again();
+    const turns = saying && (saying.cue || saying.half === 1) && !(o.tag && saying.tag === o.tag); // nor does anybody cut off the end of a remark
+    if (cue && saying && !turns && talkMin > saying.min / 4 && !(o.tag && saying.tag === o.tag)) again();
     const bits = p < 9 && innerWidth < 640 ? breaths(text) : [text];
     talk.push({
       text: bits[0],
@@ -158,7 +159,6 @@
     });
     talk.sort((a, b) => b.cue - a.cue || b.half - a.half || b.p - a.p); // half: he has begun to say it, so he finishes first
     for (let i = talk.length - 1; talk.length > 6 && i >= 0; i--) if (!talk[i].keep) talk.splice(i, 1);
-    const turns = saying && saying.cue && !(o.tag && saying.tag === o.tag);
     if (p >= 3 || cue) talkT = Math.min(talkT, p >= 8 || (cue && !turns) ? 0 : Math.max(0.05, talkMin));
     return true;
   }
@@ -180,6 +180,10 @@
     return out;
   }
   const NOW = ['chase', 'neck']; // while the fly is in front of the Moon he speaks of that, or of the first thing you have eaten off a price
+  // Something is about to happen that has a sentence of its own, or there is a title in the sky. So for a moment nobody begins to talk about
+  // anything that is not on the screen. Whoever has begun finishes.
+  let held = 0;
+  const hold = secs => (held = Math.max(held, performance.now() + secs * 1000));
   let talkMin = 0, // long enough to have been read
     spokeAt = 0, // when he stopped, or is going to
     saying = null; // what is on the water just now
@@ -190,8 +194,8 @@
     talkMin -= dt;
     const v = $('#voice'),
       only = TE.chase.now, // while that goes on nobody speaks of anything else (chase.js), and having to wait for it is not being late
-      title = TE.chase.titled(); // and nobody begins to talk under the title, unless you have just done something
-    if (only || title) for (const q of talk) if (q.tag !== 'chase') q.at += dt * 1000;
+      still = performance.now() < held;
+    if (only || still) for (const q of talk) if (q.tag !== 'chase') q.at += dt * 1000;
     if (mute()) {
       v.classList.add('off');
       if (saying && talkMin > saying.min / 4) again();
@@ -201,8 +205,9 @@
     }
     if (talkT > 0) return;
     const now = performance.now();
-    talk = talk.filter(q => !(q.until && q.until()) && (q.p >= 4 || q.keep || now - q.at < (q.p < 3 ? 7000 : 18000))); // a remark that has missed its moment is not made
-    const i = only ? talk.findIndex(q => NOW.includes(q.tag)) : title ? talk.findIndex(q => q.cue || q.half) : 0;
+    // a remark that has missed its moment is not made
+    talk = talk.filter(q => !(q.until && q.until()) && (q.p >= 4 || q.keep || now - q.at < (q.p < 3 ? 7000 : 18000)));
+    const i = only ? talk.findIndex(q => NOW.includes(q.tag)) : still ? talk.findIndex(q => q.cue || q.half) : 0;
     if (talk[i]) {
       const [q] = talk.splice(i, 1);
       if (q.cue) for (const o of talk) o.at += q.secs * 1000; // nor is it, if somebody has pushed in
@@ -1907,7 +1912,7 @@
           leave(c, true);
         }
       };
-      if (TE.page.lick(place, { home: () => answer([u], true), first: firstBite([u]) })) {
+      if (TE.page.lick(place, { home: () => answer([u], true), first: firstBite([u]) && TE.text.SAY.reflex })) {
         gap = 150;
         return;
       }
@@ -2422,7 +2427,8 @@
       return tab;
     },
     reading: () => talkMin > 0, // what he has said has only just been said
-    showing: () => talkMin > 0 && !!saying && !!saying.cue, // and it is about something on the screen, so nothing else is shown until it has been read
+    hold,
+    showing: () => talkMin > 0 && !!saying && (!!saying.cue || saying.half === 1), // and it is about something on the screen. Whatever comes next waits
     quiet: secs => {
       talkT = Math.max(talkT, secs); // he has finished, and for so long he does not begin
       $('#voice').classList.add('off');

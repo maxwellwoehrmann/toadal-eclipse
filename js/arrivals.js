@@ -1063,7 +1063,10 @@
     }
     if (p.n > 1 || (!first && !p.first)) count(p.id, p.n);
     if (first && (p.n === 1 || p.first)) meet(first); // a crowd introduces itself
-    if (p.first) V.after(p.id === 'flying' ? SLAP + 0.2 : first ? until(first.show) : 0.2, () => TE.main.voice(X.TOAD[p.id].hello, { p: 3, cue: 1, tag: p.id }));
+    if (!p.first) return;
+    const at = p.id === 'flying' ? SLAP + 0.2 : first ? until(first.show) : 0.2;
+    TE.ui.hold(at + 0.2);
+    V.after(at, () => TE.main.voice(X.TOAD[p.id].hello, { p: 3, cue: 1, tag: p.id })); // everybody is looking at them just now
   }
   // One number for each kind, that adds itself up for as long as you go on, and a note that goes up with it.
   const counts = [],

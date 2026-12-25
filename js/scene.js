@@ -56,7 +56,7 @@
     W: 0,
     H: 0,
     U: 0,
-    phone: false, // whichever way it is held: there is next to no room under your feet, and the narrator needs that
+    phone: false, // on a phone, whichever way it is held, once there is a shop: next to no room under your feet, and the narrator needs that
     dpr: 1,
     t: 0,
     hz: 0.55,
@@ -193,7 +193,7 @@
     S.W = r.width;
     S.H = r.height;
     S.U = Math.min(S.W, S.H * 1.15);
-    S.phone = S.W < 640 || S.H < 460;
+    S.phone = S.H < 460 || (S.W < 640 && S.H < S.W * 1.5);
     if (!S.room) {
       S.dpr = Math.min(root.devicePixelRatio || 1, 2) * (S.slow ? 0.8 : 1);
       S.cv.width = Math.round(S.W * S.dpr);

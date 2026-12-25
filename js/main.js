@@ -385,7 +385,7 @@
       n.remove();
       U.news('cards'); // it is in the Guide now
     }, 60000);
-    voice('There is a postcard for you.', { p: first ? 4 : 2, until: () => !n.isConnected }); // unless you have it already
+    voice('There is a postcard for you.', { p: first ? 4 : 2, cue: first, until: () => !n.isConnected }); // unless you have it already
   }
   function landOnWall() {
     const box = $('#bank').getBoundingClientRect();
@@ -423,7 +423,7 @@
           A.sfx('lick', { streak: 12 });
         },
         place = { x: r.left + r.width / 2, y: r.top + r.height / 2, art: n.firstChild, size: 44, hit };
-      if (TE.page.lick(place, { home: down, slow: 1.25, first })) return;
+      if (TE.page.lick(place, { home: down, slow: 1.25, first: first && SAY.wallGot })) return;
       got();
       down();
     };

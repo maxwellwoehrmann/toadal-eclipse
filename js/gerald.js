@@ -15,7 +15,8 @@
     PATIENCE = 1.5; // and so long for a good one in the open sky, and then any will do
   const flags = () => TE.game.state.flags, // gerald: he has moved in, and has not caught anything so far
     shut = () => V.only || V.egg || V.leaving;
-  let due = null, // his first fly, which has been earned and not been seen yet. tell: how to say so, at last. told: how long he has been listening
+  let hush = 0, // from the moment he moves in until he catches one nobody talks about anything else, but not for longer than this
+    due = null, // his first fly, which has been earned and not been seen yet. tell: how to say so, at last. told: how long he has been listening
     now = null; // the fly they are both looking at, and since when
 
   // Not one that is close to your hand. A good one is in the sky, and a little way off, so that everybody can see how far he gets, and
@@ -55,19 +56,25 @@
   const eating = () => V.hero.gulp > 0 || !!V.whip || V.tongues.some(g => g.q === V.hero && !g.over),
     listening = () => TE.ui.showing() || [TE.data.TOAD.common.hello, TE.text.SAY.daisy].some(TE.ui.telling);
   function step(dt) {
+    if (hush > 0 && flags().gerald && !V.taken() && !TE.ui.telling(TE.text.SAY.daisy)) {
+      hush -= dt;
+      TE.ui.hold(0.2);
+    }
     if (!due) return;
     if (shut()) return drop();
     due.t += dt;
     if (!now) {
       const q = V.toads.find(q => q.id === 'common' && q.i === 0 && !q.at);
       if (!q || q.busy > 0 || q.dropY || q.up || q.home || q.away) return;
-      if (V.noFlies || V.taken() || V.lent || (due.t < MANNERS && eating())) return; // it can wait until everybody is looking
+      if (V.noFlies || V.taken()) return; // it can wait until everybody is looking
+      if (V.lent || (due.t < MANNERS && eating())) return;
       if (due.told < TURN && listening()) return void (due.told += dt);
       const f = choose(q);
       return f && look(q, f, LOOK);
     }
     const { q, f } = now;
     now.t += dt;
+    TE.ui.hold(0.2);
     if (q.up || q.away || !V.toads.includes(q)) return never(f);
     if (!V.plain(f)) {
       // you were quicker. There are others
@@ -102,7 +109,8 @@
         const o = { size: V.U * 0.05, col: '#fff6d6' }, // as large as one of yours, and the same colour
           at = [f.x, V.above(f, o.size)];
         V.after(V.BEAT, () => (late ? V.pop(...at, '+' + TE.fmt(n), o) : tell(...at, o)));
-        TE.main.voice('Gerald has caught one. He says you can count it.', { p: 5, cue: 1, tag: q.id }); // if nobody has had time to say who he is: that is him
+        // tag: if nobody has got round to saying who he is by now, then this will do
+        TE.main.voice('Gerald has caught one. He says you can count it.', { p: 5, cue: 1, tag: q.id });
       },
       onHome() {
         // and now he would like to know whether you saw that
@@ -127,7 +135,9 @@
     if (!wired) {
       wired = true;
       TE.game.on('toad', p => {
-        if (p.first && p.id === 'common' && !p.gift && !TE.game.state.life.metas) flags().gerald = 1;
+        if (!p.first || p.id !== 'common' || p.gift || TE.game.state.life.metas) return;
+        flags().gerald = 1;
+        hush = 12;
       });
     }
     step(dt);

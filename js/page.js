@@ -57,13 +57,15 @@
   // A place is { x, y, art, size, hit, quick }: where it is on the page, the picture that comes off there and how large, and what
   // happens at the touch. hit(cut) may give the next place to go to. o.home(n, cut) is told when it has all been swallowed.
   // cut: something in the pond has needed the tongue, which always comes first, so the rest has to be done without one.
-  // o.first: he has never done this before. It takes him a second, and afterwards he goes on looking at the place where it was.
+  // o.first: he has never done this before, and this is what is said about it. It takes him a second, and afterwards he goes on looking at the
+  // place where it was, until that has been said.
   const OUT = 0.1,
     NEXT = 0.07,
     STICK = 0.045,
     HOME = 0.18,
     STUNNED = 2.4;
-  let L = null;
+  let L = null,
+    stun = null;
   const busy = () => V.whip || V.strained || V.egg || V.only || V.leaving || V.noHero || (TE.finale && TE.finale.on) || !TE.game.canLick();
   function lick(place, o = {}) {
     const q = V.hero,
@@ -78,7 +80,8 @@
     }
     const m = V.mouthOf(q),
       was = V.tongues.find(g => g.q === q && !g.over && !g.solo);
-    L = { x: z.left + m.x, y: z.top + m.y, on: [], more: [], after: [o.home], smacks: [], host: o.host, slow: o.first ? 3 : o.slow || 1, first: o.first && place };
+    L = { x: z.left + m.x, y: z.top + m.y, on: [], more: [], after: [o.home], smacks: [], host: o.host };
+    Object.assign(L, { slow: o.first ? 3 : o.slow || 1, first: o.first && place, says: o.first });
     if (was) {
       if (!was.hit && was.onHit) was.onHit(was);
       was.over = true;
@@ -92,6 +95,7 @@
     V.lent = true;
     glass(L);
     go(L, place);
+    if (o.first) TE.ui.hold(1.2);
     A.sfx('reach');
     return true;
   }
@@ -121,7 +125,7 @@
     V.lent = false;
     if (!l.first) return;
     const z = V.cv.getBoundingClientRect();
-    V.hero.awe = { x: l.first.x - z.left, y: l.first.y - z.top, from: V.t, until: V.t + STUNNED };
+    V.hero.awe = stun = { x: l.first.x - z.left, y: l.first.y - z.top, from: V.t, until: V.t + STUNNED, says: l.says };
   }
   function cut() {
     const l = L;
@@ -131,8 +135,9 @@
     for (const f of l.after) if (f) f(l.on.length, true);
   }
   function step(dt) {
-    if (!L) return;
     const q = V.hero;
+    if (stun && q.awe === stun && V.t < stun.from + 6 && TE.ui.telling(stun.says)) stun.until = Math.max(stun.until, V.t + 0.4);
+    if (!L) return;
     if (busy() || V.tongues.some(g => g.q === q && !g.over && !g.solo)) return cut();
     const z = V.cv.getBoundingClientRect(),
       m = V.mouthOf(q),
