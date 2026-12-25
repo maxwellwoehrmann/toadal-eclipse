@@ -57,10 +57,12 @@
   // A place is { x, y, art, size, hit, quick }: where it is on the page, the picture that comes off there and how large, and what
   // happens at the touch. hit(cut) may give the next place to go to. o.home(n, cut) is told when it has all been swallowed.
   // cut: something in the pond has needed the tongue, which always comes first, so the rest has to be done without one.
+  // o.first: he has never done this before. It takes him a second, and afterwards he goes on looking at the place where it was.
   const OUT = 0.1,
     NEXT = 0.07,
     STICK = 0.045,
-    HOME = 0.18;
+    HOME = 0.18,
+    STUNNED = 2.4;
   let L = null;
   const busy = () => V.whip || V.egg || V.only || V.leaving || V.noHero || (TE.finale && TE.finale.on) || !TE.game.canLick();
   function lick(place, o = {}) {
@@ -76,7 +78,7 @@
     }
     const m = V.mouthOf(q),
       was = V.tongues.find(g => g.q === q && !g.over && !g.solo);
-    L = { x: z.left + m.x, y: z.top + m.y, on: [], more: [], after: [o.home], smacks: [], host: o.host, slow: o.slow || 1 };
+    L = { x: z.left + m.x, y: z.top + m.y, on: [], more: [], after: [o.home], smacks: [], host: o.host, slow: o.first ? 3 : o.slow || 1, first: o.first && place };
     if (was) {
       if (!was.hit && was.onHit) was.onHit(was);
       was.over = true;
@@ -117,6 +119,9 @@
     l.cv.remove();
     L = null;
     V.lent = false;
+    if (!l.first) return;
+    const z = V.cv.getBoundingClientRect();
+    V.hero.awe = { x: l.first.x - z.left, y: l.first.y - z.top, from: V.t, until: V.t + STUNNED };
   }
   function cut() {
     const l = L;

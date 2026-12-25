@@ -173,8 +173,8 @@
   let talkMin = 0, // long enough to have been read
     spokeAt = 0, // when he stopped, or is going to
     saying = null; // what is on the water just now
-  // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him.
-  const mute = () => TE.scene.H < 360 && talkP < 9 && !!(TE.moments.now || TE.scene.welcome());
+  // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him. The card is larger.
+  const mute = () => talkP < 9 && ((TE.scene.H < 300 && !!TE.moments.now) || (TE.scene.H < 360 && TE.scene.welcome()));
   function speak(dt) {
     talkT -= dt;
     talkMin -= dt;
@@ -1818,7 +1818,9 @@
 
   // An improvement to you is food: your tongue comes out of the pond and takes the picture off its card. One to somebody else goes to
   // them by itself. Either way it is yours from the moment you press.
-  const mine = u => u.who === 'you' || u.who === 'croak';
+  const mine = u => u.who === 'you' || u.who === 'croak',
+    // Is this the very first thing you have ever eaten off a card?
+    firstBite = list => !S.life.metas && list.some(mine) && X.UPGRADES.filter(u => S.up[u.id] && mine(u)).length === list.filter(mine).length;
   function serve(n, u) {
     const at = sight(n.querySelector('canvas')),
       c = ghost(n),
@@ -1839,7 +1841,7 @@
           leave(c, true);
         }
       };
-      if (TE.page.lick(place, { home: () => answer([u]) })) {
+      if (TE.page.lick(place, { home: () => answer([u]), first: firstBite([u]) })) {
         gap = 150;
         return;
       }
@@ -1853,6 +1855,7 @@
     const V = TE.scene;
     if (S.flags.egg || V.only) return;
     TE.audio.sfx('upgrade');
+    if (firstBite(list)) voice(TE.text.SAY.reflex, { p: 5, cue: 1, tag: 'neck' });
     const who = {};
     for (const u of list) {
       const id = mine(u) ? 'you' : u.who,

@@ -402,7 +402,10 @@
         q.puffT = dur;
       }
   }
-  const mouthOf = q => {
+  // Where a tongue starts. If the rest of it is round somebody's own face just now, that is the far end of it (q.curl, moments.js), unless it
+  // is the mouth itself you want.
+  const mouthOf = (q, mouth) => {
+    if (q.curl && !mouth) return q.curl;
     const m = mouthPoint(q.id),
       p = place(q),
       k = (p.size || q.size) / 100;

@@ -294,7 +294,7 @@
       if (!S.flags['b_' + b.id] && b.when(S, D, g) && !TE.deliveries.coming(b.id)) {
         S.flags['b_' + b.id] = 1;
         if (b.until && b.until(S, D)) continue;
-        voice(b.say, { p: b.p || 2, keep: 1, on: b.art === 'tadpole' ? U.tadpole : null });
+        voice(b.say, { p: b.p || 2, keep: 1, tag: b.tag, on: b.art === 'tadpole' ? U.tadpole : null });
         break;
       }
     if (!S.flags.bent && !bentOut && L.caught >= 20 && S.run.secs > 25) {
@@ -398,7 +398,7 @@
     n.style.top = rnd(0.25, 0.7) * box.height + 'px';
     $('#bank').append(n);
     wallFly = n;
-    if (once('wall')) voice(SAY.wall, { p: 3 });
+    if (once('wall')) voice(SAY.wall, { p: 3, cue: 1 });
     const gone = setTimeout(() => {
       n.classList.add('off');
       setTimeout(() => n.remove(), 500);
@@ -409,19 +409,23 @@
       wallFly = null;
       clearTimeout(gone);
       const r = n.getBoundingClientRect(),
+        first = once('wallGot'),
+        got = () => {
+          n.remove();
+          if (first) voice(SAY.wallGot, { p: 3, cue: 1 });
+        },
         down = () => {
           const m = V.mouthOf(V.hero);
           A.sfx('gold');
           U.travel(g.wall(), m.x, m.y - V.hero.size * 0.6);
-          if (once('wallGot')) voice(SAY.wallGot, { p: 3 });
         };
       const hit = () => {
-          n.remove();
+          got();
           A.sfx('lick', { streak: 12 });
         },
         place = { x: r.left + r.width / 2, y: r.top + r.height / 2, art: n.firstChild, size: 44, hit };
-      if (TE.page.lick(place, { home: down, slow: 1.25 })) return;
-      n.remove();
+      if (TE.page.lick(place, { home: down, slow: 1.25, first })) return;
+      got();
       down();
     };
   }
@@ -615,7 +619,7 @@
         { size: V.U * 0.036, life: 2.2 }
       );
     else voice('You are not heavy enough yet. You would go up.', { p: 4 });
-    if (n < SAY.moon.length && !S.life.eclipses) voice(SAY.moon[n].replace('{reach}', dist(D.reach)), { p: 3 });
+    if (n < SAY.moon.length && !S.life.eclipses) voice(SAY.moon[n].replace('{reach}', dist(D.reach)), { p: 3, cue: 1 });
   }
   // The box with your name in it has heard some of them before.
   const NAMED = {
