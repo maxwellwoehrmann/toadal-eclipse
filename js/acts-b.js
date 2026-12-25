@@ -2259,7 +2259,7 @@
       const u = ramp(s.t, s.end, s.end + (s.full ? 1.3 : 0.6));
       s.R = lerp(s.R0, far, u * u * (s.full ? 1 : 2 - u));
       s.on = Math.min(s.on, 1 - ramp(u, 0.7, 1));
-      if (s.t > s.end + (s.full ? 2.1 : 0.6)) return done2(s);
+      if (s.t > s.end + (s.full ? 2.5 : 0.6)) return done2(s);
     }
     const S = g.state;
     if (!s.end && s.quietly && S.croak < 0.3 && g.derived.add('auto.croak')) S.croak = 0.3; // it may come out by itself, but it can wait until then
@@ -2806,9 +2806,11 @@
       R = r * (1 + 0.03 * b + 0.25 * eOut(out)),
       gap = 0.075;
     if (s.full) {
-      const k = ramp(s.t, s.end + 0.1, s.end + 0.4) * (1 - ramp(s.t, s.end + 1.7, s.end + 2.1));
+      // when the sum has gone to join the others, this is where it was
+      const k = ramp(s.t, s.end + 0.66, s.end + 0.9) * (1 - ramp(s.t, s.end + 2.1, s.end + 2.5));
       c.globalAlpha = k;
-      if (k > 0) V.text(c, x, y - U * (0.055 + 0.012 * eOut(ramp(s.t, s.end, s.end + 2))), 'you may breathe now', clamp(U * 0.05, 19, 44), GOLD);
+      if (k > 0)
+        V.text(c, x, y + U * (0.03 - 0.012 * eOut(ramp(s.t, s.end + 0.6, s.end + 2.5))), 'you may breathe now', clamp(U * 0.05, 19, 44), GOLD);
       c.globalAlpha = 1;
     }
     if (a <= 0.01) return;
