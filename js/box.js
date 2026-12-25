@@ -626,7 +626,25 @@
     PILE = [[-0.76, 0.18], [-1, 0.05], [-0.87, -0.14], [-0.66, -0.18], [-1.03, -0.26], [-0.8, -0.44]]; // on the pad, in toads: right and down
   const wetAt = (x, y) => TE.backdrop.wetAt(S().pond, x / V.W, (y / V.H - V.hz) / (1 - V.hz)); // some ponds are not all water
   const size = v => Math.max(38, V.U * (0.1 + 0.035 * v)),
-    onPad = () => Math.max(32, V.hero.size * 0.41);
+    onPad = () => Math.max(32, V.hero.size * 0.41),
+    spot = i => ({ x: V.hero.x + PILE[i][0] * V.hero.size, y: V.hero.y + PILE[i][1] * V.hero.size - higher });
+  // On a phone the row of abilities lies across that side of the pad. Then they stand behind it, where they can be seen, and pressed.
+  let higher = 0,
+    ask = 0,
+    want = 0;
+  function makeRoom(dt) {
+    if ((ask -= dt) < 0) {
+      ask = 0.4;
+      const row = document.getElementById('strip'),
+        r = row && row.getBoundingClientRect(),
+        p = V.cv.getBoundingClientRect(),
+        h = V.hero,
+        low = p.top + h.y + 0.18 * h.size + onPad() * 0.15,
+        mid = p.left + h.x - 0.85 * h.size;
+      want = r && r.width && r.top < low && r.left < mid + h.size * 0.35 && r.right > mid - h.size * 0.35 ? low - r.top + 1 : 0;
+    }
+    higher += (want - higher) * (V.calm ? 1 : Math.min(1, dt * 7));
+  }
   // It is in front of whoever has crowded into that corner, and just above the button that is there.
   function reeds() {
     const y = Math.min(V.waterY(0.72), V.H - 100),
@@ -635,11 +653,8 @@
   }
   function place(b, dt) {
     if (b.kind === 'pile') {
-      const h = V.hero,
-        p = PILE[b.i % PILE.length];
       b.z = onPad();
-      b.x = h.x + p[0] * h.size;
-      b.y = h.y + p[1] * h.size;
+      Object.assign(b, spot(b.i));
       b.v = 0.77 + b.i * 1e-4; // in front of whoever sleeps in the mud next to you
       b.wet = false;
       b.dy = 0;
@@ -739,6 +754,7 @@
   function stepBoxes(dt) {
     shown.length = 0;
     if (hidden()) return;
+    makeRoom(dt);
     const [pile, stuck] = count();
     for (let i = 0; i < stuck; i++) shown.push(box('reeds', i));
     if (S().box.afloat > 0) shown.push(box('float', 0));
@@ -800,9 +816,7 @@
     const b = tow.b,
       T = tow,
       h = V.hero,
-      n = count()[0],
-      p = PILE[Math.min(n, PILE.length - 1)],
-      to = { x: h.x + p[0] * h.size, y: h.y + p[1] * h.size, z: onPad() };
+      to = { ...spot(Math.min(count()[0], PILE.length - 1)), z: onPad() };
     T.t += dt;
     if (T.g && T.g.over && T.stage === 'out') return stuck(); // you had something better to do. It is on its way all the same
     if (T.stage === 'tug') {
@@ -2127,7 +2141,7 @@
       c.globalAlpha = Q.a * fade;
       c.translate(x, y);
       c.scale(k, k);
-      if (calm) crate(c, { ...o, inside: null });
+      if (calm) crate(c, o);
       else {
         for (const s of [BACK, RIGHT, LEFT]) wall(c, s, o);
         if (o.fall[FRONT] >= 1.1) wall(c, FRONT, o);
