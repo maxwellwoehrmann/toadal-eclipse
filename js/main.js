@@ -735,7 +735,8 @@
       tick = (k, t, h, on) =>
         `<label class="tick"><input type="checkbox" data-o="${k}" id="o-${k}" ${on ? 'checked disabled' : o[k] ? 'checked' : ''}><span><b>${t}</b><small>${h}</small></span></label>`,
       buys = g.instincts(),
-      inst = [...(buys.length ? ['', ...buys] : []), ...(D.add('auto.croak') ? ['croak'] : [])],
+      rest = ['croak'].filter(k => D.add('auto.' + k)), // what does itself, but does not buy anything
+      inst = [...(buys.length ? ['', ...buys] : []), ...rest],
       names = {
         '': ['Auto-buy', 'all of it at once. The same switch is at the top of the shop'],
         toads: ['Buys toads', 'whenever one costs less than a fifth of your flies'],
@@ -765,12 +766,12 @@
     );
     // They always show what is really going on, and so does the bar in the shop, so when one of them changes they all have another look.
     const autos = d.querySelectorAll('[data-a]'),
-      agree = () => autos.forEach(i => (i.checked = i.dataset.a === 'croak' ? S.auto.croak !== 0 : g.buying(i.dataset.a)));
+      agree = () => autos.forEach(i => (i.checked = rest.includes(i.dataset.a) ? S.auto[i.dataset.a] !== 0 : g.buying(i.dataset.a)));
     agree();
     autos.forEach(
       i =>
         (i.onchange = () => {
-          if (i.dataset.a === 'croak') S.auto.croak = i.checked ? 1 : 0;
+          if (rest.includes(i.dataset.a)) S.auto[i.dataset.a] = i.checked ? 1 : 0;
           else g.setBuying(i.dataset.a, i.checked);
           agree();
           U.refresh();

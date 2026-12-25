@@ -585,7 +585,12 @@
       if (!first && !still()) {
         box.style.scrollSnapType = 'none'; // or the scroller goes after a card that is only on its way
         clearTimeout(box._snap);
-        box._snap = setTimeout(() => (box.style.scrollSnapType = ''), gap + 420);
+        box._snap = setTimeout(() => {
+          const home = box.scrollLeft < 8;
+          box.style.scrollSnapType = '';
+          // now and then it would rather have the second one in the middle, and then the first is out of sight
+          if (home) requestAnimationFrame(() => requestAnimationFrame(() => (box.scrollLeft = 0)));
+        }, gap + 420);
       }
       slide(
         first ? [] : [...box.children, $('#many').closest('.two > div')],
