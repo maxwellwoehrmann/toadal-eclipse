@@ -504,7 +504,7 @@
       .on('stork', id => {
         V.syncToads(true);
         TE.deliveries.thrill();
-        voice(`The king has eaten one of the ${low(X.TOAD[id].many)}.`);
+        voice(`The king has eaten one of the ${low(X.TOAD[id].many)}.${once('decisive') ? ' He is very decisive.' : ''}`);
       })
       .on('ach', a => {
         V.hero.warts = D.warts + 1;
@@ -670,7 +670,7 @@
     if (!D.canMeta || (TE.finale && TE.finale.on)) return;
     const first = !S.life.metas;
     U.sheet(
-      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, your improvements and the length of your tongue. You keep your spawn and genes, ${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
+      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, your improvements${S.run.king ? `, your king${S.run.queen ? ' and queen' : ''}` : ''} and the length of your tongue. You keep your spawn and genes, ${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
       first ? 'Lay the spawn' : `Lay ${fmt(D.spawnNow)} spawn`,
       meta,
       first ? 'Not yet' : 'Not yet'
@@ -895,9 +895,11 @@
     S.last = Date.now();
     const r = g.away(secs);
     V.syncToads(true);
+    TE.court.settle();
     V.purpleUp = r.secs > 60 && D.toad.purple.n ? 3 : 0;
     if (secs > 60 && r.flies > 0 && !S.flags.ending) {
       r.note = TE.guests ? TE.guests.left(secs) : '';
+      if (S.run.court) r.note += (r.note && ' ') + TE.court.news();
       if (S.save) r.note += (r.note && ' ') + `You are still saving up for ${U.goal(S.save, 'a')}.`;
       U.sayAway(r);
       if (S.flags.card) cardAt = performance.now() + 4000;

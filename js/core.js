@@ -9,7 +9,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   function freshRun() {
-    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0 };
+    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', since: 0, court: null, joined: {} };
   }
   function freshState(now) {
     return {
@@ -168,12 +168,17 @@
       for (const b in S.buffs) if (X.BUFF[b]) apply(X.BUFF[b].fx);
       if (S.moonType && X.MOON[S.moonType]) apply(X.MOON[S.moonType].fx);
       if (S.act.left > 0 && X.ACT[S.act.id]) apply(X.ACT[S.act.id].fx);
+      for (const who of ['king', 'queen']) if (X.ROYAL[S.run[who]]) apply(X.ROYAL[S.run[who]].fx);
+      D.couple = !!S.run.king && S.run.king === S.run.queen;
+      if (D.couple) apply([['all', 'x', X.COUPLE]]);
       D.night = isNight() || x('always.night') > 1;
       D.raining = x('never.rain') === 1 && (S.rain.left > 0 || x('always.rain') > 1);
       D.thunder = D.raining || S.buffs.awake > 0;
       if (D.night) apply([['pond', 'x', 1 + 0.25 * x('night.power')]]);
       else apply([['hand', 'x', 1.25]]);
       if (D.raining) apply([['pond', 'x', 1 + 0.5 * x('rain.power')]]);
+      if (D.night) apply([['pond', 'x', x('pond.night')]]);
+      if (S.quiet >= 10) apply([['pond', 'x', x('pond.still')]]);
 
       D.warts = 0;
       for (const a in S.ach) D.warts++;
@@ -341,7 +346,7 @@
       return ok > 0;
     }
     const noWeather = () => x('never.rain') > 1 || x('always.rain') > 1; // where it never rains, or never stops, nobody sells you more of it
-    const upOpen = u => !owned(u) && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(u.rival && S.up[u.rival]) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
+    const upOpen = u => !owned(u) && !u.royal && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
     function buyUp(id) {
       const u = X.UP[id];
       if (!u || !upOpen(u) || !pay(upCost(u))) return false;
@@ -811,6 +816,51 @@
       emit('wear');
     }
 
+    /* ---------- the king, and a little later the queen ---------- */
+    // How far this life has come, seen from this life: what a new one would pay, against all the spawn there ever was.
+    const ripe = () => (S.laid ? ((worth(S.life.made) - S.based) * x('spawn')) / S.laid : (S.run.made / X.META_AT));
+    // The queen waits for the second life: one new idea at a time. And for the king to have sat down.
+    const wanted = () =>
+      S.run.court ? '' : !S.run.king ? 'king' : !S.run.queen && S.life.metas > 0 && S.run.secs - S.run.since >= X.RIPE.after ? 'queen' : '';
+    // Nobody offers what would be no gift here: a tongue that you have not got, or rain where it never comes, or never stops.
+    const THERE = {
+      croak: () => D.canCroak,
+      tongue: canLick,
+      stretch: () => D.reach < topMark(),
+      rain: () => !X.POND[S.pond].fx.some(f => /^(never|always)\.rain$/.test(f[0]))
+    };
+    const suits = (q, who) => (!q.only || q.only === who) && (!X.TOAD[q.id] || !!S.met[q.id]) && (!q.needs || THERE[q.needs]());
+    // Three of all who are suited, drawn by lot. One time in two, one of the three queens is of the king's own kind.
+    function contenders(who) {
+      const all = X.ROYALS.filter(q => suits(q, who)).map(q => q.id),
+        out = [];
+      if (who === 'queen' && all.includes(S.run.king) && Math.random() < 0.5) out.push(...all.splice(all.indexOf(S.run.king), 1));
+      while (out.length < 3 && all.length) out.push(...all.splice(Math.floor(Math.random() * all.length), 1));
+      return out.sort(() => Math.random() - 0.5);
+    }
+    function court() {
+      const who = wanted();
+      if (!who || ripe() < X.RIPE[who]) return;
+      const ids = contenders(who);
+      if (ids.length < 3) return; // then they wait until you know somebody else
+      S.run.court = { who, ids };
+      emit('court', S.run.court);
+    }
+    function crown(id) {
+      const o = S.run.court,
+        q = X.ROYAL[id];
+      if (!o || !q || !o.ids.includes(id)) return false;
+      S.run[o.who] = id;
+      S.run.court = null;
+      S.run.since = S.run.secs;
+      S.life[o.who + 's'] = (S.life[o.who + 's'] || 0) + 1;
+      if (q.up) S.up[q.up] = 1;
+      if (q.now) for (const T of X.TOADS) if (bought(T.id)) S.free[T.id] = (S.free[T.id] || 0) + q.now;
+      recalc();
+      emit('crowned', { who: o.who, id, couple: D.couple });
+      return true;
+    }
+
     /* ---------- metamorphosis ---------- */
     // Spawn is paid on every fly you have ever eaten, less what has been paid already, so only going further than before is worth anything.
     const worth = made => (made < X.META_AT ? 0 : X.SPAWN.k * Math.pow(made / X.META_AT, X.SPAWN.pow));
@@ -966,8 +1016,23 @@
           w = Math.floor(a);
         S.acc.cane = a - w;
         if (w) {
-          S.free.cane = Math.min(D.caneCap, (S.free.cane || 0) + w);
+          S.free.cane = Math.max(S.free.cane || 0, Math.min(D.caneCap, (S.free.cane || 0) + w));
           touch();
+        }
+      }
+      if (add('nursery')) {
+        const a = (S.acc.nursery || 0) + add('nursery') * dt,
+          w = Math.floor(a);
+        S.acc.nursery = a - w;
+        for (let i = 0; i < w; i++) {
+          // room: or there would be thousands by the morning
+          const list = X.TOADS.filter(q => (S.run.joined[q.id] || 0) < bought(q.id) * add('nursery.room'));
+          if (!list.length) break;
+          const q = list[Math.floor(Math.random() * list.length)];
+          S.free[q.id] = (S.free[q.id] || 0) + 1;
+          S.run.joined[q.id] = (S.run.joined[q.id] || 0) + 1;
+          touch();
+          if (loud) emit('joined', q.id);
         }
       }
       if (add('stork') && (S.stork -= dt) <= 0) {
@@ -1032,6 +1097,7 @@
         achT = 0;
         checkMarks();
         checkAch(loud);
+        court();
         if (S.life.caught >= 250) giveHat('propeller');
         if (S.life.bestStreak >= 500) giveHat('mushroom');
         if (loud && S.quiet >= 600) giveHat('snail');
@@ -1090,7 +1156,7 @@
     function autobuy() {
       const on = k => !S.save && buying(k);
       auto = true;
-      if (on('up')) for (const u of upgradesOpen()) if (!u.rival && upCost(u) <= S.flies * 0.5) buyUp(u.id);
+      if (on('up')) for (const u of upgradesOpen()) if (upCost(u) <= S.flies * 0.5) buyUp(u.id);
       if (on('stretch')) for (let i = 0; i < 20 && stretchCost() <= S.flies * 0.34; i++) if (!buyStretch()) break;
       if (on('toads'))
         for (let i = X.TOADS.length - 1; i >= 0; i--) {
@@ -1206,6 +1272,9 @@
       putBack,
       ladder: LADDER,
       metamorphose,
+      crown,
+      contenders,
+      ripe,
       hatch,
       eatMoon,
       seconds,
@@ -1216,6 +1285,11 @@
       kinds,
       touch
     });
+    // The log and the stork used to be for sale. Whoever had bought one has him still: he is the king of that life.
+    if (!X.ROYAL[S.run.king]) S.run.king = (X.ROYALS.find(q => q.up && S.up[q.up]) || { id: '' }).id;
+    if (!X.ROYAL[S.run.queen]) S.run.queen = '';
+    const o = S.run.court;
+    if (o && !(/^(king|queen)$/.test(o.who) && !S.run[o.who] && Array.isArray(o.ids) && o.ids.length && o.ids.every(id => X.ROYAL[id]))) S.run.court = null;
     recalc();
     if (S.save && !saveFor(S.save.k, S.save.id, S.save.n)) S.save = null; // whatever was saved, it has to be something that can be had here
     return g;

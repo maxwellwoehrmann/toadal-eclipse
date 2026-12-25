@@ -230,7 +230,7 @@
     p.id = 'p-pond';
     p.innerHTML = `<div class="two"><div><div id="stretchBox" hidden><button class="stretch buy" data-buy="stretch"><span><b>Stretch</b><small id="stFrom"></small></span><span class="pay">${price()}<small></small></span><span class="lick"><span class="rail"></span><span class="tip"></span><canvas></canvas></span></button>${SAVE('stretch', '')}<p id="stSay"></p></div>
       <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="10">10</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
-    p.prepend(buildBar());
+    p.prepend(buildBar(), TE.court.box);
     return p;
   }
 
@@ -556,10 +556,12 @@
   }
   function drawShop(force) {
     drawBar();
+    TE.court.page();
     // Somebody is buying toads: nothing above their finger moves until they stop. Nor does it while a tongue is going down the list.
     const busy = (!force && performance.now() - touched < 1500) || !!(sweep && !sweep.turn);
-    // improvements. The toads underneath have to be on the screen as well, and the bar at the top takes the place of one card
-    const room = allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (under() ? 1 : 0);
+    // improvements. The toads underneath have to be on the screen as well, and the bar at the top takes the place of one card, and whoever wants to be king of two
+    const room =
+      allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : Math.max(1, (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (under() ? 1 : 0) - (TE.court.waiting() ? 2 : 0));
     const box = $('#ideas'),
       ups = g.upgradesOpen().sort((a, b) => a.cost - b.cost),
       shown = ups.slice(0, allIdeas ? 99 : room),
@@ -1144,6 +1146,8 @@
     }
     L.innerHTML = '';
     if (page === 'toads') {
+      if (S.life.kings || S.run.king)
+        L.append(el('p', 'soft', `Late in every life the frogs want a king, and from the second life on a queen as well. If the two are of the same kind: all flies +${Math.round((X.COUPLE - 1) * 100)}%.`));
       for (const q of ALL) {
         const met = S.met[q.id],
           n = el(
@@ -1650,6 +1654,7 @@
       );
       T.classList.toggle('one', vis.length < 2);
     }
+    flag($('#tabs [data-tab=pond]'), 'new', tab !== 'pond' && TE.court.waiting());
     const b = $('#tabs [data-tab=genes]');
     if (b) {
       if (!b.lastElementChild) b.append(el('i'));
@@ -1859,16 +1864,15 @@
     }
   }
 
-  // All of them: one lick, all the way down the list, cheapest first, and a very large mouthful. Never a king: you have to choose your own king.
+  // All of them: one lick, all the way down the list, cheapest first, and a very large mouthful.
   let sweep = null;
   function affordable() {
     let left = S.flies;
     const list = [];
-    for (const u of g.upgradesOpen().sort((a, b) => a.cost - b.cost))
-      if (!u.rival) {
-        if ((left -= g.upCost(u)) < 0) break;
-        list.push(u);
-      }
+    for (const u of g.upgradesOpen().sort((a, b) => a.cost - b.cost)) {
+      if ((left -= g.upCost(u)) < 0) break;
+      list.push(u);
+    }
     return list;
   }
   function takeAll() {
@@ -1940,7 +1944,7 @@
       z = V.cv.getBoundingClientRect(),
       size = src.offsetWidth,
       list = V.toads.filter(q => (u.who === 'pond' || q.id === u.who) && !q.dropY),
-      q = TE.deliveries.gate(u) || (list.length ? list[Math.floor(Math.random() * list.length)] : V.hero), // gate: where a cow, a log or a lamp belongs
+      q = TE.deliveries.gate(u) || (list.length ? list[Math.floor(Math.random() * list.length)] : V.hero), // gate: where a cow or a lamp belongs
       x = z.left + q.x - at.x,
       y = z.top + q.y - q.size * 0.55 - at.y;
     if (z.bottom < 20 || document.querySelectorAll('.sent').length > 7) return answer([u]);
@@ -2244,11 +2248,12 @@
       here = 0; // as long as there is something in sight that can be bought, nobody needs to be sent anywhere
     if (!P.hidden && innerWidth < 640) {
       const r = P.getBoundingClientRect();
-      for (const n of P.querySelectorAll('.buy.can')) {
-        const q = n.querySelector('.price').getBoundingClientRect();
+      for (const n of P.querySelectorAll('.buy.can, .choose')) {
+        const buy = n.querySelector('.price'), // or else it is a king, and nobody is told to go back and look at him, but he counts
+          q = (buy || n).getBoundingClientRect();
         if (!q.width || q.left > r.right || q.right < r.left) continue;
-        if (q.bottom < r.top + under() + 10) a++;
-        else if (q.top > r.bottom - 10) b++;
+        if (q.bottom < r.top + under() + 10) a += buy ? 1 : 0;
+        else if (q.top > r.bottom - 10) b += buy ? 1 : 0;
         else here++;
       }
     }

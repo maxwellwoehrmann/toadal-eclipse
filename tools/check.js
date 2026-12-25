@@ -34,6 +34,7 @@ const rows = [
   ...X.ACTS,
   ...X.MOONS,
   ...X.PONDS,
+  ...X.ROYALS,
   ...X.PONDS.flatMap(p => p.stars.map((s, i) => ({ id: p.id + ' star ' + (i + 1), ...s })))
 ];
 for (const r of rows)
@@ -54,7 +55,7 @@ const WORDS = [
   [/six times|6×/, 6]
 ];
 for (const r of rows)
-  if (r.does && r.fx && r.fx.length === 1 && r.fx[0][1] === 'x') {
+  if (r.does && r.fx && r.fx.length === 1 && r.fx[0][1] === 'x' && r.fx[0][0] !== 'always.rain') {
     const v = r.fx[0][2],
       pct = r.does.match(/(\d+)% (?:more|better|sooner|faster|longer)|\+(\d+)%/),
       less = r.does.match(/(\d+)% less/);
@@ -1051,22 +1052,32 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     ok(some ? g.got.length === 1 && g.got[0].n === 2 && !S.save : !g.got.length, some ? 'and the other two come as soon as they can' : 'and nobody tells you what you have just done');
   }
   {
-    // one of two that shut each other out
-    const u = X.UPGRADES.find(q => q.rival),
-      g = pond(),
+    // Kings are not for sale, and neither is more rain once it has stopped stopping.
+    const g = pond(),
       S = g.state;
     S.run.made = S.life.made = 1e40;
-    for (const q of X.UPGRADES) if (q !== u && q.id !== u.rival && !q.rival) S.up[q.id] = 1;
     for (const q of X.TOADS) S.toads[q.id] = 200;
     S.life.metas = 5;
-    g.recalc();
-    ok(g.saveFor('up', u.id), 'you may save up for a king, if you choose him yourself: ' + u.id);
     S.flies = 1e60;
-    g.buyUp(u.rival);
-    S.flies = 0;
-    const a = has(g);
-    g.tick(0.01);
-    ok(!S.save && !g.got.length && has(g).up === a.up, 'and when he is no longer to be had, you are not saving up any more');
+    g.recalc();
+    const kings = X.UPGRADES.filter(u => u.royal);
+    ok(kings.length === 2 && kings.every(u => !g.buyUp(u.id) && !g.saveFor('up', u.id) && !S.up[u.id]), 'nobody can buy a king, or save up for one');
+    ok(!g.upgradesOpen().some(u => u.royal), 'and there is none in the shop');
+    wait(g, 5);
+    ok(!kings.some(u => S.up[u.id]), 'not even by accident');
+    const h = pond(),
+      s = h.state;
+    s.run.made = s.life.made = 1e40;
+    s.toads.spadefoot = 60;
+    s.run.king = 'dart';
+    h.recalc();
+    ok(h.saveFor('up', 'spadefoot.2'), 'you may save up for some more rain');
+    s.run.court = { who: 'queen', ids: ['spadefoot', 'common', 'wood'] };
+    s.flies = 0;
+    const a = has(h);
+    ok(h.crown('spadefoot'), 'and then somebody sees to it');
+    h.tick(0.01);
+    ok(!s.save && !h.got.length && has(h).up === a.up, 'and when it is no longer to be had, you are not saving up any more');
   }
   {
     const g = pond(),
@@ -1126,7 +1137,317 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     ok(grown(some.g, some.a) === all && some.r.spent > some.c, 'and then they go on without you: ' + grown(some.g, some.a));
   }
 }
-/* 14. The propeller beanie: it is earned by catching, takes up no room, is never lost, and changes no number. */
+// 14. The frogs want a king, and in later lives a queen as well.
+{
+  const R = X.ROYAL,
+    pond = (o = {}) => {
+      // somebody who has met everybody, late in the second life, by day, with nothing else going on
+      const g = fresh(),
+        S = g.state;
+      S.flags.bent = S.flags.night = 1;
+      S.auto = { off: 1, croak: 0 };
+      S.nextSpecial = S.stork = 1e9;
+      S.rain = { left: 0, next: 1e9 };
+      S.act.next = 1e9;
+      S.up.croak1 = 1;
+      for (const q of X.TOADS) S.met[q.id] = 1;
+      Object.assign(S.toads, { common: 40, peeper: 30, redeye: 20, bullfrog: 12, dart: 8, wood: 6 });
+      S.life.metas = 1;
+      S.laid = 40;
+      S.time = 0.3;
+      S.run.king = 'nobody'; // not yet
+      Object.assign(S, o);
+      g.recalc();
+      return g;
+    },
+    // this one, as king or as queen, without asking who offered
+    give = (g, id, who = 'king') => {
+      const S = g.state;
+      if (who === 'king') S.run.king = '';
+      S.run.court = { who, ids: [id] };
+      return g.crown(id) && g.recalc();
+    },
+    close = (a, b) => Math.abs(a / b - 1) < 0.001,
+    wait = (g, secs, dt = 0.5) => {
+      for (let t = 0; t < secs; t += dt) g.tick(dt);
+    };
+  ok(X.ROYALS.length === 16 && X.TOADS.every(q => R[q.id]), 'every kind can reign, and a log, and a stork');
+
+  // When. Eight lives, one after another, each a little further than the last.
+  for (const sort of [1, 2, 3]) {
+    seed = sort * 1000;
+    const g = fresh(),
+      S = g.state,
+      seen = [];
+    S.auto = { off: 1, croak: 0 };
+    for (const q of X.TOADS) S.met[q.id] = 1;
+    g.on('court', o => seen.push({ who: o.who, ids: o.ids.slice(), ripe: g.ripe(), life: S.life.metas, at: S.run.secs }));
+    for (let life = 0; life < 8; life++) {
+      S.toads.common = 30;
+      g.recalc();
+      seen.length = 0;
+      let early = 0,
+        crowned = 0,
+        secs = 0;
+      const goal = life ? g.madeFor(S.laid * 0.6 + 2) - S.life.made : X.META_AT * 2;
+      for (let i = 1; i <= 400; i++) {
+        g.gain(goal / 400);
+        g.tick(1.01);
+        if (seen.some(o => o.ripe < X.RIPE[o.who])) early++;
+        if (S.run.court && i % 7 === 0) {
+          ok(g.crown(S.run.court.ids[i % 3]), 'and one of them can be chosen');
+          if (!crowned++) secs = S.run.secs;
+        }
+      }
+      const kings = seen.filter(o => o.who === 'king'),
+        queens = seen.filter(o => o.who === 'queen');
+      ok(kings.length === 1 && !early, `life ${life + 1}: three kings, once, and not before it is late: ${kings.map(o => o.ripe.toFixed(3))}`);
+      ok(queens.length === (life ? 1 : 0), `life ${life + 1}: ${life ? 'three queens, once' : 'and no queen in the first life'}`);
+      if (life) ok(queens[0].at >= secs + X.RIPE.after && queens[0].ripe >= X.RIPE.queen, 'and not before the king has been sitting there for a while');
+      ok(X.ROYAL[S.run.king] && (!life || X.ROYAL[S.run.queen]) && !S.run.court, 'then it is quiet again');
+      ok(g.metamorphose() > 0 && !S.run.king && !S.run.queen && !S.run.court && !S.up.log && !S.up.stork, 'and in a new life they are gone');
+      g.hatch('you', 'garden');
+    }
+  }
+  {
+    const g = pond(),
+      S = g.state;
+    S.run.king = 'log';
+    S.met = { common: 1, wood: 1 };
+    S.life.made = S.run.made = 1e12;
+    S.run.secs = 1e4;
+    g.recalc();
+    wait(g, 5);
+    ok(!S.run.court && g.contenders('queen').length < 3, 'if you do not know enough of them yet, they wait');
+    S.met.redeye = 1;
+    wait(g, 3);
+    ok(S.run.court && S.run.court.ids.length === 3, 'and come as soon as you do');
+  }
+
+  // Who. In every pond, as every animal.
+  const drawn = {};
+  for (const P of X.PONDS)
+    for (const B of X.BODIES)
+      for (const croaks of [0, 1]) {
+        const g = pond({ pond: P.id, body: B.id }),
+          S = g.state;
+        delete S.met.goliath;
+        if (!croaks) delete S.up.croak1;
+        g.recalc();
+        const D = g.derived,
+          no = new Set(['goliath']);
+        if (!g.canLick()) no.add('bullfrog');
+        if (!D.canCroak) no.add('peeper');
+        if (P.id === 'desert' || P.id === 'forest') no.add('spadefoot');
+        let bad = '';
+        for (let i = 0; i < 40; i++)
+          for (const who of ['king', 'queen']) {
+            const L = g.contenders(who);
+            for (const id of L) drawn[who + id] = 1;
+            if (L.length !== 3 || new Set(L).size !== 3 || L.some(id => !R[id] || no.has(id) || (R[id].only && R[id].only !== who))) bad = who + ' ' + L;
+          }
+        ok(!bad, `three different ones, all known, and all of some use, in the ${P.id} as ${B.id}: ${bad}`);
+      }
+  for (const q of X.ROYALS) ok(q.id === 'goliath' || (drawn['king' + q.id] && !!drawn['queen' + q.id] === !q.only), 'everybody gets a turn: ' + q.id);
+  {
+    const g = pond(),
+      S = g.state;
+    S.run.stretch = 200;
+    g.recalc();
+    ok(!Array.from({ length: 60 }, () => g.contenders('king')).flat().includes('flying'), 'cheap stretches are no gift to somebody who is touching the Moon');
+    S.run.stretch = 3;
+    g.recalc();
+    let own = 0;
+    S.run.king = 'dart';
+    for (let i = 0; i < 1000; i++) if (g.contenders('queen').includes('dart')) own++;
+    ok(own > 500 && own < 720, "more often than not one of the queens is of the king's own kind: " + own);
+    S.run.king = '';
+    S.run.court = { who: 'king', ids: ['dart', 'wood', 'log'] };
+    ok(!g.crown('common') && !S.run.king && S.run.court, 'nobody is crowned who has not offered');
+    const heard = [];
+    g.on('crowned', p => heard.push(p));
+    ok(g.crown('log') && !g.crown('dart') && S.run.king === 'log' && S.up.log && heard.length === 1 && heard[0].who === 'king' && !heard[0].couple, 'and nobody twice');
+  }
+
+  // What each of them brings, compared with the same pond without them.
+  const DOES = {
+    common: (g, h) => close(h.derived.perSecAll, 1.4 * g.derived.perSecAll),
+    peeper(g, h) {
+      const n = q => {
+        let n = 0;
+        q.on('croak', c => (n = c.n));
+        q.croak();
+        return n;
+      };
+      return close(h.derived.croakCool * 2, g.derived.croakCool) && close(n(h), 1.5 * n(g));
+    },
+    redeye(g, h) {
+      const day = !g.derived.night && h.derived.night;
+      g.state.time = 0.7;
+      g.recalc();
+      const at = h.derived.perSecAll / g.derived.perSecAll;
+      wait(h, 900, 5);
+      return day && close(at, 1.4) && h.derived.night;
+    },
+    bullfrog: (g, h) => close(h.derived.click, 3 * g.derived.click) && close(h.derived.perSecAll, g.derived.perSecAll),
+    dart: (g, h) => close(h.derived.specialEvery * 2, g.derived.specialEvery),
+    surinam(g, h) {
+      const S = h.state,
+        own = X.TOADS.reduce((a, q) => a + h.bought(q.id), 0),
+        came = [];
+      h.on('joined', id => came.push(id));
+      wait(h, 50);
+      const soon = came.length;
+      wait(h, own * 6, 5);
+      const n = came.length;
+      wait(h, 300, 5);
+      return soon >= 9 && soon <= 10 && came.every(id => h.bought(id)) && n === own && came.length === own && S.run.joined.common === S.toads.common;
+    },
+    wood: (g, h) => close(h.derived.perSecAll, 1.25 * g.derived.perSecAll) && g.derived.offRate === 1 && h.derived.offRate === 3,
+    cane: (g, h) => X.TOADS.every(q => (h.state.free[q.id] || 0) === (h.bought(q.id) ? 5 : 0)),
+    spadefoot(g, h) {
+      const now = close(h.derived.perSecAll, 1.5 * g.derived.perSecAll);
+      wait(h, 1200, 5);
+      return !g.derived.raining && now && h.derived.raining;
+    },
+    glass(g, h) {
+      for (const q of [g, h]) q.buff('horse', 20);
+      return close(h.derived.specialStay, 2 * g.derived.specialStay) && h.state.buffs.horse === 2 * g.state.buffs.horse;
+    },
+    flying: (g, h) => Math.abs(h.stretchCost() * 10 - g.stretchCost()) <= 10,
+    purple(g, h) {
+      const busy = close(h.derived.perSecAll, g.derived.perSecAll);
+      for (const q of [g, h]) for (let i = 0; i < 21; i++) q.tick(0.5);
+      const still = close(h.recalc().perSecAll, 1.75 * g.recalc().perSecAll);
+      for (const q of [g, h]) q.catchFly('fly');
+      return busy && still && close(h.recalc().perSecAll, g.recalc().perSecAll);
+    },
+    goliath: (g, h) => X.TOADS.every(q => Math.abs(h.toadCost(q.id) * 2 - g.toadCost(q.id)) <= 2),
+    clawed: (g, h) => h.derived.spawnNow === Math.floor(1.25 * g.derived.x('spawn') * g.worth(g.state.life.made)) && h.derived.spawnNow > g.derived.spawnNow,
+    log: (g, h) => close(h.derived.perSecAll, 1.4 * g.derived.perSecAll) && close(h.derived.click, 1.4 * g.derived.click) && h.derived.offRate === 2,
+    stork(g, h) {
+      const now = close(h.derived.perSecAll, 2 * g.derived.perSecAll) && close(h.derived.click, 2 * g.derived.click),
+        S = h.state;
+      S.stork = 150;
+      wait(h, 1600, 2);
+      const here = S.run.eaten,
+        r = h.away(3600);
+      return now && here >= 8 && here <= 13 && r.eaten >= 15 && r.eaten <= 30;
+    }
+  };
+  for (const q of X.ROYALS)
+    for (const who of q.only ? [q.only] : ['king', 'queen']) {
+      const both = [pond(), pond()];
+      for (const g of both) {
+        g.state.life.made = 1e14;
+        g.state.quiet = 0;
+        g.recalc();
+      }
+      give(both[1], q.id, who);
+      ok(DOES[q.id](...both), `${who} ${q.id} does what it says: ${q.does}`);
+      ok(isFinite(both[1].state.flies) && isFinite(both[1].derived.income), q.id + ' keeps the numbers finite');
+    }
+  // and it is said with the right numbers, over their heads as well
+  for (const q of X.ROYALS) {
+    const fx = q.up ? X.UP[q.up].fx : q.fx,
+      said = [...q.tag.matchAll(/[+−](\d+)%/g), ...q.does.matchAll(/(\d+)%/g)].map(m => +m[1] / 100),
+      real = fx.filter(f => f[1] === 'x').flatMap(f => [f[2] - 1, 1 - f[2]]).concat(q.id === 'spadefoot' ? 0.5 : []);
+    ok(said.every(v => real.some(r => Math.abs(r - v) < 0.001)), `${q.id} says the right numbers: ${q.tag}`);
+    ok(q.tag.length <= 40 && q.title && !/king|queen/i.test(q.title) && q.does.length <= 100, q.id + ' fits on a phone');
+    if (/twice/.test(q.tag)) ok(/twice/.test(q.does), q.id + ' says the same thing twice');
+  }
+
+  // Two of a kind.
+  for (const q of X.ROYALS.filter(q => !q.only)) {
+    const g = pond(),
+      other = q.id === 'common' ? 'wood' : 'common';
+    give(g, q.id);
+    ok(!g.derived.couple, 'a king is not a couple');
+    const all = g.derived.all;
+    give(g, other, 'queen');
+    ok(!g.derived.couple && close(g.derived.all, all), 'two of different kinds are only that: ' + q.id);
+    const h = pond(),
+      heard = [];
+    h.on('crowned', p => heard.push(p));
+    give(h, q.id);
+    give(h, q.id, 'queen');
+    ok(h.derived.couple && close(h.derived.all, all * X.COUPLE) && heard[1].couple, `two of the same kind, and all flies +${Math.round((X.COUPLE - 1) * 100)}%: ${q.id}`);
+  }
+  ok(R.spadefoot.again, 'and if it is raining already, she says so');
+
+  // They wait for as long as it takes, whatever you do in the meantime.
+  {
+    const g = pond(),
+      S = g.state;
+    S.run.king = '';
+    S.life.made = S.run.made = 1e12;
+    g.recalc();
+    wait(g, 3);
+    const was = JSON.stringify(S.run.court);
+    ok(S.run.court, 'three of them have come');
+    g.away(12 * 3600);
+    wait(g, 60);
+    ok(JSON.stringify(S.run.court) === was, 'and are still there in the morning, the same three');
+    const h = TE.createGame(TE.loadText(TE.saveText(S)), 0);
+    ok(JSON.stringify(h.state.run.court) === was, 'and after a save');
+    ok(h.crown(h.state.run.court.ids[1]) && h.state.run.king && !h.state.run.court, 'and one of them can still be chosen');
+    const again = TE.createGame(TE.loadText(TE.saveText(h.state)), 0);
+    ok(again.state.run.king === h.state.run.king && !again.state.run.court && close(again.derived.all, h.derived.all), 'and still reigns tomorrow');
+    S.run.court = null;
+    S.run.secs = 0;
+    g.away(12 * 3600);
+    ok(S.run.court && S.run.court.who === 'king', 'they also come while you are out');
+    for (const junk of [{}, { who: 'king' }, { who: 'pope', ids: ['common'] }, { who: 'king', ids: [] }, { who: 'king', ids: ['nobody'] }, 'x', 7]) {
+      const old = JSON.parse(JSON.stringify(S));
+      old.run.court = junk;
+      const j = TE.createGame(old, 0);
+      ok(j.state.run.court === null, 'nobody waits who does not exist: ' + JSON.stringify(junk));
+    }
+  }
+  // An older save, from when the log and the stork were for sale.
+  for (const id of ['log', 'stork']) {
+    const g = pond();
+    g.state.up[id] = 1;
+    g.state.life.made = g.state.run.made = 1e12;
+    const old = JSON.parse(JSON.stringify(g.state));
+    for (const k of ['king', 'queen', 'since', 'court', 'joined']) delete old.run[k];
+    const h = TE.createGame(old, 0),
+      S = h.state,
+      seen = [];
+    h.on('court', o => seen.push(o.who));
+    ok(S.run.king === id && S.up[id], 'whoever bought him has him still: ' + id);
+    wait(h, 5);
+    ok(!seen.includes('king') && S.run.king === id, 'and is not asked for another one');
+    h.gain(1e40);
+    h.recalc();
+    ok(h.metamorphose() && !S.run.king && !S.up[id], 'until this life is over');
+    delete old.up[id];
+    old.life.metas = 0;
+    old.laid = 0;
+    const j = TE.createGame(old, 0);
+    wait(j, 3);
+    ok(j.state.run.king === '' && j.state.run.court && j.state.run.court.who === 'king', 'and whoever had neither is asked');
+  }
+  // The pictures and the words. court.js needs a screen, so this only reads it.
+  {
+    const T = TE.text.COURT,
+      t = fs.readFileSync(J('court.js'), 'utf8'),
+      up = fs.readFileSync(J('icons-ups.js'), 'utf8');
+    for (const q of X.ROYALS) {
+      ok(X.TOAD[q.id] || new RegExp(`\\n    ${q.id}\\(c`).test(up), 'there is a picture for the card: ' + q.id);
+      const first = T.CROWNED[q.id] || (TE.text.BEATS.find(b => b.id === q.id) || {}).say;
+      ok(first && first.length <= 84, 'there is something to say when they are crowned: ' + q.id);
+      ok((T.REIGN[q.id] || T.REIGN.all).length > 0, 'and they have something to say themselves: ' + q.id);
+    }
+    for (const id of Object.keys(T.CROWNED).concat(Object.keys(T.REIGN), Object.keys(T.ASKED))) ok(id === 'all' || R[id], 'nobody speaks who cannot be chosen: ' + id);
+    ok(t.includes('X.COUPLE') && !/all flies \+\d/.test(t), 'and what a couple is worth is asked for, and not written down twice');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'style.css'), 'utf8'),
+      button = css.slice(css.indexOf('\n.choose {'), css.indexOf('}', css.indexOf('\n.choose {')));
+    ok(/background: #ffe27a/.test(button) && !/tongue|d6305d/.test(button), 'a king is chosen with a golden button. Pink is for tongues, and for what costs something');
+    ok(!TE.text.BEATS.some(b => /king|queen/i.test(b.id)) && T.TITLE.king && T.TITLE.queen && T.WANTED.king && T.WANTED.queen, 'king and queen are both announced');
+  }
+}
+/* 15. The propeller beanie: it is earned by catching, takes up no room, is never lost, and changes no number. */
 {
   const g = TE.createGame(null, 0),
     S = g.state,

@@ -1,7 +1,8 @@
 /* Toadal Eclipse: the deliveries.
    Some of what you buy is somebody, or something, that is going to stand in the pond from now on. Here they get there.
-   Cows walk, the log floats in and is crowned, the stork lands, and somebody finds the switch for the porch light.
-   The rules had it all from the moment you paid; until it has arrived, scene.js asks here where it is. */
+   Cows walk, and somebody finds the switch for the porch light. Two of the kings are not for sale and are no frogs either, but they come
+   the same way: the log floats in and is crowned, and the stork lands (court.js says when).
+   The rules had it all from the first moment; until it has arrived, scene.js asks here where it is. */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {}),
@@ -455,8 +456,8 @@
       walk(2, 0.35);
       walk(3, 0.7, true);
     },
-    log: () => send('log', stepLog, { bare: true }),
-    stork: () => send('stork', stepStork),
+    log: wait => send('log', stepLog, { bare: true, t: LEAD - wait }),
+    stork: wait => send('stork', stepStork, { t: LEAD - wait }),
     light: () => send('light', stepLight),
     sandwich: () => send('sandwich', stepSandwich),
     pads: widen,
@@ -466,14 +467,12 @@
       send('magnet', stepMagnet, { t: 0, down: new Set() });
     }
   };
-  const bought = u => !shut() && THINGS[u.id] && THINGS[u.id]();
+  const bought = (u, wait = 0) => !shut() && THINGS[u.id] && THINGS[u.id](wait);
   // Where its picture goes when it leaves the shop: to wherever the thing itself is about to come from.
   const GATES = {
     cow: () => [6, V.hz * V.H, 0.13],
     cow2: () => [V.W - 6, V.hz * V.H, 0.13],
     cow3: () => [6, V.hz * V.H, 0.13],
-    log: () => [6, V.waterY(0.05), 0.13],
-    stork: () => [6, V.hz * V.H - V.U * 0.15, 0.13],
     light: () => [...lampAt(), 0.05],
     sandwich: () => [V.W * LIES[0], 10, 0.05]
   };

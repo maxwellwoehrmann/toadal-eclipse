@@ -193,6 +193,28 @@ function play(o) {
       if (i >= 0 ? Math.random() < dt / 2 : S.web.length >= g.derived.webSlots && Math.random() < dt / 6) g.unwrap(Math.max(0, i));
     }
     if (g.derived.canCroak && !S.croak && here && Math.random() < st.croak) g.croak();
+    // Three want to be king, or queen. It thinks for a few seconds and takes one by lot, or, with o.court = 'best', whoever is worth most right now.
+    if (S.run.court && here && Math.random() < dt / 4) {
+      const { who, ids } = S.run.court,
+        GUESS = { flying: 1.3, goliath: 1.4, clawed: 1.3, surinam: 1.4, cane: 1.6, dart: 1.4, glass: 1.4, peeper: 1.3 }; // what cannot be seen in the income of this moment
+      let id = ids[Math.floor(Math.random() * ids.length)];
+      if (o.court === 'best') {
+        const was = income(),
+          value = i => {
+            S.run[who] = i;
+            if (X.ROYAL[i].up) S.up[X.ROYAL[i].up] = 1;
+            g.recalc();
+            const v = Math.max(income() / was, 1) * (GUESS[i] || 1);
+            S.run[who] = '';
+            if (X.ROYAL[i].up) delete S.up[X.ROYAL[i].up];
+            g.recalc();
+            return v;
+          };
+        id = ids.map(i => [i, value(i)]).sort((a, b) => b[1] - a[1])[0][0];
+      }
+      if (o.court !== 'none') g.crown(id);
+      say('court', who + ' ' + id);
+    }
     if (t >= next && here) {
       let bought = 0;
       for (let i = 0; i < 25; i++) {

@@ -825,7 +825,7 @@
     FALL = 0.26,
     SIT = 0.1,
     LEAP = 0.34;
-  const seated = id => V.toads.filter(q => q.id === id && !q.dropY && !q.up && !q.home && !q.away && !q.show);
+  const seated = id => V.toads.filter(q => q.id === id && !q.at && !q.dropY && !q.up && !q.home && !q.away && !q.show); // at: nobody lands on a king
   // onto: on the head of this one, and now. Whoever says so has seen to the way down. (at: or how much of that is behind them)
   function drop(id, n = 1, onto, at = onto ? FALL - 0.001 : 0) {
     const list = onto ? [onto] : seated(id).filter(q => !q.on),
@@ -1083,7 +1083,7 @@
   // Over the heads of a kind. If they sit on both sides of you, over the ones on the side of the first.
   function above(id) {
     const all = V.toads.filter(q => q.id === id),
-      one = all.find(q => q.i === 0),
+      one = all.find(q => q.i === 0) || all[0],
       list = all.filter(q => Math.abs(q.u - one.u) < 0.3),
       U = V.U;
     if (!list.length) return [V.W * 0.54, Math.max(V.H * 0.26, V.hudH + U * 0.12)];

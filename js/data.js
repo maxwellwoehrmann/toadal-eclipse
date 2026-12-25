@@ -564,32 +564,9 @@
       does: 'All your toads catch 30% more.',
       joke: 'Elbow room. Not that you have elbows. You do have elbows.'
     },
-    {
-      id: 'log',
-      who: 'pond',
-      tier: 3,
-      name: 'King Log',
-      need: ['total', 120],
-      rival: 'stork',
-      cost: 250 * M,
-      fx: [x('all', 1.3), p('off.rate', 0.5)],
-      does: 'The frogs want a king. A log: all flies +30%, and 50% more while you are away. You can have only one king.',
-      joke: 'He does nothing. He does it every day.',
-      feel: 0.3
-    },
-    {
-      id: 'stork',
-      who: 'pond',
-      tier: 3,
-      name: 'King Stork',
-      need: ['total', 120],
-      rival: 'log',
-      cost: 250 * M,
-      fx: [x('all', 1.75), p('stork', 1)],
-      does: 'The frogs want a king. A stork: all flies +75%, but every three minutes or so he eats one of your toads, also while you are away. You can have only one king.',
-      joke: 'Very decisive.',
-      feel: 0.5
-    },
+    // royal: not for sale. They stand in the pond like a cow or a lamp, but they come when the frogs want a king (X.ROYALS).
+    { id: 'log', who: 'pond', tier: 3, name: 'King Log', royal: 1, cost: 0, fx: [x('all', 1.4), p('off.rate', 1)] },
+    { id: 'stork', who: 'pond', tier: 3, name: 'King Stork', royal: 1, cost: 0, fx: [x('all', 2), p('stork', 1)] },
     {
       id: 'cow2',
       who: 'cow',
@@ -2074,9 +2051,100 @@
     }
   ];
 
+  /* ---------- the king and the queen ----------
+     Near the end of every life the frogs want a king. Three offer themselves, and you choose one. A little later it is the queen's turn.
+     Every kind has one royal gift, whoever of the two brings it, and it lasts until the life is over. A couple of the same kind adds
+     half of all flies again. RIPE: they come when a new life would pay this much of all the spawn you ever laid, so it is late in every
+     life, however long that one is. In the first life it goes by the flies: a tenth of what a metamorphosis takes. after: so many
+     seconds for the king to sit down in, before anybody asks for a queen.
+     tag: the gift in as few words as will go over somebody's head. needs: without this it would be no gift, so they do not offer (suits() in
+     core.js). again: what it says if the king is of that kind already, and there cannot be any more of it. */
+  X.RIPE = { king: 0.1, queen: 0.15, after: 20 };
+  X.COUPLE = 1.5;
+  X.ROYALS = [
+    { id: 'common', title: 'Toad', tag: 'toads +40%', fx: [x('pond', 1.4)], does: 'All your toads catch 40% more.' },
+    {
+      id: 'peeper',
+      title: 'Peeper',
+      tag: 'the Croak: twice as often, +50%',
+      needs: 'croak',
+      fx: [x('croak.speed', 2), x('croak.power', 1.5)],
+      does: 'The Big Croak is ready twice as often and catches 50% more.'
+    },
+    {
+      id: 'redeye',
+      title: 'Red-Eye',
+      tag: 'always night, toads +40%',
+      fx: [x('always.night', 2), x('pond.night', 1.4)],
+      does: 'It stays night, and at night all your toads catch 40% more.'
+    },
+    { id: 'bullfrog', title: 'Bullfrog', tag: 'your own catches ×3', needs: 'tongue', fx: [x('hand', 3)], does: 'Your own catches are worth three times as much.' },
+    { id: 'dart', title: 'Dart Frog', tag: 'odd flies twice as often', fx: [x('special.rate', 2)], does: 'Odd flies come twice as often.' },
+    {
+      id: 'surinam',
+      title: 'Surinam Toad',
+      tag: 'somebody new every 5 s',
+      fx: [p('nursery', 0.2), p('nursery.room', 1)], // so many a second, and room for so many for each one you have bought
+      does: 'Every five seconds somebody new joins you, until there are twice as many of you.'
+    },
+    {
+      id: 'wood',
+      title: 'Wood Frog',
+      tag: 'toads +25%, and ×3 while you are away',
+      fx: [x('pond', 1.25), p('off.rate', 2)],
+      does: 'All your toads catch 25% more, and three times as much while you are away.'
+    },
+    { id: 'cane', title: 'Cane Toad', tag: 'five more of everybody', now: 5, fx: [], does: 'Five more of every kind you have, at once.' },
+    {
+      id: 'spadefoot',
+      title: 'Spadefoot',
+      tag: 'always rain, toads +50%',
+      needs: 'rain',
+      fx: [x('always.rain', 2)],
+      does: 'It never stops raining, so all your toads catch 50% more.',
+      again: 'It goes on raining.'
+    },
+    {
+      id: 'glass',
+      title: 'Glass Frog',
+      tag: 'odd flies stay twice as long',
+      fx: [x('special.stay', 2), x('buff.time', 2)],
+      does: 'Odd flies stay twice as long, and so does what they do.'
+    },
+    { id: 'flying', title: 'Flying Frog', tag: 'stretches cost a tenth', needs: 'stretch', fx: [x('cost.stretch', 0.1)], does: 'Stretches cost a tenth as much.' },
+    {
+      id: 'purple',
+      title: 'Purple Frog',
+      tag: 'left alone: toads +75%',
+      fx: [x('pond.still', 1.75)],
+      does: 'Leave everything alone for ten seconds, and all your toads catch 75% more.'
+    },
+    { id: 'goliath', title: 'Goliath', tag: 'toads at half price', fx: [x('cost.toad', 0.5)], does: 'Toads are half price.' },
+    { id: 'clawed', title: 'Clawed Frog', tag: 'spawn +25%', fx: [x('spawn', 1.25)], does: 'Lay 25% more spawn.' },
+    {
+      id: 'log',
+      title: 'Log',
+      tag: 'all flies +40%, ×2 while you are away',
+      only: 'king',
+      up: 'log',
+      fx: [],
+      does: 'All flies +40%, and the pond catches twice as much while you are away. He does nothing.'
+    },
+    {
+      id: 'stork',
+      title: 'Stork',
+      tag: 'all flies ×2',
+      only: 'king',
+      up: 'stork',
+      fx: [],
+      does: 'All flies doubled. Every three minutes or so he eats one of your toads, also while you are away.'
+    }
+  ];
+
   const index = a => Object.fromEntries(a.map(q => [q.id, q]));
   X.TOAD = index(X.TOADS);
   X.TOAD.axolotl = X.AXOLOTL;
+  X.ROYAL = index(X.ROYALS);
   X.UP = index(X.UPGRADES);
   X.GENE = index(X.GENES);
   X.SPECIAL = index(X.SPECIALS);

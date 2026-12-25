@@ -1220,7 +1220,8 @@
     thin = 0,
     hic = 0,
     beatAt = -9,
-    badge = { n: 0, at: -9 };
+    badge = { n: 0, at: -9 },
+    hung = { t: -9, x: 0, y: 0 }; // where that is, in toads from your middle
   const near = () => (B ? 0 : clamp(((TE.game.state.streak.full || 0) - LAST) / (1 - LAST), 0, 1));
 
   function burp(n, pay, great) {
@@ -1432,8 +1433,13 @@
       full = clamp(st.full || 0, 0, 1),
       soon = near() > 0,
       gone = clamp((st.left / D.streakTime) * 3, 0, 1), // it shrinks away in its last moments
-      x = q.x - q.size * (small ? 1.02 : 0.74),
-      y = q.y - q.size * (small ? 0.7 : 0.08);
+      king = small && V.toads.some(o => o.reigns === 'king'), // and it is in front of nobody with a crown (court.js)
+      dx = small ? (king ? 1.66 : 1.02) : 0.74,
+      dy = small ? 0.7 : V.others.length ? 0.3 : 0.08,
+      k = 1 - Math.exp(-7 * Math.max(0, V.t - hung.t));
+    hung = { t: V.t, x: hung.x + (dx - hung.x) * k, y: hung.y + (dy - hung.y) * k };
+    const x = q.x - q.size * hung.x,
+      y = q.y - q.size * hung.y;
     if (n !== badge.n) badge = { n, at: V.t };
     const kick = Math.max(0, 1 - (V.t - badge.at) / 0.14),
       thump = V.calm ? 0 : Math.max(0, 1 - (V.t - beatAt) / 0.2),

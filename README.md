@@ -33,6 +33,7 @@ What it feels like. None of these change a number, and each can be read by itsel
 | `js/answers.js`, `answers-far.js`, `answers-you.js`, `answers-hats.js` | What everything does when you tap it: the rule, the sky, the house and the tune; the far bank and the other ponds; your own face; your hats. |
 | `js/water.js` | What the pond does under a finger: drops, wakes, lily pads that rock, tadpoles, reeds, the strings of the web. |
 | `js/bets.js` | Somebody says that you cannot do something. |
+| `js/court.js` | Late in every life the frogs want a king, and from the second life on a queen as well: the three who offer, the card on which you choose, and whoever sits beside you afterwards. What each of them brings is in `X.ROYALS` in `data.js`. |
 | `js/lives.js` | Between two lives: the farewell, the egg and the hatch. |
 | `js/guests.js`, `callers.js` | Who comes down to the water when you sit still: the rules and words, and the drawings. |
 | `js/letters.js` | Writing back to the fly. |
@@ -62,7 +63,7 @@ Each row in `data.js` has a list of effects, `fx`. An effect is a name, `x` (mul
 After a change, run these two. They need Node, and nothing else.
 
 ```
-node tools/check.js              # about fourteen thousand checks: every promise is kept, no save is lost
+node tools/check.js              # about sixteen thousand checks: every promise is kept, no save is lost
 node tools/bot.js active 1 7     # a bot plays for an hour and prints when each new thing happens
 ```
 
