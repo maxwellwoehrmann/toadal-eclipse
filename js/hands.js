@@ -683,7 +683,7 @@
   }
   const headOf = o => {
     const t = V.topOf(o);
-    if (o.hero) for (const h of o.hats) t.y -= ((HAT_TALL[h] || 24) * o.size) / 100;
+    for (const h of o.hats || []) t.y -= ((HAT_TALL[h] || 24) * o.size) / 100;
     return t;
   };
 
@@ -1499,6 +1499,9 @@
   TE.hands = {
     allHome,
     launch,
+    swimmer, // how somebody looks who is swimming, the two lines they leave behind them, and how far down they are in the water
+    wake,
+    sunkTo,
     get tongue() {
       return T;
     }

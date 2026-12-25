@@ -504,7 +504,7 @@
       .on('stork', id => {
         V.syncToads(true);
         TE.deliveries.thrill();
-        voice(`The king has eaten one of the ${low(X.TOAD[id].many)}.`);
+        voice(`The king has eaten one of the ${low(X.TOAD[id].many)}.${once('decisive') ? ' He is very decisive.' : ''}`);
       })
       .on('ach', a => {
         V.hero.warts = D.warts + 1;
@@ -895,9 +895,11 @@
     S.last = Date.now();
     const r = g.away(secs);
     V.syncToads(true);
+    TE.court.settle();
     V.purpleUp = r.secs > 60 && D.toad.purple.n ? 3 : 0;
     if (secs > 60 && r.flies > 0 && !S.flags.ending) {
       r.note = TE.guests ? TE.guests.left(secs) : '';
+      if (S.run.court) r.note += (r.note && ' ') + TE.court.news();
       if (S.save) r.note += (r.note && ' ') + `You are still saving up for ${U.goal(S.save, 'a')}.`;
       U.sayAway(r);
       if (S.flags.card) cardAt = performance.now() + 4000;

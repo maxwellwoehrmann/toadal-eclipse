@@ -50,7 +50,8 @@
   const aloft = i => !!SPOTS[i] && SPOTS[i][1] === 2;
   const PLUMP = { goliath: 0.6, bullfrog: 0.72, cane: 0.74, axolotl: 0.86, surinam: 0.86, spadefoot: 0.86 };
   const NO_PAD = { surinam: 1, spadefoot: 1, goliath: 1, axolotl: 1, purple: 1 },
-    NO_TONGUE = { surinam: 1, clawed: 1, axolotl: 1, purple: 1 };
+    NO_TONGUE = { surinam: 1, clawed: 1, axolotl: 1, purple: 1 },
+    padless = q => !!NO_PAD[q.id] && !q.hero && !q.at; // in the water, or in the mud, and with nothing under it
 
   const S = {
     cv: null,
@@ -100,6 +101,7 @@
     seen: 1, // how much there is to see of what stays from life to life: the far bank, Susan, the flower. It comes back a little after you do.
     tied: false,
     coming: {}, // landmarks that have been licked, but have not got here yet
+    others: [], // toads who are here and are nobody's yet: painted, stepped and touched like everybody else (court.js)
     play: {}, // what is being played with on the far bank, by name: { hop, turn, sq, draw, ... } (answers.js)
     lively: 0, // until when the far bank is painted more often than it need be
     spider: null // what Susan is doing, if she is doing something: { x, y, wipe, rub, shut }
@@ -134,12 +136,14 @@
   // S.few: how much of the usual crowd of flies is about, if something else has the sky for a while.
   // join('seat', q => ...)               somebody new has taken a seat (not while loading, and not after time away)
   // join('way', (what, i) => ...)        a cow, a log or a king that is not in its place yet: { x, y } is how far from it, { gone } not here at all
+  // join('among', () => [...])           whatever is in among the toads and is not one of them, each with how near it is: { v, draw }
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
   // q.paint = (c, draw) => ...           turns, stretches or cuts off a toad, and calls draw()
   // S.whip.by = (whip, dt) => ...        somebody else has hold of the long tongue, and says where it goes until they reel() it in
+  // q.at = q => ... says where somebody sits who has a place of their own, and not one of the SEATS (court.js). They always have a lily pad.
   // q.pad = { a, k } is how its lily pad is lying just now: tilted by a, and k times its size. q.hidden: nobody is there yet.
   const layers = { moon: [], sky: [], bank: [], water: [], middle: [], flies: [], front: [], top: [] },
-    hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [] };
+    hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [], among: [] };
   const join = (where, fn, first) => (hooks[where] || layers[where])[first ? 'unshift' : 'push'](fn);
   // What is on. Every file that sometimes has something large going on says so in here, under a name of its own, and whoever was only
   // thinking of starting something by themselves asks first. V.taken('bets'): is there anything on that is not a bet?
@@ -193,11 +197,11 @@
     TE.flies.dpr = S.dpr;
     S.hz = S.H / S.W > 1.25 ? 0.6 : 0.55;
     S.moon.y = clamp(0.115 + (0.1 * S.U) / S.H, 0.17, 0.25);
-    for (const q of S.toads) seat(q);
     if (S.hero) {
       seat(S.hero);
       S.cv.parentNode.style.setProperty('--head', Math.round(S.H - S.hero.y + S.hero.size * 1.06) + 'px');
     }
+    for (const q of [...S.toads, ...S.others]) seat(q);
     if (S.alive) draw(); // changing a canvas's size wipes it, so paint again before anybody sees
   }
   const waterY = v => S.H * (S.hz + (1 - S.hz) * (0.05 + 0.9 * v)),
@@ -205,6 +209,7 @@
   // The king stands on the far bank, where the cows are, with his feet in the grass. Whoever needs him asks here.
   const kingAt = () => ({ x: S.W * 0.47, y: S.hz * S.H - S.U * 0.008, z: S.U * 0.27 });
   function seat(q) {
+    if (q.at) return q.at(q);
     const L = LOOKS[q.id],
       room = S.lane ? 40 : 0;
     q.x = q.hero ? q.u * S.W : q.u * (S.W - room);
@@ -266,13 +271,13 @@
     if (S.leaving) return;
     for (const id in SEATS) {
       const want = Math.min(SEATS[id].length, showCount(count(id))),
-        have = S.toads.filter(q => q.id === id).length;
+        have = S.toads.filter(q => q.id === id && !q.at).length;
       for (let i = have; i < want; i++) {
         const q = newToad(id, i, !quiet && !NO_PAD[id]);
         S.toads.push(q);
         if (!quiet) for (const fn of hooks.seat) fn(q);
       }
-      if (have > want) S.toads = S.toads.filter(q => q.id !== id || q.i < want);
+      if (have > want) S.toads = S.toads.filter(q => q.id !== id || q.at || q.i < want);
     }
     S.toads.sort((a, b) => a.v - b.v);
     if (quiet) shuffleUp(9);
@@ -285,7 +290,8 @@
   // Two of them live in the mud. How far out they are, 0 to 1; q.rise says so if one of them has plans of its own.
   const risen = q =>
       q.rise !== undefined ? q.rise : q.id === 'spadefoot' ? S.mudK || 0 : clamp(S.purpleUp, 0, 1) || (G().derived.toad.purple.total > 0 ? 1 : 0),
-    sunk = q => (q.hero || (q.id !== 'spadefoot' && q.id !== 'purple') ? 0 : (1 - risen(q)) * q.size * 0.56);
+    muddy = q => !q.hero && !q.at && (q.id === 'spadefoot' || q.id === 'purple'),
+    sunk = q => (muddy(q) ? (1 - risen(q)) * q.size * 0.56 : 0);
   const where = q => {
     const p = place(q);
     return { x: p.x, y: p.y + q.dropY - q.hop + sunk(q) };
@@ -387,7 +393,7 @@
     q.aim.y = (dy / m) * k;
   }
   function hop(q, p = 1) {
-    if (q.hop || q.dropY || q.up || q.home || q.away || (NO_PAD[q.id] && !q.hero) || (q.id === 'goliath' && p < 1)) return;
+    if (q.hop || q.dropY || q.up || q.home || q.away || padless(q) || (q.id === 'goliath' && p < 1)) return;
     q.hopv = S.U * 0.62 * p;
     q.sqv = -4;
   }
@@ -1324,7 +1330,7 @@
   const feetOf = q => 0.33 + 0.0082 * Math.max(...(LOOKS[q.id].torso || [[50]]).map(p => p[0])), // how far out they go
     tallOf = q => (q.hats || []).reduce((n, h) => n + (TE.toads.HAT_TALL[h] || 24), 0); // how high the hats go, in its own units
   function toadAt(x, y) {
-    const list = [...S.toads, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
+    const list = [...S.toads, ...S.others, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
     for (const q of list)
       if (q && !(sunk(q) && y < q.y - q.size + sunk(q))) { // the water above somebody asleep in the mud is only water
         const p = place(q),
@@ -1341,7 +1347,7 @@
   function touchToad(q, x, y) {
     const g = G(),
       id = q.id;
-    if (id === 'wood' && !q.hero && g.state.ice >= 1) {
+    if (id === 'wood' && !q.hero && !q.at && g.state.ice >= 1) {
       if (g.thaw()) return;
     }
     for (const fn of hooks.toad) if (fn(q, x, y)) return;
@@ -1632,7 +1638,7 @@
   // You can pick them up. They let you. You can put one on top of another. They let you do that too.
   const GRIP = { goliath: 1, spadefoot: 1, purple: 1, surinam: 1 };
   function lift(q) {
-    if (!q || q.hero || q.dropY || q.home || GRIP[q.id]) return;
+    if (!q || q.hero || q.dropY || q.home || GRIP[q.id] || S.others.includes(q)) return;
     const p = place(q);
     q.up = { x: p.x, y: p.y, vx: 0, size: p.size || q.size };
     q.on = q.away = null;
@@ -1726,7 +1732,7 @@
       const p = place(q.on),
         k = (p.size || q.on.size) / q.on.size;
       let tall = 0;
-      if (q.on.hero) for (const h of q.on.hats) tall += TE.toads.HAT_TALL[h] || 24;
+      for (const h of q.on.hats || []) tall += TE.toads.HAT_TALL[h] || 24;
       return {
         x: p.x + (q.on.dx || 0) + (q.sway || 0) * k,
         y: p.y + (q.on.dip || 0) + q.on.dropY - q.on.hop - (q.gap || 0) - q.on.size * k * (0.8 + tall / 100 - Math.max(0, q.on.sq) * 0.16),
@@ -1957,6 +1963,7 @@
     if (S.noFlies) for (const f of S.flies) if (f.leaving && (f.x < -40 || f.x > S.W + 40 || f.y < -40)) f.dead = true;
     shuffleUp(dt);
     for (const q of S.toads) stepToad(q, dt);
+    for (const q of S.others) stepToad(q, dt);
     stepToad(S.hero, dt);
     for (const q of S.tongues) stepTongue(q, dt);
     S.tongues = S.tongues.filter(q => !q.over);
@@ -2063,10 +2070,10 @@
   }
 
   // Once a year. A fly wrapped in a lily leaf and tied with straw, by somebody with no thumbs.
-  // It is at the front of your lily pad, by your foot, where nobody is ever sitting in front of it.
+  // It is at the front of your lily pad, by your foot, where nobody is ever sitting in front of it. If somebody is, it is by the other foot.
   const parcelAt = () => {
     const h = S.hero;
-    return [h.x - h.size * 0.4, h.y + h.size * 0.25, h.size * 0.36];
+    return [h.x + h.size * (S.others.length ? 0.62 : -0.4), h.y + h.size * 0.25, h.size * 0.36];
   };
   // One of the small ones who climb out of the Surinam toad, on its way to wherever they go.
   function baby(c, b) {
@@ -2090,6 +2097,7 @@
     const list = S.babies.map(b => ({ v: depthOf(b.y) + 0.001, draw: c => baby(c, b) }));
     if (S.parcel) list.push({ v: S.hero.v + 0.001, draw: present });
     if (TE.guests) list.push(...TE.guests.among());
+    for (const fn of hooks.among) list.push(...fn());
     if (S.bg.swims(S.env)) list.push({ v: 0.04, draw: (c, W, H) => S.bg.swim(c, W, H, S.env) });
     return list;
   }
@@ -2308,7 +2316,7 @@
     if (q.paint && !own) return q.paint(c, () => put(c, q, sink, true));
     const id = q.id;
     let a = 1;
-    if (id === 'glass' && !q.hero) a = lerp(1, 0.38, clamp(G().state.quiet / (180 / G().derived.x('glass.speed')), 0, 1));
+    if (id === 'glass' && !q.hero && !q.at) a = lerp(1, 0.38, clamp(G().state.quiet / (180 / G().derived.x('glass.speed')), 0, 1));
     if (a < 1) c.globalAlpha = a;
     const at = place(q),
       pose = {
@@ -2644,7 +2652,7 @@
       const pad = (k, x, y, r, o) => padStamp(k, x, y, r, o.notch, o.z, o.s, o.now),
         allIce = g.derived.x('all.ice') > 1,
         deepAt = q => (q.away && q.away.v !== undefined ? q.away.v : q.v),
-        all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), S.hero, ...among()].sort((a, b) => deepAt(a) - deepAt(b));
+        all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), ...S.others, S.hero, ...among()].sort((a, b) => deepAt(a) - deepAt(b));
       paint('water', c);
       if (S.egg) {
         pad(c, S.hero.x, S.hero.y, S.hero.size * 1.06, { notch: -0.5 });
@@ -2653,8 +2661,8 @@
       }
       if (S.noHero) all.splice(all.indexOf(S.hero), 1);
       if (!S.only)
-        for (const q of S.toads)
-          if ((q.on || q.up || q.away) && !NO_PAD[q.id]) {
+        for (const q of [...S.toads, ...S.others])
+          if ((q.on || q.up || q.away) && !padless(q) && !q.draw) {
             if (q.rock) afloat(c, q);
             pad(c, q.x, q.y - q.size * 0.03, q.size * 0.98, { notch: q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q), now: q.pad }); // they have left, but not for good
             if (q.rock) c.restore();
@@ -2665,7 +2673,7 @@
           continue;
         }
         if (q.hidden) continue;
-        if (!q.hero && (q.id === 'spadefoot' || q.id === 'purple')) {
+        if (muddy(q)) {
           mud(c, q, risen(q), q.id === 'spadefoot');
           continue;
         }
@@ -2675,7 +2683,7 @@
         }
         const rock = q.rock;
         if (rock) afloat(c, q);
-        if (NO_PAD[q.id] && !q.hero) {
+        if (padless(q)) {
           c.beginPath();
           c.ellipse(q.x, q.y + q.size * 0.02, q.size * 0.8, q.size * 0.15, 0, 0, TAU);
           c.fillStyle = 'rgba(3,40,42,.35)';
@@ -2689,7 +2697,7 @@
         }
         put(c, q);
         if (q.hero && lamp) TE.light.belly(c, q, where(q), lamp.k);
-        if (!q.hero && (q.id === 'wood' || allIce)) ice(c, q);
+        if (!q.hero && (q.id === 'wood' || allIce) && !S.others.includes(q)) ice(c, q);
         if (rock) c.restore();
         if (st.cheer.left > 0 && st.cheer.id === q.id && !q.hero && Math.sin(S.t * 14 + q.seed) > 0.5) hop(q, 0.5);
       }
@@ -2850,7 +2858,7 @@
     const h = z * (s.name ? 2.5 : 1.8),
       aside = rider ? (q.x < S.W / 2 ? 1 : -1) * (place(rider).size * 0.42 + w / 2) : 0,
       x = clamp(q.x + aside, w / 2 + 6, S.W - w / 2 - 6),
-      y = Math.max(h + 6, q.y + q.dropY - q.hop - q.size * 1.12),
+      y = Math.max(h + 6, q.y + q.dropY - q.hop - q.size * (1.12 + tallOf(q) * 0.009)),
       tail = clamp(q.x - x, z * 0.9 - w / 2, w / 2 - z * 0.9);
     c.save();
     c.globalAlpha = Math.max(0, k);
@@ -3060,6 +3068,10 @@
     kingAt,
     parcelAt,
     depthOf,
+    thing,
+    pad: padStamp,
+    seat,
+    somebody: o => Object.assign(blank(), o), // a toad who is not one of yours (court.js)
     SEATS,
     NO_PAD,
     // a tap that found nothing, for whoever wants it

@@ -9,7 +9,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   function freshRun() {
-    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', court: null };
+    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', since: 0, court: null };
   }
   function freshState(now) {
     return {
@@ -813,9 +813,17 @@
     /* ---------- the king, and a little later the queen ---------- */
     // How far this life has come, seen from this life: what a new one would pay, against all the spawn there ever was.
     const ripe = () => (S.laid ? ((worth(S.life.made) - S.based) * x('spawn')) / S.laid : (S.run.made / X.META_AT));
-    // The queen waits for the second life: one new idea at a time.
-    const wanted = () => (S.run.court ? '' : !S.run.king ? 'king' : !S.run.queen && S.life.metas > 0 ? 'queen' : '');
-    const suits = (q, who) => (!q.only || q.only === who) && (!X.TOAD[q.id] || !!S.met[q.id]) && !(q.needs === 'croak' && !D.canCroak) && !(q.needs === 'rain' && x('never.rain') > 1);
+    // The queen waits for the second life: one new idea at a time. And for the king to have sat down.
+    const wanted = () =>
+      S.run.court ? '' : !S.run.king ? 'king' : !S.run.queen && S.life.metas > 0 && S.run.secs - S.run.since >= X.RIPE.after ? 'queen' : '';
+    // Nobody offers what would be no gift here: a tongue that you have not got, or rain where it never comes, or never stops.
+    const THERE = {
+      croak: () => D.canCroak,
+      tongue: canLick,
+      stretch: () => D.reach < topMark(),
+      rain: () => !X.POND[S.pond].fx.some(f => /^(never|always)\.rain$/.test(f[0]))
+    };
+    const suits = (q, who) => (!q.only || q.only === who) && (!X.TOAD[q.id] || !!S.met[q.id]) && (!q.needs || THERE[q.needs]());
     // Three of all who are suited, drawn by lot. One time in two, one of the three queens is of the king's own kind.
     function contenders(who) {
       const all = X.ROYALS.filter(q => suits(q, who)).map(q => q.id),
@@ -827,7 +835,9 @@
     function court() {
       const who = wanted();
       if (!who || ripe() < X.RIPE[who]) return;
-      S.run.court = { who, ids: contenders(who) };
+      const ids = contenders(who);
+      if (ids.length < 3) return; // then they wait until you know somebody else
+      S.run.court = { who, ids };
       emit('court', S.run.court);
     }
     function crown(id) {
@@ -836,6 +846,7 @@
       if (!o || !q || !o.ids.includes(id)) return false;
       S.run[o.who] = id;
       S.run.court = null;
+      S.run.since = S.run.secs;
       S.life[o.who + 's'] = (S.life[o.who + 's'] || 0) + 1;
       if (q.up) S.up[q.up] = 1;
       if (q.now) for (const T of X.TOADS) if (bought(T.id)) S.free[T.id] = (S.free[T.id] || 0) + q.now;
@@ -1263,6 +1274,11 @@
       kinds,
       touch
     });
+    // The log and the stork used to be for sale. Whoever had bought one has him still: he is the king of that life.
+    if (!X.ROYAL[S.run.king]) S.run.king = (X.ROYALS.find(q => q.up && S.up[q.up]) || { id: '' }).id;
+    if (!X.ROYAL[S.run.queen]) S.run.queen = '';
+    const o = S.run.court;
+    if (o && !(/^(king|queen)$/.test(o.who) && !S.run[o.who] && Array.isArray(o.ids) && o.ids.length && o.ids.every(id => X.ROYAL[id]))) S.run.court = null;
     recalc();
     if (S.save && !saveFor(S.save.k, S.save.id, S.save.n)) S.save = null; // whatever was saved, it has to be something that can be had here
     return g;

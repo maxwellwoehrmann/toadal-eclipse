@@ -266,6 +266,55 @@
     ['Somebody hummed. It may have been a fly. It was a fly.'],
     ['Somebody came down to the water. They saw you moving about, and thought better of it.', S => S.life.metas && !Object.keys(S.guests).length]
   ];
+  // The frogs want a king, and later on a queen. All of it has to do for either of them.
+  const COURT = {
+    TITLE: { king: 'The frogs want a king', queen: 'The frogs want a queen' },
+    // said once ever
+    WANTED: { king: 'The frogs want a king. Three of them are willing.', queen: 'Now the frogs want a queen. Nobody has asked the king.' },
+    COUPLE: 'They make a lovely couple. You are in the middle of it.',
+    // the first time that somebody of this kind is crowned. The log and the stork have theirs among the beats
+    CROWNED: {
+      common: 'Without the crown nobody could tell you which one it is.',
+      peeper: 'The speech was one word. They heard it in the next village.',
+      redeye: 'The evening has been asked to stay.',
+      bullfrog: 'The crown has been eaten once already. It came back.',
+      dart: 'Everybody has bowed, from a distance.',
+      surinam: 'There are sixty heirs already. They are in the back.',
+      wood: 'The crown is frozen on. It saves time in the morning.',
+      cane: 'There was only one when the ceremony began.',
+      spadefoot: 'It is raining on the coronation. It is meant to.',
+      glass: 'It is going to be a very transparent government.',
+      flying: 'The throne was missed twice. It has been moved.',
+      purple: 'It was a private ceremony. You were told about it.',
+      goliath: 'The lily pad has been told that it is an honour.',
+      clawed: 'There is also a spare.'
+    },
+    // what they say while they wait, and one of the other two afterwards
+    ASKED: {
+      all: ['I brought my own crown', 'no hurry', 'I can wait', 'it is only for the one life', 'I would be no trouble', 'take your time', 'who, me'],
+      log: ['...'],
+      stork: ['I love frogs', 'you look well', 'I get on with everybody']
+    },
+    LOST: ['I was only asking', 'good choice', 'another time, then', 'it was a bit tight anyway', 'I would have said the same'],
+    // and what they say when they reign
+    REIGN: {
+      all: ['we are damp', 'that is our head', 'we were asleep', 'we are a rock', 'we are busy', 'we have had lunch', 'mind the crown', 'you may go on', 'we did not see that', 'carry on'],
+      redeye: ['leave the light off'],
+      bullfrog: ['are you a gift', 'we are peckish'],
+      dart: ['do not kiss the hand'],
+      surinam: ['mind the heirs'],
+      wood: ['one moment, our heart'],
+      cane: ['there are more of us'],
+      spadefoot: ['is it still raining'],
+      glass: ['we have nothing to hide'],
+      flying: ['we meant to do that'],
+      purple: ['we are not at home'],
+      goliath: ['we have moved the rock'],
+      clawed: ['the other one of us said you would come'],
+      log: ['...'],
+      stork: ['you look well', 'do stand closer', 'who is next']
+    }
+  };
   const CARDS = [
     { at: 'gnome', text: 'Nice try. The gnome says hello. He has not said it out loud, but you can tell.' },
     { at: 'cattail', text: 'You can see the whole pond from up here. You are smaller than you think.' },
@@ -300,7 +349,7 @@
     },
     ups = S => {
       let n = 0;
-      for (const k in S.up) n++;
+      for (const k in S.up) if (!X.UP[k] || !X.UP[k].royal) n++;
       return n;
     },
     own = o => {
@@ -377,7 +426,7 @@
     ['t8', 'Warm-hearted', 'Thaw the ice 25 times', S => S.life.thaws >= 25, 'The heart always goes first. You find that encouraging.'],
     ['t9', 'Nobody has said anything', 'Have an axolotl', S => S.axo >= 1, 'It is going to come up eventually.'],
     ['t10', 'Still not frogs', 'Have 10 axolotls', S => S.axo >= 10, 'There are ten of them now. They have started a club. It is for frogs.'],
-    ['t11', 'Long live the king', 'Lose 10 toads to the stork', S => S.life.eaten >= 10, 'He has your interests at heart. And in his neck.'],
+    ['t11', 'Long live the king', 'Crown the stork, and lose 10 toads to him', S => S.life.eaten >= 10, 'He has your interests at heart. And in his neck.'],
     ['m1', 'Above the reeds', 'Lick the tallest bulrush', S => S.marks.cattail, 'Dragonflies are pretending not to be impressed.'],
     ['m2', 'Weather', 'Lick a cloud', S => S.marks.cloud, 'Somebody in the village has cancelled a picnic because of you.'],
     ['m3', 'The condition of the frog is uncertain', 'Get to space, according to NASA', S => S.marks.space80, 'It usually is.'],
@@ -460,5 +509,5 @@
 // What the others say when you have had enough.
   const BURPED = ['pardon', 'charming', 'better?', 'I felt that', 'seven out of ten', 'not at the table', 'was that the drains', 'bless you', 'my hat has moved', 'eight. a strong eight'];
     TE.text = {
-    BURPED, MOVED, BROODY, BANK, BEATS, SAY, PET, PETS, NAMES, CARDS, MUM, QUIET, PRIDE, DAYS, AGES };
+    BURPED, MOVED, BROODY, BANK, BEATS, SAY, PET, PETS, NAMES, CARDS, COURT, MUM, QUIET, PRIDE, DAYS, AGES };
 })(typeof window !== 'undefined' ? window : globalThis);
