@@ -1,0 +1,11 @@
+const fs = require('fs'), P = '/tmp/claude-0/s/994539699558/scratchpad/paper/', plan = JSON.parse(fs.readFileSync(P + 'plan.json')), md = fs.readFileSync(P + 'PLAN.md', 'utf8'), all = {}; let n = 0;
+for (const f of ['animals', 'flies', 'garden', 'ponds', 'things', 'page']) for (const t of JSON.parse(fs.readFileSync(P + 'list-' + f + '.json')).things) { n++; all[t.id] = (all[t.id] || 0) + 1; }
+const c = {}; for (const p of plan.parcels) for (const i of p.things) c[i] = (c[i] || 0) + 1; const bad = [];
+for (const i in all) if (c[i] !== 1) bad.push(i + ' x' + (c[i] || 0)); for (const i in c) if (!all[i]) bad.push('unknown ' + i);
+const keys = plan.parcels.map(p => p.key); for (const p of plan.parcels) { for (const f of ['key', 'title', 'how', 'proof']) if (!p[f] || typeof p[f] !== 'string') bad.push(p.key + ' has no ' + f); if (!p.things.length) bad.push(p.key + ' is empty'); for (const q of p.needs) if (!keys.includes(q)) bad.push(p.key + ' needs unknown ' + q); if (/undefined|\bNaN\b|—/.test(p.how + p.proof)) bad.push(p.key + ' has a slip'); }
+if (plan.order.length !== keys.length || new Set(plan.order).size !== keys.length || plan.order.some(k => !keys.includes(k))) bad.push('order');
+const done = new Set(); let left = keys.slice(), rounds = 0; while (left.length && rounds < 20) { const go = left.filter(k => plan.parcels.find(p => p.key === k).needs.every(q => done.has(q))); if (!go.length) { bad.push('circle: ' + left); break; } go.forEach(k => done.add(k)); left = left.filter(k => !done.has(k)); rounds++; }
+for (const i in all) if (!md.includes(i)) bad.push('not in PLAN.md: ' + i);
+console.log(n + ' entries, ' + Object.keys(all).length + ' ids, ' + keys.length + ' parcels, ' + rounds + ' rounds, ' + (bad.length ? 'WRONG: ' + bad.join(', ') : 'all in order'));
+// the fourteen one can play as, plus common, axolotl, golden: everything that belongs to one kind lies with its kind
+const kinds = ['common', 'peeper', 'redeye', 'bullfrog', 'dart', 'surinam', 'wood', 'cane', 'spadefoot', 'glass', 'flying', 'purple', 'goliath', 'clawed', 'axolotl', 'golden']; for (const k of kinds) { const w = {}; for (const p of plan.parcels) for (const i of p.things) if (i.startsWith(k + '.')) (w[p.key] = w[p.key] || []).push(i.slice(k.length + 1)); console.log(k.padEnd(10), Object.entries(w).map(([a, b]) => a + ': ' + b.join(' ')).join(' | ')); }

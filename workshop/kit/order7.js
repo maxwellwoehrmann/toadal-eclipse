@@ -1,0 +1,14 @@
+// The ones that were in the wrong order. PORT=8150 node order7.js
+const { chromium } = require('playwright'), fs = require('fs'); (async () => { const b = await chromium.launch(); const S = __dirname + '/shots/'; const sv = (n, u) => fs.writeFileSync(S + n + '.png', Buffer.from(u.split(',')[1], 'base64'));
+  const go = async (w, h) => { const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 640, deviceScaleFactor: 1 })).newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => console.log('ERR', w, e.message, (e.stack || '').split('\n')[1])); await p.addInitScript(t => localStorage.setItem('toadal-eclipse', t), fs.readFileSync(__dirname + '/saves/late.save', 'utf8')); await p.goto(`http://localhost:${process.env.PORT || 8150}/`); await p.waitForTimeout(600);
+    await p.evaluate(() => { window.requestAnimationFrame = () => 0; document.querySelectorAll('.back,.post').forEach(n => n.remove()); const V = TE.scene, g = TE.game, S = g.state; for (const k of ['toads', 'ups', 'croak', 'stretch']) S.auto[k] = 0; S.axo = 6; S.guestIn = S.nextSpecial = 1e9; S.specials.length = 0; S.rain = { left: 0, next: 1e9 }; TE.moments.next.length = 0; g.recalc(); V.syncToads(true); TE.ui.hush(); window.step = s => { for (let i = 0; i < s * 30; i++) { S.quiet = 50; g.tick(1 / 30); V.step(1 / 30); TE.guests.step(1 / 30); } }; window.pond = (id, t) => { S.pond = id; S.time = t; g.recalc(); step(1); V.draw(); step(1.2); V.draw(); step(.2); }; window.pic = (x0, y0, x1, y1, w) => { V.flies.length = V.gliders.length = V.pops.length = V.tongues.length = 0; V.draw(); const k = V.dpr, o = document.createElement('canvas'), W = (x1 - x0) * V.W * k, H = (y1 - y0) * V.H * k; o.width = w; o.height = w * H / W; o.getContext('2d').drawImage(V.cv, x0 * V.W * k, y0 * V.H * k, W, H, 0, 0, o.width, o.height); return o.toDataURL(); }; });
+    const shot = async (n, f) => sv(`o-${n}-${w}`, await p.evaluate(f));
+    await shot('1duck', () => { pond('drain', .75); step(.5); return pic(0, .4, 1, .8, 430); });
+    await shot('2duck', () => { step(60); return pic(0, .4, 1, .8, 430); });
+    await shot('3swan', () => { pond('moat', .4); return pic(0, .4, 1, .8, 430); });
+    await shot('4swan', () => { step(40); return pic(0, .4, 1, .8, 430); });
+    await shot('5fox', () => { pond('garden', .7); S = TE.game.state; S.guests = {}; TE.guests.call('fox'); step(7.2); return pic(.2, .35, 1, 1, 430); });
+    await shot('6heron', () => { TE.guests.now = null; S.time = .3; S.guests = {}; TE.guests.call('heron'); step(11); return pic(.2, .35, 1, 1, 430); });
+    await shot('7surinam', () => { TE.guests.now = null; document.querySelector('#game').classList.remove('shy'); step(1); for (let i = 0; i < 4; i++) { TE.scene.birth(); } step(.8); return pic(0, .45, 1, 1, 430); });
+    await p.close(); };
+  await Promise.all([go(1280, 800), go(390, 844)]); await b.close(); })();

@@ -28,7 +28,6 @@
     doneAt = 0,
     quietAt = 0,
     wallFly = null,
-    bentOut = false,
     quietSaid = [];
 
   // Two tabs of the same pond would undo each other's work, so the newest one has it and the other one stops.
@@ -54,7 +53,11 @@
         V.flies = [];
         V.draw();
         $('#game').inert = true;
-        setTimeout(() => addEventListener('pointerdown', ask, { once: true }), 50);
+        const back = () => {
+          for (const k of ['pointerdown', 'keydown']) removeEventListener(k, back);
+          ask();
+        };
+        setTimeout(() => ['pointerdown', 'keydown'].forEach(k => addEventListener(k, back)), 50);
       });
     };
   }
@@ -96,14 +99,15 @@
     dead = false;
   function save() {
     if (!S || dead) return;
-    S.last = Date.now();
-    const t = TE.saveText(S);
+    const t = TE.saveText(S); // S.last stays when you were last seen (frame). A tab that closes after a night out of sight still owes you that night
     if (!store.set(KEY, t) && !cloud.doc && once('nosave')) voice('This browser will not keep the pond. Take a copy from Settings.', { p: 4 });
     if (++turn % 8 === 0) store.set(KEY + (turn % 16 ? '-b' : '-c'), t);
   }
   const cloud = {
     doc: null,
     busy: false,
+    idle: 0, // what the pond did in this visit before you had seen it: that much further on it only looks
+    gift: 0,
     sent: '',
     at: Date.now() - 110000,
     open: false, // the first one after forty seconds, then every two and a half minutes
@@ -116,15 +120,15 @@
       return null;
     }
   };
-  const ahead = far => far.life.secs > S.life.secs + 30 && (far.life.made > S.life.made || far.life.metas > S.life.metas);
+  const ahead = far => far.life.secs > S.life.secs - cloud.idle + 30 && (far.life.made > S.life.made - cloud.gift || far.life.metas > S.life.metas);
   // Nothing is written until the store itself has answered. A copy from the cache may be older than what another device saved.
   async function connect() {
     try {
       if (!root.claude || !root.claude.use) return;
-      const [db, user] = await Promise.all([root.claude.use('db'), root.claude.use('user')]);
-      if (!db || !user) return;
-      const id = await user.id();
-      if (!id) return;
+      cloud.asked = true;
+      const [db, user] = await Promise.all([root.claude.use('db'), root.claude.use('user')]),
+        id = db && user && (await user.id());
+      if (!id) return void (cloud.asked = false); // nobody has signed in
       const doc = db.doc('data/users/' + id + '/save');
       let off = null,
         done = false;
@@ -134,7 +138,18 @@
           done = true;
           if (off) off();
           cloud.doc = doc;
-          settle(parse(snap));
+          const gone = +store.get(KEY + '-gone') || 0;
+          if (!gone || !snap.exists || snap.data().at > gone) {
+            store.del(KEY + '-gone');
+            return settle(parse(snap)); // nothing there, or another device has saved something since
+          }
+          doc.delete().then(
+            () => {
+              store.del(KEY + '-gone');
+              cloud.open = true;
+            },
+            () => {}
+          );
         },
         () => {}
       );
@@ -147,7 +162,9 @@
       cloud.open = true;
       return;
     }
-    if (S.life.caught < 40 && !S.life.metas) return adopt(far.save);
+    const again = performance.getEntriesByType && (performance.getEntriesByType('navigation')[0] || {}).type === 'reload';
+    // Without asking, unless this browser keeps nothing and has just been round once: it would go round for ever.
+    if (S.life.caught < 40 && !S.life.metas && !(again && !store.set(KEY, TE.saveText(S)))) return adopt(far.save);
     if (cloud.asking) return;
     cloud.asking = true;
     cloud.open = false;
@@ -186,6 +203,7 @@
           cloud.busy = false;
           return settle(now);
         }
+        if (dead) return; // forgotten in the meantime
       }
       const text = TE.saveText(S);
       if (text !== cloud.sent) {
@@ -200,12 +218,14 @@
   }
   function adopt(s) {
     dead = true;
-    store.set(KEY, TE.saveText(s));
+    const t = TE.saveText(s);
+    if (!store.set(KEY, t)) root.name = t; // a browser that keeps nothing still keeps the name of the window
     location.reload();
   }
   function wipe() {
     dead = true;
     for (const k of ['', '-b', '-c']) store.del(KEY + k);
+    if (!cloud.doc && cloud.asked) store.set(KEY + '-gone', Date.now()); // the account has not answered yet, so it is told next time
     if (cloud.doc)
       cloud.doc
         .delete()
@@ -221,6 +241,7 @@
     const k = today(d);
     return k >= '12-24' ? d.getFullYear() : k <= '01-06' ? d.getFullYear() - 1 : 0;
   }; // which year's parcel, if there is one
+  let cameAt = -1e9;
   function calendar() {
     if (S.life.caught < 60 || S.life.secs < 210 || S.flags.egg) return;
     const come = !!season() && S.flags.parcel !== season();
@@ -231,8 +252,9 @@
     if (come && S.flags.parcelDay === undefined) S.flags.parcelDay = S.life.days || 0; // the day it came, by the pond's own clock
     const may = come && mayOpen();
     if (may && V.parcel === 'not yet' && S.flags.parcelRead) voice('It is tomorrow.', { p: 3 });
+    if (come && !V.parcel) cameAt = performance.now();
     V.parcel = may ? 'now' : come ? 'not yet' : '';
-    if (performance.now() - startT < 40000) return;
+    if (performance.now() - startT < 40000 || performance.now() - cameAt < 3000) return; // first you see it. What he says lies on top of it
     const d = new Date(),
       key = d.getFullYear() + '-' + today(d);
     if (S.flags.day === key) return;
@@ -284,6 +306,7 @@
     if (S.flags.egg || TE.lives.on || (TE.finale && TE.finale.on) || (TE.guests && TE.guests.now)) return;
     const L = S.life,
       stage = L.caught >= 6 || L.metas ? 2 : L.caught >= 1 ? 1 : 0;
+    if (stage > 1 && TE.page.fetching()) return; // the first shop is not simply there: your tongue is just bringing it in (page.js)
     U.stage(stage);
     calendar();
     if (L.caught === 0) {
@@ -297,14 +320,10 @@
       if (!S.flags['b_' + b.id] && b.when(S, D, g) && !TE.deliveries.coming(b.id)) {
         S.flags['b_' + b.id] = 1;
         if (b.until && b.until(S, D)) continue;
-        voice(b.say, { p: b.p || 2, keep: 1, on: b.art === 'tadpole' ? U.tadpole : null });
+        voice(b.say, { p: b.p || 2, keep: 1, tag: b.tag, until: b.until && (() => b.until(S, D)), on: b.art === 'tadpole' ? U.tadpole : null });
         break;
       }
-    if (!S.flags.bent && !bentOut && L.caught >= 20 && S.run.secs > 25) {
-      bentOut = true;
-      V.bringBent();
-      voice(SAY.bent, { p: 4 });
-    }
+    TE.chase.look(); // is it time for the one with the bent wing?
     if (!S.flags.gold1 && S.run.secs > 105 && L.caught >= 30) {
       S.flags.gold1 = 1;
       if (!S.specials.length) g.spawnSpecial('gold');
@@ -356,13 +375,24 @@
   // quietly: it counts as delivered, and whoever asked will bring it in a moment
   function deliver(quietly) {
     const at = S.flags.card;
-    if (!at || S.cards.includes(at) || !CARDS.some(c => c.at === at)) return;
+    if (!at || S.cards.includes(at) || TE.chase.late(S, at) || !CARDS.some(c => c.at === at)) return;
     S.flags.card = 0;
     S.cards.push(at);
-    if (!quietly) arrive(at);
+    if (!quietly) bring(at);
     return at;
   }
-  function arrive(at) {
+  // One letter at a time. If there is something else to look at the post is a little late, but not by more than this, and it does not come in
+  // the middle of a sentence.
+  function bring(at, left = 20) {
+    if (V.egg || V.leaving) return U.news('cards'); // eggs do not get any post. It is in the Guide
+    const full = !!document.querySelector('.post'),
+      busy = V.taken() || TE.moments.next.length > 0; // or it is just about to begin
+    if (!full && (left <= 0 || !(busy || U.reading()))) return arrive(at, at === CARDS[0].at);
+    if (!full && !busy) U.hold(0.6);
+    V.after(0.5, () => bring(at, left - (full ? 0 : 0.5)));
+  }
+  // first: nobody has ever written to you before, so you do not know what that is on the water, and will certainly be told.
+  function arrive(at, first) {
     const n = U.el('button', 'post', '<canvas width="96" height="72"></canvas>');
     n.setAttribute('aria-label', 'A postcard');
     const f = TE.icons && TE.icons.UI && TE.icons.UI.card;
@@ -389,7 +419,7 @@
       n.remove();
       U.news('cards'); // it is in the Guide now
     }, 60000);
-    voice('There is a postcard for you.', { p: 2 });
+    voice('There is a postcard for you.', { p: first ? 4 : 2, cue: first, until: () => !n.isConnected }); // unless you have it already
   }
   function landOnWall() {
     const box = $('#bank').getBoundingClientRect();
@@ -401,7 +431,7 @@
     n.style.top = rnd(0.25, 0.7) * box.height + 'px';
     $('#bank').append(n);
     wallFly = n;
-    if (once('wall')) voice(SAY.wall, { p: 3 });
+    if (once('wall')) voice(SAY.wall, { p: 3, cue: 1, now: 1, tag: 'wall' });
     const gone = setTimeout(() => {
       n.classList.add('off');
       setTimeout(() => n.remove(), 500);
@@ -412,19 +442,23 @@
       wallFly = null;
       clearTimeout(gone);
       const r = n.getBoundingClientRect(),
+        first = once('wallGot'),
+        got = () => {
+          n.remove();
+          if (first) voice(SAY.wallGot, { p: 3, cue: 1, now: 1, tag: 'wall' });
+        },
         down = () => {
           const m = V.mouthOf(V.hero);
           A.sfx('gold');
           U.travel(g.wall(), m.x, m.y - V.hero.size * 0.6);
-          if (once('wallGot')) voice(SAY.wallGot, { p: 3 });
         };
       const hit = () => {
-          n.remove();
+          got();
           A.sfx('lick', { streak: 12 });
         },
         place = { x: r.left + r.width / 2, y: r.top + r.height / 2, art: n.firstChild, size: 44, hit };
-      if (TE.page.lick(place, { home: down, slow: 1.25 })) return;
-      n.remove();
+      if (TE.page.lick(place, { home: down, slow: 1.25, first: first && SAY.wallGot })) return;
+      got();
       down();
     };
   }
@@ -435,7 +469,7 @@
 
   /* ---------- who gets told about what ---------- */
   function wire() {
-    g.on('air', () => voice('That was air.'))
+    g.on('air', () => voice('That was air.', { p: 0.9 }))
       .on('lick', p => V.autoLick(p.id, p.n))
       .on('toad', p => {
         if (p.gift && TE.prizes.gift(p)) return;
@@ -456,6 +490,7 @@
         if (p.n >= 25 && !heard && by < 4)
           voice(p.id === 'surinam' ? `${fmt(p.n)} ${n}. It is best not to look at them all at once.` : `${fmt(p.n)} ${n}. ${proud()}`);
       })
+      .on('saved', p => voice(`You saved up for ${p.n > 1 ? 'these' : 'this'}${p.unseen ? ' while you were out' : ''}. ${U.goal(p, 'had')}.`, { p: 3, keep: 1 }))
       .on('stretch', p => {
         V.hero.sqv = p.auto ? -3 : -7;
         if (!p.auto) TE.moments.stretch(p.n);
@@ -474,15 +509,17 @@
         if (!p.first) return p.auto || TE.lives.on || TE.moments.pass(p.mark); // on: you have hatched with it already behind you
         const to = nx && nx.m < g.moonM() ? nx : X.MARK.moon,
           post = !S.life.eclipses && S.flags.card !== to.id && deliver(true);
-        // one thing at a time: first the lick, then what it was, then where the fly is now, and then the post
+        const brow = p.mark.id === 'eyebrow';
+        if (brow) TE.chase.owe(S); // after that there is the title, even if the page is closed before he has got his tongue up there
+        // one thing at a time: first the lick, then what it was, then where the fly is now, and then the post, if it was still on its way
         TE.moments.reach(p.mark, cue => {
-          voice(p.mark.say, { p: 4, cue });
-          if (!S.life.eclipses && p.mark.id !== 'eyebrow') voice(to.fly, { p: 3, tag: 'fly' });
-          if (post) arrive(post);
+          voice(p.mark.say, { p: 4, cue, now: 1 });
+          if (!brow && !S.life.eclipses) voice(to.fly, { p: 3, tag: 'fly' });
+          if (post) bring(post);
         });
-        if (S.life.eclipses) return;
+        if (!TE.chase.writes(S, to.id)) return;
         S.flags.card = to.id;
-        cardAt = performance.now() + rnd(35, 70) * 1000;
+        cardAt = performance.now() + (to.id === 'daisy' ? rnd(30, 45) : rnd(35, 70)) * 1000;
       })
       .on('odd', p => {
         // if it has made something with the last one, that joke goes first
@@ -500,21 +537,18 @@
         A.sfx('thunder');
         if (p.first) voice(SAY.rain, { p: 3 });
       })
-      .on('night', p => {
-        if (p.first) voice('It has been evening this whole time. Now it is night.', { p: 3 });
-      })
       .on('stork', id => {
         V.syncToads(true);
         TE.deliveries.thrill();
-        voice(`The king has eaten one of the ${low(X.TOAD[id].many)}.`);
+        voice(`The king has eaten one of the ${low(X.TOAD[id].many)}.${once('decisive') ? ' He is very decisive.' : ''}`);
       })
       .on('ach', a => {
         V.hero.warts = D.warts + 1;
-        voice(`You have a new wart. ${a.name}. All flies +1%.`, { p: D.warts > 3 ? 0.5 : 1 }); // after a few of them, only if nobody else is waiting to speak
+        voice(`You have a new wart. ${a.name}. All flies +1%.`, { p: D.warts > 3 || (!S.life.metas && S.flags.title !== 2) ? 0.5 : 1 }); // before the title, and after a few of them, only if nobody else is waiting to speak
         if (D.warts < 3) U.refresh();
       })
       .on('hat', h => {
-        voice(h.id === 'leaf' ? 'You have a leaf on your head. It is a hat now.' : `You have a new hat. ${h.name}.`, { p: 3 });
+        voice(h.say || (h.id === 'leaf' ? 'You have a leaf on your head. It is a hat now.' : `You have a new hat. ${h.name}.`), { p: 3 });
       })
       .on('wear', () => {
         V.hero.hats = S.worn;
@@ -524,16 +558,23 @@
       .on('moonTap', moonTap)
       .on('streakEnd', p => p.pay && V.burp(p.n, p.pay))
       .on('full', p => {
-        // It keeps for a moment, if your tongue is somewhere else.
-        const go = left => (left > 0 && (V.big > 0 || V.stage.glass() || V.stage.pairs()) ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true));
-        go(5);
+        // It keeps for a moment, if your tongue is somewhere else, or if you are just being told where the fly has gone. On the first evening
+        // your own eyebrow comes before it, and the title.
+        const early = () => !S.life.metas && S.flags.bent && (!S.marks.eyebrow || S.flags.title === 1),
+          busy = left => early() || V.big > 0 || V.stage.glass() || V.stage.chase() || U.telling(SAY.daisy) || (left > 7 && V.stage.pairs()),
+          go = left => {
+            const wait = left > 0 && busy(left);
+            if (!S.flags.b_bigburp && !(wait && early()) && !U.telling(SAY.daisy)) U.hold(0.7); // and there is something to be said about the first one
+            wait ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true);
+          };
+        go(12);
       })
       .on('burp', b => {
-        if (!b.great) return once('burp') && voice(`You have burped. It was worth ${fmt(b.pay)} ${b.pay === 1 ? 'fly' : 'flies'}.`, { p: 2 });
+        if (!b.great) return once('burp') && voice(`You have burped. It was worth ${fmt(b.pay)} ${b.pay === 1 ? 'fly' : 'flies'}.`, { p: 2, until: () => !!S.flags.b_bigburp });
         const n = S.life.burps,
           first = once('bigburp');
         if (first) once('burp'); // the small ones need no introduction after that
-        if (first) voice('That was you.', { p: 4 });
+        if (first) voice('That was you.', { p: 4, cue: 1, now: 1 });
         else if (n >= 3 && once('bigburp3')) voice('They stay like that for a few seconds. They are worth double.', { p: 3 });
         else if (n >= 10 && once('bigburp10')) voice('Everybody has agreed not to mention it.', { p: 3 });
         const list = V.toads.filter(q => !q.dropY && !q.up);
@@ -559,13 +600,6 @@
         if (once('inWeb')) voice('Susan has handed it back.', { p: 3 });
       })
       .on('stacked', () => voice('You have put one on top of the other. They seem to be all right with it.', { p: 3 }))
-      .on('bentGone', hit => {
-        S.flags.bent = 1;
-        if (S.life.caught < 400) {
-          voice(hit ? SAY.missed : SAY.bored, { p: 6, secs: 2.4 });
-          voice(SAY.daisy, { p: 5, secs: 7 });
-        }
-      })
       .on('noTongue', () => {
         if (performance.now() - idleT > 6000) {
           idleT = performance.now();
@@ -598,8 +632,11 @@
         if (!S.life.eclipses) TE.finale && TE.finale.gather();
       });
   }
+  // What he says about the Moon the nth time that you try to lick it.
+  const moonSays = n => (n < SAY.moon.length && !S.life.eclipses ? (n || innerWidth > 639 ? SAY.moon[n] : SAY.moonShort).replace('{reach}', dist(D.reach)) : '');
   function moonTap() {
     S.quiet = 0;
+    if (TE.chase.now) return TE.chase.hurry(); // there is something in front of it
     if (g.isReady() && TE.finale) return TE.finale.play();
     const n = S.life.moonTaps++,
       k = 0.3 + (0.62 * Math.log(D.reach / 0.1)) / Math.log(g.moonM() / 0.1),
@@ -608,16 +645,10 @@
       y = m.y + (V.moon.y * V.H - m.y) * k;
     if (g.canLick()) V.shoot(V.hero, { x, y, dead: true });
     A.sfx('miss');
-    const short = g.moonM() - D.reach;
-    if (short > 0)
-      V.pop(
-        x,
-        y - 10,
-        'short by ' + (short < 1e9 ? short.toLocaleString('en-US', { maximumFractionDigits: D.reach < 100 ? 1 : 0 }) + ' m' : dist(short)),
-        { size: V.U * 0.036, life: 2.2 }
-      );
+    const up = $('#game').dataset.stage < 2 ? V.U * 0.08 : 10; // before there is a shop he speaks from just above your head, and in larger letters
+    if (D.reach < g.moonM()) V.pop(x, y - up, TE.chase.short(D.reach, g.moonM()), { size: V.U * 0.036, life: 2.2 });
     else voice('You are not heavy enough yet. You would go up.', { p: 4 });
-    if (n < SAY.moon.length && !S.life.eclipses) voice(SAY.moon[n].replace('{reach}', dist(D.reach)), { p: 3 });
+    voice(moonSays(n), { p: 3, cue: 1, now: 1 });
   }
   // The box with your name in it has heard some of them before.
   const NAMED = {
@@ -672,7 +703,7 @@
     if (!D.canMeta || (TE.finale && TE.finale.on)) return;
     const first = !S.life.metas;
     U.sheet(
-      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, your improvements and the length of your tongue. You keep your spawn and genes, ${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
+      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, your improvements${S.run.king ? `, your king${S.run.queen ? ' and queen' : ''}` : ''} and the length of your tongue. You keep your spawn and genes, ${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
       first ? 'Lay the spawn' : `Lay ${fmt(D.spawnNow)} spawn`,
       meta,
       first ? 'Not yet' : 'Not yet'
@@ -691,6 +722,7 @@
     V.toads = [];
     V.flies = [];
     V.owed = {};
+    V.earned = 0;
     V.enterEgg(S.body);
     U.hush();
     U.openEgg();
@@ -731,20 +763,26 @@
   /* ---------- settings ---------- */
   function options() {
     const o = S.set,
+      here = store.set(KEY, TE.saveText(S)),
+      there = cloud.doc && cloud.open,
+      where = here ? `It is saved in this browser${there ? ' and to your account' : ''}.` : there ? 'It is saved to your account.' : 'This browser will not keep it, so take a copy.',
       bar = (k, t) =>
         `<label class="bar"><span>${t}</span><input type="range" min="0" max="100" value="${Math.round(A.vol[k] * 100)}" data-v="${k}" id="v-${k}"></label>`,
       still = matchMedia('(prefers-reduced-motion:reduce)').matches,
       tick = (k, t, h, on) =>
         `<label class="tick"><input type="checkbox" data-o="${k}" id="o-${k}" ${on ? 'checked disabled' : o[k] ? 'checked' : ''}><span><b>${t}</b><small>${h}</small></span></label>`,
-      inst = ['toads', 'stretch', 'up', 'croak'].filter(k => D.add('auto.' + k)),
+      buys = g.instincts(),
+      rest = ['croak'].filter(k => D.add('auto.' + k)), // what does itself, but does not buy anything
+      inst = [...(buys.length ? ['', ...buys] : []), ...rest],
       names = {
+        '': ['Auto-buy', S.save ? `waiting until you have ${U.goal(S.save, 'a')}. The same switch is at the top of the shop` : 'all of it at once. The same switch is at the top of the shop'],
         toads: ['Buys toads', 'whenever one costs less than a fifth of your flies'],
         stretch: ['Buys stretches', 'whenever one costs less than a third'],
         up: ['Buys improvements', 'whenever one costs less than half'],
         croak: ['Croaks by itself', 'whenever it can']
       };
     const d = U.dialog(
-      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick"><input type="checkbox" data-a="${k}" id="a-${k}" ${S.auto[k] !== 0 ? 'checked' : ''}><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it.</p><h3>Your pond, as text</h3><p class="soft">${cloud.doc ? 'It is saved in this browser and to your account.' : store.set(KEY, TE.saveText(S)) ? 'It is saved in this browser.' : 'This browser will not keep it, so take a copy.'} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
+      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it.</p><h3>Your pond, as text</h3><p class="soft">${where} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
     );
     const box = d.querySelector('#saveText');
     box.value = TE.saveText(S);
@@ -764,10 +802,17 @@
           comfort();
         })
     );
-    d.querySelectorAll('[data-a]').forEach(
+    // They always show what is really going on, and so does the bar in the shop, so when one of them changes they all have another look.
+    const autos = d.querySelectorAll('[data-a]'),
+      agree = () => autos.forEach(i => (i.checked = rest.includes(i.dataset.a) ? S.auto[i.dataset.a] !== 0 : g.buying(i.dataset.a)));
+    agree();
+    autos.forEach(
       i =>
         (i.onchange = () => {
-          S.auto[i.dataset.a] = i.checked ? 1 : 0;
+          if (rest.includes(i.dataset.a)) S.auto[i.dataset.a] = i.checked ? 1 : 0;
+          else g.setBuying(i.dataset.a, i.checked);
+          agree();
+          U.refresh();
         })
     );
     d.querySelector('#bCopy').onclick = async e => {
@@ -804,6 +849,7 @@
   function comfort() {
     const o = S.set;
     V.calm = !!o.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;
+    document.documentElement.classList.toggle('calm', V.calm);
     V.hover = !!o.hover;
     V.bigFlies = o.bigFlies ? 1.45 : 1;
     if (o.vol) Object.assign(A.vol, o.vol);
@@ -835,7 +881,7 @@
     lastFrame = now;
     if (document.hidden || dead) return;
     const still = S.flags.egg || TE.lives.on || (TE.finale && TE.finale.on);
-    if (real > 8 && !still) back(real);
+    if (real > 8 && (!still || S.flags.ending)) back(real); // the ending may be left open for a night as well
     else if (!still) g.tick(Math.min(real > 0 ? real : dt, 8));
     S.last = Date.now();
     // Whatever goes wrong in one of these, the others still have their turn, and your pond is still saved.
@@ -886,11 +932,17 @@
   // Coming back after some time: the pond did not stop.
   function back(secs) {
     S.last = Date.now();
-    const r = g.away(secs);
+    const { secs: was, made } = S.life,
+      r = g.away(secs);
+    cloud.idle += S.life.secs - was;
+    cloud.gift += S.life.made - made;
     V.syncToads(true);
+    TE.court.settle();
     V.purpleUp = r.secs > 60 && D.toad.purple.n ? 3 : 0;
     if (secs > 60 && r.flies > 0 && !S.flags.ending) {
       r.note = TE.guests ? TE.guests.left(secs) : '';
+      if (S.run.court) r.note += (r.note && ' ') + TE.court.news();
+      if (S.save) r.note += (r.note && ' ') + `You are still saving up for ${U.goal(S.save, 'a')}.`;
       U.sayAway(r);
       if (S.flags.card) cardAt = performance.now() + 4000;
       const h = new Date().getHours();
@@ -918,9 +970,14 @@
     started = true;
     let s = null;
     try {
+      if (/^TOAD1/.test(root.name)) hot = { save: root.name }; // adopt() had nowhere else to put it
+      root.name = '';
+    } catch (e) {}
+    try {
       if (hot && hot.save) s = TE.loadText(hot.save);
     } catch (e) {}
-    s = s || read();
+    const kept = read(); // the page may have been put away long before you last played, in another tab
+    if (!s || (kept && kept.last > s.last)) s = kept;
     g = TE.game = TE.createGame(s);
     S = g.state;
     D = g.derived;
@@ -973,6 +1030,23 @@
       comfort();
     };
     $('#btnMenu').onclick = options;
+    // Flies come right up to these two. In the middle of a run a thumb that has come down nearer to a fly than to the middle of the button was
+    // after the fly.
+    $('#corner').addEventListener(
+      'click',
+      e => {
+        const b = !V.ptr.mouse && S.streak.n > 0 && e.detail && g.canLick() && e.target.closest('button');
+        if (!b) return;
+        const a = b.getBoundingClientRect(),
+          z = V.cv.getBoundingClientRect(),
+          [x, y] = [e.clientX - z.left, e.clientY - z.top],
+          [f] = V.near(x, y, V.reach());
+        if (!f || Math.hypot(f.x - x, f.y - y) > Math.hypot(a.left + a.width / 2 - e.clientX, a.top + a.height / 2 - e.clientY)) return;
+        e.stopPropagation();
+        V.snap(f);
+      },
+      true
+    );
     addEventListener('keydown', e => {
       if (dead || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,textarea,select') || document.querySelector('dialog')) return;
       const k = e.key.toLowerCase(),
@@ -996,7 +1070,11 @@
       }
       if (S.flags.egg) return;
       if (k === 'c') g.croak();
-      else if (k === 's') {
+      else if (k === 'a') {
+        if (e.repeat) return; // held a little too long is still one press
+        const on = U.flip('');
+        if (on !== undefined && U.tab !== 'pond') voice(on && S.save ? `Auto-buy is on again once you have ${U.goal(S.save, 'a')}.` : `Auto-buy is ${on ? 'on' : 'off'}.`, { p: 4, tag: 'auto', cue: 1 }); // or else you can see it
+      } else if (k === 's') {
         if (S.flags.bent || S.life.metas) g.buyStretch();
       } else if (k === 'm') {
         if (S.flags.moonless) pickMoon();
@@ -1035,19 +1113,25 @@
       }
     });
     addEventListener('pagehide', save);
-    if (document.fonts && document.fonts.load) {
-      document.fonts.load('20px "Bagel Fat One"');
-      document.fonts.load('700 16px "Baloo 2"');
-    }
+    // The letters may be late: nobody looks at a white page because of them (index.html).
+    const letters = () => {
+      if (!document.fonts || !document.fonts.load) return;
+      document.fonts.load('20px "Bagel Fat One"').catch(() => {});
+      document.fonts.load('700 16px "Baloo 2"').catch(() => {});
+    };
+    const l = $('#letters');
+    if (l && !l.sheet) l.addEventListener('load', () => ((l.media = 'all'), letters()));
+    else if (l) l.media = 'all';
+    letters();
     try {
-      if (root.claude && root.claude.hot && root.claude.hot.snapshot) root.claude.hot.snapshot(() => ({ save: TE.saveText(S) }));
+      if (root.claude && root.claude.hot && root.claude.hot.snapshot) root.claude.hot.snapshot(() => (dead ? {} : { save: TE.saveText(S) }));
     } catch (e) {}
     connect();
     lastFrame = performance.now();
     requestAnimationFrame(frame);
   }
   // once(id): true the first time it is asked, ever. voice(text, { p }): the narrator, if nothing more important is being said.
-  TE.main = { named, you, push, askMeta, hatch, save, options, pickMoon, lickPage, deliver, arrive, landOnWall, voice, once, start };
+  TE.main = { named, you, push, askMeta, hatch, save, options, pickMoon, lickPage, deliver, arrive, landOnWall, moonSays, voice, once, start };
   const hot = root.claude && root.claude.hot;
   if (hot && hot.ready) {
     hot.ready(start);

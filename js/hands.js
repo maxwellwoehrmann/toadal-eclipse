@@ -263,6 +263,7 @@
     w.on.push({ id: f.look || f.type, x: f.x, y: f.y, size: f.size * f.grow, t: 0, seed: f.t, still, u });
     w.next = GAP;
     TE.game.holdStreak();
+    V.hit(f.x, f.y, V.bang(f) * 0.5);
     A.sfx('bead', { i: w.on.length - 1, pan: panOf(f.x) });
   }
   // Hold it still for long enough and it is somewhere to sit.
@@ -306,13 +307,14 @@
     const m = V.mouthOf(q),
       d = Math.hypot(w.from[0] - m.x, w.from[1] - m.y) || 1,
       dx = (w.from[0] - m.x) / d,
-      k = clamp(w.far / V.U / 0.4, 0, 1);
+      far = w.far === undefined ? w.len : w.far, // nobody has let go of it: a fly has pulled it in
+      k = clamp(far / V.U / 0.4, 0, 1);
     if (!V.calm) q.lean = -dx * 0.2 * k;
     if (w.on.length) {
       if (!V.calm) q.sqv += 4;
       return;
     }
-    if (w.far < V.U * 0.12) return;
+    if (far < V.U * 0.12) return;
     slap = { t: 0, side: dx > 0 ? -1 : 1, k };
     q.happy = q.busy = 0.3;
     q.blink = q.open = 1; // this instant, and not when it is ready
@@ -683,7 +685,7 @@
   }
   const headOf = o => {
     const t = V.topOf(o);
-    if (o.hero) for (const h of o.hats) t.y -= ((HAT_TALL[h] || 24) * o.size) / 100;
+    for (const h of o.hats || []) t.y -= ((HAT_TALL[h] || 24) * o.size) / 100;
     return t;
   };
 
@@ -1499,6 +1501,9 @@
   TE.hands = {
     allHome,
     launch,
+    swimmer, // how somebody looks who is swimming, the two lines they leave behind them, and how far down they are in the water
+    wake,
+    sunkTo,
     get tongue() {
       return T;
     }

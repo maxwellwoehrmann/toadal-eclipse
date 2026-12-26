@@ -171,5 +171,6 @@
     }
     if (stands) c.drawImage(solid, 0, y0, w / dpr, solid.height / dpr);
   };
-  TE.mirror = { N, now, glass, wet };
+  // again: somebody is not there any more, and that cannot wait for the next time.
+  TE.mirror = { N, now, glass, wet, again: () => (at = -9) };
 })(typeof window !== 'undefined' ? window : globalThis);

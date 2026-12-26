@@ -1,0 +1,4 @@
+// node tools/shot.js out.png W H dpr [seconds] [json taps [[x,y,t],..]]      the scene after so many seconds
+const O = require('./open.js'); (async () => { const [, , out, W = 390, H = 844, d = 2, secs = 2, taps = '[]', n = 0] = process.argv; const { b, p } = await O.open();
+  const url = await p.evaluate(([W, H, d, secs, taps, n]) => { let seed = 11; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; const cv = document.createElement('canvas'), w = IN.pond(cv, '', { W, H, dpr: d, hand: 1 }); fill(w); w.go(); w.S.n = n; for (let i = 0; i < secs * 60; i++) { for (const [x, y, t] of taps) if (Math.round(t * 60) === i) w.tap(x, y, 1); w.step(1 / 60); } w.draw(); return cv.toDataURL('image/png'); }, [+W, +H, +d, +secs, JSON.parse(taps), +n]);
+  O.save(out, url); await b.close(); })();

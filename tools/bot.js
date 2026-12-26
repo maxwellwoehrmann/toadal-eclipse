@@ -255,6 +255,30 @@ function play(o) {
         rares();
       }
     }
+    // Three want to be king, or queen. It thinks for a few seconds and takes one by lot, or, with o.court = 'best', whoever is worth most right now.
+    if (S.run.court && here && Math.random() < dt / 4) {
+      const { who, ids } = S.run.court,
+        // What cannot be seen in the income of this moment, as if it could: measured in the flies of the next 3 and 10 minutes at 90 real moments,
+        // next to those of King Toad. (A spadefoot is worth a little less than it looks, because it would have rained now and then anyway.)
+        GUESS = { surinam: 1.65, glass: 1.55, goliath: 1.45, peeper: 1.4, flying: 1.4, cane: 1.4, dart: 1.35, clawed: 1.2, spadefoot: 0.9 };
+      let id = ids[Math.floor(Math.random() * ids.length)];
+      if (o.court === 'best') {
+        const was = income(),
+          value = i => {
+            S.run[who] = i;
+            if (X.ROYAL[i].up) S.up[X.ROYAL[i].up] = 1;
+            g.recalc();
+            const v = Math.max(income() / was, 1) * (GUESS[i] || 1);
+            S.run[who] = '';
+            if (X.ROYAL[i].up) delete S.up[X.ROYAL[i].up];
+            g.recalc();
+            return v;
+          };
+        id = ids.map(i => [i, value(i)]).sort((a, b) => b[1] - a[1])[0][0];
+      }
+      if (o.court !== 'none') g.crown(id);
+      say('court', who + ' ' + id);
+    }
     if (t >= next && here && !saving()) {
       let bought = 0;
       for (let i = 0; i < 25; i++) {

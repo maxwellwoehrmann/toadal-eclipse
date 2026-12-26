@@ -1,0 +1,42 @@
+/* What is written on the pond, cut from paper. Goes in after css/style.css; the font itself is letters-font.css (made by paper/letters-font.js).
+   Three layers and never a stroke: a dark copy to the lower left, a pale one half a px to the upper right, the letter. The same as page/letters-canvas.js does on the canvas. */
+:root {
+  /* eight papers for dark ground (evening, night, water) .. */
+  --cut-cream: #efdfae; --cut-straw: #d8c27c; --cut-gold: #efb137; --cut-mint: #c0dba2; --cut-orange: #e88f45; --cut-palegreen: #d3e2c2; --cut-steel: #a5bdd0; --cut-paleblue: #b5d9e2;
+  /* .. and what they become where it is pale (the sky by day, the Moon). Under 17 px gold is #a35c0c */
+  --cut-cream-day: #14313a; --cut-straw-day: #1f4752; --cut-gold-day: #b5740c; --cut-mint-day: #2c6440; --cut-orange-day: #ad4619; --cut-palegreen-day: #3f6853; --cut-steel-day: #3b5877; --cut-paleblue-day: #1e5f7b;
+  --cut-shade: rgba(6, 18, 24, 0.6);
+  --cut-edge: #f8f0d9; /* the cut edge that catches the light: the letter's own paper, half way to white */
+  --cut-page: 0.5px -0.5px 0 rgba(255, 250, 230, 0.8), -1px 1.1px 0 rgba(58, 44, 24, 0.3); /* dark letters on the pale paper of the page */
+}
+/* The two copies under a letter, as long as page/letters-canvas.js makes them: the larger the letter, the higher it lies. They are worked out on the element that wears them, for its own size and its own --cut-edge
+   (on :root they would be finished once and for all, with the cream edge). Whoever writes cut letters somewhere else gives the element the class "cut", text-shadow: var(--cut) and, if it is not cream, its --cut-edge */
+.cut, #count, #unit, #rate, #voice, #btnStretch > b, dialog.roll h1 {
+  --cut: clamp(0px, (1em - 16px) * 0.034, 0.55px) clamp(-0.6px, (16px - 1em) * 0.037, 0px) 0 var(--cut-edge), calc(-0.68px - 0.0187em) calc(0.73px + 0.02em) 0 var(--cut-shade); /* 17 px and more; up to 26 px with letter-spacing: 0.015em */
+  --cut-tiny: calc(-0.68px - 0.0187em) calc(0.73px + 0.02em) 0 var(--cut-shade); /* up to 16 px: no pale copy, it would fill the gaps; with letter-spacing: 0.03em */
+}
+#count, #rate { -webkit-text-stroke: 0; paint-order: normal; } /* the narrator's calm letters (#voice) belong to parcel hud */
+#count { color: var(--cut-cream); transition: opacity 0.4s; } /* paper does not turn from one colour into another: it is exchanged */
+#count.rich { color: var(--cut-gold); --cut-edge: #f8dcaa; }
+/* one cell for each figure: 0.57 em, not 0.665, for these are narrower than the old ones. So the count may be a sixth larger than before and is still no longer: 38 and 68 px */
+#count { font-size: calc(clamp(34px, 9.8vmin, 68px) * var(--fit, 1)); }
+#flies i { width: 0.57em; }
+#flies i:nth-child(even) { font-feature-settings: 'ss01'; } /* every other cell has the second cuts, so the six noughts of a million are not one nought six times */
+#count, #unit { text-shadow: var(--cut); }
+#count span { font-size: 0.6em; } /* the approved picture has 0.75 for 'flies'; 'quadrillion flies' would not fit then */
+/* The dot of the i in 'flies' is a fly, as in the approved picture. js/ui.js writes fl<b class="fly">i</b>es; ss02 takes the paper dot away, the word stays flies for whoever reads it aloud.
+   She is hud.count.word.dot.far: 16 px on a telephone, 20 at most. Below it stands her picture, written by letters-tools/css.js */
+#unit .fly { position: relative; font-weight: inherit; font-feature-settings: 'ss02'; }
+#unit .fly::before { content: ''; position: absolute; left: 0.134em; bottom: 0.824em; width: min(0.706em, 20px); aspect-ratio: 88 / 75; translate: -49% 13%; background: url(data:image/webp;base64,UklGRvwHAABXRUJQVlA4WAoAAAAQAAAAQQAANwAAQUxQSLsCAAARoEXbtiHJ2m3btm3b9rNt27Zt27Ztte0u24izP+LGOXEjx/uPiAnA/2PDi/5NS9v57pE1UqbGC9V055+QIm0yqH09JZoVU/9QMgZ9XEAG+x7p7FhPo0xPQPsNQre8WQc4TCxM99e7jNqcHjhA+xRfzUqpL+4jMbzvaz2t+xjjLsWH1VV32+aLKdaCqHdJcoHpLyYxP6JXEHrMVJyIfRGbGV5paRgk4kPXagltgbU1kyhjXDkkWdrC1EaScADOI0kyGAJznbIEyGxXWugaxLjBnzwDZz8hmYXoOs99f7TrbH+fw1nrU5JcFlVzP8kbHA2yPZVfhD6P/ZlRQWchopeSZNAjhMPEy7tN22+i9k/FsSH+5cAD4uOzc6uozlZ0LghxmgNXV3soE+rXKXBidSjdhWH/SWzWoL+m3iMhvuICRj/0V1p6pa9g3RCom/wZ4k0Rzp/8yMbhsPZIC8lDox2DprcF7vFT+Wo3E8YV0ij54oeUz7tbsKTEkMjg9loGzMhOHPlbfQNWpAB3Nje0y0oBFnTXYcoOSR5LB+nQYMKdmZ6CGFjcVgegyRG7xEdpRQz81YSW5fRZcUZ1DDLR9A+9BjVvERu3Wg4VP1KjzosxSENdw1KqxcbWaPRDDHV1v1C/N4Z+QOu1piKol4rh6mLbVACt3qg0PK6qX0y9NH7YdhwA1Bj5jWiK6qg+o/E/NBHT1SGg9kFbJUKmQztFDDIEWGt6wgU0OG2/hOQKqHfRuBXAZLH8FAXUn/9NXt72+VBPFEPQDQC2W9ZqYv2ExicRPsOyxdN/hhI465YYNnjarpPDXPjY8KGnA7pNiBwkKunoKUdV2TIKa1XFSI6sgbJboLnM11+K4CSor5aoNPjudH+Bq2IWjMdVuYJG3oBO9+aRXNsW5q7bQ8FKJLLlYUf1QJy1xr6385v6iB8AVlA4IBoFAABQGQCdASpCADgAPkkgjUSioiEU3AW0KASEtABfH/IFHlA25/M8WqbPNA7TG3a8wH7Afpn7sfo23jX0APLd9kL9zPSZzUvsg5/Dz57S5T39Bwmyqjkn9X4h+4l4lOgB/Jv7r6B+dT8y/zHsD/xz+n/9LsQ+hv+uhulq/ur/XWVf/ApL/uj1w1OYuVc3LOaUfEyFMfW+5MTu5HU7YN8Q2LJwI8aVGA3zXbKCtCecpxRZaj4RfR2yoBnQOGJ6X2HXd3953V+xzjzsJ12ug4VQEfIdhpyAAP7+1JtOkNO+2JFXf6c7dLB9ja88YqVGTZFMV32/RdX5Hnqu+9j0Tkn9Xf4RZfY8TUg2vHMXb9HwWqxz2X+WGykwqOJClllphI2sEBpvZYez0XIfb6TMx5AQ4rPoHO8siyXmuMmYhmtQ1UJK7ssy83+YQP0JoY4Z+H7X0/rvg4gvIt+yR89LnI9d3XRPIFf4L4zGJ9ZlTGmlzHSiZLdsIL80QypcGEYU5gBmH+8NH+BUDd+vSXooASK7HI4qKhAat+LNXQpPpdL7UXlm1gzMs1PpZwjxskwLJvtPP/Lip4GS/S7mf4aJ/94nLc4P86lpNnXLI2NeDFDOjD0uEXomVqOyTwzvHD8X5Ya2R+XcXALS+1vsj/n/kna1RTFulKojNLC/E7QXL6HJpJKFXqK9syaeZ6+9qJ78BPxwmHzk7wdML4KjYsUfp0v1vOtB8fjGIk360NHmjzNP205ne/Mfrvd/ziZIyOgVb0IawzR/I2uIglIr9iJw4DN3iyVgd2Y69zeC52fAFYYoL8T1s7J0VProUYupV4NzJGXpwNRQoLoc77UWYz7D2V4/8RTsOF6kzXb4el+tMZ5hGbfFsSTxu4SVawfBB6Y7fflo6Gi4s1shHABinlVnFwnU2ruXYnTeyy4wtvz+1gQ1FsWpbFJDRsYXwOUTe5cl6xYMLkHnoEGmBX/1VopTpawVdymXgaAnWC2k+0mbGgKjM13Fbh/4cZqeUed5t0pKW5SKRfaJW4BqYud13a1f9aO6/7nfXbuyLFDJx4bAnToj3/rdWaHJr1AC/qwO+qhXW10e0/y83yVgqTVjK5YtIAZYWy6DcZ1o1YbNAGaq1FbpVctzw+TrY8dO7qf/n0yf1YNXvJpvbMV1Tmn1mPSn/2jBbAMav/JW8NX9S64mr9qP8ZuI8uduwpAUchZnahUGEMT4jLXPB9vZ0wwyL/564jSEMOMpn9uI4yAnhKzY/cEKM/+Gv/pF4y4qAwB5gX10C17MbzC3s1w/qfpxd7dsZ7Jb6nk+s75LU4CGw8dEpIWCZ6lswtYEALtDMj9HqQC+x2UNnIJi0wFVnpN8mAB4GJmSkiXemckx/1xf2VwcodA54lKsiBZVTmF8z30rBs6BwwwZnwJNURoC1PtRZ9M7eBRLbVu54AkQOBfQYxtx27rCgKcFYGRIJ8g2i+MVr+8/MRAx8ErwItq4FDn2BsAk+zeNyWjs+BEfX/HgJ7G72HM/7W2/pOjZzVYboUa8W3MTyqdVQESmd/SBBbmfreiuvdyz5qQZ/j27f+rOff+k+fVK4ncov/I/0T/cD/xCdmqn0wNQUGTaIJzQ6mlr/fbcbrSzNfjSFwPAkY3Yuj+noza5kHkUt/1AKJ4GEx6Z6HONdivbOsW8rfuxX2ot2+uVsBg2bzWlgPwIzev01SDwkdkqTgHYpqyyKcrofQRjv7QtFV2u91/8VFBHNYwAAAAA) center / 100% 100% no-repeat; }
+#rate { font: 400 clamp(17px, 4vmin, 27px)/1.25 var(--fat); color: var(--cut-straw); --cut-edge: #eee2c4; text-shadow: var(--cut); letter-spacing: 0.02em; transition: none; }
+#rate.up { color: var(--cut-mint); --cut-edge: #e2eed4; font-variant-numeric: tabular-nums; } /* figures of one width only while they run, or it trembles; at rest they stand close, as in the approved picture */
+/* By day the sky is pale and all of it is cut from dark paper. #hud has the class ink for as long as TE.cut.ink(light.sky[0]) says so (light: B.light(), the hour's list). Cream and ink are never mixed, that is grey on grey */
+#hud.ink { --cut-shade: rgba(16, 44, 54, 0.3); }
+#hud.ink #count { color: var(--cut-cream-day); --cut-edge: #aeb7b8; }
+#hud.ink #count.rich { color: var(--cut-gold-day); --cut-edge: #e6cfa4; --cut-shade: rgba(16, 44, 54, 0.42); }
+#hud.ink #rate { color: var(--cut-straw-day); --cut-edge: #aebbbd; }
+#hud.ink #rate.up { color: var(--cut-mint-day); --cut-edge: #b1c3b6; }
+#voice.grand, #game[data-stage='0'] #voice, #game[data-stage='1'] #voice { -webkit-text-stroke: 0; color: var(--cut-cream); text-shadow: var(--cut); }
+#btnStretch > b { -webkit-text-stroke: 0; color: var(--cut-cream); text-shadow: var(--cut); }
+#btnStretch.ink > b { color: var(--cut-cream-day); --cut-edge: #aeb7b8; --cut-shade: rgba(16, 44, 54, 0.3); } /* it stands on the deepest water, among the reeds, and only on the frozen lake that is pale: TE.cut.ink(light.water[2]) */
+dialog.roll h1 { color: var(--cut-cream); text-shadow: var(--cut); }

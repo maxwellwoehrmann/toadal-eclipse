@@ -1,0 +1,32 @@
+{
+ "*": {
+  "small": 80,
+  "large": 60
+ },
+ "you": {
+  "small": 81,
+  "large": 59
+ },
+ "kin": {
+  "small": 79,
+  "large": 59
+ },
+ "flies": {
+  "small": 77,
+  "large": 56
+ },
+ "land": {
+  "small": 71,
+  "large": 47
+ },
+ "sky": {
+  "small": 72,
+  "large": 54
+ },
+ "alpha": 100,
+ "bleed": [
+  "you",
+  "kin",
+  "moon"
+ ]
+}

@@ -105,7 +105,7 @@
     },
     // The one in the mud has a look, with the one eye, to see what year it is.
     peek() {
-      const q = V.toads.find(q => q.id === 'spadefoot' && !q.show && !q.mood && q.rise === undefined);
+      const q = V.toads.find(q => q.id === 'spadefoot' && !q.at && !q.show && !q.mood && q.rise === undefined);
       return !!q && !(V.mudK > 0.1) && begin(q, 'peek', { side: Math.random() < 0.5 ? 0 : 1 });
     }
   };

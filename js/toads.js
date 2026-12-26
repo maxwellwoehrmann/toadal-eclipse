@@ -1680,6 +1680,11 @@
 
   // How far up the next hat goes when hats are stacked.
   const HAT_TALL = { leaf: 13, top: 40, crown: 20 };
+  // From the head upwards: a goldfish bowl always goes on first, and a propeller always on top, or it could not turn.
+  const stackOf = hats => {
+    const mid = hats.filter(h => h !== 'bowl' && h !== 'propeller');
+    return [...(hats.includes('bowl') ? ['bowl'] : []), ...mid, ...(hats.includes('propeller') ? ['propeller'] : [])];
+  };
 
   /* ---------- live parts ---------- */
 
@@ -2019,7 +2024,8 @@
     }
     if (pose.hats && pose.hats.length) {
       let hy = L.hatY !== undefined ? L.hatY : Math.min(L.eye.y - L.eye.r + 3, (L.head || HEAD)[0][1]);
-      const stack = pose.hats.includes('bowl') ? ['bowl', ...pose.hats.filter(h => h !== 'bowl')] : pose.hats; // the goldfish bowl always goes on first
+      const stack = stackOf(pose.hats),
+        turning = stack[stack.length - 1] === 'propeller' && TE.propeller; // its blades never stop, so they are not part of the picture
       // A tower of hats is a lot of paths, so it is painted ten times a second at most and stamped in between.
       let tall = 60;
       for (const h of stack) tall += HAT_TALL[h] || 24;
@@ -2047,12 +2053,18 @@
           if (HATS[h]) {
             q.save();
             q.translate(0, y);
-            HATS[h](q, pose.t || 0);
+            HATS[h](q, pose.t || 0, turning && h === 'propeller' ? turning.CAP : undefined);
             q.restore();
             y -= HAT_TALL[h] || 24;
           }
       }
       c.drawImage(z ? TE.light.lit('hat' + key, s.cv, z, lamp, step / 100, { fresh: now, tall: true }) : s.cv, -85, hy - tall - (pose.lift || 0), 170, tall + 80); // lift: how far they are off the head
+      if (turning) {
+        c.save();
+        c.translate(0, stack.slice(0, -1).reduce((y, h) => y - (HAT_TALL[h] || 24), hy) - (pose.lift || 0));
+        HATS.propeller(c, pose.t || 0, turning.P, z ? h => TE.light.col(h, z) : undefined);
+        c.restore();
+      }
     }
     if (L.custom === 'clawed') {
       if (pose.helm) c.translate(0, -pose.helm);
@@ -2084,5 +2096,5 @@
     return m ? { x: 0, y: m.y + m.dip * 0.7 } : { x: 0, y: -40 };
   }
 
-  TE.toads = { LOOKS, HATS, HAT_TALL, drawToad, eye, bodySprite, mouthPoint, cache };
+  TE.toads = { LOOKS, HATS, HAT_TALL, stackOf, drawToad, eye, bodySprite, mouthPoint, cache };
 })(typeof window !== 'undefined' ? window : globalThis);

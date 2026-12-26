@@ -1,0 +1,18 @@
+[
+ {"id":"fly.bent.far.arms","px":42.8,"as":"bent.arms","arg":{"bare":1}},
+ {"id":"fly.bent.far.right","px":32.32,"as":"bent.right","arg":{"bare":1}},
+ {"id":"fly.bent.far.left","px":35.48,"as":"bent.left","arg":{"bare":1}},
+ {"id":"fly.bent.far.sitl","px":31.12,"as":"bent.sitl"},
+ {"id":"fly.sitting.ring","px":44.352,"as":"sitting.ring"},
+ {"id":"fly.dazed.star","px":4.64,"as":"dazed.star"},
+ {"id":"fly.dazed.double.far","px":42.24,"as":"dazed.double","arg":{"bare":1}},
+ {"id":"fly.dazedr.double.far","px":42.8,"as":"dazedr.double","arg":{"bare":1}},
+ {"id":"bet.hat","px":17.37,"as":"bet.hat"},
+ {"id":"bet.hat.over","px":16.2,"as":"bet.hat.over"},
+ {"id":"part.up.wing","px":16.76,"as":"wing"},
+ {"id":"fly.tiny.arms","px":30.688,"as":"tiny.arms","arg":{"bare":1}},
+ {"id":"fly.tiny.right","px":22.316,"as":"tiny.right","arg":{"bare":1}},
+ {"id":"fly.tiny.left","px":22.596,"as":"tiny.left","arg":{"bare":1}},
+ {"id":"fly.ice","px":29.1,"as":"ice"},
+ {"id":"fly.wall","px":42,"as":"wall","light":"lamp"}
+]

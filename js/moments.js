@@ -329,34 +329,68 @@
     }
     return out;
   }
-  // The first thing you can reach is yourself. No glass is needed.
+  // The first thing you can reach is yourself. No glass is needed. It waits until your tongue is home, though not for ever, and then it stays
+  // there for as long as it takes to hear what you have done. A fly still comes first: the end of your tongue goes after it at once, from
+  // where it is, and comes back there.
+  const BROW = {
+    wait: 1.5,
+    turn: 3.6, // if something else is just happening for the first time, that is told first
+    out: 0.06,
+    hit: 0.2,
+    along: 0.42,
+    off: 1.7, // a second and a half after it got there
+    home: 1.88,
+    down: 0.2 // how long a fly takes from there to your mouth
+  };
+  const first = () => V.stage.gerald() || V.stage.arrivals() || TE.ui.showing(); // it is happening, or just being told
   function ownFace(mark, say) {
-    M.face = { t: 0, say, mark };
-    TE.audio.sfx('stretch', { n: 1 });
+    M.face = { t: 0, waited: 0, say, mark, down: [] };
   }
   function stepFace(dt) {
     const L = M.face;
     if (!L) return;
     const was = L.t,
       q = V.hero;
-    if (V.whip || V.tongues.some(g => g.q === q && !g.over)) L.t = Math.max(L.t, 0.6); // there was a fly after all
+    if (quiet() || V.leaving) return faceOver(L, q);
+    if (!was) {
+      // Until his tongue is free, and until you know where the fly has gone. But not for long.
+      L.waited += dt;
+      if (!TE.ui.telling(TE.text.SAY.daisy)) TE.ui.hold(0.2);
+      if (L.waited < BROW.wait && (V.whip || V.lent || V.tongues.some(g => g.q === q && !g.over) || TE.ui.telling(TE.text.SAY.daisy))) return;
+      if (L.waited < BROW.turn && first()) return;
+      TE.audio.sfx('stretch', { n: 1 });
+    }
     L.t += dt;
-    if (L.t < 0.6) q.busy = 0.05;
-    if (was < 0.2 && L.t >= 0.2) {
+    if (L.t >= BROW.home) return faceOver(L, q);
+    q.busy = 0.05;
+    const [x, y] = brow(licked(L.t)).pop();
+    q.curl = { x, y }; // whatever else it does, it starts from here
+    for (const b of L.down) b.t += dt;
+    L.down = L.down.filter(b => b.t < BROW.down);
+    if (was < BROW.hit && L.t >= BROW.hit) {
       q.happy = 0.42;
       q.sqv = -5;
       TE.audio.sfx('slap');
       TE.audio.sfx('land');
+      TE.audio.sfx('longlap', { secs: BROW.along - BROW.hit });
       L.say(true);
       L.said = true;
-      const [x, y] = brow(1);
       V.pop(x, y - V.U * 0.05, bonus(), { size: V.U * 0.05, col: '#ffe27a', life: 1.7 });
     }
-    if (was < 0.6 && L.t >= 0.6) {
-      M.face = null;
-      q.sqv += 5;
-      if (!L.said) L.say(false);
-    }
+  }
+  function faceOver(L, q) {
+    M.face = q.curl = null;
+    q.sqv += 5;
+    if (!L.said) L.say(false);
+  }
+  // How much of the way it has gone: up to the eye, along the top of it, there and back twice, and home.
+  function licked(t) {
+    const { out, hit, along, off, home } = BROW;
+    if (t < out) return 0;
+    if (t < hit) return eOut((t - out) / (hit - out)) * 0.76;
+    if (t < along) return 0.76 + (0.23 * (t - hit)) / (along - hit);
+    if (t < off) return 0.99 - (V.calm ? 0 : 0.1 * (1 - Math.cos(((t - along) / (off - along)) * 2 * TAU)));
+    return 0.99 * (1 - eIn((t - off) / (home - off)));
   }
   const bonus = () => `all flies +${Math.round((TE.data.MARK_BONUS - 1) * 100)}%`;
   // Out of the mouth, round the side of your face, and along the top of one eye.
@@ -364,7 +398,7 @@
     const q = V.hero,
       L = TE.toads.LOOKS[q.id].eye || { x: 26, y: -84, r: 14 },
       s = q.size / 100,
-      m = V.mouthOf(q),
+      m = V.mouthOf(q, true),
       top = L.y - L.r - 1,
       K = [
         [0, (m.y - q.y) / s + 9],
@@ -375,21 +409,22 @@
         [L.x - L.r * 0.9, top + 1]
       ];
     const at = through(K, 6);
-    const list = at.slice(0, Math.max(2, Math.round(k * (at.length - 1)) + 1)).map(p => [q.x + p[0] * s, q.y - q.hop + p[1] * s, 1]);
-    return k === 1 ? list[list.length - 1] : list;
+    const n = k * (at.length - 1),
+      i = Math.floor(n),
+      list = at.slice(0, i + 1);
+    if (n > i) list.push([lerp(at[i][0], at[i + 1][0], n - i), lerp(at[i][1], at[i + 1][1], n - i)]);
+    return list.map(p => [q.x + p[0] * s, q.y - q.hop + p[1] * s, 1]);
   }
   function drawFace(c) {
     const L = M.face;
-    if (!L || L.t >= 0.6) return;
-    const k =
-      L.t < 0.06
-        ? 0
-        : L.t < 0.2
-          ? eOut((L.t - 0.06) / 0.14) * 0.76
-          : L.t < 0.42
-            ? 0.76 + 0.23 * ((L.t - 0.2) / 0.22)
-            : 0.99 * (1 - eIn((L.t - 0.42) / 0.18));
+    if (!L) return;
+    const k = licked(L.t);
     if (k > 0.02) ribbon(c, brow(k), V.U * 0.0135);
+    // what it has caught in the meantime goes the same way home
+    for (const b of L.down) {
+      const [x, y] = brow(k * (1 - b.t / BROW.down)).pop();
+      TE.flies.drawFly(c, b.id, x, y, b.size * 0.6, V.t, 0);
+    }
   }
   // Something that has just been hit: a wobble that dies away. An exact curve, so a slow frame cannot make it explode.
   const ring = (t, size, fast, fade) => (t < 0 ? 0 : size * Math.exp(-fade * t) * Math.sin(fast * t));
@@ -403,13 +438,16 @@
   function stepGlass(dt) {
     const L = M.now;
     if (!L) {
-      // a croak, a burp, a caller at the water, a letter or two flies who have just met go first
-      if (M.next.length && !quiet() && !M.face && !M.up && !V.stage.pond() && !V.stage.powers() && !(TE.guests && TE.guests.now) && !(TE.pairs && TE.pairs.now)) begin(M.next.shift());
+      // a croak, a burp, a caller at the water, a letter, the title or two flies who have just met go first, and so does somebody new
+      if (!M.next.length || quiet() || M.face || M.up || V.stage.pond() || V.stage.powers() || V.stage.chase()) return;
+      if (V.stage.gerald() || TE.ui.pointing()) return;
+      if (!(TE.guests && TE.guests.now) && !(TE.pairs && TE.pairs.now)) begin(M.next.shift());
       return;
     }
     if (quiet() || V.leaving) return end();
     const was = L.t,
       q = V.hero;
+    if (!L.said && !M.next.length) TE.ui.hold(0.2, 'hush'); // he will have something to say about that in a moment
     if (V.hushed > V.t) {
       // You are about to say something, and it is loud. If nothing has been licked yet, all of this can wait.
       if (was < T.hit && !L.said) {
@@ -422,6 +460,7 @@
       L.fast = 2.6;
     }
     L.t += dt * Math.max(L.fast, M.next.length ? 2 : 1);
+    if (L.t >= T.shut && was < T.shut && unread(L)) L.t = T.shut - 0.001;
     lay(L);
     if (crossed(L, was, T.tongue) && !V.whip) {
       L.g = V.shoot(q, { x: L.x, y: L.y + L.r, dead: true }, { w: 2.1, hold: 99 });
@@ -432,11 +471,8 @@
     if (L.g) {
       L.g.target.x = L.g.tx = L.x;
       L.g.target.y = L.g.ty = L.y + L.r;
-      if (L.g.over || V.whip) {
-        // you had something better to do
-        L.g = null;
-        L.fast = 2.6;
-      } else if (L.t >= T.back) {
+      if (L.g.over || V.whip) L.g = null; // you had something better to do. The far end of it has not heard about that, and goes on licking
+      else if (L.t >= T.back) {
         L.g.hold = Math.min(L.g.hold, L.g.t - L.g.out);
         L.g.back = 0.2;
         L.g = null;
@@ -454,6 +490,7 @@
       if (L.mark.id === 'sun') TE.audio.sfx('hotlap');
       L.say(!M.next.length);
       L.said = true;
+      L.hitAt = V.t;
     }
     if (crossed(L, was, T.off)) TE.audio.sfx('unstick');
     if (crossed(L, was, T.shut)) TE.audio.sfx('tick');
@@ -474,6 +511,9 @@
     }
     if (L.t >= T.end + (V.calm || V.slow ? 0.2 : 0)) end();
   }
+  // The glass stays open until what he says about it could have been read, but not for longer than four seconds. Not if somebody is making
+  // themselves heard, and not if there are more to come.
+  const unread = L => L.said && L.fast === 1 && !M.next.length && V.t - L.hitAt < 4 && TE.ui.telling(L.mark.say);
   function end() {
     const L = M.now;
     if (L.g && !L.g.over) L.g.hold = 0;
@@ -1012,6 +1052,9 @@
     for (const q of M.sums) drawSum(c, U, q);
   }
   V.join('step', step);
+  V.join('swallow', load => {
+    if (M.face) for (const f of load) M.face.down.push({ id: f.id, size: f.size, t: 0 });
+  });
   V.join('top', front);
   V.stage.glass = () => !!(M.now || M.face || V.pops.some(p => p.prize)); // and what it was worth has been read
   Object.assign(M, { stretch, reach, stream, tip });

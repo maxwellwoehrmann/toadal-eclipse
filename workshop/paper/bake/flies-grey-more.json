@@ -1,0 +1,6 @@
+[
+ {"id":"fly.grey.rub","px":121.6,"as":"rub","arg":{"bare":1}},
+ {"id":"fly.grey.dive","px":87.3,"as":"dive","arg":{"bare":1}},
+ {"id":"fly.grey.turn","px":95.3,"as":"turn","arg":{"bare":1}},
+ {"id":"fly.grey.loop","px":85.4,"as":"loop","arg":{"bare":1}}
+]

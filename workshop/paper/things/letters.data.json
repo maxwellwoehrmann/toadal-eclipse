@@ -1,0 +1,720 @@
+{
+ "about": "px = font-size in css px, [telephone, wide page], a pair inside a pair is from .. to. A figure or capital is 0.8 of it high. ink = name of a paper (inks: [letter, its cut edge, how dark its shadow is if not .3], first for dark ground, second for pale ground, third for pale ground under 17 px). Painter: page/letters-canvas.js. The lines of the game that change: page/letters.patch",
+ "inks": {
+  "cream": [
+   [
+    "#efdfae",
+    "#f8f0d9"
+   ],
+   [
+    "#14313a",
+    "#aeb7b8"
+   ]
+  ],
+  "straw": [
+   [
+    "#d8c27c",
+    "#eee2c4"
+   ],
+   [
+    "#1f4752",
+    "#aebbbd"
+   ]
+  ],
+  "gold": [
+   [
+    "#efb137",
+    "#f8dcaa"
+   ],
+   [
+    "#b5740c",
+    "#e6cfa4",
+    0.42
+   ],
+   [
+    "#a35c0c",
+    "#d9bba8"
+   ]
+  ],
+  "mint": [
+   [
+    "#c0dba2",
+    "#e2eed4"
+   ],
+   [
+    "#2c6440",
+    "#b1c3b6"
+   ]
+  ],
+  "orange": [
+   [
+    "#e88f45",
+    "#f5cdaf"
+   ],
+   [
+    "#ad4619",
+    "#ddb6a9"
+   ]
+  ],
+  "palegreen": [
+   [
+    "#d3e2c2",
+    "#ebf1e3"
+   ],
+   [
+    "#3f6853",
+    "#b6c5bc"
+   ],
+   [
+    "#29513f",
+    "#b6c5bc"
+   ]
+  ],
+  "steel": [
+   [
+    "#a5bdd0",
+    "#d6dfe9"
+   ],
+   [
+    "#3b5877",
+    "#b5bfca"
+   ],
+   [
+    "#2b4766",
+    "#b5bfca"
+   ]
+  ],
+  "paleblue": [
+   [
+    "#b5d9e2",
+    "#ddedf1"
+   ],
+   [
+    "#1e5f7b",
+    "#aec1cc"
+   ]
+  ]
+ },
+ "shade": [
+  "rgba(6,18,24,.6)",
+  "rgba(16,44,54,.3)"
+ ],
+ "copies": {
+  "dark": "min(4, 1 + 0.0275 px) css px long, towards (-0.68, +0.73)",
+  "pale": "0.55 css px towards the upper right from 32 px on, none below 16",
+  "apart": "0.035 em more air up to 12 px, none from 30 px on"
+ },
+ "metrics": {
+  "figure": 0.8,
+  "small": 0.584,
+  "below": 0.224,
+  "ascent": 0.96,
+  "descent": 0.24,
+  "space": 0.216,
+  "cell": 0.57,
+  "tabular": 0.589,
+  "widths": "things/letters.metrics.json"
+ },
+ "ground": {
+  "rule": "the paper is chosen by what lies behind the line, not by the clock: TE.cut.ground = { light, W, H, hz, moon: [x, y, r] or null } once a frame, light = the list of the hour (hours in light.data.json, mixed by G.between; any pond with sky, far, near, water will do)",
+  "cream": "turns to ink where the ground is lighter than #54888f, just as parcel light has it for the count; every other paper where its dark one reads better",
+  "small": "under 16 px by day dark down to the horizon + 0.25 of the pond",
+  "letters": "a letter is always whole: more than a third of its box on the Moon and it is of dark paper, else of the paper of its line",
+  "keep": "keep: p remembers the paper for as long as the number hangs about there, or it would change its mind while it rises",
+  "known": "on: \"#98a942\" if the line lies on something else (an animal, a sign), pale: 0 or 1 if it is painted on a canvas of its own"
+ },
+ "life": "TE.cut.size(k): springs in from 0.6 over 1.1 to 1, hangs, and from 0.82 of its life on gets smaller to nothing. Nothing gets paler; where globalAlpha is set all the same, the line is laid down as one flat picture",
+ "paper": {
+  "file": "out/letters-paper.webp",
+  "dots": 160,
+  "density": 2,
+  "alpha": 0.6,
+  "how": "overlay"
+ },
+ "features": {
+  "calt": "second cuts by themselves",
+  "ss01": "only second cuts (every other cell of the count)",
+  "ss02": "an i without its dot (a fly sits there)",
+  "tnum": "figures of one width"
+ },
+ "things": {
+  "font.fat": {
+   "files": [
+    "page/letters-font.css (the font inside the css)",
+    "out/letters-font.woff2",
+    "out/letters-font.ttf"
+   ],
+   "family": "Bagel Fat One",
+   "note": "the css file goes in place of Bagel+Fat+One in the line for Google Fonts in index.html"
+  },
+  "type.heading": {
+   "says": "Improvements",
+   "px": [
+    18,
+    26
+   ],
+   "ink": "#14313a on the pale page, cream on a dark one",
+   "css": "text-shadow: var(--cut-page)"
+  },
+  "hud.count": {
+   "says": "24,180",
+   "px": [
+    38,
+    68
+   ],
+   "ink": "cream",
+   "cell": 0.57,
+   "css": "page/letters.css",
+   "pictures": "hud.count.0 .. 9, each with .2 for the same figure twice running, hud.count.comma, hud.count.point; points.next = where the next figure begins",
+   "day": "#hud gets the class ink for as long as TE.cut.ink(light.sky[0]) is true (js/ui.js); as pictures: TE.cut.grain(sheet, density, \"cream\", 1)"
+  },
+  "hud.count.word": {
+   "says": "flies",
+   "px": [
+    23,
+    41
+   ],
+   "ink": "cream",
+   "share": 0.6,
+   "css": "js/ui.js writes fl<b class=\"fly\">i</b>es, page/letters.css does the rest",
+   "fly": [
+    1,
+    0.7
+   ],
+   "pictures": "hud.count.word.flies.bare, and at its points.dot hud.count.word.dot.far, the far cut of the fly: at the size of the word on a telephone, at 0.7 of it on a wide page (that is what fly says). Only on a wide page with two dots for a px one may take hud.count.word.flies, where she is baked in as in the approved picture. hud.count.word.fly has no i"
+  },
+  "hud.count.gold": {
+   "says": "24,180",
+   "px": [
+    38,
+    68
+   ],
+   "ink": "gold",
+   "note": "in the page #count.rich, by day a darker gold by itself. As pictures the same sheet: TE.cut.grain(sheet, density, \"gold\"), by day (.., \"gold\", 1)"
+  },
+  "hud.rate": {
+   "says": "312 a second",
+   "px": [
+    17,
+    27
+   ],
+   "ink": "straw",
+   "rising": "mint",
+   "note": "figures of one width only while the class up is on"
+  },
+  "number.catch": {
+   "says": "+12",
+   "px": [
+    [
+     16,
+     24
+    ],
+    [
+     40,
+     62
+    ]
+   ],
+   "ink": "cream"
+  },
+  "number.still": {
+   "says": "+24",
+   "px": [
+    20,
+    52
+   ],
+   "ink": "mint"
+  },
+  "number.lucky": {
+   "says": "+126",
+   "px": [
+    27,
+    68
+   ],
+   "ink": "gold"
+  },
+  "number.hot": {
+   "says": "+1,508",
+   "px": [
+    [
+     20,
+     30
+    ],
+    [
+     50,
+     77
+    ]
+   ],
+   "ink": "orange",
+   "upsidedown": "gold"
+  },
+  "number.others": {
+   "says": "+38",
+   "px": [
+    10,
+    21
+   ],
+   "ink": "palegreen",
+   "note": "under 16 px without the pale copy, 0.035 em apart and on pale ground of a deeper green; TE.cut.text does it by itself"
+  },
+  "number.lick": {
+   "says": "+640",
+   "px": [
+    [
+     16,
+     29
+    ],
+    [
+     42,
+     74
+    ]
+   ],
+   "ink": "cream",
+   "lucky": "gold"
+  },
+  "number.lick.words": {
+   "says": "five at once",
+   "px": [
+    20,
+    50
+   ],
+   "ink": "gold"
+  },
+  "number.sum": {
+   "says": "+38,412",
+   "px": [
+    [
+     26,
+     29
+    ],
+    [
+     66,
+     74
+    ]
+   ],
+   "ink": "gold",
+   "shrinksTo": 0.42,
+   "note": "paint it once at its largest size on a canvas of its own and move that"
+  },
+  "number.gerald": {
+   "says": "+1",
+   "px": [
+    20,
+    50
+   ],
+   "ink": "cream"
+  },
+  "number.tag": {
+   "says": "toads ×2",
+   "px": [
+    [
+     24,
+     26
+    ],
+    [
+     62,
+     66
+    ]
+   ],
+   "ink": "gold"
+  },
+  "number.nothing": {
+   "says": "it did not",
+   "px": [
+    [
+     16,
+     29
+    ],
+    [
+     40,
+     74
+    ]
+   ],
+   "ink": "cream",
+   "said": "gold"
+  },
+  "number.hoard": {
+   "says": "+84",
+   "px": [
+    12,
+    30
+   ],
+   "ink": "gold"
+  },
+  "number.burp": {
+   "says": "+96",
+   "px": [
+    [
+     17,
+     29
+    ],
+    [
+     44,
+     74
+    ]
+   ],
+   "ink": "mint"
+  },
+  "number.bot": {
+   "says": "+7",
+   "px": [
+    13,
+    33
+   ],
+   "ink": "steel"
+  },
+  "number.thaw": {
+   "says": "+4,310",
+   "px": [
+    23,
+    60
+   ],
+   "ink": "paleblue"
+  },
+  "number.plusone": {
+   "says": "+1",
+   "px": [
+    20,
+    50
+   ],
+   "ink": "mint"
+  },
+  "number.midges": {
+   "says": "+212",
+   "px": [
+    [
+     15,
+     26
+    ],
+    [
+     38,
+     67
+    ]
+   ],
+   "ink": "cream"
+  },
+  "number.crown": {
+   "says": "+9,000",
+   "px": [
+    29,
+    75
+   ],
+   "ink": "gold"
+  },
+  "number.nine": {
+   "says": "all nine at once",
+   "px": [
+    20,
+    50
+   ],
+   "ink": "gold"
+  },
+  "number.short": {
+   "says": "short by 384,399,999.9 m",
+   "px": [
+    25,
+    64
+   ],
+   "ink": "cream",
+   "note": "as wide as four fifths of the pond; 11.1 em long now"
+  },
+  "pop.number": {
+   "says": "+12",
+   "px": [
+    [
+     10,
+     29
+    ],
+    [
+     21,
+     74
+    ]
+   ],
+   "ink": "cream, gold or mint"
+  },
+  "pop.words": {
+   "says": "three at once",
+   "px": [
+    [
+     13,
+     29
+    ],
+    [
+     30,
+     74
+    ]
+   ],
+   "ink": "gold, mint or cream",
+   "note": "these letters too, no weight 700 any more"
+  },
+  "odd.hoard": {
+   "says": "+84",
+   "px": [
+    12,
+    30
+   ],
+   "ink": "gold"
+  },
+  "sign.double": {
+   "says": "×2",
+   "px": [
+    [
+     22,
+     34
+    ],
+    [
+     56,
+     88
+    ]
+   ],
+   "ink": "gold"
+  },
+  "sign.count": {
+   "says": "+7",
+   "px": [
+    [
+     16,
+     24
+    ],
+    [
+     42,
+     62
+    ]
+   ],
+   "ink": "mint"
+  },
+  "sign.name": {
+   "says": "Gerald",
+   "px": [
+    13,
+    34
+   ],
+   "ink": "cream"
+  },
+  "title.sign": {
+   "says": "Toadal Eclipse",
+   "px": [
+    44,
+    105
+   ],
+   "ink": "cream",
+   "long": [
+    320,
+    770
+   ],
+   "live": "TE.cut.title(c, x, y, long, { moon }): (x, y) is the middle of its line; only: n lets the letters land one by one",
+   "pictures": "title.sign (whole), title.dot.moon at points.dot"
+  },
+  "title.sky": {
+   "same": "title.sign"
+  },
+  "croak.word.brekekekex": {
+   "says": "BRE KE KE KEX",
+   "px": [
+    36.9,
+    84
+   ],
+   "ink": "cream",
+   "middle": [
+    104,
+    458
+   ],
+   "where": "BESIDE the Moon, whole, all of one paper; she sleeps through it. r = her radius: z = min(z, (moon.x - r - 14) / 5.33); middle x = min(W / 2, moon.x - r - 8 - 5.33 z / 2). Without a Moon as before. TE.cut.beside({ z, x, y }, moon) gives { z, x, y, sum }",
+   "note": "the second KE from second cuts: TE.cut.other(\"K\") + TE.cut.other(\"E\"). Paper: pale: TE.cut.pale(ground, x, y, z, \"cream\", 5.33 z), by day it is ink. It leaves by getting smaller, part by part"
+  },
+  "croak.word.koax": {
+   "says": "KO AX, KO AX",
+   "px": [
+    36.9,
+    84
+   ],
+   "ink": "cream",
+   "middle": [
+    104,
+    458
+   ],
+   "where": "the same z and the same middle, 1.17 z under the first line",
+   "note": "the second pair from second cuts"
+  },
+  "croak.sum": {
+   "says": "+38,412",
+   "px": [
+    42,
+    96
+   ],
+   "ink": "gold",
+   "where": "the same middle, y + 2.66 z (it was 2.5), so it stays out of the feet of KOAX",
+   "shrinksTo": 0.45
+  },
+  "croak.self": {
+   "says": "+640",
+   "px": [
+    18,
+    45
+   ],
+   "ink": "gold"
+  },
+  "times2.pop": {
+   "says": "×2",
+   "px": [
+    21,
+    46
+   ],
+   "ink": "gold"
+  },
+  "moon.short": {
+   "says": "short by 384,399,882 m",
+   "px": [
+    14,
+    30
+   ],
+   "ink": "cream",
+   "note": "it lies across the Moon: every letter whole, dark on her, light beside her; TE.cut.text does it by itself"
+  },
+  "stretch.label": {
+   "says": "1.2 m",
+   "px": [
+    17,
+    30
+   ],
+   "ink": "cream",
+   "second": [
+    "mint",
+    0.72
+   ]
+  },
+  "brow.prize": {
+   "says": "All flies +26%",
+   "px": [
+    20,
+    42
+   ],
+   "ink": "gold"
+  },
+  "travel.number": {
+   "says": "+38,412",
+   "px": [
+    29,
+    62
+   ],
+   "ink": "gold",
+   "shrinksTo": 0.42
+  },
+  "glass.words": {
+   "says": "The old oak",
+   "px": [
+    22,
+    46
+   ],
+   "ink": "cream",
+   "distance": 0.62
+  },
+  "glass.prize": {
+   "says": "All flies +26%",
+   "px": [
+    20,
+    44
+   ],
+   "ink": "gold",
+   "second": [
+    "mint",
+    [
+     14,
+     21
+    ]
+   ]
+  },
+  "hand.pay": {
+   "says": "+48",
+   "px": [
+    16,
+    35
+   ],
+   "ink": "cream"
+  },
+  "bye.count": {
+   "says": "120 spawn",
+   "px": [
+    30,
+    62
+   ],
+   "ink": "cream"
+  },
+  "court.gift": {
+   "says": "toads +50%",
+   "px": [
+    13,
+    25
+   ],
+   "ink": "gold",
+   "couple": [
+    20,
+    42
+   ]
+  },
+  "eclipse.title": {
+   "says": "Toadal Eclipse",
+   "px": [
+    44,
+    124,
+    168
+   ],
+   "ink": "cream",
+   "live": "TE.cut.title with title.dot.eaten laid over title.dot.moon: somebody has eaten her",
+   "where": "behind the eclipse, on #04141a"
+  },
+  "credits.title": {
+   "says": "Toadal Eclipse",
+   "px": [
+    40,
+    64
+   ],
+   "ink": "cream",
+   "css": "dialog.roll h1 in page/letters.css"
+  },
+  "voice.grand": {
+   "says": "You are a toad. There is a fly.",
+   "px": [
+    22,
+    36
+   ],
+   "ink": "cream",
+   "css": "page/letters.css"
+  },
+  "btn.stretch.word": {
+   "says": "Stretch",
+   "px": [
+    17
+   ],
+   "ink": "cream",
+   "css": "page/letters.css",
+   "note": "only where the deepest water is pale (the frozen lake) #btnStretch gets the class ink: TE.cut.ink(light.water[2])"
+  },
+  "badge.number": {
+   "says": "47",
+   "px": [
+    19,
+    37
+   ],
+   "ink": "cream",
+   "second": [
+    "×1.4",
+    [
+     11,
+     20
+    ],
+    "palegreen, gold at the top"
+   ],
+   "lift": 0,
+   "note": "it lies on the badge itself: TE.cut.text(.., { lift: 0 })"
+  },
+  "bet.tag.number": {
+   "says": "3",
+   "px": [
+    20,
+    42
+   ],
+   "ink": "#14313a on the pale tag",
+   "lift": 0
+  }
+ }
+}

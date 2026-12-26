@@ -29,28 +29,26 @@
     axolotl: [[0.777, 0.991], [0.878, 1.03], [0.711, 1.03]],
     purple: [[0.242, 0.761]]
   };
-  // Where the things you have licked are kept, in the order of data.js: [across, row, how high it hangs, how large it is]. Row 0 stands at the
-  // edge of the water, in front of the cows. Row 1 is what is tall in real life: it stands behind the cows and looks over them. Row 2 is
-  // whatever flies, and hangs in the air over the cows, moving about a little. Whoever stands nearer is always painted later (scenery()).
+  // Where the things you have licked are kept, in the order of data.js: [across, row]. The toads on the log sit in front of them, so
+  // the ones on the far bank are arranged like people in a photograph: in the gaps, and behind, a little higher up. Whatever flies
+  // hangs in the air over the cows, [across, 2, how high], and moves about a little. The giraffe and the Eiffel Tower have the right-hand end,
+  // where no cow ever stands: nobody wants to see a giraffe that is smaller than the cow behind it.
   const SPOTS = [
-    [0.03, 0], [0.322, 0], [0.133, 0], [0.28, 0], [0.775, 1, 0, 0.155], [0.603, 1, 0, 0.165], [0.715, 1, 0, 0.175], [0.862, 0], [0.165, 2, 0.17], [0.907, 0],
-    [0.657, 2, 0.24], [0.232, 2, 0.145], [0.668, 2, 0.18], [0.078, 0], [0.765, 2, 0.21], [0.955, 0], [0.9, 2, 0.215], [0.35, 2, 0.155], [0.818, 0], [0.296, 2, 0.195]
+    [0.03, 0], [0.322, 0], [0.672, 1], [0.222, 0], [0.902, 0], [0.272, 0], [0.784, 1], [0.955, 0], [0.165, 2, 0.17], [0.448, 1],
+    [0.612, 2, 0.19], [0.232, 2, 0.145], [0.688, 2, 0.15], [0.078, 0], [0.765, 2, 0.195], [0.56, 1], [0.84, 2, 0.15], [0.35, 2, 0.155], [0.126, 1], [0.296, 2, 0.195]
   ];
-  // How far each row stands from the edge of the bank. The cows are between the first two.
-  const FOOT = [0.012, -0.022],
-    COWS = -0.002;
   // The middle of one of them, and its size.
   const spot = i => {
-    const [x, row, up = 0, big] = SPOTS[i],
-      z = S.U * (big || [0.052, 0.05, 0.044][row]),
+    const [x, row, up = 0] = SPOTS[i],
+      z = S.U * [0.052, 0.05, 0.044][row],
       drift = up && !S.calm ? Math.sin(S.t * 0.7 + i * 2.1) * S.U * 0.0035 : 0;
-    return [x * (S.W - (S.lane && row !== 1 ? 40 : 0)), // row 1 keeps to its cow, wherever that is
-      S.hz * S.H + S.U * (row < 2 ? FOOT[row] : -up) - z * 0.475 + drift, z];
+    return [x * (S.W - (S.lane ? 40 : 0)), S.hz * S.H - S.U * (up || [-0.006, 0.024][row]) - z * 0.475 + drift, z];
   };
   const aloft = i => !!SPOTS[i] && SPOTS[i][1] === 2;
   const PLUMP = { goliath: 0.6, bullfrog: 0.72, cane: 0.74, axolotl: 0.86, surinam: 0.86, spadefoot: 0.86 };
   const NO_PAD = { surinam: 1, spadefoot: 1, goliath: 1, axolotl: 1, purple: 1 },
-    NO_TONGUE = { surinam: 1, clawed: 1, axolotl: 1, purple: 1 };
+    NO_TONGUE = { surinam: 1, clawed: 1, axolotl: 1, purple: 1 },
+    padless = q => !!NO_PAD[q.id] && !q.hero && !q.at; // in the water, or in the mud, and with nothing under it
 
   const S = {
     cv: null,
@@ -58,6 +56,7 @@
     W: 0,
     H: 0,
     U: 0,
+    phone: false, // on a phone, whichever way it is held, once there is a shop: next to no room under your feet, and the narrator needs that
     dpr: 1,
     t: 0,
     hz: 0.55,
@@ -91,7 +90,7 @@
     lampK: 0,
     flash: 0,
     purpleUp: 0,
-    bent: null,
+    strained: false, // your tongue is as far out as it goes, and there is nothing else it could do (chase.js)
     wrapping: new Set(), // parcels that belong to Susan already and are not in the web yet
     flower: [1.04, 0.02], // where the lotus is on your lily pad, in your own size: to the right, and down (nest.js moves it, if there is a nest there)
     jig: { x: 0, y: 0, lx: 0, ly: 0 }, // Susan, when something is pulling at her, and where she is looking
@@ -101,6 +100,7 @@
     seen: 1, // how much there is to see of what stays from life to life: the far bank, Susan, the flower. It comes back a little after you do.
     tied: false,
     coming: {}, // landmarks that have been licked, but have not got here yet
+    others: [], // toads who are here and are nobody's yet: painted, stepped and touched like everybody else (court.js)
     play: {}, // what is being played with on the far bank, by name: { hop, turn, sq, draw, ... } (answers.js)
     lively: 0, // until when the far bank is painted more often than it need be
     spider: null // what Susan is doing, if she is doing something: { x, y, wipe, rub, shut }
@@ -133,6 +133,8 @@
   // stir(k, y): the water shakes (mirror.js), from 0 to 1, near y or everywhere.
   // Smaller things: q.dx is how far a toad has slid on its pad, q.dip how far it has sunk with it. S.stare: until when everybody looks at you.
   // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
+  // hit(x, y, r, gold): your own tongue has landed on something, with a star that is r large. bang(f) says how large that is for this fly.
+  // addUp(x, y, n, o): so many flies are yours, and it is one number for as long as you are in a hurry. o is what pop() gets.
   // S.few: how much of the usual crowd of flies is about, if something else has the sky for a while.
   // join('seat', q => ...)               somebody new has taken a seat (not while loading, and not after time away)
   // join('way', (what, i) => ...)        a cow, a log or a king that is not in its place yet: { x, y } is how far from it, { gone } not here at all
@@ -141,7 +143,10 @@
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
   // q.paint = (c, draw) => ...           turns, stretches or cuts off a toad, and calls draw()
   // S.whip.by = (whip, dt) => ...        somebody else has hold of the long tongue, and says where it goes until they reel() it in
+  // q.at = q => ... says where somebody sits who has a place of their own, and not one of the SEATS (court.js). They always have a lily pad.
   // q.pad = { a, k } is how its lily pad is lying just now: tilted by a, and k times its size. q.hidden: nobody is there yet.
+  // S.room = { width, height, hz, k, to }: the pond has only so much of its canvas, because something is on its way in over the edge (page.js).
+  // After every change resize(). k: how far it has come, to: what there will be in the end. The picture behind everybody is stretched meanwhile.
   // q.rare: it is one of the rare ones, and looks like it.
   const layers = { moon: [], sky: [], bank: [], water: [], middle: [], flies: [], front: [], top: [] },
     hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [], among: [] };
@@ -189,29 +194,41 @@
 
   /* ---------- size ---------- */
   function resize() {
-    const r = S.cv.getBoundingClientRect();
+    const r = S.room || S.cv.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return;
     S.W = r.width;
     S.H = r.height;
+    const was = S.U;
     S.U = Math.min(S.W, S.H * 1.15);
-    S.dpr = Math.min(root.devicePixelRatio || 1, 2) * (S.slow ? 0.8 : 1);
-    S.cv.width = Math.round(S.W * S.dpr);
-    S.cv.height = Math.round(S.H * S.dpr);
-    TE.flies.dpr = S.dpr;
-    S.hz = S.H / S.W > 1.25 ? 0.6 : 0.55;
+    // whoever is in the air already grows with the window, or the first fly of a window that opened small stays small for good
+    if (was)
+      for (const f of S.flies) {
+        f.size *= S.U / was;
+        if (f.grip) f.grip *= S.U / was;
+      }
+    S.phone = S.H < 460 || (S.W < 640 && S.H < S.W * 1.5);
+    if (!S.room) {
+      S.dpr = Math.min(root.devicePixelRatio || 1, 2) * (S.slow ? 0.8 : 1);
+      S.cv.width = Math.round(S.W * S.dpr);
+      S.cv.height = Math.round(S.H * S.dpr);
+      TE.flies.dpr = S.dpr;
+    }
+    S.hz = r.hz || (S.H / S.W > 1.25 ? 0.6 : 0.55);
     S.moon.y = clamp(0.115 + (0.1 * S.U) / S.H, 0.17, 0.25);
-    for (const q of S.toads) seat(q);
+    S.moon.x = lerp(0.64, 0.79, clamp((S.W - 430) / 140, 0, 1)); // on a phone it would hang behind the ladder and the button for the sound
     if (S.hero) {
       seat(S.hero);
       S.cv.parentNode.style.setProperty('--head', Math.round(S.H - S.hero.y + S.hero.size * 1.06) + 'px');
     }
-    if (S.alive) draw(); // changing a canvas's size wipes it, so paint again before anybody sees
+    for (const q of [...S.toads, ...S.others]) seat(q);
+    if (S.alive && !S.room) draw(); // changing a canvas's size wipes it, so paint again before anybody sees
   }
   const waterY = v => S.H * (S.hz + (1 - S.hz) * (0.05 + 0.9 * v)),
     depthOf = y => ((y / S.H - S.hz) / (1 - S.hz) - 0.05) / 0.9; // and back: how near something is that touches the water at y
-  // The king stands on the far bank, where the cows are, with his feet in the grass. Whoever needs him asks here.
+  // If the stork is king he stands on the far bank, where the cows are, with his feet in the grass. Whoever needs him asks here.
   const kingAt = () => ({ x: S.W * 0.47, y: S.hz * S.H - S.U * 0.008, z: S.U * 0.27 });
   function seat(q) {
+    if (q.at) return q.at(q);
     const L = LOOKS[q.id],
       room = S.lane ? 40 : 0;
     q.x = q.hero ? q.u * S.W : q.u * (S.W - room);
@@ -268,19 +285,19 @@
     S.hero = Object.assign(blank(), { id: id || 'you', hero: true, u: 0.5, v: 0.7, seed: 1, hats: old ? old.hats : [], warts: old ? old.warts : 0 });
     seat(S.hero);
   }
-  const showCount = n => (n <= 0 ? 0 : n < 3 ? n : n < 10 ? 3 : n < 30 ? 4 : 5);
+  const showCount = n => clamp(n, 0, 5); // the first five of every kind are there one for one: whoever you have paid for is sitting there
   // Match the toads on screen to the toads owned.
   function syncToads(quiet) {
     if (S.leaving) return;
     for (const id in SEATS) {
       const want = hooks.many.reduce((n, fn) => fn(id, n), Math.min(SEATS[id].length, showCount(count(id)))),
-        have = S.toads.filter(q => q.id === id).length;
+        have = S.toads.filter(q => q.id === id && !q.at).length;
       for (let i = have; i < want; i++) {
         const q = newToad(id, i, !quiet && !NO_PAD[id]);
         S.toads.push(q);
         if (!quiet) for (const fn of hooks.seat) fn(q);
       }
-      if (have > want) S.toads = S.toads.filter(q => q.id !== id || q.i < want);
+      if (have > want) S.toads = S.toads.filter(q => q.id !== id || q.at || q.i < want);
     }
     S.toads.sort((a, b) => a.v - b.v);
     if (quiet) shuffleUp(9);
@@ -293,7 +310,8 @@
   // Two of them live in the mud. How far out they are, 0 to 1; q.rise says so if one of them has plans of its own.
   const risen = q =>
       q.rise !== undefined ? q.rise : q.id === 'spadefoot' ? S.mudK || 0 : clamp(S.purpleUp, 0, 1) || (G().derived.toad.purple.total > 0 ? 1 : 0),
-    sunk = q => (q.hero || (q.id !== 'spadefoot' && q.id !== 'purple') ? 0 : (1 - risen(q)) * q.size * 0.56);
+    muddy = q => !q.hero && !q.at && (q.id === 'spadefoot' || q.id === 'purple'),
+    sunk = q => (muddy(q) ? (1 - risen(q)) * q.size * 0.56 : 0);
   const where = q => {
     const p = place(q);
     return { x: p.x + (q.dx || 0), y: p.y + q.dropY - q.hop + sunk(q) };
@@ -374,7 +392,7 @@
     else {
       for (const f of S.flies) {
         if (f.dead || (f.still && !q.hero)) continue;
-        const d = Math.hypot(f.x - hx, f.y - hy) * (f.special ? 0.25 : f.bent ? 0.1 : 1);
+        const d = Math.hypot(f.x - hx, f.y - hy) * (f.special ? 0.25 : 1);
         if (d < bd) {
           bd = d;
           best = f;
@@ -395,7 +413,7 @@
     q.aim.y = (dy / m) * k;
   }
   function hop(q, p = 1) {
-    if (q.hop || q.dropY || q.up || q.home || q.away || (NO_PAD[q.id] && !q.hero) || (q.id === 'goliath' && p < 1)) return;
+    if (q.hop || q.dropY || q.up || q.home || q.away || padless(q) || (q.id === 'goliath' && p < 1)) return;
     q.hopv = S.U * 0.62 * p;
     q.sqv = -4;
   }
@@ -407,7 +425,10 @@
         q.puffT = dur;
       }
   }
-  const mouthOf = q => {
+  // Where a tongue starts. If the rest of it is round somebody's own face just now, that is the far end of it (q.curl, moments.js), unless it
+  // is the mouth itself you want.
+  const mouthOf = (q, mouth) => {
+    if (q.curl && !mouth) return q.curl;
     const m = mouthPoint(q.id),
       p = place(q),
       k = (p.size || q.size) / 100;
@@ -542,8 +563,8 @@
       const k = Math.min(1, dt * (f.perch ? 8 : 3.4));
       f.vx += ((dx / d) * sp - f.vx) * k;
       f.vy += ((dy / d) * sp - f.vy) * k;
-      if (d < S.U * 0.05 && !f.perch) {
-        if (!f.special && !f.bent && Math.random() < 0.16) {
+      if (d < S.U * 0.05 && !f.perch && !f.leaving) {
+        if (!f.special && Math.random() < 0.16) {
           perch(f);
           if (!f.perch) wander(f);
         } else wander(f);
@@ -600,7 +621,7 @@
     }
     const d = from ? Math.hypot(target.x - from.x, target.y - from.y) : Math.hypot(target.x - m.x, target.y - m.y),
       out = o.out ? clamp(o.out, 0.045, 0.16) : from ? clamp(0.03 + (d / S.U) * 0.06, 0.03, 0.09) : flight(d);
-    if (q.hero && !o.quiet) TE.audio.sfx('flick', { out, v: from ? 0.6 : 1 }); // quiet: it was not your idea
+    if (q.hero && !o.quiet) TE.audio.sfx('flick', { out: out * (o.soon || 1), v: from ? 0.6 : 1 }); // quiet: it was not your idea
     const g = {
       from,
       riders,
@@ -615,6 +636,7 @@
       x: m.x,
       y: m.y,
       out: o.out || (from ? clamp(0.03 + (d / S.U) * 0.06, 0.03, 0.09) : flight(d)),
+      soon: o.soon || 1, // after how much of that it counts
       hold: o.hold || 0.02,
       back: clamp(0.09 + (d / S.U) * 0.1, 0.1, 0.24),
       load: [],
@@ -657,7 +679,8 @@
         g.tx = g.target.x;
         g.ty = g.target.y;
       }
-      if (g.t >= g.out) {
+      if (g.t >= g.out * g.soon) {
+        if (g.soon < 1) g.out = g.t; // there it is
         g.hit = true;
         if (g.onHit) g.onHit(g);
       }
@@ -672,7 +695,9 @@
       swallow(g);
     }
   }
-  const flight = d => clamp(0.045 + (d / S.U) * 0.05, 0.05, 0.11); // how long a tongue is in the air
+  const flight = d => clamp(0.045 + (d / S.U) * 0.05, 0.05, 0.11), // how long a tongue is in the air
+    TOUCH = 0.6, // it is slow at the end: after this much of the time it is 94% of the way, and seen to touch. Yours counts from there
+    STUCK = 0.05; // three frames, in which you can see that it has
   // A caught fly stops being a fly and becomes something on a tongue.
   function stick(g, f) {
     f.dead = true;
@@ -733,6 +758,18 @@
     c.fillStyle = ink.wet;
     c.fill();
   }
+  // The end of your tongue, on something. a: which way the tongue is going. flat: 1 is pressed against it, 0 is round again.
+  function knob(c, x, y, r, a, flat, ink) {
+    const long = r * (1 - 0.42 * flat),
+      wide = r * (1 + 0.65 * flat),
+      edge = r * 0.16;
+    oval(c, x, y, long + edge, wide + edge, a);
+    c.fillStyle = ink.edge;
+    c.fill();
+    oval(c, x, y, long - edge, wide - edge, a);
+    c.fillStyle = ink.mid;
+    c.fill();
+  }
   function drawTongue(c, g) {
     const m = g.m,
       dx = g.x - m.x,
@@ -790,14 +827,8 @@
       drawFly(c, f.id, 0, 0, z, f.t + g.t);
       if (f.silk) silk(c, 0, 0, z * 0.5);
       c.restore();
-      // the end of the tongue is wrapped round it
-      const r = Math.min(g.w * 1.5, z * 0.34);
-      oval(c, x - Math.cos(a) * z * 0.24, y - Math.sin(a) * z * 0.24, r * 1.16, r * 1.16);
-      c.fillStyle = ink.edge;
-      c.fill();
-      oval(c, x - Math.cos(a) * z * 0.24, y - Math.sin(a) * z * 0.24, r * 0.84, r * 0.84);
-      c.fillStyle = ink.mid;
-      c.fill();
+      // the end of the tongue is flat against it at first, and then it is wrapped round it
+      knob(c, x - Math.cos(a) * z * 0.24, y - Math.sin(a) * z * 0.24, Math.min(g.w * 1.5, z * 0.34), a, clamp(1.4 - p / 0.06, 0, 1), ink);
     }
   }
 
@@ -806,13 +837,50 @@
   function smack(x, y, r, big) {
     if (S.smacks.length < 16) S.smacks.push({ x, y, r, big, t: 0, a: Math.random() * 3 });
   }
+  // The same, by your own tongue: for three frames there is a star, and then nine strokes fly off. r: how far its points reach. gold: it is
+  // something rare, or something lucky.
+  const FLASH = 0.055;
+  function hit(x, y, r, gold) {
+    if (S.smacks.length > 15) S.smacks.shift();
+    S.smacks.push({ x, y, r, big: !!gold, star: true, t: 0, a: Math.random() * 3 });
+  }
+  // How large a star this one makes. It has to come out from behind the fly, and a finger hides a good deal of what it does.
+  const fingered = () => !S.ptr.mouse && (S.ptr.down || S.t - (S.tapT === undefined ? -9 : S.tapT) < 1),
+    bang = f => Math.max(f.size * 0.78, (fingered() ? 40 : 24) * (f.special ? 1.4 : 1));
+  // The star itself, around (0, 0). A radius, and a colour, is all it needs to know, so whoever can paint a better one may.
+  function star(c, r, col = '#fffdf0') {
+    c.beginPath();
+    for (let i = 0; i < 18; i++) {
+      const a = (i * TAU) / 18,
+        z = r * (i % 2 ? 0.56 : 1);
+      c.lineTo(Math.cos(a) * z, Math.sin(a) * z);
+    }
+    c.closePath();
+    c.lineJoin = 'round';
+    c.lineWidth = Math.max(3.5, r * 0.2);
+    c.strokeStyle = '#0d3a35';
+    c.stroke();
+    c.fillStyle = col;
+    c.fill();
+  }
+  const flash = s => (s.star && !S.calm ? FLASH : 0), // how long the star is there. Not in Calm, where it would only be something that flashes
+    lasts = s => flash(s) + (s.big ? 0.26 : s.star ? 0.17 : 0.13);
   function drawSmack(c, s) {
-    const life = s.big ? 0.26 : 0.13,
-      p = s.t / life,
+    if (s.t < flash(s)) {
+      c.save();
+      c.translate(s.x, s.y);
+      c.rotate(s.a);
+      star(c, s.r * (0.8 + s.t * 7), s.big ? '#ffe27a' : undefined);
+      c.restore();
+      return;
+    }
+    const life = lasts(s) - flash(s),
+      p = (s.t - flash(s)) / life,
       e = eOut(p),
-      n = s.big ? 11 : 7,
-      r0 = s.r * (0.75 + e * (s.big ? 1.5 : 0.8)),
-      r1 = r0 + s.r * (s.big ? 1.1 : 0.62) * (1 - p * 0.8);
+      n = s.star ? 9 : s.big ? 11 : 7,
+      r0 = s.r * (0.75 + e * (s.big && !s.star ? 1.5 : 0.8)),
+      r1 = r0 + s.r * (!s.big ? 0.62 : s.star ? 0.8 : 1.1) * (1 - p * 0.8),
+      fat = s.r * (s.star ? 0.2 : s.big ? 0.3 : 0.24) * (1 - p);
     c.beginPath();
     for (let i = 0; i < n; i++) {
       const a = s.a + (i * TAU) / n,
@@ -823,31 +891,50 @@
       c.lineTo(s.x + x * r1 * k, s.y + y * r1 * k);
     }
     c.lineCap = 'round';
-    c.lineWidth = s.r * (s.big ? 0.3 : 0.24) * (1 - p) + 2.2;
+    c.lineWidth = fat + 2.2;
     c.strokeStyle = '#0d3a35';
     c.stroke();
-    c.lineWidth = s.r * (s.big ? 0.3 : 0.24) * (1 - p);
+    c.lineWidth = fat;
     c.strokeStyle = s.big ? '#ffe27a' : '#fffdf0';
     c.stroke();
   }
+  // rank: 0 is somebody else's, 1 is the one that adds up what you catch, and 2 is anything else. The lower ones are painted first, so they
+  // never lie on top of the others.
   function pop(x, y, text, o = {}) {
     if (S.pops.length > 34) S.pops.shift();
-    const half = Math.min(S.W / 2 - 4, Math.max(26, String(text).length * (o.size || S.U * 0.042) * 0.27 + 6));
-    x = clamp(x, half, S.W - half - (S.lane ? 40 : 0)); // nor behind the ruler
-    const top = x - half < S.hudW ? S.hudH + (o.size || S.U * 0.042) : 20; // numbers in the air stay out from behind the count
-    S.pops.push({
-      x,
-      top,
-      y: Math.max(top, y),
-      text,
-      t: 0,
-      life: o.life || 0.85,
-      size: o.size || S.U * 0.042,
-      col: o.col || '#fff6d6',
-      weight: o.weight || 0, // 0: the fat letters. For whole sentences: 700
-      prize: o.prize || 0, // what a landmark is worth. Nobody else says a number until it has been read
-      vy: -S.U * (o.rise || 0.12)
-    });
+    const p = {
+        text,
+        t: 0,
+        life: o.life || 0.85,
+        size: o.size || S.U * 0.042,
+        col: o.col || '#fff6d6',
+        weight: o.weight || 0, // 0: the fat letters. For whole sentences: 700
+        prize: o.prize || 0, // what a landmark is worth. Nobody else says a number until it has been read
+        rank: o.rank === undefined ? 2 : o.rank,
+        dx: 0, // how far it still is from where it belongs
+        dy: 0,
+        vy: -S.U * (o.rise || 0.12)
+      },
+      i = S.pops.findIndex(q => q.rank > p.rank);
+    hang(p, x, y);
+    S.pops.splice(i < 0 ? S.pops.length : i, 0, p);
+    return p;
+  }
+  function hang(p, x, y) {
+    const half = Math.min(S.W / 2 - 4, Math.max(26, String(p.text).length * p.size * 0.27 + 6));
+    p.x = clamp(x, half, S.W - half - (S.lane ? 40 : 0)); // nor behind the ruler
+    // numbers in the air stay out from behind the count, the two buttons, and how long your run is (powers.js)
+    p.top = p.x - half < S.hudW ? S.hudH + p.size : p.x + half > S.W - 108 ? 58 + p.size * 0.75 : 20;
+    const d = S.disc;
+    if (d && S.t - d.t < 0.1 && Math.abs(p.x - d.x) < half + d.r && y > d.y - d.r && y < d.y + d.r + p.size * 0.8) y = d.y - d.r - p.size * 0.1;
+    p.y = Math.max(p.top, y);
+  }
+  // By how much the second of two numbers would have to be lower down for the first to be clear of it: 0 if it is.
+  function clash(p, q) {
+    if (Math.abs(p.x - q.x) > (String(p.text).length * p.size + String(q.text).length * q.size) * 0.3) return 0;
+    const need = (p.size + q.size) * 0.46,
+      d = q.y - q.size * 0.36 - (p.y - p.size * 0.36);
+    return Math.abs(d) > need ? 0 : d < 0 ? -need - d : need - d;
   }
   const prized = () => S.pops.some(p => p.prize);
   function burst(x, y, n, cols, sp = 1, sz = 1) {
@@ -893,9 +980,9 @@
   function near(x, y, r) {
     const a = [];
     for (const f of S.flies) {
-      if (f.dead || f.held || (f.leaving && !f.bent)) continue;
-      const d = Math.hypot(f.x - x, f.y - y) - (f.grip || f.size) * (f.special || f.bent ? 0.7 : 0.45);
-      if (d < r) a.push([d - (f.special || f.bent ? r * 0.5 : f.still ? r * 0.2 : 0), f]);
+      if (f.dead || f.held || f.leaving) continue;
+      const d = Math.hypot(f.x - x, f.y - y) - (f.grip || f.size) * (f.special ? 0.7 : 0.45);
+      if (d < r) a.push([d - (f.special ? r * 0.5 : f.still ? r * 0.2 : 0), f]);
     }
     return a.sort((p, q) => p[0] - q[0]).map(p => p[1]);
   }
@@ -914,7 +1001,6 @@
     for (const fn of hooks.touch) if (fn(x, y, reach(), 'tap')) return true;
     const hits = near(x, y, reach());
     if (hits.length) {
-      if (hits[0].bent) return dodge(hits[0]);
       if (g.canLick()) {
         // whatever was behind it feels it as well
         if (!sweeping) for (const fn of hooks.poke) fn(x, y, true);
@@ -1010,7 +1096,7 @@
         f.vx = (f.x < S.W / 2 ? 1 : -1) * rnd(0.6, 1.1) * S.U; // sideways, so that it does not hide behind the counter
         f.vy = rnd(-0.2, 0.3) * S.U;
         f.hurt = 0.25;
-        smack(f.x, f.y, f.size * 0.5);
+        hit(f.x, f.y, bang(f));
         burst(f.x, f.y, 4, ['#fff', '#ffd76b']);
         const s = g.state.specials.find(s => s.uid === f.uid);
         TE.audio.sfx('knock', { k: s ? 1 - s.hp / TE.data.SPECIAL[f.type].hp : 0, pan: (f.x / S.W) * 1.2 - 0.6 });
@@ -1021,8 +1107,9 @@
       onto(f, big ? 2 : res.crit ? 1 : 0);
       // each one it bounces on to is seen, and heard, a moment after the one before, so you can count them
       const { x, y } = f,
+        z = bang(f) * (many ? 0.5 : 1),
         show = () => {
-          smack(x, y, f.size * (big ? 0.62 : 0.55), big || res.crit);
+          hit(x, y, z, big || res.crit);
           if (!big) burst(x, y, 2, ['#e8fbf2', '#bfe9dc'], 0.7);
         };
       many ? after(many * 0.032, show) : show();
@@ -1033,11 +1120,14 @@
         still = still || res.still;
         continue;
       }
-      const said = tagOf(f.type, res.n);
+      const said = tagOf(f.type, res.n),
+        top = y - f.size * 0.5;
       if (TE.prizes.gives(f.type)); // it is still in your mouth
-      else if (said) pop(f.x, f.y - f.size * 0.5, said, { size: S.U * 0.074, col: '#ffe27a', life: 1.6 });
-      else if (res.n > 0) TE.ui.travel(res.n, f.x, f.y - f.size * 0.5);
-      else pop(f.x, f.y, 'it did not', { size: S.U * 0.04 });
+      else if (said) after(BEAT, () => pop(x, top, said, { size: S.U * 0.074, col: '#ffe27a', life: 1.6 }));
+      else if (res.n > 0) {
+        const tell = TE.ui.owe(res.n);
+        after(BEAT, () => tell(x, top));
+      } else after(BEAT, () => pop(x, y, 'it did not', { size: S.U * 0.04 }));
       burst(f.x, f.y, 18, ['#ffe27a', '#fff6d6', '#9be7d2'], 1.5, 1.5);
       TE.audio.sfx('gold');
       if (!S.calm) S.stop = 0.06;
@@ -1049,6 +1139,9 @@
     for (const fn of hooks.number) fn(o);
     return o;
   };
+  const BEAT = 0.03, // two frames after the star, so that there is one thing to look at and then the next
+    // clear of the star, and of your finger if there is one
+    above = (f, size) => Math.max(f.y - f.size * 0.4 - (fingered() ? 32 : S.U * 0.02), S.hudH + size);
   // One number for each lick, however many flies were on it.
   function tell(f, n, o) {
     const r = { n, count: 1 };
@@ -1056,9 +1149,53 @@
     const size = S.U * (r.gold ? 0.07 : o.still ? 0.052 : 0.04 + Math.min(0.014, o.streak * 0.0005)),
       col = r.gold || o.crit ? '#ffe27a' : o.still ? '#d6f7c0' : '#fff6d6',
       x = f.x,
-      y = Math.max(f.y - f.size * 0.4, S.hudH + size);
+      y = above(f, size);
     if (r.gold) return TE.ui.travel(r.n, x, y, { size });
-    pop(x, y, '+' + TE.fmt(r.n), mine({ size: o.crit ? Math.max(size * 1.25, S.U * 0.068) : size, col, life: o.crit ? 1.1 : 0.85, lick: o }));
+    after(BEAT, () => {
+      const how = mine({ size: o.crit ? Math.max(size * 1.25, S.U * 0.068) : size, col, life: o.crit ? 1.1 : 0.85, lick: o });
+      if (!o.crit) return addUp(x, y, r.n, how);
+      const p = pop(x, y, '+' + TE.fmt(r.n), how); // five times as much is worth a number to itself
+      p.lucky = true;
+      oust(p, q => q.lucky);
+      tally.at = S.t;
+    });
+  }
+  // What you catch in a hurry is all one number. It grows, and comes along to wherever you are, instead of lying about in a heap that nobody
+  // can read. Whatever is rare or lucky says its own, and this one makes way for it.
+  const HURRY = 0.45;
+  let tally = { p: null, n: 0, at: -9 };
+  function addUp(x, y, n, how) {
+    let p = S.t - tally.at < HURRY && S.pops.includes(tally.p) ? tally.p : null;
+    if (p) {
+      const from = [p.x + p.dx, p.y + p.dy];
+      tally.n += n;
+      // it jumps a little each time, and is a little larger afterwards, but never as large as what is rare
+      const size = Math.max(how.size, Math.min(S.U * 0.062, p.size * 1.05));
+      Object.assign(p, { text: '+' + TE.fmt(tally.n), size, col: how.col, life: how.life, t: how.life * 0.1 });
+      hang(p, x, y);
+      makeWay(p, 9);
+      if (!S.calm) Object.assign(p, { dx: from[0] - p.x, dy: from[1] - p.y });
+    } else {
+      p = pop(x, y, '+' + TE.fmt(n), { ...how, rank: 1 });
+      tally = { p, n };
+      makeWay(p, 9);
+      oust(p, q => q.rank === 1);
+    }
+    tally.at = S.t;
+  }
+  // If the last one of the same kind is still hanging just there, its time is up.
+  const oust = (p, same) => {
+    for (const q of S.pops) if (q !== p && same(q) && clash(p, q)) q.life = Math.min(q.life, q.t + 0.1);
+  };
+  // rare: what is worth more than this, and hangs in the air as well. The golden ones are on their way to the count (moments.js).
+  function makeWay(p, dt) {
+    const rare = S.pops.filter(q => q.rank > 1).concat(TE.moments.sums.filter(q => q.t < q.wait));
+    for (const q of rare) {
+      const d = clash(q, p);
+      if (!d) continue;
+      const up = d < 0 && p.y + d > p.top; // or else there is no room up there
+      p.y += (up ? -1 : 1) * Math.min(up ? -d : d > 0 ? d : d + (p.size + q.size) * 0.92, S.U * 1.6 * dt);
+    }
   }
 
   // The hero's tongue goes for one fly, then bounces on to as many more as it has learned to.
@@ -1066,6 +1203,8 @@
     const taken = chainFrom(first);
     shoot(S.hero, first, {
       w: 1 + Math.min(1, G().derived.bounce * 0.07),
+      soon: TOUCH,
+      hold: STUCK,
       chain: taken.slice(1),
       onHit(tongue) {
         touch(taken, (f, heavy) => {
@@ -1084,7 +1223,7 @@
   // Hold, and the tongue stays out at your finger, and whatever it touches sticks to it. It comes home when it is full, when you
   // let go, or when the first fly has been stuck there for a while. Then it goes out again.
   const LONG = { wait: 1.2, home: 0.17, rest: 0.09 };
-  const plain = f => !(f.dead || f.held || f.special || f.bent || f.leaving || f.past);
+  const plain = f => !(f.dead || f.held || f.special || f.leaving || f.past);
   function uncoil() {
     const q = S.hero,
       m = mouthOf(q),
@@ -1105,6 +1244,10 @@
   }
   // How close to the tip a fly has to be.
   const stickAt = () => reach() * 0.76;
+  // Where the end of it is wanted: at the pointer, or well above a finger, because a finger covers more than you would think. Close to the
+  // upper edge it is less, or the topmost flies would be safe.
+  const ABOVE = 55,
+    aim = () => ({ x: S.ptr.x, y: S.ptr.y - (S.ptr.mouse ? 0 : Math.min(ABOVE, S.ptr.y / 2)) });
   function stepLong(dt, held) {
     const q = S.hero,
       g = G(),
@@ -1141,14 +1284,13 @@
       if (k >= 1) haul(w);
       return;
     }
-    // where it is going: your finger, or if there is no finger the nearest fly
-    let gx = S.ptr.x,
-      gy = S.ptr.y - (S.ptr.mouse ? 0 : S.U * 0.05);
+    // where it is going: to your finger, or if there is no finger to the nearest fly
+    let { x: gx, y: gy } = aim();
     if (S.keyHeld) {
       let best = null,
         bd = 1e9;
       for (const f of S.flies) {
-        if (f.dead || f.held || f.leaving || f.bent) continue;
+        if (f.dead || f.held || f.leaving) continue;
         const d = Math.hypot(f.x - w.x, f.y - w.y) * (f.special ? 0.3 : 1);
         if (d < bd) {
           bd = d;
@@ -1211,18 +1353,26 @@
     w.stuckAt -= dt;
     if (w.stuckAt > 0) return;
     for (const fn of hooks.touch) if (fn(w.x, w.y, r, 'hold', w)) return;
+    // The last of it lies between the tip and your finger, and whatever that goes over sticks to it as well. The nearer to the finger the
+    // closer it has to be: half as far, just there.
+    const dx = S.ptr.x - w.x,
+      dy = S.ptr.y - w.y,
+      last = S.ptr.down && !S.ptr.mouse && !S.keyHeld && !w.by && Math.hypot(dx, dy) < ABOVE * 1.6,
+      off = f => {
+        const k = last ? clamp(((f.x - w.x) * dx + (f.y - w.y) * dy) / (dx * dx + dy * dy || 1), 0, 1) : 0;
+        return Math.hypot(f.x - w.x - dx * k, f.y - w.y - dy * k) + k * r * 0.5;
+      };
     let best = null,
       bd = 0;
     for (const f of S.flies) {
-      if (f.dead || f.held || (f.leaving && !f.bent)) continue;
-      const d = Math.hypot(f.x - w.x, f.y - w.y) - (f.grip || f.size) * (f.special || f.bent ? 0.7 : 0.45) - r;
+      if (f.dead || f.held || f.leaving) continue;
+      const d = off(f) - (f.grip || f.size) * (f.special ? 0.7 : 0.45) - r;
       if (d < bd && !(f.special && S.t - w.hitAt < 0.24)) {
         bd = d;
         best = f;
       }
     }
     if (!best) return;
-    if (best.bent) return dodge(best);
     if (best.special) {
       // something odd ends the lick, and rides home on the tip
       w.hitAt = S.t;
@@ -1239,6 +1389,7 @@
     if (w.first < 0) w.first = 0;
     w.stuckAt = 0.032;
     g.holdStreak();
+    hit(best.x, best.y, bang(best) * 0.5);
     TE.audio.sfx('bead', { i: w.on.length - 1, pan: (w.x / S.W) * 1.2 - 0.6 });
     if (w.on.length >= g.derived.room && !w.by) reel(w);
   }
@@ -1332,24 +1483,24 @@
   const feetOf = q => 0.33 + 0.0082 * Math.max(...(LOOKS[q.id].torso || [[50]]).map(p => p[0])), // how far out they go
     tallOf = q => (q.hats || []).reduce((n, h) => n + (TE.toads.HAT_TALL[h] || 24), 0); // how high the hats go, in its own units
   function toadAt(x, y) {
-    const list = [...S.toads, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
+    const list = [...S.toads, ...S.others, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
     for (const q of list)
       if (q && !(sunk(q) && y < q.y - q.size + sunk(q))) { // the water above somebody asleep in the mud is only water
         const p = place(q),
           z = p.size || q.size,
           low = q.id === 'surinam' ? 0.28 : 0.1; // she lies flat
         if (Math.abs(x - p.x) < z * 0.55 && y > p.y - z && y < p.y + z * low) return q;
-        if (!q.hero) continue;
-        // your hats are part of you, and so are your feet
+        if (!q.hero && !q.at) continue;
+        // your hats are part of you, and so are your feet. And a crown is part of a king
         if (Math.abs(x - p.x) < z * 0.42 && y <= p.y - z && y > p.y - z * (1.06 + tallOf(q) / 100)) return q;
-        if (Math.abs(x - p.x) < z * feetOf(q) && y > p.y - z * 0.2 && y < p.y + z * low) return q;
+        if (q.hero && Math.abs(x - p.x) < z * feetOf(q) && y > p.y - z * 0.2 && y < p.y + z * low) return q;
       }
     return null;
   }
   function touchToad(q, x, y) {
     const g = G(),
       id = q.id;
-    if (id === 'wood' && !q.hero && g.state.ice >= 1) {
+    if (id === 'wood' && !q.hero && !q.at && g.state.ice >= 1) {
       if (g.thaw()) return;
     }
     for (const fn of hooks.toad) if (fn(q, x, y)) return;
@@ -1640,7 +1791,7 @@
   // You can pick them up. They let you. You can put one on top of another. They let you do that too.
   const GRIP = { goliath: 1, spadefoot: 1, purple: 1, surinam: 1 };
   function lift(q) {
-    if (!q || q.hero || q.dropY || q.home || GRIP[q.id]) return;
+    if (!q || q.hero || q.dropY || q.home || q.trip || GRIP[q.id] || S.others.includes(q)) return; // trip: a king on his way to his place (court.js)
     const p = place(q);
     q.up = { x: p.x, y: p.y, vx: 0, size: p.size || q.size };
     q.on = q.away = null;
@@ -1734,7 +1885,7 @@
       const p = place(q.on),
         k = (p.size || q.on.size) / q.on.size;
       let tall = 0;
-      if (q.on.hero) for (const h of q.on.hats) tall += TE.toads.HAT_TALL[h] || 24;
+      for (const h of q.on.hats || []) tall += TE.toads.HAT_TALL[h] || 24;
       return {
         x: p.x + (q.on.dx || 0) + (q.sway || 0) * k,
         y: p.y + (q.on.dip || 0) + q.on.dropY - q.on.hop - (q.gap || 0) - q.on.size * k * (0.8 + tall / 100 - Math.max(0, q.on.sq) * 0.16),
@@ -1742,30 +1893,6 @@
       };
     }
     return q;
-  }
-
-  // One fly will not be caught. Not today.
-  function bringBent() {
-    S.bent = newFly('fly', { bent: true, x: -20, y: S.H * 0.3, size: S.U * 0.07 });
-    S.bent.wx = S.W * 0.42;
-    S.bent.wy = S.H * 0.3;
-    S.bent.until = S.t + 14;
-    S.flies.push(S.bent);
-  }
-  function dodge(f) {
-    if (f.leaving) return false;
-    const x = f.x,
-      y = f.y;
-    f.leaving = true;
-    f.vx = S.U * 1.6;
-    f.vy = -S.U * 1.2;
-    f.wx = S.W * 0.96;
-    f.wy = -S.H * 0.3;
-    f.flee = 5;
-    shoot(S.hero, { x, y, dead: true });
-    TE.audio.sfx('miss');
-    setTimeout(() => G().emit('bentGone', true), 500);
-    return true;
   }
 
   // A toad you own catches something by itself. n is how many flies it was worth.
@@ -1804,7 +1931,8 @@
         best = f;
       }
     }
-    if (!best || free <= Math.max(6, (S.want || 10) * 0.62)) return;
+    // There is always something left for you. But not more than that: on a phone there are hardly ever more than six of them.
+    if (!best || free <= Math.max(3, (S.want || 10) * 0.62)) return;
     S.lickBank--;
     inTime(q, best, id, O);
   }
@@ -1837,10 +1965,12 @@
       quiet: true,
       onHit(tongue) {
         stick(tongue, best);
-        // a few numbers that can be read, and not a great many that cannot
+        // a few numbers that can be read, and not a great many that cannot. Small, because they are not yours, and never on top of one that is
         if (S.earned && S.t - (S.toldAt || 0) > 0.34 && !prized()) {
+          const p = { x: best.x, y: best.y - best.size * 0.4, text: '+' + TE.fmt(S.earned), size: Math.max(10, S.U * 0.021) };
+          if (S.pops.some(q => q.rank && clash(q, p))) return; // the next one can say it
           S.toldAt = S.t;
-          pop(best.x, best.y - best.size * 0.4, '+' + TE.fmt(S.earned), { size: S.U * 0.031, col: '#dff2d8', life: 0.75 });
+          pop(p.x, p.y, p.text, { size: p.size, col: '#dff2d8', life: 0.75, rank: 0 });
           S.earned = 0;
         }
       }
@@ -1885,6 +2015,7 @@
     for (let i = 0; i < n; i++) step(dt / n);
   }
   function step(dt) {
+    if (!S.W) return; // there is no window yet
     const g = G(),
       D = g.derived;
     // at the biggest moments of contact, everything holds its breath for a few frames
@@ -1895,24 +2026,11 @@
     S.t += dt;
     for (const f of S.flies) stepFly(f, dt);
     S.flies = S.flies.filter(f => !f.dead);
-    if (S.bent) {
-      if (!S.bent.leaving && S.t > S.bent.until) {
-        S.bent.leaving = true;
-        S.bent.flee = 1.6;
-        S.bent.wx = S.W * 1.1;
-        S.bent.wy = -S.H * 0.2;
-        g.emit('bentGone', false);
-      }
-      if (S.bent.leaving && (S.bent.x > S.W + 30 || S.bent.y < -30)) {
-        S.bent.dead = true;
-        S.bent = null;
-      }
-    }
     let about = 0; // how many ordinary ones there are
-    for (const f of S.flies) if (!f.special && !f.bent) about++;
+    for (const f of S.flies) if (!f.special) about++;
     if (S.noFlies)
       for (const f of S.flies)
-        if (!f.leaving && !f.held && !f.bent) {
+        if (!f.leaving && !f.held) {
           f.leaving = true;
           f.still = false;
           f.perch = null;
@@ -1966,6 +2084,7 @@
     if (S.noFlies) for (const f of S.flies) if (f.leaving && (f.x < -40 || f.x > S.W + 40 || f.y < -40)) f.dead = true;
     shuffleUp(dt);
     for (const q of S.toads) stepToad(q, dt);
+    for (const q of S.others) stepToad(q, dt);
     stepToad(S.hero, dt);
     for (const q of S.tongues) stepTongue(q, dt);
     S.tongues = S.tongues.filter(q => !q.over);
@@ -1974,6 +2093,11 @@
     for (const p of S.pops) {
       p.t += dt;
       p.y = Math.max(p.top || 0, p.y + p.vy * dt * (1 - (p.t / p.life) * 0.7));
+      if (p.rank !== 1) continue;
+      makeWay(p, dt);
+      const k = Math.exp(-dt * 24);
+      p.dx *= k;
+      p.dy *= k;
     }
     S.pops = S.pops.filter(p => p.t < p.life);
     for (const b of S.bits) {
@@ -2008,7 +2132,7 @@
         oops(e);
       }
     for (const s of S.smacks) s.t += dt;
-    S.smacks = S.smacks.filter(s => s.t < (s.big ? 0.26 : 0.13));
+    S.smacks = S.smacks.filter(s => s.t < lasts(s));
     for (const s of S.says) s.t += dt;
     S.says = S.says.filter(s => s.t < s.dur);
     for (const b of S.babies) b.t += dt;
@@ -2033,7 +2157,7 @@
     } else if (!D.sweep && S.sweepIn <= 0 && ((S.hover && S.ptr.in && S.ptr.mouse) || (S.keyHeld && !S.egg))) {
       if (S.keyHeld ? keyLick() : tap(S.ptr.x, S.ptr.y, true)) S.sweepIn = 0.45;
     }
-    const able = D.sweep && S.sweepIn <= 0 && !S.egg && !S.only && !S.carry && !S.noHero && !S.leaving && g.canLick(),
+    const able = D.sweep && S.sweepIn <= 0 && !S.egg && !S.only && !S.carry && !S.noHero && !S.leaving && !S.strained && g.canLick(),
       finger = S.ptr.down && !S.ptr.wet && !(S.grab && S.grab.q), // a finger in the water is only a finger
       hovering = S.hover && S.ptr.in && S.ptr.mouse && (S.whip ? S.whip.t < 0.7 || S.whip.on.length : near(S.ptr.x, S.ptr.y, reach()).length || lured(S.ptr.x, S.ptr.y, reach()));
     if (S.whip || able) stepLong(dt, able && (finger || S.keyHeld || hovering));
@@ -2059,7 +2183,7 @@
       q.aim.y = 0.2;
       q.look = q.aim;
       if (Math.random() < dt * 0.8) {
-        const f = S.flies.find(f => !f.held && !f.special && !f.bent && !f.past && !f.still && Math.hypot(f.x - q.x, f.y - q.y) < S.U * 0.25);
+        const f = S.flies.find(f => !f.held && !f.special && !f.past && !f.still && Math.hypot(f.x - q.x, f.y - q.y) < S.U * 0.25);
         if (f) {
           f.dead = true;
           burst(f.x, f.y, 3, ['#eefaff', '#5d6c7b']);
@@ -2072,10 +2196,10 @@
   }
 
   // Once a year. A fly wrapped in a lily leaf and tied with straw, by somebody with no thumbs.
-  // It is at the front of your lily pad, by your foot, where nobody is ever sitting in front of it.
+  // It is at the front of your lily pad, by your foot, where nobody is ever sitting in front of it. If somebody is, it is by the other foot.
   const parcelAt = () => {
     const h = S.hero;
-    return [h.x - h.size * 0.4, h.y + h.size * 0.25, h.size * 0.36];
+    return [h.x + h.size * (S.others.length ? 0.62 : -0.4), h.y + h.size * 0.25, h.size * 0.36];
   };
   // One of the small ones who climb out of the Surinam toad, on its way to wherever they go.
   function baby(c, b) {
@@ -2318,7 +2442,7 @@
     if (q.paint && !own) return q.paint(c, () => put(c, q, sink, true));
     const id = q.id;
     let a = 1;
-    if (id === 'glass' && !q.hero) a = lerp(1, 0.38, clamp(G().state.quiet / (180 / G().derived.x('glass.speed')), 0, 1));
+    if (id === 'glass' && !q.hero && !q.at) a = lerp(1, 0.38, clamp(G().state.quiet / (180 / G().derived.x('glass.speed')), 0, 1));
     if (a < 1) c.globalAlpha = a;
     const at = place(q),
       pose = {
@@ -2483,14 +2607,12 @@
     else draw(c, p);
     c.restore();
   }
-  // Everybody on the far bank, from the back to the front: whoever has their feet lower down is nearer, and is painted later.
-  const queue = [];
   function scenery(c, W, H, U) {
+    // cows, kings and souvenirs on the far bank
     const s = G().state,
       hz = S.hz * H,
       I = TE.icons || {},
       cows = s.up.cow3 ? 5 : s.up.cow2 ? 2 : s.up.cow ? 1 : 0;
-    queue.length = 0;
     S.cowAt = [];
     if (I.drawCow)
       for (let i = 0; i < cows; i++) {
@@ -2503,10 +2625,10 @@
         ][i];
         const p = way('cow', i),
           x = k[0] * W + p.x,
-          y = hz + U * COWS + p.y,
+          y = hz + U * 0.012 + p.y,
           play = S.play['cow' + i];
         if (p.gone) continue;
-        queue.push([y, () => I.drawCow(c, x, y, U * k[1], S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p)]);
+        I.drawCow(c, x, y, U * k[1], S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p);
         S.cowAt.push([x, y, U * k[1]]);
       }
     if (!S.cowAt.length) S.cowSeat = null;
@@ -2517,41 +2639,33 @@
         size: S.cowAt[0][2] * 0.94
       });
     if (TE.props)
-      TE.data.MARKS.forEach((m, i) => {
-        if (!s.marks[m.id] || m.id === 'moon' || S.coming[m.id]) return;
-        const [x, y, z] = spot(i),
-          up = aloft(i),
-          foot = y + z * 0.47;
-        queue.push([
-          up ? -1 : foot, // whatever flies is behind everybody
-          () => {
-            if (!up) {
-              oval(c, x, foot, z * 0.44, z * 0.08);
-              c.fillStyle = 'rgba(16,58,46,.3)';
-              c.fill();
-            }
-            stand(c, m.id, x, foot, z, c => TE.props.drawMark(c, m.id, x, y, z, 0));
+      for (let row = 2; row >= 0; row--)
+        TE.data.MARKS.forEach((m, i) => {
+          if (!s.marks[m.id] || m.id === 'moon' || S.coming[m.id] || SPOTS[i][1] !== row) return;
+          const [x, y, z] = spot(i);
+          if (row < 2) {
+            oval(c, x, y + z * 0.47, z * 0.44, z * 0.08);
+            c.fillStyle = 'rgba(16,58,46,.3)';
+            c.fill();
           }
-        ]);
-      });
+          stand(c, m.id, x, y + z * 0.47, z, c => TE.props.drawMark(c, m.id, x, y, z, 0));
+        });
     if (s.up.log && I.drawLog) {
       const p = way('log'),
         x = W * 0.47 + p.x,
         y = waterY(0) + p.y;
-      if (!p.gone) queue.push([waterY(0), () => stand(c, 'log', x, y, U * 0.2, c => I.drawLog(c, x, y, U * 0.2, S.t, p))]);
+      if (!p.gone) stand(c, 'log', x, y, U * 0.2, c => I.drawLog(c, x, y, U * 0.2, S.t, p));
     }
     if (s.up.stork && I.drawStork && !way('stork').gone) {
       const { x, y, z } = kingAt();
-      queue.push([y, () => stand(c, 'stork', x, y, z, (c, p) => I.drawStork(c, x, y, z, S.t, { ...p, dry: 1 }))]);
+      stand(c, 'stork', x, y, z, (c, p) => I.drawStork(c, x, y, z, S.t, { ...p, dry: 1 }));
     }
-    queue.sort((a, b) => a[0] - b[0]);
-    for (const q of queue) q[1]();
     paint('bank', c);
     if (s.mum && !S.only) {
       const x = W * 0.175,
         y = waterY(-0.02),
         z = U * 0.075;
-      S.mumAt = { x, y, size: z, dropY: 0, hop: 0, u: 0.175 };
+      S.mumAt = Object.assign(S.mumAt || {}, { x, y, size: z, dropY: 0, hop: 0, u: 0.175 }); // the same one every time, so that say() knows whose line it was
       TE.backdrop.pad(c, x, y, z * 0.9, null, { notch: 2 });
       c.save();
       c.globalAlpha = 0.96;
@@ -2596,8 +2710,8 @@
       st = g.state;
     if (!W) return;
     c.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
-    // S.held: the hour, if somebody is holding it still. In the ending it is always the middle of the night.
-    const time = S.held ? S.held : g.derived.night && !g.isNight() ? 0.76 : st.time,
+    // S.held: the hour, if somebody is holding it still. In the ending it is always the middle of the night. So it is where it stays night.
+    const time = S.held ? S.held : g.derived.x('always.night') > 1 ? 0.76 : st.time,
       h = S.hero,
       // When the Moon is inside you, you are the lamp. In the ending that starts when you have swallowed it.
       lit = (S.lit = !!S.moon.gone && !S.egg && !S.noHero && (!!S.held || !(TE.finale && TE.finale.on))),
@@ -2610,6 +2724,7 @@
         rain: S.air.rain,
         t: S.t,
         dpr: S.dpr,
+        loose: S.room,
         calm: S.calm,
         lamp,
         stir: S.stirred,
@@ -2654,7 +2769,7 @@
       const pad = (k, x, y, r, o) => padStamp(k, x, y, r, o.notch, o.z, o.s, o.now),
         allIce = g.derived.x('all.ice') > 1,
         deepAt = q => (q.away && q.away.v !== undefined ? q.away.v : q.v),
-        all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), S.hero, ...among()].sort((a, b) => deepAt(a) - deepAt(b));
+        all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), ...S.others, S.hero, ...among()].sort((a, b) => deepAt(a) - deepAt(b));
       paint('water', c);
       if (S.egg) {
         pad(c, S.hero.x, S.hero.y, S.hero.size * 1.06, { notch: -0.5 });
@@ -2663,8 +2778,8 @@
       }
       if (S.noHero) all.splice(all.indexOf(S.hero), 1);
       if (!S.only)
-        for (const q of S.toads)
-          if ((q.on || q.up || q.away) && !NO_PAD[q.id]) {
+        for (const q of [...S.toads, ...S.others])
+          if ((q.on || q.up || q.away) && !padless(q) && !q.draw) {
             if (q.rock) afloat(c, q);
             pad(c, q.x, q.y - q.size * 0.03, q.size * 0.98, { notch: q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q), now: q.pad }); // they have left, but not for good
             if (q.rock) c.restore();
@@ -2675,7 +2790,7 @@
           continue;
         }
         if (q.hidden) continue;
-        if (!q.hero && (q.id === 'spadefoot' || q.id === 'purple')) {
+        if (muddy(q)) {
           mud(c, q, risen(q), q.id === 'spadefoot');
           continue;
         }
@@ -2685,7 +2800,7 @@
         }
         const rock = q.rock;
         if (rock) afloat(c, q);
-        if (NO_PAD[q.id] && !q.hero) {
+        if (padless(q)) {
           c.beginPath();
           c.ellipse(q.x, q.y + q.size * 0.02, q.size * 0.8, q.size * 0.15, 0, 0, TAU);
           c.fillStyle = 'rgba(3,40,42,.35)';
@@ -2703,9 +2818,9 @@
         put(c, q);
         bloom(true);
         if (q.hero && lamp) TE.light.belly(c, q, where(q), lamp.k);
-        if (!q.hero && (q.id === 'wood' || allIce)) ice(c, q);
+        if (!q.hero && (q.id === 'wood' || allIce) && !S.others.includes(q)) ice(c, q);
         if (rock) c.restore();
-        if (st.cheer.left > 0 && st.cheer.id === q.id && !q.hero && Math.sin(S.t * 14 + q.seed) > 0.5) hop(q, 0.5);
+        if (!S.calm && st.cheer.left > 0 && st.cheer.id === q.id && !q.hero && Math.sin(S.t * 14 + q.seed) > 0.5) hop(q, 0.5);
       }
       if (!S.only) {
         const stacked = S.toads.filter(q => q.on),
@@ -2752,7 +2867,7 @@
             c.stroke();
             c.setLineDash([]);
           }
-          if (f.bent) TE.scene.drawBent(c, f.x, f.y, f.size * f.grow, f.t, f.rot);
+          if (f.paint) f.paint(c, f); // one that is not like the others (chase.js)
           else drawFly(c, f.look || f.type, f.x, f.y, f.size * f.grow, f.t, f.rot, f.still ? 0.06 : undefined, f.deep < 0 ? mist : '');
         }
       paint('flies', c);
@@ -2814,13 +2929,13 @@
       const k = p.t / p.life,
         z = p.size * (k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : 1.1 - Math.min(0.1, (k - 0.12) * 0.5));
       c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
-      pop1(c, p.x, p.y, p.text, z, p.col, 0.24, p.weight);
+      pop1(c, p.x + p.dx, p.y + p.dy, p.text, z, p.col, 0.24, p.weight);
     }
     c.globalAlpha = 1;
     for (const s of S.says) bubble(c, s);
     if (!S.over) paint('top', c);
     if (S.ptr.in && S.ptr.mouse && !hidden) {
-      const r = S.carry || (S.whip && S.whip.by) ? 0 : S.whip ? stickAt() : reach(), // a hand that is full does not catch flies
+      const r = S.carry || S.strained || (S.whip && S.whip.by) ? 0 : S.whip ? stickAt() : reach(), // a hand that is full does not catch flies
         first = st.life.caught < 1;
       c.beginPath();
       c.arc(S.ptr.x, S.ptr.y, r, 0, TAU);
@@ -2863,8 +2978,8 @@
     w += z * 1.3;
     const h = z * (s.name ? 2.5 : 1.8),
       aside = rider ? (q.x < S.W / 2 ? 1 : -1) * (place(rider).size * 0.42 + w / 2) : 0,
-      x = clamp(q.x + aside, w / 2 + 6, S.W - w / 2 - 6 - (S.lane ? 40 : 0)), // nor is anything said behind the ruler
-      y = Math.max(h + 6, q.y + q.dropY - q.hop - q.size * 1.12),
+      x = clamp(q.x + aside, w / 2 + (S.phone && S.others.includes(q0) ? 88 : 6), S.W - w / 2 - (S.lane ? 48 : 6)), // not behind the button that croaks, nor the ladder
+      y = Math.max(h + 6, q.y + q.dropY - q.hop - q.size * (1.12 + tallOf(q) * 0.009)),
       tail = clamp(q.x - x, z * 0.9 - w / 2, w / 2 - z * 0.9);
     c.save();
     c.globalAlpha = Math.max(0, k);
@@ -2925,7 +3040,7 @@
         // One hand is full, and the other one can still catch.
         const [x, y] = at(e),
           [f] = e.pointerId === S.finger ? [] : near(x, y, reach());
-        if (f && !f.bent && G().canLick()) {
+        if (f && G().canLick()) {
           e.preventDefault();
           snap(f);
         }
@@ -2981,7 +3096,7 @@
       bd = 1e9;
     for (const f of S.flies) {
       if (f.dead || f.held || f.leaving) continue;
-      const d = Math.hypot(f.x - S.hero.x, f.y - S.hero.y) * (f.special || f.bent ? 0.1 : f.still ? 0.5 : 1);
+      const d = Math.hypot(f.x - S.hero.x, f.y - S.hero.y) * (f.special ? 0.1 : f.still ? 0.5 : 1);
       if (d < bd) {
         bd = d;
         best = f;
@@ -2989,7 +3104,7 @@
     }
     const l = lured(S.hero.x, S.hero.y, bd);
     if (l) return tap(l.x, l.y);
-    return best ? (best.bent ? dodge(best) : snap(best)) : false;
+    return best ? snap(best) : false;
   }
 
   function init(canvas) {
@@ -3036,7 +3151,15 @@
     pop,
     text: pop1,
     smack,
+    hit,
+    bang,
+    star,
+    lasts,
     drawSmack,
+    aim,
+    BEAT,
+    above,
+    addUp,
     burst,
     say,
     hop,
@@ -3044,8 +3167,6 @@
     ripple,
     keyLick,
     snap,
-    dodge,
-    bringBent,
     drawBent,
     near,
     shoot,
@@ -3077,6 +3198,10 @@
     kingAt,
     parcelAt,
     depthOf,
+    thing,
+    pad: padStamp,
+    seat,
+    somebody: o => Object.assign(blank(), o), // a toad who is not one of yours (court.js)
     SEATS,
     NO_PAD,
     // a tap that found nothing, for whoever wants it

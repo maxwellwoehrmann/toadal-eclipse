@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "What the workshop of Toadal Eclipse needs: a browser for the page tests, a canvas for the paper kit",
+  "dependencies": { "playwright": "1.63.0", "@napi-rs/canvas": "0.1.100" }
+}

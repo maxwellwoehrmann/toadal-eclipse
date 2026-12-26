@@ -1,0 +1,304 @@
+The lines of the game that have to change for the cut letters. Made against commit 57ed0a5 by letters-tools/game.py and tried in the running game, on a telephone and a wide page.
+Besides them: css/letters-font.css, css/letters.css and js/letters-canvas.js are copied from paper/page/; TE.cut.paper is set once to the picture sheets/letters-paper.webp;
+TE.sheets.stamp stands for whatever lays a baked picture (title.dot.moon, title.dot.eaten from out/letters-*.webp).
+
+diff -ru a/index.html b/index.html
+--- a/index.html
++++ b/index.html
+@@ -7,8 +7,10 @@
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+ <link rel="preconnect" href="https://fonts.googleapis.com">
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Baloo+2:wght@500;600;700;800&display=swap">
++<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap">
+ <link rel="stylesheet" href="css/style.css">
++<link rel="stylesheet" href="css/letters-font.css">
++<link rel="stylesheet" href="css/letters.css">
+ </head>
+ <body>
+ <main id="game" data-stage="0">
+@@ -48,6 +50,7 @@
+ <script src="js/icons-ups.js"></script>
+ <script src="js/ponds-a.js"></script>
+ <script src="js/ponds-b.js"></script>
++<script src="js/letters-canvas.js"></script>
+ <script src="js/audio.js"></script>
+ <script src="js/sounds.js"></script>
+ <script src="js/scene.js"></script>
+diff -ru a/js/arrivals.js b/js/arrivals.js
+--- a/js/arrivals.js
++++ b/js/arrivals.js
+@@ -1220,7 +1220,7 @@
+         [x, y] = room(s.at[0], s.at[1] - z * 0.5, z * 0.75 * s.word.length, z, !s.small);
+       if (t < 0) continue; // but the others are out of the way by the time it comes
+       c.globalAlpha = Math.min(1, t / (V.calm ? 0.2 : 0.05)) * (1 - ramp(t, 1.25, 1.5));
+-      V.text(c, x, y + z * 0.3 * (k - 1), s.word, z * k, '#ffe27a');
++      V.text(c, x, y + z * 0.3 * (k - 1), s.word, z * k, '#ffe27a', { keep: s });
+       if (!s.rung && !s.small && !V.calm) V.smack(x, y - z * 0.34, z * 0.62, true);
+       s.rung = true;
+     }
+@@ -1232,7 +1232,7 @@
+       w.y = w.y === undefined ? y : lerp(y, w.y, Math.exp((w.seen - V.t) * 22)); // it moves over, but it does not jump
+       w.seen = V.t;
+       c.globalAlpha = 1 - ramp(w.t, LINGER - 0.25, LINGER);
+-      V.text(c, x, w.y, text, z * k, '#d6f7c0');
++      V.text(c, x, w.y, text, z * k, '#d6f7c0', { keep: w });
+     }
+     for (const { q, t, not } of names) {
+       const p = V.where(q),
+diff -ru a/js/chase.js b/js/chase.js
+--- a/js/chase.js
++++ b/js/chase.js
+@@ -327,7 +327,7 @@
+       p = tip(0);
+     c.globalAlpha = Math.min(1, t / (V.calm ? 0.25 : 0.04)) * (1 - gone);
+     // the edge of a wide pond is a little ragged
+-    V.text(c, clamp(p.x, half + 14, V.W - half - (V.W > 640 ? 26 : 14)), p.y - z * 0.62, C.text, z * k, CREAM);
++    V.text(c, clamp(p.x, half + 14, V.W - half - (V.W > 640 ? 26 : 14)), p.y - z * 0.62, C.text, z * k, CREAM, { keep: C });
+     c.globalAlpha = 1;
+   }
+ 
+@@ -362,27 +362,6 @@
+       V.hero.puffT = 0.3;
+     });
+   }
+-  // The letters of the Big Croak (powers.js): all the outlines first and then all the faces, so that they can sit close together, on a
+-  // slight curve. (0, 0) is the middle of the line, z how tall it is.
+-  function letters(c, text, z) {
+-    c.font = `${z}px ${FAT}`;
+-    c.textAlign = 'center';
+-    c.lineJoin = 'round';
+-    c.lineWidth = z * 0.27;
+-    c.strokeStyle = INK;
+-    c.fillStyle = CREAM;
+-    const all = c.measureText(text).width;
+-    for (const edge of [true, false])
+-      [...text].forEach((l, i) => {
+-        const x = c.measureText(text.slice(0, i + 1)).width - c.measureText(l).width / 2 - all / 2,
+-          u = x / (all / 2);
+-        c.save();
+-        c.translate(x, z * (0.36 + u * u * 0.16));
+-        c.rotate(u * 0.05);
+-        c[edge ? 'strokeText' : 'fillText'](l, 0, 0);
+-        c.restore();
+-      });
+-  }
+   let sign = { key: '', cv: null };
+   function drawTitle(c, W, H, U) {
+     if (title === null) return;
+@@ -405,7 +384,8 @@
+       cv.height = Math.ceil(h * V.dpr);
+       k.scale(V.dpr, V.dpr);
+       k.translate(w / 2, h / 2);
+-      letters(k, text, z);
++      const y = top + Math.max(room, z * 1.2) / 2;
++      TE.cut.title(k, 0, z * 0.36, z * em, { pale: TE.cut.pale(TE.cut.ground, side / 2, y, z, 'cream', z * em), moon: (c, x, y, r) => TE.sheets.stamp(c, 'title.dot.moon', x, y, { size: r * 2 }) });
+       sign = { key, cv };
+     }
+     const k = soft(ramp(title, 0, FADE)) * (1 - soft(ramp(title, FADE + STAYS, FADE * 2 + STAYS))),
+diff -ru a/js/finale.js b/js/finale.js
+--- a/js/finale.js
++++ b/js/finale.js
+@@ -251,11 +251,9 @@
+     const e = clamp(F.v.title || 0, 0, 1);
+     if (e > 0) {
+       c.globalAlpha = k * e;
+-      c.textAlign = 'center';
+-      c.fillStyle = '#fff6d6';
+-      const s = Math.min(Un * 0.135, W * 0.112);
+-      c.font = `${s}px "Bagel Fat One","Baloo 2",sans-serif`;
+-      c.fillText('Toadal Eclipse', W / 2, H * 0.43 + r * 1.42 + s * 0.5);
++      const s = Math.min(Un * 0.135, W * 0.112),
++        dot = id => (c, x, y, r) => TE.sheets.stamp(c, id, x, y, { size: r * 2 });
++      TE.cut.title(c, W / 2, H * 0.43 + r * 1.42 + s * 0.5, s * 5.93, { pale: 0, moon: (...a) => (dot('title.dot.moon')(...a), dot('title.dot.eaten')(...a)) }); // somebody has eaten her
+     }
+     c.globalAlpha = 1;
+   }
+diff -ru a/js/moments.js b/js/moments.js
+--- a/js/moments.js
++++ b/js/moments.js
+@@ -1035,7 +1035,8 @@
+       x = lerp(s.x, x1, e) - ((x1 - s.x) / far) * back,
+       y = lerp(s.y - up, y1, e) - ((y1 - s.y) / far) * back - Math.sin(p * Math.PI) * U * 0.035,
+       z = s.t < 0.1 ? 0.6 + (s.t / 0.1) * 0.55 : s.t < 0.2 ? 1.15 - (s.t - 0.1) * 1.5 : 1;
+-    V.text(c, x, y, s.text, s.size * z * lerp(1, 0.42, e), s.col);
++    if (s.pale === undefined) s.pale = TE.cut.pale(TE.cut.ground, x, y, s.size, s.col, s.size * s.text.length * 0.5);
++    V.text(c, x, y, s.text, s.size * z * lerp(1, 0.42, e), s.col, { pale: s.pale });
+   }
+ 
+   /* ---------- hooks ---------- */
+diff -ru a/js/powers.js b/js/powers.js
+--- a/js/powers.js
++++ b/js/powers.js
+@@ -542,7 +542,6 @@
+ 
+   /* ---------- very large letters ---------- */
+   // Each part is painted once, with the outline and the face kept apart, so that they can sit as close together as they like.
+-  const FONT = '"Bagel Fat One","Baloo 2",sans-serif';
+   // Two lines and a sum have to fit between the counter and whoever is sitting at the back.
+   function layout() {
+     const W = V.W,
+@@ -551,33 +550,32 @@
+       beside = room(H * 0.04),
+       clear = W / 2 - beside * 3.3 > V.hudW + 12, // next to the counter, if the pond is wide enough for that
+       top = clear ? H * 0.04 : V.hudH + 4;
+-    return { z: clear ? beside : room(top), x: W / 2, y: Math.max(top + (clear ? beside : room(top)) * 0.8, H * 0.2) };
++    const z = clear ? beside : room(top),
++      m = V.moon;
++    return TE.cut.beside({ z, x: W / 2, y: Math.max(top + z * 0.8, H * 0.2) }, m.gone ? null : [m.x * W, m.y * H, m.r * Math.min(W, H * 1.15)]);
+   }
+   // two: the parts arrive in pairs, and not all at once
+   function word(parts, first, two) {
+-    const { z } = layout(),
++    const { z, x, y } = layout(),
+       d = V.dpr,
+-      probe = V.c;
++      probe = V.c,
++      many = t => TE.cut.width(probe, t, z);
+     probe.save();
+-    probe.font = `${z}px ${FONT}`;
+-    const wide = probe.measureText(parts.join('')).width;
++    const wide = many(parts.join('')),
++      pale = TE.cut.pale(TE.cut.ground, x, y + (two ? z * 1.17 : 0), z, 'cream', wide);
+     let before = '';
+     const list = parts.map((p, i) => {
+       const text = p.trim(),
+-        x0 = probe.measureText(before + (p === text ? '' : ' ')).width,
+-        w = probe.measureText(text).width,
++        x0 = many(before + (p === text ? '' : ' ')),
++        w = many(text),
++        again = two ? i > 1 : i === 2, // what is said a second time is cut a second time
+         paint = edge => {
+           const cv = document.createElement('canvas');
+           cv.width = Math.ceil((w + z * 0.6) * d);
+           cv.height = Math.ceil(z * 1.6 * d);
+           const c = cv.getContext('2d');
+           c.scale(d, d);
+-          c.font = `${z}px ${FONT}`;
+-          c.lineJoin = 'round';
+-          c.lineWidth = z * 0.27;
+-          c.strokeStyle = INK;
+-          c.fillStyle = CREAM;
+-          c[edge ? 'strokeText' : 'fillText'](text, z * 0.3, z * 1.14);
++          TE.cut.text(c, z * 0.3, z * 1.14, again ? [...text].map(TE.cut.other).join('') : text, z, 'cream', { align: 'left', pale, only: edge ? 'shade' : 'face' });
+           return cv;
+         };
+       before += p;
+@@ -602,10 +600,10 @@
+           u = p.x / (word.wide / 2);
+         if (t0 < 0) return;
+         c.save();
+-        c.globalAlpha = fade * clamp(t0 / (V.calm ? 0.12 : 0.03), 0, 1);
+         c.translate(x + mid + (p.x - mid) * s, y + (u * u * 0.13 - k * 0.1) * word.z);
+         c.rotate(u * 0.07);
+-        c.scale(s * (1 + k * 0.14), s * (1 + k * 0.14));
++        const all = s * (1 + k * 0.14) * (1 - (1 - fade) ** 2); // it leaves by getting smaller, for one cannot see through paper
++        c.scale(all, all);
+         c.drawImage(p[kind], -p.w / 2, -p.h * 0.52, p.w, p.h);
+         c.restore();
+       });
+@@ -613,11 +611,11 @@
+   function drawWords(c) {
+     if (!C || !C.words) return;
+     const [one, two] = C.words,
+-      { x, y } = layout(),
++      { x, y, sum } = layout(),
+       z = one.z,
+       t = C.t - OUT,
+       fade = C.full < 0 ? 1 : clamp(1 - (C.t - C.full - HOLD + 0.24) / 0.2, 0, 1);
+-    C.sumAt = [x, y + z * 2.5, z * 1.14];
++    C.sumAt = [x, sum, z * 1.14];
+     if (fade <= 0) return;
+     drawWord(c, one, x, y, t, fade);
+     drawWord(c, two, x, y + z * 1.17, t, fade);
+@@ -638,7 +636,7 @@
+       y = lerp(y, n.top - b.top + n.height * 0.8, e) - Math.sin(go * Math.PI) * V.U * 0.03;
+       z *= lerp(1, 0.45, e);
+     }
+-    V.text(c, x, y, '+' + TE.fmt(Math.max(1, Math.floor(C.n * C.shown))), z, GOLD);
++    V.text(c, x, y, '+' + TE.fmt(Math.max(1, Math.floor(C.n * C.shown))), z, GOLD, { pale: (C.pale = C.pale === undefined ? TE.cut.pale(TE.cut.ground, x, y, z, GOLD, z * 3.5) : C.pale) });
+   }
+ 
+   /* ---------- what an odd fly does to you ---------- */
+diff -ru a/js/scene.js b/js/scene.js
+--- a/js/scene.js
++++ b/js/scene.js
+@@ -2720,6 +2720,7 @@
+     const hidden = S.covered && S.covered(); // the ending paints over all of this, so do not paint it
+     if (!hidden) {
+       TE.light.set(B.light(), lit, S.air.rain, S.air.after);
++      TE.cut.ground = { light: B.light(), W, H, hz: S.hz * H, moon: S.moon.gone ? null : [S.moon.x * W, S.moon.y * H, S.moon.r * Math.min(W, H * 1.15)] };
+       B.back(c, W, H, env);
+       R.behind(c, W, H, U);
+       B.hang(c, W, H, env, k => {
+@@ -2885,7 +2886,7 @@
+               c.fill();
+             }
+           }
+-          if (f.ate >= 1) pop1(c, f.x, f.y + r + U * 0.036, TE.fmt(f.ate * 3), U * 0.03, '#ffe27a');
++          if (f.ate >= 1) TE.cut.text(c, f.x, f.y + r + U * 0.036, TE.fmt(f.ate * 3), U * 0.03, '#ffe27a');
+         }
+       for (const b of S.bits) {
+         c.globalAlpha = 1 - b.t / b.life;
+@@ -2907,11 +2908,9 @@
+     if (S.over) S.over(c, W, H, U);
+     for (const p of S.pops) {
+       const k = p.t / p.life,
+-        z = p.size * (k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : 1.1 - Math.min(0.1, (k - 0.12) * 0.5));
+-      c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
+-      pop1(c, p.x + p.dx, p.y + p.dy, p.text, z, p.col, 0.24, p.weight);
++        z = p.size * TE.cut.size(k);
++      TE.cut.text(c, p.x + p.dx, p.y + p.dy, p.text, z, p.col, { keep: p });
+     }
+-    c.globalAlpha = 1;
+     for (const s of S.says) bubble(c, s);
+     if (!S.over) paint('top', c);
+     if (S.ptr.in && S.ptr.mouse && !hidden) {
+@@ -2932,18 +2931,6 @@
+     }
+     c.restore();
+   }
+-  function pop1(c, x, y, text, z, col, edge = 0.24, weight = 0) {
+-    c.font = weight ? `${weight} ${z}px "Baloo 2",sans-serif` : `${z}px "Bagel Fat One","Baloo 2",sans-serif`;
+-    c.textAlign = 'center';
+-    if (edge) {
+-      c.lineJoin = 'round';
+-      c.lineWidth = z * edge;
+-      c.strokeStyle = '#0d3a35';
+-      c.strokeText(text, x, y);
+-    }
+-    c.fillStyle = col;
+-    c.fillText(text, x, y);
+-  }
+   function bubble(c, s) {
+     const q0 = s.q,
+       at = place(q0),
+@@ -3129,7 +3116,7 @@
+     birth,
+     puffUp,
+     pop,
+-    text: pop1,
++    text: TE.cut.text,
+     smack,
+     hit,
+     bang,
+diff -ru a/js/ui.js b/js/ui.js
+--- a/js/ui.js
++++ b/js/ui.js
+@@ -1492,6 +1492,8 @@
+     if (S.flags.egg || Math.abs(more) < Math.max(0.04, D.income * 0.004)) rate = D.income; // an egg has nothing a second, and that from the first second
+     else rate += more * (1 - Math.exp(-dt * 6));
+     flag($('#rate'), 'up', more > D.income * 0.02);
++    flag($('#hud'), 'ink', TE.cut.ink(TE.scene.bg.light().sky[0]));
++    flag($('#btnStretch'), 'ink', TE.cut.ink(TE.scene.bg.light().water[2]));
+     if (jolt || joltV) {
+       for (let i = 0, h = Math.min(dt, 0.05) / 3; i < 3; i++) {
+         joltV -= (jolt * 1900 + joltV * 46) * h;
+@@ -1527,6 +1529,7 @@
+     if ($('#unit')._t !== u) {
+       loose = true;
+       set($('#unit'), u);
++      if (n !== 1) $('#unit').innerHTML = u.replace(/i(?=es$)/, '<b class="fly">i</b>');
+     }
+     if (loose) fit();
+     const r = rank(n);

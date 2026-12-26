@@ -676,6 +676,7 @@
       S.toads[id] = 0;
       S.free[id] = 0;
       S.run.ready = { ...S.run.ready, [id]: 0 };
+      S.run.joined = { ...S.run.joined, [id]: 0 }; // and a king may bring as many along as before
       S.life.gigas = (S.life.gigas || 0) + 1;
       const seen = (S.life.giga = S.life.giga || {});
       seen[id] = (seen[id] || 0) + 1;

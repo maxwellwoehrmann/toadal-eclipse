@@ -1,0 +1,3 @@
+// Opens one of my own pages, takes a picture and prints what it says.   node try.js <url> <out.png> <w> <h> <dots>
+const { chromium } = require('playwright'); const [, , url, out, w = 1300, h = 900, d = 1] = process.argv;
+(async () => { const b = await chromium.launch({ executablePath: process.env.CHROME }), p = await b.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: +d }); p.on('pageerror', e => console.log('PAGE ERR ' + e.message)); p.on('console', m => m.type() === 'error' && console.log('ERR ' + m.text())); await p.goto(url); console.log((await p.evaluate(() => window.done)).join('\n')); await p.screenshot({ path: out }); await b.close(); })().catch(e => { console.log('FAIL ' + e.message); process.exit(1); });

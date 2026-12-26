@@ -9,7 +9,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   function freshRun() {
-    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, pace: 0 };
+    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', since: 0, court: null, joined: {}, brings: '', pace: 0 };
   }
   function freshState(now) {
     return {
@@ -83,7 +83,8 @@
       ice: 0,
       iceT: 0,
       flags: {},
-      auto: {},
+      auto: {}, // the instincts you have told to stop: 0 for that one, and off: 1 for everything they buy
+      save: null, // what you are saving up for, if anything: { k: 'up', 'toad' or 'stretch', id, n }
       set: {},
       told: {}, // jokes and head counts it has already said once
       wrote: {},
@@ -156,6 +157,7 @@
           else sum[k] = (sum[k] || 0) + v * times;
     }
     const isNight = () => S.time > 0.56 && S.time < 0.96;
+    const wetPond = () => X.POND[S.pond].fx.some(f => f[0] === 'always.rain'); // it never stops here, whoever is king
     const bought = id => (id === 'axolotl' ? S.axo : S.toads[id] || 0),
       G = id => S.giga[id] || { n: 0, m: 0, o: 0, k: 0, lv: 0 }; // the giga frog of a kind: what it is worth, and who went into it
     const count = id => bought(id) + (S.free[id] || 0) + (id !== 'clawed' ? D.clones || 0 : 0);
@@ -174,6 +176,9 @@
       for (const m of X.MILESTONES) if (n < m) return m;
       return 300 + (Math.floor((n - 300) / 100) + 1) * 100;
     }
+
+    // How many more of a kind it takes until every one of them is twice as good. The axolotl never is, nor is she who catches nothing.
+    const toTwice = id => (id !== 'axolotl' && X.TOAD[id].rate ? nextStep(bought(id)) - bought(id) : 0);
 
     const owned = u => !!S.up[u.id] || (!!u.keep && !!S.flags['k_' + u.id]); // a toad does not forget how to do things
     function recalc() {
@@ -195,13 +200,18 @@
         robot = add('reflex') - itself;
       if (S.moonType && X.MOON[S.moonType]) apply(X.MOON[S.moonType].fx);
       if (S.act.left > 0 && X.ACT[S.act.id]) apply(X.ACT[S.act.id].fx);
+      for (const who of ['king', 'queen']) if (X.ROYAL[S.run[who]]) apply(X.ROYAL[S.run[who]].fx);
+      D.couple = !!S.run.king && S.run.king === S.run.queen;
+      if (D.couple) apply([['all', 'x', X.COUPLE]]);
       R.first(); // the rares
       D.night = isNight() || x('always.night') > 1;
       D.raining = x('never.rain') === 1 && (S.rain.left > 0 || x('always.rain') > 1);
-      D.thunder = D.raining || S.buffs.awake > 0;
+      D.thunder = S.buffs.awake > 0 || (D.raining && (S.rain.left > 0 || wetPond())); // a king's drizzle is not what the mud is waiting for
       if (D.night) apply([['pond', 'x', 1 + 0.25 * x('night.power')]]);
       else apply([['hand', 'x', 1.25]]);
       if (D.raining) apply([['pond', 'x', 1 + 0.5 * x('rain.power')]]);
+      if (D.night) apply([['pond', 'x', x('pond.night')]]);
+      if (S.quiet >= 10) apply([['pond', 'x', x('pond.still')]]);
       R.then();
 
       D.warts = 0;
@@ -272,8 +282,11 @@
         ? (0.03 / 60) * x('cane.rate') * (ownCane + (S.free.cane || 0)) * Math.max(0, 1 - (S.free.cane || 0) / (D.caneCap || 1))
         : 0;
 
+      // How much of what the pond makes in a second is in every catch of yours as well. From the first toad on that is a hundredth. 'Eat with
+      // the family' puts two in its place, and whatever else you have learned or are wearing comes on top.
+      D.share = add('share') + (D.total && !S.up.share1 ? X.SHARE : 0);
       const own = (1 + add('click')) * x('click') * all,
-        cut = D.perSecAll * add('share');
+        cut = D.perSecAll * D.share;
       D.click = (own + cut) * x('hand');
       D.clickOn = (own * x('bounce.share') + cut * Math.min(1, 0.2 * x('bounce.share'))) * x('hand');
       D.reflex = add('reflex');
@@ -296,7 +309,7 @@
       D.canCroak = add('croak') > 0;
       D.croakCool = 75 / x('croak.speed');
       D.croakSecs = 12 * x('croak.power');
-      D.offRate = 1 + add('off.rate');
+      D.offRate = (1 + add('off.rate')) * x('off.rate'); // the genes add up, and a king makes it all twice or three times as much
       D.offHours = 12 + add('off.hours');
       D.hatSlots = add('hat.slots');
       D.specialEvery = 100 / x('special.rate'); // it was 95 before two of them could make something, so that the way to the Moon stays as long
@@ -355,6 +368,7 @@
       if (!row(id) || n < 1 || !toadShown(id)) return false;
       const before = bought(id);
       if (!pay(toadCost(id, n))) return false;
+      got('toad', id, n);
       if (id === 'axolotl') S.axo += n;
       else S.toads[id] = before + n;
       const first = !S.met[id];
@@ -373,16 +387,20 @@
         recalc();
       }
       if (ok) {
+        got('stretch', '');
         emit('stretch', { n: ok, auto });
         checkMarks();
       }
       return ok > 0;
     }
-    const noWeather = () => x('never.rain') > 1 || x('always.rain') > 1; // where it never rains, or never stops, nobody sells you more of it
-    const upOpen = u => !owned(u) && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(u.rival && S.up[u.rival]) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
+    const noWeather = () => x('never.rain') > 1 || wetPond(); // where it never rains, or never stops, nobody sells you more of it
+    const upOpen = u => !owned(u) && !u.royal && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
+    // How many stretches it is from here to somewhere.
+    const stretchesTo = m => Math.max(0, Math.ceil(Math.log(m / D.reach) / Math.log(D.ratio) - 1e-9));
     function buyUp(id) {
       const u = X.UP[id];
       if (!u || !upOpen(u) || !pay(upCost(u))) return false;
+      got('up', id);
       S.up[id] = 1;
       if (u.keep) S.flags['k_' + id] = 1;
       recalc();
@@ -415,7 +433,7 @@
       S.genes[id] = (S.genes[id] || 0) + 1;
       if (q.hat) {
         giveHat(q.hat);
-        S.worn = [q.hat];
+        S.worn = [q.hat, ...S.worn.filter(free)];
       }
       recalc();
       emit('gene', q);
@@ -425,7 +443,7 @@
     function refund() {
       S.genes = {};
       S.spawn = S.laid;
-      S.worn = [];
+      S.worn = S.worn.filter(free);
       S.body = 'you';
       S.me = 0;
       S.pond = 'garden';
@@ -467,7 +485,7 @@
     function toadShown(id) {
       const q = row(id);
       if (q.need && !met(q.need)) return false;
-      if (bought(id) > 0 || G(id).n) return true;
+      if (bought(id) > 0 || G(id).n || (S.save && S.save.k === 'toad' && S.save.id === id)) return true; // whoever you are saving up for does not leave because a price changes
       return id === 'common' ? S.run.caught >= 3 || S.life.metas > 0 : S.run.made >= q.cost * D.toadMul * 0.4;
     }
     const upgradesOpen = () => X.UPGRADES.filter(upOpen);
@@ -491,9 +509,12 @@
     function eat(still, bounced, k) {
       const st = chew(),
         crit = Math.random() < D.crit,
-        v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + (k === 1 ? 0 : st.rest || 0),
+        // half a fly is kept for the next one, or a good run would be worth nothing to begin with. Before there is a toad, a fly is a fly
+        keep = D.total > 0 || k !== 1,
+        rest = keep ? st.rest || 0 : 0,
+        v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + rest,
         n = Math.max(1, Math.floor(v));
-      if (k !== 1) st.rest = Math.max(0, Math.min(1, v - n)); // half a fly is kept for the next one
+      if (keep) st.rest = Math.max(0, Math.min(1, v - n));
       gain(n);
       st.sum = (st.sum || 0) + n;
       S.run.hand += n;
@@ -547,6 +568,10 @@
     const holdStreak = () => {
       if (S.streak.n) S.streak.left = Math.max(S.streak.left, D.streakTime);
       S.quiet = 0;
+    };
+    // Nor is it while you are paying for something, or while everybody croaks and there is not a fly left in the sky. Neither of those wakes anybody.
+    const waitStreak = () => {
+      if (S.streak.n) S.streak.left = Math.max(S.streak.left, D.streakTime);
     };
     function fill() {
       const st = S.streak;
@@ -740,6 +765,7 @@
       if (!D.canCroak || S.croak > 0) return false;
       const n = Math.max(1, Math.floor(seconds(D.croakSecs) + D.click * D.swarm * x('croak.power')));
       gain(n);
+      waitStreak();
       S.croak = D.croakCool;
       S.run.croaks++;
       S.life.croaks++;
@@ -831,24 +857,82 @@
     function giveHat(id) {
       if (S.hats[id]) return false;
       S.hats[id] = 1;
+      if (free(id)) S.worn.push(id); // it needs no room, so it is on your head at once
       emit('hat', X.HAT[id]);
       return true;
+    }
+    const free = h => !!X.HAT[h] && !!X.HAT[h].free;
+    // As many hats as there is room for, the oldest goes first. One that takes up no room is never in the way.
+    function squeeze() {
+      while (S.worn.filter(h => !free(h)).length > D.hatSlots) S.worn.splice(S.worn.findIndex(h => !free(h)), 1);
     }
     function wear(id, onHead) {
       S.worn = S.worn.filter(h => h !== id);
       if (onHead && S.hats[id]) {
         S.worn.push(id);
-        while (S.worn.length > D.hatSlots) S.worn.shift();
+        squeeze();
       }
       recalc();
       emit('wear');
+    }
+
+    /* ---------- the king, and a little later the queen ---------- */
+    // How far this life has come, seen from this life: what a new one would pay, against all the spawn there ever was.
+    const ripe = () => (S.laid ? ((worth(S.life.made) - S.based) * x('spawn')) / S.laid : (S.run.made / X.META_AT));
+    // The queen waits for the second life: one new idea at a time. And for the king to have had some time to himself.
+    const wanted = () =>
+      S.run.court ? '' : !S.run.king ? 'king' : !S.run.queen && S.life.metas > 0 && S.run.secs - S.run.since >= X.RIPE.after ? 'queen' : '';
+    const late = who => ripe() >= X.RIPE[who === 'king' && !S.life.metas ? 'first' : who];
+    // Nobody offers what would be no gift here: a tongue that you have not got, or rain where it never comes, or never stops.
+    const THERE = {
+      croak: () => D.canCroak,
+      tongue: canLick,
+      stretch: () => D.reach < topMark(),
+      rain: () => !X.POND[S.pond].fx.some(f => /^(never|always)\.rain$/.test(f[0]))
+    };
+    const suits = (q, who) => (!q.only || q.only === who) && (!X.TOAD[q.id] || !!S.met[q.id]) && (!q.needs || THERE[q.needs]());
+    // Three of all who are suited, drawn by lot. One time in two, one of the three queens is of the king's own kind.
+    function contenders(who) {
+      const all = X.ROYALS.filter(q => suits(q, who)).map(q => q.id),
+        out = [];
+      if (who === 'queen' && all.includes(S.run.king) && Math.random() < 0.5) out.push(...all.splice(all.indexOf(S.run.king), 1));
+      while (out.length < 3 && all.length) out.push(...all.splice(Math.floor(Math.random() * all.length), 1));
+      return out.sort(() => Math.random() - 0.5);
+    }
+    function court() {
+      const who = wanted();
+      if (!who || !late(who)) return;
+      const ids = contenders(who);
+      if (ids.length < 3) return; // then they wait until you know somebody else
+      S.run.court = { who, ids };
+      emit('court', S.run.court);
+    }
+    function crown(id) {
+      const o = S.run.court,
+        q = X.ROYAL[id];
+      if (!o || !q || !o.ids.includes(id)) return false;
+      S.run[o.who] = id;
+      S.run.court = null;
+      S.run.since = S.run.secs;
+      S.life[o.who + 's'] = (S.life[o.who + 's'] || 0) + 1;
+      if (q.up) S.up[q.up] = 1;
+      if (q.now) for (const T of X.TOADS) if (bought(T.id)) S.free[T.id] = (S.free[T.id] || 0) + q.now;
+      // Whatever they are good at begins now, and not when it would have been due.
+      if (q.odd) S.nextSpecial = Math.min(S.nextSpecial, q.odd);
+      S.run.brings = q.brings || '';
+      if (q.meal) S.stork = q.meal;
+      if (q.croak) S.croak = 0;
+      recalc();
+      emit('crowned', { who: o.who, id, couple: D.couple });
+      return true;
     }
 
     /* ---------- metamorphosis ---------- */
     // Spawn is paid on every fly you have ever eaten, less what has been paid already, so only going further than before is worth anything.
     const worth = made => (made < X.META_AT ? 0 : X.SPAWN.k * Math.pow(made / X.META_AT, X.SPAWN.pow));
     const spawnFor = made => Math.max(0, Math.floor((worth(made) - S.based) * x('spawn')));
-    const madeFor = spawn => X.META_AT * Math.pow((spawn / x('spawn') + S.based) / X.SPAWN.k, 1 / X.SPAWN.pow); // flies ever eaten to get that much
+    // Flies ever eaten to get that much. Below META_AT there is none at all, however little is asked for.
+    const madeFor = spawn => X.META_AT * Math.max(1, Math.pow((spawn / x('spawn') + S.based) / X.SPAWN.k, 1 / X.SPAWN.pow));
     function metamorphose() {
       recalc();
       if (!D.canMeta) return false;
@@ -877,6 +961,7 @@
       S.streak = { n: 0, left: 0 };
       S.cheer = { id: '', left: 0 };
       S.act = { id: '', left: 0, next: (S.flags.acts || 0) < X.ACTS.length ? 45 : 300 };
+      S.save = null;
       S.stork = 150;
       S.nextSpecial = 40;
       S.time = 0.33;
@@ -897,7 +982,7 @@
       if (body && X.BODY[body]) S.body = body;
       if (pond && X.POND[pond]) S.pond = pond;
       recalc();
-      S.worn = S.worn.slice(-D.hatSlots || S.worn.length);
+      squeeze();
       S.lead = S.lead.slice(0, D.leadSlots); // whoever has no place in this life
       S.toads.common = 1 + Math.floor(add('start.common'));
       S.met.common = 1;
@@ -941,7 +1026,7 @@
           touch();
           emit('dry');
         }
-      } else if (D.total > 0 && x('never.rain') === 1 && x('always.rain') === 1 && (S.rain.next -= dt) <= 0) rain();
+      } else if (D.total > 0 && x('never.rain') === 1 && !wetPond() && (S.rain.next -= dt) <= 0) rain();
       for (const b in S.buffs)
         if ((S.buffs[b] -= dt) <= 0) {
           delete S.buffs[b];
@@ -1004,8 +1089,24 @@
           w = Math.floor(a);
         S.acc.cane = a - w;
         if (w) {
-          S.free.cane = Math.min(D.caneCap, (S.free.cane || 0) + w);
+          S.free.cane = Math.max(S.free.cane || 0, Math.min(D.caneCap, (S.free.cane || 0) + w));
         }
+      }
+      if (add('nursery')) {
+        let id = '';
+        for (const q of X.TOADS) {
+          const k = 'new ' + q.id,
+            a = (S.acc[k] || 0) + add('nursery') * bought(q.id) * dt,
+            room = bought(q.id) * add('nursery.room') - (S.run.joined[q.id] || 0), // or there would be thousands by the morning
+            w = Math.min(Math.floor(a), room);
+          S.acc[k] = a % 1;
+          if (w < 1) continue;
+          S.free[q.id] = (S.free[q.id] || 0) + w;
+          S.run.joined[q.id] = (S.run.joined[q.id] || 0) + w;
+          if (!id || Math.random() < 0.5) id = q.id;
+          touch();
+        }
+        if (id && loud) emit('joined', id); // one of them will do
       }
       if (add('stork') && (S.stork -= dt) <= 0) {
         S.stork = 120 + Math.random() * 80;
@@ -1026,7 +1127,8 @@
       // odd flies come and go
       if (off === 1 && (S.nextSpecial -= dt) <= 0) {
         S.nextSpecial = D.specialEvery * (0.6 + Math.random() * 0.8);
-        if (S.life.caught >= 30 && S.specials.length < 4) spawnSpecial(unseen ? friend() : '');
+        if (S.life.caught >= 30 && S.specials.length < 4) spawnSpecial(unseen ? friend() : S.run.brings);
+        S.run.brings = '';
       }
       for (let i = S.specials.length - 1; i >= 0; i--) {
         const s = S.specials[i];
@@ -1061,6 +1163,7 @@
         touch();
         emit('act', { act: q, first: n <= X.ACTS.length });
       }
+      if (S.save) saveUp();
       if ((autoT += dt) > 0.5) {
         autoT = 0;
         autobuy();
@@ -1069,16 +1172,67 @@
         achT = 0;
         checkMarks();
         checkAch(loud);
+        court();
+        if (S.life.caught >= 250) giveHat('propeller');
         if (S.life.bestStreak >= 500) giveHat('mushroom');
         if (loud && S.quiet >= 600) giveHat('snail');
         if (S.life.pets >= 100) giveHat('toad');
       }
     }
+    /* ---------- what is bought without you ---------- */
+    const KINDS = ['toads', 'stretch', 'up'],
+      knows = k => add('auto.' + k) > 0,
+      wants = k => knows(k) && S.auto[k] !== 0;
+    const instincts = () => KINDS.filter(knows); // the ones that go shopping. The one that croaks does not
+    // Is this kind bought by itself? Without a kind: is anything? The switches in the shop and in the settings show this and nothing else.
+    const buying = k => !S.auto.off && (k ? wants(k) : KINDS.some(wants));
+    // Without a kind it is the big switch, which remembers what was on. While that is off, so is everything under it, so whoever
+    // switches one of them on then means that one, and not the others as well.
+    function setBuying(k, on) {
+      if (!k) {
+        if (on && !KINDS.some(wants)) for (const q of instincts()) S.auto[q] = 1;
+        S.auto.off = on ? 0 : 1;
+      } else if (on && S.auto.off) {
+        for (const q of instincts()) S.auto[q] = q === k ? 1 : 0;
+        S.auto.off = 0;
+      } else if (!S.auto.off) S.auto[k] = on ? 1 : 0;
+    }
+    // Saving up: one thing you have set your heart on. Until you have it nobody buys anything else by themselves, and the moment
+    // there is enough for it, it is yours. You asked for that one yourself, so it comes whether the big switch is on or off.
+    function goalCost(q = S.save) {
+      if (!q) return 0;
+      if (q.k === 'up') return X.UP[q.id] && upOpen(X.UP[q.id]) ? upCost(X.UP[q.id]) : 0;
+      if (q.k === 'toad') return row(q.id) && toadShown(q.id) ? toadCost(q.id, q.n) : 0;
+      return q.k === 'stretch' && D.reach < topMark() ? stretchCost() : 0;
+    }
+    function saveFor(k, id = '', n = 1) {
+      const q = { k, id, n: k === 'toad' ? Math.max(1, Math.floor(n) || 1) : 1 };
+      if (!instincts().length || !goalCost(q)) return false;
+      S.save = q;
+      return true;
+    }
+    const stopSaving = () => (S.save = null);
+    // It has been bought, by whoever it was. If that was only some of them, you go on saving for the rest.
+    function got(k, id, n = 1) {
+      const q = S.save;
+      if (!auto) waitStreak(); // a hand that is paying cannot catch anything
+      if (q && q.k === k && q.id === id) S.save = q.n > n ? { ...q, n: q.n - n } : null;
+    }
+    function saveUp() {
+      const q = S.save,
+        c = goalCost(q);
+      if (c && S.flies < c) return;
+      auto = unseen; // if you are there, it is as good as having pressed the button
+      const ok = !!c && (q.k === 'up' ? buyUp(q.id) : q.k === 'toad' ? buyToad(q.id, q.n) : buyStretch());
+      auto = false;
+      S.save = null; // and if it is no longer for sale, there is nothing to save up for
+      if (ok) emit('saved', { ...q, cost: c, unseen });
+    }
     // The instincts. Each has one rule: toads that cost under a fifth of your flies, stretches under a third, upgrades under a half.
     function autobuy() {
-      const on = k => add('auto.' + k) && S.auto[k] !== 0;
+      const on = k => !S.save && buying(k);
       auto = true;
-      if (on('up')) for (const u of upgradesOpen()) if (!u.rival && upCost(u) <= S.flies * 0.5) buyUp(u.id);
+      if (on('up')) for (const u of upgradesOpen()) if (upCost(u) <= S.flies * 0.5) buyUp(u.id);
       if (on('stretch')) for (let i = 0; i < 20 && stretchCost() <= S.flies * 0.34; i++) if (!buyStretch()) break;
       if (on('toads'))
         for (let i = X.TOADS.length - 1; i >= 0; i--) {
@@ -1087,7 +1241,7 @@
           for (let k = 0; k < 12 && toadCost(id) <= S.flies * 0.2; k++) buyToad(id);
         }
       auto = false;
-      if (on('croak') && !S.croak) croak(true);
+      if (wants('croak') && !S.croak) croak(true);
     }
     function checkAch(loud) {
       for (const a of X.ACH || [])
@@ -1140,9 +1294,11 @@
       bought,
       steps,
       nextStep,
+      toTwice,
       toadCost,
       toadMax,
       stretchCost,
+      stretchesTo,
       upCost,
       geneCost,
       geneOpen,
@@ -1153,6 +1309,12 @@
       buyStretch,
       buyUp,
       buyGene,
+      instincts,
+      buying,
+      setBuying,
+      saveFor,
+      stopSaving,
+      goalCost,
       refund,
       catchFly,
       // so many seconds of what the pond makes, paid at once
@@ -1164,6 +1326,7 @@
       catchString,
       mouthful,
       holdStreak,
+      waitStreak,
       catchSpecial,
       canLick,
       cheer,
@@ -1190,6 +1353,9 @@
       putBack,
       ladder: LADDER,
       metamorphose,
+      crown,
+      contenders,
+      ripe,
       hatch,
       eatMoon,
       seconds,
@@ -1200,7 +1366,15 @@
       kinds,
       touch
     });
+    // The log and the stork used to be for sale. Whoever had bought one has him still: he is the king of that life.
+    if (!X.ROYAL[S.run.king]) S.run.king = (X.ROYALS.find(q => q.up && S.up[q.up]) || { id: '' }).id;
+    if (!X.ROYAL[S.run.queen]) S.run.queen = '';
+    for (const q of X.ROYALS) if (q.up && q.id !== S.run.king) delete S.up[q.up]; // there is only one king, also if you have bought another one where they were still for sale
+    if (typeof S.run.joined !== 'object' || !S.run.joined) S.run.joined = {};
+    const o = S.run.court;
+    if (o && !(/^(king|queen)$/.test(o.who) && !S.run[o.who] && Array.isArray(o.ids) && o.ids.length && o.ids.every(id => X.ROYAL[id]))) S.run.court = null;
     recalc();
+    if (S.save && !saveFor(S.save.k, S.save.id, S.save.n)) S.save = null; // whatever was saved, it has to be something that can be had here
     R.wake();
     return g;
   }

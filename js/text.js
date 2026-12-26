@@ -8,21 +8,33 @@
 
   const BEATS = [
     { id: 'more', when: S => S.life.caught >= 2, until: S => S.life.caught > 14, say: 'There are more flies.' },
-    { id: 'twitch', when: S => S.life.caught >= 6, until: S => S.life.caught > 40, say: 'Something in your neck has started to twitch.' },
-    { id: 'reflex', when: S => S.up.reflex1, until: S => S.life.caught > 80, say: 'You did not do that. Your tongue did that.' },
+    {
+      id: 'twitch',
+      tag: 'neck', // SAY.reflex has the same one, so if this is still waiting to be said by then, it is not said
+      when: S => S.life.caught >= 6,
+      until: S => S.up.reflex1 || S.life.caught > 40,
+      say: 'Something in your neck has started to twitch.'
+    },
     {
       id: 'still',
-      when: S => S.flags.bent && S.life.settled >= 1,
+      when: S => S.flags.bent && S.life.settled >= 1 && S.run.secs > 70, // there is enough to look at before that
       say: 'It was sitting still. Your other toads cannot see a fly unless it moves. You can.'
     },
     {
       id: 'eleven',
-      when: S => S.run.stretch >= 1,
+      when: S => S.run.stretch >= 2, // the first one licks your eyebrow, and that is quite enough for one stretch
       until: S => S.run.stretch > 5,
       say: 'Your tongue is longer than it was. This is not how tongues work.'
     },
     { id: 'ten', when: (S, D) => D.total >= 10, until: (S, D) => D.total > 30, say: 'There are ten of you now. Somebody has suggested a rota.' },
-    { id: 'croak', when: S => S.up.croak1, say: 'There is a button on the water. You feel you should press it.' },
+    { id: 'croak', when: S => S.up.croak1, until: S => S.life.croaks > 0, say: 'There is a button on the water. You feel you should press it.' },
+    {
+      id: 'night',
+      when: S => S.life.nights === 1 && S.time > 0.64, // it begins at 0.56 by the clock, but it takes its time to get dark
+      until: S => S.time > 0.92,
+      p: 3,
+      say: 'It has been evening this whole time. Now it is night.'
+    },
     {
       id: 'tadpole',
       when: S => S.life.made >= 1e5,
@@ -54,6 +66,11 @@
       say: 'Somebody has turned up who is not a frog. Everybody is being very polite.'
     },
     { id: 'third', when: S => S.life.metas >= 2 && S.run.secs > 5, say: 'You are getting quite good at hatching.' },
+    {
+      id: 'shopping',
+      when: (S, D, g) => g.instincts().length > 0 && S.run.secs > 15,
+      say: 'They do some of the shopping without you. The switch for that is at the top of the shop.'
+    },
     { id: 'hats', when: S => S.worn.length >= 3, say: 'Three hats. A heron saw you, and left.' },
     {
       id: 'halfway',
@@ -65,15 +82,16 @@
   const SAY = {
     start: 'You are a toad. There is a fly.',
     first: 'You are a toad. There was a fly.',
+    reflex: 'You did not do that. Your tongue did that.',
     bent: 'This one has a bent wing.',
     missed: 'It got away.',
-    bored: 'It had a look at you, and left.',
-    daisy: 'It is sitting on a daisy, 30 cm away. Your tongue is 10.',
+    daisy: 'It is sitting on a daisy, 30 cm away. You could start there.',
     night: 'It gets dark. The flies do not mind. Neither do the tree frogs.',
     rain: 'Rain. Everybody looks up.',
     wall: 'There is a fly on the wall. Not in the pond. On the wall.',
     wallGot: 'You did not know you could do that either.',
     silk: 'You have eaten the wrapping as well.',
+    shop: 'That was not a fly. It has prices on it.',
     moon: [
       'That is the Moon. It is 384,400 kilometres away. You have {reach}.',
       'Still the Moon.',
@@ -84,6 +102,7 @@
       'You would need a much longer tongue.',
       'One day.'
     ],
+    moonShort: 'The Moon. 384,400 km away. You have {reach}.', // the first of those, for a phone, where it has to be said in one breath
     noTongue: 'You have no tongue. You wave at it.',
     ready: 'You can reach it.'
   };
@@ -266,7 +285,58 @@
     ['The giga frog has moved over a little. The water is still coming back.', S => own(S.giga)],
     ['Somebody came down to the water. They saw you moving about, and thought better of it.', S => S.life.metas && !Object.keys(S.guests).length]
   ];
+  // The frogs want a king, and later on a queen. All of it has to do for either of them.
+  const COURT = {
+    TITLE: { king: 'The frogs want a king', queen: 'The frogs want a queen' },
+    LASTS: 'For the rest of this life.',
+    // said once ever
+    WANTED: { king: 'The frogs want a king. Three of them are willing.', queen: 'Now the frogs want a queen. Nobody has asked the king.' },
+    COUPLE: 'They make a lovely couple. You are in the middle of it.',
+    // the first time that somebody of this kind is crowned. The log and the stork have theirs among the beats
+    CROWNED: {
+      common: 'Without the crown nobody could tell you which one it is.',
+      peeper: 'The speech was one word. They heard it in the next village.',
+      redeye: 'The evening has been asked to stay.',
+      bullfrog: 'The crown has been eaten once already. It came back.',
+      dart: 'Everybody has bowed, from a distance.',
+      surinam: 'There are sixty heirs already. They are in the back.',
+      wood: 'The crown is frozen on. It saves time in the morning.',
+      cane: 'There was only one when the ceremony began.',
+      spadefoot: 'It is raining on the coronation. It is meant to.',
+      glass: 'It is going to be a very transparent government.',
+      flying: 'The throne was missed twice. It has been moved.',
+      purple: 'It was a private ceremony. You were told about it.',
+      goliath: 'The lily pad has been told that it is an honour.',
+      clawed: 'There is also a spare.'
+    },
+    // what they say while they wait, and one of the other two afterwards
+    ASKED: {
+      all: ['I brought my own crown', 'no hurry', 'I can wait', 'it is only for the one life', 'I would be no trouble', 'take your time', 'who, me'],
+      log: ['...'],
+      stork: ['I love frogs', 'you look well', 'I get on with everybody']
+    },
+    LOST: ['I was only asking', 'good choice', 'another time, then', 'it was a bit tight anyway', 'I would have said the same'],
+    // and what they say when they reign
+    REIGN: {
+      all: ['we are damp', 'that is our head', 'we were asleep', 'we are a rock', 'we are busy', 'we have had lunch', 'mind the crown', 'you may go on', 'we did not see that', 'carry on'],
+      redeye: ['leave the light off'],
+      bullfrog: ['are you a gift', 'we are peckish'],
+      dart: ['do not kiss the hand'],
+      surinam: ['mind the heirs'],
+      wood: ['one moment, our heart'],
+      cane: ['there are more of us'],
+      spadefoot: ['is it still raining'],
+      glass: ['we have nothing to hide'],
+      flying: ['we meant to do that'],
+      purple: ['we are not at home'],
+      goliath: ['we have moved the rock'],
+      clawed: ['the other one of us said you would come'],
+      log: ['...'],
+      stork: ['you look well', 'do stand closer', 'who is next']
+    }
+  };
   const CARDS = [
+    { at: 'daisy', text: 'I am writing this on a daisy. It is thirty centimetres from your face. You look well. You look hungry, actually.' },
     { at: 'gnome', text: 'Nice try. The gnome says hello. He has not said it out loud, but you can tell.' },
     { at: 'cattail', text: 'You can see the whole pond from up here. You are smaller than you think.' },
     { at: 'giraffe', text: 'Have met a giraffe. Its tongue is half a metre long. It did not catch me either.' },
@@ -300,7 +370,7 @@
     },
     ups = S => {
       let n = 0;
-      for (const k in S.up) n++;
+      for (const k in S.up) if (!X.UP[k] || !X.UP[k].royal) n++;
       return n;
     },
     own = o => {
@@ -377,7 +447,7 @@
     ['t8', 'Warm-hearted', 'Thaw the ice 25 times', S => S.life.thaws >= 25, 'The heart always goes first. You find that encouraging.'],
     ['t9', 'Nobody has said anything', 'Have an axolotl', S => S.axo >= 1, 'It is going to come up eventually.'],
     ['t10', 'Still not frogs', 'Have 10 axolotls', S => S.axo >= 10, 'There are ten of them now. They have started a club. It is for frogs.'],
-    ['t11', 'Long live the king', 'Lose 10 toads to the stork', S => S.life.eaten >= 10, 'He has your interests at heart. And in his neck.'],
+    ['t11', 'Long live the king', 'Crown the stork, and lose 3 toads to him', S => S.life.eaten >= 3, 'He has your interests at heart. And in his neck.'],
     ['m1', 'Above the reeds', 'Lick the tallest bulrush', S => S.marks.cattail, 'Dragonflies are pretending not to be impressed.'],
     ['m2', 'Weather', 'Lick a cloud', S => S.marks.cloud, 'Somebody in the village has cancelled a picnic because of you.'],
     ['m3', 'The condition of the frog is uncertain', 'Get to space, according to NASA', S => S.marks.space80, 'It usually is.'],
@@ -401,7 +471,7 @@
     ['l3', 'Old soul', 'Metamorphose 15 times', S => S.life.metas >= 15, 'You have been here before. You have been here before.'],
     ['l4', 'In a hurry', 'Finish a life in under 10 minutes', S => S.life.metas && S.life.fastest <= 600, 'You did not stop to smell anything.'],
     ['l5', 'Somebody else', 'Live as 5 different animals', S => own(S.bodies) >= 5, 'It turns out they are all just hungry.'],
-    ['h1', 'Something on your head', 'Wear a hat', S => S.worn.length >= 1, 'Taller, mainly.'],
+    ['h1', 'Something on your head', 'Wear a hat', S => S.worn.some(h => h !== 'propeller'), 'Taller, mainly.'],
     ['h2', 'Too much', 'Wear three hats', S => S.worn.length >= 3, 'The top one has its own weather.'],
     ['h3', 'Hat stand', 'Own 10 hats', S => own(S.hats) >= 10, 'You only have the one head. For now.'],
     ['p1', 'Well travelled', 'Earn a star in 4 ponds', S => own(S.stars) >= 4, 'They were all slightly wrong. You miss them all.'],
@@ -476,5 +546,5 @@
 // What the others say when you have had enough.
   const BURPED = ['pardon', 'charming', 'better?', 'I felt that', 'seven out of ten', 'not at the table', 'was that the drains', 'bless you', 'my hat has moved', 'eight. a strong eight'];
     TE.text = {
-    BURPED, MOVED, BROODY, BANK, BEATS, SAY, PET, PETS, NAMES, CARDS, MUM, QUIET, PRIDE, DAYS, AGES };
+    BURPED, MOVED, BROODY, BANK, BEATS, SAY, PET, PETS, NAMES, CARDS, COURT, MUM, QUIET, PRIDE, DAYS, AGES };
 })(typeof window !== 'undefined' ? window : globalThis);

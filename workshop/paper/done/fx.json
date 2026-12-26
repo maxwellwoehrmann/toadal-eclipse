@@ -1,0 +1,38 @@
+{
+ "key": "fx",
+ "passed": false,
+ "state": "The third round of the artist's own work, handed in after the second strict look (OPEN.md, part 2, fx). It is NOT a pass: nobody but the artist has looked at it since. Its one must and all of its shoulds are dealt with; each is named in numbers.",
+ "files": [
+  "things/fx.js",
+  "things/fx-2.js",
+  "things/fx-3.js",
+  "things/fx.data.json",
+  "things/fx.press.py",
+  "things/fx.press.sh",
+  "bake/fx.json",
+  "out/fx-1.webp",
+  "out/fx-2.webp",
+  "out/fx.json",
+  "bake/fx-src/baked.js",
+  "bake/fx-src/done.js",
+  "bake/fx-src/face.js",
+  "bake/fx-src/numbers.txt",
+  "bake/fx-src/proof1.js",
+  "bake/fx-src/proof2.js",
+  "bake/fx-src/proof3.js",
+  "bake/fx-src/proof4.js",
+  "bake/fx-src/stage.js",
+  "bake/fx-src/state.txt",
+  "bake/fx-src/weak.txt"
+ ],
+ "proof": [
+  "proof/fx-3.jpg",
+  "proof/fx-4.jpg",
+  "proof/fx-1.jpg",
+  "proof/fx-2.jpg"
+ ],
+ "kb": "out/fx-1.webp 93 KB, out/fx-2.webp 199 KB (a player loads one of them), out/fx.json 17 KB: 43 things, 297 pictures in each density. Pressed with a palette and without loss: PY=../things/fx.press.sh node bake.js ../bake/fx.json --out ../out --name fx --density 1,2 (in paper/kit). Without PY= they weigh twice as much. Rings, strokes, wakes, scratches, cracks and the large crown are outlines and weigh nothing.",
+ "left_out": "None of the 80 names is missing: bake/fx-src/proof1.js paints every one by its name and stops if one is not in the list. One thing cannot be done from here: the great burp of parcel powers is to be made of puff.mint as it is now, not of the fifteen torn curls (fx.data.json, how.others).",
+ "numbers": "Everything stands in things/fx.data.json; things/fx-3.js (FXPLAY) does all of it and may be taken over.\nORDER OF PAINTING (the same in how.order, at the head of fx-3.js, and in the proofs): 1. X.water: rings, shadows of drops, the floating leaf. 2. X.behind: BEHIND EVERYBODY, painted before the first animal and not just before him: the nine strokes of your own star, the drops of a catch, the snippets of an odd one, a coronation, a knock on a head. 3. The animals, he among them. 4. X.hits: your own star, its three pictures and nothing else. 5. Your tongue and what it holds. 6. X.air: everything else. A face stays free of everything that is not in it. bake/fx-src/face.js counts it: 50 common and 50 odd flies off his own head on a telephone (r 40) and as many anywhere in the sky, 60 pictures each; no stroke, drop or snippet ever lay before an eye or in his mouth. The star itself may lie over an eye for its 0.055 s: it is meant to stand whole between him and his tongue.\nTHIRD ROUND, what else has changed. caught: a fly that sits lower than the water behind him has its water 0.03 U under it, so the two drops always leave from the fly. shine: the place of the glint turns with the crown (x, y, w, degrees); the glint itself never turns. Sneeze: the drops begin 0.006 to 0.041 U outside the corner of the mouth and are half as large again; call sneeze(x, y, corner). Burp and steam: chance says which side is which and which cut begins. Steam: four puffs, 0.11 s apart. Bubble: a hoop cut by hand, thickest at the lower left, thinner on the small one. puff.slate is off the sheet. puff.sand has a top of pale straw.\nAIR OUT OF A MOUTH (how.mouth), for burp, steam, spit: from the middle of the opening straight up between the eyes, 20 of his units wide and whole, until all of it is 62 units above the middle of the mouth; only then it parts, opens, tears. At most five, 0.09 s apart.\nPUFFS: pictures 0 cloud, 1 torn into three level strips, 2 three slivers, 3 4 5 the other cut; px is the width, half as high, foot 0.2 of the width under the middle.\nSMOKE climbs 0.096 U; divide its width by 0.66, 0.86, 0.95, 1 for pictures 0 to 3. BUBBLE baked at 44, burst good to 62 px.\nbits.catch: the water they fall into lies 0.17 U above the middle of his leaf. bits.odd: off the rim of the star (0.8 to 1.05 r), not out of the fly's face.\nGLINT: w the width of the crown with its balls, length 0.235 w, all three pictures in one place; under 5 px none. X.shine. Coronation: only the upper half of the gold ring, all of it behind the crown and his head. X.crowned.\nWAKE: give FXLINES.wake the trail as water.js keeps it, with cut; it begins new lines itself at cuts and at turns over 60 degrees and softens corners. FXLINES.scar: the same trail.\nCROWN of water: stamp baked at 260; for anybody wider than 170 px, and wherever somebody lands IN it, FXLINES.crownPath(step, 9 or 7), the same cut in layers back, floor, [he], front, shade: X.splash(..).hold = 1, X.wall(c, crown, 'back' or 'front'). Paints for every hour in line.crown. Rings under a crown, under drops and round the jet take line.crown[hour].front[0]; all others light[hour].\nJET never without rings and drops: X.fountain(x, y, height) in every picture.\nNAMES: a stamp is called puff.mint, bit.gold, seed.petal.red in the table of the game. frames holds short names of the pictures for TE.sheets, pictures says what each one is.\nNever turn, mirror or fade a stamp. Star behind fly and tongue, 1.85 times as wide as the fly is drawn (odd ones 2).\nTOOLS in bake/fx-src, all run in node alone: stage.js (the approved pond in layers), proof1 to proof4, face.js, baked.js (is every baked picture the present cut?), done.js.",
+ "weak": "Seen only as stills: how fast a cloud tears, or whether rising drops with their tails down look odd for their tenth of a second, has to be judged in the game. Nothing has run in a browser or in the game. The star covers part of one of his eyes, now and then all of it, for its three pictures when the fly sat on his own head; the strict look wanted it whole and in front, but the owner should see it once. The sneeze is quiet: mint drops of 6 to 9 px on a green shoulder, plain only once they are past him. Dust reads well on clay by evening and is still quiet on clay by day; both are flat guesses until that pond is cut, and so is the ice, on which its own chips are pale. By day the smoke rings are pale on a pale sky, and when all three are up they look a little like a spring. Pressed to 256 colours, four of the 594 pictures (the thin side views of the red and the clay petal, about 15 px in the game) have a slightly paler edge than their cut. The crown of water exists twice, as stamp and as outlines; if the engine takes the outlines, both crowns can leave the sheet."
+}

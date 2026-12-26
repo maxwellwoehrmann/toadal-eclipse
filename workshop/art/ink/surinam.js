@@ -1,0 +1,53 @@
+/* SURINAM TOADS. She is as flat as a tray and lies ON the water like a leaf, so she is built from above, from her measured outline (refs animals/surinam.md, head = 64), turned to where she is going and then
+   laid down by the slope of the picture. What makes them themselves: head and body in ONE piece, a rectangle that runs into a wide shallow beak ; the whole front rim is mouth, with a narrow pale strip of
+   jaw under it and ragged flaps at its corners ; two black beads for eyes, far apart, right on the rim ; arms like handlebars, four thin fingers, and every finger ends in a star ; two enormous webbed
+   fans ; and a back full of equal round lids, soft as cushions, with somebody living under each. */
+(function (root) {
+  'use strict';
+  const I = root.Ink, K = root.Kin = root.Kin || {}, C = K.surinam = {};
+  const S = (g, p, w, x) => I.stroke(g, p, { w, ...x });
+  // half of her outline: [behind the tip of the snout, half width, corner]
+  const HALF = [[-1, 6], [-7, 13], [-16, 22], [-25, 31, 1], [-22, 39, 1], [-31, 36], [-33, 41, 1], [-40, 38.5], [-58, 43.5], [-82, 46], [-108, 45.5], [-130, 42], [-146, 29], [-155, 10]];
+
+  /* o.dir where she is heading, in degrees (90 = towards us) ; o.flat how far she is laid down ; o.fans [left, right] 0 folded .. 1 wide open ; o.arms 0 forward .. 1 thrown back ; o.young [a, b] who is climbing out */
+  const toad = (g, o = {}) => { const c = Lt.bark, d = Lt.barkd, l = Lt.barkl, f = (o.dir ?? 52) / 57.3, q = o.flat ?? 0.62, F = [Math.cos(f), Math.sin(f)], L = [-Math.sin(f), Math.cos(f)], [hx, hy] = I.here(g), M = o.mid ?? 78;
+    const T = (a, b, z = 0) => [(a + M) * F[0] + b * L[0], ((a + M) * F[1] + b * L[1]) * q - z], P = (list, z = 0) => list.map(([a, b, k]) => { const r = T(a, b, z); if (k !== undefined) r.push(k); return r; }), dome = (a, b) => 5 * (1 - (b / 48) ** 2) * I.step(-6, -50, a) * I.step(-160, -120, a), far = b => T(0, b)[1] < T(0, -b)[1]; // which side is further from us
+    const out = HALF.concat(HALF.slice().reverse().map(([a, b, k]) => [a, -b, k])), body = P(out);
+    // a fan: five pale toes, and between them the web hangs in scallops
+    const fan = (s, open) => { const a0 = [-114, s * 60], tips = [[-134, 92], [-116, 106], [-92, 108], [-72, 98], [-62, 80]].map(([a, b], i) => { const u = (i - 2) / 2, A = a0[0] - 6 + (a - a0[0] + 6) * (0.35 + 0.65 * open), B = s * (60 + (b - 60) * (0.9 + 0.1 * open)); return open < 0.5 ? [a0[0] - 34 - 8 * Math.abs(u) + u * 5, s * (66 + u * 11)] : [A, B]; }), W = [T(...a0)]; tips.forEach((t, i) => { W.push([...T(a0[0] + (t[0] - a0[0]) * 0.96, a0[1] + (t[1] - a0[1]) * 0.96), 1]); if (i < 4) { const n = tips[i + 1], m = [(t[0] + n[0]) / 2, (t[1] + n[1]) / 2]; W.push(T(m[0] + (a0[0] - m[0]) * 0.16, m[1] + (a0[1] - m[1]) * 0.16)); } });
+      I.form(g, W, { col: Lt.mix(d, c, 0.3), w: 4, seed: 4 + s, from: 0.3, back: 1.6 }); tips.forEach((t, i) => { const A = T(...a0), B = T(...t), m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - 1.2]; S(g, [[...A, 1.15], [...m, 0.95], [...B, 0.4]], 4.4, { col: Lt.mix(Lt.straw, c, 0.25), seed: i, cap: [1, 0.6] }); });
+      I.form(g, I.limb([[...T(-126, s * 28), 22], [...T(-134, s * 52), 19], [...T(-116, s * 61), 11]], { ends: [0.6, 0.5] }), { col: c, w: 4.2, seed: 1 + s, back: 1 }); };
+    // an arm: out, bend, forward ; and at the end of every finger a star
+    const arm = s => { const w = o.arms ?? 0, A = T(-36, s * 34), E = T(-30 - 26 * w, s * 64), H = T(-2 - 62 * w, s * (72 + 8 * w)), wr = [-2 - 62 * w, s * (72 + 8 * w)]; const M1 = T(-35 - 18 * w, s * 51), M2 = T(-15 - 46 * w, s * 71); I.form(g, I.limb([[...A, 16], [...M1, 15], [...E, 14], [...M2, 11], [...H, 8]], { ends: [0.4, 0.6], n: 12 }), { col: c, w: 4.2, seed: 8 + s, back: 1.2, skip: [[...A, 13]] });
+      for (const [i, [a, b]] of [[19, 57], [26, 69], [25, 82], [15, 93]].entries()) { const t = w ? [wr[0] - a * 0.9, wr[1] + s * (b - 72)] : [a, s * b], B = T(...t), m = [(H[0] + B[0]) / 2, (H[1] + B[1]) / 2 - 1]; S(g, [[H[0] - hx * 1.4, H[1] - hy * 1.8, 1.1], [m[0] - hx * 1.4, m[1] - hy * 1.8, 0.8], [B[0] - hx * 1.4, B[1] - hy * 1.8, 0.7]], 6, { seed: i }); S(g, [[...H, 1.15], [...m, 0.8], [...B, 0.75]], 3.8, { col: Lt.mix(Lt.strawl, c, 0.2), seed: i }); const d0 = Math.atan2(B[1] - H[1], B[0] - H[0]); for (const k of [-1.1, -0.36, 0.36, 1.1]) S(g, [[...B, 1], [B[0] + Math.cos(d0 + k) * 4.6, B[1] + Math.sin(d0 + k) * 4.6, 0.3]], 2, { col: Lt.mix(Lt.strawl, c, 0.2), seed: i, cap: [0, 0.4] }); } };
+    // her own picture in the water, right under her: that is what makes her lie on it
+    if (o.wet !== 0) { const plain = HALF.filter((_, i) => i < 3 || i > 6); I.shape(g, P(plain.concat(plain.slice().reverse().map(([a, b]) => [a, -b]))).map(([x, y]) => [x * 1.02 - hx * 4, y + 9]), { col: Lt.duskd, seed: 5, rough: 1.4 }); }
+    const [n1, n2] = far(1) ? [1, -1] : [-1, 1], fo = o.fans || [1, 1]; fan(n1, fo[n1 > 0 ? 1 : 0]); arm(n1); fan(n2, fo[n2 > 0 ? 1 : 0]);
+    // the jaw: a narrow strip under the front rim, seen only where the rim is turned to us
+    const rim = [[-25, 31], [-16, 22], [-7, 13], [-1, 6], [0, 0], [-1, -6], [-7, -13], [-16, -22], [-25, -31]], R = P(rim); I.shape(g, R.concat(R.slice().reverse().map(([x, y]) => [x, y + 7])), { seed: 6 }); I.shape(g, R.concat(R.slice().reverse().map(([x, y]) => [x, y + 4.6])), { col: Lt.mix(Lt.strawl, c, 0.4), seed: 7 });
+    I.form(g, body, { col: c, w: 0, seed: 5, back: 1.8, rough: 0.8, inside: () => { // the far side of the tray in shade, and a few paler blotches
+      const e = n => P(out.slice(n[0], n[1])), side = -hx > 0 ? 1 : -1; for (const [a, b, r, k] of [[-44, 14, 8, 0.6], [-40, -20, 9, 0.5], [-22, 4, 7, 0.5], [-138, -10, 9, 0.5]]) { const B = []; for (let i = 0; i < 9; i++) { const t = i / 9 * 6.283; B.push(T(a + Math.cos(t) * r, b + Math.sin(t) * r * (1 + k))); } I.shape(g, B, { col: Lt.mix(c, l, 0.3), seed: 20 - a, rough: 1.4 }); } } });
+    I.inside(g, body, () => I.edge(g, body, { w: 13, seed: 25, from: -0.1, col: d }), { seed: 5, rough: 0.8 }); I.edge(g, body, { w: 5, seed: 55, slip: 0.2, skip: [[...T(-30, n1 * 39), 18]] }); I.inside(g, body, () => I.broom(g, P([[-150, -n1 * 14], [-128, -n1 * 42], [-86, -n1 * 48], [-46, -n1 * 44]]).map((q, i) => [...q, [0.02, 1, 1, 0.02][i]]), 26, n1 > 0 ? -1 : 1, 26, { col: Lt.mix(d, I.INK, 0.4), dry: [0.56, 0.68, 1] }), { seed: 5, rough: 0.8 });
+    /* the tenants. A lid is a cushion: a little light on top, its shade on the far side. They were pushed in one by one by somebody who was not measuring, so they lie close together and in no rows,
+       large and small, thickest in the middle of her back */
+    const Y = o.young, lid = (a, b, r, f = 1, col) => { const z = dome(a, b), v = (dx, dy, k) => { const A = T(a, b, z), q = []; for (let i = 0; i < 8; i++) { const t = i / 8 * 6.283; q.push([A[0] + dx + Math.cos(t) * r * k, A[1] + dy + Math.sin(t) * r * k * 0.74]); } return q; }; I.shape(g, v(-hx * 1.5, -hy * 1.7, 1.04), { col: d, seed: a - b, rough: 0.4 }); I.shape(g, v(0, 0, 0.98), { col: col || Lt.mix(c, l, 0.26 * f), seed: a - b, rough: 0.4 }); };
+    for (const [a, b, r] of [[-60, -9, 4.6], [-62, 11, 5.4], [-66, -27, 5.2], [-70, 27, 4.4], [-74, 0, 6.4], [-76, -16, 4.6], [-79, 15, 5], [-81, -34, 4.4], [-84, 34, 5.4], [-87, -7, 4.4], [-88, -23, 6.2], [-91, 5, 5.2], [-94, 21, 6], [-99, -12, 5.6], [-100, -34, 5.2], [-101, 35, 4.2], [-105, 9, 6.2], [-109, -24, 4.8], [-110, 25, 5.2], [-114, -6, 4.6], [-118, -36, 3.8], [-119, 13, 4.4], [-122, 31, 4], [-122, -17, 5.8], [-128, 2, 5.2], [-132, 19, 4.6], [-135, -12, 4.2], [-141, 5, 3.8]]) { if (Y && Math.hypot(a - Y[0], b - Y[1]) < 13.5) continue; lid(a, b, r); }
+    /* and one of them is moving out. The hole is behind and above its head: a rim of her own skin, dark in the middle, and the lid leans back from it like the lid of a pot. Nothing is dark under its chin,
+       there lie its two arms on her back, and it looks where she is going, not at us */
+    if (Y) { const A = T(Y[0], Y[1], dome(...Y)), N = p => p.map(([x, y, k]) => (k === undefined ? [A[0] + x, A[1] + y] : [A[0] + x, A[1] + y, k])), y = Lt.mix(Lt.straw, Lt.strawl, 0.35), yd = Lt.mix(y, d, 0.6);
+      I.shape(g, N([[-10.6, -3], [-8.6, -9.4], [-1, -12.4], [7.4, -10.6], [11, -4.6], [8, 0.6], [0, 2.6], [-7.6, 1.4]]), { col: Lt.mix(c, l, 0.42), seed: 9, rough: 0.5 }); I.shape(g, N([[-7.8, -3.4], [-5.8, -7.6], [0, -9.6], [6, -8], [8.4, -4], [5, -0.4], [-4, 0]]), { col: Lt.mix(d, I.INK, 0.35), seed: 10, rough: 0.5 });
+      // the lid, pushed back
+      I.shape(g, N([[-9.6, -11.4], [-4, -16.4], [4, -17], [10, -12.6], [4.4, -12], [-2, -12.6]]), { col: d, seed: 12, off: [-hx * 1.2, -hy * 1.2] }); I.shape(g, N([[-9.6, -11.4], [-4, -16.4], [4, -17], [10, -12.6], [4.4, -12], [-2, -12.6]]), { col: Lt.mix(c, l, 0.4), seed: 12 });
+      // two arms on her back, then the flat little head on top of them, turned to the side: one sees one eye and the tip of the nose
+      for (const s of [-1, 1]) { const P0 = [[s * 4 + 1, 1, 1], [s * 9 + 1, 3.4, 0.9], [s * 11.4 + 1, 8, 0.6]]; S(g, N(P0), 3, { col: y, seed: 4 + s }); for (const k of [-1, 0, 1]) S(g, N([[s * 11.4 + 1, 7.6, 0.8], [s * 12 + 1 + k * 2.2, 11.4 - Math.abs(k) * 0.8, 0.2]]), 1.5, { col: y, seed: 3 + k }); }
+      const h = N([[-5.6, -3], [-3, -7], [2, -8], [7.6, -5.6], [12.6, -0.6], [12.4, 1.8], [7, 4], [0, 4.4], [-4.8, 1.6]]); I.shape(g, h, { col: yd, seed: 8, off: [-hx * 1.4, -hy * 1.6] }); I.shape(g, h, { col: y, seed: 8, rough: 0.2 }); I.dot(g, A[0] + 4.6, A[1] - 3.2, 1.7, { seed: 2 }); I.dot(g, A[0] + 5.2, A[1] - 3.8, 0.6, { col: Lt.moon, seed: 2 }); S(g, N([[12, 1, 0.6], [7.4, 1.6, 0.8], [3, 1.4, 0.05]]), 1.3, { col: Lt.mix(d, I.INK, 0.3), seed: 5 }); }
+    arm(n2);
+    // one lip from flap to flap, two beads on the rim, two pin-holes at the tip
+    S(g, R.map(([x, y], i) => [x, y + 0.6, [0.1, 0.9, 1, 0.9, 0.85, 0.9, 1, 0.9, 0.1][i]]), 3.6, { seed: 9 }); for (const s of [-1, 1]) { const [x, y] = T(-15, s * 17, 2.4); I.dot(g, x, y + 0.6, 6, { col: Lt.mix(c, l, 0.7), seed: 2, flat: 0.8 }); I.dot(g, x, y - 0.4, 4, { seed: 3 }); I.dot(g, x + hx * 1.5, y - 0.4 + hy * 1.5, 1.2, { col: Lt.moon, seed: 3 }); I.dot(g, ...T(-3.4, s * 2.6), 1.1, { seed: s }); } };
+
+  /* SHE FLOATS. That is all she does and she does it beautifully. The rent is due on the first */
+  C.a = g => toad(g, { dir: 56, fans: [1, 1], young: [-90, 14] });
+  // and here she is on her way to somewhere else, without hurry: one push, both fans together, and then a long time nothing
+  C.b = g => toad(g, { dir: 128, fans: [0, 0], arms: 1 });
+  root.Parts.surinam = toad; // any heading, folded or open fans, with or without a young one
+})(typeof window === 'undefined' ? globalThis : window);

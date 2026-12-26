@@ -1,0 +1,11 @@
+// states as an active player meets them (numbers from tools/bot.js active 1 7)
+const S = require('./scenes.js');
+const set = (p, o) => p.evaluate(o => { const g = TE.game, s = g.state; s.life.caught = s.run.caught = o.caught; s.life.secs = o.secs; s.flags.bent = 1; s.flags.night = 1; for (const q of TE.text.BEATS) s.flags['b_' + q.id] = 1; s.guestIn = 1e9; g.gain(o.gain); for (const k in o.toads) { s.toads[k] = o.toads[k]; s.met[k] = 1; } for (const u of o.ups) { s.up[u] = 1; s.flags['k_' + u] = 1; } if (o.stretch) s.run.stretch = o.stretch; if (o.susan) s.flags.susan = 1; if (o.web) s.web = o.web.map(t => ({ type: t, ate: 0 })); if (o.hats) for (const h of o.hats) s.hats[h] = 1; g.recalc(); g.checkMarks(); if (o.hats) for (const h of o.hats) g.wear(h, true); TE.scene.syncToads(true); TE.ui.hush(); }, o);
+exports.stage = {
+  m0: async p => {},
+  m1: async p => { await S.catchN(p, 4, 60); await set(p, { caught: 60, secs: 60, gain: 40, toads: { common: 2 }, ups: ['reflex1', 'spit1'], stretch: 2 }); },
+  m5: async p => { await S.catchN(p, 2, 60); await set(p, { caught: 420, secs: 300, gain: 2.4e4, toads: { common: 14, peeper: 9, redeye: 5, bullfrog: 1 }, ups: ['reflex1', 'spit1', 'hold', 'aim1', 'common.1', 'common.2', 'common.3', 'peeper.1', 'peeper.2', 'croak1', 'eyes', 'reflex2', 'still', 'bounce1', 'light', 'redeye.1'], stretch: 9, hats: ['mushroom'] }); },
+  m15: async p => { await S.catchN(p, 2, 60); await set(p, { caught: 1500, secs: 900, gain: 6e7, toads: { common: 30, peeper: 24, redeye: 16, bullfrog: 11, dart: 9, surinam: 4, wood: 3 }, ups: ['reflex1', 'spit1', 'hold', 'aim1', 'common.1', 'common.2', 'common.3', 'common.4', 'peeper.1', 'peeper.2', 'peeper.3', 'croak1', 'croak2', 'eyes', 'reflex2', 'still', 'bounce1', 'light', 'redeye.1', 'redeye.2', 'cow', 'share1', 'pads', 'blink', 'streak1', 'stork'], stretch: 19, susan: 1, web: ['house'], hats: ['mushroom'] }); },
+  late: async p => { await S.deep(p); },
+  vlate: async p => { await S.deep(p); await p.evaluate(() => { const g = TE.game, s = g.state; s.golden = 20; s.up.cow = s.up.cow2 = s.up.cow3 = s.up.log = 1; s.run.stretch = 110; s.mum = { body: 'bullfrog', hats: ['top', 'fly'], best: 4e6 }; g.recalc(); g.checkMarks(); TE.ui.hush(); }); },
+};

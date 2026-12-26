@@ -26,6 +26,7 @@
     ROOM: 5, // how many flies fit on one long lick
     LICK1: 0.6, // what the first of them is worth, next to a tap; each one after it is worth a tenth more than the last
     LICKUP: 1.1,
+    SHARE: 0.01, // of what the pond makes in a second, in every catch of yours, until you eat with the family
     MIDGES: 14, // what all the midges of one evening are worth between them, in seconds of flies
     MIDGES_ALL: 6, // and a little more if you get nearly all of them
     PAST: [6, 12], // all nine of a fly-past, and all nine on one lick
@@ -270,7 +271,7 @@
       who: 'you',
       tier: 1,
       name: 'Better spit',
-      need: ['caught', 15],
+      need: ['caught', 10], // when you can pay for Reflex, and not after it, or the shop shuts up behind the first thing you buy and opens again
       cost: 60,
       fx: [x('click', 2)],
       does: 'Your own catches are worth twice as much.',
@@ -564,32 +565,9 @@
       does: 'All your toads catch 30% more.',
       joke: 'Elbow room. Not that you have elbows. You do have elbows.'
     },
-    {
-      id: 'log',
-      who: 'pond',
-      tier: 3,
-      name: 'King Log',
-      need: ['total', 120],
-      rival: 'stork',
-      cost: 250 * M,
-      fx: [x('all', 1.3), p('off.rate', 0.5)],
-      does: 'The frogs want a king. A log: all flies +30%, and 50% more while you are away. You can have only one king.',
-      joke: 'He does nothing. He does it every day.',
-      feel: 0.3
-    },
-    {
-      id: 'stork',
-      who: 'pond',
-      tier: 3,
-      name: 'King Stork',
-      need: ['total', 120],
-      rival: 'log',
-      cost: 250 * M,
-      fx: [x('all', 1.75), p('stork', 1)],
-      does: 'The frogs want a king. A stork: all flies +75%, but every three minutes or so he eats one of your toads, also while you are away. You can have only one king.',
-      joke: 'Very decisive.',
-      feel: 0.5
-    },
+    // royal: not for sale. They stand in the pond like a cow or a lamp, but they come when the frogs want a king (X.ROYALS).
+    { id: 'log', who: 'pond', tier: 3, name: 'King Log', royal: 1, cost: 0, fx: [x('all', 1.4), x('off.rate', 2)] },
+    { id: 'stork', who: 'pond', tier: 3, name: 'King Stork', royal: 1, cost: 0, fx: [x('all', 1.75), p('stork', 1)] },
     {
       id: 'cow2',
       who: 'cow',
@@ -1064,7 +1042,7 @@
       catches: 40,
       need: ['total', 1],
       text: 'Forty catches in one.',
-      joke: 'It came with the peach. You do not remember a peach.'
+      joke: 'It came with the strawberry. You do not remember a strawberry.'
     },
     {
       id: 'horse',
@@ -1294,7 +1272,7 @@
       at: [0, 1],
       from: ['memory'],
       fx: [p('auto.toads', 1)],
-      does: 'Buys toads for you whenever one costs less than a fifth of your flies. You can switch it off.',
+      does: 'Buys toads for you whenever one costs less than a fifth of your flies. You can switch it off at the top of the shop.',
       joke: 'You did not invite them. You did not not invite them.',
       love: 5
     },
@@ -1444,7 +1422,7 @@
       at: [0, 4],
       from: ['upbuy'],
       fx: [p('auto.stretch', 1)],
-      does: 'Stretches for you whenever it costs less than a third of your flies. You can switch it off.',
+      does: 'Stretches for you whenever it costs less than a third of your flies. You can switch it off at the top of the shop.',
       joke: 'It wakes you up sometimes. It is pointing at the sky.',
       love: 4
     },
@@ -1455,7 +1433,7 @@
       at: [0, 3],
       from: ['elastic'],
       fx: [p('auto.up', 1)],
-      does: 'Buys improvements for you whenever one costs less than half of your flies. You can switch it off.',
+      does: 'Buys improvements for you whenever one costs less than half of your flies. You can switch it off at the top of the shop.',
       joke: 'You have been reading.',
       love: 4
     },
@@ -2023,6 +2001,16 @@
       joke: 'It is a flowerpot. It suits you.'
     },
     {
+      id: 'propeller',
+      name: 'Propeller beanie',
+      from: 'Catch 250 flies yourself',
+      free: 1, // it takes up no room: it sits on top of whatever else you are wearing
+      does: 'The more flies you get, the faster it spins. It fits on top of any other hat.',
+      fx: [],
+      say: 'There is a propeller on your head now. The more flies you get, the faster it spins.',
+      joke: 'You are quite sure that it does not fly.'
+    },
+    {
       id: 'top',
       name: 'Top hat',
       from: 'Catch one of every kind of odd fly',
@@ -2193,9 +2181,105 @@
     }
   ];
 
+  /* ---------- the king and the queen ----------
+     Near the end of every life the frogs want a king. Three offer themselves, and you choose one. A little later it is the queen's turn.
+     Every kind has one royal gift, whoever of the two brings it, and it lasts until the life is over. A couple of the same kind adds
+     half of all flies again. RIPE: they come when a new life would pay this much of all the spawn you ever laid, so it is late in every
+     life, however long that one is. first: in the first life it goes by the flies, a tenth of what a metamorphosis takes. after: so many
+     seconds for the king to be king in, before anybody asks for a queen. In a very short life she does not come at all.
+     tag: the gift in as few words as will go over somebody's head. needs: without this it would be no gift, so they do not offer (suits() in
+     core.js). again: what it says if the king is of that kind already, and there cannot be any more of it. croak, odd, meal: what they
+     are good at begins at once: the Croak is ready, an odd fly comes within so many seconds, and somebody is eaten. */
+  X.RIPE = { first: 0.1, king: 0.07, queen: 0.15, after: 75 };
+  X.COUPLE = 1.5;
+  X.ROYALS = [
+    { id: 'common', title: 'Toad', tag: 'toads +50%', fx: [x('pond', 1.5)], does: 'All your toads catch 50% more.' },
+    {
+      id: 'peeper',
+      title: 'Peeper',
+      tag: 'the Croak: twice as often, +50%',
+      needs: 'croak',
+      croak: 1,
+      fx: [x('croak.speed', 2), x('croak.power', 1.5)],
+      does: 'The Big Croak is ready twice as often and catches 50% more.'
+    },
+    {
+      id: 'redeye',
+      title: 'Red-Eye',
+      tag: 'always night, toads +40%',
+      fx: [x('always.night', 2), x('pond.night', 1.4)],
+      does: 'It stays night, and at night all your toads catch 40% more.'
+    },
+    { id: 'bullfrog', title: 'Bullfrog', tag: 'your own catches ×2', needs: 'tongue', fx: [x('hand', 2)], does: 'Your own catches are worth twice as much.' },
+    { id: 'dart', title: 'Dart Frog', tag: 'odd flies twice as often', odd: 4, fx: [x('special.rate', 2)], does: 'Odd flies come twice as often.' },
+    {
+      id: 'surinam',
+      title: 'Surinam Toad',
+      tag: 'somebody new all the time',
+      fx: [p('nursery', 0.01), p('nursery.room', 1)], // of every kind, for each one you have bought: so many a second, and room for so many
+      does: 'Somebody new joins you all the time, up to one more for every one you have bought.'
+    },
+    {
+      id: 'wood',
+      title: 'Wood Frog',
+      tag: 'toads +25%, and ×3 while you are away',
+      fx: [x('pond', 1.25), x('off.rate', 3)],
+      does: 'All your toads catch 25% more, and three times as much while you are away.'
+    },
+    { id: 'cane', title: 'Cane Toad', tag: 'thirty more of everybody', now: 30, fx: [], does: 'Thirty more of every kind you have, at once.' },
+    {
+      id: 'spadefoot',
+      title: 'Spadefoot',
+      tag: 'always drizzling, toads +50%',
+      needs: 'rain',
+      fx: [x('always.rain', 2)],
+      does: 'It never stops drizzling, so all your toads catch 50% more.',
+      again: 'It goes on drizzling.'
+    },
+    {
+      id: 'glass',
+      title: 'Glass Frog',
+      tag: 'what odd flies do lasts ×3',
+      odd: 4,
+      brings: 'horse', // one whose effect lasts, or there would be nothing to see
+      fx: [x('buff.time', 3)],
+      does: 'What odd flies do lasts three times as long.'
+    },
+    { id: 'flying', title: 'Flying Frog', tag: 'stretches cost a tenth', needs: 'stretch', fx: [x('cost.stretch', 0.1)], does: 'Stretches cost a tenth as much.' },
+    {
+      id: 'purple',
+      title: 'Purple Frog',
+      tag: 'left alone: toads +75%',
+      fx: [x('pond.still', 1.75)],
+      does: 'Leave everything alone for ten seconds, and all your toads catch 75% more.'
+    },
+    { id: 'goliath', title: 'Goliath', tag: 'toads cost a tenth', fx: [x('cost.toad', 0.1)], does: 'Toads cost a tenth as much.' },
+    { id: 'clawed', title: 'Clawed Frog', tag: 'spawn +25%', fx: [x('spawn', 1.25)], does: 'Lay 25% more spawn.' },
+    {
+      id: 'log',
+      title: 'Log',
+      tag: 'all flies +40%, ×2 while you are away',
+      only: 'king',
+      up: 'log',
+      fx: [],
+      does: 'All flies +40%, and the pond catches twice as much while you are away. He does nothing.'
+    },
+    {
+      id: 'stork',
+      title: 'Stork',
+      tag: 'all flies +75%',
+      meal: 25,
+      only: 'king',
+      up: 'stork',
+      fx: [],
+      does: 'All flies +75%. Every three minutes or so he eats one of your toads, also while you are away.'
+    }
+  ];
+
   const index = a => Object.fromEntries(a.map(q => [q.id, q]));
   X.TOAD = index(X.TOADS);
   X.TOAD.axolotl = X.AXOLOTL;
+  X.ROYAL = index(X.ROYALS);
   X.UP = index(X.UPGRADES);
   X.GENE = index(X.GENES);
   X.SPECIAL = index(X.SPECIALS);

@@ -142,7 +142,7 @@
       secs: 60,
       when: () => D().canCroak && S().croak < 25 && V.want > 16,
       say: () => 'bet you cannot croak with fifteen of them up there',
-      ears: { croak: () => (V.flies.filter(f => !f.special && !f.bent && !f.dead).length >= 15 ? 1 : 0) }
+      ears: { croak: () => (V.flies.filter(f => !f.special && !f.dead).length >= 15 ? 1 : 0) }
     },
     {
       id: 'again',
@@ -192,7 +192,8 @@
     if (n.fly && !n.fly.dead) {
       n.fly.past = n.fly.bet = false;
       n.fly.stay = 0;
-      if (n.fly.hat) n.fly.leaving = true;
+      // Off he goes, and he can still be caught on the way out (swarms.js).
+      if (n.fly.hat) Object.assign(n.fly, { off: true, still: false, perch: null, wait: 0, flee: 1.6, wx: n.fly.x < V.W / 2 ? -90 : V.W + 90, wy: n.fly.y });
     }
     if (!V.toads.includes(n.q)) return;
     if (how !== 'won') {

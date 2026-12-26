@@ -1,0 +1,7 @@
+// The hats inside the running game (nothing is saved or changed on disk): node hats_game.js out.png w h dpr hat,hat,...
+const {chromium}=require('playwright');const [,,out,w=900,h=760,dpr=1,hats='bowl,pot,toucan,fly',tab='']=process.argv;
+(async()=>{const b=await chromium.launch(),ctx=await b.newContext({viewport:{width:+w,height:+h},deviceScaleFactor:+dpr}),p=await ctx.newPage(),errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto('http://localhost:8123/');await p.waitForTimeout(900);
+await p.evaluate(hs=>{const g=TE.game,S=g.state;S.flags.egg=0;for(const h of TE.data.HATS)S.hats[h.id]=1;S.toads.common=4;S.toads.peeper=5;S.toads.redeye=3;S.toads.bullfrog=2;S.life.caught=600;S.life.metas=1;S.life.made=1e7;S.flies=1e6;S.flags.bent=1;TE.scene.intro=false;S.worn=hs;TE.scene.hero.hats=hs;try{TE.scene.syncToads(true)}catch(e){}},hats.split(','));
+if(tab){await p.evaluate(()=>{TE.game.recalc&&TE.game.recalc();});await p.locator('#tabs button',{hasText:new RegExp('^\\s*'+tab,'i')}).first().click({timeout:4000}).catch(e=>console.log('tab click failed: '+e.message.split('\n')[0]));await p.waitForTimeout(500);await p.evaluate(()=>{const n=document.querySelector('#p-you');if(n)n.scrollTop=1e5;const m=[...document.querySelectorAll('.hat')].pop();m&&m.scrollIntoView({block:'end'});});}
+await p.waitForTimeout(700);await p.screenshot({path:out});console.log(errs.length?'PAGE ERRORS '+[...new Set(errs)].join(' | '):'no page errors');await b.close();})();

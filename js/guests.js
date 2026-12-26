@@ -453,6 +453,7 @@
       // On the open water in front of your lily pad, and behind whoever sits nearer than that.
       v: () => LANE,
       mid(c, W, H, U, n, t) {
+        if (n.at === undefined) return; // they have not set out yet
         const k = U * 0.0019,
           y = V.waterY(LANE);
         for (let i = 4; i >= 0; i--) {
@@ -565,7 +566,7 @@
     S = TE.game.state;
     const w = WHO.find(w => w.at.includes(S.pond) && !S.guests[w.id] && !S.prints[w.id]);
     if (!w) return '';
-    S.prints[w.id] = 1;
+    S.prints[w.id] = S.pond;
     TE.ui.news('callers');
     return 'Somebody has been. The prints are in the Guide, under Callers.';
   }
@@ -581,7 +582,7 @@
       const n = el(
         'article',
         'leaf small',
-        `<canvas></canvas><div><h3>${k ? esc(w.name) + (k > 1 ? ` <small>${k} times</small>` : '') : 'Somebody'}</h3><p>${k ? esc(w.text) : `Prints, by ${esc(TE.data.POND[w.at[0]].name.toLowerCase())}. Whoever it was comes ${w.when === 'night' ? 'at night' : w.when === 'day' ? 'in the day' : 'when they like'}. You would have to sit very still.`}</p></div>`
+        `<canvas></canvas><div><h3>${k ? esc(w.name) + (k > 1 ? ` <small>${k} times</small>` : '') : 'Somebody'}</h3><p>${k ? esc(w.text) : `Prints, by ${esc((TE.data.POND[s.prints[w.id]] || TE.data.POND[w.at[0]]).name.toLowerCase())}. Whoever it was comes ${w.when === 'night' ? 'at night' : w.when === 'day' ? 'in the day' : 'when they like'}. You would have to sit very still.`}</p></div>`
       );
       paint(n.firstChild, 64, 64, c => (k ? portrait(c, w) : print(c, w)));
       L.append(n);

@@ -1,0 +1,45 @@
+{
+ "old": {
+  "toad": {
+   "390x844@2": {
+    "you": 0.403,
+    "you, mouth open": 0.456,
+    "you, warts and two hats": 1.106,
+    "you, a hat that moves": 1.334,
+    "common": 0.045,
+    "common, mouth open": 0.064,
+    "common, puffed": 0.061,
+    "sizes": [
+     84,
+     25
+    ]
+   },
+   "1280x800@1": {
+    "you": 0.461,
+    "you, mouth open": 0.568,
+    "you, warts and two hats": 1.274,
+    "you, a hat that moves": 1.899,
+    "common": 0.052,
+    "common, mouth open": 0.075,
+    "common, puffed": 0.075,
+    "sizes": [
+     181,
+     53
+    ]
+   },
+   "1920x1080@2": {
+    "you": 3.658,
+    "you, mouth open": 3.781,
+    "you, warts and two hats": 10.51,
+    "you, a hat that moves": 7.632,
+    "common": 0.357,
+    "common, mouth open": 0.476,
+    "common, puffed": 0.392,
+    "sizes": [
+     267,
+     78
+    ]
+   }
+  }
+ }
+}
