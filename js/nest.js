@@ -1079,7 +1079,7 @@
         '<div class="up"><canvas aria-hidden="true"></canvas></div><div class="in">',
         `<p class="tier" style="--t:${t.col}">${t.name}</p>`,
         `<h2 id="bornName" tabindex="-1">${esc(r.m)}</h2>`,
-        `<p class="what">${esc(an(kind(r.k)))}${r.w ? ', half ' + esc(kind(r.w)) : ''}.`,
+        `<p class="sight">${esc(an(kind(r.k)))}${r.w ? ', half ' + esc(kind(r.w)) : ''}.`,
         looks.length ? ` ${esc(looks[0][0].toUpperCase() + and(looks).slice(1))}.</p>` : '</p>',
         r.p && r.p.length ? `<p class="soft of">Out of ${esc(and(r.p))}.</p>` : '',
         // the picture is painted by pictures(), or by the page with the rares on it, which goes by data-act and data-drop
@@ -1208,7 +1208,7 @@
       me.at = performance.now();
       me.sqv = 13;
       d.classList.remove('coming');
-      d.classList.add('here');
+      d.classList.add('landed');
       sfx('born', { t: me.r.t });
       splashOn(me);
       setTimeout(() => d.isConnected && hello(me, 0.8), 420);

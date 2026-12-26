@@ -1045,7 +1045,7 @@
         <input type="range" min="0" max="1000" value="0" aria-label="How many flies">
         <p class="ask"><button class="quiet" data-back>Take it back</button><button class="gold" data-open>Open it</button></p>
         <p class="tell"><span role="status"></span> <span aria-hidden="true"></span></p></div>
-      <div class="who" hidden></div>
+      <div class="newcomer" hidden></div>
     </div>
     <button class="x" aria-label="Not now">×</button>`;
 

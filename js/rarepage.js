@@ -890,13 +890,13 @@
     if (!r) return;
     seen.add(u);
     const d = U.dialog(
-        `<button class="pic" aria-label="${esc(r.m)}"><canvas></canvas><i class="plate">${esc(tier(r).name)}</i></button><label class="name"><input maxlength="34" aria-label="Its name" autocomplete="off" spellcheck="false" enterkeyhint="done"></label><p class="what"><b>${esc(cap(kind(r)))}.</b> ${esc(looks(r))}</p><p class="now"></p>${told(r)}<p class="soft only"></p><p class="soft from">${from(r)}</p><div class="acts"></div>`,
+        `<button class="pic" aria-label="${esc(r.m)}"><canvas></canvas><i class="plate">${esc(tier(r).name)}</i></button><label class="called"><input maxlength="34" aria-label="Its name" autocomplete="off" spellcheck="false" enterkeyhint="done"></label><p class="sight"><b>${esc(cap(kind(r)))}.</b> ${esc(looks(r))}</p><p class="presently"></p>${told(r)}<p class="soft only"></p><p class="soft from">${from(r)}</p><div class="acts"></div>`,
         'onecard t' + r.t
       ),
       $ = q => d.querySelector(q),
       cv = $('.pic canvas'),
       q = sitter({ asleep: r.z > 0 }),
-      name = $('.name input');
+      name = $('.called input');
     d.style.setProperty('--tier', tier(r).col);
     d.setAttribute('aria-label', r.m);
     ink(d);
@@ -952,7 +952,7 @@
         much = pond(v).slice(1),
         than = `for the whole pond${rival && !on ? ' than with ' + rival.m : ''}`;
       set(
-        $('.now'),
+        $('.presently'),
         me
           ? 'This one is you. It is in charge of nobody.'
           : `${on ? 'It is in charge. ' + does : 'In charge: ' + low(does)}${!much || (v < 0 && !rival) ? '' : `, and that is ${much} ${v < 0 ? 'less' : 'more'} ${than}`}.`
@@ -1203,7 +1203,7 @@
     if (!ua && !ub && S.rares.length === 2) [ua, ub] = sorted().map(r => r.u); // if there are only two, there is nothing to choose
     const two = [ua, ub],
       d = U.dialog(
-        '<h2>Breed two of them</h2><div class="tub"><canvas></canvas><button data-i="0"></button><button data-i="1"></button></div><div class="both"><div></div><div></div><div></div></div><div class="folk line"></div><p class="aloud" aria-live="polite"></p><div class="out"></div><div class="till"><p class="thrift" hidden><span></span><button class="quiet" data-k="thrift"></button></p><button class="lay" data-k="lay"><span><b>Lay an egg</b><small class="when"></small></span><span class="pay"><span class="price"><i></i><b></b></span><small></small></span></button></div>',
+        '<h2>Breed two of them</h2><div class="tub"><canvas></canvas><button data-i="0"></button><button data-i="1"></button></div><div class="both"><div></div><div></div><div></div></div><div class="folk abreast"></div><p class="aloud" aria-live="polite"></p><div class="out"></div><div class="till"><p class="thrift" hidden><span></span><button class="quiet" data-k="thrift"></button></p><button class="lay" data-k="lay"><span><b>Lay an egg</b><small class="when"></small></span><span class="pay"><span class="price"><i></i><b></b></span><small></small></span></button></div>',
         'couple'
       ),
       $ = q => d.querySelector(q),

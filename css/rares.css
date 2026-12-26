@@ -460,7 +460,7 @@ dialog.onecard {
 .onecard.t5 .x {
   color: #fff6d6;
 }
-.onecard .name input {
+.onecard .called input {
   display: block;
   width: 100%;
   min-height: 44px;
@@ -472,10 +472,10 @@ dialog.onecard {
   color: var(--ink);
   font: 400 24px/1.2 var(--fat);
 }
-.onecard .what {
+.onecard .sight {
   margin: 8px 2px;
 }
-.onecard .now {
+.onecard .presently {
   margin: 8px 2px;
   font-weight: 700;
 }
@@ -598,7 +598,7 @@ dialog.couple {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.couple .line {
+.couple .abreast {
   grid-template-columns: none;
   grid-template-rows: repeat(var(--rows, 1), auto);
   grid-auto-flow: column;
@@ -741,10 +741,10 @@ dialog.couple {
   .onecard .pic canvas {
     border-radius: 26px 0 0 26px;
   }
-  .onecard .name {
+  .onecard .called {
     padding-right: 36px;
   }
-  .onecard .name input {
+  .onecard .called input {
     margin-top: 0;
   }
   .onecard .x {
@@ -763,18 +763,18 @@ dialog.couple {
     padding: 10px 16px;
     overflow: hidden;
   }
-  .couple > :is(h2, .tub, .both, .line) {
+  .couple > :is(h2, .tub, .both, .abreast) {
     grid-column: 1;
   }
   .couple h2 {
     margin-bottom: 6px;
   }
-  .couple .line {
+  .couple .abreast {
     grid-row: 4/6;
     margin: 0;
     padding: 5px 3px 0;
   }
-  .couple .line .somebody {
+  .couple .abreast .somebody {
     padding: 4px 4px 5px;
   }
   .couple .both b {

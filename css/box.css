@@ -201,7 +201,7 @@ dialog.boxing::backdrop {
   margin: 0 !important;
   flex-wrap: nowrap;
 }
-.gold {
+:where(.boxing) .gold {
   min-height: 54px;
   padding: 6px 26px;
   border-radius: 99px;
@@ -213,7 +213,7 @@ dialog.boxing::backdrop {
     translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1),
     box-shadow 0.16s;
 }
-.gold small {
+:where(.boxing) .gold small {
   display: block;
   width: 0; /* a long name does not make the button any wider: it is as wide as what is above it */
   min-width: 100%;
@@ -221,18 +221,18 @@ dialog.boxing::backdrop {
   font: 700 13px/1.1 var(--text);
   color: #5a4300;
 }
-.gold:active {
+:where(.boxing) .gold:active {
   translate: 0 4px;
   box-shadow: 0 0 0 #a87a14;
   transition-duration: 0.03s;
 }
-.gold:disabled {
+:where(.boxing) .gold:disabled {
   background: rgba(255, 211, 90, 0.2);
   color: rgba(255, 246, 214, 0.62);
   box-shadow: none;
   cursor: default;
 }
-.who .gold:disabled {
+.newcomer .gold:disabled {
   background: rgba(214, 247, 192, 0.15);
   color: #d6f7c0; /* that is done */
 }
@@ -265,7 +265,7 @@ dialog.boxing::backdrop {
 }
 
 /* and who it is */
-.who {
+.newcomer {
   background: rgba(10, 48, 46, 0.9);
   border-radius: 26px;
   padding: 16px 18px 16px;
@@ -282,7 +282,7 @@ dialog.boxing::backdrop {
     translate: 0 40px;
   }
 }
-.who .tier {
+.newcomer .tier {
   display: inline-block;
   padding: 5px 14px;
   border-radius: 99px;
@@ -290,27 +290,27 @@ dialog.boxing::backdrop {
   color: #14302c;
   font: 400 17px/1.1 var(--fat);
 }
-.who h2 {
+.newcomer h2 {
   margin: 8px 0 3px;
   font-size: 27px;
   text-wrap: balance;
 }
-.who .kind {
+.newcomer .kind {
   line-height: 1.35;
 }
-.who h3 {
+.newcomer h3 {
   margin: 12px 0 4px;
   font: 700 14px/1.2 var(--text);
   color: #cfe6d8;
 }
-.who li {
+.newcomer li {
   position: relative;
   padding-left: 18px;
   margin: 5px 0;
   font-size: 15px;
   line-height: 1.32;
 }
-.who li::before {
+.newcomer li::before {
   content: '';
   position: absolute;
   left: 0;
@@ -320,7 +320,7 @@ dialog.boxing::backdrop {
   border-radius: 50%;
   background: var(--c, #a9dc7c);
 }
-.who .ask {
+.newcomer .ask {
   position: sticky;
   bottom: -16px;
   margin: 10px -18px -16px !important;
@@ -328,14 +328,14 @@ dialog.boxing::backdrop {
   background: linear-gradient(rgba(11, 47, 45, 0), #0b2f2d 12px);
   justify-content: stretch;
 }
-.who .ask {
+.newcomer .ask {
   flex-wrap: wrap;
 }
-.who .ask button {
+.newcomer .ask button {
   flex: 1 1 40%;
   padding-inline: 12px;
 }
-.who .ask .gold {
+.newcomer .ask .gold {
   flex-basis: 100%;
 }
 
@@ -359,10 +359,10 @@ dialog.boxing::backdrop {
   .boxing h2 {
     font-size: 24px;
   }
-  .who h2 {
+  .newcomer h2 {
     font-size: 32px;
   }
-  .who li {
+  .newcomer li {
     font-size: 16px;
   }
 }
@@ -397,64 +397,64 @@ dialog.boxing::backdrop {
     line-height: 1.45;
   }
   .hold,
-  .gold,
+  :where(.boxing) .gold,
   .boxing .quiet {
     min-height: 46px;
   }
   .boxing input[type='range'] {
     height: 40px;
   }
-  .who {
+  .newcomer {
     max-height: 94vh;
     max-height: 94dvh;
     padding: 12px 16px;
   }
-  .who .ask {
+  .newcomer .ask {
     margin: 6px -16px -12px !important;
     padding: 10px 16px 12px;
     bottom: -12px;
     gap: 8px;
   }
-  .who .ask button {
+  .newcomer .ask button {
     padding-inline: 10px;
     font-size: 14px;
     line-height: 1.1;
   }
-  .who .ask .gold {
+  .newcomer .ask .gold {
     font-size: 17px;
   }
-  .who .ask .gold small {
+  .newcomer .ask .gold small {
     font-size: 11.5px;
   }
-  .who h2 {
+  .newcomer h2 {
     margin: 5px 0 2px;
     font-size: 23px;
   }
-  .who h3 {
+  .newcomer h3 {
     margin: 8px 0 2px;
   }
-  .who li,
-  .who .kind {
+  .newcomer li,
+  .newcomer .kind {
     font-size: 14px;
     line-height: 1.28;
   }
-  .who li {
+  .newcomer li {
     margin: 3px 0;
   }
-  .who .tier {
+  .newcomer .tier {
     font-size: 15px;
     padding: 3px 11px;
   }
 }
 /* wide enough for all that can be pressed in one row */
 @media (max-height: 430px) and (min-width: 780px) {
-  .who .ask {
+  .newcomer .ask {
     flex-wrap: nowrap;
   }
-  .who .ask button {
+  .newcomer .ask button {
     flex: 0 1 auto;
   }
-  .who .ask .gold {
+  .newcomer .ask .gold {
     flex: 1 0 auto;
   }
 }
@@ -481,7 +481,7 @@ dialog.boxing::backdrop {
     gap: 5px;
   }
   .hold,
-  .gold,
+  :where(.boxing) .gold,
   .boxing .quiet {
     min-height: 48px;
     font-size: 18px;
@@ -493,42 +493,42 @@ dialog.boxing::backdrop {
   .boxing input[type='range'] {
     height: 38px;
   }
-  .who {
+  .newcomer {
     max-height: 66vh;
     max-height: 66dvh;
     padding: 12px 14px;
   }
-  .who h2 {
+  .newcomer h2 {
     margin: 5px 0 2px;
     font-size: 22px;
   }
-  .who h3 {
+  .newcomer h3 {
     margin: 7px 0 2px;
   }
-  .who li,
-  .who .kind {
+  .newcomer li,
+  .newcomer .kind {
     font-size: 14px;
     line-height: 1.27;
   }
-  .who li {
+  .newcomer li {
     margin: 3px 0;
     padding-left: 15px;
   }
-  .who .tier {
+  .newcomer .tier {
     font-size: 15px;
     padding: 3px 11px;
   }
-  .who .ask {
+  .newcomer .ask {
     margin: 6px -14px -12px !important;
     padding: 10px 14px 12px;
     bottom: -12px;
     gap: 7px;
   }
-  .who .ask button {
+  .newcomer .ask button {
     flex: 1 1 auto;
     font-size: 15px;
   }
-  .who .ask .gold {
+  .newcomer .ask .gold {
     flex: 2 1 auto;
     font-size: 18px;
   }
