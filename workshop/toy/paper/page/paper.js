@@ -2462,6 +2462,7 @@
         !f.coming &&
         !f.host &&
         f.kind !== 'rub' &&
+        !(S.ptr.on && Math.hypot(f.x - S.ptr.x, f.y - S.ptr.y) < 80) && // that one is yours
         up > f.wide * 0.35 &&
         up < 118 * z &&
         Math.abs(dx) < 16 * z + up * 0.9 &&

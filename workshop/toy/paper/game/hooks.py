@@ -20,6 +20,9 @@ put("""    start = (canvas, base = 'sheets/') => {
 # what a fly is worth
 put("      S.n++;\n      S.beat = S.t;", "      S.n++;\n      const worth = o.caught && o.caught(f);\n      S.beat = S.t;")
 put("      S.plus.push(plusFor(f, T));", "      S.plus.push(Object.assign(plusFor(f, T), { text: worth }));")
+# in the game they lick when they have caught something, and only then
+put("      if (!S.calm && !S.tongue && (S.hunger -= dt) < 0)", "      if (!o.here && !S.calm && !S.tongue && (S.hunger -= dt) < 0)")
+put("          q.k.fed = S.t;\n", "          q.k.fed = S.t;\n          if (q.text) aloft(q.k, q.text);\n")
 # another one comes as long as there are to be so many
 put("      later(S.flies.length < 5 ? 0.12 : 0.8, () => arrive(f.kind, f.coat));", """      later(S.flies.length < 5 ? 0.12 : 0.8, () => (S.flies.length < most() ? arrive(f.kind, f.coat) : 0));""")
 put("    function arrive(kind, coat) {", """    const most = () => Math.min(S.L.many, o.many ? o.many(S.L.many) : 99);
@@ -48,14 +51,19 @@ put("    function arrive(kind, coat) {", """    const most = () => Math.min(S.L.
       const f = free()[0];
       if (f && S.ready) tap(f.x, f.y);
     };
-    // one of the others has had something. It says so over his head, and he blinks
+    // one of the others has had something. If a fly hangs over him he takes it with his tongue; else he blinks. The number stands over his head
     S.earned = (n, text) => {
       const k = S.L && S.L.seats.find(k => k.n === n);
-      if (!k || !S.ready || S.plus.filter(q => q.of).length > 3 || S.plus.some(q => q.of === k)) return;
-      const p = sheets.kin.p[k.n];
+      if (!k || !S.ready || S.plus.filter(q => q.of).length > 3 || S.plus.some(q => q.of === k) || S.licks.some(q => q.k === k)) return;
+      if (!S.calm && !S.tongue && S.t - (S.fedAt || -9) > 2.2 && S.lick(n)) {
+        S.fedAt = S.t;
+        S.licks[S.licks.length - 1].text = text; // he says it when it is down
+        return;
+      }
       k.blink = 0.18;
-      S.plus.push({ x: k.x, y: k.y + p[5] / S.L.dpr - 2 * S.L.z, up: 0, t: 0, text, of: k });
+      aloft(k, text);
     };
+    const aloft = (k, text) => S.plus.push({ x: k.x, y: k.y + sheets.kin.p[k.n][5] / S.L.dpr - 2 * S.L.z, up: 0, t: 0, text, of: k });
     function arrive(kind, coat) {""")
 put("      for (const q of S.plus.slice(0, -3)) q.gone", "      for (const q of S.plus.filter(q => !q.of).slice(0, -3)) q.gone")
 put("      for (const [k, q] of all.slice(0, L.many)) newFly(k, q, true);", "      for (const [k, q] of o.many && most() < 3 ? [['arms', 'BLUE']] : all.slice(0, most())) newFly(k, q, true);")
