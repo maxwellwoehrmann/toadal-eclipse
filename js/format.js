@@ -69,6 +69,7 @@
   function span(s) {
     s = Math.max(0, Math.round(s));
     if (s < 60) return s + ' s';
+    s = Math.round(s / 60) * 60; // or an hour has sixty minutes in it
     if (s < 3600) return Math.round(s / 60) + ' min';
     const h = Math.floor(s / 3600),
       m = Math.round((s % 3600) / 60);

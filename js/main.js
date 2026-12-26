@@ -53,7 +53,11 @@
         V.flies = [];
         V.draw();
         $('#game').inert = true;
-        setTimeout(() => addEventListener('pointerdown', ask, { once: true }), 50);
+        const back = () => {
+          for (const k of ['pointerdown', 'keydown']) removeEventListener(k, back);
+          ask();
+        };
+        setTimeout(() => ['pointerdown', 'keydown'].forEach(k => addEventListener(k, back)), 50);
       });
     };
   }
@@ -95,14 +99,15 @@
     dead = false;
   function save() {
     if (!S || dead) return;
-    S.last = Date.now();
-    const t = TE.saveText(S);
+    const t = TE.saveText(S); // S.last stays when you were last seen (frame). A tab that closes after a night out of sight still owes you that night
     if (!store.set(KEY, t) && !cloud.doc && once('nosave')) voice('This browser will not keep the pond. Take a copy from Settings.', { p: 4 });
     if (++turn % 8 === 0) store.set(KEY + (turn % 16 ? '-b' : '-c'), t);
   }
   const cloud = {
     doc: null,
     busy: false,
+    idle: 0, // what the pond did in this visit before you had seen it: that much further on it only looks
+    gift: 0,
     sent: '',
     at: Date.now() - 110000,
     open: false, // the first one after forty seconds, then every two and a half minutes
@@ -115,15 +120,15 @@
       return null;
     }
   };
-  const ahead = far => far.life.secs > S.life.secs + 30 && (far.life.made > S.life.made || far.life.metas > S.life.metas);
+  const ahead = far => far.life.secs > S.life.secs - cloud.idle + 30 && (far.life.made > S.life.made - cloud.gift || far.life.metas > S.life.metas);
   // Nothing is written until the store itself has answered. A copy from the cache may be older than what another device saved.
   async function connect() {
     try {
       if (!root.claude || !root.claude.use) return;
-      const [db, user] = await Promise.all([root.claude.use('db'), root.claude.use('user')]);
-      if (!db || !user) return;
-      const id = await user.id();
-      if (!id) return;
+      cloud.asked = true;
+      const [db, user] = await Promise.all([root.claude.use('db'), root.claude.use('user')]),
+        id = db && user && (await user.id());
+      if (!id) return void (cloud.asked = false); // nobody has signed in
       const doc = db.doc('data/users/' + id + '/save');
       let off = null,
         done = false;
@@ -133,7 +138,18 @@
           done = true;
           if (off) off();
           cloud.doc = doc;
-          settle(parse(snap));
+          const gone = +store.get(KEY + '-gone') || 0;
+          if (!gone || !snap.exists || snap.data().at > gone) {
+            store.del(KEY + '-gone');
+            return settle(parse(snap)); // nothing there, or another device has saved something since
+          }
+          doc.delete().then(
+            () => {
+              store.del(KEY + '-gone');
+              cloud.open = true;
+            },
+            () => {}
+          );
         },
         () => {}
       );
@@ -146,7 +162,9 @@
       cloud.open = true;
       return;
     }
-    if (S.life.caught < 40 && !S.life.metas) return adopt(far.save);
+    const again = performance.getEntriesByType && (performance.getEntriesByType('navigation')[0] || {}).type === 'reload';
+    // Without asking, unless this browser keeps nothing and has just been round once: it would go round for ever.
+    if (S.life.caught < 40 && !S.life.metas && !(again && !store.set(KEY, TE.saveText(S)))) return adopt(far.save);
     if (cloud.asking) return;
     cloud.asking = true;
     cloud.open = false;
@@ -185,6 +203,7 @@
           cloud.busy = false;
           return settle(now);
         }
+        if (dead) return; // forgotten in the meantime
       }
       const text = TE.saveText(S);
       if (text !== cloud.sent) {
@@ -199,12 +218,14 @@
   }
   function adopt(s) {
     dead = true;
-    store.set(KEY, TE.saveText(s));
+    const t = TE.saveText(s);
+    if (!store.set(KEY, t)) root.name = t; // a browser that keeps nothing still keeps the name of the window
     location.reload();
   }
   function wipe() {
     dead = true;
     for (const k of ['', '-b', '-c']) store.del(KEY + k);
+    if (!cloud.doc && cloud.asked) store.set(KEY + '-gone', Date.now()); // the account has not answered yet, so it is told next time
     if (cloud.doc)
       cloud.doc
         .delete()
@@ -738,6 +759,9 @@
   /* ---------- settings ---------- */
   function options() {
     const o = S.set,
+      here = store.set(KEY, TE.saveText(S)),
+      there = cloud.doc && cloud.open,
+      where = here ? `It is saved in this browser${there ? ' and to your account' : ''}.` : there ? 'It is saved to your account.' : 'This browser will not keep it, so take a copy.',
       bar = (k, t) =>
         `<label class="bar"><span>${t}</span><input type="range" min="0" max="100" value="${Math.round(A.vol[k] * 100)}" data-v="${k}" id="v-${k}"></label>`,
       still = matchMedia('(prefers-reduced-motion:reduce)').matches,
@@ -754,7 +778,7 @@
         croak: ['Croaks by itself', 'whenever it can']
       };
     const d = U.dialog(
-      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off.</p><h3>Your pond, as text</h3><p class="soft">${cloud.doc ? 'It is saved in this browser and to your account.' : store.set(KEY, TE.saveText(S)) ? 'It is saved in this browser.' : 'This browser will not keep it, so take a copy.'} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
+      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off.</p><h3>Your pond, as text</h3><p class="soft">${where} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
     );
     const box = d.querySelector('#saveText');
     box.value = TE.saveText(S);
@@ -820,6 +844,7 @@
   function comfort() {
     const o = S.set;
     V.calm = !!o.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;
+    document.documentElement.classList.toggle('calm', V.calm);
     V.hover = !!o.hover;
     V.bigFlies = o.bigFlies ? 1.45 : 1;
     if (o.vol) Object.assign(A.vol, o.vol);
@@ -902,7 +927,10 @@
   // Coming back after some time: the pond did not stop.
   function back(secs) {
     S.last = Date.now();
-    const r = g.away(secs);
+    const { secs: was, made } = S.life,
+      r = g.away(secs);
+    cloud.idle += S.life.secs - was;
+    cloud.gift += S.life.made - made;
     V.syncToads(true);
     TE.court.settle();
     V.purpleUp = r.secs > 60 && D.toad.purple.n ? 3 : 0;
@@ -937,9 +965,14 @@
     started = true;
     let s = null;
     try {
+      if (/^TOAD1/.test(root.name)) hot = { save: root.name }; // adopt() had nowhere else to put it
+      root.name = '';
+    } catch (e) {}
+    try {
       if (hot && hot.save) s = TE.loadText(hot.save);
     } catch (e) {}
-    s = s || read();
+    const kept = read(); // the page may have been put away long before you last played, in another tab
+    if (!s || (kept && kept.last > s.last)) s = kept;
     g = TE.game = TE.createGame(s);
     S = g.state;
     D = g.derived;
@@ -1082,7 +1115,7 @@
     else if (l) l.media = 'all';
     letters();
     try {
-      if (root.claude && root.claude.hot && root.claude.hot.snapshot) root.claude.hot.snapshot(() => ({ save: TE.saveText(S) }));
+      if (root.claude && root.claude.hot && root.claude.hot.snapshot) root.claude.hot.snapshot(() => (dead ? {} : { save: TE.saveText(S) }));
     } catch (e) {}
     connect();
     lastFrame = performance.now();

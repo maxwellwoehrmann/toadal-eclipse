@@ -169,7 +169,7 @@
   // What had only just been said is said again when there is room, all of it, unless it was small talk (p under 1).
   function again() {
     talkMin = 0;
-    if (saying.p < 1) return;
+    if (!saying || saying.p < 1) return;
     talk = talk.filter(q => q.full !== saying.full);
     talk.unshift({ ...saying, i: 0, again: 1, on: null, keep: 1, cue: 0, at: performance.now(), p: Math.min(8.6, saying.p + 1.1) });
   }

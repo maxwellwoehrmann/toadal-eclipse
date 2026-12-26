@@ -3350,3 +3350,16 @@ dialog.roll .big {
     animation: none !important;
   }
 }
+/* The same if it is only this pond that is to be calm (Settings). */
+.calm *,
+.calm *::before,
+.calm *::after {
+  transition: none !important;
+  animation: none !important;
+}
+/* A telephone walks up to anything smaller than this, and stays there. */
+@media (pointer: coarse) {
+  textarea {
+    font-size: 16px;
+  }
+}
