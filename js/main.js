@@ -877,7 +877,7 @@
     lastFrame = now;
     if (document.hidden || dead) return;
     const still = S.flags.egg || TE.lives.on || (TE.finale && TE.finale.on);
-    if (real > 8 && !still) back(real);
+    if (real > 8 && (!still || S.flags.ending)) back(real); // the ending may be left open for a night as well
     else if (!still) g.tick(Math.min(real > 0 ? real : dt, 8));
     S.last = Date.now();
     // Whatever goes wrong in one of these, the others still have their turn, and your pond is still saved.

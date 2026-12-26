@@ -556,7 +556,7 @@
         goal = moonNext ? g.moonM() : nx.m,
         prev = S.run.marks ? L[S.run.marks - 1].m : X.STRETCH.start * 0.9,
         c = g.stretchCost(),
-        at = D.touching;
+        at = D.reach >= g.moonM(); // no longer than that, also while the one before is in your stomach
       set($('#stFrom'), at ? dist(D.reach) : `${dist(D.reach)}, then ${dist(D.reach * D.ratio)}`);
       for (const b of [$('.stretch'), onWater])
         if (at) {
@@ -589,7 +589,7 @@
         : over
           ? far(nx) + ' There is nobody on it.'
           : nx.fly || far(nx);
-      if (at)
+      if (D.touching)
         line = g.isReady()
           ? 'You can reach it.'
           : `You are touching the Moon. It weighs ${say(g.moonW())} flies and you weigh ${say(S.run.made)}. If you pull now, you will go up.`;
@@ -1646,7 +1646,7 @@
       set(n.lastChild, b.left > 0 && b.left < 1e4 ? Math.ceil(b.left) + ' s' : '');
       flag(n, 'read', tick - n._since > 38);
     });
-    flag($('#btnStretch'), 'on', !!(S.flags.bent || S.life.metas) && !S.flags.egg && !D.touching);
+    flag($('#btnStretch'), 'on', !!(S.flags.bent || S.life.metas) && !S.flags.egg && D.reach < g.moonM());
     const cb = $('#btnCroak'),
       on = D.canCroak && !S.flags.egg;
     flag(cb, 'on', on);

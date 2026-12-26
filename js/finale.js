@@ -600,6 +600,7 @@
     });
     d.querySelector('button').onclick = () => d.close();
     d.showModal();
+    d.scrollTop = 0; // the only button is at the very end, and the browser goes straight to it
     A.sfx('back');
     return false;
   }

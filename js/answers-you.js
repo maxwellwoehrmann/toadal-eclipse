@@ -353,6 +353,9 @@
     }
     let { part, side } = partAt(q.id, dx, dy, V.ptr.mouse ? 1 : 1.3);
     if (bowled(q) && dy < -22) part = 'glass';
+    // The Moon in there shines through everything, so it is also what one presses
+    const [up, r] = TE.light.BELLY[q.id] || TE.light.BELLY.you;
+    if (TE.game.state.flags.moonless && Math.hypot(dx, dy + up) < r) part = 'belly';
     if (!shy) {
       grip = { x, y, part };
       rub = { x, y, px: x, py: y, t: performance.now(), dx: 0, dy: 0, turns: [], slow: 0 };
