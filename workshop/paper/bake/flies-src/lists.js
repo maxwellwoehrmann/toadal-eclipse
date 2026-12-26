@@ -1,7 +1,7 @@
 /* writes the bake lists from the register: every picture with the same unit, so that 100 units are the size the game asks for.   node lists.js
    near: 100 px for 100 units, density 1 and 2.   Whoever sits keeps the short shadows of its paper, everybody else is bare.   small: 40 px for 100 units, density 2 and 3 (a fly of 25 px on a telephone with three dots to a px needs 75 dots)
    leftover is another matter: it lies on HIS chin, in HIS units, so it has the dots he has himself (253 for 100 units, as in cast-L), and the short shadow of its paper. On a telephone 100 of his units are 76 to 104 px: 105 px in the small sheets, and there too the large cut, for it is 60 px wide */
-const start = require('/tmp/claude-0/s/994539699558/scratchpad/paper/kit/host.js'), fs = require('fs'), dir = '/tmp/claude-0/s/994539699558/scratchpad/paper/bake/';
+const start = require(__dirname + '/../../kit/host.js'), fs = require('fs'), dir = __dirname + '/../../bake/';
 (async () => { const { KIT } = await start([]), KF = globalThis.FLYKIT;
   const item = (id, unit, as, arg, more) => { const T = KIT.of(id), f = (T.frames || [{}])[0], b = KIT.box(id, { ...arg, ...f }), b0 = KIT.box(id); return { id, px: +(unit * Math.max(b0[2] - b0[0], b0[3] - b0[1])).toFixed(3), as, ...(arg ? { arg } : {}), ...more }; };
   const save = (name, L) => { fs.writeFileSync(dir + name + '.json', '[\n' + L.map(q => ' ' + JSON.stringify(q)).join(',\n') + '\n]\n'); console.log(name, L.length); };

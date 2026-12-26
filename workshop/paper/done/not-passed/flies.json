@@ -1,5 +1,6 @@
 {
  "key": "flies",
+ "REPLACED_BY": "done/flies.json. What follows is the hand-in of an earlier round, kept only to look things up",
  "finished_before": false,
  "files": [
   "/tmp/claude-0/s/994539699558/scratchpad/paper/things/flies.js",

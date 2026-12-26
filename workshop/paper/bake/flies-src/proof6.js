@@ -16,4 +16,4 @@ const S = require('./stage.js'), { N, drawFly, label, start } = S;
   g.imageSmoothingEnabled = true; label(g, 10, y1 + 20, 'left the small one, right the large one shrunk', '#efdfae', 15);
   // 5. and then
   const y2 = y1 + th + 6; g.save(); g.beginPath(); g.rect(0, y2, PX, 330); g.clip(); g.translate(0, y2); g.scale(dpr, dpr); KIT.ground(g, 0, 0, W, 110, 'evening'); const L = ['grey', 'green', 'suit', 'tophat'], k = 0.94; for (let i = 0; i < 4; i++) { const x = 65 + i * 130, base = 118, him = part => globalThis.YOU.draw(KIT.hand(g, { px: 94, seed: 3 }).at(x, base, k, 0, { seed: 21 }), { eyes: 'flat', part }); g.save(); g.beginPath(); g.rect(i * 130, 0, 129, 110); g.clip(); him(['back', 'belly', 'arms', 'jaw']); await drawFly(g, L[i], 'leftover', i % 2, x + 2 * k, base - 61.4 * k, 94, { dpr, full: 25 }); him(['head', 'eyes', 'slit']); g.restore(); } g.restore();
-  start.png(c, '/tmp/claude-0/s/994539699558/scratchpad/paper/proof/flies-6.png'); console.log(c.width, c.height); })();
+  require('./stage.js').proof(c, 'flies-6'); console.log(c.width, c.height); })();

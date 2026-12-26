@@ -1,0 +1,10 @@
+/* writes done/fx.json, the hand-in: files, proofs, sizes as they are on the disk, and what the engine has to know. All paths are counted from paper/.   node done.js */
+const fs = require('fs'), path = require('path'), P = path.join(__dirname, '../../'), T = JSON.parse(fs.readFileSync(P + 'out/fx.json')), kb = f => Math.round(fs.statSync(P + 'out/' + f).size / 1024), read = f => fs.readFileSync(path.join(__dirname, f), 'utf8').trim();
+const things = Object.keys(T.things).length, pictures = Object.values(T.things).reduce((a, t) => a + t.at[1].length, 0), src = fs.readdirSync(__dirname).filter(f => /\.(js|txt)$/.test(f)).map(f => 'bake/fx-src/' + f);
+const D = { key: 'fx', passed: false, state: read('state.txt'),
+  files: ['things/fx.js', 'things/fx-2.js', 'things/fx-3.js', 'things/fx.data.json', 'things/fx.press.py', 'things/fx.press.sh', 'bake/fx.json', 'out/fx-1.webp', 'out/fx-2.webp', 'out/fx.json', ...src],
+  proof: [3, 4, 1, 2].map(i => 'proof/fx-' + i + '.jpg'),
+  kb: `out/fx-1.webp ${kb('fx-1.webp')} KB, out/fx-2.webp ${kb('fx-2.webp')} KB (a player loads one of them), out/fx.json ${kb('fx.json')} KB: ${things} things, ${pictures} pictures in each density. Pressed with a palette and without loss: PY=../things/fx.press.sh node bake.js ../bake/fx.json --out ../out --name fx --density 1,2 (in paper/kit). Without PY= they weigh twice as much. Rings, strokes, wakes, scratches, cracks and the large crown are outlines and weigh nothing.`,
+  left_out: 'None of the 80 names is missing: bake/fx-src/proof1.js paints every one by its name and stops if one is not in the list. One thing cannot be done from here: the great burp of parcel powers is to be made of puff.mint as it is now, not of the fifteen torn curls (fx.data.json, how.others).',
+  numbers: read('numbers.txt'), weak: read('weak.txt') };
+const gone = D.files.concat(D.proof).filter(f => !fs.existsSync(P + f)); if (gone.length) { console.log('not there: ' + gone.join(' ')); process.exit(1); } fs.writeFileSync(P + 'done/fx.json', JSON.stringify(D, null, 1) + '\n'); console.log('done/fx.json', D.files.length + ' files, ' + D.proof.length + ' proofs. ' + D.kb);

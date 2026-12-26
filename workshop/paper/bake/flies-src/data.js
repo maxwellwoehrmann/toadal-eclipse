@@ -1,5 +1,5 @@
 /* writes things/flies.data.json, out/flies-price.svg and page/flies.css: what the engine needs besides pictures */
-const start = require('/tmp/claude-0/s/994539699558/scratchpad/paper/kit/host.js'), fs = require('fs'), P = '/tmp/claude-0/s/994539699558/scratchpad/paper/';
+const start = require(__dirname + '/../../kit/host.js'), fs = require('fs'), P = __dirname + '/../../';
 (async () => { await start([]); const FK = globalThis.FLYKIT, K = globalThis.PAPERKIT;
   // an outline with as few points as the eye allows
   const thin = (p, tol) => { const far = (a, b) => { let m = 0, k = -1; for (let i = a + 1; i < b; i++) { const [x, y] = p[i], [x1, y1] = p[a], [x2, y2] = p[b], l = Math.hypot(x2 - x1, y2 - y1) || 1, d = Math.abs((x2 - x1) * (y1 - y) - (x1 - x) * (y2 - y1)) / l; if (d > m) { m = d; k = i; } } return m > tol ? [...far(a, k), k, ...far(k, b)] : []; }; p = [...p, p[0]]; const h = p.reduce((b, q, i) => (i < p.length - 1 && Math.hypot(q[0] - p[0][0], q[1] - p[0][1]) > Math.hypot(p[b][0] - p[0][0], p[b][1] - p[0][1]) ? i : b), 0); return [0, ...far(0, h), h, ...far(h, p.length - 1)].map(i => p[i]); };

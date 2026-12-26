@@ -53,14 +53,14 @@ KIT.thing('drop.jet', { box: [-42, -104, 42, 8], frames: [[30, 1], [30, -1], [62
   h.on(P, () => h.flat([[-12, 6], [-10, -z * 0.5], [-4, -z * 0.62], [-2.4, -z * 0.3], [0, 6]], DEEP, { ...BARE, v: 0.42 }));
   const F = h.piece([[-12, 0.8, 1], [-13.6, -6.4, 1], [-8.8, -2.4, 1], [-5.6, -8.8, 1], [-0.8, -2.8, 1], [4.8, -8, 1], [7.2, -2.4, 1], [12.8, -7.2, 1], [12, 0.8, 1], [6.4, 3.7], [-4.8, 4]], WET, { ...BARE, v: 0.35, edge: 0.7 }); h.on(F, () => h.flat([[-24, -16], [-7.2, -16], [-4, -1.6], [4.8, 1.6], [24, 1.6], [24, 16], [-24, 16]], DEEP, { ...BARE, v: 0.42 }));
   tear(h, X(2.35), -z * 0.38, 0.05); tear(h, X(-1.95), -z * 0.24, 0.045); });
-/* A bubble: a hoop of tracing paper, and one slanting pale plane in it. The hoop was cut round the hole and not with a compass: 7 thick where the Moon meets it, 12 at the lower left. (As thick all round, round an even
-   circle, it was a washer.) 0 to 2 are three sizes, 3 is the last one, after it                                                                                                              */
+/* A bubble: a hoop of tracing paper, and one slanting pale plane in it. The hoop was cut round the hole and not with a compass: 5 to 6 thick where the Moon meets it, 11 at the lower left, and the small one is cut from
+   thinner paper. (As thick all round, round an even circle, it was a washer; the small one as thick as the large one, a ring for a bull.) 0 to 2 are three sizes, 3 is the last one, after it */
 const HOOP = [ // [angle, how far out, how much thicker or thinner than it ought to be there]
   [[-91, 1, 0.3], [-57, 0.985, -0.4], [-19, 1, 0.5], [16, 0.98, 0], [58, 0.995, 0.6], [101, 1, -0.6], [138, 0.985, 0.5], [172, 1, 0], [209, 0.99, 0.7], [240, 0.975, -0.3]],
   [[-84, 0.99, -0.3], [-47, 1, 0.4], [-12, 0.98, 0], [29, 1, -0.6], [66, 0.985, 0.3], [97, 0.995, 0.8], [133, 1, -0.2], [168, 0.98, 0.4], [204, 1, -0.7], [238, 0.99, 0.5]],
   [[-97, 0.985, 0.2], [-61, 1, 0.5], [-24, 0.985, -0.4], [11, 0.995, 0.4], [49, 0.98, -0.5], [87, 1, 0.5], [124, 0.985, 0.6], [163, 1, -0.4], [197, 0.985, 0.3], [231, 1, 0]] ];
 KIT.thing('water.bubble', { box: [-50, -50, 50, 50], frames: [0, 1, 2, 3].map(f => ({ f })) }, (h, o) => { const f = o.f || 0; if (f === 3) { for (const [a, b, w] of [[-158, -76, 8], [-26, 40, 7], [104, 152, 7]]) { const l = []; for (let i = 0; i <= 6; i++) l.push(pol(lerp(a, b, i / 6), 46)); h.piece(band(l, [1, w, 1], { ends: [0, 0] }), '#cfe3c8', { ...BARE, v: 0.4, edge: 0 }); } return; }
-  const R = [26, 37, 47][f], p = HOOP[f].map(([a, r]) => pol(a, r * R)), hollow = HOOP[f].map(([a, r, w]) => pol(a, r * R - 9.5 - 2.5 * Math.cos((a - 140) * D) - w)); h.flat(p, '#b7d0df', { ...BARE, a: 0.34 }); h.on(h.path(h.outline(p, { cut: 0 })), () => h.flat([[-R * 0.1, -R * 1.2, 1], [R * 0.62, -R * 1.2, 1], [-R * 0.35, R * 1.2, 1], [-R * 0.95, R * 1.2, 1]], C.lily, { ...BARE, a: 0.42 }));
+  const R = [26, 37, 47][f], p = HOOP[f].map(([a, r]) => pol(a, r * R)), hollow = HOOP[f].map(([a, r, w]) => pol(a, r * R - (8.2 + 2.8 * Math.cos((a - 140) * D) + w) * [0.72, 0.88, 1][f])); h.flat(p, '#b7d0df', { ...BARE, a: 0.34 }); h.on(h.path(h.outline(p, { cut: 0 })), () => h.flat([[-R * 0.1, -R * 1.2, 1], [R * 0.62, -R * 1.2, 1], [-R * 0.35, R * 1.2, 1], [-R * 0.95, R * 1.2, 1]], C.lily, { ...BARE, a: 0.42 }));
   h.piece(cutout(p, hollow), '#cfe3c8', { ...BARE, v: 0.3, edge: 0.5 }); });
 
 /* 4. RINGS, WAKES. They are lines (fx-2.js): the game works them out itself, at the size it needs. These here are only to look at them */

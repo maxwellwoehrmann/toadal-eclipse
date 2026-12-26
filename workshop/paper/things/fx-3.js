@@ -3,9 +3,15 @@
      const X = FXPLAY({ sheet, table, density, U, hour, random, page })      U the width of the pond in css px; page 1: this one works on the pale page, not in the pond
      X.hit(x, y, r, gold)   X.smack(x, y, r, big, back)   X.burst(x, y, n, ['gold', 'cream'], sp, sz, { r })   X.drops(x, y, n, {..})   X.caught(x, y, pad)   X.ripple(x, y, r)   X.splash(x, y, size)   X.crown(x, y, r, landing)
      X.puff(x, y, {..})   X.burp(x, y, k, n)   X.steam(x, y, k)   X.spit(x, y, k)   X.sneeze(x, y)   X.spray(x, y)   X.dust(x, y, n, k)   X.smoke(x, y)   X.blow(x, y, h, side)   X.bubbles(x, y, n, px)   X.pop(x, y, px)   X.fountain(x, y, h)   X.note(x, y, z, gold)   X.crowned(x, y, w)   X.shine(x, y, w)   X.glint(x, y, size)   X.leaf(x, y, land, dx)
-   and in every picture, in this order:
-     X.step(dt)   X.water(c) what lies on the water   X.behind(c) what falls behind him   [ he, the others ]   X.hits(c) your own star and its strokes   [ your tongue and what it holds ]   X.air(c) everything else
-   (who does not call X.behind or X.hits gets it in X.air)                                                                                                                                                      */
+   and in every picture, in this order (the same as how.order in fx.data.json):
+     X.step(dt)
+     1. X.water(c)    what lies on the water: rings, shadows of drops, the floating leaf
+     2. X.behind(c)   BEHIND EVERYBODY, before the first animal and not just before him: the nine strokes of your own star, the two drops of a catch, the snippets of an odd one, a coronation, a knock on a head
+     3. [ all the animals, he among them ]
+     4. X.hits(c)     your own star, its three pictures and nothing else
+     5. [ your tongue and what it holds ]
+     6. X.air(c)      everything else
+   (who does not call X.behind or X.hits gets it in X.air; that is right on the page, where there is nobody to be behind, and wrong in the pond)                                                                 */
 (function (root) {
 'use strict';
 const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, L = root.FXLINES, SHADE = 'rgba(6,18,24,.34)';
@@ -32,7 +38,7 @@ root.FXPLAY = ({ sheet, table, density = 1, U = 1000, hour = 'evening', random =
     crowned(x, y, w, n = 26) { X.smack(x, y - 0.3 * w, 0.88 * w, true, 1, 'upper'); // only the upper half of the ring: the level ones beside his head were ears
       X.burst(x, y - 0.3 * w, n, ['gold', 'gold', 'cream'], 0.62, 0.62, { r: 0.62 * w, from: 190, arc: 160, back: 1 }); },
     // snippets. r: they come off a rim that far out, never out of the middle: (x, y) is somebody's face as a rule. from, arc: into which directions (degrees, 0 right, 90 down), all round if it is not said. back 1: they
-    // fall behind him (X.behind), as the star they come from lies behind him: your own catch, a coronation
+    // fall behind him (X.behind), as the strokes of the star do that they come from: your own catch, a coronation
     burst(x, y, n, of, sp = 1, sz = 1, { r = 0, from = 0, arc = 360, back = 0 } = {}) { if (calm) n = Math.ceil(n / 3); for (let i = 0; i < n && S.bits.length < 260; i++) { const a = (from + (i + random()) / n * arc) / 180 * Math.PI, v = U * rnd(0.08, 0.4) * sp, q = r * rnd(0.8, 1.05); S.bits.push({ x: x + Math.cos(a) * q, y: y + Math.sin(a) * q, vx: Math.cos(a) * v, vy: Math.sin(a) * v - U * 0.1, t: 0, life: rnd(0.45, 0.9), px: U * rnd(0.012, 0.0285) * sz, of: of[i % of.length], shape: random() < 0.5 ? 0 : 8, at: random() * 8, spin: rnd(6, 13) * (random() < 0.5 ? -1 : 1), back }); } },
     // drops that are thrown up and fall back: (x, y) is the water under them, z how high they are. back 1: they fall behind him (X.behind). rim 1: they come off a rim, and those from its far side fly behind whoever stands in it
     drops(x, y, n, { r = 0, up = [0.34, 0.52], out = [0.1, 0.19], s = [0.0064, 0.0112], z = 0, from = 0, arc = TAU, wait = 0, back = 0, rim = 0 } = {}) { for (let i = 0; i < n && S.drops.length < 64; i++) { const a = from + (i + rnd(0, 0.7)) / n * arc, v = U * rnd(...out); S.drops.push({ t: -wait * random(), x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.32, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.32, vz: U * rnd(...up), px: U * rnd(...s), back: back || (rim && Math.sin(a) < 0 ? 1 : 0) }); } },

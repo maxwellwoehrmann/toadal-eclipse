@@ -8,4 +8,4 @@ const S = require('./stage.js'), { N, load, lay, hour, shape, drawFly, place, st
   await fly('grey', 'arms', 0, 96, 112, 29, -0.05); await fly('green', 'right', 1, 176, 98, 25, -0.18); await fly('grey', 'right', 2, 40, 140, 24, 0.12); await fly('green', 'arms', 2, 222, 54, 25, 0.12); await fly('grey', 'left', 0, 262, 112, 25, 0.1); await fly('green', 'back', 0, 140, 146, 24, -0.1); await fly('grey', 'up', 0, 186, 150, 24, 0.5);
   // on the chairman's head, and on the edge of the pad of the one who is being portrayed
   const a = [284.6, 188.4], b = [270, 257]; await drawFly(g, 'grey', 'sitl', 0, a[0], a[1], 25, { dpr, air: 0 }); ring(a[0], a[1] - 6, 25, 0, 0.2); await drawFly(g, 'green', 'sit', 2, b[0], b[1], 25, { dpr, air: 0 }); ring(b[0], b[1] - 6, 25, 1, 1.1);
-  start.png(c, '/tmp/claude-0/s/994539699558/scratchpad/paper/proof/flies-2.png'); console.log(c.width, c.height); })();
+  require('./stage.js').proof(c, 'flies-2'); console.log(c.width, c.height); })();

@@ -1,6 +1,6 @@
 {
  "how": {
-  "files": "out/fx-1.webp, out/fx-2.webp and out/fx.json hold the stamps. things/fx-2.js (FXLINES) works out everything that is a line: strokes, rings, wakes, scratches, cracks, and the crown of water. things/fx-3.js (FXPLAY) throws both about the way the old game did; proof/fx-3.png and fx-4.png are painted with it, in the approved pond. Both run without the kit.",
+  "files": "out/fx-1.webp, out/fx-2.webp and out/fx.json hold the stamps. things/fx-2.js (FXLINES) works out everything that is a line: strokes, rings, wakes, scratches, cracks, and the crown of water. things/fx-3.js (FXPLAY) throws both about the way the old game did; proof/fx-3.jpg and fx-4.jpg are painted with it, in the approved pond. Both run without the kit.",
   "bake": "in paper/kit: PY=../things/fx.press.sh node bake.js ../bake/fx.json --out ../out --name fx --density 1,2 . Without PY it works as well, but the sheets weigh twice as much and get a haze round every edge",
   "draw": "drawImage(sheet, x, y, w, h, X - ax * k, Y - ay * k, w * k, h * k) with k = wanted px / px of the stamp / density. px is always the longer side of its box, and a box is 100 units long unless box says something else.",
   "turn": "Never rotate or mirror a stamp: the lamp is baked in at the upper right. What tumbles has its somersault in its pictures.",
@@ -123,7 +123,7 @@
   "drop.crown": "seven points: 0 until 0.26 of its life, 1 until 0.68, 2 to the end (0.2 s)",
   "splash.crown": "nine points, the same three (0.34 s). (0, 0) is the water in its middle",
   "drop.jet": "0 and 1 low, 2 and 3 half, 4 and 5 high, leaning right and left. They are cut for 30, 62 and 100 units of height: take the nearest and stretch it, change the side with the sign of sin(11 t). 100 units = 170 px on a wide pond. (0, 0) is where it leaves the water",
-  "water.bubble": "0, 1, 2 small, middle, large: one bubble on its way up; 3 the moment after, for 0.08 s. The hoop is 7 to 12 thick, thickest at the lower left",
+  "water.bubble": "0, 1, 2 small, middle, large: one bubble on its way up; 3 the moment after, for 0.08 s. The hoop is 5 to 11 thick, thickest at the lower left, and thinner on the small one",
   "puff.*": "0 a cloud, 1 the same cloud torn across into three level strips, 2 three slivers; 3, 4, 5 the other cut. Whole until 0.24 of its life, slivers from 0.62, and that life begins above the brow if it came out of a mouth. px is its width (95 of 100); it is about half as high, its foot lies 0.2 of the width under its middle. The .small ones are the whole cloud again (0 and 1, the two cuts), for up to 48 px",
   "house.smoke": "0 whole until 0.3 of its life, 1 until 0.62, 2 it is open above and below until 0.86, 3 two last wisps. The four fill 0.66, 0.86, 0.95 and 1 of their box: divide the wanted width by that, then nothing jumps",
   "leaf.falling": "0 to 7 one swing there and back, twenty pictures in its 1.9 s; it needs no turning",

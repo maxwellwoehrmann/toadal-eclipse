@@ -1,6 +1,6 @@
 /* everything else it does */
 const S = require('./stage.js'), { N, load, lay, hour, shape, drawFly, place, label, start } = S, fs = require('fs');
-(async () => { const dpr = 1.5, W = 1000, H = 1010, c = N.createCanvas(W * dpr, H * dpr), g = c.getContext('2d'); g.scale(dpr, dpr); const { KIT } = await start([]), D = JSON.parse(fs.readFileSync('/tmp/claude-0/s/994539699558/scratchpad/paper/things/flies.data.json')), st = await load('flies', 2), sm = await load('flies-small', 3);
+(async () => { const dpr = 1.5, W = 1000, H = 1010, c = N.createCanvas(W * dpr, H * dpr), g = c.getContext('2d'); g.scale(dpr, dpr); const { KIT } = await start([]), D = JSON.parse(fs.readFileSync(__dirname + '/../../things/flies.data.json')), st = await load('flies', 2), sm = await load('flies-small', 3);
   const P = (id, x, y, k, o = {}) => { const b = KIT.box(id); KIT.paint(g, id, x, y, k * Math.max(b[2] - b[0], b[3] - b[1]), { k, ...o }); };
   // 1. knocked over
   g.save(); g.beginPath(); g.rect(0, 0, W, 250); g.clip(); g.drawImage(await place('evening', 1.7 * dpr, 0), -20, -130, 840 * 1.7, 800 * 1.7); g.fillStyle = 'rgba(6,44,50,.2)'; g.fillRect(0, 0, W, 250);
@@ -23,4 +23,4 @@ const S = require('./stage.js'), { N, load, lay, hour, shape, drawFly, place, la
   const him = part => globalThis.YOU.draw(KIT.hand(g, { px: 190, seed: 3 }).at(130, 990, 1.9, 0, { seed: 21 }), { eyes: 'flat', part }); him(['back', 'belly', 'arms', 'jaw']); await drawFly(g, 'suit', 'leftover', 0, 130 + 2 * 1.9, 990 - 61.4 * 1.9, 190, { dpr }); him(['head', 'eyes', 'slit']); // in his units, at his point last, after the jaw and before the head
   KIT.paint(g, 'tongue', 330, 1034, 200, {}); await drawFly(g, 'tophat', 'caught', 0, 386, 872, 100, { dpr, air: 0, rot: 0.12 }); x = 520; for (const q of ['green', 'blue', 'silver', 'gold']) { await drawFly(g, q, 'caught', 0, x, 830, 70, { dpr, air: 0 }); await drawFly(g, q, 'caught', 0, x + 20, 905, 25, { dpr, air: 0 }); x += 86; }
   for (const [p, X, Y, s] of [['arms', 905, 850, 74], ['right', 560, 965, 60], ['up', 660, 960, 60], ['left', 760, 965, 60], ['back', 860, 960, 60], ['arms', 945, 960, 27]]) { await drawFly(g, 'grey', p, 0, X, Y, s, { dpr }); const A = D.places[s < 50 ? 'small' : 'near'][p], k = s / 100; if (A.over) lay(g, st, st.img, 'bet.hat.over', 0, X + A.over[0] * k, Y + A.over[1] * k, s * A.over[3]); else lay(g, st, st.img, 'bet.hat', 0, X + A.hat[0] * k, Y + A.hat[1] * k, s * A.hat[3], { rot: A.hat[2] * Math.PI / 180 }); }
-  g.restore(); start.png(c, '/tmp/claude-0/s/994539699558/scratchpad/paper/proof/flies-4.png'); console.log(c.width, c.height); })();
+  g.restore(); require('./stage.js').proof(c, 'flies-4'); console.log(c.width, c.height); })();
