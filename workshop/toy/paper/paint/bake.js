@@ -3,7 +3,7 @@
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 (async () => {
   const [, , want = 'all', set = 'small'] = process.argv, dir = __dirname, out = path.join(dir, '../out', set), t0 = Date.now();
-  const first = JSON.parse(fs.readFileSync(path.join(dir, 'order.json'), 'utf8')), skip = ['run.js', 'check-worker.js', 'bake.js'], all = fs.readdirSync(dir).filter(f => f.endsWith('.js') && !skip.includes(f));
+  const first = JSON.parse(fs.readFileSync(path.join(dir, 'order.json'), 'utf8')), skip = ['run.js', 'check-worker.js', 'bake.js', 'cuts.js'], all = fs.readdirSync(dir).filter(f => f.endsWith('.js') && !skip.includes(f));
   const files = [...first.filter(f => all.includes(f)), ...all.filter(f => !first.includes(f) && f !== 'sheets.js').sort(), 'sheets.js'];
   fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost', '--no-proxy-server', '--disable-component-update', '--disable-background-networking'] }), p = await b.newPage({ viewport: { width: 300, height: 200 } }), guard = setTimeout(() => { console.log('too slow, stopped'); b.close().finally(() => process.exit(2)); }, 580000);

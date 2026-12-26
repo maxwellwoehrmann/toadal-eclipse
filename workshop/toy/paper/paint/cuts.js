@@ -1,0 +1,53 @@
+/* node paint/cuts.js <group,group|all> [small|large]     paints him, the flies and the star from the newest cuts, the parcels in workshop/paper/things (cast, flies, fx), and writes them to out/<set>/ as bake.js does
+   Runs in node, with the kit of workshop/paper; nothing there is changed. small has 2 dots for each px of a telephone 390 wide, large 3. What he is made of, and where his mouth and his eyes are, stands in things/cast.data.json.
+   A part is painted with its (0, 0) on a whole dot. A patch holds only what is different from the picture it lies on */
+const fs = require('fs'), path = require('path'), KITS = path.join(__dirname, '../../../paper'), start = require(path.join(KITS, 'kit/host.js'));
+(async () => {
+  const [, , want = 'all', set = 'small'] = process.argv, d = set === 'large' ? 3 : 2, out = path.join(__dirname, '../out', set), t0 = Date.now(), { KIT, PAPERKIT } = await start([]), N = start.N, J = {}; fs.mkdirSync(out, { recursive: true });
+  const asked = g => want === 'all' || want.split(',').includes(g), r1 = v => Math.round(v * 10) / 10;
+  // one thing on a canvas of its own, whole: { c, ox, oy }. All frames of a thing with a box get the same canvas, so they lie on each other
+  const paint = (id, f, k, more = {}) => { const T = KIT.of(id), { set: s, ...arg } = (T.frames && T.frames[f]) || {}, q = KIT.sprite(id, { px: k * 100, k, dpr: d, ...more, arg: { ...T.arg, ...arg, ...more.arg }, set: { ...s, ...more.set } }), c = N.createCanvas(q.cut.width, q.cut.height), g = c.getContext('2d'), im = g.createImageData(c.width, c.height); im.data.set(q.cut.data); g.putImageData(im, 0, 0); return { c, ox: q.ax + q.from[0], oy: q.ay + q.from[1] }; };
+  const stack = l => { const a = l[0], c = N.createCanvas(a.c.width, a.c.height), g = c.getContext('2d'); for (const q of l) { if (q.ox !== a.ox || q.oy !== a.oy) throw new Error('they do not lie on each other'); g.drawImage(q.c, 0, 0); } return { ...a, c }; };
+  // cut to its size and written down. on: the picture on which it is going to lie
+  const put = (group, name, q, meta, on) => { const { width: w, height: h } = q.c, g = q.c.getContext('2d'), im = g.getImageData(0, 0, w, h), p = im.data;
+    if (on) { const b = on.c.getContext('2d').getImageData(0, 0, w, h).data, M = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (Math.abs(p[i] - b[i]) + Math.abs(p[i + 1] - b[i + 1]) + Math.abs(p[i + 2] - b[i + 2]) + Math.abs(p[i + 3] - b[i + 3]) > 6) for (let v = Math.max(0, y - 2); v <= Math.min(h - 1, y + 2); v++) for (let u = Math.max(0, x - 2); u <= Math.min(w - 1, x + 2); u++) M[v * w + u] = 1; } for (let i = 0; i < w * h; i++) if (!M[i]) p[i * 4 + 3] = 0; }
+    let a = w, b = h, e = -1, f = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (p[(y * w + x) * 4 + 3] > 1) { if (x < a) a = x; if (x > e) e = x; if (y < b) b = y; f = y; }
+    const o = N.createCanvas(e - a + 1, f - b + 1); o.getContext('2d').putImageData(im, -a, -b); fs.writeFileSync(path.join(out, name + '.png'), o.toBuffer('image/png')); (J[group] = J[group] || {})[name] = { x: a - q.ox, y: b - q.oy, w: o.width, h: o.height, meta }; };
+
+  /* ---------- him: 1.265 px for one of his units, as his own sheets have it ---------- */
+  if (asked('you')) { const K = 1.265, A = JSON.parse(fs.readFileSync(path.join(KITS, 'things/cast.data.json'), 'utf8')), F = A.frames, you = A.kinds.you, part = (p, f) => { const i = F['you.L.' + p].indexOf(f); if (i < 0) throw new Error('no ' + p + ' ' + f); return paint('you.L.' + p, i, K); }, add = (n, q, meta, on) => put('you', n, q, meta, on);
+    const toes = [part('toeL', 'toeL'), part('toeR', 'toeR')], arms = part('arms', 'arms'), whole = b => stack([...toes, part('body', b), arms]), body = whole('body'); add('body', body); // toes, body and arms never move here: one picture
+    for (const i of [1, 2, 3, 4, 5, 6, 7]) add('air' + i, whole('air' + i), undefined, body); // 1 to 5 he breathes, 6 and 7 he is puffed up
+    for (const i of [1, 2, 3, 4, 5]) add('sag' + i, whole('sag' + i), undefined, body); // the belly gives way to the jaw
+    // two open mouths. The funnel, jaw, shade and lip, is cut round a tongue. When nothing comes out and nothing goes in there is the heavy one, mouth: jaw, dark, flat tongue and shadow in one picture
+    for (const i of [0, 1, 2, 3, 4, 5]) { const H = you.heads[i]; add('jaw' + i, part('jaw', 'jaw' + i)); add('head' + i, part('head', 'head' + i), { rim: H.rim, roof: H.roof && H.roof.filter((q, n, a) => n % 3 === 0 || n === a.length - 1), eyes: H.eyes }); if (i) { add('mouth' + i, part('mouth', 'm' + i)); add('shade' + i, part('shade', 's' + i)); add('lip' + i, part('lip', 'lip' + i)); } }
+    for (const n of ['sink1', 'sink2', 'sinkL', 'sinkR']) add(n, part('head', n)); add('cheeksJ', part('jaw', 'cheeks')); add('cheeksH', part('head', 'cheeks'));
+    // the eyes. Their holes are written down as the page wants them: before the eye is tilted
+    for (const e of [0, 1]) for (const [n, m] of [['wide', 'up'], ['up', 'half'], ['rise', 'rise'], ['flat', 'bored'], ['low', 'low'], ['half', 'drop'], ['shut', 'shut']]) { const t = you.eyes[e][4] * Math.PI / 180, h = you.holes[e][m]; add('eye' + e + n, part('eye' + e, m), h && { hole: h.map(([x, y]) => [r1(x * Math.cos(t) + y * Math.sin(t)), r1(y * Math.cos(t) - x * Math.sin(t))]) }); }
+    for (const [n, m] of [['BLUE', 'blue'], ['GREEN', 'green'], ['BLUEf', 'blueL'], ['GREENf', 'greenL']]) add('last' + n, part('last', m)); }
+
+  /* ---------- the flies: 64 px from wing tip to wing tip, the big one 86, whoever has been caught 100. Name, coat (B, G), beat; f: he looks to the left, and that is another cut, not the same one turned round ---------- */
+  if (asked('flies')) { const S = 0.64, BIG = 0.86, add = (n, id, f, k, more) => put('flies', n, paint(id, f, k, more)); // frames: 0 1 2 the wings level, up, down; of whoever sits: 0 still, 1 a flick of the wings, 2 the hands rub
+    for (const [C, coat] of [['B', 'grey'], ['G', 'green']]) { const fly = p => 'fly.' + coat + '.' + p;
+      for (const b of [0, 1, 2]) { add('arms' + C + b, fly('arms'), b, S); add('side' + C + b, fly('right'), b, S); add('side' + C + b + 'f', fly('left'), b, S); if (C === 'B') add('back' + C + b, fly('back'), b, S); }
+      for (const b of [0, 1]) for (const n of C === 'B' ? ['turn', 'up', 'dive', 'loop'] : ['turn', 'up', 'dive']) add(n + C + b, fly(n), b * 2, S, { set: { swing: 0.9 } });
+      for (const [b, f] of [[0, 0], [1, 2], [2, 1]]) { add('walk' + C + b, fly('sit'), f, S); add('walk' + C + b + 'f', fly('sitl'), f, S); }
+      add('caught' + C, fly('caught'), 0, 1, { arg: { sits: 1 }, seed: 5 }); } // with the short shadow of its paper: it lies on his tongue
+    for (const b of [0, 1, 2]) { for (const m of [0, 1]) add('rubB' + b + m, 'fly.grey.rub', b + m * 3, BIG); add('bigsideB' + b, 'fly.grey.right', b, BIG); if (b < 2) add('bigturnB' + b, 'fly.grey.turn', b * 2, BIG, { set: { swing: 0.9 }, flip: 1, box: [-100, -100, 100, 100] }); }
+    // the star of his own hit: three cuts, 160 px large. Its strokes are lines, the page works them out
+    for (const f of [0, 1, 2]) add('star' + f, 'star.hit', f, 1.6);
+    // a tile of the hot pink paper, for the grain of his tongue
+    const c = N.createCanvas(48 * d * 2, 48 * d * 2), g = c.getContext('2d'), h = new PAPERKIT.Hand(g, KIT.light('evening'), { seed: 3 }); g.scale(d * 2, d * 2); h.piece([[-20, -20, 1], [80, -20, 1], [80, 80, 1], [-20, 80, 1]], '#ff5c7c', { lift: 0, edge: 0, cut: 0, tk: 0.62, tex: 'brush', seed: 77 }); const o = N.createCanvas(48 * d, 48 * d), z = o.getContext('2d'), m = KIT.halve(g.getImageData(0, 0, c.width, c.height)), im = z.createImageData(m.width, m.height); im.data.set(m.data); z.putImageData(im, 0, 0); put('flies', 'pink', { c: o, ox: 0, oy: 0 }); }
+  /* ---------- those of the pond who have a mouth: at rest, shut, looking at him, and open (h: half, the heavy one, with the tongue in the dark; m: the funnel, empty, for a tongue or a fly). Size, dark, distance and seed as in KIN of sheets.js, which paints all the others:
+     so bake.js comes first, and these are added to what it has written down ---------- */
+  if (asked('kin')) { const Z = 1.265 / 1.9, old = path.join(out, 'kin.json'); if (fs.existsSync(old)) J.kin = JSON.parse(fs.readFileSync(old, 'utf8'));
+    const read = f => JSON.parse(fs.readFileSync(path.join(KITS, 'things/kin-' + f + '.data.json'), 'utf8')), DATA = {}; for (const f of ['common-bullfrog', 'peeper-dart', 'redeye-surinam']) for (const [n, q] of Object.entries(read(f).kinds)) DATA[n] = q;
+    // big: how large his tongue is against yours. root: where it grows. fly: how large the fly on it is in the end. For the page all that is said in the units of your tongue, whose root lies at [-4, -14]
+    for (const [n, id, k, gloom, far, seed, look, big, root, fly] of [['common0', 'common', 0.55, 0.07, 0.1, 2295, 'left', 0.76, [-3.4, -13], 0.35], ['dart0', 'dart', 0.46, 0.2, 0.04, 651, 'right', 0.6, [-0.6, -35], 0.27], ['peeper0', 'peeper', 0.58, 0.16, 0, 1122, 'right', 0.7, [-1, -40], 0.31], ['redeye0', 'redeye', 0.72, 0.12, 0, 2464, 'left', 0.65, [-3, -36], 0.32], ['bull0', 'bullfrog', 0.99, 0.14, 0, 2925, 'left', 0.84, [-3, -30.6], 0.4]]) {
+      const at = { rest: ['rest', 'shut', 'left', 'right', 'up'], open: ['half', 'all', 'lick'], puff: ['puff1', 'puff2', 'puff3'] }, one = (p, f) => paint(id + '.P.' + p, at[p].indexOf(f), k * Z, { gloom, far, seed, box: [-140, -150, 140, 66] }), rest = one('rest', 'rest');
+      put('kin', n, rest); put('kin', n + 'b', one('rest', 'shut'), undefined, rest); put('kin', n + 'l', one('rest', look), undefined, rest);
+      const at0 = ([x, y]) => [r1((x - root[0]) / big - 4), r1((y - root[1]) / big - 14)], of = [root[0] + 4 * big, root[1] + 14 * big].map(v => Math.round(v * k * Z * 100) / 100);
+      for (const [m, f] of [['h', 'half'], ['m', 'lick']]) put('kin', n + m, one('open', f), m === 'm' ? { u: Math.round(k * Z * big * 1e4) / 1e4, at: of, fly: Math.round(fly / big * 100) / 100, rim: DATA[id].heads[5].rim.filter((q, i, a) => i % 2 === 0 || i === a.length - 1).map(at0) } : undefined); if (id === 'peeper') for (const i of [1, 2, 3]) put('kin', 'tenor' + i, one('puff', 'puff' + i)); } }
+
+  for (const g in J) fs.writeFileSync(path.join(out, g + '.json'), JSON.stringify(J[g])); console.log(set + ': ' + Object.entries(J).map(([g, l]) => g + ' ' + Object.keys(l).length + ' parts').join(', ') + ', ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+})().catch(e => { console.log('FAIL', e.stack.split('\n').slice(0, 5).join('\n')); process.exit(1); });

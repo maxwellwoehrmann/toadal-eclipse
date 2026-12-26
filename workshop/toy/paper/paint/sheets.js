@@ -30,53 +30,18 @@ function raw(j, set) { // painted at twice the size, halved with every pixel wei
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let R = 0, G = 0, B = 0, A = 0; for (const [p, q] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const i = ((y * 2 + q) * W * 2 + x * 2 + p) * 4, a = s[i + 3]; R += s[i] * a; G += s[i + 1] * a; B += s[i + 2] * a; A += a; } const i = (y * W + x) * 4; if (A) { o[i] = R / A; o[i + 1] = G / A; o[i + 2] = B / A; o[i + 3] = A / 4; } }
   const res = { data: o, w: W, h: H, ox: l * Q, oy: u * Q, meta }; if (j.keep) kept[key] = { ...res, data: new Uint8ClampedArray(o) }; return res; }
 
-/* ---------- HIM. Units are his own, (0, 0) the ground under his middle ---------- */
-const k = S.YOU, BOX = [128 * k, 132 * k, 128 * k, 42 * k], me = (h, o) => root.YOU.draw(h.at(0, 0, k, 0, { seed: 21 }), { eyes: 'flat', ...o }), pts = p => p.map(q => q.map(v => Math.round(v * 10) / 10)), LEVELS = [0, 0.2, 0.4, 0.6, 0.8, 1], BODY = ['back', 'belly', 'arms'];
-add('you', 'body', BOX, h => { me(h, { part: BODY }); }, { keep: 1 });
-for (const [i, b] of [[1, 0.2], [2, 0.4], [3, 0.6], [4, 0.8], [5, 1], [6, 1.8], [7, 2.7]]) add('you', 'air' + i, BOX, h => { me(h, { part: BODY, breath: b }); }, { of: 'body' }); // 1 to 5 he breathes, 6 and 7 he is puffed up
-LEVELS.forEach((t, i) => {
-  if (i) add('you', 'sag' + i, BOX, h => { me(h, { part: BODY, open: t }); }, { of: 'body' }); // the belly gives way to the jaw
-  add('you', 'jaw' + i, BOX, h => { me(h, { part: ['jaw'], open: t }); });
-  add('you', 'head' + i, BOX, h => { const m = me(h, { part: ['shade', 'head'], open: t }); return { rim: pts(m.rim), roof: pts(m.roof.filter((q, n, a) => n % 3 === 0 || n === a.length - 1).reverse()), eyes: m.eyes.map(e => e.slice(0, 2).map(v => Math.round(v * 10) / 10)) }; });
-  if (i) add('you', 'lip' + i, BOX, h => { me(h, { part: ['lip'], open: t }); }); });
-for (const [n, o] of [['sink1', { sunk: 0.5 }], ['sink2', { sunk: 1 }], ['sinkL', { sunkL: 1, sunkR: 0 }], ['sinkR', { sunkL: 0, sunkR: 1 }]]) add('you', n, BOX, h => { me(h, { part: ['head'], ...o }); });
-add('you', 'cheeksJ', BOX, h => { me(h, { part: ['jaw'], cheeks: 1 }); }); add('you', 'cheeksH', BOX, h => { me(h, { part: ['head'], cheeks: 1 }); });
-const LIDS = { wide: 0.72, up: 0.52, rise: 0.43, flat: 0.34, low: 0.2, half: -0.08, shut: 'shut' };
-for (const i of [0, 1]) for (const n in LIDS) add('you', 'eye' + i + n, [26 * k, 26 * k, 26 * k, 26 * k], h => { const p = root.YOU.eye(h.at(0, 0, k, 0, { seed: 60 + i }), i, LIDS[n]); return p ? { hole: pts(p) } : undefined; });
-for (const c of ['BLUE', 'GREEN']) for (const flip of [0, 1]) add('you', 'last' + c + (flip ? 'f' : ''), [60 * k, 30 * k, 60 * k, 45 * k], h => { root.FLY.leftover(h.at(0, 0, k, 0, { seed: 21, flip }), { coat: root.FLYCOAT[c] }); }); // what still looks out; f: when the tongue came home from the left
-
-/* ---------- FLIES. Units: 100 from wing tip to wing tip, (0, 0) the middle of the breast. Each has a manner, and each manner its pictures; the wings beat in three of them ---------- */
-S.FLY = 0.64; S.BIG = 0.86;
-const FB = z => [68 * z, 82 * z, 68 * z, 66 * z], buzz = (name, coat, z, o = {}) => h => { const q = h.at(0, 0, z, 0, { seed: 8, beat: o.beat || 0, hand: o.hand || 0, flick: o.flick || 0, swing: o.swing || 1 }); root.fly(q, name, { coat: root.FLYCOAT[coat], high: o.high }); };
-const mirror = f => h => { const q = Object.create(h); return f(h.at(0, 0, 1, 0, { flip: 1 })); }; // turned round, but the lamp stays where it is
-for (const c of ['BLUE', 'GREEN']) { const C1 = c[0], B1 = c === 'BLUE';
-  for (const b of [0, 1, 2]) { add('flies', 'arms' + C1 + b, FB(S.FLY), buzz('arms', c, S.FLY, { beat: b })); add('flies', 'side' + C1 + b, FB(S.FLY), buzz('side', c, S.FLY, { beat: b })); add('flies', 'side' + C1 + b + 'f', FB(S.FLY), mirror(buzz('side', c, S.FLY, { beat: b }))); if (B1) add('flies', 'back' + C1 + b, FB(S.FLY), buzz('back', c, S.FLY, { beat: b })); }
-  for (const b of [0, 1]) for (const n of B1 ? ['turn', 'up', 'dive', 'loop'] : ['turn', 'up', 'dive']) add('flies', n + C1 + b, FB(S.FLY), buzz(n, c, S.FLY, { beat: b * 2, swing: 0.9 }));
-  for (const b of [0, 1]) add('flies', 'walk' + C1 + b, FB(S.FLY), buzz('walk', c, S.FLY, { hand: b, high: 1.6 })); add('flies', 'walk' + C1 + 2, FB(S.FLY), buzz('walk', c, S.FLY, { flick: 1, high: 1.6 }));
-  add('flies', 'caught' + C1, [70, 62, 70, 54], h => { root.FLY.caught(h.at(0, 0, 1, 0, { seed: 5 }), { coat: root.FLYCOAT[c] }); }); } // 100 px large. On the tongue it is always turned and smaller, and its shadow is drawn together with that of the tongue
-for (const b of [0, 1, 2]) for (const m of [0, 1]) add('flies', 'rubB' + b + m, FB(S.BIG), buzz('rub', 'BLUE', S.BIG, { beat: b, hand: m }));
-// the big one comes in at its own size, seen from the side (always from the left), and turns to face us
-for (const b of [0, 1, 2]) { add('flies', 'bigsideB' + b, FB(S.BIG), buzz('side', 'BLUE', S.BIG, { beat: b })); if (b < 2) add('flies', 'bigturnB' + b, FB(S.BIG), mirror(buzz('turn', 'BLUE', S.BIG, { beat: b * 2, swing: 0.9 }))); }
-
-/* ---------- the moment of the hit: two stars of paper, laid on each other, and the splinters that fly off. And a tile of the pink paper, for the grain of the tongue ---------- */
-const burst = (n, r0, r1, seed, turn) => { const p = [], r = K.rng(seed); for (let i = 0; i < n * 2; i++) { const a = (i + (r() - 0.5) * 0.5) / (n * 2) * K.TAU + turn, q = i % 2 ? r0 * (0.92 + 0.16 * r()) : r1 * (0.84 + 0.3 * r()); p.push([Math.cos(a) * q, Math.sin(a) * q, 1]); } return p; };
-add('flies', 'star', [80, 80, 80, 80], h => { h.piece(burst(9, 37, 66, 5, 0.2), C.cream, { v: 0.2, lift: 3.4, edge: 0.9, ek: 0.7, tex: 'chalk', cut: 0, raw: 1 }); h.piece(burst(8, 27, 50, 11, 0.5), C.gold, { v: 0.15, lift: 1.4, edge: 0.7, tex: 'brush', cut: 0, raw: 1 }); });
-add('flies', 'pink', [0, 0, 48, 48], h => { h.piece([[-20, -20, 1], [80, -20, 1], [80, 80, 1], [-20, 80, 1]], '#ff5c7c', { lift: 0, edge: 0, cut: 0, tk: 0.62, tex: 'brush', seed: 77 }); });
-[[25, 8.4], [20, 9.6], [29, 7.4]].forEach(([l, w], i) => add('flies', 'chip' + i, [22, 16, 22, 16], h => { h.piece([[-l / 2, 0, 1], [-l * 0.1, -w / 2], [l / 2, -w * 0.1, 1], [l * 0.06, w / 2]], i === 1 ? C.gold : C.cream, { v: 0.2, lift: 1.6, edge: 0.7, tex: 'chalk', cut: 0 }); }));
+// He, the flies, his star, and those of the pond who have a mouth (common0, dart0, peeper0, redeye0, bull0) are painted by cuts.js, from the newest cuts in workshop/paper
 
 /* ---------- the others. Every one of them once as he sits, and over it two patches: looking at the tongue (l), eyes shut (b). They sit in the gloom of their place in the picture.
    [size, gloom, far, seed, where the tongue is from there, what he does with his eyes when it passes] */
 const Z = S.Z, dark = '#06151b', KIN = {
-  common3: [0.5, 0.2, 0.14, 882, 'peek'], common1: [0.53, 0.14, 0.14, 1225, [0.8, -0.2]], common2: [0.52, 0.1, 0.14, 2561, [-1, 1]], common0: [0.55, 0.07, 0.1, 2295, [-1, -0.3]],
-  dart1: [0.44, 0.18, 0.06, 879, [1, 0]], dart0: [0.46, 0.2, 0.04, 651, [1, 0]], dart2: [0.5, 0.12, 0, 1127, [1, 0]], peeper1: [0.56, 0.2, 0, 759, [1, -0.5]], redeye0: [0.72, 0.12, 0, 2464, [-1, 0]],
-  bull0: [0.99, 0.14, 0, 2925, [-1, -0.4]], surinam0: [0.78, 0.22, 0, 1058, null], peeper2: [0.56, 0.16, 0, 1472, [0.8, -0.3]], bull1: [0.86, 0.13, 0, 2670, [-0.9, -0.7]], redeye2: [0.7, 0.15, 0, 3111, 'peek'] };
+  common3: [0.5, 0.2, 0.14, 882, 'peek'], common1: [0.53, 0.14, 0.14, 1225, [0.8, -0.2]], common2: [0.52, 0.1, 0.14, 2561, [-1, 1]], 
+  dart1: [0.44, 0.18, 0.06, 879, [1, 0]], dart2: [0.5, 0.12, 0, 1127, [1, 0]], peeper1: [0.56, 0.2, 0, 759, [1, -0.5]], 
+  surinam0: [0.78, 0.22, 0, 1058, null], peeper2: [0.56, 0.16, 0, 1472, [0.8, -0.3]], bull1: [0.86, 0.13, 0, 2670, [-0.9, -0.7]], redeye2: [0.7, 0.15, 0, 3111, 'peek'] };
 S.KIN = KIN;
 const REACH = [128, 128, 128, 44], sit = (n, more = {}, set = {}) => h => { const [k, gloom, far, seed] = KIN[n], q = h.at(0, 0, k * Z, n === 'surinam0' ? -4 : 0, { seed, far, gloom }); Object.assign(q, set); root.FAMILY[n](q, more); };
 for (const n in KIN) { const [k, , , , look] = KIN[n], box = REACH.map(v => v * k * Z), g = { gaze: look };
   add('kin', n, box, sit(n), { keep: 1 }); if (look) add('kin', n + 'l', box, sit(n, {}, look === 'peek' ? { peek: 1 } : g), { of: n, seam: 1 }); if (look !== 'peek') add('kin', n + 'b', box, sit(n, {}, { shut: 1 }), { of: n, seam: 1 }); }
-// the tenor. Mostly he only sits there; now and then he fills his bag, and then he shuts his eyes
-{ const box = REACH.map(v => v * 0.58 * Z), t = (pf, set) => h => { const q = h.at(0, 0, 0.58 * Z, 0, { seed: 1122, gloom: 0.16 }); Object.assign(q, set); root.FAMILY.peeper0(q, { puff: pf }); };
-  add('kin', 'peeper0', box, t(0), { keep: 1 }); add('kin', 'peeper0l', box, t(0, { gaze: [1, -0.4] }), { of: 'peeper0', seam: 1 }); add('kin', 'peeper0b', box, t(0, { shut: 1 }), { of: 'peeper0', seam: 1 }); [0.36, 0.7, 1].forEach((v, i) => add('kin', 'tenor' + (i + 1), box, t(v))); }
 // the climber and his reed are one piece. (0, 0) is where he holds on. Below him the reed runs out of his picture, at 200; on a telephone it goes on from there down to the edge of the window (stalk), cut
 // out of the very same painting, so that one does not see where they meet. On a wide page that place lies behind the big bullfrog
 { const k = 0.7 * Z, FOOT = 200, LOW = 400, more = (LOW + 112) / 312, [l, r] = [90 * k, 62 * k], c = set => h => { const P = root.POND; P.use('evening'); const q = h.at(0, 0, k, -4.1, { seed: 2883, gloom: 0.12 }); Object.assign(q, set); root.FAMILY.redeye1(q, { stem: () => P.bulrush(h, (-8.6 + 19.6 * more) * Z, LOW * Z, -8.6 * Z, -112 * Z, { k: 1.1 * Z, bend: 0, w: 0.95, wide: [4 + 2 * more, 4 + more, 4] }) }); }, box = [l, 200 * Z + 60, r, FOOT * Z];
