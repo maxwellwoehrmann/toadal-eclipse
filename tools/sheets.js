@@ -11,6 +11,7 @@
      things   id: { in: its sheet, px: how long its longer side was baked, unit: how long one of its own units was, patch: 1 if every picture but
               the first is only what is different, names: what the pictures are called, points: places on it, at: [[x, y, w, h, ax, ay], ..] for
               each of the two sheets, one for each picture. px, unit and points are css pixels, at is dots, and ax, ay is where its (0, 0) is }
+              If something is on two sheets, id is the larger one, and the smaller one is called id@its sheet
      casts    what the game has to know of each animal
      data     everything else there is to know, by family
 
@@ -67,8 +68,7 @@ const mine = name => !families.length || families.some(k => name === k || name.s
       const row = wanted.find(r => (r.as || r.id) === as) || { id: as },
         id = wanted.filter(r => r.id === row.id).length > 1 ? as : row.id,
         thing = KIT.THINGS[row.id];
-      if (T.things[id]) throw new Error(`${id} is on two sheets: ${T.things[id].in} and ${name}`);
-      T.things[id] = {
+      const it = {
         in: name,
         px: q.px,
         unit: q.unit,
@@ -77,6 +77,9 @@ const mine = name => !families.length || families.some(k => name === k || name.s
         ...(q.points ? { points: q.points } : {}),
         at: baked.densities.map(d => q.at[d])
       };
+      const [large, small] = T.things[id] && T.things[id].px > it.px ? [T.things[id], it] : [it, T.things[id]];
+      T.things[id] = large;
+      if (small) T.things[id + '@' + small.in] = small;
     }
   }
   // There are notes in between, for whoever reads it. The game does not.

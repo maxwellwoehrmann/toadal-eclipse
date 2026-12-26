@@ -101,37 +101,49 @@
     if (t.patch && n) lay(c, t, 0, x, y, z);
     lay(c, t, n, x, y, z);
   }
-  // o: { frame, turn, k (so many times as large), alpha, units, keep }. keep: it will be wanted at this size again, so it is cut to that size
-  // once and copied dot by dot from then on, which costs a tenth as much. Not for anything that is growing.
+  // o: { frame, turn, k: so many times as large, alpha, units,
+  //   keep: it will be wanted at this size again, so it is cut to that size once and copied dot by dot from then on, which costs a tenth as much
+  //   grow: it is changing its size just now, so the nearest one that has been kept will do
+  //   z, u: it stands in the light of the hour, in this row of the pond, and so far across it, 0 to 1 (light.js). Then it is kept as well }
   // Says whether there was anything to lay down.
   function draw(c, id, x, y, size, o = PLAIN) {
     if (!has(id)) return false;
     const t = T().things[id],
-      n = nth(t, o.frame),
       long = size * (o.k || 1),
       a = c.globalAlpha;
     if (o.alpha !== undefined) c.globalAlpha = a * o.alpha;
-    if (!o.keep || !copy(c, id, x, y, long, o)) {
-      if (o.turn) {
-        c.save();
-        c.translate(x, y);
-        c.rotate(o.turn);
-        whole(c, t, n, 0, 0, scale(t, long, o.units));
-        c.restore();
-      } else whole(c, t, n, x, y, scale(t, long, o.units));
+    if (o.keep || o.z) copy(c, id, x, y, long, o);
+    else {
+      c.save();
+      c.translate(x, y);
+      if (o.turn) c.rotate(o.turn);
+      whole(c, t, nth(t, o.frame), 0, 0, scale(t, long, o.units));
+      c.restore();
     }
     c.globalAlpha = a;
     return true;
   }
-  // Dot on dot, if nothing is turned.
+  const STEP = Math.log(1.12);
   function copy(c, id, x, y, size, o) {
-    const m = c.getTransform();
-    if (o.turn || m.b || m.c || m.a <= 0 || Math.abs(m.a - m.d) > 1e-6) return false;
-    const s = cut(id, size * m.a, o.frame, o.units);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(s.cv, Math.round(m.e + x * m.a) + s.x, Math.round(m.f + y * m.d) + s.y);
-    c.setTransform(m);
-    return true;
+    const m = c.getTransform(),
+      f = Math.hypot(m.a, m.b), // so many dots is a pixel here
+      plain = !o.turn && !m.b && !m.c && m.a > 0 && Math.abs(m.a - m.d) < 1e-6,
+      px = size * f,
+      near = plain && !o.grow ? px : Math.exp(Math.ceil(Math.log(px) / STEP) * STEP),
+      s = cut(id, near, o.frame, o.units),
+      cv = o.z ? TE.light.lit(s.key, s.cv, o.z, 1, 1, { paper: o.u === undefined ? 1 : o.u }) : s.cv;
+    c.save();
+    if (near === px && plain) {
+      // dot on dot
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.drawImage(cv, Math.round(m.e + x * m.a) + s.x, Math.round(m.f + y * m.d) + s.y);
+    } else {
+      c.translate(x, y);
+      if (o.turn) c.rotate(o.turn);
+      c.scale(size / near, size / near);
+      c.drawImage(cv, s.x, s.y);
+    }
+    c.restore();
   }
 
   /* ---------- cut to size ---------- */
@@ -168,7 +180,7 @@
     const c = cv.getContext('2d');
     c.imageSmoothingQuality = 'high';
     whole(c, t, n, -x, -y, z);
-    cuts.set(key, (s = { cv, x, y, of: t.in, bytes: cv.width * cv.height * 4 }));
+    cuts.set(key, (s = { key, cv, x, y, of: t.in, bytes: cv.width * cv.height * 4 }));
     bytes += s.bytes;
     for (const old of cuts.keys()) {
       if (bytes <= KEEP || old === key) break;
@@ -188,7 +200,7 @@
   const plans = {};
   function plan(name) {
     const S = T().things,
-      own = Object.keys(S).filter(id => id.startsWith(name + '.')),
+      own = Object.keys(S).filter(id => id.startsWith(name + '.') && !id.endsWith('@' + S[id].in)),
       parts = own.map(id => ({ id, t: S[id], joint: id.slice(name.length + 1), on: null }));
     for (const p of parts) p.on = parts.find(q => q !== p && q.t.points && q.t.points[p.joint]) || null;
     return parts;

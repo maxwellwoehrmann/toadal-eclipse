@@ -385,7 +385,7 @@
     if (!shine) shine = spot(64, 64, [[0, 'rgba(255,238,170,.5)'], [0.45, 'rgba(255,232,150,.14)'], [1, 'rgba(255,232,150,0)']]);
     for (const d of P ? [1] : [-1, 1]) {
       const r = K.eye.r * 3.1,
-        e = whereOn(q.id, 'eyes')[d < 0 ? 0 : 1];
+        e = whereOn(q, 'eyes', { x: 0, y: 0, size: 100 })[d < 0 ? 0 : 1];
       c.globalAlpha = k * (1 - lid) * 0.7;
       c.drawImage(shine, e.x - r, e.y - r, r * 2, r * 2);
       c.globalAlpha = k;

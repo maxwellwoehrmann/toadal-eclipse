@@ -416,7 +416,7 @@
       }
   }
   // Where a tongue starts. If the rest of it is round somebody's own face just now, that is the far end of it (q.curl, moments.js).
-  const mouthOf = q => q.curl || partOf(q, 'root');
+  const mouthOf = q => q.curl || partOf(q, 'mouth');
 
   /* ---------- flies ---------- */
   const flyTop = () => S.H * 0.08,

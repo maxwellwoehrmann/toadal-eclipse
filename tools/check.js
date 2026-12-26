@@ -2140,7 +2140,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     ok(!q.names || q.names.length === q.at[0].length, id + ' has a name for each of its pictures');
   }
   // an animal says where everything is on it, and there is a veil for every hour and every row, or it would sit in the evening at midnight
-  const HAS = ['fit', 'eyes', 'mouth', 'nose', 'belly', 'hat', 'pad', 'water', 'half', 'low', 'top', 'ankles'];
+  const HAS = ['fit', 'eyes', 'mouth', 'nose', 'belly', 'hat', 'pad', 'water', 'half', 'low', 'top'];
   for (const [id, q] of Object.entries(casts)) ok(HAS.every(k => q[k] !== undefined) && q.mouth.corners && q.mouth.root, id + ' says where everything is on it');
   const ROWS = ['hero', 'near', 'mid', 'far', 'bank'];
   if (Object.keys(casts).length)

@@ -493,7 +493,7 @@
   // Something he had been keeping for later.
   function shakeOut(q, u) {
     if ((u.out = (u.out || 0) + 1) > 3 || !LOOKS[q.id].mouth || V.noFlies) return;
-    const m = V.partOf(q, 'mouth'),
+    const m = V.mouthOf(q),
       f = V.newFly('fly', { x: m.x, y: m.y, grow: 0.5 });
     f.vy = -V.U * 0.5;
     f.vx = rnd(-0.3, 0.3) * V.U;

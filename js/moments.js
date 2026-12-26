@@ -399,7 +399,7 @@
     const q = V.hero,
       { x, y, rx: r } = whereOn(q.id, 'eyes')[1],
       s = q.size / 100,
-      m = V.partOf(q, 'root'),
+      m = V.partOf(q, 'mouth'),
       top = y - r - 1,
       K = [
         [0, (m.y - q.y) / s + 9],

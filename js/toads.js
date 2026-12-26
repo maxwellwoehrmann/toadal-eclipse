@@ -527,8 +527,7 @@
         [-e.x, e.y, e.r, e.r],
         [e.x, e.y, e.r, e.r]
       ],
-      root: [0, m ? m.y + m.dip * 0.7 : -40], // where the tongue starts
-      mouth: [0, m ? m.y + m.dip * 0.7 : -40], // and where whatever goes in goes in
+      mouth: [0, m ? m.y + m.dip * 0.7 : -40], // where things go in, and come out
       lips: m ? [0, m.y + m.dip / 2 + 2, m.x * 0.8, m.dip / 2 + 5] : [0, -999, 1, 1],
       nose: m ? [0, (e.y + m.y) / 2 - 1, 13, (m.y - e.y) / 2 + 1] : [0, -999, 1, 1],
       sneeze: [0, m ? m.y - 8 : -50],
@@ -550,7 +549,8 @@
     const [head, top] = q.top,
       [l, r] = q.mouth.corners,
       [bx, by, rx, ry] = q.belly,
-      lips = (l[1] + r[1]) / 2;
+      lips = (l[1] + r[1]) / 2,
+      hand = q.half * 0.58; // in front, and turned inwards
     return {
       ...EVERYBODY,
       fit: q.fit,
@@ -567,7 +567,7 @@
       heat: [bx, by, rx * 1.25, ry * 1.6],
       heart: [bx, by],
       meal: [bx, by],
-      toe: [q.ankles[1][0] - 14, q.low - 4], // the hands are in front, and point inwards
+      toe: [hand, q.low - 4],
       all: [0, (top + q.low) / 2 - 4, q.half, (q.low - top) / 2 + 4],
       half: q.half * 0.8,
       neck: r[0] * 1.15,
@@ -577,7 +577,6 @@
       pad: [0, -3, q.pad],
       leaf: [0, -3, q.pad],
       eyes: q.eyes,
-      root: q.mouth.root,
       mouth: [(l[0] + r[0]) / 2, lips + 8],
       lips: [(l[0] + r[0]) / 2, lips + 5, r[0] * 0.8, 9],
       nose: [q.nose[0], q.nose[1], q.nose[2], q.nose[2]],
@@ -586,9 +585,9 @@
       cheek: [r[0] * 0.92, lips + 2],
       hat: q.hat.slice(0, 2),
       belly: q.belly,
-      stomach: [bx, by, Math.min(rx, ry)],
+      stomach: [bx, by, Math.min(26, Math.max(16, Math.min(rx * 0.72, ry * 0.8)))],
       feet: q.half,
-      toes: [q.ankles[1][0] - 14, q.low * 0.45, 28, q.low * 0.55],
+      toes: [hand, q.low * 0.45, 28, q.low * 0.55],
       floor: -10,
       sunk: -q.water
     };
@@ -603,7 +602,7 @@
       small[id] = TE.sheets.has(id + '.P.rest') ? paper(casts[id]) : null;
     }
   }
-  if (TE.sheets) TE.sheets.on(arrived);
+  if (TE.sheets) TE.sheets.on(arrived); // whoever only wants the drawings gets by without them
   // Has this one been cut out of paper? who: a toad of the pond, or only a kind, and then the large one of it.
   const paperRow = who => (typeof who === 'string' || who.hero ? large : small)[who.id || who],
     cutOut = who => !!paperRow(who);
@@ -618,13 +617,16 @@
       R = paperRow(who) || rows[id] || row(id),
       v = R[what],
       z = p === UNITS ? 1 : (p.size || who.size) * (id === who || who.hero ? 1 : R.fit),
-      u = p === UNITS ? 1 : 100,
-      place = ([x, y, rx = 0, ry = rx]) => {
-        y -= up;
-        return { x: p.x + z * ((x - lean * y) / u), y: p.y + z * (y / u), rx: z * (rx / u), ry: z * (ry / u) };
-      };
+      u = p === UNITS ? 1 : 100;
     if (typeof v === 'number') return z * (v / u);
-    return v && (typeof v[0] === 'number' ? place(v) : v.map(place));
+    return v && (typeof v[0] === 'number' ? spot(v, p, z, u, up, lean) : v.map(q => spot(q, p, z, u, up, lean)));
+  }
+  // This is asked a few hundred times in every frame.
+  function spot(v, p, z, u, up, lean) {
+    const y = v[1] - up,
+      rx = v[2] || 0,
+      ry = v[3] === undefined ? rx : v[3];
+    return { x: p.x + z * ((v[0] - lean * y) / u), y: p.y + z * (y / u), rx: z * (rx / u), ry: z * (ry / u) };
   }
   // How high a pile of hats is, in the same units.
   const tall = hats => (hats || []).reduce((n, h) => n + (HAT_TALL[h] || 24), 0);
