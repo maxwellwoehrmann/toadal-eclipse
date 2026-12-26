@@ -1,0 +1,6 @@
+[
+ {"id":"fly.fruit.arms","px":145.824,"as":"arms","arg":{"bare":1}},
+ {"id":"fly.fruit.right","px":117.056,"as":"right","arg":{"bare":1}},
+ {"id":"fly.fruit.left","px":128.464,"as":"left","arg":{"bare":1}},
+ {"id":"fly.fruit.caught","px":149.544,"as":"caught","arg":{"bare":1}}
+]

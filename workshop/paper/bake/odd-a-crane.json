@@ -1,0 +1,7 @@
+[
+ {"id":"fly.crane.arms","px":130.2,"as":"arms","arg":{"bare":1}},
+ {"id":"fly.crane.right","px":138.012,"as":"right","arg":{"bare":1}},
+ {"id":"fly.crane.left","px":149.048,"as":"left","arg":{"bare":1}},
+ {"id":"fly.crane.caught","px":134.788,"as":"caught","arg":{"bare":1}},
+ {"id":"fly.crane.hook","px":43.152,"as":"hook","arg":{"bare":1}}
+]

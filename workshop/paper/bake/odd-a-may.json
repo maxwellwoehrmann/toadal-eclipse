@@ -1,0 +1,6 @@
+[
+ {"id":"fly.may.arms","px":135.532,"as":"arms","arg":{"bare":1}},
+ {"id":"fly.may.right","px":133.176,"as":"right","arg":{"bare":1}},
+ {"id":"fly.may.left","px":136.4,"as":"left","arg":{"bare":1}},
+ {"id":"fly.may.caught","px":151.528,"as":"caught","arg":{"bare":1}}
+]

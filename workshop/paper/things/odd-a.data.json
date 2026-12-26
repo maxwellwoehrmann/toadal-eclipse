@@ -1,0 +1,508 @@
+{
+ "about": "Odd flies, first half. Units: 100 = from wing tip to wing tip = the argument size of drawFly; (0, 0) is the middle of the body in every pose and is where touch and the ring go. Angles in degrees, clockwise.",
+ "who": [
+  "house",
+  "horse",
+  "fruit",
+  "butter",
+  "dragon",
+  "fire",
+  "may",
+  "crane"
+ ],
+ "types": {
+  "house": "house",
+  "horse": "horse",
+  "fruit": "fruit",
+  "butter": "butter",
+  "dragon": "dragon",
+  "fire": "fire",
+  "may": "may",
+  "crane": "crane"
+ },
+ "sheets": {
+  "near": "odd-a-<who>",
+  "small": "odd-a-<who>-small",
+  "unit": {
+   "near": 1.24,
+   "small": 0.4,
+   "dragon": {
+    "near": 1.48,
+    "small": 0.55
+   }
+  },
+  "density": {
+   "near": [
+    1,
+    2
+   ],
+   "small": [
+    2,
+    3
+   ]
+  },
+  "choose": "once, when the fly is made, by its full size: under 50 css px the small sheet. The dragon grows by half and keeps the sheet it began with"
+ },
+ "poses": {
+  "arms": "facing us: it hangs, it waits, it is in the Guide",
+  "right": "flies to the right",
+  "left": "flies to the left",
+  "caught": "one picture, on the tongue"
+ },
+ "beats": {
+  "frames": [
+   0,
+   1,
+   2
+  ],
+  "names": [
+   "level",
+   "up",
+   "down"
+  ],
+  "play": [
+   0,
+   1,
+   0,
+   2
+  ],
+  "perSecond": 30
+ },
+ "nine": [
+  "horse",
+  "fire"
+ ],
+ "steps": {
+  "horse": {
+   "of": [
+    "right",
+    "left"
+   ],
+   "play": [
+    0,
+    1,
+    2
+   ],
+   "perSecond": 9
+  },
+  "fire": {
+   "of": [
+    "arms",
+    "right",
+    "left"
+   ],
+   "play": [
+    0,
+    1,
+    0,
+    2,
+    1,
+    2
+   ],
+   "perSecond": 8
+  },
+  "frame": "step * 3 + beat; the horse facing us has only its three beats"
+ },
+ "tail": {
+  "length": [
+   12.4,
+   11.9,
+   11.4,
+   10.9,
+   10.4,
+   9.9
+  ],
+  "down": {
+   "pin": [
+    0,
+    17
+   ],
+   "rest": [
+    4,
+    1,
+    -3,
+    -6,
+    -1,
+    6,
+    11
+   ]
+  },
+  "back": {
+   "pin": [
+    -14,
+    6
+   ],
+   "rest": [
+    84,
+    80,
+    76,
+    72,
+    70,
+    72,
+    76
+   ]
+  },
+  "fore": {
+   "pin": [
+    14,
+    5
+   ],
+   "rest": [
+    -86,
+    -82,
+    -80,
+    -80,
+    -84,
+    -92,
+    -100
+   ]
+  },
+  "count": 6,
+  "frames": "0 to 5 the joints, 6 the tip",
+  "order": "the tip first, then the joints from the last to the first, then the body over them",
+  "way": {
+   "arms": "down",
+   "caught": "down",
+   "right": "back",
+   "left": "fore"
+  },
+  "turn": {
+   "down": 0,
+   "back": 90,
+   "fore": -90
+  },
+  "sway": "angle i = rest i + 13 * sin(2.6 t - 0.62 i) * (0.35 + 0.13 i); while it turns, every joint follows the one before it 0.05 s later. Caught: limp, rest 0, half the sway"
+ },
+ "hook": {
+  "thing": "hook",
+  "order": "over the body",
+  "swing": "hangs plumb whatever the fly does: turn it by minus the turn of the fly, and let it lag (a spring of 1.1 s)"
+ },
+ "points": {
+  "house": {
+   "arms": {
+    "ridge": [
+     -1,
+     -45
+    ],
+    "chimney": [
+     12.6,
+     -51
+    ],
+    "door": [
+     0,
+     33
+    ],
+    "eyeL": [
+     -10.8,
+     -5.4
+    ],
+    "eyeR": [
+     11.4,
+     -6.8
+    ]
+   },
+   "right": {
+    "ridge": [
+     0,
+     -43
+    ],
+    "chimney": [
+     4,
+     -55
+    ],
+    "door": [
+     17,
+     28
+    ],
+    "eyeL": [
+     12.2,
+     -4.4
+    ],
+    "eyeR": [
+     28.4,
+     -7.4
+    ]
+   },
+   "left": {
+    "ridge": [
+     -3,
+     -45
+    ],
+    "chimney": [
+     8,
+     -59
+    ],
+    "door": [
+     -12,
+     32
+    ],
+    "eyeL": [
+     -28.7,
+     -2.5
+    ],
+    "eyeR": [
+     -12.2,
+     -2.7
+    ]
+   },
+   "caught": {
+    "ridge": [
+     -4,
+     -53
+    ],
+    "chimney": [
+     17,
+     -57
+    ],
+    "door": [
+     0,
+     33
+    ],
+    "eyeL": [
+     -13,
+     -8
+    ],
+    "eyeR": [
+     14.4,
+     -9.6
+    ]
+   }
+  },
+  "horse": {
+   "arms": {
+    "top": [
+     1,
+     -42
+    ]
+   },
+   "right": {
+    "top": [
+     10,
+     -47
+    ],
+    "mouth": [
+     43,
+     16
+    ]
+   },
+   "left": {
+    "top": [
+     -7,
+     -36
+    ],
+    "mouth": [
+     -52,
+     12
+    ]
+   },
+   "caught": {
+    "top": [
+     1,
+     -38
+    ]
+   }
+  },
+  "fruit": {
+   "arms": {
+    "top": [
+     1,
+     -36
+    ]
+   },
+   "right": {
+    "top": [
+     26,
+     -32
+    ]
+   },
+   "left": {
+    "top": [
+     -31,
+     -20
+    ]
+   },
+   "caught": {
+    "top": [
+     1,
+     -36
+    ]
+   }
+  },
+  "butter": {
+   "arms": {
+    "top": [
+     4,
+     -16
+    ]
+   },
+   "right": {
+    "top": [
+     6,
+     -14
+    ]
+   },
+   "left": {
+    "top": [
+     0,
+     -14
+    ]
+   },
+   "caught": {
+    "top": [
+     4,
+     -15
+    ]
+   }
+  },
+  "dragon": {
+   "arms": {
+    "mouth": [
+     1,
+     13
+    ],
+    "tail": [
+     0,
+     17
+    ]
+   },
+   "right": {
+    "mouth": [
+     51,
+     7
+    ],
+    "tail": [
+     -14,
+     6
+    ]
+   },
+   "left": {
+    "mouth": [
+     -50,
+     16
+    ],
+    "tail": [
+     14,
+     5
+    ]
+   },
+   "caught": {
+    "mouth": [
+     0.4,
+     15
+    ],
+    "tail": [
+     0,
+     17
+    ]
+   }
+  },
+  "fire": {
+   "arms": {
+    "tip": [
+     2,
+     -52
+    ]
+   },
+   "right": {
+    "tip": [
+     -44,
+     -14
+    ]
+   },
+   "left": {
+    "tip": [
+     45,
+     -22
+    ]
+   },
+   "caught": {
+    "tip": [
+     24,
+     -46
+    ]
+   }
+  },
+  "may": {
+   "arms": {
+    "top": [
+     0,
+     -38
+    ]
+   },
+   "right": {
+    "top": [
+     6,
+     -37
+    ]
+   },
+   "left": {
+    "top": [
+     -8,
+     -35
+    ]
+   },
+   "caught": {
+    "top": [
+     0,
+     -38
+    ]
+   }
+  },
+  "crane": {
+   "arms": {
+    "hook": [
+     40,
+     -26
+    ],
+    "top": [
+     -2,
+     -51
+    ]
+   },
+   "right": {
+    "hook": [
+     50.4,
+     -25
+    ],
+    "top": [
+     0.4,
+     -52.3
+    ]
+   },
+   "left": {
+    "hook": [
+     -50.1,
+     -44.8
+    ],
+    "top": [
+     -53,
+     -55.6
+    ]
+   },
+   "caught": {
+    "hook": [
+     43,
+     -46
+    ],
+    "top": [
+     0,
+     -33
+    ]
+   }
+  }
+ },
+ "use": {
+  "guide.odd": "one of the eight, as fly.guide",
+  "fly.guide": "arms, beat 0, from the near sheet at 51 css px (dragon 40, with its tail)",
+  "fly.guide.unknown": "the same, only its shape (source-in), and no face",
+  "pill": "arms from the small sheet at 22 to 28 css px",
+  "pill.horse": "right from the small sheet, gallop at 9 a second",
+  "pill.fire": "arms from the small sheet, flame at 8 a second",
+  "pill.butter": "arms from the small sheet",
+  "web, susan": "caught (22, 57 css px)"
+ },
+ "wear": {
+  "odd": "no halo is baked and no gold is on them: only the lit windows of the house are C.gold"
+ }
+}
