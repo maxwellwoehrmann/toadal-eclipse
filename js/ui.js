@@ -1620,7 +1620,7 @@
     if (D.night && D.total > 0 && D.x('always.night') === 1)
       list.push({
         id: 'night',
-        q: { name: `Night: toads +${Math.round(25 * D.x('night.power'))}%${S.toads.redeye ? `, tree frogs ×${+(3 * D.x('redeye.night')).toFixed(1)}` : ''}`, fly: '' },
+        q: { name: `Night: toads +${Math.round(25 * D.x('night.power'))}%${S.toads.redeye && innerWidth >= 640 ? `, tree frogs ×${+(3 * D.x('redeye.night')).toFixed(1)}` : ''}`, fly: '' },
         left: (0.96 - S.time) * X.DAY * D.x('night.len')
       });
     if (S.act.left > 0) list.push({ id: 'act', q: { name: ACTS[S.act.id] || 'The Moon', fly: '' }, left: S.act.left });
