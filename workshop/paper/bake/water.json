@@ -1,0 +1,11 @@
+[
+ {"id":"pad.shadow.far","px":184},
+ {"id":"pad.shadow.mid","px":279},
+ {"id":"pad.shadow.near","px":403},
+ {"id":"pad.yours.shadow","px":665},
+ {"id":"pad.yours.shade","px":591},
+ {"id":"lotus.pad.shadow","px":172},
+ {"id":"lotus","px":150},
+ {"id":"tadpole.body","px":50},
+ {"id":"tadpole.tail","px":43}
+]

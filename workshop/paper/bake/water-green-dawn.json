@@ -1,0 +1,14 @@
+[
+ {"id":"pad.leaf.far@dawn","px":182,"light":"dawn"},
+ {"id":"pad.leaf.mid@dawn","px":276,"light":"dawn"},
+ {"id":"pad.leaf.near@dawn","px":399,"light":"dawn"},
+ {"id":"pad.yours@dawn","px":659,"light":"dawn"},
+ {"id":"lotus.pad@dawn","px":170,"light":"dawn"},
+ {"id":"reed.blade@dawn","px":473,"light":"dawn"},
+ {"id":"reed.bare@dawn","px":673,"light":"dawn"},
+ {"id":"reed.head.1@dawn","px":36,"light":"dawn"},
+ {"id":"reed.head.2@dawn","px":22,"light":"dawn"},
+ {"id":"reed.head.3@dawn","px":46,"light":"dawn"},
+ {"id":"reed.head.4@dawn","px":27,"light":"dawn"},
+ {"id":"reed.lying@dawn","px":207,"light":"dawn"}
+]

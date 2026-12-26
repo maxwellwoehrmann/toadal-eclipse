@@ -1,0 +1,107 @@
+{
+ "key": "water",
+ "passed": false,
+ "state": "Finished as far as the artist can take it, and handed in. It is NOT a pass: nobody but the artist has looked at it, no part of it has run in a browser or in the game, and nobody has seen it move.",
+ "files": [
+  "bake/water-dawn.json",
+  "bake/water-dusk.json",
+  "bake/water-green-dawn.json",
+  "bake/water-green-dusk.json",
+  "bake/water-green-night.json",
+  "bake/water-green-noon.json",
+  "bake/water-night.json",
+  "bake/water-noon.json",
+  "bake/water-numbers.js",
+  "bake/water.json",
+  "out/water-1.webp",
+  "out/water-2.webp",
+  "out/water-dawn-1.webp",
+  "out/water-dawn-2.webp",
+  "out/water-dawn.json",
+  "out/water-dusk-1.webp",
+  "out/water-dusk-2.webp",
+  "out/water-dusk.json",
+  "out/water-green-dawn-1.webp",
+  "out/water-green-dawn-2.webp",
+  "out/water-green-dawn.json",
+  "out/water-green-dusk-1.webp",
+  "out/water-green-dusk-2.webp",
+  "out/water-green-dusk.json",
+  "out/water-green-night-1.webp",
+  "out/water-green-night-2.webp",
+  "out/water-green-night.json",
+  "out/water-green-noon-1.webp",
+  "out/water-green-noon-2.webp",
+  "out/water-green-noon.json",
+  "out/water-night-1.webp",
+  "out/water-night-2.webp",
+  "out/water-night.json",
+  "out/water-noon-1.webp",
+  "out/water-noon-2.webp",
+  "out/water-noon.json",
+  "out/water.json",
+  "proof/water-proof.js",
+  "proof/water-stage.js",
+  "things/water-2.js",
+  "things/water.data.json",
+  "things/water.js"
+ ],
+ "proof": [
+  "proof/water-1.jpg",
+  "proof/water-2.jpg",
+  "proof/water-4.jpg",
+  "proof/water-5.jpg",
+  "proof/water-3.jpg",
+  "proof/water-7.jpg"
+ ],
+ "kb": "Nine sheets; at any one time a player needs three of them: water (31 / 55 KB for density 1 / 2) and the two of the hour: water-dusk 78 / 227, night 43 / 125, dawn 85 / 240, noon 79 / 227; water-green-dusk 101 / 205, night 93 / 183, dawn 103 / 211, noon 101 / 207. At dusk that is 210 KB for a telephone and 487 KB for a large sharp screen; while one hour goes over into the next, the two of the next as well. All of it together is 714 and 1680 KB. Unpacked, one hour is about 4.1 million dots (16 MB) at density 1 and four times that at density 2, so the sheets of an hour that is over should be let go. js/sheet-table.js grows by about 25 KB (tried into a scratch folder, not into the game).",
+ "things": {
+  "cut and baked": [
+   "water.paper (five sheets, four hours)",
+   "pad.leaf (far, mid, near, three notches each, four hours)",
+   "pad.yours",
+   "lotus (five steps, with lotus.pad)",
+   "reed.blade (eighteen)",
+   "reed.cattail (= reed.bare + reed.head.1 to 4)",
+   "reed.bare (four)",
+   "reed.lying (two, not on the list)",
+   "tadpole (body and tail)",
+   "tadpole.legs (two, four)",
+   "pond.all.pad.shadow (= pad.shadow.*, pad.yours.shadow, pad.yours.shade)"
+  ],
+  "outlines and numbers, nothing to bake": [
+   "water.road",
+   "water.road.own",
+   "water.streaks",
+   "water.strips (= road and glow)"
+  ],
+  "the same pieces used again": [
+   "mirror.strips (= the five sheets)",
+   "mirror.hole (= the five sheets, G.hole)",
+   "court.pads (= pad.leaf.near)",
+   "deliver.pads (= every leaf 1.08 times as large)"
+  ],
+  "gone, there is no mirror picture any more": [
+   "water.mirror.far",
+   "water.mirror.fade",
+   "water.night",
+   "water.moon",
+   "mirror.moon"
+  ],
+  "not cut": [
+   "mirror.stands: the engine's clip for the trolley in the storm drain; the drain keeps its reflection and belongs to parcel pond-drain"
+  ]
+ },
+ "left_out": "mirror.stands, see things. The storm drain's reflection is not in here. court.pads and deliver.pads have no proof of their own.",
+ "numbers": "Everything stands in things/water.data.json (written by bake/water-numbers.js out of things/water.js: change it there). things/water-2.js (WATERPLAY) moves all of it in plain canvas code and may be taken over; its head says what each function wants. ONE UNIT is U / 840 px, U = min(W, 1.15 H). SHEETS: water.paper@<hour>, five frames, all with (0, 0) on the waterline under the evening place of the Moon (0.79 W, telephone 0.64 W), stretched downwards by (H - horizon) / 360 units (telephone 1.21, wide 0.91). Sideways 2, 3.4, 5, 7, 9 units, three times as much after a splash; more than 32 units would show an end. Within one second the nearest one goes 4 px at rest and 19 after a splash in a pond of 1000, 2 and 8 on a telephone. IDS carry the hour: pad.leaf.near@night. Hour change: the old picture whole, the new one over it with alpha. LEAVES: shadow first (alpha 0.42, stays flat), then the leaf (tilts), then his shade (0.4). BENDING: level slices whose cuts lie on whole dots and do not overlap; if they overlap by a row, the baked shadow is painted twice and shows as a dash. The brown head never bends, it turns. Tadpole alpha 0.88, under ice 0.44.",
+ "checked": "bake/water-numbers.js and all nine bakes ran. proof/water-proof.js 6 counts three minutes with a splash every two seconds in seven windows (360 x 640 to 2560 x 1080): no sheet shows an end (least spare 5.3 px, right side, telephone) or a gap (least overlap 19.5 px). tools/sheets.js took all nine sheets with --to a scratch folder: 61 things. Leaves, reeds, lily and tadpole looked at on black and on white: no halo.",
+ "weak": [
+  "Leaves of the rows far and mid are close to their water at night (dark on dark; only rim and shadow separate them). That is the approved paint, a little lighter rim would help.",
+  "The tadpole at 16 px is a dark comma, its eyes are hardly to be seen; at 42 px it reads.",
+  "Half way between night and dawn the far water is a dull khaki for a while. The two hours are only laid over each other.",
+  "The hole in the ice: the outline is the engine's eleven corners and looks jagged in paper. It wants a cut with fewer corners. Its two rim paints in the proof are mine, not the game's.",
+  "The game's 22 reeds in the corners cover more of the pond than the approved picture does. reeds.approved in the data file is the shorter list; the owner has seen that one, not the other.",
+  "On a telephone the right end of the sheets has only 5 px to spare after a heavy splash. A larger shove than 1 needs a clamp."
+ ],
+ "not_tested": "No browser, no game, no telephone, no frame rate. js/mirror.js and js/backdrop.js do not know these ids yet. The hills, sky and Moon in the proofs are only scenery out of the kit: at 1440 x 900 dawn the clouds lie over her chin, which is the proof's doing."
+}
