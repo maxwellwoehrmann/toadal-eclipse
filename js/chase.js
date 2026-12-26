@@ -341,6 +341,7 @@
   F.titled = () => title !== null;
   function stepTitle(dt) {
     const S = TE.game.state;
+    if (title !== null || S.flags.title === 1) TE.game.waitStreak(); // you are watching. The great burp is still to come, and it is about this run
     if (title !== null) {
       title += dt;
       if (title < FADE * 2 + STAYS && !over()) return void TE.ui.hold(0.2, 'alone');

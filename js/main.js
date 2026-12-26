@@ -520,7 +520,7 @@
       })
       .on('ach', a => {
         V.hero.warts = D.warts + 1;
-        voice(`You have a new wart. ${a.name}. All flies +1%.`, { p: D.warts > 3 ? 0.5 : 1 }); // after a few of them, only if nobody else is waiting to speak
+        voice(`You have a new wart. ${a.name}. All flies +1%.`, { p: D.warts > 3 || (!S.life.metas && S.flags.title !== 2) ? 0.5 : 1 }); // before the title, and after a few of them, only if nobody else is waiting to speak
         if (D.warts < 3) U.refresh();
       })
       .on('hat', h => {
@@ -546,7 +546,7 @@
         go(12);
       })
       .on('burp', b => {
-        if (!b.great) return once('burp') && voice(`You have burped. It was worth ${fmt(b.pay)} ${b.pay === 1 ? 'fly' : 'flies'}.`, { p: 2 });
+        if (!b.great) return once('burp') && voice(`You have burped. It was worth ${fmt(b.pay)} ${b.pay === 1 ? 'fly' : 'flies'}.`, { p: 2, until: () => !!S.flags.b_bigburp });
         const n = S.life.burps,
           first = once('bigburp');
         if (first) once('burp'); // the small ones need no introduction after that
@@ -1071,10 +1071,16 @@
       }
     });
     addEventListener('pagehide', save);
-    if (document.fonts && document.fonts.load) {
-      document.fonts.load('20px "Bagel Fat One"');
-      document.fonts.load('700 16px "Baloo 2"');
-    }
+    // The letters may be late: nobody looks at a white page because of them (index.html).
+    const letters = () => {
+      if (!document.fonts || !document.fonts.load) return;
+      document.fonts.load('20px "Bagel Fat One"').catch(() => {});
+      document.fonts.load('700 16px "Baloo 2"').catch(() => {});
+    };
+    const l = $('#letters');
+    if (l && !l.sheet) l.addEventListener('load', () => ((l.media = 'all'), letters()));
+    else if (l) l.media = 'all';
+    letters();
     try {
       if (root.claude && root.claude.hot && root.claude.hot.snapshot) root.claude.hot.snapshot(() => ({ save: TE.saveText(S) }));
     } catch (e) {}

@@ -57,7 +57,7 @@
   const eating = () => V.hero.gulp > 0 || !!V.whip || V.tongues.some(g => g.q === V.hero && !g.over),
     listening = () => TE.ui.showing() || [TE.data.TOAD.common.hello, TE.text.SAY.daisy].some(TE.ui.telling);
   function step(dt) {
-    if (hush > 0 && flags().gerald && !V.taken() && !TE.ui.telling(TE.text.SAY.daisy)) {
+    if (hush > 0 && flags().gerald && !V.taken() && ![TE.data.TOAD.common.hello, TE.text.SAY.daisy].some(TE.ui.telling)) {
       hush -= dt;
       TE.ui.hold(0.2);
     }
@@ -69,7 +69,7 @@
       if (!q || q.busy > 0 || q.dropY || q.up || q.home || q.away) return;
       if (V.noFlies || V.taken()) return; // it can wait until everybody is looking
       if (V.lent || (due.t < MANNERS && eating())) return;
-      if (due.told < TURN && listening()) return void (due.told += dt);
+      if (due.told < TURN && listening()) return void (due.told += TE.ui.telling(TE.data.TOAD.common.hello) ? 0 : dt); // who he is comes before what he has done
       const f = choose(q);
       return f && look(q, f, LOOK);
     }

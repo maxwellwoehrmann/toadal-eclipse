@@ -729,7 +729,8 @@
       const P = $('#p-pond'),
         top = P.getBoundingClientRect().top + under(),
         there = n => n.getBoundingClientRect().bottom > top,
-        stay = performance.now() - touched < 4000 && (box.contains(pressed) && there(pressed) ? pressed : [...box.children].find(n => n.matches('.offer') && there(n))),
+        rests = thumb() && [...box.children].find(n => n.matches('.offer:hover') && there(n)), // a mouse that lies still on a price
+        stay = rests || (performance.now() - touched < 4000 && (box.contains(pressed) && there(pressed) ? pressed : [...box.children].find(n => n.matches('.offer') && there(n)))),
         y0 = stay && stay.getBoundingClientRect().top;
       slide([...box.children], () => {
         swap(box, list);
@@ -1615,6 +1616,13 @@
       .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
       .filter(b => b.q);
     if (D.raining) list.push({ id: 'rain', q: { name: `${S.pond === 'frozen' ? 'Snow' : 'Rain'}: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: D.x('always.rain') > 1 ? 0 : S.rain.left });
+    // It is the largest thing that happens in a first life, and it ends. Where it never ends there is nothing to count.
+    if (D.night && D.total > 0 && D.x('always.night') === 1)
+      list.push({
+        id: 'night',
+        q: { name: `Night: toads +${Math.round(25 * D.x('night.power'))}%${S.toads.redeye ? `, tree frogs ×${+(3 * D.x('redeye.night')).toFixed(1)}` : ''}`, fly: '' },
+        left: (0.96 - S.time) * X.DAY * D.x('night.len')
+      });
     if (S.act.left > 0) list.push({ id: 'act', q: { name: ACTS[S.act.id] || 'The Moon', fly: '' }, left: S.act.left });
     const k = list.map(b => b.id).join();
     if (k !== buffKey) {
@@ -2384,8 +2392,10 @@
       const r = P.getBoundingClientRect();
       for (const n of P.querySelectorAll('.buy.can, .choose')) {
         const buy = n.querySelector('.price'), // or else it is a king, and nobody is told to go back and look at him, but he counts
-          q = (buy || n).getBoundingClientRect(),
           k = n.dataset.buy,
+          // a few more, and all of them are twice as good: that is a line of its own, and it may be out of sight when the price is not
+          deal = k === 'toad' && innerWidth >= 640 && (worths['all ' + n.dataset.id] || {}).v >= 0.08 && n.querySelector('.until.now'),
+          q = (deal || buy || n).getBoundingClientRect(),
           side = q.left > r.right || q.right < r.left,
           far = q.bottom < r.top + under() + 10 ? up : q.bottom > r.bottom + 6 ? down : null;
         if (!q.width) continue;
@@ -2394,7 +2404,7 @@
           if (!side) far.n++;
           // Somebody you have none of is worth going for even if there is a cheap toad in sight. So are improvements and the next stretch, if
           // they have gone out at the top. Unless somebody is seeing to those
-          if (!(k === 'toad' ? !n.matches('.known') : far === up) || (g.buying(k === 'toad' ? 'toads' : k) && !S.save)) continue;
+          if (!(k === 'toad' ? deal || !n.matches('.known') : far === up) || (g.buying(k === 'toad' ? 'toads' : k) && !S.save)) continue;
           far.best++;
           if (k === 'up') far.ups++;
         }
@@ -2414,12 +2424,16 @@
     }
   }
   function update(dt) {
-    if (document.querySelector('dialog[open]')) g.waitStreak(); // you are reading
+    const reading = !!document.querySelector('dialog[open]');
+    if (reading) {
+      g.waitStreak();
+      for (const q of talk) q.at += dt * 1000; // and he keeps his remarks until you can see him
+    }
     if (tick % 4 === 0) {
       edges();
       giveBack();
     }
-    speak(dt);
+    if (!reading) speak(dt);
     tick++;
     drawHud();
     drawClimb();
