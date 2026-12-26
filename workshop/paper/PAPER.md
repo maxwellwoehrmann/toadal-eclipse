@@ -21,7 +21,7 @@ cd /tmp/claude-0/s/994539699558/scratchpad/paper/kit
 node sheet.js kettle,cow,house /tmp/claude-0/s/994539699558/scratchpad/paper/tmp/me.png --with example.js --check     # open the picture with the Read tool
 ```
 Copy `kit/example.js` (a kettle, 14 lines) to `things/<yourname>.js`, rename the thing, cut. Files in `things/` are loaded by themselves; one that breaks is reported and left out. No browser is needed.
-Do not change anything in `kit/cut/`: that is the approved picture. (`node workshop/approved.js` proves that it still is.)
+Do not change anything in `kit/cut/`: that is the approved picture. (`node workshop/paper/kit/workshop/approved.js` proves that it still is.)
 Look at `ref/1-piece.png` to `ref/12-not-so-but-so.png` once, in that order. Then read `kit/cut/parts.js`: a duck, a stork, a hand, a crown.
 
 ## 1. Pieces, not lines  (`ref/1-piece.png`, `ref/12-not-so-but-so.png`)
