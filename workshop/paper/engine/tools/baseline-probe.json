@@ -1,0 +1,225 @@
+{
+ "old": {
+  "first": {
+   "390x844@2": {
+    "ms": 478,
+    "from": 298,
+    "to": 542,
+    "KB": 1925
+   },
+   "1280x800@1": {
+    "ms": 335,
+    "from": 318,
+    "to": 479,
+    "KB": 1925
+   }
+  },
+  "toad": {
+   "390x844@2": {
+    "you": 0.394,
+    "you, mouth open": 0.461,
+    "you, warts and two hats": 1.134,
+    "you, a hat that moves": 1.474,
+    "common": 0.046,
+    "common, mouth open": 0.069,
+    "common, puffed": 0.063,
+    "sizes": [
+     84,
+     25
+    ]
+   },
+   "1280x800@1": {
+    "you": 0.596,
+    "you, mouth open": 0.812,
+    "you, warts and two hats": 1.598,
+    "you, a hat that moves": 1.05,
+    "common": 0.074,
+    "common, mouth open": 0.075,
+    "common, puffed": 0.077,
+    "sizes": [
+     181,
+     53
+    ]
+   },
+   "1920x1080@2": {
+    "you": 3.983,
+    "you, mouth open": 4.384,
+    "you, warts and two hats": 11.609,
+    "you, a hat that moves": 7.779,
+    "common": 0.352,
+    "common, mouth open": 0.403,
+    "common, puffed": 0.403,
+    "sizes": [
+     267,
+     78
+    ]
+   }
+  },
+  "memory": {
+   "390x844@2": {
+    "late": {
+     "canvases": 1185,
+     "MB": 47.5,
+     "pictures": 0,
+     "largest": "624x811 624x424 512x512 662x320 497x399 497x350 497x350 286x399"
+    },
+    "after every tab": {
+     "canvases": 862,
+     "MB": 52.8,
+     "pictures": 0,
+     "largest": "624x811 624x424 512x512 662x320 497x399 368x512 476x368 476x368"
+    }
+   },
+   "1280x800@1": {
+    "late": {
+     "canvases": 1244,
+     "MB": 65.2,
+     "pictures": 0,
+     "largest": "672x640 672x426 512x512 573x456 573x403 573x403 714x286 519x365"
+    },
+    "after every tab": {
+     "canvases": 1370,
+     "MB": 69.4,
+     "pictures": 0,
+     "largest": "672x640 672x426 512x512 573x456 573x403 573x403 714x286 519x365"
+    }
+   },
+   "1920x1080@2": {
+    "late": {
+     "canvases": 1345,
+     "MB": 464.6,
+     "pictures": 0,
+     "largest": "2176x1728 2176x1223 1534x1309 2296x773 1534x1080 1534x1080 939x1309 939x1309"
+    },
+    "after every tab": {
+     "canvases": 1326,
+     "MB": 467.5,
+     "pictures": 0,
+     "largest": "2176x1728 2176x1223 1534x1309 2296x773 1534x1080 1534x1080 939x1309 939x1309"
+    }
+   }
+  },
+  "change": {
+   "390x844@2": {
+    "nothing": {
+     "longest": 176.2,
+     "p95": 57.3,
+     "mid": 28.3,
+     "over50": 14,
+     "n": 167
+    },
+    "the hour changes": {
+     "longest": 170,
+     "p95": 41.2,
+     "mid": 20.4,
+     "over50": 15,
+     "n": 901
+    },
+    "a kind arrives": {
+     "longest": 196,
+     "p95": 131.5,
+     "mid": 28.7,
+     "over50": 8,
+     "n": 59
+    },
+    "another body": {
+     "longest": 114.1,
+     "p95": 88.2,
+     "mid": 47.3,
+     "over50": 17,
+     "n": 46
+    },
+    "and back": {
+     "longest": 83.2,
+     "p95": 70.6,
+     "mid": 36.1,
+     "over50": 10,
+     "n": 58
+    }
+   },
+   "1280x800@1": {
+    "nothing": {
+     "longest": 186.3,
+     "p95": 75.2,
+     "mid": 39,
+     "over50": 31,
+     "n": 121
+    },
+    "the hour changes": {
+     "longest": 480.8,
+     "p95": 99.1,
+     "mid": 44.5,
+     "over50": 148,
+     "n": 413
+    },
+    "a kind arrives": {
+     "longest": 312.2,
+     "p95": 149.4,
+     "mid": 55.4,
+     "over50": 20,
+     "n": 34
+    },
+    "another body": {
+     "longest": 139.8,
+     "p95": 78.7,
+     "mid": 48.1,
+     "over50": 18,
+     "n": 45
+    },
+    "and back": {
+     "longest": 60.5,
+     "p95": 55.4,
+     "mid": 44.5,
+     "over50": 12,
+     "n": 53
+    }
+   }
+  },
+  "touch": {
+   "390x844@2": {
+    "animals": 50,
+    "the one who is seen answers": 80.3,
+    "somebody answers where nobody is seen, share of the empty dots": 6.1,
+    "kinds": {
+     "common": 59.1,
+     "wood": 93.3,
+     "goliath": 74.6,
+     "dart": 87.1,
+     "redeye": 74.7,
+     "peeper": 77.7,
+     "clawed": 89.9,
+     "glass": 72.6,
+     "surinam": 81.9,
+     "cane": 78.4,
+     "bullfrog": 69.4,
+     "you": 96.5,
+     "purple": 100,
+     "axolotl": 69.7,
+     "spadefoot": 90.3
+    }
+   },
+   "1280x800@1": {
+    "animals": 47,
+    "the one who is seen answers": 77.9,
+    "somebody answers where nobody is seen, share of the empty dots": 8.9,
+    "kinds": {
+     "common": 62,
+     "wood": 74.6,
+     "goliath": 77.5,
+     "dart": 71.9,
+     "redeye": 65.6,
+     "peeper": 47,
+     "clawed": 85.9,
+     "glass": 52.8,
+     "surinam": 79.9,
+     "cane": 73.7,
+     "bullfrog": 68.6,
+     "you": 97.5,
+     "purple": 100,
+     "axolotl": 72.3,
+     "spadefoot": 92.1
+    }
+   }
+  }
+ }
+}

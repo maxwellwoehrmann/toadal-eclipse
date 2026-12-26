@@ -1,0 +1,11 @@
+  FAIL all opened in the new game: another worn ["","propeller"]
+  FAIL all opened in the new game: less up [115,114]
+  FAIL busy opened in the new game: another worn ["","propeller"]
+  FAIL deep opened in the new game: another worn ["","propeller"]
+  FAIL frozen opened in the new game: another stars ["{\"garden\":1}","{\"garden\":1,\"frozen\":1}"]
+  FAIL frozen opened in the new game: another worn ["","propeller"]
+  FAIL letters opened in the new game: another worn ["","propeller"]
+  FAIL moons opened in the new game: another worn ["","propeller"]
+  FAIL options opened in the new game: another worn ["","propeller"]
+  FAIL web opened in the new game: another worn ["","propeller"]
+10 failed

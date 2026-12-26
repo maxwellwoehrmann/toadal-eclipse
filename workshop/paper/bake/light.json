@@ -1,0 +1,12 @@
+[
+ {"id": "belly.glow", "px": 385},
+ {"id": "belly.moon", "px": 170},
+ {"id": "belly.pad", "px": 480},
+ {"id": "lamp.water", "px": 218},
+ {"id": "lamp.bulb", "px": 25},
+ {"id": "web.glow@1", "px": 101},
+ {"id": "web.glow@2", "px": 101},
+ {"id": "web.glow@3", "px": 101},
+ {"id": "web.glow@4", "px": 101},
+ {"id": "web.glow@5", "px": 101}
+]

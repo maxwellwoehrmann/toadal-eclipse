@@ -1,0 +1,6 @@
+/* between two wing beats nothing but the wings may change: compares a patch of body, head or belly that no wing ever covers */
+const start = require('/tmp/claude-0/s/994539699558/scratchpad/paper/kit/host.js'), N = start.N;
+(async () => { const { KIT } = await start([]), K = globalThis.FLYKIT; let bad = 0, n = 0; const R = { 'arms': [-8, 24, 8, 36], 'right': [18, -16, 34, 0], 'left': [-34, -12, -20, 4], 'up': [-9, -28, 9, 6], 'back': [-12, 14, 12, 38], 'far.arms': [-9, -18, 9, 28], 'far.right': [12, -16, 32, 4], 'far.left': [-30, -14, -4, 2], 'far.up': [-9, -24, 9, -6], 'far.back': [-12, 2, 12, 32], 'far.hover': [-8, -8, 8, 26] };
+  for (const c of [...Object.keys(K.COATS), 'bent']) for (const p in R) { const id = `fly.${c}.${p}`; if (!KIT.THINGS[id]) continue; const [l, t, r, b] = R[p], shots = [0, 1, 2].map(beat => { const cv = N.createCanvas(300, 300), g = cv.getContext('2d'); KIT.paint(g, id, 150, 150, 100, { k: 2, arg: { beat, bare: 1 } }); return g.getImageData(150 + l * 2, 150 + t * 2, (r - l) * 2, (b - t) * 2).data; });
+      for (const i of [1, 2]) { let d = 0; for (let k = 0; k < shots[0].length; k++) if (Math.abs(shots[0][k] - shots[i][k]) > 3) d++; n++; if (d) { bad++; console.log(id, 'beat', i, d, 'of', shots[0].length); } } }
+  console.log(n + ' compared, ' + bad + ' flicker'); })();

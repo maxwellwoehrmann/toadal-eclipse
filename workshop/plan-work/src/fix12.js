@@ -1,0 +1,19 @@
+const fs = require('fs'); let a = fs.readFileSync('texts1.js', 'utf8'), b = fs.readFileSync('texts2.js', 'utf8'); let miss = 0;
+const ra = (x, y) => { if (!a.includes(x)) { miss++; console.log('! not in 1: ' + x.slice(0, 70)); } a = a.replace(x, () => y); }, rb = (x, y) => { if (!b.includes(x)) { miss++; console.log('! not in 2: ' + x.slice(0, 70)); } b = b.replace(x, () => y); };
+ra('hats sit in the dip at (-2, -104)', 'the dip between his eyes, where hats sit, (-4, -106)');
+ra('x -78 to 80, up to -108 of the size on the screen', 'x -78 to 80, up to -110 at the middle, foot at 5, in hundredths of his size on the screen');
+ra('Hats sit at (0, -50), over the front rim, turned by 4 degrees.', 'Hats lie on the front of her back, just behind the eyes (old place (0, -50); hand in the new one).');
+rb('stays as it is: party 44, cone 46, golf 34, bobble 40, boot 40 (js/toads.js)', 'stays as it is: party 44, cone 37, golf 30, bobble 42, boot 52, pot 40, jockey 33, sou\'wester 36 (js/hats.js, js/powers.js)');
+rb('so that it sits in the dip on your forehead at (-2, -104)', 'so that it sits in the dip between your eyes at (-4, -106)');
+rb('heights for the next hat: toucan 46, snail 36, cloud 40, toad 40 (see HAT_TALL)', 'heights for the next hat: toucan 51, snail 47, cloud 50, toad 44, propeller 47 (HAT_TALL)');
+rb('(0, 0) middle of the underside, 26 units high for whatever stands on it', '(0, 0) middle of the underside, 20 units high for whatever stands on it');
+rb("Then translate all four into the game's own list, ART.garden.light: sky, halo, far, near, rim, water, light, mirror, haze, leaf, mist, reed, tail, cloud, line, strong, star, moon, bank, sun, wing, all as #rrggbb, because js/light.js reads them as numbers. The seven ponds follow this list.", "Then translate all four into the game's own list, ART.garden.light in js/backdrop.js: sky (three colours), far, mid, near, water (three), frame (the reeds and the page behind the pond), glow, shade, all as #rrggbb, because the code mixes them as numbers; everything new (rings, willow, road, pad papers) gets new names beside them. The seven ponds follow this list.");
+rb('the web is at (0, 0.05 of the width), 66 x 121 px on a phone and 170 x 310 wide', 'the web\'s hub is ON the edge, at 0.7 of the height of the horizon, radius 0.17 of the width, so one sees half of it: 66 x 121 px on a phone and 170 x 310 wide');
+rb("Feet stand at 0.075 of the width below the horizon, before the bank.", "He stands at 0.47 of the width with his feet in the grass of the far bank, 0.008 of the width above the horizon; the log floats at the same place, at the water's far edge.");
+rb("in the other seven ponds the same lamp on a wooden post, 24 x 135 wide", "in the other seven ponds the same lamp on a wooden post at 0.128 of the width, 9 x 53 / 24 x 135 px");
+rb("A shoe lifts by a tenth of its height and tilts by 12 degrees.", "Drawn in units of 560 for the whole height: feet 34 to each side of the middle, a leg 17 wide, a step lifts the shoe by 13 and tilts it by 4 degrees.");
+rb("Smoke comes from the chimney at (house x + 0.037 of the width).", "The house is 0.14 of the width across; smoke comes out of the chimney at 0.29 of that to the right of its middle and 1.1 of it up, and a tap there has to find a chimney.");
+rb("The spider's web hangs upper left, 66 x 121 / 170 x 310: keep the willow behind it dark and quiet.", "The spider's web hangs on the left edge, middle at 0.7 of the height of the horizon, 66 x 121 / 170 x 310 px: keep the willow behind it dark and quiet.");
+rb('The garden: hedge, white picket fence with one board missing, lawn (gnome).', 'The garden: hedge, white picket fence, lawn (gnome).');
+rb('so bake one at 900 px', 'so one cut of about 1,000 dots across, besides the ordinary one');
+if (!miss) { fs.writeFileSync('texts1.js', a); fs.writeFileSync('texts2.js', b); console.log('all corrected'); }

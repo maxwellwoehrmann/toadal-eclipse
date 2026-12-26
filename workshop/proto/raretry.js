@@ -1,0 +1,13 @@
+// The whole chain once, for real, in the page. PORT=8150 node raretry.js save w h out
+const { chromium } = require('playwright'), fs = require('fs'); (async () => { const [, , save = 'late', w = 1280, h = 800, out = 'rare'] = process.argv; const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: +w, height: +h }, hasTouch: +w < 900, isMobile: +w < 640 })).newPage(); let bad = 0; p.on('pageerror', e => { bad++; console.log('ERR', e.message, (e.stack || '').split('\n')[1]); }); p.on('console', m => m.type() === 'error' && !/fonts|ERR_/.test(m.text()) && console.log('CONSOLE', m.text().slice(0, 200)));
+  await p.addInitScript(t => localStorage.setItem('toadal-eclipse', t), fs.readFileSync(__dirname + '/saves/' + save + '.save', 'utf8')); await p.goto(`http://localhost:${process.env.PORT || 8150}/`); await p.waitForTimeout(1200);
+  const step = async (n, fn, wait = 900) => { const r = await p.evaluate(fn); await p.waitForTimeout(wait); await p.screenshot({ path: `${__dirname}/../shots/${out}-${n}.png` }); console.log(n, JSON.stringify(r)); };
+  await p.evaluate(() => { document.querySelectorAll('.back,.post').forEach(n => n.remove()); TE.game.state.guestIn = 1e9; });
+  await step('1box', () => { const S = TE.game.state; S.box.on = 1; S.box.next = 0.01; S.box.have = 0; return S.rares.length; }, 1500);
+  await step('2open', () => { TE.game.rares.keepBox('tap'); TE.box.open(); return TE.game.state.box; });
+  await step('3rares', () => { document.querySelectorAll('dialog').forEach(d => d.close()); const R = TE.game.rares, X = TE.data; for (let i = 0; i < 6; i++) R.join(R.make(i, X.TOADS[[1, 2, 3, 0, 9, 4][i]].id)); R.lead(TE.game.state.rares[1].u); TE.ui.refresh(true); TE.ui.show('rares'); return TE.game.state.rares.map(r => [r.k, TE.rares.words(r.l).join('; ')]); });
+  await step('4egg', () => { const R = TE.game.rares, S = TE.game.state; S.flies *= 100; const e = R.lay(S.rares[3].u, S.rares[2].u); return e && e.secs; });
+  await step('5hatch', () => { const R = TE.game.rares, S = TE.game.state; for (const e of S.eggs) e.left = 0; const c = S.eggs[0] && R.hatchEgg(S.eggs[0].u); if (c) R.lead(c.u); return c && [c.m, c.e]; });
+  await step('6giga', () => { const R = TE.game.rares, S = TE.game.state; S.free.peeper = 600; S.free.redeye = 600; TE.game.recalc(); const a = [R.merge('peeper'), R.merge('redeye')]; TE.ui.show('pond'); return a; }, 1500);
+  await step('7cast', () => { const R = TE.game.rares; const n = R.abilities().map(q => q.name); return [n, !!R.cast(R.abilities()[0].key)]; }, 1600);
+  console.log(bad ? bad + ' page errors' : 'no page errors'); await b.close(); })();

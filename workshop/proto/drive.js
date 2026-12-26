@@ -1,0 +1,5 @@
+// node drive.js out-prefix w h scenario   : opens the real game and walks it through moments, taking screenshots
+const { chromium } = require('playwright'); const [, , out, w = 720, h = 900, what = 'open', dpr = 1] = process.argv;
+(async () => { const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: +dpr, colorScheme: process.env.DARK ? 'dark' : 'light' }); const p = await ctx.newPage(); p.setDefaultTimeout(20000); const errs = []; p.on('pageerror', e => errs.push('PAGE ERROR ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n'))); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) errs.push('console ' + m.text()); });
+  await p.goto('http://localhost:8123/'); await p.waitForTimeout(700); const shot = async n => p.screenshot({ path: `${out}-${n}.png` });
+  const run = require('./scenes.js')[what]; await run(p, shot); if (errs.length) console.log([...new Set(errs)].slice(0, 8).join('\n')); else console.log(what, 'no errors'); await b.close(); })();

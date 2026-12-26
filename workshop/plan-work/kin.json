@@ -1,0 +1,4 @@
+[ {"id":"common0","px":186,"as":"common0","frames":[{},{"set":{"shut":1}},{"set":{"gaze":[-1,0]}},{"set":{"gaze":[1,0]}}],"patch":1},
+  {"id":"common1","px":127,"as":"common1","frames":[{},{"set":{"shut":1}}],"patch":1},
+  {"id":"common2","px":142,"as":"common2","frames":[{},{"set":{"shut":1}}],"patch":1},
+  {"id":"common3","px":170,"as":"common3"} ]

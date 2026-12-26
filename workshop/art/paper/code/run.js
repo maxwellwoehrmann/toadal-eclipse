@@ -1,0 +1,11 @@
+// node run.js <name in PICS> <out.png> [json]     EXTRA=file.js adds a study that is not part of the game.      one browser, one picture. PICS[name](options) gives back a canvas; o.half halves it on the way out
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+(async () => {
+  const [, , name, out, args] = process.argv, t0 = Date.now(), dir = __dirname, first = JSON.parse(fs.readFileSync(path.join(dir, 'order.json'), 'utf8')), all = fs.readdirSync(dir).filter(f => f.endsWith('.js') && !['run.js', 'check-worker.js'].includes(f)), files = [...first.filter(f => all.includes(f)), ...all.filter(f => !first.includes(f)).sort()];
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 300, height: 200 } }), guard = setTimeout(() => { console.log('too slow, stopped'); b.close().finally(() => process.exit(2)); }, 55000);
+  p.on('pageerror', e => console.log('ERR', e.message, (e.stack || '').split('\n').slice(1, 4).join(' | '))); p.on('console', m => console.log(m.text()));
+  try { await p.setContent('<!doctype html><body></body>'); for (const f of files) await p.addScriptTag({ content: fs.readFileSync(path.join(dir, f), 'utf8') + '\n//# sourceURL=' + f }); if (process.env.EXTRA) await p.addScriptTag({ content: fs.readFileSync(process.env.EXTRA, 'utf8') + '\n//# sourceURL=extra' });
+    const r = await p.evaluate(async ([name, o]) => { if (!window.PICS || !PICS[name]) throw new Error('no picture ' + name + ', there are ' + Object.keys(window.PICS || {})); let c = await PICS[name](o); for (let h = o.half || 0; h > 0; h--) { const q = document.createElement('canvas'); q.width = c.width >> 1; q.height = c.height >> 1; const g = q.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, q.width, q.height); c = q; } return c.toDataURL('image/png').split(',')[1]; }, [name, args ? JSON.parse(args) : {}]);
+    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true }); fs.writeFileSync(out, Buffer.from(r, 'base64')); console.log(name, '->', out, ((Date.now() - t0) / 1000).toFixed(1) + ' s'); } catch (e) { console.log('FAIL', e.message.split('\n').slice(0, 8).join('\n')); process.exitCode = 1; }
+  clearTimeout(guard); await b.close();
+})();

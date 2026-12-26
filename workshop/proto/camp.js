@@ -1,0 +1,10 @@
+// Whole campaign, several players at once.  node camp.js hours '{"META_AT":1e9,...}' style,style
+const { Worker, isMainThread, workerData, parentPort } = require('worker_threads');
+if (!isMainThread) { const bot = require('/home/user/toadal-eclipse/tools/bot.js'), X = globalThis.TE.data, o = workerData; for (const k in o.patch) { const path = k.split('.'); let t = X; while (path.length > 1) t = t[path.shift()]; t[path[0]] = o.patch[k]; }
+  const r = bot.play({ style: o.style, hours: o.hours, seed: o.seed, until: g => g.state.flags.ready }), S = r.g.state, D = r.g.derived, first = {}; for (const e of r.log) { const k = e.w + ' ' + e.x; if (['toad', 'mark', 'star', 'hat'].includes(e.w) && !(k in first)) first[k] = [e.t, e.run + 1]; }
+  parentPort.postMessage({ style: o.style, runs: r.runs, first, waits: r.gaps.sort((a, b) => b.gap - a.gap).slice(0, 5), end: r.t, ready: !!S.flags.ready, best: S.life.best, laid: S.laid, made: S.life.made, axo: S.axo, genes: S.genes, run: S.run.secs, str: D.stretches, ach: D.warts }); }
+else (async () => { const b = require('/home/user/toadal-eclipse/tools/bot.js'), hours = +process.argv[2] || 6, patch = process.argv[3] ? JSON.parse(process.argv[3]) : {}, styles = (process.argv[4] || 'active,mixed').split(',');
+  const R = await Promise.all(styles.map((style, i) => new Promise(ok => new Worker(__filename, { workerData: { style, hours, patch, seed: 5 + i } }).on('message', ok))));
+  for (const r of R) { console.log(`\n=== ${r.style}: ${r.ready ? 'MOON at' : 'stopped at'} ${b.hms(r.end)}, best ${b.big(r.best)} m, ${r.runs.length} lives, laid ${b.big(r.laid)}, made ${b.big(r.made)}, axolotls ${r.axo}, stretches ${r.str}`);
+    console.log('lives ', r.runs.map((q, i) => (i + 1) + ':' + b.hms(q.secs) + ' +' + b.big(q.got)).join('  ')); console.log('waits ', r.waits.map(q => b.hms(q.gap) + '@' + b.hms(q.t)).join(' '));
+    if (process.argv[5]) console.log(Object.entries(r.first).map(([k, v]) => b.hms(v[0]) + ' L' + v[1] + ' ' + k).join('\n')); } })();

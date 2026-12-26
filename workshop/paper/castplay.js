@@ -1,0 +1,44 @@
+/* CASTPLAY: what the big ones do, for castcheck.js --show 4,5,6:   4 the acts of the face and the body, three moments each    5 warts    6 a film: a lick, a gulp, a burp */
+module.exports = ({ want, him, about, id, t, KIT, K, N, page, write, save, W }) => {
+  const pad = (g, x, y, k, full = 0) => { if (t.pad) { const rx = t.pad + (about.padFull - t.pad) * full; KIT.paint(g, 'pad', x, y + 6 * k, 1, { k, arg: { rx, ry: rx * 0.2, ribs: 9, deep: 2 } }); } }; // the leaf grows with the stomach
+  const cell = (g, x, y, w, h, k, label, pose, foot = 134) => { KIT.ground(g, x, y, w - 2, h - 2, 'evening'); g.save(); g.beginPath(); g.rect(x, y, w - 2, h - 2); g.clip(); pad(g, x + w / 2, y + foot * k, k, pose.stomach); const X = x + w / 2, Y = y + (foot - (pose.up || 0)) * k, size = k * 100 * (pose.size || 1), P = him(k * (pose.size || 1));
+    P.draw(g, X, Y, size, pose);
+    g.restore(); if (label) write(g, label, x + 7, y + 15); };
+
+  if (want.includes(4)) { const L = t.eyes[0], at = (x, y) => [0, 1].map(i => { const a = x - t.eyes[i][0], b = y - t.eyes[i][1], z = Math.hypot(a, b) || 1, f = Math.min(1, z / 14); return [a / z * f, b / z * f]; }), n = t.nose || [0, -80];
+    const felt = (c, u) => { const h = KIT.hand(c, { px: 300 }).at(t.hat[0] * u, (t.hat[1] + 24) * u, u, -4); h.lift = 0.67 * u; h.thick = 0.7 * u; h.piece([[-30, -4], [-27, -34], [-14, -44], [4, -42], [20, -45], [29, -30], [31, -4]], '#4c5a4a', { v: 0.1, lift: 2.4 }); h.piece([[-66, -4], [-40, -9], [0, -11], [44, -9], [68, -3], [40, 6], [0, 9], [-42, 6]], '#4c5a4a', { v: 0.25, lift: 3 }); };
+    const ACTS = [
+      ['poked in the eye', { lids: ['shut', 'drop'], look: at(L[0], L[1]), lean: -0.035, squash: 0.3 }, { lids: ['shut', 'bored'], look: at(L[0], L[1]), lean: 0.02 }, { lids: ['drop', 'bored'], look: at(L[0], L[1]) }],
+      ['three times: they go down, and pop up', { sink: [1, 1], squash: 0.35 }, { sink: [0, 1], lids: ['wide', 'shut'], rise: [5, 0], squash: 0.1 }, { lids: 'wide', rise: [0, 5] }],
+      ['a boop on the nose', { lids: 'up', look: at(n[0], n[1] + 4), squash: 0.36 }, { lids: 'up', look: at(n[0], n[1] + 30) }, { lids: 'shut' }],
+      ['sneeze', { lids: 'drop', open: 0.42, squash: -0.95 }, { lids: 'tight', open: 0.4, squash: 1.3, nod: 6 }, { lids: 'low', squash: -0.1 }],
+      ['belly drum', { lids: 'half', look: [0, 1], squash: 0.62 }, { lids: 'half', look: [0, 1], squash: -0.4 }, { lids: 'bored', squash: 0.15 }],
+      ['tickled: the only one who may laugh', { lids: 'shut', open: 0.56, lean: 0.045, squash: 0.26 }, { lids: 'shut', open: 0.28, lean: -0.045 }, { lids: 'shut', open: 0.42, lean: 0.03, squash: 0.2 }],
+      ['stroked', { lids: 'low', squash: 0.2 }, { lids: 'shut', squash: 0.4 }, { lids: ['bored', 'shut'], squash: 0.2 }],
+      ['licked by a cow', { lids: 'tight', lean: 0.13, squash: 0.55, nod: 3 }, { lids: ['shut', 'drop'], lean: 0.03, squash: 0.1 }, { lids: ['drop', 'bored'] }],
+      ['watches something above', { lids: 'up', look: [-0.6, -1] }, { lids: 'up', look: [0, -1] }, { lids: 'up', look: [0.7, -0.9] }],
+      ['rained on by its own hat', { lids: 'drop', squash: 0.2 }, { lids: 'drop', squash: 0.2, look: [0, -0.4] }, { lids: 'low', squash: 0.2, look: [1, 0] }],
+      ['the hat is over its eyes (the hat is a dummy)', { lids: 'shut', squash: 0.2, hat: felt }, { lids: 'shut', squash: 0.24, breath: 1, hat: felt }, { lids: 'shut', squash: 0.2, hat: felt }],
+      ['cactus', { lids: 'tight', squash: -0.5, lean: 0.06 }, { lids: 'tight', squash: 0.2, lean: -0.04 }, { lids: 'wide' }],
+      ['the left foot is touched', { toes: -0.5, lids: 'bored', look: [-0.7, 1] }, { toes: -1, lids: 'low', look: [-0.8, 1] }, {}],
+      ['hatched: grown up before it lands', { size: 0.36, up: 48, legs: -1, lids: 'up', look: [0, -1], squash: -0.9 }, { size: 0.64, up: 58, legs: 1, lids: 'wide', look: [0, 1], squash: -0.6, open: 0.2 }, { squash: 0.9, lids: 'shut' }],
+      ['the Big Croak: it draws breath, and croaks', { cheeks: 1, lids: 'up', puff: 1, squash: -0.3 }, { open: 1, lids: 'half', squash: 0.2 }, { open: 0.6, lids: 'bored', squash: 0.1 }],
+      ['a Big Croak reaches it: a hop, no light', { up: 8, squash: -0.4, lids: 'half' }, { squash: 0.35, lids: 'half' }, { lids: 'half' }],
+      ['yawn', { open: 0.4, lids: 'low', squash: -0.1 }, { open: 1, lids: 'drop', squash: -0.25 }, { lids: 'shut', squash: 0.1 }],
+      ['picked up, held for a while, and thrown', { size: 0.74, up: 48, legs: -0.4, lids: 'wide', look: [0, 1] }, { size: 0.74, up: 48, legs: 0.5, lids: 'bored', stomach: 1 }, { size: 0.74, up: 44, legs: 1, lids: 'wide', open: 0.2, lean: 0.12, squash: -0.4 }],
+      ['a full stomach, and the left foot is touched', { stomach: 1, lids: 'low', look: [0, 1] }, { stomach: 1, toes: -1, lids: 'low', look: [-0.8, 1] }, { stomach: 0.5, toes: -1, lids: 'bored', look: [-0.8, 1] }],
+      ['the right foot is touched', { toes: 0.5, lids: 'bored', look: [0.7, 1] }, { toes: 1, lids: 'low', look: [0.8, 1] }, { stomach: 1, toes: 1, lids: 'low', look: [0.8, 1] }]];
+    const k = 1.2, w = Math.max(W + 14, about.padFull * 2 + 20 || 0) * k, h = 200 * k, [c, g] = page(w * 6 + 10, h * Math.ceil(ACTS.length / 2)); ACTS.forEach(([name, ...f], i) => f.forEach((p, j) => cell(g, (i % 2) * (w * 3 + 10) + j * w, Math.floor(i / 2) * h, w, h, k, j ? '' : name, p, 146))); save(c, 4); }
+
+  if (want.includes(5) && about.warts) { const all = about.warts.places.length, k = 2.15, w = W * k, h = 178 * k, [c, g] = page(w * 4, h * 2 + 170); [[0, {}], [1, {}], [8, {}], [24, {}], [all, {}], [all, { open: 1 }], [all, { sink: [1, 1] }], [all, { stomach: 1, breath: 1, lids: 'low' }]].forEach(([n, p], i) => cell(g, (i % 4) * w, Math.floor(i / 4) * h, w, h, k, n + (n === 1 ? ' wart' : ' warts') + (p.stomach ? ', and a full stomach' : p.open ? ', mouth open' : p.sink ? ', swallowing' : ''), { warts: n, ...p }, 132));
+    KIT.ground(g, 0, h * 2, w * 4, 170, 'evening'); [0, 8, 24, all].forEach((n, i) => him(0.84).draw(g, 130 + i * 230, h * 2 + 122, 84, { warts: n })); write(g, 'as large as on a telephone: 84 px for 100 units', 1020, h * 2 + 90); save(c, 5); }
+
+  if (want.includes(6)) { const T = globalThis.TONGUE, C = KIT.THINGS['you.catch'], root = t.mouth.root, PATH = [[0, 0], [3.5, -21], [9.7, -44.3], [11.5, -63.1], [11.2, -84.5], [5, -106.4], [-3.5, -128], [-6.4, -146], [-1.4, -163], [10.6, -176.4], [28, -184.6], [50.6, -189.6]], WIDE = [80, 44.6, 29.1, 22.7, 16.7, 16.2, 16.6, 17.6, 19, 22.4, 30, 36];
+    const hand = (c, u) => { const h = KIT.hand(c, { px: 300 }).at(0, 0, u, 0, { seed: 21 }); h.lift = 0.67 * u; h.thick = 0.7 * u; return h; }, out = (q, fly) => (c, u, H) => T.draw(hand(c, u), { rim: H.rim, path: PATH.map(([x, y]) => [root[0] + x * Math.pow(q, 1.6), root[1] + y * q]), width: WIDE.map((v, i) => v * (i ? 0.62 + 0.38 * q : 1)), rise: 4 + 9 * q, ...(fly ? { fly: 'caught', flyk: 0.68 } : {}) }), home = (c, u, H) => { const dy = Math.max(...H.rim.map(p => p[1])) + 22.4; T.draw(hand(c, u).at(0, dy), { rim: H.rim.map(p => [p[0], p[1] - dy]), home: 1, fly: 'caught', flyk: 0.45 }); }; // home again: the jaw takes tongue and fly up with it
+    const fly = (x, y, n = 'fly.arms@blue') => ({ fly: [x, y, n] }), F = [
+      ['', { lids: 'bored' }, fly(62, -214)], ['', { lids: 'half', look: [0.7, -1] }, fly(52, -206)], ['', { lids: 'half', look: [0.7, -1], open: 0.2 }, fly(48, -204)], ['', { lids: 'half', look: [0.6, -1], open: 0.6 }, fly(45, -203)], ['lick', { lids: 'half', look: [0.6, -1], open: 1, tongue: out(0.4) }, fly(43, -202)], ['', { lids: 'half', look: [0.6, -1], open: 1, tongue: out(0.75) }, fly(42, -202)],
+      ['', { lids: 'up', look: [0.6, -1], open: 1, tongue: out(1, 1), squash: -0.15 }], ['', { lids: 'up', look: [0.6, -1], open: 1, tongue: out(0.97, 1) }], ['', { lids: 'half', look: [0.5, -1], open: 1, tongue: out(0.74, 1) }], ['', { lids: 'bored', look: [0.3, -0.6], open: 1, tongue: out(0.5, 1) }], ['', { lids: 'bored', open: 1, inside: home }], ['', { lids: 'low', open: 0.6, inside: home }],
+      ['the wings go last', { lids: 'bored', wings: 1, squash: 0.15 }], ['', { lids: 'low', wings: 0.6 }], ['', { lids: 'drop', wings: 0.25, sink: [0.5, 0.5] }], ['gulp', { sink: [1, 1], squash: 0.2 }], ['', { sink: [0, 1], lids: ['bored', 'shut'] }], ['', { lids: 'bored', breath: 0.6 }],
+      ['', { lids: 'half', breath: 1 }], ['it comes back up', { lids: 'up', cheeks: 1, squash: -0.2 }], ['burp', { lids: 'drop', open: 0.6, squash: 0.25 }], ['', { lids: 'drop', open: 0.4 }], ['that was somebody else', { lids: 'bored', look: [1, 0] }], ['', { lids: 'bored' }]];
+    const k = 1.3, w = W * k, h = 306 * k, [c, g] = page(w * 6, h * 4); F.forEach(([name, p, o = {}], i) => { const x = (i % 6) * w, y = Math.floor(i / 6) * h; cell(g, x, y, w, h, k, (i + 1) + (name ? '  ' + name : ''), p, 264); if (o.fly) KIT.paint(g, o.fly[2], x + w / 2 + o.fly[0] * k, y + (264 + o.fly[1]) * k, 72 * k, { set: { beat: i % 3 } }); }); save(c, 6); }
+};

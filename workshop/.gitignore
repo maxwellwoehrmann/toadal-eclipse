@@ -1,0 +1,10 @@
+node_modules/
+wt-*/
+proto/run-*/
+proto/run-one/
+paper/tmp/
+paper/look/
+paper/proof/
+shots/
+*.log
+*.pid

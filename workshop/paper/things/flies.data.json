@@ -1,0 +1,360 @@
+{
+ "about": "Everything in units: 100 = from wing tip to wing tip = the argument size of drawFly. (0, 0) is the middle of the breast; of whoever sits (sit, sitl) the ground between its feet; of leftover the middle of the lips, and its units are HIS, see leftover. Angles in degrees, clockwise.",
+ "coats": {
+  "fly": "grey",
+  "fly1": "green",
+  "fly2": "blue",
+  "fly3": "brown",
+  "fly4": "suit",
+  "fly5": "plum",
+  "fly6": "silver",
+  "fly7": "pearl",
+  "fly8": "tophat",
+  "gold": "gold"
+ },
+ "sheets": {
+  "near": "flies-<coat>",
+  "small": "flies-<coat>-small",
+  "more": "flies-grey-more, flies-green-more",
+  "story": "flies",
+  "storySmall": "flies-small",
+  "smallBelow": 50,
+  "chosen": "Large or small is chosen ONCE for each fly, when it is made, by its FULL size (the one it has when it is grown), and it keeps that sheet until it is gone, on the tongue and in his mouth too. Never by its size of the moment: a fly grows out of nothing when it appears and shrinks to 0.4 when it is swallowed, and at 50 px it would change its head in mid-air. bake/flies-src/stage.js: drawFly(.., { full })",
+  "bent": "For the whole flight before the Moon always the sheet flies, for the coloured half and the black half alike, whatever the size; never flies-small. (The small cut is another drawing: where the two met at her rim, the fly had two heads.) bake/flies-src/stage.js: crossing",
+  "bentPose": "It hangs there for seconds, and its black shape is nearly all one sees: so always from the side. bent.right as it comes, bent.left while it hangs (it looks down at him), by its way when it leaves. Never bent.arms: from the front its black shape is two round ears on a body, a mouse, and there is none in the sheet",
+  "bentHang": [
+   0.12,
+   -0.72
+  ],
+  "bentWhere": "On her forehead. bentHang: the middle of its breast, in parts of her radius from her middle (it sways by 0.05 of it). It is 1.25 of her radius wide, on a phone and on a wide page: any lower it covers both her eyes, and the one lid that goes up for it cannot be seen; lower still its feet stand on her mouth. Here the feet end just above her lids, and both wings stand out over her rim, in colour, the folded one as well",
+  "density": "take the smaller sheet that still has size x devicePixelRatio dots (near 100 and 200 for 100 units, small 80 and 120, story 156 and 312, gold arms 170 and 340; leftover 253 and 506 near, 210 and 315 small); never shrink by more than 2 without imageSmoothingQuality high, or thin legs fray"
+ },
+ "frames": {
+  "beats": "arms right left up back hover (and rub dive turn loop): 0 level, 1 up, 2 down",
+  "order": [
+   0,
+   1,
+   0,
+   2
+  ],
+  "perSecond": 30,
+  "sits": "sit sitl: 0 still, 1 a flick of the wings, 2 the hands rub the other way",
+  "leftover": "0 and 1: the feet kick"
+ },
+ "pose": {
+  "still": "arms (near), hover (small); the one with the bent wing before the Moon: left, see sheets.bentPose",
+  "right": "vx > 1.1 |vy|",
+  "left": "vx < -1.1 |vy|",
+  "up": "vy < 0",
+  "down": "arms; dive for grey and green",
+  "away": "back, when it leaves or flees",
+  "hold": 0.25,
+  "tilt": "right, left: the direction of flight, at most 0.5 rad; up: the same from the vertical; arms and back: 0.25 rad to the side it drifts to"
+ },
+ "sitting": {
+  "onRightEdge": "sitl",
+  "onLeftEdge": "sit",
+  "onHead": "by seed",
+  "flick": "every 2 to 4 s for 0.12 s, the hands in between",
+  "ring": {
+   "radius": 60,
+   "middle": [
+    0,
+    -24
+   ],
+   "cutOffBelow": 6,
+   "why": "it passes behind whoever carries the fly; otherwise its white snips lie in the face like teeth",
+   "frames": 2,
+   "creep": 5,
+   "how": "picture 1 for 0.25 s, then turn the ring by creep degrees and show picture 0 for 0.25 s"
+  }
+ },
+ "shade": {
+  "how": "the same picture as a flat shape, laid under it, moved by d css px towards the lower left. Never turned with the fly",
+  "d": "(3.4 + 0.07 size) (size / 100)^0.3 below 100 px",
+  "dir": [
+   -0.68,
+   0.73
+  ],
+  "alpha": 0.36,
+  "colour": {
+   "evening": [
+    6,
+    18,
+    24
+   ],
+   "day": [
+    16,
+    44,
+    54
+   ],
+   "night": [
+    2,
+    8,
+    12
+   ]
+  },
+  "none": "sit, sitl and leftover have their short one in the picture; dazed, caught, whatever tumbles or sticks: none"
+ },
+ "dazed": {
+  "which": "two cuts, by seed: dazed lies with its head to the left, dazedr to the right; each with its own double",
+  "roll": "arms, turned to 1.35 half circles in 0.2 s, then the picture dazed (or dazedr) at turn 0, swaying by 0.16 rad; back the same way",
+  "star": "three times dazed.star on a flat ring, stars [x, y, rx, ry], 1.4 s a round; whoever is at the back (sin < 0) before the fly is painted, a fifth smaller",
+  "double": "dazed.double, for all coats the same, up to 42 to the side, painted before it"
+ },
+ "leftover": {
+  "size": "100 of its units are 100 units of the toad it looks out of, not the size the fly had in the air: 76 to 104 css px on a phone, up to 299 on a full HD page. (By the size of the fly it would be 15 px on a phone, and nobody would see it.) So it comes out 0.62 of that wide",
+  "at": "the point last of the kind in things/cast.data.json (you: [2, -61.4])",
+  "order": "after his jaw, before his head: the upper lip covers its upper edge",
+  "in": "as it goes in it slides up by 26 units",
+  "shadow": "the short one of its paper is in the picture",
+  "sheet": "the one the fly flew in: 253 and 506 dots for 100 units in flies-<coat>, 210 and 315 in flies-<coat>-small, the same large cut in both"
+ },
+ "places": {
+  "near": {
+   "arms": {
+    "hat": [
+     1.6,
+     -30,
+     6,
+     1
+    ]
+   },
+   "right": {
+    "hat": [
+     23,
+     -19.4,
+     -9,
+     1
+    ]
+   },
+   "left": {
+    "hat": [
+     -23,
+     -15.6,
+     10,
+     1
+    ]
+   },
+   "up": {
+    "over": [
+     0,
+     -20,
+     0,
+     1
+    ]
+   },
+   "back": {
+    "hat": [
+     4,
+     -30,
+     7,
+     0.96
+    ]
+   },
+   "sit": {
+    "hat": [
+     24.6,
+     -34.4,
+     5,
+     1
+    ]
+   },
+   "sitl": {
+    "hat": [
+     -22.6,
+     -42,
+     -5,
+     1
+    ]
+   },
+   "dazed": {
+    "hat": [
+     15,
+     -15.6,
+     5,
+     0.86
+    ],
+    "stars": [
+     -24,
+     -27,
+     27,
+     7.5
+    ]
+   },
+   "dazedr": {
+    "hat": [
+     -20,
+     -14.6,
+     -8,
+     0.86
+    ],
+    "stars": [
+     25,
+     -27,
+     26,
+     7.5
+    ]
+   },
+   "caught": {
+    "hat": [
+     5,
+     -50,
+     17,
+     1
+    ]
+   }
+  },
+  "small": {
+   "arms": {
+    "hat": [
+     1,
+     -22.4,
+     6,
+     1.12
+    ]
+   },
+   "right": {
+    "hat": [
+     18,
+     -19.4,
+     -9,
+     1.12
+    ]
+   },
+   "up": {
+    "over": [
+     0,
+     -16.6,
+     0,
+     1.16
+    ]
+   },
+   "hover": {
+    "hat": [
+     1,
+     -20,
+     5,
+     1.12
+    ]
+   },
+   "left": {
+    "hat": [
+     -11,
+     -20.6,
+     9,
+     1.12
+    ]
+   },
+   "back": {
+    "hat": [
+     3,
+     -26.6,
+     7,
+     1.08
+    ]
+   },
+   "sit": {
+    "hat": [
+     18.4,
+     -35.4,
+     5,
+     1.12
+    ]
+   },
+   "sitl": {
+    "hat": [
+     -17.6,
+     -41.6,
+     -5,
+     1.12
+    ]
+   },
+   "dazed": {
+    "hat": [
+     2,
+     -13.4,
+     -4,
+     0.94
+    ],
+    "stars": [
+     -22,
+     -27,
+     28,
+     8
+    ]
+   },
+   "dazedr": {
+    "hat": [
+     -16,
+     -14,
+     -7,
+     0.94
+    ],
+    "stars": [
+     22,
+     -30,
+     27,
+     8
+    ]
+   },
+   "caught": {
+    "hat": [
+     5,
+     -55,
+     16,
+     1.12
+    ]
+   }
+  }
+ },
+ "hat": "bet.hat: turn it by hat[2], size hat[3], its (0, 0) at hat[0], hat[1]. For up: bet.hat.over at over",
+ "ice": {
+  "frames": [
+   52,
+   -38,
+   158
+  ],
+  "note": "the turn is in the picture already: lay them down straight"
+ },
+ "use": {
+  "fly.grey .. fly.tophat, fly.gold": "drawFly: coat, pose, beat; near or small chosen once, by its full size, see sheets.chosen",
+  "fly.far": "small sheet, tinted once with the sky of the hour at 0.24",
+  "fly.sitting": "sit or sitl",
+  "fly.sitting.ring": "sitting.ring 0 1",
+  "fly.dazed": "dazed or dazedr",
+  "fly.dazed.double": "dazed.double or dazedr.double",
+  "fly.dazed.stars": "dazed.star, three times",
+  "fly.bent": "bent.arms, bent.right, bent.left by the way it goes",
+  "fly.bent.shadow": "bent.shadow.right, bent.shadow.left (there is none from the front): same frame, same place, cut off at the rim of the Moon. For the whole flight before the Moon always the sheet flies, for the coloured half and the black half alike, whatever the size; never flies-small. (The small cut is another drawing: where the two met at her rim, the fly had two heads.) bake/flies-src/stage.js: crossing. It hangs there for seconds, and its black shape is nearly all one sees: so always from the side. bent.right as it comes, bent.left while it hangs (it looks down at him), by its way when it leaves. Never bent.arms: from the front its black shape is two round ears on a body, a mouse, and there is none in the sheet. On her forehead. bentHang: the middle of its breast, in parts of her radius from her middle (it sways by 0.05 of it). It is 1.25 of her radius wide, on a phone and on a wide page: any lower it covers both her eyes, and the one lid that goes up for it cannot be seen; lower still its feet stand on her mouth. Here the feet end just above her lids, and both wings stand out over her rim, in colour, the folded one as well",
+  "fly.worn hat.fly": "bent.sitl 0, 46 units of you wide, its feet at the point where a hat sits",
+  "climb.fly postcard.fly ride.fly ending.fly": "bent.sitl 0",
+  "glass.fly": "bent.sitl 0, then 1 as it starts, then bent.right or bent.left",
+  "fly.price price.fly": "price.css",
+  "fly.pill pill.awake fly.bet": "small arms 0; the tag of a bet and the pill have to be dark (evening paper): on cream the wings are gone",
+  "fly.wall wallfly": "flies-small: wall, baked for the paper of the shop",
+  "fly.web": "gold: up 0",
+  "fly.ice ice.flies": "flies-small: ice 0 1 2",
+  "fly.toss bet.toss": "small arms right up left hover, one after another",
+  "bet.hat fly.bet.hat": "bet.hat laid on any pose, see hat",
+  "fly.snack hand.snacks": "whichever it was, from the sheet it had in the air",
+  "fly.stream travel.flies": "small left up arms (grey, or gold for a large sum)",
+  "fly.cow cow.flies": "flies-small: tiny.right tiny.left tiny.arms",
+  "fly.edge": "sitl 0, turned with the edge",
+  "fly.icons": "KIT: fly.icons {p} or fly.<coat>.far.<pose>, by whoever cuts the icon",
+  "part.up.wing": "wing 0 1",
+  "fly.part.*": "KIT and FLYKIT: wings, eyes, legs, body for other flies"
+ },
+ "price": {
+  "size": [
+   17,
+   15
+  ],
+  "viewBox": [
+   34,
+   30
+  ],
+  "path": "M12.6 12.2l1.3-1.1 .7-.3 2.3-.4 1.7 0 1 .2 .8 .3 1.2 .9 2.2-1.4 1.4-.6 2.2-.6 1.9-.1 1.8 .6 1.7 1.2 .4 .6 .5 1.1 .3 1.5-.4 .9-.8 1-1.4 .9-1.1 .4-1.4 0-2.7-.3-3.8-1.2-.4 2.2-10 .1-.4-1.9-3.6 1.6-2.4 .5-1.6 0-1-.2-1.4-.8-.9-.9-.5-1 0-1.1 .4-1.3 .6-1 .8-.7 1-.5 1.1-.4 1-.2 1.1 0 3.4 .7zM11.6 20.1l10.8-.2-.2 3.6-.4 1.5-1.4 2.6-.8 1.1-.9 .8-.6 .3-.5 .2-.9-.2-1.6-1.2-1.6-1.8-.9-1.4-.4-1.1zM15.8 6.7l-.2 .6-.8 .9-.7 .6-.9 .4-.9 .2-.8 0-.9-.2-.8-.4-.8-.6-.6-.7-.4-.8-.3-.9-.1-1 .1-1 .6-1.4 .5-.8 .7-.6 1.4-.7 1.4-.1 .9 .2 .9 .4 .9 .8 .8 1.3 .2 1.9zM26.7 4.5l-.3 1.6-.6 1.1-1.1 1.1-1.1 .6-1.2 .2-1.6-.2-1.1-.6-1-.8-.1-.3-.3-2.7 .3-2.7 .1-.3 1-.8 1.1-.6 .9-.2 1 0 .9 .2 1.1 .6 .7 .6 .8 1 .4 1.2zM9.6 19l1 2.8-1.6 1.5-.7 1.2-.2 1.4 0 3.7-3 0-.2-4.7 .1-1.1 .3-1 .4-.6 .7-.8zM24.4 18.4l-1 3 1.8 1.5 .5 1 .3 1.3 0 4 3.1 0 .1-4.7-.2-1.1-.3-1-1.2-1.5z",
+  "css": ".price::before { --fly: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 30'%3E%3Cpath d='M12.6 12.2l1.3-1.1 .7-.3 2.3-.4 1.7 0 1 .2 .8 .3 1.2 .9 2.2-1.4 1.4-.6 2.2-.6 1.9-.1 1.8 .6 1.7 1.2 .4 .6 .5 1.1 .3 1.5-.4 .9-.8 1-1.4 .9-1.1 .4-1.4 0-2.7-.3-3.8-1.2-.4 2.2-10 .1-.4-1.9-3.6 1.6-2.4 .5-1.6 0-1-.2-1.4-.8-.9-.9-.5-1 0-1.1 .4-1.3 .6-1 .8-.7 1-.5 1.1-.4 1-.2 1.1 0 3.4 .7zM11.6 20.1l10.8-.2-.2 3.6-.4 1.5-1.4 2.6-.8 1.1-.9 .8-.6 .3-.5 .2-.9-.2-1.6-1.2-1.6-1.8-.9-1.4-.4-1.1zM15.8 6.7l-.2 .6-.8 .9-.7 .6-.9 .4-.9 .2-.8 0-.9-.2-.8-.4-.8-.6-.6-.7-.4-.8-.3-.9-.1-1 .1-1 .6-1.4 .5-.8 .7-.6 1.4-.7 1.4-.1 .9 .2 .9 .4 .9 .8 .8 1.3 .2 1.9zM26.7 4.5l-.3 1.6-.6 1.1-1.1 1.1-1.1 .6-1.2 .2-1.6-.2-1.1-.6-1-.8-.1-.3-.3-2.7 .3-2.7 .1-.3 1-.8 1.1-.6 .9-.2 1 0 .9 .2 1.1 .6 .7 .6 .8 1 .4 1.2zM9.6 19l1 2.8-1.6 1.5-.7 1.2-.2 1.4 0 3.7-3 0-.2-4.7 .1-1.1 .3-1 .4-.6 .7-.8zM24.4 18.4l-1 3 1.8 1.5 .5 1 .3 1.3 0 4 3.1 0 .1-4.7-.2-1.1-.3-1-1.2-1.5z'/%3E%3C/svg%3E\"); }"
+ }
+}

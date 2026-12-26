@@ -1,0 +1,2 @@
+const { out, info } = require('./cover.js'); const keys = process.argv[2].split(','), max = +(process.argv[3] || 700);
+for (const k of keys) { console.log('\n=== ' + k); for (const id of out[k]) for (const t of info[id]) { const { id: i, ...r } = t; console.log('- ' + id + ' | ' + Object.entries(r).map(([a, b]) => a + ': ' + (typeof b === 'string' ? b : JSON.stringify(b))).join(' | ').slice(0, max)); } }

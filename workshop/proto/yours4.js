@@ -1,0 +1,4 @@
+const { chromium } = require('playwright'), fs = require('fs'); (async () => { const text = fs.readFileSync(__dirname + '/../yours.save', 'utf8'), b = await chromium.launch();
+  for (const port of [8168, 8160]) { const p = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage(); await p.addInitScript(t => { if (!localStorage.getItem('toadal-eclipse')) localStorage.setItem('toadal-eclipse', t); }, text); await p.goto('http://localhost:' + port + '/');
+    for (const s of [0, 1, 6]) { await p.waitForTimeout(s * 1000 + 300); console.log(port, s, JSON.stringify(await p.evaluate(() => { const g = TE.game, S = g.state, D = g.derived; return { perSec: D.perSec, click: D.click, buffs: Object.keys(S.buffs), time: +S.time.toFixed(2), rain: D.raining, toads: D.total, flies: S.flies, stork: S.stork, eaten: S.life.eaten }; }))); } await p.close(); }
+  await b.close(); })();
