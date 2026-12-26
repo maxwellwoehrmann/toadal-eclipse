@@ -109,6 +109,7 @@
   //   moon: on the Moon, and like the Moon behind the trees. sky: behind the far bank. water: on the water, under the lily pads. middle: over the toads, under the flies and tongues.
   //   flies: with the flies. front: over the pond, under the numbers. top: over everything.
   //   bank: with the cows. Only refreshed nine times a second, but it gets the air of the far bank, and lies in the water.
+  //   mirror: what stands behind the far bank, once more, for the water to show upside down (mirror.js). The same places as always.
   // join('step', dt => ...)              every frame, with the time gone by
   // join('touch', (x, y, r, how) => ...) sees every tap ('tap') and every place the long tongue goes ('hold') before the flies do;
   //                                      say true if it was yours, and nobody else gets it
@@ -135,10 +136,13 @@
   // S.few: how much of the usual crowd of flies is about, if something else has the sky for a while.
   // join('seat', q => ...)               somebody new has taken a seat (not while loading, and not after time away)
   // join('way', (what, i) => ...)        a cow, a log or a king that is not in its place yet: { x, y } is how far from it, { gone } not here at all
+  // join('size', q => ...)               how much larger or smaller than usual somebody is: 1.1. Afterwards V.seat(q) measures it again
+  // join('many', (id, n) => ...)         how many of a kind sit in the pond, if it is not n just now
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
   // q.paint = (c, draw) => ...           turns, stretches or cuts off a toad, and calls draw()
   // S.whip.by = (whip, dt) => ...        somebody else has hold of the long tongue, and says where it goes until they reel() it in
   // q.pad = { a, k } is how its lily pad is lying just now: tilted by a, and k times its size. q.hidden: nobody is there yet.
+  // q.rare: it is one of the rare ones, and looks like it.
   const layers = { moon: [], sky: [], bank: [], water: [], middle: [], flies: [], front: [], top: [] },
     hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [], among: [] };
   const join = (where, fn, first) => (hooks[where] || layers[where])[first ? 'unshift' : 'push'](fn);
@@ -148,6 +152,8 @@
     pond: () => S.only || S.egg || S.leaving || S.noHero || S.big > 0 || !!S.belch || !!(TE.finale && TE.finale.on) || S.welcome() || !!document.querySelector('dialog') // welcome: there is a card up that says how long you were gone
   };
   const taken = but => Object.keys(stage).some(k => k !== but && stage[k]());
+  Object.assign(hooks, { size: [], many: [] });
+  layers.mirror = [];
   const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
   const lured = (x, y, far) => hooks.lure.map(fn => fn(x, y, far)).find(Boolean);
   // A mistake in one of these files is said out loud (three times, and then no more), and the rest of the pond carries on without it.
@@ -211,6 +217,7 @@
     q.x = q.hero ? q.u * S.W : q.u * (S.W - room);
     q.y = waterY(q.v);
     q.size = q.hero ? S.U * 0.172 * L.scale * heroScale(q.id) : S.U * 0.2 * (0.4 + 0.5 * q.v) * S.crowd * L.scale * (PLUMP[q.id] || 0.92);
+    for (const fn of hooks.size) q.size *= fn(q) || 1;
   }
   // The more of them there are the smaller they sit, so there is always some water. You stay as you are.
   const crowded = () => 1 - 0.12 * clamp((S.toads.length - 24) / 12, 0, 1);
@@ -266,7 +273,7 @@
   function syncToads(quiet) {
     if (S.leaving) return;
     for (const id in SEATS) {
-      const want = Math.min(SEATS[id].length, showCount(count(id))),
+      const want = hooks.many.reduce((n, fn) => fn(id, n), Math.min(SEATS[id].length, showCount(count(id)))),
         have = S.toads.filter(q => q.id === id).length;
       for (let i = have; i < want; i++) {
         const q = newToad(id, i, !quiet && !NO_PAD[id]);
@@ -2729,7 +2736,7 @@
           c.rotate(L.turn);
           c.translate(-q.x, q.size * 0.4 - q.y);
         }
-        drawToad(c, TE.variants.dress('flying'), q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
+        drawToad(c, TE.variants.of(q), q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
         if (L) c.restore();
       }
       const mist = B.light().sky[1];
@@ -3046,6 +3053,9 @@
     tonguePath,
     newFly,
     waterY,
+    paint,
+    posed: (q, pose) => hooks.pose.forEach(fn => fn(q, pose)), // for somebody who is drawn elsewhere and is a toad all the same
+    seat,
     toadAt,
     onSelf,
     hasPad: q => !NO_PAD[q.id] && q.id !== 'clawed' && q.id !== 'glass',

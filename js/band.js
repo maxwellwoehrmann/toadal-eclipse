@@ -32,7 +32,7 @@
       c.common = 1; // that is Gerald. He said that he would wait
     else
       for (const q of X.TOADS) {
-        c[q.id] = D.toad[q.id].n;
+        c[q.id] = D.toad[q.id].n || (S.giga[q.id] ? 1 : 0); // a giga frog sings for all of them
         if (V.leaving && !V.toads.some(t => t.id === q.id && !t.left && !t.gone)) c[q.id] = 0; // as each kind leaves, so does its part
       }
     if (c.purple && !(D.toad.purple.total > 0)) c.purple = 0; // it only says anything when it is up

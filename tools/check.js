@@ -1908,6 +1908,50 @@ seed = dice;
     ok(g.state.free.common > n + 600 && g.derived.turn - a < 60, `ten seconds of a pond where somebody climbs out of somebody in every picture: ${g.derived.turn - a} times`);
   }
 }
+// 10 b. Where the giga frogs sit. Whoever there are, and however large the pond is: nobody is in front of the Moon or behind the count, both eyes of
+// everybody are in the picture, nobody has the place of somebody else, and an army has room on its hill, or on its giga frog.
+{
+  const none = () => {},
+    had = { scene: TE.scene, audio: TE.audio, answers: TE.answers, giants: TE.giants },
+    files = [...fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').matchAll(/src="js\/([\w-]+)\.js"/g)].map(m => m[1]);
+  TE.scene = { join: none, stage: {}, puffUp: none, dpr: 1 };
+  TE.audio = { SFX: {}, kit: {} };
+  TE.answers = { THINGS: [], inOrder: none };
+  for (const f of [...files.slice(0, files.indexOf('light')), 'giants']) require(J(f + '.js')); // everybody who draws a toad
+  const V = TE.scene,
+    kinds = X.ABILITIES.map(q => q.id);
+  for (const [W, H, hudW, hudH] of [[390, 380, 230, 62], [360, 300, 240, 62], [840, 800, 390, 93], [760, 414, 390, 93], [476, 390, 300, 62], [1400, 1100, 420, 93]]) {
+    const U = Math.min(W, H * 1.15),
+      at = `${W} by ${H}`;
+    Object.assign(V, { W, H, U, hz: H / W > 1.25 ? 0.6 : 0.55, lane: true, hudW, hudH, moon: { x: 0.79, y: Math.min(0.25, Math.max(0.17, 0.115 + (0.1 * U) / H)), r: 0.1 } });
+    const mx = 0.79 * W,
+      my = V.moon.y * H,
+      mr = 0.1 * U;
+    for (let k = 1; k <= 14; k++)
+      for (const lv of [1, 2, 9]) {
+        const P = TE.giants.places(kinds.slice(0, k).map((id, spot) => ({ id, spot, hill: spot % 4 === 3, k: spot % 4 === 3 ? 1 : 1.2 * TE.giants.grownBy(lv) }))),
+          list = Object.entries(P).map(([id, p]) => ({ ...p, up: kinds.indexOf(id) % 4 === 3 ? 0.985 : TE.giants.shape(id).top }));
+        ok(list.length === k, `${at}: there is a place for each of ${k}`);
+        ok(new Set(list.map(p => Math.round(p.x) + (p.front ? 'f' : 'b'))).size === k, `${at}: ${k} giga frogs, and no two in one place`);
+        for (const p of list) {
+          const top = p.base - (p.up - p.hide) * p.z,
+            dx = Math.max(0, Math.abs(p.x - mx) - p.z * 0.4),
+            dy = Math.max(0, top - my);
+          ok(Math.hypot(dx, dy) >= mr, `${at}, ${k} of them: nobody is in front of the Moon (${Math.round(p.x)}, ${Math.round(top)})`);
+          ok(!(p.x - p.z * 0.4 < hudW) || top >= hudH, `${at}, ${k} of them: nobody is behind the count`);
+          ok(p.x - p.z * 0.38 >= 0 && p.x + p.z * 0.38 <= W, `${at}, ${k} of them: both eyes are in the picture`);
+          ok(p.z >= U * 0.09 && p.hide <= 0.341, `${at}, ${k} of them: it is large, and its face is not under the ground (${(p.z / U).toFixed(2)}, ${p.hide.toFixed(2)})`);
+        }
+      }
+    for (const giga of [false, true]) {
+      const p = TE.giants.places([{ id: 'common', spot: 0, k: 1, hill: !giga }]).common,
+        room = TE.giants.standing({ id: 'common', giga, to: p });
+      ok(room.length >= (giga ? 40 : X.NEED), `${at}: room for ${room.length} on ${giga ? 'its head' : 'the hill'}`);
+      ok(room.every(q => q.every(isFinite) && q[1] < 1), `${at}: and all of them above the ground`);
+    }
+  }
+  Object.assign(TE, had);
+}
 // 11. What happens in the sky: js/swarms.js moves it about, but what it is worth is decided here.
 {
   const g = fresh(),

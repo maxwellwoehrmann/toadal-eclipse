@@ -65,17 +65,24 @@
     k.beginPath();
     k.rect(0, -D * 1.25, W, D * 1.25);
     k.clip();
+    if (V.paint) {
+      k.save();
+      k.translate(0, -hz);
+      V.paint('mirror', k);
+      k.restore();
+    }
     if (bank && bank.cv) k.drawImage(bank.cv, 0, bank.top - hz, W, bank.tall);
     k.restore();
     for (const q of [...V.toads, V.hero].sort((a, b) => a.v - b.v)) {
       if (q.gone || q.away || (V.NO_PAD[q.id] && !q.hero) || q.up || q.on || q.home || (q.hero && V.noHero)) continue;
       const z = M.zone(q),
-        L = TE.toads.LOOKS[q.id],
+        id = TE.variants.of(q), // in the colours it is wearing
+        L = TE.toads.LOOKS[id],
         full = L.custom ? 0 : q.full,
-        B = TE.toads.bodySprite(q.id, q.size * V.dpr, full),
+        B = TE.toads.bodySprite(id, q.size * V.dpr, full),
         f = (q.size / 100) * z0;
       k.setTransform(f, 0, 0, -f * 0.8, q.x * z0, (q.y - hz + q.hop - q.dropY) * z0);
-      k.drawImage(M.lit(q.id + full, B, z, V.sideOf(q), B.width / 220, { eye: L.custom ? null : L.eye, own: L.own }), -110, -125, 220, 170);
+      k.drawImage(M.lit(id + full, B, z, V.sideOf(q), B.width / 220, { eye: L.custom ? null : L.eye, own: L.own }), -110, -125, 220, 170);
       if (L.custom) continue;
       // their eyes as well, which at night is most of what there is to see
       const shut = Math.max(L.eye.lid, q.blink);
@@ -87,7 +94,7 @@
         k.moveTo(d * L.eye.x + r, y);
         k.ellipse(d * L.eye.x, y, r, r * (1 - shut), 0, 0, TAU);
       }
-      k.fillStyle = mix(M.look(q.id, z).eye.iris, M.water[1], 0.35);
+      k.fillStyle = mix(M.look(id, z).eye.iris, M.water[1], 0.35);
       k.fill();
     }
   }
