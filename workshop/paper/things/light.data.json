@@ -220,12 +220,21 @@
    "gone": { "hero": 2.9, "near": 3, "mid": 3, "far": 3.2, "bank": 3.2 }
   },
   "second": "If somewhere only a multiplication will do: night 0.841 0.846 0.859 (hero) to 0.737 0.754 0.783 (far left), off by 2.5 to 3.7.",
-  "gone": "the Moon is inside you and you are the lamp: everybody a good step darker, whatever the clock says; the sky keeps only its first sheet, the other four are her light and went with her",
+  "gone": "the Moon is inside you and you are the lamp: everybody a good step darker, but only as much as she would be missed at this hour (gone.counts). At noon she gives no light, so nothing is taken away from anybody when she is gone, and it is the ordinary noon with a Moon in his belly. The sky keeps only its first sheet at every hour, the other four are her light and went with her",
   "eyes": "Eyes are left out: the picture of the eye lies once more, unveiled, inside the outline of its hole (CAST gives it: holes). It matters at night a little and without the Moon a lot. For the big ones G.under(sheet, veil, about) does all of it, part by part, once for each hour",
   "hats": "hats, parcels, the lotus: the veil of whoever wears or holds them. Leaves, reeds, trees and water are cut for each hour and get none.",
   "light": "Whatever is light itself (rings, slivers, windows, the Moon, letters) gets none.",
-  "rain": { "veil": [96,124,130,0.12], "add": "on top of the hour, times how hard it rains (proposal, parcel weather decides)" },
-  "after": { "veil": [240,200,124,0.08], "add": "when it has just stopped (proposal)" }
+  "weather": "rain and after the rain: see weather"
+ },
+ "gone": {
+  "counts": { "dawn": 0.5, "noon": 0, "dusk": 1, "night": 1 },
+  "note": "how much of veils.gone counts at each hour while the Moon is inside you. The program hands over the shares of the hour as always and gone: 1 beside them, G.veilAt({ noon: 0.8, dusk: 0.2, gone: 1 }, row, x): first the veil of the hour, then so much of gone over it; at noon that is the veil of noon. The name 'gone' alone is only for the ending, where there is no hour. How many sheets a light has goes by the hour alone, G.steps: golden toads, porch lamp and his own pool do not care where she is",
+  "sky": "only the first sheet of the sky of the hour (rings[0]), and no road on the water"
+ },
+ "weather": {
+  "rain": [96,124,130,0.12],
+  "after": [240,200,124,0.08],
+  "note": "two veils on top of the hour. rain times how hard it rains. after, when it has just stopped, times what is left of it, and times 1 minus the share of night: it is the day that shines then, and at night it would turn black patches milky. G.veilAt takes both beside the hours: { noon: 1, rain: 0.6, after: 0 }"
  },
  "paints": {
   "warm": [["#f6d488",0.733],["#e6a94e",0.6],["#c98a45",0.333],["#a9763f",0.2]],
@@ -337,7 +346,13 @@
    "note": "the slivers as numbers for G.sliver: [x, y, length, thickness, where it is thickest, paint], 100 = 200 px on a wide page, (0, 0) the waterline under the lamp"
   }
  },
- "web": { "wide": [32,81], "cuts": 5, "note": "still; the parcel in the middle, the thread over both. One picture for all hours: it is thick enough (10 of 15) to stay gold on a dark sky and on a pale one" },
+ "web": {
+  "wide": [32,81],
+  "cuts": 5,
+  "note": "still; the parcel in the middle, the thread over both. One picture for all hours: it is thick enough (10 of 15) to stay gold on a dark sky and on a pale one",
+  "apart": 0.085,
+  "apartNote": "for parcel susan: at least so much of the width of the pond from the middle of one parcel to the middle of the next. The five hooks of the old web are 28 px apart on a phone, and a disc is 32 wide"
+ },
  "golden": {
   "R": 1.1,
   "unit": "widths of the toad, from hand to hand",
@@ -355,34 +370,44 @@
  },
  "belly": {
   "places": {
-   "you": { "at": [1,-17], "r": 23, "from": "cut" },
-   "peeper": { "at": [-2,-29], "r": 22, "from": "measured on the approved drawing" },
-   "redeye": { "at": [-2,-43], "r": 16, "from": "measured on the approved drawing" },
-   "bullfrog": { "at": [1,-20], "r": 22, "from": "measured on the approved drawing" },
-   "dart": { "at": [2,-36], "r": 17, "from": "measured on the approved drawing" },
-   "surinam": { "at": [-2,-38], "r": 21, "from": "measured on the approved drawing" },
-   "wood": { "at": [0,-17], "r": 21, "from": "guessed from the old one: its own table replaces it" },
-   "spadefoot": { "at": [0,-17], "r": 22, "from": "guessed from the old one: its own table replaces it" },
-   "glass": { "at": [0,-17], "r": 20, "from": "guessed from the old one: its own table replaces it" },
-   "flying": { "at": [0,-20], "r": 18, "from": "guessed from the old one: its own table replaces it" },
-   "purple": { "at": [0,-19], "r": 25, "from": "guessed from the old one: its own table replaces it" },
-   "goliath": { "at": [0,-19], "r": 26, "from": "guessed from the old one: its own table replaces it" },
-   "axolotl": { "at": [0,-13], "r": 16, "from": "guessed from the old one: its own table replaces it" },
-   "clawed": { "at": [0,-15], "r": 18, "from": "guessed from the old one: its own table replaces it" }
+   "you": { "at": [1,-17], "hung": [1,12], "r": 23, "from": "cut" },
+   "peeper": { "at": [-2,-29], "hung": [-2,-5], "r": 22, "from": "measured on the approved drawing" },
+   "redeye": { "at": [-2,-43], "hung": [-2,-19], "r": 16, "from": "measured on the approved drawing" },
+   "bullfrog": { "at": [1,-20], "hung": [1,4], "r": 22, "from": "measured on the approved drawing" },
+   "dart": { "at": [2,-36], "hung": [2,-12], "r": 17, "from": "measured on the approved drawing" },
+   "surinam": { "at": [-2,-38], "hung": [-2,-14], "r": 21, "from": "measured on the approved drawing" },
+   "wood": { "at": [0,-17], "hung": [0,7], "r": 21, "from": "guessed from the old one: its own table replaces it" },
+   "cane": { "at": [0,-18], "hung": [0,6], "r": 23, "from": "guessed from the old one: its own table replaces it" },
+   "spadefoot": { "at": [0,-17], "hung": [0,7], "r": 22, "from": "guessed from the old one: its own table replaces it" },
+   "glass": { "at": [0,-17], "hung": [0,7], "r": 20, "from": "guessed from the old one: its own table replaces it" },
+   "flying": { "at": [0,-20], "hung": [0,4], "r": 18, "from": "guessed from the old one: its own table replaces it" },
+   "purple": { "at": [0,-19], "hung": [0,5], "r": 25, "from": "guessed from the old one: its own table replaces it" },
+   "goliath": { "at": [0,-19], "hung": [0,5], "r": 26, "from": "guessed from the old one: its own table replaces it" },
+   "clawed": { "at": [0,-15], "hung": [0,9], "r": 18, "from": "guessed from the old one: its own table replaces it" }
   },
-  "rule": "x, y of the belly in the table of the kind; r = the smaller of 0.8 ry and 0.72 rx, 16 to 26. LIGHT.enter() makes belly.glow.<kind> of everybody who is cut with CAST and can be played as; surinam: under the skin of her back, and out of the holes. To bake one: node bake.js belly.glow.wood:PX --out ../out --name light-belly-wood --density 1,2, PX = 17.8 r (his own: 385)",
+  "rule": "x, y of the belly in the table of the kind; r = the smaller of 0.8 ry and 0.72 rx, 16 to 26. hung: the same place when he hangs in the air and his belly with him. The kinds are X.BODIES of the game. After a kind has been cut: bake its light (below) and run light-numbers.js again, then its place comes out of its own table; until then the place is a guess, and G.belly lays her there alone, without the light. LIGHT.enter() makes belly.glow.<kind> of everybody who is cut with CAST and can be played as; surinam: under the skin of her back, and out of the holes. To bake one: node bake.js belly.glow.wood:PX --out ../out --name light-belly-wood --density 1,2, PX = 17.8 r (his own: 385)",
   "parts": {
    "glow": "belly.glow, the light without her: (0, 0) and units are his. It ends where his belly ends",
-   "her": "belly.moon, she alone: (0, 0) her middle, 100 = her radius; one picture for all fourteen, laid at the place in this table and r / 100 as large"
+   "her": "belly.moon, she alone: (0, 0) her middle, 100 = her radius; one picture for all fourteen, laid at the place in this table and r / 100 as large",
+   "hung": 4
   },
-  "lay": "body (with its breath or sag), light, she, arms, jaw, head, eyes, lip. Between his body and his arms, so nothing is cut out of it and it is right when he hangs too: in castpose.js that is the hook belly(c, unit), and G.belly(c, u, { image, table, glow, her, stomach }) fits into it. The veil of the hour goes on his parts before, not on him afterwards, or she is veiled with him: CASTPOSE(G.under(sheet, veil, about), about)",
+  "lay": "body (with its breath or sag), light, she, arms, jaw, head, eyes, lip. Between his body and his arms, so nothing is cut out of it and it is right when he hangs too: in castpose.js that is the hook belly(c, unit), and G.belly(c, u, { image, table, kind, glow, her, stomach, legs }) fits into it. The veil of the hour goes on his parts before, not on him afterwards, or she is veiled with him: CASTPOSE(G.under(sheet, veil, about), about)",
   "grow": {
    "by": 0.16,
    "from": -72,
    "to": -32,
    "note": "a full stomach: the light gets as wide as he does, row by row: 1 + by x stomach x s, s rising smoothly from 0 at y = from (the shoulders) to 1 at y = to (the elbows). The rule of castpose.js, in its eight steps; if it changes there it changes here. She stays round and lies on top"
   },
-  "frames": { "glow": ["rest","the sheet round her a breath wider","touched: a sheet more, all of it brighter","only the sheet round her"], "her": ["asleep","touched: one lid half up, 7 in a hundred larger"] },
+  "frames": {
+   "glow": [
+    "rest",
+    "the sheet round her a breath wider",
+    "touched: a sheet more, all of it brighter",
+    "only the sheet round her",
+    "he hangs: there he has another belly, longer and lower, and holds his breath (parts.hung: which of the pictures of belly.glow it is)"
+   ],
+   "her": ["asleep","touched: one lid half up, 7 in a hundred larger"]
+  },
   "breath": "glow 0 1, 1.1 s each: paper moves in steps",
   "touched": "glow 2 and her 1 for 1.4 s, then 0 0",
   "lights": [[0,null,0],[0.5,3,0],[1,0,0]],
@@ -397,12 +422,19 @@
    "flat": 0.36,
    "paint": "cream",
    "lie": "round",
-   "steps": 3,
-   "touched": 4,
+   "steps": { "dawn": 2, "noon": 1, "dusk": 3, "night": 3 },
+   "touched": 1,
+   "touchedNote": "steps by the hour, G.steps(belly.pool.steps, hours), and so many more for as long as somebody presses him. By day a third sheet is only a stain, darker than the water",
    "comes": "sheet by sheet, 0.23 s apart, the smallest first; and goes from the outside",
    "middle": "where he sits, 0.08 of his size lower"
   },
-  "pad": { "name": "belly.pad", "on": "his leaf, under him" },
+  "pad": {
+   "name": "belly.pad",
+   "on": "his leaf, under him",
+   "steps": { "dawn": 2, "noon": 2, "dusk": 3, "night": 3 },
+   "order": "water, pool, leaf, his shadow on it, belly.pad, he. The light lies ON his shadow: under it, it is a grey plate",
+   "note": "two pictures, with two and with three sheets: G.steps(belly.pad.steps, hours) - 2 is which"
+  },
   "slivers": "four to six across the edges of the pool, G.sliver in #efdfae and #b9c9a0, in place of her road, which is gone from the water with her",
   "wide": [43,109]
  },
@@ -499,12 +531,15 @@
   "note": "[degrees, reach, width at her rim, how far the point has slipped, paint], 1 = her radius. order: the longest first, all of them behind her. Each slides out and in as it is, its grain and its shadow with it, and each in its own time (G.rays)"
  },
  "eclipse": {
-  "order": "black, her three sheets (hers, lie her), rays, she herself, him as a black shape (you.black), the ground",
+  "order": "black, her three sheets (hers, lie her), rays, she herself WITHOUT A FACE (MOON.moon with face: 0; of a baked Moon the disc alone), him as a black shape (you.black), the ground",
+  "face": 0,
+  "ground": 0.87,
+  "groundNote": "the ground begins so many of her radii below her middle. At 0.93 one of his toes stuck out on the right like a ball",
   "breath": "4.8 s",
   "R": 0.27,
   "unit": "her radius in widths of the pond",
   "size": 1.3,
-  "sizeNote": "100 of his units = 1.3 of her radius, his 0 on her lower rim, the ground at 0.93 of it (the old toad: 1.52). Then her eyes are behind him, what is left of her is a bald bright rim with rays, and he is a toad at once. Tried: 0.78, her eyes are free and he is her open mouth; 0.95 to 1.05, the edge of his head runs through her pupils and the two of them are one creature with borrowed eyes; 1.2, a piece of a lid peeps out. The 0.95 in the notes of parcel cast is out of date",
+  "sizeNote": "100 of his units = 1.3 of her radius, his 0 on her lower rim (the old toad: 1.52). Then her eyes would be behind him but for a sliver of the right lid in the dip between his own, so she has none here; what is left of her is a bald bright rim with rays, and he is a toad at once. Tried: 0.78, her eyes are free and he is her open mouth; 0.95 to 1.05, the edge of his head runs through her pupils and the two of them are one creature with borrowed eyes; 1.2, a piece of a lid peeps out. The 0.95 in the notes of parcel cast is out of date",
   "black": "#0c181b",
   "blackNote": "one black for the dark, for him and for the ground, or there is a ruled line between them",
   "often": 12,
@@ -515,10 +550,18 @@
  "hic": {
   "papers": ["#efdfae","#d0a067","#573f5a"],
   "kind": "chalk",
-  "cuts": [[0.44,14,9,0.01,-0.15],[0.7,18,5,-0.03,-0.05],[1,24,2,0.02,-0.01]],
+  "cuts": [[0.44,14,9,0.01,-0.15],[0.745,18,5,-0.01,-0.03],[1,24,2,0.02,-0.01]],
   "steps": [[0,null],[0.07,[1,0,0]],[0.14,[1,1,0]],[0.21,[1,1,1]],[0.44,[0,1,1]],[0.6,[0,0,1]],[0.78,null]],
   "slot": "#fbeab4",
-  "mouth": [[0,0.2],[0.07,0.36],[0.44,0.2],[0.6,0]],
+  "mouth": [[0,0.36],[0.6,0]],
+  "mouthNote": "open or shut and nothing between: at 0.36 it is a letter box, at 0.2 a bowl with its ends up, and a bowl of light alone in the dark is a grin",
+  "pond": {
+   "paint": "cream",
+   "lie": "round",
+   "cut": 3,
+   "steps": [[0,1],[0.07,2],[0.14,3],[0.21,4],[0.5,3],[0.58,2],[0.66,1],[0.74,0]],
+   "note": "for finale: the endings after the first do not get dark, and there the three painted sheets wipe out the pond. G.hic(c, x, y, R, t, 1) lays tracing paper instead, the four cream sheets one after the other, behind him and in front of everybody else"
+  },
   "wide": [390,920],
   "order": "the dark, the sheets, he as a black shape, the hole of his mouth filled with slot",
   "why": "cream, sand and aubergine: the evening of the approved picture comes out of his mouth. Chalk, for level strokes on brown are a plank. The mouth is shut again before the last sheet has gone: a crack of 0.05 would be a smile",
