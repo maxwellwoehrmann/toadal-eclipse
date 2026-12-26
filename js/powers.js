@@ -1151,6 +1151,7 @@
     const a = [];
     if (live.fire) a.push({ k: live.fire.left / live.fire.full, col: '#ffb13d', hot: true });
     if (rush) a.push({ k: 1 - rush.t / rush.secs, col: GOLD });
+    for (const id in live) if (SHOW[id].fuse) a.push({ k: live[id].left / live[id].full, col: SHOW[id].fuse }); // a row of SHOW may ask for one, by its colour
     return a;
   }
   // behind: how much of the far side cannot be seen, because you are sitting in front of it
