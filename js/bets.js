@@ -192,7 +192,8 @@
     if (n.fly && !n.fly.dead) {
       n.fly.past = n.fly.bet = false;
       n.fly.stay = 0;
-      if (n.fly.hat) n.fly.leaving = true;
+      // Off he goes, and he can still be caught on the way out (swarms.js).
+      if (n.fly.hat) Object.assign(n.fly, { off: true, still: false, perch: null, wait: 0, flee: 1.6, wx: n.fly.x < V.W / 2 ? -90 : V.W + 90, wy: n.fly.y });
     }
     if (!V.toads.includes(n.q)) return;
     if (how !== 'won') {

@@ -307,13 +307,14 @@
     const m = V.mouthOf(q),
       d = Math.hypot(w.from[0] - m.x, w.from[1] - m.y) || 1,
       dx = (w.from[0] - m.x) / d,
-      k = clamp(w.far / V.U / 0.4, 0, 1);
+      far = w.far === undefined ? w.len : w.far, // nobody has let go of it: a fly has pulled it in
+      k = clamp(far / V.U / 0.4, 0, 1);
     if (!V.calm) q.lean = -dx * 0.2 * k;
     if (w.on.length) {
       if (!V.calm) q.sqv += 4;
       return;
     }
-    if (w.far < V.U * 0.12) return;
+    if (far < V.U * 0.12) return;
     slap = { t: 0, side: dx > 0 ? -1 : 1, k };
     q.happy = q.busy = 0.3;
     q.blink = q.open = 1; // this instant, and not when it is ready

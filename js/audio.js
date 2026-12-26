@@ -186,7 +186,11 @@
     bus.room = indoors();
     bus.hallWet.gain.setTargetAtTime(0, c.currentTime, 0.08);
     bus.conv = null;
-    if (old) setTimeout(() => old.disconnect(), 700);
+    if (old)
+      setTimeout(() => {
+        bus.hall.disconnect(old);
+        old.disconnect();
+      }, 700);
     if (!wet || A.light) return;
     const n = Math.floor(c.sampleRate * secs),
       B = c.createBuffer(2, n, c.sampleRate),
