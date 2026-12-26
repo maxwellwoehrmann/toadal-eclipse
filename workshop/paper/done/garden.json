@@ -1,0 +1,143 @@
+{
+ "key": "garden",
+ "passed": false,
+ "state": "Finished by the artist: cut, checked, baked, every proof picture looked at. NOT a pass: nobody else has looked at it yet, and it has not run in a browser.",
+ "finished_before": false,
+ "files": [
+  "/home/user/toadal-eclipse/workshop/paper/things/garden.js",
+  "/home/user/toadal-eclipse/workshop/paper/things/garden-2.js",
+  "/home/user/toadal-eclipse/workshop/paper/things/garden.data.json",
+  "/home/user/toadal-eclipse/workshop/paper/bake/garden-numbers.js",
+  "/home/user/toadal-eclipse/workshop/paper/bake/garden-words.js",
+  "/home/user/toadal-eclipse/workshop/paper/bake/garden-rows.js",
+  "/home/user/toadal-eclipse/workshop/paper/bake/garden-bake.sh",
+  "/home/user/toadal-eclipse/workshop/paper/bake/garden.json",
+  "/home/user/toadal-eclipse/workshop/paper/bake/garden-dusk.json",
+  "/home/user/toadal-eclipse/workshop/paper/bake/garden-night.json",
+  "/home/user/toadal-eclipse/workshop/paper/bake/garden-dawn.json",
+  "/home/user/toadal-eclipse/workshop/paper/bake/garden-noon.json",
+  "/home/user/toadal-eclipse/workshop/paper/bake/garden-paper.json",
+  "/home/user/toadal-eclipse/workshop/paper/proof/garden-stage.js",
+  "/home/user/toadal-eclipse/workshop/paper/proof/garden-pictures.js",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-1.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-2.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-dawn-1.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-dawn-2.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-dawn.json",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-dusk-1.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-dusk-2.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-dusk.json",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-night-1.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-night-2.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-night.json",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-noon-1.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-noon-2.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-noon.json",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-paper-1.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden-paper.json",
+  "/home/user/toadal-eclipse/workshop/paper/out/garden.json"
+ ],
+ "proof": [
+  "/home/user/toadal-eclipse/workshop/paper/proof/garden-1-approved-and-mine.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/garden-2-phone.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/garden-3-1440.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/garden-4-1920.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/garden-5-others.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/garden-6-bare-far-layer.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/garden-7-windows.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/garden-8-clouds.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/garden-9-stars.jpg"
+ ],
+ "kb": {
+  "garden (1, 2)": [
+   17,
+   30
+  ],
+  "garden-dusk (1, 2)": [
+   49,
+   94
+  ],
+  "garden-night (1, 2)": [
+   33,
+   62
+  ],
+  "garden-dawn (1, 2)": [
+   52,
+   104
+  ],
+  "garden-noon (1, 2)": [
+   44,
+   87
+  ],
+  "garden-paper (1)": [
+   54
+  ],
+  "garden.data.json": 25,
+  "to begin at dusk, coarse": 120,
+  "all of it, both densities": 626
+ },
+ "things": {
+  "sky.paper": "numbers: G.sky, with the grey tiles paper.roll and paper.sponge",
+  "sky.halo": "numbers: rings, four sheets, G.sky",
+  "hill.back": "numbers: hills, G.land",
+  "hill.front": "goes away: the approved picture has one row of hills",
+  "trees.back": [
+   "garden.hedge",
+   "garden.alder",
+   "garden.pine"
+  ],
+  "trees.front": [
+   "garden.oak",
+   "garden.poplars",
+   "garden.willow"
+  ],
+  "house": "garden.house",
+  "house.windows": [
+   "garden.win.1",
+   "garden.win.2",
+   "garden.door"
+  ],
+  "house.face": "garden.face, G.look",
+  "shore.grass": "numbers: bank and tufts, G.land",
+  "shore.line": "goes away",
+  "bank.mist": "goes away",
+  "bank.air": "not done, see missing",
+  "souvenir.shadow": "G.shadow",
+  "star.dot": "G.star",
+  "star.many": "G.star",
+  "star.falling": "G.falls",
+  "star.wink": "G.wink",
+  "star.sunk": "star.sunk, two pictures",
+  "cloud": [
+   "cloud.1",
+   "cloud.2",
+   "cloud.3",
+   "cloud.4"
+  ],
+  "cloud.shadow": "G.cloudShadow",
+  "mirror.bank": "goes away",
+  "pond.all.water.streaks": "goes away",
+  "new": [
+   "garden.dusk",
+   "garden.morning",
+   "paper.roll",
+   "paper.sponge"
+  ]
+ },
+ "missing": [
+  "bank.air: no paint of its own, the hours have their own papers",
+  "nothing between two hours: each hour is a set of its own, the engine has to lay one over the other",
+  "rain and storm have only the paint for the clouds (clouds.rain)"
+ ],
+ "not_tested": [
+  "in a browser: neither file:// nor Safari nor the time a still takes there",
+  "tools/sheets.js has not been run over the new sheets",
+  "G.fill as a cut-out of the Moon (destination-out) and in lightning: only as black on paper",
+  "with the lamp of parcel light on the porch, with cows, with the real water"
+ ],
+ "weak": [
+  "at night the house stands out more by its windows than by its edge",
+  "in very wide windows (2560) the dusk is stretched by a quarter",
+  "the tile of the sky repeats every 600 units; one can find it at noon without the Moon, if one looks for it"
+ ]
+}

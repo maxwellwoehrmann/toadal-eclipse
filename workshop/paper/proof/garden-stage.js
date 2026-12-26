@@ -1,0 +1,25 @@
+/* Puts the garden together from the baked sheets, as the game will: no kit, no hand, only out/garden*.webp, garden.data.json, light.data.json and garden-2.js.
+     const S = await require('./garden-stage.js')()      S.pond(W, H, dpr, hour, { moon: false, win, stars, clouds, bare }) -> canvas */
+const path = require('path'), fs = require('fs'), P = path.join(__dirname, '..'), start = require(path.join(P, 'kit/host.js')), N = start.N;
+module.exports = async () => {
+  const R = await start(), data = JSON.parse(fs.readFileSync(path.join(P, 'things/garden.data.json'))), hours = JSON.parse(fs.readFileSync(path.join(P, 'things/light.data.json'))).hours, at = {};
+  for (const f of fs.readdirSync(path.join(P, 'out')).filter(f => /^garden(-\w+)?\.json$/.test(f))) { const j = JSON.parse(fs.readFileSync(path.join(P, 'out', f))), img = {}; for (const d in j.sheets) img[d] = await N.loadImage(path.join(P, 'out', j.sheets[d].file)); for (const id in j.things) at[id] = { ...j.things[id], img }; }
+  let dpr = 1; const missing = new Set();
+  // the smaller sheet where it is enough, as TE.sheets does
+  const stamp = (c, id, x, y, u, o = {}) => { const t = at[id]; if (!t) { missing.add(id); return; } const need = u * dpr / t.unit, d = Object.keys(t.at).map(Number).sort((a, b) => a - b).find(v => v >= need * 0.93) || Math.max(...Object.keys(t.at)), [sx, sy, w, h, fx, fy] = t.at[d][o.frame || 0], k = u / t.unit / d; c.imageSmoothingQuality = 'high'; c.drawImage(t.img[d], sx, sy, w, h, x - fx * k, y - fy * k, w * k, h * k); };
+  // a pale thing, dyed with a paint: TE.sheets.cut and tint. sx, sy: pressed
+  const dyed = (c, id, x, y, u, paint, sx = 1, sy = 1, alpha = 1) => { const t = at[id], w = Math.ceil((t.size[0] / t.unit * u + 40) * dpr), h = Math.ceil((t.size[1] / t.unit * u + 40) * dpr), q = N.createCanvas(w, h), g = q.getContext('2d'); g.scale(dpr, dpr); stamp(g, id, w / dpr / 2, h / dpr - 16, u); g.globalCompositeOperation = 'source-atop'; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = paint; const keep = N.createCanvas(w, h); keep.getContext('2d').drawImage(q, 0, 0); g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-in'; g.drawImage(keep, 0, 0);
+    c.save(); c.globalAlpha *= alpha; c.translate(x, y); c.scale(sx, sy); c.drawImage(q, -w / dpr / 2, -(h / dpr - 16), w / dpr, h / dpr); c.restore(); };
+  const G = globalThis.GARDENGAME(data, hours, stamp); for (const n of ['roll', 'sponge']) { const t = at['paper.' + n], [x, y, , , fx, fy] = t.at[1][0]; G.tile(n, t.img[1], x + fx, y + fy, t.unit); }
+  const S = { G, R, N, at, stamp, dyed, data, hours, missing, set dpr(v) { dpr = v; } };
+  S.moonAt = (W, H) => { const U = Math.min(W, H * 1.15), hz = H * (H / W > 1.25 ? 0.6 : 0.55), t = Math.max(0, Math.min(1, (W - 430) / 140)); return { hz, U, x: W * (0.64 + 0.15 * t), y: H * Math.max(0.17, Math.min(0.25, 0.115 + 0.1 * U / H)), r: 0.1 * U }; };
+  // water is another parcel's: here it is a sheet with an edge
+  const water = (g, pl, L) => { const line = []; for (let i = 0; i <= 12; i++) line.push([(i / 12) * pl.W * 1.1 - pl.W * 0.05, pl.water + (i % 3 - 1) * 1.4 * pl.u]); G.sheet(g, (p, dx, dy) => { p.moveTo(-60, pl.H + 60); line.forEach(q => p.lineTo(q[0] + dx, q[1] + dy)); p.lineTo(pl.W + 60, pl.H + 60); p.closePath(); }, L.water[0], { u: pl.u, list: L, lift: 1, edge: 0.7, shine: 0.3 }); };
+  S.pond = (W, H, d, hour, o = {}) => { dpr = G.dpr = d; const c = N.createCanvas(W * d, H * d), g = c.getContext('2d'); g.scale(d, d); const m = S.moonAt(W, H), L = hours[hour], pl = G.place(W, H, m.hz), her = { ...m, gone: o.moon === false };
+    const t0 = process.hrtime.bigint(); G.sky(g, pl, hour, her); if (o.stars) o.stars(g, pl, her);
+    if (o.moon !== false) { R.POND.use({ dawn: 'dawn', noon: 'day', dusk: 'evening', night: 'night' }[hour]); const h = new R.PAPERKIT.Hand(g, R.KIT.light({ dawn: 'dawn', noon: 'day', dusk: 'evening', night: 'night' }[hour]), { seed: 11 }).at(m.x, m.y, m.r / 100, 0, { seed: 11, lift: m.r / 84, thick: m.r / 84 }); R.MOON.moon(h, { shut: o.shut !== false, col: L.moon }); }
+    if (o.clouds) o.clouds(g, pl, her); G.land(g, pl, hour, o); water(g, pl, L); if (o.after) o.after(g, pl, her); S.ms = Number(process.hrtime.bigint() - t0) / 1e6; return c; };
+  S.save = (c, f, q = 88) => { fs.writeFileSync(f, c.toBuffer('image/jpeg', q)); };
+  S.row = (cs, gap = 12, bg = '#101a1e') => { const w = cs.reduce((a, c) => a + c.width + gap, gap), h = Math.max(...cs.map(c => c.height)) + 2 * gap, q = N.createCanvas(w, h), g = q.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, h); let x = gap; for (const c of cs) { g.drawImage(c, x, gap); x += c.width + gap; } return q; };
+  S.column = (cs, gap = 12, bg = '#101a1e') => { const w = Math.max(...cs.map(c => c.width)) + 2 * gap, h = cs.reduce((a, c) => a + c.height + gap, gap), q = N.createCanvas(w, h), g = q.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, h); let y = gap; for (const c of cs) { g.drawImage(c, gap, y); y += c.height + gap; } return q; };
+  return S; };
