@@ -3,7 +3,8 @@
                                                out-2.png  what the pond, the telephone and the shop show (sets P, F, H) at 60, 28 px for 100 units and 34 px, in four hours, beside common0 and you
                                                out-3.png  all of it in black, and the places of the table drawn on it: hat, nose, belly, root of the tongue, water, leaf
      and in words: what does not fit
-     --at 200     how large out.png is          --show 1,2,3     only these pictures. For a big one also: 4 the acts, 5 warts, 6 a film of a lick, a gulp and a burp
+     --at 200     how large out.png is          --show 1,2,3     only these pictures. For a big one also: 4 the acts, 5 warts, 6 a film of a lick, a gulp and a burp, 7 every mouth, and in the air: the page to show
+     --baked cast   a big one out of its pressed sheets, out/cast-L-<kind>-*.webp, as the game gets it, and not straight from the scissors
      --with a.js  more files      For a telephone with two dots a px take --at 168: that is 84 px for 100 units                                                                      */
 const start = require('./kit/host'), fs = require('fs'), path = require('path'), t0 = Date.now();
 const args = process.argv.slice(2), opt = {}, free = []; for (let i = 0; i < args.length; i++) { if (args[i].startsWith('--')) opt[args[i].slice(2)] = args[i + 1] && !args[i + 1].startsWith('--') ? args[++i] : 1; else free.push(args[i]); }
@@ -16,12 +17,14 @@ const HOURS = { evening: null, day: null, night: [0.84, 0.85, 0.87], lamp: null 
   const file = n => (n === 1 ? out : out.replace(/(\.\w+)$/, '-' + n + '$1')), want = String(opt.show || '1,2,3').split(',').map(Number), files = [], save = (c, n) => { start.png(c, file(n)); files.push(file(n)); };
   const about = CAST.about(id), W = Math.max(210, about.half * 2 + 26), HIGH = Math.max(193, about.hanging - about.box[1] + 14), foot = o => (o.legs ? 7 - about.box[1] : 132); // units: how high a cell is, and where in it the ground lies. Whoever hangs is moved up, or his feet are in the next one
 
-  /* ---------- the parts, as in the game: baked with 253 or 380 dots for 100 units and cut to the size in which they are seen, dot on dot ---------- */
-  const kept = {}, posers = {}, FULL = 1.265 * 3; // so many dots for one unit has the finest sheet
+  /* ---------- the parts, as in the game: baked with 253 or 380 dots for 100 units, or 443 for him, and cut to the size in which they are seen, dot on dot ---------- */
+  const kept = {}, posers = {}, FULL = 1.265 * (t.sharp ? 3.5 : 3); // so many dots for one unit has the finest sheet
   const sheetAt = u => ({ u, canvas: (w, h) => N.createCanvas(w, h), get(part, frame) { const name = id + '.L.' + part, T = KIT.THINGS[name], i = T ? ((CAST.SETS[id].L || {})[name] || []).indexOf(frame) : -1; if (i < 0) return null; const key = name + i + '@' + u; if (kept[key]) return kept[key];
     const b = KIT.box(name), s = KIT.sprite(name, { px: Math.max(b[2] - b[0], b[3] - b[1]) * u, dpr: 1, arg: { ...T.arg, ...T.frames[i] } }); return (kept[key] = [s.canvas, 0, 0, s.w, s.h, s.ax, s.ay]); } });
+  const read = f => JSON.parse(fs.readFileSync(path.join(__dirname, f), 'utf8')), pressed = opt.baked && { table: read(`out/${opt.baked}-L-${id}.json`), frames: read(`things/${opt.baked}.data.json`).frames, kind: id, image: {}, canvas: (w, h) => N.createCanvas(w, h) };
+  if (pressed) for (const d of pressed.table.densities) pressed.image[d] = await N.loadImage(path.join(__dirname, 'out', pressed.table.sheets[d].file));
   // him(k): the animal for a picture in which one unit is k px
-  const him = t.big ? k => { const u = Math.min(k, FULL); return posers[u] || (posers[u] = globalThis.CASTPOSE(sheetAt(u), about)); } : null;
+  const him = t.big ? k => { const u = Math.min(k, FULL); return posers[u] || (posers[u] = globalThis.CASTPOSE(pressed ? globalThis.CASTPOSE.cut({ ...pressed, u }) : sheetAt(u), about)); } : null;
 
   /* ---------- 24 poses: what the drawing is told, and what the game is told. Which lids go with which mouth: cast.js, 2 ---------- */
   const T1 = [-0.9, 0.1], POSES = [
@@ -54,7 +57,8 @@ const HOURS = { evening: null, day: null, night: [0.84, 0.85, 0.87], lamp: null 
     if (t.hat) { const a = (t.hat[2] || 0) * Math.PI / 180, w = 24 * (t.hat[3] || 1); line([[t.hat[0] - w * Math.cos(a), t.hat[1] - w * Math.sin(a)], [t.hat[0] + w * Math.cos(a), t.hat[1] + w * Math.sin(a)]], '#efb137'); mark(t.hat, 'hat', '#efb137'); }
     for (const w of ((about.warts || {}).places || []).slice(0, 80)) line(K.ell(w[0], w[1], w[2], w[2], 0, 12), '#efb137', 1); save(c, 3); }
 
-  if (him) require('./castplay.js')({ want, him, about, id, t, KIT, K, N, page, write, save, start, still, lay, opt, W });
+  const approved = id === 'you' && want.includes(7) ? await N.loadImage(path.join(__dirname, '../art/paper/screen.png')) : null;
+  if (him) require('./castplay.js')({ want, him, about, id, t, KIT, K, N, page, write, save, start, still, lay, opt, W, approved });
 
   /* ---------- what a machine can see ---------- */
   const b = about.box, lim = [-140, -130, 140, 45]; if (b.some((v, i) => (i < 2 ? v < lim[i] : v > lim[i]))) say.push('it reaches ' + b.join(' .. ') + ': more than ' + lim.join(' .. ') + '. Say so when you hand it in, and give table.box');
@@ -64,7 +68,8 @@ const HOURS = { evening: null, day: null, night: [0.84, 0.85, 0.87], lamp: null 
   // does it laugh? Half way down an open mouth has to be nearly as wide as at its corners, its bottom flat, and its corners lower than the middle of the upper lip (cast.js, 2)
   const laughs = (name, rim, roof) => { const P = K.curve(rim.map(p => [p[0], p[1]]), false, 0.5), l = P[0], r = P[P.length - 1], y0 = (l[1] + r[1]) / 2, low = Math.max(...P.map(p => p[1])), wide = f => { const q = P.filter(p => p[1] >= y0 + (low - y0) * f).map(p => p[0]); return Math.round((Math.max(...q) - Math.min(...q)) / (r[0] - l[0]) * 100); }, a = wide(0.5), b = wide(0.85), c = roof ? y0 - Math.min(...roof.map(p => p[1])) : 9;
     if (a < 88) say.push(name + ': half way down it is only ' + a + '% as wide as at its corners. That is a slice of melon, it laughs: the sides go straight down first (88% or more)'); if (b < 45) say.push(name + ': its bottom is a point, ' + b + '% wide. It has to be flat (45% or more)'); if (c < 3) say.push(name + ': its corners do not hang, they are only ' + c.toFixed(1) + ' lower than the middle of the upper lip (5 to 9)'); };
-  if (!(t.mouth || {}).approved) about.heads.forEach((q, i) => { if (i > 1 && q.rim && q.rim.length > 7) laughs('mouth ' + CAST.MOUTHS[i], q.rim, i > 2 && q.roof); }); for (const [set, own, n] of [['F', t.far, 'far cut'], ['H', t.face, 'face']]) if (own) for (const v of [0.5, 1]) { const m = CAST.run(id, KIT.hand(N.createCanvas(2, 2).getContext('2d'), { px: 50 }), { open: v }, set); if (m.rim) laughs(n + ', mouth ' + v, m.rim, m.roof); else say.push(n + ': it gives back no rim, so nobody can say whether it laughs'); }
+  // the mouth from which nothing comes, for everybody. What is wrong with the other one nobody sees, for there is a tongue in it, or a fly
+  CAST.MOUTHS.forEach((v, i) => { if (i < 2) return; const q = CAST.run(id, KIT.hand(N.createCanvas(2, 2).getContext('2d'), { px: 300 }), { open: v }); if (q.rim && q.rim.length > 7) laughs('mouth ' + v, q.rim, i > 2 && q.roof); }); for (const [set, own, n] of [['F', t.far, 'far cut'], ['H', t.face, 'face']]) if (own) for (const v of [0.5, 1]) { const m = CAST.run(id, KIT.hand(N.createCanvas(2, 2).getContext('2d'), { px: 50 }), { open: v }, set); if (m.rim) laughs(n + ', mouth ' + v, m.rim, m.roof); else say.push(n + ': it gives back no rim, so nobody can say whether it laughs'); }
   { const up = about.heads[0].eyes[0][1] - about.heads[5].eyes[0][1]; if (up < 3 || up > 16) say.push('the head goes up by ' + up.toFixed(1) + ' when the mouth opens: about 10'); } [0, 1].forEach(i => { const e = about.heads[0].eyes[i]; if (Math.hypot(e[0] - t.eyes[i][0], e[1] - t.eyes[i][1]) > 1) say.push('eye ' + i + ' is at ' + e + ', the table says ' + t.eyes[i].slice(0, 2)); for (const n of ['wide', 'up', 'half', 'bored', 'low', 'drop']) if (!about.holes[i][n]) say.push('eye ' + i + ', lid ' + n + ': draw gives back no hole'); if (about.holes[i].shut) say.push('eye ' + i + ' is shut and still has a hole'); });
   /* in the air: does the belly hang between the arms, or is the body cut off level, as if it still sat? sag: how much lower its middle is than what is beside it (cast.js, 1). And do the feet come out below the hands? */
   { const bottom = (o, set, x0, x1) => { const k = 3, R = 210, c = N.createCanvas(2 * R * k, 2 * R * k), g = c.getContext('2d'); CAST.run(id, KIT.hand(g, { mono: '#000000', px: 200 }).at(R * k, R * k, k), o, set); const a = Math.round((x0 + R) * k), w = Math.max(1, Math.round((x1 - x0) * k)), d = g.getImageData(a, 0, w, c.height).data, low = []; for (let x = 0; x < w; x++) for (let y = c.height - 1; y >= 0; y--) if (d[(y * w + x) * 4 + 3] > 99) { low.push(y / k - R); break; } return low; }, mean = a => a.reduce((p, q) => p + q, 0) / (a.length || 1);

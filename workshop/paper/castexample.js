@@ -6,20 +6,20 @@
 const { ell, curve, lerp } = PAPERKIT, { arm, fingers, sheet } = LIMBS, C = COLOURS;
 const SKIN = '#a07a48', BELLY = '#d9c391', LIP = '#ecd9b0', FOOT = '#7b5534', UP = 9; // UP: so far he lifts his head when he opens his mouth
 /* outlines that move, each cut three times, point for point: [shut, wide open, a crack open]. The crack is what matters: a mouth opens as a flat slot, like a letter box, and only then does the jaw fall.
-   Without it the lower lip is a bow all the way, and a bow is a smile. Wide open it is widest BELOW its corners: from them the sides go down, even outwards a little, and then round to a flat bottom; and the corners
+   Without it the lower lip is a bow all the way, and a bow is a smile. Wide open it is widest BELOW its corners: from them the sides go down, even outwards a little, and then round to a flat, heavy lip; and the corners
    hang lower than the middle of the upper lip. Keep that, whatever else you change (cast.js, 2) */
 const RIM = [ // lower lip, from left to right
   [[-44, -55, 1], [-38, -54.4], [-21, -53], [0, -52], [21, -53], [39, -54.6], [45, -55.4, 1]],
-  [[-45, -57, 1], [-48, -42], [-36, -25], [-2, -20.5], [35, -25], [48.6, -42], [46, -57, 1]],
-  [[-45, -56.6, 1], [-41, -50], [-26, -46.4], [-1, -45], [25, -46.2], [42, -50], [46, -56.8, 1]]];
+  [[-45, -57, 1], [-48.6, -42], [-40, -24.6], [-3, -22.8], [39, -24], [49.4, -41], [46, -57, 1]],
+  [[-45, -56.6, 1], [-43.4, -50.4], [-31, -46.2], [-2, -46.4], [30, -46], [44.4, -50], [46, -56.8, 1]]];
 const ROOF = [ // upper lip: a bar, its ends turned down a touch
   [[-44, -55, 1], [-30, -53.6], [0, -52], [30, -53.8], [45, -55.4, 1]],
   [[-45, -57, 1], [-39, -62.6], [0, -65], [40, -62.6], [46, -57, 1]],
   [[-45, -56.6, 1], [-38, -58.6], [0, -59.6], [39, -58.8], [46, -56.8, 1]]];
 const CHIN = [ // the outer edge of the jaw
   [[-44, -57, 1], [-46, -49], [-24, -43], [0, -41], [25, -43], [47, -49], [45, -57, 1]],
-  [[-47, -64, 1], [-55, -41], [-39, -14.6], [-2, -9], [38, -14.6], [56, -41], [48, -64, 1]],
-  [[-46, -62, 1], [-48, -48], [-28, -38], [-1, -35.6], [27, -37.6], [49, -47.4], [47, -62, 1]]];
+  [[-47, -64, 1], [-55.4, -41], [-43, -14.4], [-3, -10.6], [42, -13.8], [56.6, -40], [48, -64, 1]],
+  [[-46, -62, 1], [-49.4, -48], [-31, -37.4], [-1, -36], [30, -37], [50.4, -47], [47, -62, 1]]];
 const EYES = [[-27, -79, 9.4, 9.8, -2], [28, -80, 10, 10, 3]];
 
 const draw = (h, o, to) => {

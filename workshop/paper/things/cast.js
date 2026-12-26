@@ -17,7 +17,7 @@
      arms           arm and fingers one piece. If o.legs they hang too, limp, for there is no ground to lean on. A part of its own: whatever breathes lies under them
      throat         the sac, if there is one. It lies over the arms         jaw          lower jaw, and the lip of the shut mouth
      inside         the dark bowl and the lower lip, only if the mouth is open        shade   the shadow of the upper lip on it: CAST.shade(h, outline of the hole)
-     tongue         nobody cuts it: from mouth 0.4 up CAST lays the kit's own short tongue between inside and shade. That is why you give back rim and roof, and say mouth.root
+     tongue         nobody cuts it: from mouth 0.4 up CAST lays it between inside and shade, flat on the floor and in the dark. That is why you give back rim and roof, and say mouth.root
      head           with nose, folds, own warts and the cut of the shut mouth           eyes    CAST.eyes(..)      lip     only if it is open: the lower lip once more, it lies over the root of the tongue
    o, always complete:
      open           0 .. 1 the jaw goes down, the head up by a tenth, the corners of the mouth stay. 0.02 and less is shut
@@ -26,7 +26,7 @@
      look           [[x, y], [x, y]] where each eye looks, -1 .. 1
      sink, full     [left, right] 0 .. 1 the eye goes into the head, 3 units down and shut, and the dome comes down with it (it swallows); 0 .. 1 the cheek is full: a ball at the corner of the mouth, not a wider face
      legs           0 it sits; 1, 2 it hangs, and legs and arms swing to the left, to the right
-     tongue         0: the mouth is empty, for whoever paints what comes out of it himself
+     tongue         0: something comes out of the mouth or goes in, and whoever paints that wants the mouth empty. Otherwise nothing does. Only for him are these two different mouths
      far            1: few pieces, thick ones: it will be 50 px wide or less
      eye, pupil     eye 0 or 1: only this one is wanted. pupil 0: without pupils, for the game moves them. CAST.eyes does both
    It gives back { rim, roof, eyes, holes }, also when only one part is wanted:
@@ -40,11 +40,13 @@
    2. THE OPEN MOUTH, by which this whole game is judged first
      An open mouth is widest BELOW its corners, never at them. Its sides go straight down from the corners, or even outwards a little, and only then round to a flat bottom; the corners hang 5 to 9 units
      lower than the middle of the upper lip. Widest at the corners and round below, it is a slice of melon: he laughs, whatever his eyes say.
-     It is ONE dark hole. No red floor, no lighter wall, for that is the tongue of a laughing emoji. The lip is pale only under the flat bottom and has run out long before the corners (CAST.lip does that).
+     Its bottom is a heavy lip: flat, or even a hair higher in the middle than at its two ends. As soon as it hangs like a rope it smiles.
+     It is ONE dark hole. No red floor, no lighter wall, no pink, for that is the tongue of a laughing emoji. The lip is pale only under the flat bottom and has run out long before the corners (CAST.lip does that).
      A mouth opens as a flat slot, like a letter box, and only then does the jaw fall, as a broad U, not as a V. So cut each outline three times: shut, wide open, a crack open (CAST.between).
-     HE is the one exception, because his large mouth is the approved picture. Take your mouth from castexample.js, not from him.
-     Lids go with it. From 0.6 up: bored, half, low, dropping. Shut, squeezed or wide eyes over a mouth that is wide open laugh, so it yawns with 'drop', sneezes with 'tight' at 0.6, falls with 'wide' at 0.2.
-     Only who is tickled may laugh. castcheck.js measures the mouth and says so when it is a smile
+     HE has two of them. With his tongue out, or a fly going in, it is the funnel of the approved picture: there the tongue fills it, and nobody looks for a smile. Empty, the same funnel laughs. So for the croak, the
+     yawn, the burp and the sneeze he has a heavy one like everybody else. You need only one: take it from castexample.js.
+     Lids go with it. From 0.6 up: bored, half, low, dropping. Shut, squeezed or wide eyes over a mouth that is wide open laugh, so it yawns with 'drop', sneezes with 'tight' at 0.4, falls with 'wide' at 0.2.
+     Only who is tickled may laugh: he gets the empty funnel (castpose.js: laughs). castcheck.js measures the mouth and says so when it is a smile
 
    3. THE TABLE
      seed           which cut of the scissors             lid     the lids at rest (0.34)             fit     how much of its nominal size it is shown at (0.72)
@@ -58,6 +60,7 @@
      ankles         [[x, y, slide], [..]]  the pins of toeL and toeR, and how far they slide out when they turn up          last   [x, y] where the last of a fly looks out of the shut mouth
      down           ([x, y]) => [x, y]   where a place on a folded thigh is when it hangs, and nothing for places that stay. Only for the big ones, for their warts
      rests          { side: (h, o) => .., asleep: (h, o) => .. }   the drawings in which it only rests; they get the same o
+     sharp: 1       a third sheet for screens on which 100 units are more than 380 dots. Only for him: he alone is that large
      far, face      (h, o, to) => ..  cuts of their own for 50 px and for the face (44 px and less); they give back rim and roof too. Without them draw is asked with far: 1, for the face only from the jaw on
      lids, faces    more than the usual ones: ['rise'], { cross: { gaze: [[1, 0], [-1, 0]] } }          farwide   px of set F (50)          box   [left, top, right, bottom] if -140 .. 50 is not enough
 
@@ -65,10 +68,11 @@
      wood, wood.front       the whole animal, for anybody's picture:  KIT.paint(c, 'wood', x, y, px, { arg: { eyes: 'shut', gaze: [1, 0], open: 1, sink: 'left', full: 'both', legs: 1 } })
      wood.L.body            without its arms: body, air1 .. air7 (breath), sag1 .. sag5 (it gives way to the jaw); all but the first are patches
      wood.L.hung            hung: the same in the air, a whole picture, instead of body and its patches. It holds its breath there
-     wood.L.arms            arms, limp0, limp1 (it hangs)          wood.L.tongue   t2 .. t5, what lies in its mouth from 0.4 up          wood.L.sac   sac1 .. sac5, only if it has one
+     wood.L.arms            arms, limp0, limp1 (it hangs)          wood.L.sac   sac1 .. sac5, only if it has one
+     wood.L.mouth           m1 .. m5: jaw, dark, tongue and shadow of an open mouth from which nothing comes. Something comes out or goes in: jaw1 .. jaw5, what it is, wood.L.shade s1 .. s5, and lip1 .. lip5 over its root
      wood.L.jaw .head .lip .eye0 .eye1 .legs .toeL .toeR .wart .last       the other parts, CAST.big. The eyes stand round their own middle, without pupils. castpose.js puts them together
      wood.P.rest            rest, and as patches over it shut, left, right, up          wood.P.side ..   the same for each of the resting ones
-     wood.P.open            half, all, with the short tongue in it, and lick: all, but empty, for the moment in which the tongue is out and the game paints it
+     wood.P.open            half, all, with its tongue in the dark, and lick: all, but empty, for the moment in which the tongue is out and the game paints it
      wood.P.puff            puff1, puff2, puff3       wood.P.sunk       wood.P.hang  hang1, hang2
      wood.far               rest, shut, open, hanging, up                                wood.head        rest, shut, up, open, and yours
      Every one of these pictures can be had by its name, for anybody's own picture: wood.far@hanging, wood.head@shut, wood.P.rest@left. A name that does not exist gives the first one, and nobody warns you               */
@@ -139,17 +143,21 @@ CAST.FEAR = 0.76;
 CAST.PUPILS = { bar: ell(0, 0, 0.6, 0.47, 0, 28), dot: ell(0, 0, 0.52, 0.52, 0, 24), slit: curve([[0, -0.82, 1], [0.2, -0.3], [0.2, 0.3], [0, 0.82, 1], [-0.2, 0.3], [-0.2, -0.3]], true, 0.08).map(p => [p[0], p[1]]) };
 
 /* the lower lip: one pale band along a line. Shut it is a thread. Open it lies only under the flat bottom of the mouth and has run out before the sides go up: a light line that reaches the corners is a smile.
-   again: the second time, over the root of the tongue. q: { min 2.1, max 3.6 } how thick when shut and when open; { ends 2.6, by 0.4 } how soon it runs out, and from which mouth on. Only he has { ends: 1.5, by: 1 } */
+   again: the second time, over the root of the tongue. q: { min 2.1, max 3.4 } how thick when shut and when open; { ends 3.4, by 0.4 } how soon it runs out, and from which mouth on. Only his funnel has { ends: 1.5, by: 1 } */
 CAST.lip = (H, line0, col, t, again, q = {}) => {
-  const h = H.at(0, 0, 1, 0, { seed: 404 }), line = curve(line0, false, 0.8).map(p => [p[0], p[1]]), n = line.length - 1, thick = lerp(q.min || 2.1, q.max || 3.6, t), ends = lerp(0.7, q.ends || 2.6, clamp(t / (q.by || 0.4))), wide = u => 0.15 + thick * Math.pow(Math.sin(Math.PI * u), ends);
+  const h = H.at(0, 0, 1, 0, { seed: 404 }), line = curve(line0, false, 0.8).map(p => [p[0], p[1]]), n = line.length - 1, thick = lerp(q.min || 2.1, q.max || 3.4, t), ends = lerp(0.7, q.ends || 3.4, clamp(t / (q.by || 0.4))), wide = u => 0.15 + thick * Math.pow(Math.sin(Math.PI * u), ends);
   const low = line.map((p, i) => { const a = line[Math.max(0, i - 2)], b = line[Math.min(n, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / l * wide(i / n), p[1] + (b[0] - a[0]) / l * wide(i / n)]; });
   h.piece([...line, ...low.reverse()], col, { raw: 1, cut: 0, seed: 9, v: 0, lift: again ? 0 : 0.9, edge: again ? 0 : 0.4, tex: 'chalk', tk: 0.62 });
 };
-/* what lies in an open mouth: the kit's own short tongue (tongue.js, home), the same pink thing that comes out for a fly. It stands behind the middle of the lower lip, comes down with it, and is cut off at both lips.
-   As large as the mouth is wide. o: more for TONGUE.draw. The hot paper comes from parcel tongue */
-CAST.tongue = (h, rim, roof, { corners: [l, r], root: from }, o = {}) => {
-  const k = (r[0] - l[0]) / 106.6, low = Math.max(...rim.map(p => p[1])), H = h.at(from[0] + 4 * k, low + 22.4 * k, k, 0, { seed: 21 });
-  h.on(h.path([...rim, ...roof.slice().reverse().map(p => [p[0], p[1] - 2])].map(p => h.T(p))), () => root.TONGUE.draw(H, { home: 1, ...o })); // the head lies over its upper edge
+/* what lies in an open mouth from which nothing comes: its tongue, flat on the floor behind the lower lip, as broad as it is where it comes out, and in the dark. A tongue has the colour of a tongue only in the light:
+   pink in an empty mouth is a laughing emoji, whether it stands up like a slab, lies there as a mound or as two flat lobes (all three were tried, proof/cast-8.jpg). With no eyes on it, one knows it by its crease and
+   the dent in its rim. When it shoots out it comes from behind the same lip, from the same width: nothing has to be taken away first */
+CAST.DARKTONGUE = ['#74293d', '#5b2230', '#4a1a28']; // the tongue in the dark, its side turned from the lamp, its crease
+CAST.tongue = (h, rim, roof, { corners: [l, r], root: from }) => {
+  const k = (r[0] - l[0]) / 106.6, low = Math.max(...rim.map(p => p[1])), high = 0.31 * (low - Math.min(...roof.map(p => p[1]))), H = h.at(0, 0, 1, 0, { seed: 21 }), [col, side, cut] = CAST.DARKTONGUE;
+  const at = P => P.map(([x, y]) => [from[0] + 4 * k + x * k, y > 1 ? low + y * k : low - y * high]), flat = { tk: 0.4 }; // y: up to 1 in heights of the tongue above the lip, more than 1 in units below it
+  H.on(H.path([...rim, ...roof.slice().reverse()].map(p => H.T(p))), () => { const P = H.piece(at([[-45, 8], [-48.6, 0.26], [-43, 0.7], [-29, 0.93], [-14, 0.97], [-6, 0.82], [2, 0.96], [18, 1], [33, 0.9], [42.6, 0.56], [44.4, 0.2], [40, 8]]), col, { lift: 1.2, edge: 0.6, ek: 0.12, turn: 9, soft: 0.4, ...flat });
+    H.on(P, () => { H.flat(at([[-70, 9], [-70, 1], [-35, 1], [-31, 0.5], [-24, 0.2], [-22, 9]]), side, flat); H.slit(at([[-1, 5], [-1.6, 0.2], [-4, 0.5], [-6, 0.8]]), 2.4 * k, { col: cut }); }); });
 };
 // the shadow the upper lip throws on what lies in the open mouth. outline: the hole, in units: lower lip from left to right, then the upper one back
 CAST.shade = (h, outline, deep = 6.6) => {
@@ -169,15 +177,17 @@ const MOUTHS = CAST.MOUTHS = [0, 0.2, 0.4, 0.6, 0.8, 1], open = MOUTHS.slice(1),
 CAST.air = t => (t.sac ? [[0.5, 0], [1, 0]] : [[0.2, 0], [0.4, 0], [0.6, 0], [0.8, 0], [1, 0], [1, 0.5], [1, 1]]);
 CAST.SAC = [0.2, 0.4, 0.6, 0.8, 1];
 CAST.lids = t => ['wide', 'up', 'half', 'bored', 'low', 'drop', 'shut', 'tight', ...(t.lids || []).filter(n => n !== 'tight')];
+const OUT = v => ({ open: v, tongue: 0 }); // the mouth for something that comes out of it, or goes in
 CAST.big = t => ({
   body: { part: ['back', 'belly', ...(t.ankles ? [] : ['toeL', 'toeR'])], patch: 1, frames: { body: {}, ...steps('air', CAST.air(t), ([breath, puff]) => ({ breath, puff })), ...steps('sag', open, v => ({ open: v })) } },
   hung: { part: ['back', 'belly'], frames: { hung: { legs: 1 } } }, // another outline altogether, so it is no patch: a patch cannot take paper away
   arms: { part: ['arms'], frames: { arms: {}, limp0: { legs: 1 }, limp1: { legs: 2 } } },
   ...(t.sac ? { sac: { part: ['throat'], frames: steps('sac', CAST.SAC, puff => ({ puff, breath: 1 })) } } : {}),
-  jaw: { part: ['jaw', 'inside'], frames: { jaw0: {}, ...steps('jaw', open, v => ({ open: v })), cheeks: { full: 'both' } } },
-  head: { part: ['shade', 'head'], frames: { head0: {}, ...steps('head', open, v => ({ open: v })), sink1: { sink: 0.5 }, sink2: { sink: 1 }, sinkL: { sink: 'left' }, sinkR: { sink: 'right' }, cheeks: { full: 'both' } } },
-  tongue: { part: ['tongue'], frames: { t2: { open: MOUTHS[2] }, t3: { open: MOUTHS[3] }, t4: { open: MOUTHS[4] }, t5: { open: MOUTHS[5] } } },
-  lip: { part: ['lip'], frames: steps('lip', open, v => ({ open: v })) },
+  jaw: { part: ['jaw', 'inside'], frames: { jaw0: {}, ...steps('jaw', open, OUT), cheeks: { full: 'both' } } },
+  mouth: { part: ['jaw', 'inside', 'tongue', 'shade'], frames: steps('m', open, v => ({ open: v })) }, // the same without anything coming out of it: jaw, dark, tongue and shadow in one
+  shade: { part: ['shade'], frames: steps('s', open, OUT) },
+  head: { part: ['head'], frames: { head0: {}, ...steps('head', open, v => ({ open: v })), sink1: { sink: 0.5 }, sink2: { sink: 1 }, sinkL: { sink: 'left' }, sinkR: { sink: 'right' }, cheeks: { full: 'both' } } },
+  lip: { part: ['lip'], frames: steps('lip', open, OUT) },
   ...Object.fromEntries([0, 1].map(i => ['eye' + i, { part: ['eyes'], eye: i, pupil: 0, frames: Object.fromEntries(CAST.lids(t).map(n => [n, { eyes: n }])) }])),
   legs: { part: ['legs'], frames: { legs0: { legs: 1 }, legs1: { legs: 2 } } },
   ...(t.ankles ? { toeL: { part: ['toeL'], frames: { toeL: {} } }, toeR: { part: ['toeR'], frames: { toeR: {} } } } : {})
@@ -194,7 +204,8 @@ const FAR = { rest: {}, shut: { eyes: 'shut' }, open: { open: 1 }, hanging: { le
 CAST.kind = (id, draw, table) => {
   const t = CAST.KINDS[id] = { id, draw, seed: 3, lid: 0.34, fit: 0.72, pond: 1, pupil: 'bar', wide: 100, box: [-140, -130, 140, 100], ...table }, sets = CAST.SETS[id] = {}, points = CAST.points(t);
   const enter = (name, o, f) => { if (KIT.THINGS[name] && KIT.THINGS[name].file !== KIT.busy) delete KIT.THINGS[name]; KIT.thing(name, { seed: t.seed, ...o }, f); };
-  const put = (set, name, q, o = {}, f) => { const { frames, patch, ...arg } = q; (sets[set] = sets[set] || {})[name] = Object.keys(frames); enter(name, { box: t.box, frames: Object.values(frames), coats: frames, ...(patch ? { patch } : {}), arg, ...o }, f || ((h, a) => CAST.run(id, h, a, set))); };
+  // without a name one gets the first frame, and not the animal at rest: wood.P.hang hangs
+  const put = (set, name, q, o = {}, f) => { const { frames, patch, ...arg } = q; (sets[set] = sets[set] || {})[name] = Object.keys(frames); enter(name, { box: t.box, frames: Object.values(frames), coats: frames, ...(patch ? { patch } : {}), arg: { ...Object.values(frames)[0], ...arg }, ...o }, f || ((h, a) => CAST.run(id, h, a, set))); };
   // the whole animal. 'you' alone stays the one of the kit, for others have built on it: mine is you.front
   for (const n of KIT.THINGS[id] && KIT.THINGS[id].file !== KIT.busy ? [id + '.front'] : [id, id + '.front']) enter(n, { points }, (h, a) => CAST.run(id, h, a, 'P'));
   if (t.big) {
@@ -231,7 +242,7 @@ CAST.about = id => {
   const t = CAST.KINDS[id], r = v => Math.round(v * 10) / 10, P = p => p && p.map(q => [r(q[0]), r(q[1])]), h = KIT.hand(K.Sheets.canvas(2, 2).getContext('2d'), { px: 300 }), out = {}, names = CAST.lids(t);
   for (const n of ['fit', 'lid', 'eyes', 'mouth', 'nose', 'belly', 'hat', 'pad', 'water', 'ankles', 'last']) if (t[n] !== undefined) out[n] = t[n];
   Object.assign(out, { lids: names, air: CAST.air(t), ...(t.sac ? { sac: CAST.SAC } : {}), pupil: (typeof t.pupil === 'string' ? CAST.PUPILS[t.pupil] : t.pupil).map(p => p.slice(0, 2).map(v => Math.round(v * 100) / 100)) });
-  out.heads = MOUTHS.map(v => { const m = CAST.run(id, h, { open: v }); return { eyes: P(m.eyes), ...(v ? { rim: P(m.rim), roof: P(m.roof) } : {}) }; });
+  out.heads = MOUTHS.map(v => { const m = CAST.run(id, h, OUT(v)); return { eyes: P(m.eyes), ...(v ? { rim: P(m.rim), roof: P(m.roof) } : {}) }; });
   out.holes = [0, 1].map(i => Object.fromEntries(names.map(n => [n, (CAST.run(id, h, { part: ['eyes'], eye: i, pupil: 0, eyes: n }).holes || [])[i]]).filter(q => q[1]).map(([n, p]) => [n, P(p.map(q => [q[0] - t.eyes[i][0], q[1] - t.eyes[i][1]]))])));
   const b = CAST.measure(id); Object.assign(out, { box: b, half: r(Math.max(-b[0], b[2])), low: b[3], top: [r(CAST.topAt(id, (t.eyes[0][0] + t.eyes[1][0]) / 2)), b[1]], hanging: CAST.measure(id, { legs: 1 })[3], openTop: CAST.measure(id, { open: 1 })[1] });
   if (t.pad) out.padFull = Math.round(t.pad + CAST.GROW * out.half); if (t.big) out.swing = CAST.swing(id); // with a full stomach its feet stand further out, and so does the edge of its leaf
@@ -261,7 +272,7 @@ CAST.ACTS = {
   hop: { lids: 'half', keys: [[0, 0, 0], [0.1, 8, -0.4], [0.2, 0, 0.35], [0.26, 0, 0]] }, // somebody's Big Croak has reached it. No light: it hops
   croak: { open: 1, lids: 'half' }, burp: { open: 0.6, lids: 'drop' }, yawn: { open: 1, lids: 'drop' }, falls: { open: 0.2, lids: 'wide' },
   sneeze: [{ open: 0.42, lids: 'drop', squash: -0.95 }, { open: 0.4, lids: 'tight', squash: 1.3, nod: 6 }], // 0.4, not more: pressed eyes over a mouth of 0.6 laugh. nod: the head goes 6 units down with it
-  tickled: { open: [0.28, 0.56], lids: 'shut' }, full: { cheeks: 1, lids: 'up' }
+  tickled: { open: [0.28, 0.56], lids: 'shut', laughs: 1 }, full: { cheeks: 1, lids: 'up' }
 };
 root.CAST = CAST;
 })(typeof self !== 'undefined' ? self : globalThis);

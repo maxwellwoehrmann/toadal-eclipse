@@ -33,6 +33,19 @@ const RIM = [
   [[-53, -66.4, 1], [-48, -66], [-38, -64.9], [-26, -63.6], [-13, -62.8], [0, -62.4], [13, -62.7], [26, -63.4], [39, -64.6], [49, -65.7], [53.6, -66, 1]],
   [[-57, -72.6, 1], [-55.4, -60.6], [-47.4, -47.4], [-34.4, -35], [-20.4, -26], [-6, -22.4], [8.4, -24], [25, -31.6], [41.6, -45.6], [54.6, -59.8], [58, -72.2, 1]],
   [[-54.6, -67.2, 1], [-52.8, -61.4], [-46.6, -57], [-34, -54.8], [-20, -53.8], [-4, -53.4], [12, -53.8], [28, -54.8], [42.6, -57], [52.2, -61.6], [55.4, -67.2, 1]]];
+/* THE HEAVY MOUTH, for whenever nothing comes out of it: croak, yawn, burp, sneeze. The funnel above was cut round a tongue. Without one it is a bowl under two eyes, and he was laughing at every croak, he who has not
+   laughed for thirty years. So the same upper lip, the same two corners, and from them the sides go straight down to a lip that is as heavy as he is: flat, a hair higher in the middle, lowest left of it */
+const HEAVY = { rim: [RIM[0],
+  [[-57, -72.6, 1], [-60.6, -60], [-61, -45.4], [-54.6, -33.4], [-38, -29], [-9, -30.2], [20, -30.8], [45.4, -30.2], [58.8, -41.4], [62.2, -59], [58, -72.2, 1]],
+  [[-54.6, -67.2, 1], [-56, -60.8], [-53.4, -54.8], [-42.6, -52.4], [-25, -52.5], [-5, -53.4], [15, -53.8], [35, -53], [49.6, -54.8], [55.4, -60.8], [55.4, -67.2, 1]]], bar: null,
+  chin: [CHIN[0],
+  [[-60, -84, 1], [-66.6, -66], [-67.6, -44], [-59.6, -23.4], [-36, -16.4], [-6, -16.2], [23, -17.2], [50, -21.8], [64.6, -40.6], [68.6, -65], [62, -84, 1]],
+  [[-55, -74, 1], [-61.6, -65], [-61.8, -52.6], [-51, -41.6], [-29, -37], [-4, -36.8], [17, -37.6], [40, -41], [57, -51], [63.4, -64], [56.4, -74, 1]]] };
+// the side of the heavy jaw that is turned from the Moon, and the one that is turned to her: they go down with it
+HEAVY.dark = [[[-90, -72], [-57.4, -64], [-56, -58], [-48.6, -52], [-34, -48.4], [-14, -46.4], [8, -46], [26, -47], [40, 0], [-90, 0]],
+  [[-90, -100], [-61, -84], [-63.6, -62], [-63, -42], [-55, -25.4], [-34, -19.6], [-6, -19], [24, -20.4], [44, 0], [-90, 0]],
+  [[-90, -86], [-58.4, -74], [-58, -62], [-56.6, -51.6], [-46, -43.6], [-26, -40], [0, -39.8], [22, -40.6], [42, 0], [-90, 0]]];
+HEAVY.light = [[[90, -100], [60.6, -72], [61, -64], [55, -57.4], [44, -52], [58, -26], [90, -26]], [[90, -110], [61, -88], [64.4, -66], [61, -42], [47, -26], [58, -8], [90, -8]], [[90, -100], [60, -74], [60, -63], [54, -51.4], [38, -44], [50, -26], [90, -26]]];
 const MOUTH = [[-56.4, -64.44], [-51.4, -66.48], [-30, -64], [-2, -62.5], [31, -63.8], [51.4, -66.08], [57.4, -64.04]]; // shut it is one cut, and its ends hang a little: Monday
 const EYES = [[-36, -93.6, 10.6, 11.6, -3], [34, -94.8, 13, 12.4, 4]], NOSE = [[-7.6, -80.6], [5.6, -81.4]]; // [x, y, half width, half height, tilt]
 
@@ -41,17 +54,17 @@ const CHEEKS = [[[-57, -61.6], [-67, -59.4], [-76.4, -64], [-80, -72.6], [-76, -
 const heightAt = (line, x) => { for (let i = 1; i < line.length; i++) if (x <= line[i][0]) return lerp(line[i - 1][1], line[i][1], (x - line[i - 1][0]) / (line[i][0] - line[i - 1][0])); return line[line.length - 1][1]; };
 
 /* everything that depends on how he is, once: all parts are cut along the same lines. cut: the outlines of his mouth; the small pictures bring others (SMALL, 5) */
-const LARGE = { rim: RIM, bar: BAR, chin: CHIN };
-function shape(o, cut = LARGE) {
+const LARGE = { rim: RIM, bar: BAR, chin: CHIN }; HEAVY.bar = BAR;
+function shape(o, cut = o.tongue === 0 ? LARGE : HEAVY) {
   const t = o.open, shut = t <= 0.02, up = y => y - UP * t, [sinkL, sinkR] = o.sink, [fullL, fullR] = o.full, domes = cut.domes || {};
   let chin = between(cut.chin, t, cut.at), head = between(HEAD, t).map((p, i) => (domes[i] ? [domes[i][0], up(domes[i][1])] : p)); const rim = between(cut.rim, t, cut.at), roof = between(cut.bar, t, cut.at), lip = curve(rim, false, 0.7), bar = curve(roof, false, 0.7);
   if (shut) for (const i of [0, 20, 21, 22, 23]) head[i] = [head[i][0], heightAt(MOUTH, head[i][0]) + 0.6, ...(head[i][2] ? [1] : [])]; // the head ends in the line of the shut mouth
   if (sinkL || sinkR) head = head.map((p, i) => (i > 4 && i < 17 ? [p[0], p[1] + lerp(sinkL, sinkR, smooth((p[0] + 14) / 28)) * (Math.abs(p[0]) > 20 && Math.abs(p[0]) < 52 ? 7.5 : 3)] : p)); // the domes come down with the eyes
   if (fullL > 0.5) { head.splice(1, 4, ...CHEEKS[0]); chin = [chin[0], [-67, -58], [-59, -52.6], ...chin.slice(3)]; } // a cheek full of something that wants to come out: a ball at the corner of the mouth, not a wider face
   if (fullR > 0.5) { head.splice(-8, 4, ...CHEEKS[1]); chin = [...chin.slice(0, -3), [54, -50.6], [69, -56], chin[chin.length - 1]]; }
-  if (!shut) head = [...bar.slice(-1), ...(cut === LARGE ? head.slice(1, 20) : head.slice(2, 19)), ...bar.slice(0, -1)]; // open, the head ends in the very same line as the mouth begins
+  if (!shut) head = [...bar.slice(-1), ...(cut.bar === BAR ? head.slice(1, 20) : head.slice(2, 19)), ...bar.slice(0, -1)]; // open, the head ends in the very same line as the mouth begins
   const hole = [...lip, ...bar.map(p => [p[0], p[1] - 3])];
-  return { t, shut, up, chin, head, rim, roof, lip, bar, hole, sink: o.sink, full: o.full, eyes: EYES.map((e, i) => [e[0], up(e[1]) + o.sink[i] * 3, e[2], e[3], e[4]]), nose: NOSE.map(([x, y]) => [x, up(y)]) };
+  return { heavy: cut === HEAVY, t, shut, up, chin, head, rim, roof, lip, bar, hole, sink: o.sink, full: o.full, eyes: EYES.map((e, i) => [e[0], up(e[1]) + o.sink[i] * 3, e[2], e[3], e[4]]), nose: NOSE.map(([x, y]) => [x, up(y)]) };
 }
 
 /* ================= 3. the parts ================= */
@@ -130,13 +143,15 @@ function limp(h, swing) {
 function jaw(h, s) {
   const t = s.t, k = (a, b) => lerp(a, b, t), P = h.piece([...s.chin, ...(t > 0.05 ? [[30, -90], [-32, -88]] : [[20, -72], [-20, -72]])], SKIN, { v: -0.3, lift: [1.6, 0, -70, 3 + 3.4 * t, 0, -26] });
   h.on(P, () => {
+    if (s.heavy) { h.flat(between(HEAVY.dark, t), SKIN, { v: -0.6 }); h.flat(between(HEAVY.light, t), SKIN, { v: 0.12 }); } else {
     h.flat([[-90, k(-72, -100)], [-57.4, k(-64, -84)], [-56, k(-58, -62)], [-48.6, k(-52, -48)], [-34, k(-48.4, -30)], [-14, k(-46.4, -16.4)], [8, k(-46, -14.6)], [26, k(-47, -24)], [40, 0], [-90, 0]], SKIN, { v: -0.6 });
-    h.flat([[90, -100], [60.6, k(-72, -88)], [61, k(-64, -68)], [55, k(-57.4, -55)], [44, k(-52, -41)], [58, -26], [90, -26]], SKIN, { v: 0.12 });
+    h.flat([[90, -100], [60.6, k(-72, -88)], [61, k(-64, -68)], [55, k(-57.4, -55)], [44, k(-52, -41)], [58, -26], [90, -26]], SKIN, { v: 0.12 }); }
     if (t > 0.05) { h.flat([[-90, -100], [-40, -100], [-50, -70], [-56.4, -57], [-60, -50], [-90, -40]], SKIN, { v: lerp(-0.6, -0.3, t) }); h.flat([[40, -100], [90, -100], [90, -44], [62, -56], [57, -62], [50, -76]], C.lime, { v: 0.3 * t }); } }); // up at the corners it has the colour of the cheek above it
   if (s.shut) CAST.lip(h, MOUTH.slice(1, -1).map(p => [p[0], p[1] + 0.7]), LIP, 0);
 }
-// the open mouth: the dark throat, the wall of the cheeks a little less dark, and the floor, a low mound that runs along behind the lip. The tongue grows out of it
+// the open mouth when something comes out of it: the dark throat, the wall of the cheeks a little less dark, and the floor, a low mound that runs along behind the lip. The tongue grows out of it
 function inside(h, s) {
+  if (s.heavy) { h.hole(s.hole, () => {}, { col: C.throat, deep: 0, raw: 1, cut: 0 }); CAST.lip(h, s.rim, LIP, s.t); return; } // nothing comes out of it: one dark hole, like everybody's. CAST lays the tongue into it
   const at = (P, y0) => P.map(([x, y]) => [x, lerp(y0, y, s.t)]);
   h.hole(s.hole, () => {
     h.flat(at([[-72, -84], [-51, -80], [-48, -64], [-37, -50], [-20, -42.6], [0, -40.6], [20, -42.4], [38, -50.6], [50, -64], [53, -80], [72, -84], [72, -4], [-72, -4]], -62), BOWL, { cut: 0.3, tk: 0.3 });
@@ -179,7 +194,7 @@ const draw = (h, o, to) => {
   if (open && to('shade')) CAST.shade(h, s.hole);
   if (to('head', 110)) head(h, s); // the same number shut and open: with two of them his paper would jump every time he opens his mouth
   const holes = to('eyes') ? CAST.eyes(h, o, s.eyes, { skin: SKIN, fold: C.moss }) : []; // gold under the hole, and the lid is his own skin: it lies over the eye as the shadow does in an eclipse
-  if (open && to('lip')) CAST.lip(h, s.rim, LIP, s.t, 1, HIS);
+  if (open && to('lip')) CAST.lip(h, s.rim, LIP, s.t, 1, s.heavy ? {} : HIS);
   return { rim: curve(s.rim, false, 2.4).map(p => [p[0], p[1]]), roof: curve(s.roof, false, 2.4).map(p => [p[0], p[1]]).reverse(), eyes: s.eyes.map(e => [e[0], e[1]]), holes };
 };
 
@@ -188,11 +203,11 @@ const draw = (h, o, to) => {
 /* Their open mouth is cut anew too. His large one is a funnel, and as small as this a funnel is a belly laugh. So, as for everybody else (cast.js, 2): from the corners straight down, a flat bottom, corners that hang, one dark hole.
    [shut, wide open, half open] */
 const SMALL = { at: 0.5,
-  rim: [RIM[0], [[-56, -69, 1], [-58.4, -56], [-55, -41], [-43, -30], [-24, -25.4], [-3, -24.4], [19, -25.6], [40, -31], [54, -42.6], [60, -57], [57.8, -69, 1]],
-    [[-55, -68, 1], [-56, -60], [-52, -51], [-40, -46.6], [-22, -45.4], [-2, -45], [18, -45.4], [38, -46.8], [52, -51.6], [57.4, -60], [56.6, -68, 1]]],
+  rim: [RIM[0], [[-56, -69, 1], [-59.6, -56], [-59.4, -41], [-51, -30.4], [-34, -26.2], [-8, -26.8], [20, -27.4], [44, -28], [57, -40], [61.6, -56.4], [57.8, -69, 1]],
+    [[-55, -68, 1], [-57, -60], [-54.4, -50.6], [-42.6, -46.4], [-24, -45.8], [-4, -46.4], [17, -46.8], [38, -46.6], [52.6, -50.6], [58, -60], [56.6, -68, 1]]],
   bar: [BAR[0], [[57.8, -69, 1], [52, -74], [40, -76.4], [20, -77.4], [-2, -77.6], [-22, -77.4], [-42, -76], [-50.6, -73.6], [-56, -69, 1]],
     [[56.6, -68, 1], [50, -71.4], [38, -73.6], [18, -74.6], [-2, -74.8], [-22, -74.6], [-40, -73], [-49.6, -71], [-55, -68, 1]]],
-  chin: [CHIN[0], [[-58, -80, 1], [-64.4, -66], [-63.4, -44], [-51, -24], [-28, -14.6], [-4, -12.4], [21, -14.4], [45, -23], [61, -42], [66.6, -66], [61, -80, 1]],
+  chin: [CHIN[0], [[-58, -80, 1], [-65.4, -66], [-65.8, -43], [-57, -23], [-34, -14.6], [-6, -13.6], [22, -14.8], [48.6, -20], [63.4, -39.6], [67.6, -65], [61, -80, 1]],
     [[-55, -74, 1], [-62, -65], [-61, -52], [-48, -39], [-27, -34], [-3, -33], [20, -34], [42, -38.6], [58, -50], [64.6, -64], [57, -74, 1]]] };
 const BIGEYES = [[-36, -93, 13.6, 14.2, -3], [34.6, -94, 16.4, 15, 4]];
 function bigeye(h, [x, y, rx, ry, tilt], in1, lid, look, cut = 4) {
@@ -270,8 +285,8 @@ const PLACES = [
   [-68.6, -34.8, 1.3, 17, 2], [100.8, -27.8, 1.3, 41, 0]];
 
 CAST.kind('you', draw, {
-  seed: 21, big: 1, pond: 0, fit: 1, wide: 215, lid: 0.34, pupil: 'bar', eyes: EYES,
-  mouth: { corners: [[-53, -66.4], [53.6, -66]], root: [-4, -14], approved: 1 }, nose: [-1, -81, 9], belly: [1, -20, 50, 30], hat: [-4, -106, 0, 1], last: [2, -61.4], pad: 120, water: -77,
+  seed: 21, big: 1, sharp: 1, pond: 0, fit: 1, wide: 215, lid: 0.34, pupil: 'bar', eyes: EYES,
+  mouth: { corners: [[-53, -66.4], [53.6, -66]], root: [-4, -14] }, nose: [-1, -81, 9], belly: [1, -20, 50, 30], hat: [-4, -106, 0, 1], last: [2, -61.4], pad: 120, water: -77,
   skin: SKIN, lit: [C.lime], marks: [C.deepmoss, C.moss, EARTH], rims: [EARTH], warts: PLACES, hands: -19, calm: [[-49, -86, 49, -60], [-24, -91, 20, -60], [-13, -130, 4, -60]], own: [...WARTS.back, ...WARTS.head],
   ankles: [[-82, -2, 11], [82, -6, 11]], lids: ['rise'], down: p => (THIGHS.some(T => within(p, T)) ? DOWN(p) : null),
   far, face, farwide: 104, extra: [{ id: 'you.black', px: 784 }],

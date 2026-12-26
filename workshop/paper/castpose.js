@@ -13,9 +13,11 @@
      legs  nothing: he sits; -1..1: he hangs, and legs and arms swing that way, smoothly. In the air he has another body, 'hung', and holds his breath       toes -1..1  the left foot (minus) or the right one lifts, 1 = 31 degrees
      warts  how many, or a list of places      wings 0..1  what still looks out of the shut mouth (last: 'blue' or 'green', from -1: the tongue came home from the left)
      squash -1..1   lean  radians
-   From mouth 0.4 up his own short tongue lies in it. There is only this one: also when it comes home and has caught nothing, 'tongue' and 'inside' stay away and it is this picture that one sees. Something else lies there only if one of these two says so:
-     inside(c, unit, mouth)  paints what lies in the open mouth instead (a fly on its way down, a hot tongue, nothing at all): it is cut off at both lips
+   He has two open mouths. The heavy one (part mouth), with his tongue flat in the dark, is there whenever nothing else is said: croak, yawn, burp, sneeze, a mouth that opens and shuts. There is no other empty tongue: also when it
+   comes home and has caught nothing it goes back behind the lip, 'tongue' and 'inside' stay away, and this is the picture one sees. The funnel (jaw, shade, lip), which was cut round a tongue, is there when one of these says so:
+     inside(c, unit, mouth)  paints what lies in the open mouth (a fly on its way down, on its tongue): it is cut off at both lips
      tongue(c, unit, mouth)  paints what comes out of it, over the head and behind the lip
+     laughs 1                nothing in it. The empty funnel laughs: only for who is tickled
      belly(c, unit)  what shines through his belly or lies on it (heart, light, the Moon): over the body, under arms and jaw             hat(c, unit)  on his head, moves with it        */
 (function (root) {
 'use strict';
@@ -50,9 +52,11 @@ root.CASTPOSE = (sheet, about) => {
       // the body, over it what is different while he breathes or while the jaw hangs on it, and then the arms. And the sac, for a singer
       if (aloft) low('hung', 'hung'); else { low('body', 'body'); const b = lv ? 0 : A.sac && p.puff > 0.1 ? A.air.length : air(p.breath || 0, p.puff || 0); if (lv) low('body', 'sag' + lv); else if (b) low('body', 'air' + b); }
       dot(0); if (p.belly) { c.save(); p.belly(c, u); c.restore(); } swung('arms', () => { low('arms', hangs ? 'limp' + swing : 'arms'); dot(2); }); if (A.sac && p.puff > 0.1) put('sac', 'sac' + (closest(A.sac, p.puff) + 1), 0, 0);
-      put('jaw', full ? 'cheeks' : 'jaw' + lv, 0, nod);
+      const heavy = lv && !p.tongue && !p.inside && !p.laughs && sheet.get('mouth', 'm' + lv); // nothing comes out of it and nothing goes in: jaw, dark, tongue and shadow are one picture
+      if (heavy) lay(heavy, 0, nod); else put('jaw', full ? 'cheeks' : 'jaw' + lv, 0, nod);
       if (lv < 2 && p.wings > 0 && A.last) put('last', (p.last || 'blue') + (p.from < 0 ? 'L' : ''), p.from < 0 ? -4 - A.last[0] : A.last[0], A.last[1] - (lv ? 6 : 0) - (1 - p.wings) * 26 + nod);
-      if (lv && p.inside) { c.save(); c.translate(0, nod * u); c.clip(trace('mouth' + lv, [...H.rim, ...H.roof.slice().reverse()], u)); p.inside(c, u, H); c.restore(); } else if (lv > 1 && !p.tongue) put('tongue', 't' + lv, 0, nod);
+      if (lv && p.inside) { c.save(); c.translate(0, nod * u); c.clip(trace('mouth' + lv, [...H.rim, ...H.roof.slice().reverse()], u)); p.inside(c, u, H); c.restore(); }
+      if (lv && !heavy) put('shade', 's' + lv, 0, nod); // the shadow of the upper lip on whatever is in there
       // the head, its own warts, the eyes. The pupil is painted here, inside the hole
       const s = Math.max(sink[0], sink[1]), one = Math.abs(sink[0] - sink[1]) > 0.4, down = lv || s < 0.25 ? null : one ? (sink[0] > sink[1] ? 'sinkL' : 'sinkR') : s > 0.75 ? 'sink2' : 'sink1';
       put('head', full ? 'cheeks' : down || 'head' + lv, 0, nod); dot(1);
