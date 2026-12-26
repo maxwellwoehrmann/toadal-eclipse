@@ -28,7 +28,6 @@
     doneAt = 0,
     quietAt = 0,
     wallFly = null,
-    bentOut = false,
     quietSaid = [];
 
   // Two tabs of the same pond would undo each other's work, so the newest one has it and the other one stops.
@@ -221,6 +220,7 @@
     const k = today(d);
     return k >= '12-24' ? d.getFullYear() : k <= '01-06' ? d.getFullYear() - 1 : 0;
   }; // which year's parcel, if there is one
+  let cameAt = -1e9;
   function calendar() {
     if (S.life.caught < 60 || S.life.secs < 210 || S.flags.egg) return;
     const come = !!season() && S.flags.parcel !== season();
@@ -231,8 +231,9 @@
     if (come && S.flags.parcelDay === undefined) S.flags.parcelDay = S.life.days || 0; // the day it came, by the pond's own clock
     const may = come && mayOpen();
     if (may && V.parcel === 'not yet' && S.flags.parcelRead) voice('It is tomorrow.', { p: 3 });
+    if (come && !V.parcel) cameAt = performance.now();
     V.parcel = may ? 'now' : come ? 'not yet' : '';
-    if (performance.now() - startT < 40000) return;
+    if (performance.now() - startT < 40000 || performance.now() - cameAt < 3000) return; // first you see it. What he says lies on top of it
     const d = new Date(),
       key = d.getFullYear() + '-' + today(d);
     if (S.flags.day === key) return;
@@ -281,6 +282,7 @@
     if (S.flags.egg || TE.lives.on || (TE.finale && TE.finale.on) || (TE.guests && TE.guests.now)) return;
     const L = S.life,
       stage = L.caught >= 6 || L.metas ? 2 : L.caught >= 1 ? 1 : 0;
+    if (stage > 1 && TE.page.fetching()) return; // the first shop is not simply there: your tongue is just bringing it in (page.js)
     U.stage(stage);
     calendar();
     if (L.caught === 0) {
@@ -294,14 +296,10 @@
       if (!S.flags['b_' + b.id] && b.when(S, D, g) && !TE.deliveries.coming(b.id)) {
         S.flags['b_' + b.id] = 1;
         if (b.until && b.until(S, D)) continue;
-        voice(b.say, { p: b.p || 2, keep: 1, on: b.art === 'tadpole' ? U.tadpole : null });
+        voice(b.say, { p: b.p || 2, keep: 1, tag: b.tag, until: b.until && (() => b.until(S, D)), on: b.art === 'tadpole' ? U.tadpole : null });
         break;
       }
-    if (!S.flags.bent && !bentOut && L.caught >= 20 && S.run.secs > 25) {
-      bentOut = true;
-      V.bringBent();
-      voice(SAY.bent, { p: 4 });
-    }
+    TE.chase.look(); // is it time for the one with the bent wing?
     if (!S.flags.gold1 && S.run.secs > 105 && L.caught >= 30) {
       S.flags.gold1 = 1;
       if (!S.specials.length) g.spawnSpecial('gold');
@@ -353,13 +351,24 @@
   // quietly: it counts as delivered, and whoever asked will bring it in a moment
   function deliver(quietly) {
     const at = S.flags.card;
-    if (!at || S.cards.includes(at) || !CARDS.some(c => c.at === at)) return;
+    if (!at || S.cards.includes(at) || TE.chase.late(S, at) || !CARDS.some(c => c.at === at)) return;
     S.flags.card = 0;
     S.cards.push(at);
-    if (!quietly) arrive(at);
+    if (!quietly) bring(at);
     return at;
   }
-  function arrive(at) {
+  // One letter at a time. If there is something else to look at the post is a little late, but not by more than this, and it does not come in
+  // the middle of a sentence.
+  function bring(at, left = 20) {
+    if (V.egg || V.leaving) return U.news('cards'); // eggs do not get any post. It is in the Guide
+    const full = !!document.querySelector('.post'),
+      busy = V.taken() || TE.moments.next.length > 0; // or it is just about to begin
+    if (!full && (left <= 0 || !(busy || U.reading()))) return arrive(at, at === CARDS[0].at);
+    if (!full && !busy) U.hold(0.6);
+    V.after(0.5, () => bring(at, left - (full ? 0 : 0.5)));
+  }
+  // first: nobody has ever written to you before, so you do not know what that is on the water, and will certainly be told.
+  function arrive(at, first) {
     const n = U.el('button', 'post', '<canvas width="96" height="72"></canvas>');
     n.setAttribute('aria-label', 'A postcard');
     const f = TE.icons && TE.icons.UI && TE.icons.UI.card;
@@ -386,7 +395,7 @@
       n.remove();
       U.news('cards'); // it is in the Guide now
     }, 60000);
-    voice('There is a postcard for you.', { p: 2 });
+    voice('There is a postcard for you.', { p: first ? 4 : 2, cue: first, until: () => !n.isConnected }); // unless you have it already
   }
   function landOnWall() {
     const box = $('#bank').getBoundingClientRect();
@@ -398,7 +407,7 @@
     n.style.top = rnd(0.25, 0.7) * box.height + 'px';
     $('#bank').append(n);
     wallFly = n;
-    if (once('wall')) voice(SAY.wall, { p: 3 });
+    if (once('wall')) voice(SAY.wall, { p: 3, cue: 1, now: 1, tag: 'wall' });
     const gone = setTimeout(() => {
       n.classList.add('off');
       setTimeout(() => n.remove(), 500);
@@ -409,19 +418,23 @@
       wallFly = null;
       clearTimeout(gone);
       const r = n.getBoundingClientRect(),
+        first = once('wallGot'),
+        got = () => {
+          n.remove();
+          if (first) voice(SAY.wallGot, { p: 3, cue: 1, now: 1, tag: 'wall' });
+        },
         down = () => {
           const m = V.mouthOf(V.hero);
           A.sfx('gold');
           U.travel(g.wall(), m.x, m.y - V.hero.size * 0.6);
-          if (once('wallGot')) voice(SAY.wallGot, { p: 3 });
         };
       const hit = () => {
-          n.remove();
+          got();
           A.sfx('lick', { streak: 12 });
         },
         place = { x: r.left + r.width / 2, y: r.top + r.height / 2, art: n.firstChild, size: 44, hit };
-      if (TE.page.lick(place, { home: down, slow: 1.25 })) return;
-      n.remove();
+      if (TE.page.lick(place, { home: down, slow: 1.25, first: first && SAY.wallGot })) return;
+      got();
       down();
     };
   }
@@ -432,7 +445,7 @@
 
   /* ---------- who gets told about what ---------- */
   function wire() {
-    g.on('air', () => voice('That was air.'))
+    g.on('air', () => voice('That was air.', { p: 0.9 }))
       .on('lick', p => V.autoLick(p.id, p.n))
       .on('toad', p => {
         if (p.gift && TE.prizes.gift(p)) return;
@@ -472,15 +485,17 @@
         if (!p.first) return p.auto || TE.lives.on || TE.moments.pass(p.mark); // on: you have hatched with it already behind you
         const to = nx && nx.m < g.moonM() ? nx : X.MARK.moon,
           post = !S.life.eclipses && S.flags.card !== to.id && deliver(true);
-        // one thing at a time: first the lick, then what it was, then where the fly is now, and then the post
+        const brow = p.mark.id === 'eyebrow';
+        if (brow) TE.chase.owe(S); // after that there is the title, even if the page is closed before he has got his tongue up there
+        // one thing at a time: first the lick, then what it was, then where the fly is now, and then the post, if it was still on its way
         TE.moments.reach(p.mark, cue => {
-          voice(p.mark.say, { p: 4, cue });
-          if (!S.life.eclipses && p.mark.id !== 'eyebrow') voice(to.fly, { p: 3, tag: 'fly' });
-          if (post) arrive(post);
+          voice(p.mark.say, { p: 4, cue, now: 1 });
+          if (!brow && !S.life.eclipses) voice(to.fly, { p: 3, tag: 'fly' });
+          if (post) bring(post);
         });
-        if (S.life.eclipses) return;
+        if (!TE.chase.writes(S, to.id)) return;
         S.flags.card = to.id;
-        cardAt = performance.now() + rnd(35, 70) * 1000;
+        cardAt = performance.now() + (to.id === 'daisy' ? rnd(30, 45) : rnd(35, 70)) * 1000;
       })
       .on('odd', p => {
         // if it has made something with the last one, that joke goes first
@@ -497,9 +512,6 @@
         V.flash = 1;
         A.sfx('thunder');
         if (p.first) voice(SAY.rain, { p: 3 });
-      })
-      .on('night', p => {
-        if (p.first) voice('It has been evening this whole time. Now it is night.', { p: 3 });
       })
       .on('stork', id => {
         V.syncToads(true);
@@ -522,16 +534,23 @@
       .on('moonTap', moonTap)
       .on('streakEnd', p => p.pay && V.burp(p.n, p.pay))
       .on('full', p => {
-        // It keeps for a moment, if your tongue is somewhere else.
-        const go = left => (left > 0 && (V.big > 0 || V.stage.glass() || V.stage.pairs()) ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true));
-        go(5);
+        // It keeps for a moment, if your tongue is somewhere else, or if you are just being told where the fly has gone. On the first evening
+        // your own eyebrow comes before it, and the title.
+        const early = () => !S.life.metas && S.flags.bent && (!S.marks.eyebrow || S.flags.title === 1),
+          busy = left => early() || V.big > 0 || V.stage.glass() || V.stage.chase() || U.telling(SAY.daisy) || (left > 7 && V.stage.pairs()),
+          go = left => {
+            const wait = left > 0 && busy(left);
+            if (!S.flags.b_bigburp && !(wait && early()) && !U.telling(SAY.daisy)) U.hold(0.7); // and there is something to be said about the first one
+            wait ? V.after(0.25, () => go(left - 0.25)) : V.burp(p.n, 0, true);
+          };
+        go(12);
       })
       .on('burp', b => {
         if (!b.great) return once('burp') && voice(`You have burped. It was worth ${fmt(b.pay)} ${b.pay === 1 ? 'fly' : 'flies'}.`, { p: 2 });
         const n = S.life.burps,
           first = once('bigburp');
         if (first) once('burp'); // the small ones need no introduction after that
-        if (first) voice('That was you.', { p: 4 });
+        if (first) voice('That was you.', { p: 4, cue: 1, now: 1 });
         else if (n >= 3 && once('bigburp3')) voice('They stay like that for a few seconds. They are worth double.', { p: 3 });
         else if (n >= 10 && once('bigburp10')) voice('Everybody has agreed not to mention it.', { p: 3 });
         const list = V.toads.filter(q => !q.dropY && !q.up);
@@ -557,13 +576,6 @@
         if (once('inWeb')) voice('Susan has handed it back.', { p: 3 });
       })
       .on('stacked', () => voice('You have put one on top of the other. They seem to be all right with it.', { p: 3 }))
-      .on('bentGone', hit => {
-        S.flags.bent = 1;
-        if (S.life.caught < 400) {
-          voice(hit ? SAY.missed : SAY.bored, { p: 6, secs: 2.4 });
-          voice(SAY.daisy, { p: 5, secs: 7 });
-        }
-      })
       .on('noTongue', () => {
         if (performance.now() - idleT > 6000) {
           idleT = performance.now();
@@ -596,8 +608,11 @@
         if (!S.life.eclipses) TE.finale && TE.finale.gather();
       });
   }
+  // What he says about the Moon the nth time that you try to lick it.
+  const moonSays = n => (n < SAY.moon.length && !S.life.eclipses ? (n || innerWidth > 639 ? SAY.moon[n] : SAY.moonShort).replace('{reach}', dist(D.reach)) : '');
   function moonTap() {
     S.quiet = 0;
+    if (TE.chase.now) return TE.chase.hurry(); // there is something in front of it
     if (g.isReady() && TE.finale) return TE.finale.play();
     const n = S.life.moonTaps++,
       k = 0.3 + (0.62 * Math.log(D.reach / 0.1)) / Math.log(g.moonM() / 0.1),
@@ -606,16 +621,10 @@
       y = m.y + (V.moon.y * V.H - m.y) * k;
     if (g.canLick()) V.shoot(V.hero, { x, y, dead: true });
     A.sfx('miss');
-    const short = g.moonM() - D.reach;
-    if (short > 0)
-      V.pop(
-        x,
-        y - 10,
-        'short by ' + (short < 1e9 ? short.toLocaleString('en-US', { maximumFractionDigits: D.reach < 100 ? 1 : 0 }) + ' m' : dist(short)),
-        { size: V.U * 0.036, life: 2.2 }
-      );
+    const up = $('#game').dataset.stage < 2 ? V.U * 0.08 : 10; // before there is a shop he speaks from just above your head, and in larger letters
+    if (D.reach < g.moonM()) V.pop(x, y - up, TE.chase.short(D.reach, g.moonM()), { size: V.U * 0.036, life: 2.2 });
     else voice('You are not heavy enough yet. You would go up.', { p: 4 });
-    if (n < SAY.moon.length && !S.life.eclipses) voice(SAY.moon[n].replace('{reach}', dist(D.reach)), { p: 3 });
+    voice(moonSays(n), { p: 3, cue: 1, now: 1 });
   }
   // The box with your name in it has heard some of them before.
   const NAMED = {
@@ -981,6 +990,23 @@
       comfort();
     };
     $('#btnMenu').onclick = options;
+    // Flies come right up to these two. In the middle of a run a thumb that has come down nearer to a fly than to the middle of the button was
+    // after the fly.
+    $('#corner').addEventListener(
+      'click',
+      e => {
+        const b = !V.ptr.mouse && S.streak.n > 0 && e.detail && g.canLick() && e.target.closest('button');
+        if (!b) return;
+        const a = b.getBoundingClientRect(),
+          z = V.cv.getBoundingClientRect(),
+          [x, y] = [e.clientX - z.left, e.clientY - z.top],
+          [f] = V.near(x, y, V.reach());
+        if (!f || Math.hypot(f.x - x, f.y - y) > Math.hypot(a.left + a.width / 2 - e.clientX, a.top + a.height / 2 - e.clientY)) return;
+        e.stopPropagation();
+        V.snap(f);
+      },
+      true
+    );
     addEventListener('keydown', e => {
       if (dead || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,textarea,select') || document.querySelector('dialog')) return;
       const k = e.key.toLowerCase(),
@@ -1057,7 +1083,7 @@
     requestAnimationFrame(frame);
   }
   // once(id): true the first time it is asked, ever. voice(text, { p }): the narrator, if nothing more important is being said.
-  TE.main = { named, you, push, askMeta, hatch, save, options, pickMoon, lickPage, deliver, arrive, landOnWall, voice, once, start };
+  TE.main = { named, you, push, askMeta, hatch, save, options, pickMoon, lickPage, deliver, arrive, landOnWall, moonSays, voice, once, start };
   const hot = root.claude && root.claude.hot;
   if (hot && hot.ready) {
     hot.ready(start);

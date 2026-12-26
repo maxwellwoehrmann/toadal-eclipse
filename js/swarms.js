@@ -24,7 +24,7 @@
 
   /* ---------- when ---------- */
   // Neither of them ever starts on top of the other, or of anything else that is going on.
-  const quiet = () => !(M || P || V.noFlies || V.bent || V.carry || S.flags.egg || S.specials.length || TE.moments.next.length || V.taken('sky'));
+  const quiet = () => !(M || P || V.noFlies || V.carry || S.flags.egg || S.specials.length || TE.moments.next.length || V.taken('sky'));
   V.stage.sky = () => !!(M || P);
   // Is it about to get dark? The very first evening takes four times as long over it.
   const nearly = () => S.time < 0.5 && ((0.5 - S.time) * X.DAY) / (S.flags.night ? 1 : 0.26) < 10;
@@ -538,10 +538,11 @@
       onHit(g) {
         const [worth, more] = eaten(n, of),
           z = V.U * (0.038 + 0.029 * k),
-          pan = (at.x / V.W) * 1.2 - 0.6;
-        g.load.push(lump(k, at.x, at.y));
-        V.smack(at.x, at.y, V.U * (0.016 + 0.016 * k));
-        V.pop(at.x, Math.max(at.y - V.U * 0.03, V.hudH + z), '+' + TE.fmt(worth), { size: z, life: 0.95 });
+          pan = (at.x / V.W) * 1.2 - 0.6,
+          all = lump(k, at.x, at.y);
+        g.load.push(all);
+        V.hit(at.x, at.y, V.bang(all));
+        V.after(V.BEAT, () => V.addUp(at.x, V.above(all, z), worth, { size: z, col: '#fff6d6', life: 0.95 }));
         if (more) V.after(0.42, () => crown(more));
         A.sfx('lick', { streak: S.streak.n, pan });
         A.sfx('midges', { n, pan });
@@ -933,15 +934,17 @@
   function formed(x, y, r, w) {
     const f = w.home < 0 && ofNine(x, y, r);
     if (!f) {
-      const them = joined(w) || ofNine(V.ptr.x, V.ptr.y, V.keyHeld ? 1e9 : V.U * 0.16);
-      // an odd one, or the one with the bent wing, is another matter
-      return them && !V.flies.some(o => (o.special || o.bent) && !o.dead && Math.hypot(o.x - x, o.y - y) < o.size + r);
+      const at = V.aim(),
+        them = joined(w) || ofNine(at.x, at.y, V.keyHeld ? 1e9 : V.U * 0.16);
+      // an odd one is another matter
+      return them && !V.flies.some(o => o.special && !o.dead && Math.hypot(o.x - x, o.y - y) < o.size + r);
     }
     f.dead = true;
     w.on.push({ id: f.look, x: f.x, y: f.y, size: f.size * f.grow, t: 0, seed: f.t, still: 2, past: f.past });
     w.first = clamp(w.first, 0, 0.7);
     w.stuckAt = 0.032;
     TE.game.holdStreak();
+    V.hit(f.x, f.y, V.bang(f) * 0.5);
     A.sfx('bead', { i: w.on.length - 1, pan: (x / V.W) * 1.2 - 0.6 });
     return true;
   }

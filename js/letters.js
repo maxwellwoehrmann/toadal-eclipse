@@ -144,29 +144,35 @@
       const q = LINE[b.dataset.r];
       TE.audio.sfx('tick');
       box.innerHTML = `<article class="card mine"><div><p>Dear fly,</p><p>${esc(q.say)}</p><p>${from(S)}</p></div></article><button class="stamp" aria-label="Lick the stamp"><canvas></canvas></button>`;
-      const s = box.querySelector('.stamp');
+      const s = box.querySelector('.stamp'),
+        send = () => {
+          if (S.wrote[at]) return;
+          S.wrote[at] = q.id;
+          if (!q.to) S.post = { id: q.id, at: clock(S) + (Object.keys(S.wrote).length < 2 ? 150 : 900 + Math.random() * 900) };
+          TE.main.save();
+        };
       stamp(s.firstChild);
       s.focus({ preventScroll: true });
+      // What you have written goes off, even if you shut the card and never lick the stamp. Somebody will have done it for you.
+      d.addEventListener('close', () => {
+        send();
+        for (const t of q.sent || []) TE.main.voice(t, { p: 4 });
+        if (!q.sent && !S.flags.b_wrote) {
+          S.flags.b_wrote = 1;
+          TE.main.voice('You have never written to anybody before.', { p: 4 });
+        }
+      });
       s.onclick = () => {
         s.onclick = null;
         const r = s.getBoundingClientRect(),
           hit = () => {
-            S.wrote[at] = q.id;
-            if (!q.to) S.post = { id: q.id, at: clock(S) + (Object.keys(S.wrote).length < 2 ? 150 : 900 + Math.random() * 900) };
+            send();
             s.classList.add('stuck');
-            TE.main.save();
             setTimeout(() => {
               TE.audio.sfx('plop', { size: 0.6 });
               box.classList.add('sent');
             }, 520);
-            setTimeout(() => {
-              d.close();
-              for (const t of q.sent || []) TE.main.voice(t, { p: 4 });
-              if (!q.sent && !S.flags.b_wrote) {
-                S.flags.b_wrote = 1;
-                TE.main.voice('You have never written to anybody before.', { p: 4 });
-              }
-            }, 1250);
+            setTimeout(() => d.close(), 1250);
           };
         if (TE.game.canLick()) TE.main.lickPage(r.left + r.width / 2, r.top + r.height / 2, hit, d);
         else {

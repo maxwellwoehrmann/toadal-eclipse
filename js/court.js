@@ -265,8 +265,8 @@
   }
 
   /* ---------- one of them ---------- */
-  // On a small pond there is room for one voice at a time, and the narrator was first.
-  const quietNow = () => V.H >= 460 || $('#voice').classList.contains('off');
+  // On a phone there is room for one voice at a time, and the narrator was first.
+  const quietNow = () => !V.phone || $('#voice').classList.contains('off');
   const spot = q => {
     const p = V.where(q);
     return [p.x, p.y - (V.place(q).size || q.size) * 0.95];
@@ -661,6 +661,7 @@
       const n = el('p', 'reign', `<canvas></canvas><span><b>${esc(t)}:</b> ${esc(does)}</span>`);
       n.dataset.who = k;
       n.tabIndex = -1;
+      n.onclick = () => n.classList.toggle('open'); // on a phone it is one line, and the rest of it when you touch it (style.css)
       if (k !== 'couple') face(n.firstChild, R[k], 30, 28);
       else n.firstChild.remove();
       return n;
@@ -726,8 +727,10 @@
     const Q = $('#p-pond'),
       r = box.querySelector(`.who[data-id="${id}"]`);
     if (!r) return;
-    if (r.getBoundingClientRect().top < Q.getBoundingClientRect().top + 50 || r.getBoundingClientRect().bottom > Q.getBoundingClientRect().bottom)
-      Q.scrollTo({ top: 0, behavior: quick() ? 'auto' : 'smooth' });
+    const a = r.getBoundingClientRect(),
+      b = Q.getBoundingClientRect(),
+      end = Q.scrollTop + a.bottom - b.top; // as near to the top as it can be with all of this one in sight
+    if (a.top < b.top + 50 || a.bottom > b.bottom) Q.scrollTo({ top: Math.max(0, end - Q.clientHeight + 8), behavior: quick() ? 'auto' : 'smooth' });
     light(r);
   }
   function light(n) {

@@ -26,6 +26,7 @@
     ROOM: 5, // how many flies fit on one long lick
     LICK1: 0.6, // what the first of them is worth, next to a tap; each one after it is worth a tenth more than the last
     LICKUP: 1.1,
+    SHARE: 0.01, // of what the pond makes in a second, in every catch of yours, until you eat with the family
     MIDGES: 14, // what all the midges of one evening are worth between them, in seconds of flies
     MIDGES_ALL: 6, // and a little more if you get nearly all of them
     PAST: [6, 12], // all nine of a fly-past, and all nine on one lick
@@ -270,7 +271,7 @@
       who: 'you',
       tier: 1,
       name: 'Better spit',
-      need: ['caught', 15],
+      need: ['caught', 10], // when you can pay for Reflex, and not after it, or the shop shuts up behind the first thing you buy and opens again
       cost: 60,
       fx: [x('click', 2)],
       does: 'Your own catches are worth twice as much.',
@@ -1041,7 +1042,7 @@
       catches: 40,
       need: ['total', 1],
       text: 'Forty catches in one.',
-      joke: 'It came with the peach. You do not remember a peach.'
+      joke: 'It came with the strawberry. You do not remember a strawberry.'
     },
     {
       id: 'horse',

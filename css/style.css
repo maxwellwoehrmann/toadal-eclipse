@@ -119,9 +119,39 @@ button {
   display: grid;
   grid-template-rows: minmax(0, 100fr) minmax(0, 0fr);
   transition: grid-template-rows 0.7s cubic-bezier(0.3, 1.3, 0.5, 1);
+  user-select: none; /* a hand that comes back from the shop a moment too early would paint the count blue */
+  -webkit-user-select: none;
+}
+#game input {
+  user-select: text; /* or else you cannot write your name in it, in Safari */
+  -webkit-user-select: text;
 }
 #game[data-stage='2'] {
   grid-template-rows: minmax(0, 46fr) minmax(0, 54fr);
+}
+/* The shop on its way in, on the end of your tongue (page.js). It is as wide as it is going to be from the beginning, and nobody can press
+   anything in it yet: whoever is tapping is after a fly */
+#game.pulled {
+  transition: none;
+}
+.pulled #bank {
+  pointer-events: none;
+}
+.pulled :is(#tabs, #panels) {
+  min-width: var(--shop);
+}
+.pulled #panels {
+  box-shadow: 60px 0 0 var(--card); /* it comes a little too far */
+}
+.before {
+  position: fixed;
+  inset: 0;
+  z-index: -1; /* what there was to be seen where the shop is now */
+  width: 100%;
+  height: 100%;
+}
+.pulled #voice.off {
+  transition: none; /* what he said in the opening was larger, and somewhere else */
 }
 #pond {
   position: relative;
@@ -583,18 +613,22 @@ h2 .all:active {
 }
 .pay > small {
   font-size: 13px;
-  min-height: 1.2em;
+  line-height: 1.2;
+  min-height: 1.2em; /* as high as it is with something in it */
   font-weight: 600;
   white-space: nowrap;
 }
 .stretch {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 4px 12px;
+  gap: 0 12px;
   align-items: center;
   width: 100%;
   text-align: left;
-  padding: 2px 0 4px;
+  padding: 0;
+}
+.stretch .price {
+  min-height: 40px;
 }
 .stretch b {
   font: 400 20px/1.1 var(--fat);
@@ -604,7 +638,6 @@ h2 .all:active {
   grid-column: 1/-1;
   position: relative;
   height: 30px;
-  margin-top: 4px;
 }
 .lick .rail {
   position: absolute;
@@ -661,7 +694,8 @@ h2 .all:active {
 .idea.taken > canvas {
   visibility: hidden;
 }
-.idea.taken > :not(canvas) {
+.idea.taken > :not(canvas, .what),
+.idea.taken .what > * {
   opacity: 0.4;
 }
 .idea {
@@ -687,6 +721,9 @@ h2 .all:active {
   font-size: 16px;
   align-self: end;
 }
+.what {
+  display: contents;
+}
 .idea small {
   grid-column: 2;
   align-self: start;
@@ -708,46 +745,183 @@ h2 .all:active {
 }
 .idea .pay {
   gap: 1px;
+  align-self: start;
+}
+.saver .idea .pay {
+  gap: 3px;
 }
 .idea .pay small {
   font-size: 12.5px;
-  min-height: 0;
+  line-height: 1.2;
   align-self: center;
 }
-.idea .pay small:empty {
-  display: none;
+/* Pressed, so that all of it can be read: it grows over whatever is underneath, and nothing moves (unfold() in ui.js) */
+.ideas.grown {
+  z-index: 3;
+}
+.offer.open {
+  align-items: start;
+  z-index: 2;
+}
+.open > .idea {
+  box-shadow:
+    inset 0 0 0 2px var(--line),
+    0 12px 12px -6px rgba(9, 46, 42, 0.4);
+}
+.ideas .open :is(.idea > b, .what small) {
+  -webkit-line-clamp: none;
 }
 #eggSay:focus {
   outline: none;
 }
+/* A row is as high as it is whatever you can pay for, or the list would jump under your finger. So the longest price has its room, or
+   else what is written next to it would have to move over */
 .row {
   display: grid;
-  grid-template-columns: 64px 1fr auto;
-  gap: 2px 12px;
+  grid-template-columns: 56px 1fr minmax(102px, auto);
+  gap: 0 12px;
   align-items: center;
   width: 100%;
   text-align: left;
-  padding: 9px 0;
+  padding: var(--pad, 4px) 0;
   border-top: 2px solid var(--bank);
 }
+.row > span:not(.pay) {
+  line-height: 20px;
+}
 .row canvas {
-  width: 64px;
-  height: 56px;
+  width: 56px !important;
+  height: 49px !important;
+  grid-row: 1/3;
+  justify-self: center;
+}
+.row .pay {
+  grid-area: 1/3;
+  justify-self: end;
+}
+.row .price {
+  min-height: var(--pill, 36px);
+}
+.row .rule {
+  font-size: 13.5px;
+  line-height: 1.22;
+}
+/* somebody you know already */
+.known > canvas {
+  width: 48px !important;
+  height: 42px !important;
+}
+.known .rule {
+  display: none;
+}
+.known > span:not(.pay) {
+  align-self: start;
 }
 .row b {
   font-weight: 800;
   font-size: 17px;
-  line-height: 1.1;
+  line-height: inherit;
+}
+.name {
+  display: flex; /* a long name gives way to the numbers, and the row stays as high as it is */
+  white-space: nowrap;
+}
+.name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* level with the name, so that a row can grow a line without moving what is under your finger */
 .row .pay {
   align-self: start;
-  padding-top: 3px;
+  gap: 3px;
 }
 .row .n {
   font: 400 20px/1 var(--fat);
   color: var(--leaf);
   margin-left: 6px;
+  vertical-align: top;
+}
+.row .plus {
+  font: 700 14px/20px var(--text);
+  color: var(--leaf);
+  margin-left: 5px;
+  vertical-align: top;
+}
+/* how many more until all of them are twice as good, and in the colour of a price once you can have them all */
+#toads {
+  container-type: inline-size;
+}
+.until {
+  grid-area: 2/2/3/4;
+  color: var(--leaf);
+  font: 700 13px/1.15 var(--text);
+  white-space: nowrap;
+}
+/* one line, and no longer than its words, because it can be pressed. If there is no room for the price at the end of it, that goes down to a
+   second one, which nobody can see */
+.row .until {
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  max-height: 1.15em;
+  overflow: hidden;
+}
+.until :is(b, i) {
+  font: inherit;
+}
+.until.now {
+  color: var(--news);
+}
+.row:not(.known) .until {
+  display: none;
+}
+/* where there is room for it next to what is written under the price */
+@container (min-width: 390px) {
+  .row .pay {
+    grid-area: 1/3/3/4;
+  }
+  .until {
+    grid-area: 2/2;
+    margin-right: -20px; /* what is written there is not as wide as the button above it */
+  }
+}
+@container (max-width: 389px) {
+  #toads .offer {
+    --pill: 34px;
+  }
+  .row {
+    grid-template-columns: 46px 1fr minmax(90px, auto);
+    column-gap: 8px;
+  }
+  .row canvas {
+    width: 46px !important;
+    height: 40px !important;
+  }
+  .row .price {
+    gap: 5px;
+    min-width: 80px;
+    padding: 0 8px;
+    font-size: 15.5px;
+  }
+  .row.shy {
+    grid-template-columns: 46px 1fr;
+  }
+}
+/* a phone on its side */
+@container (max-width: 299px) {
+  .until span {
+    display: none;
+  }
+  .row {
+    column-gap: 7px;
+  }
+  .row b {
+    font-size: 15px;
+  }
+  .row .n {
+    font-size: 17px;
+    margin-left: 4px;
+  }
 }
 /* the picture gives a little as well */
 .buy > canvas {
@@ -778,6 +952,10 @@ h2 .all:active {
     translate: 0 -4px;
     scale: 1.05;
   }
+  .until.now:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   .idea:hover,
   .saveup:hover,
   .aim button:hover {
@@ -796,6 +974,27 @@ h2 .all:active {
 .row .live {
   color: var(--ink);
   font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1.2;
+}
+.live :is(b, i) {
+  font: inherit;
+}
+/* where there is a bar under it, it is one line, however long the number gets */
+.live:has(~ .pips:not([hidden])) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@container (max-width: 370px) {
+  .saver .live i {
+    display: none;
+  }
+}
+@container (max-width: 345px) {
+  .live i {
+    display: none;
+  }
 }
 /* a shape in the mist turns out to be somebody */
 .row.seen {
@@ -821,6 +1020,7 @@ h2 .all:active {
   }
 }
 .row.shy {
+  grid-template-columns: 56px 1fr; /* nobody knows yet what they cost */
   pointer-events: none;
 }
 .row.shy > canvas {
@@ -828,10 +1028,10 @@ h2 .all:active {
 }
 .pips {
   display: block;
-  height: 6px;
+  height: 5px;
   border-radius: 9px;
   background: var(--bank);
-  margin-top: 4px;
+  margin: 3px 0;
   overflow: hidden;
   max-width: 220px;
 }
@@ -918,9 +1118,11 @@ h2 .all:active {
 
 #stSay {
   font-weight: 600;
+  font-size: 15px;
+  line-height: 1.25;
   color: var(--soft);
-  margin: 2px 0 4px;
-  min-height: 1.35em;
+  margin: 0 0 3px;
+  min-height: 1.25em;
 }
 .soft {
   color: var(--soft);
@@ -1275,25 +1477,14 @@ em {
   }
 }
 .row ~ .saveup {
-  top: 61px;
+  top: calc(var(--pad, 4px) + var(--pill, 36px) + 5px);
 }
-.saver .row {
-  min-height: 94px;
-}
-.saver .row.shy {
-  min-height: 0;
+.saver .row:not(.shy) {
+  min-height: 74px;
 }
 .idea ~ .saveup {
   right: 10px;
-  top: 46px;
-}
-.saver .idea {
-  padding-block: 7px;
-}
-.saver .idea .pay {
-  align-self: start;
-  justify-content: center;
-  min-height: 61px;
+  top: 49px;
 }
 .saver .idea em {
   margin-top: 2px;
@@ -1302,34 +1493,44 @@ em {
   position: relative;
 }
 .stretch ~ .saveup {
-  top: 49px;
+  top: 43px;
 }
 #pond > .saveup {
   display: none;
 }
 
-/* on a phone, what you can afford is often just out of sight */
+/* what you can afford is often just out of sight */
 .edge {
   position: absolute;
-  left: 50%;
-  translate: -50%;
+  left: 10px; /* neither on the switch nor on a price, and so low that whoever is wholly in sight keeps their name */
   z-index: 3;
-  min-height: 36px;
-  padding: 0 16px;
-  border-radius: 99px;
+  min-height: 26px;
+  padding: 0 14px;
   background: var(--ink);
   color: var(--card);
-  font: 700 14px/1 var(--text);
+  font: 700 13.5px/1 var(--text);
   white-space: nowrap;
 }
 #edgeUp {
-  top: 8px;
+  top: 0;
+  border-radius: 0 0 13px 13px;
+}
+.edge.off {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.edge::after {
+  content: '';
+  position: absolute;
+  inset: -9px -5px;
 }
 .saver #edgeUp {
   top: 62px;
+  border-radius: 13px;
 }
 #edgeDown {
-  bottom: 10px;
+  bottom: env(safe-area-inset-bottom);
+  border-radius: 13px 13px 0 0;
 }
 
 /* something you have just bought, on its way to the pond */
@@ -1352,7 +1553,10 @@ em {
 .reaching .stop b,
 .croaking .stop b,
 .paired .stop b,
-.landed .stop b {
+.titled .stop b,
+.landed .stop b,
+:is(.handful, .reaching, .croaking, .paired, .titled, .landed) .far,
+#hud:has(#buffs > li) ~ #climb .far.aside {
   visibility: hidden;
 }
 #buffs {
@@ -1670,6 +1874,22 @@ body:has(#game.dark) {
 .stop b:empty {
   display: none;
 }
+/* how far it is to the Moon, at the end of all this (chase.js) */
+.far {
+  position: absolute;
+  white-space: nowrap;
+  color: var(--cream);
+  font: 700 13px/1.2 var(--text);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px var(--deep);
+  opacity: 0.9;
+  animation: comes 0.9s;
+}
+@keyframes comes {
+  from {
+    opacity: 0;
+  }
+}
 .stop.next b {
   animation: told 9s forwards;
 }
@@ -1968,6 +2188,12 @@ body:has(#game.dark) {
   margin: 0 -14px 10px;
   padding: 0 14px 4px;
   scrollbar-width: none;
+}
+/* a finger can push the row sideways, and a wheel cannot */
+@media (hover: hover) and (pointer: fine) {
+  .chips {
+    flex-wrap: wrap;
+  }
 }
 .chips button {
   flex: none;
@@ -2505,6 +2731,166 @@ dialog.roll .big {
     --cat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 200'%3E%3Cpath d='M41 202Q39.2 90.4 32 16' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'/%3E%3Crect x='-4.7' y='-2' width='9.3' height='32.5' rx='4.7' transform='translate(32 16) rotate(-3.5)'/%3E%3Cpath d='M32 16l-.4 -9' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
   }
 }
+/* Beside the pond the next improvement is a card, and the ones after it are one line each. As much of what they do as there is room for
+   is under the name, and the rest when you press it. */
+@media (min-width: 980px), (max-height: 430px) and (min-width: 600px) {
+  .ideas {
+    gap: 4px;
+  }
+  .idea {
+    padding: 5px 10px;
+  }
+  .idea .price {
+    min-height: 36px;
+  }
+  .idea .pay {
+    padding-top: 2px; /* so that it does not hang too high when there is nothing written under it */
+  }
+  .idea ~ .saveup {
+    top: 46px;
+  }
+  .line {
+    min-height: 44px;
+    padding-block: 4px;
+    border-radius: 14px;
+  }
+  .line > canvas {
+    width: 30px !important;
+    height: 30px !important;
+    justify-self: center;
+  }
+  .line > b {
+    font-size: 15px;
+    line-height: 1.08;
+  }
+  .line .what small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+    font-size: 12.5px;
+    line-height: 15px;
+  }
+  .idea.line .pay {
+    gap: 2px;
+    padding: 0;
+  }
+  .line .price {
+    min-height: 26px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  .line ~ .saveup {
+    top: 32px;
+  }
+  .line ~ .saveup::after {
+    inset: -2px 0 -6px;
+  }
+  #p-pond h2 {
+    min-height: 40px;
+    margin-bottom: 3px;
+  }
+  #p-pond .seg {
+    padding: 2px;
+  }
+  #ideaBox:not([hidden]) {
+    margin-bottom: 5px;
+  }
+}
+/* A mouse can do with less, so with a mouse more of them fit: the name, and what it does is on a flap that comes out from under the line
+   when you point at it. It lies over the next one, and as soon as you go there it is gone again. */
+@media (min-width: 980px) and (hover: hover) and (pointer: fine) {
+  .ideas:is(:hover, :focus-within) {
+    z-index: 3; /* over the switch below it */
+  }
+  .offer:is(:hover, :focus-within) {
+    z-index: 2;
+  }
+  .line {
+    --ring: 2px;
+    position: relative;
+    grid-template-rows: minmax(36px, auto);
+    min-height: 0;
+    padding-block: 0;
+  }
+  .line > canvas,
+  .idea.line .pay {
+    grid-row: 1;
+  }
+  .line > b,
+  .idea.line .pay {
+    align-self: center;
+  }
+  .idea.line .pay {
+    flex-direction: row-reverse;
+    gap: 8px;
+  }
+  .line .price {
+    width: 92px;
+    min-width: 0;
+    min-height: 28px;
+    padding: 0 6px;
+  }
+  .line .pay small {
+    min-height: 0;
+  }
+  .saver .line .pay small {
+    min-width: 100px;
+  }
+  .line ~ .saveup {
+    inset: 0 110px 0 auto;
+    margin-block: auto;
+  }
+  .line ~ .saveup::after {
+    inset: -7px 0;
+  }
+  .line .what {
+    display: block;
+    position: absolute;
+    inset: calc(100% - 1px) 0 auto;
+    padding: 1px 12px 9px 62px;
+    border-radius: 0 0 14px 14px;
+    background: var(--lift);
+    box-shadow:
+      0 0 0 var(--ring) var(--line),
+      0 12px 12px -6px rgba(9, 46, 42, 0.4);
+    clip-path: inset(1px -14px -24px); /* one piece with the line above it */
+    opacity: 0;
+    pointer-events: none;
+  }
+  .line .what small {
+    display: block;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  /* not at once, or they would all flap while you are only passing */
+  .offer:hover > .line,
+  .offer:hover > .line .what {
+    transition:
+      border-radius 0s 0.09s,
+      box-shadow 0s 0.09s,
+      opacity 0.08s 0.09s;
+  }
+  .offer:hover > .line,
+  .open > .line,
+  .line:focus-visible {
+    border-radius: 14px 14px 0 0;
+    box-shadow:
+      0 calc(var(--ring) * -1) 0 var(--line),
+      calc(var(--ring) * -1) 0 0 var(--line),
+      var(--ring) 0 0 var(--line);
+  }
+  .line:focus-visible {
+    --ring: 3px;
+    --line: var(--gold);
+    outline: none;
+  }
+  .offer:hover > .line .what,
+  .open > .line .what,
+  .line:focus-visible .what {
+    opacity: 1;
+  }
+}
 @keyframes sway {
   from {
     rotate: -0.8deg;
@@ -2550,24 +2936,32 @@ dialog.roll .big {
   }
 }
 @media (max-width: 639px) {
+  /* three fifths of a phone are the pond, and two are the shop. Where there is not much of it the shop gets a little more (below) */
+  #game {
+    --halves: minmax(0, 60fr) minmax(0, 40fr);
+  }
   #game[data-stage='2'] {
-    grid-template-rows: minmax(0, 45fr) minmax(0, 55fr);
+    grid-template-rows: var(--halves);
   }
   #game[data-stage='2']:has(#bank[data-tab='egg']) {
     grid-template-rows: minmax(0, 28fr) minmax(0, 72fr);
   }
   #game.hatching[data-stage='2']:has(#bank[data-tab='egg']) {
-    grid-template-rows: minmax(0, 45fr) minmax(0, 55fr);
+    grid-template-rows: var(--halves);
     transition: grid-template-rows 0.3s cubic-bezier(0.35, 0.2, 0.3, 1);
   }
   #stretchBox .stretch,
   #stretchBox:not(.at) {
     display: none;
   }
+  /* as long as there is nothing else in that corner the post lies in the reeds, and not on whoever you have just bought */
+  #pond:not(:has(#btnCroak.on)) > .post {
+    bottom: 30px;
+  }
   #btnStretch.on {
     position: absolute;
     right: max(8px, env(safe-area-inset-right));
-    bottom: 16px;
+    bottom: 12px; /* what is written under it is clear of the grass */
     display: grid;
     justify-items: center;
     gap: 1px;
@@ -2580,12 +2974,17 @@ dialog.roll .big {
     -webkit-text-stroke: 5px var(--deep);
   }
   #btnStretch .price {
+    min-height: 40px;
     min-width: 84px;
     padding: 0 10px;
     font-size: 16px;
   }
   #btnStretch small {
-    display: none;
+    font: 700 12px/1 var(--text);
+    min-height: 1em;
+    color: var(--cream);
+    paint-order: stroke fill;
+    -webkit-text-stroke: 4px var(--deep);
   }
   /* there it is only offered to whoever has asked, because the water is for flies */
   #pond > .saveup:not([hidden]) {
@@ -2612,8 +3011,26 @@ dialog.roll .big {
     left: 50%;
     width: min(92%, 560px);
   }
+  /* a tab is as easy to hit as it was, and looks a little lower */
+  #tabs {
+    padding-top: 0;
+  }
+  #tabs button {
+    border-top: 5px solid transparent;
+    background-clip: padding-box;
+  }
+  #tabs button.new::after {
+    top: 5px;
+  }
+  #p-pond {
+    padding-top: 4px;
+  }
+  #autoBar {
+    top: -4px;
+    margin-top: -4px;
+  }
   .ideas > .offer {
-    flex: 0 0 272px;
+    flex: 0 0 290px;
     scroll-snap-align: center;
   }
   .ideas {
@@ -2622,45 +3039,159 @@ dialog.roll .big {
     overflow-anchor: none;
     scroll-snap-type: x mandatory;
     margin: 0 -14px;
-    padding: 0 14px 6px;
+    padding: 0 14px;
     scrollbar-width: none;
   }
+  /* two lines of what it does, and no more, so that they are all as high as each other and somebody to buy is still in sight */
   .idea {
-    grid-template-columns: 38px 1fr auto;
-    grid-template-rows: auto 1fr;
-    gap: 3px 9px;
-    padding: 9px 10px;
+    grid-template-columns: 32px 1fr auto;
+    grid-template-rows: minmax(45px, auto) minmax(30px, auto);
+    gap: 0 9px;
+    padding: 5px 9px 6px;
+  }
+  .saver .idea {
+    grid-template-rows: minmax(55px, auto) minmax(30px, auto);
+  }
+  .ideas.grown {
+    padding-bottom: calc(var(--open) + 16px); /* they lie in a box that is only as high as they are */
+    margin-bottom: calc(var(--open) * -1 - 16px);
+  }
+  .idea ~ .saveup {
+    top: 38px;
+    right: 9px;
   }
   .idea canvas {
-    width: 38px;
-    height: 38px;
+    width: 32px !important;
+    height: 32px !important;
     grid-row: 1;
   }
   .idea > b {
     align-self: center;
+    font-size: 15px;
+    line-height: 1.08;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
   .idea .pay {
     grid-area: 1/3;
   }
   .idea .pay .price {
-    min-width: 78px;
-    padding: 0 11px;
+    min-height: 30px;
+    min-width: 76px;
+    padding: 0 10px;
   }
-  .idea small {
+  .what small {
     grid-column: 1/-1;
-  }
-  .saver #p-pond h2 {
-    margin: 6px 0 2px;
-  }
-  .saver #ideaBox h2 {
-    margin: 0 0 4px;
-    min-height: 38px;
+    font-size: 13px;
+    line-height: 15px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
   #p-pond h2 {
-    margin: 12px 0 6px;
+    margin: 3px 0;
+    min-height: 32px;
+    font-size: 18px;
+  }
+  h2 .all,
+  .seg button {
+    position: relative;
+    min-height: 32px;
+    height: 32px;
+  }
+  .seg {
+    padding: 2px;
+  }
+  h2 .all::after,
+  .seg button::after {
+    content: '';
+    position: absolute;
+    inset: -7px 0; /* larger to a finger than they look */
   }
   #stSay {
-    margin: 0 0 10px;
+    margin: 0 0 6px;
+  }
+  /* laying the spawn, what it brings and the gene underneath, all without scrolling. Its joke can be read between two lives */
+  #p-genes {
+    padding-top: 8px;
+  }
+  #metaBox p {
+    font-size: 14.5px;
+    line-height: 1.28;
+  }
+  #btnMeta {
+    min-height: 44px;
+    margin: 7px 0 9px;
+  }
+  #p-genes #gene {
+    padding: 8px 12px;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  #p-genes #gene em {
+    display: none;
+  }
+  /* whoever reigns takes one line, until it is touched */
+  .reign {
+    margin-block: 0;
+    padding-block: 0;
+  }
+  .reign:last-child {
+    margin-bottom: 0;
+  }
+  .reign:not(.open, .here) span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .reign[data-who='couple'] {
+    padding-left: 36px;
+  }
+  .reign canvas {
+    width: 24px !important;
+    height: 22px !important;
+  }
+  /* and all three who want to be king are in sight at once */
+  .wanted {
+    margin-bottom: 5px;
+    padding: 7px 11px 5px;
+  }
+  .wanted > p {
+    margin: 0 0 1px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  #p-pond .wanted:not(.folded) h2 button {
+    margin: -7px -11px -4px;
+    padding: 7px 11px 4px;
+  }
+  .who {
+    grid-template-columns: 44px 1fr auto;
+    gap: 0 9px;
+    margin-bottom: 0;
+    padding: 5px 6px;
+  }
+  .who canvas {
+    width: 44px !important;
+    height: 41px !important;
+  }
+  .who b {
+    align-self: end;
+    font-size: 16px;
+  }
+  .who p {
+    grid-column: 2/3;
+    font-size: 13px;
+    line-height: 1.22;
+  }
+  .choose {
+    grid-area: 1/3/3/4;
+    min-width: 74px;
+    padding: 0 11px;
+    font-size: 15px;
   }
   h2 {
     font-size: 20px;
@@ -2670,22 +3201,6 @@ dialog.roll .big {
   }
   .card > canvas {
     width: 112px !important;
-  }
-  .row {
-    grid-template-columns: 56px 1fr auto;
-    gap: 2px 10px;
-  }
-  .row canvas {
-    width: 56px;
-    height: 49px;
-  }
-  .row.shy {
-    padding: 5px 0;
-  }
-  .row.shy canvas {
-    width: 42px !important;
-    height: 37px !important;
-    justify-self: center;
   }
   #hud {
     max-width: 70%;
@@ -2722,6 +3237,16 @@ dialog.roll .big {
     grid-template-columns: minmax(0, 1fr) 316px;
     transition: none;
   }
+  .idea {
+    column-gap: 8px;
+    padding-inline: 8px;
+  }
+  .idea ~ .saveup {
+    right: 8px;
+  }
+  .line {
+    grid-template-columns: 30px 1fr auto;
+  }
   .two {
     display: block !important;
   }
@@ -2740,6 +3265,45 @@ dialog.roll .big {
   #climb {
     top: 58px;
     bottom: 20px;
+  }
+}
+/* most phones, as long as the browser keeps its own bars on the screen */
+@media (max-width: 639px) and (max-height: 739px) {
+  #game {
+    --halves: minmax(0, 55fr) minmax(0, 45fr);
+  }
+  #p-pond {
+    padding-top: 2px;
+  }
+  #autoBar {
+    top: -2px;
+    margin-top: -2px;
+  }
+  #p-pond h2 {
+    margin: 1px 0;
+    min-height: 28px;
+  }
+  h2 .all,
+  .seg button {
+    min-height: 28px;
+    height: 28px;
+  }
+  h2 .all::after,
+  .seg button::after {
+    inset: -8px 0;
+  }
+  .idea {
+    padding: 4px 9px;
+  }
+  .idea ~ .saveup {
+    top: 37px;
+  }
+  #toads {
+    --pad: 3px;
+  }
+  .row .rule {
+    font-size: 12.5px;
+    line-height: 1.16;
   }
 }
 @media (max-width: 639px) and (max-height: 700px) {
@@ -2765,6 +3329,11 @@ dialog.roll .big {
   .saveup {
     width: 96px;
     font-size: 12px;
+  }
+}
+@media (min-width: 980px) and (pointer: coarse) {
+  .saver .row:not(.shy) {
+    min-height: 84px; /* so that a finger finds Save up */
   }
 }
 @media (pointer: coarse) {

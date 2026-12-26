@@ -427,6 +427,7 @@
   function stepCroak(dt) {
     if (!C) return;
     if (quiet()) return settle();
+    TE.game.waitStreak(); // there is not a fly left in the sky, so a run waits until there is
     const c = C,
       was = c.t,
       q = V.hero,
@@ -1427,7 +1428,7 @@
     if (n < (g.state.life.caught < 60 ? 8 : 3) || V.only) return; // to begin with there is a toad, and a fly, and nothing else
     const D = g.derived,
       q = V.hero,
-      small = H < 460,
+      small = V.phone, // it is beside your head there, and out of the narrator's way
       times = 1 + Math.min(n, D.streakCap) * D.streakStep,
       top = n >= D.streakCap,
       full = clamp(st.full || 0, 0, 1),
@@ -1435,7 +1436,7 @@
       gone = clamp((st.left / D.streakTime) * 3, 0, 1), // it shrinks away in its last moments
       king = small && V.toads.some(o => o.reigns === 'king'), // and it is in front of nobody with a crown (court.js)
       dx = small ? (king ? 1.66 : 1.02) : 0.74,
-      dy = small ? 0.7 : V.others.length ? 0.3 : 0.08,
+      dy = small ? (V.others.length ? 1.1 : 0.7) : H - q.y < 80 ? 0.4 : V.others.length ? 0.3 : 0.08, // clear of two lines at your feet, or of three
       k = 1 - Math.exp(-7 * Math.max(0, V.t - hung.t));
     hung = { t: V.t, x: hung.x + (dx - hung.x) * k, y: hung.y + (dy - hung.y) * k };
     const x = q.x - q.size * hung.x,
@@ -1445,6 +1446,7 @@
       thump = V.calm ? 0 : Math.max(0, 1 - (V.t - beatAt) / 0.2),
       R = Math.max(24, U * 0.046) * (0.7 + 0.3 * gone) * (1 + 0.13 * kick + 0.2 * thump),
       w = Math.max(4, R * 0.17);
+    V.disc = { x, y, r: R + w, t: V.t }; // numbers keep out of its way
     if (soon) shine(c, '255,226,122', x, y, R * 1.9, R * 1.9, 0.45 + 0.4 * thump);
     c.beginPath();
     c.arc(x, y, R + w * 0.8, 0, TAU);

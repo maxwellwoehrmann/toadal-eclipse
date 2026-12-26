@@ -15,7 +15,7 @@ The game itself:
 | `js/text.js` | The narrator, the toads' names and small talk, the fly's letters, the warts (achievements). |
 | `js/core.js` | The rules. No drawing, so it also runs without a screen. |
 | `js/main.js` | The story, saving, settings, the clock. |
-| `js/ui.js`, `page.js` | The shop, the count, the Gene Pool, hats, the field guide; and what crosses from the pond to the page: your tongue, and the evening. |
+| `js/ui.js`, `page.js` | The shop, the count, the Gene Pool, hats, the field guide; and what crosses from the pond to the page: your tongue, which also fetches the shop the first time, and the evening. |
 | `js/scene.js` | The pond: flies, tongues, the long lick, and what is drawn in which order. The top of the file says how to join in from another file. |
 | `js/finale.js` | The ending. Do not read this one before you have seen it. |
 
@@ -30,9 +30,11 @@ What it feels like. None of these change a number, and each can be read by itsel
 | `js/pairs.js` | Two odd flies that belong together, and what the two of them make. |
 | `js/swarms.js` | What happens in the sky: the midges in the evening, and the fly-past. |
 | `js/arrivals.js`, `deliveries.js`, `crowd.js` | Everybody who moves in, everything you have delivered, and what they all do when nothing is happening. |
+| `js/gerald.js` | The first fly that somebody else catches. Once ever, and it takes about as long as a blink. |
 | `js/answers.js`, `answers-far.js`, `answers-you.js`, `answers-hats.js` | What everything does when you tap it: the rule, the sky, the house and the tune; the far bank and the other ponds; your own face; your hats. |
 | `js/water.js` | What the pond does under a finger: drops, wakes, lily pads that rock, tadpoles, reeds, the strings of the web. |
 | `js/bets.js` | Somebody says that you cannot do something. |
+| `js/chase.js` | The one that gets away: a fly in front of the Moon, once, at the twentieth catch. What comes of it: the title, and the line from the ladder to the Moon. |
 | `js/court.js` | Late in every life the frogs want a king, and from the second life on, if there is time, a queen as well: the three who offer, the card on which you choose, and whoever sits beside you afterwards. What each of them brings is in `X.ROYALS` in `data.js`. |
 | `js/lives.js` | Between two lives: the farewell, the egg and the hatch. |
 | `js/guests.js`, `callers.js` | Who comes down to the water when you sit still: the rules and words, and the drawings. |

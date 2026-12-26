@@ -153,6 +153,9 @@
       return 300 + (Math.floor((n - 300) / 100) + 1) * 100;
     }
 
+    // How many more of a kind it takes until every one of them is twice as good. The axolotl never is, nor is she who catches nothing.
+    const toTwice = id => (id !== 'axolotl' && X.TOAD[id].rate ? nextStep(bought(id)) - bought(id) : 0);
+
     const owned = u => !!S.up[u.id] || (!!u.keep && !!S.flags['k_' + u.id]); // a toad does not forget how to do things
     function recalc() {
       dirty = false;
@@ -241,8 +244,11 @@
         ? (0.03 / 60) * x('cane.rate') * (ownCane + (S.free.cane || 0)) * Math.max(0, 1 - (S.free.cane || 0) / (D.caneCap || 1))
         : 0;
 
+      // How much of what the pond makes in a second is in every catch of yours as well. From the first toad on that is a hundredth. 'Eat with
+      // the family' puts two in its place, and whatever else you have learned or are wearing comes on top.
+      D.share = add('share') + (D.total && !S.up.share1 ? X.SHARE : 0);
       const own = (1 + add('click')) * x('click') * all,
-        cut = D.perSecAll * add('share');
+        cut = D.perSecAll * D.share;
       D.click = (own + cut) * x('hand');
       D.clickOn = (own * x('bounce.share') + cut * Math.min(1, 0.2 * x('bounce.share'))) * x('hand');
       D.reflex = add('reflex');
@@ -348,6 +354,8 @@
     }
     const noWeather = () => x('never.rain') > 1 || wetPond(); // where it never rains, or never stops, nobody sells you more of it
     const upOpen = u => !owned(u) && !u.royal && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
+    // How many stretches it is from here to somewhere.
+    const stretchesTo = m => Math.max(0, Math.ceil(Math.log(m / D.reach) / Math.log(D.ratio) - 1e-9));
     function buyUp(id) {
       const u = X.UP[id];
       if (!u || !upOpen(u) || !pay(upCost(u))) return false;
@@ -459,9 +467,12 @@
     function eat(still, bounced, k) {
       const st = chew(),
         crit = Math.random() < D.crit,
-        v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + (k === 1 ? 0 : st.rest || 0),
+        // half a fly is kept for the next one, or a good run would be worth nothing to begin with. Before there is a toad, a fly is a fly
+        keep = D.total > 0 || k !== 1,
+        rest = keep ? st.rest || 0 : 0,
+        v = (bounced ? D.clickOn : D.click) * streakMult() * k * (crit ? 5 : 1) * (still === 2 ? 2 : still ? D.settled : 1) + rest,
         n = Math.max(1, Math.floor(v));
-      if (k !== 1) st.rest = Math.max(0, Math.min(1, v - n)); // half a fly is kept for the next one
+      if (keep) st.rest = Math.max(0, Math.min(1, v - n));
       gain(n);
       st.sum = (st.sum || 0) + n;
       S.run.hand += n;
@@ -515,6 +526,10 @@
     const holdStreak = () => {
       if (S.streak.n) S.streak.left = Math.max(S.streak.left, D.streakTime);
       S.quiet = 0;
+    };
+    // Nor is it while you are paying for something, or while everybody croaks and there is not a fly left in the sky. Neither of those wakes anybody.
+    const waitStreak = () => {
+      if (S.streak.n) S.streak.left = Math.max(S.streak.left, D.streakTime);
     };
     function fill() {
       const st = S.streak;
@@ -707,6 +722,7 @@
       if (!D.canCroak || S.croak > 0) return false;
       const n = Math.max(1, Math.floor(seconds(D.croakSecs) + D.click * D.swarm * x('croak.power')));
       gain(n);
+      waitStreak();
       S.croak = D.croakCool;
       S.run.croaks++;
       S.life.croaks++;
@@ -872,7 +888,8 @@
     // Spawn is paid on every fly you have ever eaten, less what has been paid already, so only going further than before is worth anything.
     const worth = made => (made < X.META_AT ? 0 : X.SPAWN.k * Math.pow(made / X.META_AT, X.SPAWN.pow));
     const spawnFor = made => Math.max(0, Math.floor((worth(made) - S.based) * x('spawn')));
-    const madeFor = spawn => X.META_AT * Math.pow((spawn / x('spawn') + S.based) / X.SPAWN.k, 1 / X.SPAWN.pow); // flies ever eaten to get that much
+    // Flies ever eaten to get that much. Below META_AT there is none at all, however little is asked for.
+    const madeFor = spawn => X.META_AT * Math.max(1, Math.pow((spawn / x('spawn') + S.based) / X.SPAWN.k, 1 / X.SPAWN.pow));
     function metamorphose() {
       recalc();
       if (!D.canMeta) return false;
@@ -1148,6 +1165,7 @@
     // It has been bought, by whoever it was. If that was only some of them, you go on saving for the rest.
     function got(k, id, n = 1) {
       const q = S.save;
+      if (!auto) waitStreak(); // a hand that is paying cannot catch anything
       if (q && q.k === k && q.id === id) S.save = q.n > n ? { ...q, n: q.n - n } : null;
     }
     function saveUp() {
@@ -1224,9 +1242,11 @@
       bought,
       steps,
       nextStep,
+      toTwice,
       toadCost,
       toadMax,
       stretchCost,
+      stretchesTo,
       upCost,
       geneCost,
       geneOpen,
@@ -1254,6 +1274,7 @@
       catchString,
       mouthful,
       holdStreak,
+      waitStreak,
       catchSpecial,
       canLick,
       cheer,

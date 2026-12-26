@@ -1063,7 +1063,10 @@
     }
     if (p.n > 1 || (!first && !p.first)) count(p.id, p.n);
     if (first && (p.n === 1 || p.first)) meet(first); // a crowd introduces itself
-    if (p.first) V.after(p.id === 'flying' ? SLAP + 0.2 : first ? until(first.show) : 0.2, () => TE.main.voice(X.TOAD[p.id].hello, { p: 3 }));
+    if (!p.first) return;
+    const at = p.id === 'flying' ? SLAP + 0.2 : first ? until(first.show) : 0.2;
+    TE.ui.hold(at + 0.2);
+    V.after(at, () => TE.main.voice(X.TOAD[p.id].hello, { p: 3, cue: 1, tag: p.id })); // everybody is looking at them just now
   }
   // One number for each kind, that adds itself up for as long as you go on, and a note that goes up with it.
   const counts = [],
@@ -1125,16 +1128,22 @@
   const signs = [];
   let nextAt = 0;
   function double(id) {
+    const by = Math.pow(2, lately.id === id ? Math.max(1, lately.k) : 1),
+      // Not in front of the Moon while there is nothing else in the sky, nor under the title. It keeps until that has gone.
+      go = left => (left > 0 && V.stage.chase() ? V.after(0.25, () => go(left - 0.25)) : twice(id, by));
+    go(12);
+    return by;
+  }
+  function twice(id, by) {
     const list = V.toads.filter(q => q.id === id && !q.up && !q.home).sort((a, b) => a.x - b.x),
-      by = Math.pow(2, lately.id === id ? Math.max(1, lately.k) : 1),
       word = '×' + TE.fmt(by),
       wait = Math.max(0, nextAt - V.t, V.big);
-    if (shut() || (!list.length && id !== 'flying')) return by;
+    if (shut() || (!list.length && id !== 'flying')) return;
     if (wait > 1.5) {
       // two are waiting already, and that is enough: the rest only say it
       if (signs.length < 4) signs.push({ word, t: -0.05, small: 1, at: above(id) });
       if (!V.calm) for (const q of list) V.after(rnd(0, 0.2), () => V.hop(q, 0.7));
-      return by;
+      return;
     }
     nextAt = V.t + wait + 1.05;
     V.after(wait, () => {
@@ -1157,7 +1166,6 @@
         });
       }
     });
-    return by;
   }
   // Not everybody has a tongue to do it with.
   const FLOURISH = {

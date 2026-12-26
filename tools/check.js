@@ -604,6 +604,180 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   ok(isFinite(h.state.streak.full || 0) && isFinite(h.state.flies) && h.state.life.bestLick === 2, 'an older save can be played with the longer tongue');
   ok(h.state.flags.tune === S.flags.tune, 'the pond still knows its tune next week');
 }
+// What your own hand is worth. From the first toad on a hundredth of what the pond makes in a second is in every catch, and nothing is
+// lost in the rounding.
+{
+  const g = fresh(),
+    S = g.state;
+  ok(g.recalc().share === 0, 'before there is a toad, there is nothing to share');
+  for (let i = 0; i < 12; i++) ok(g.catchFly('fly').n === 1, 'and the first flies of all are one fly each');
+  const w0 = g.derived.x('hand'),
+    own = g.derived.click;
+  S.toads.common = 1;
+  g.recalc();
+  ok(g.derived.share === X.SHARE && Math.abs(g.derived.click - own - 0.01 * g.derived.perSecAll * w0) < 1e-9, 'then it is a hundredth');
+  g.derived.crit = 0;
+  let n = 0;
+  for (let i = 0; i < 200; i++) n += g.catchFly('fly').n;
+  const more = n / 200 / g.derived.click;
+  ok(more > 1.17 && more < 1.2, `a run that is worth a fifth more brings a fifth more, however small the numbers are: ×${more.toFixed(3)}`);
+  Object.assign(S.toads, { common: 60, peeper: 40, redeye: 20 });
+  g.recalc();
+  g.derived.crit = 0;
+  ok(g.catchFly('fly').n >= g.derived.perSecAll * 0.01, 'and it grows with the pond');
+  const near = (a, b, m) => ok(Math.abs(a - b) < 1e-9, `${m}: ${a}`),
+    share = () => g.recalc().share;
+  S.up.share1 = 1;
+  near(share(), 2 * X.SHARE, 'to eat with the family doubles it');
+  ok(X.UP.share1.does.includes(`adds ${200 * X.SHARE}% of what the pond makes`), 'as it says');
+  const bounce = g.derived.clickOn - own * g.derived.x('bounce.share');
+  ok(Math.abs(bounce / (g.derived.click - own) - 0.2) < 0.02, 'a bounce still adds a fifth of that');
+  // what a gene, a hat or a later improvement promises on top is true from the first catch of a life
+  for (const [add, on] of [
+    [0.008, v => (S.genes.table = v)],
+    [0.03, v => ((S.hats.crown = v), (S.worn = v ? ['crown'] : []))],
+    [0.02, v => (v ? (S.up.share2 = 1) : delete S.up.share2)]
+  ])
+    for (const family of [0, 1]) {
+      if (family) S.up.share1 = 1;
+      else delete S.up.share1;
+      on(0);
+      const was = share();
+      on(1);
+      near(share() - was, add, `${add * 100}% more is ${add * 100}% more, ${family ? 'with' : 'without'} the family`);
+      on(0);
+    }
+}
+// A hand that is paying for something, or a croak that has eaten the whole sky, does not end a run. Nobody is woken by either.
+{
+  const g = fresh(),
+    S = g.state;
+  S.life.caught = 100;
+  S.up.croak1 = 1;
+  g.gain(1e9);
+  g.recalc();
+  const run = (what, fn) => {
+    S.streak = { n: 30, left: 0.1 };
+    S.quiet = 77;
+    const ok1 = fn();
+    ok(ok1 && S.streak.n === 30 && S.streak.left >= g.derived.streakTime, `a run goes on when you ${what}`);
+    ok(S.quiet === 77, 'and it is as quiet as it was');
+  };
+  run('buy a toad', () => g.buyToad('common', 3));
+  run('stretch', () => g.buyStretch());
+  run('improve yourself', () => g.buyUp('spit1'));
+  run('croak', () => g.croak());
+  S.streak = { n: 0, left: 0 };
+  g.buyToad('common');
+  ok(S.streak.left === 0, 'but nobody can buy themselves a run');
+  S.genes.toadbuy = 1;
+  S.auto.toads = 1;
+  g.recalc();
+  ok(g.buying('toads'), 'an instinct goes shopping');
+  S.streak = { n: 30, left: g.derived.streakTime };
+  const had = S.toads.common;
+  for (let i = 0; i < 40; i++) g.tick(0.1);
+  ok(S.toads.common > had && S.streak.n === 0, 'and what it buys by itself keeps no run alive');
+}
+// Whoever you have paid for is sitting there, and Gerald's first fly is a scene, once ever.
+{
+  const src = fs.readFileSync(J('scene.js'), 'utf8'),
+    clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
+    show = eval('(' + src.match(/const showCount = (n => [^;]+);/)[1] + ')'),
+    seats = eval('(' + src.slice(src.indexOf('const SEATS = ') + 14, src.indexOf('};', src.indexOf('const SEATS = ')) + 1) + ')');
+  ok(clamp(9, 0, 5) === 5 && [0, 1, 2, 3, 4, 5].every(n => show(n) === n) && show(4000) === 5, 'the first five of a kind are drawn one for one');
+  ok(Object.values(seats).reduce((n, q) => n + q.length, 0) === 46, 'and there are never more than 46 of them');
+  const [, above, aim] = src.match(/const ABOVE = (\d+),\s+aim = \(\) => (\(\{.+\}\));/),
+    at = (y, mouse) => new Function('S', 'ABOVE', 'return ' + aim)({ ptr: { x: 7, y, mouse } }, +above).y;
+  ok(at(200, true) === 200 && at(200, false) === 145, 'the end of the tongue is where the mouse is, and 55 pixels above a finger');
+  ok(at(30, false) <= 20 && at(30, false) > 0 && at(90, false) > at(60, false), 'and with a finger as well there is nothing in the sky that is out of reach');
+
+  // The scene itself, on a pond that is only made of cardboard.
+  const was = { scene: TE.scene, audio: TE.audio, ui: TE.ui, main: TE.main, arrivals: TE.arrivals, game: TE.game },
+    play = saved => {
+      const g = (TE.game = TE.createGame(saved, 0)),
+        did = { scenes: 0, told: 0, others: 0 };
+      let step = null;
+      const q = { id: 'common', i: 0, u: 0.4, size: 28, busy: 0, sqv: 0 },
+        V = (TE.scene = {
+          ...{ t: 0, U: 390, W: 390, H: 380, hz: 0.55, hudW: 90, hudH: 50, ptr: {}, stage: {}, owed: {}, tongues: [], BEAT: 0.03 },
+          hero: { hero: true, size: 84, gulp: 0 },
+          toads: [q],
+          flies: [{ x: 230, y: 110, size: 20, grow: 1 }],
+          join: (k, fn) => (step = fn),
+          autoLick: () => did.others++,
+          plain: f => !f.held && !f.dead,
+          taken: () => false,
+          mouthOf: () => ({ x: 153, y: 201 }),
+          shoot: (q, f, o) => (did.scenes++, o.onHit({}), o.onHome({})),
+          after: (s, fn) => fn(),
+          ...Object.fromEntries(['stick', 'hit', 'hop', 'pop', 'bang', 'above'].map(k => [k, () => 1]))
+        });
+      TE.audio = { next: s => ({ at: 0, wait: s, k: 0 }), sfx() {} };
+      TE.ui = { owe: n => () => (did.told += n), showing: () => did.busy > V.t, telling: () => false, hold() {} };
+      TE.main = { voice: () => true };
+      TE.arrivals = { watch() {}, face: () => [0, 0] };
+      delete require.cache[require.resolve(J('gerald.js'))];
+      require(J('gerald.js'));
+      const go = secs => {
+        for (let i = 0; i < secs * 20; i++) {
+          V.t += 0.05;
+          V.flies.forEach(f => (f.held = false));
+          step(0.05);
+          g.tick(0.05);
+        }
+      };
+      g.on('lick', p => TE.scene.autoLick(p.id, p.n));
+      return { g, V, did, go };
+    };
+  // Somebody is just being told about something else: he waits for that, but not for ever.
+  for (const [busy, from, to] of [[6, 6, 6.6], [60, 8, 9.5]]) {
+    const E = play(null);
+    E.go(0.1);
+    E.g.gain(1e4);
+    E.g.state.life.caught = E.g.state.run.caught = 12;
+    E.g.buyToad('common');
+    E.did.busy = busy;
+    let at = 0;
+    while (!E.did.scenes && at < 20) E.go(0.1), (at += 0.1);
+    ok(at > from && at < to, `he catches one when it has been read, after ${at.toFixed(1)} seconds, and at the latest after ${to}`);
+  }
+  const A = play(null);
+  A.go(0.1);
+  A.g.gain(1e4);
+  A.g.state.life.caught = A.g.state.run.caught = 12;
+  A.g.buyToad('common');
+  A.go(3);
+  ok(A.did.scenes === 0, 'he has to earn it first');
+  const kept = JSON.parse(JSON.stringify(A.g.state)); // the page is reloaded just now
+  A.go(4);
+  ok(A.did.scenes === 1 && A.did.told === 1 && A.did.others === 0, `then he catches one, and it is one: ${JSON.stringify(A.did)}`);
+  A.go(20);
+  ok(A.did.scenes === 1 && A.did.others > 2, 'and after that he is one of them');
+  const B = play(kept);
+  B.go(12);
+  ok(B.did.scenes === 1, 'it is not lost if you leave before it');
+  const C = play(JSON.parse(JSON.stringify(A.g.state)));
+  C.go(12);
+  C.g.gain(1e4);
+  C.g.buyToad('common', 3);
+  C.go(12);
+  ok(C.did.scenes === 0 && C.did.others > 3, 'and does not come again');
+  // an old pond, from before any of this: in its first life, and in a later one
+  for (const metas of [0, 7]) {
+    const old = JSON.parse(JSON.stringify(A.g.state));
+    old.life.metas = metas;
+    if (metas) (old.toads = {}), (old.flies = 1e4);
+    const D = play(old);
+    D.go(1);
+    D.g.buyToad('common', 2);
+    D.go(12);
+    ok(D.did.scenes === 0, `nor on a pond that is ${metas ? 'many lives' : 'a few minutes'} old`);
+  }
+  Object.assign(TE, was);
+  const said = fs.readFileSync(J('gerald.js'), 'utf8').match(/voice\('([^']+)'/)[1];
+  ok(said.length <= 62, 'he can be quoted in one breath, on a phone as well');
+}
 // 8. Two odd flies that belong together.
 {
   const kinds = new Set(X.PAIRS.flatMap(p => [p.a, p.b])),
@@ -794,12 +968,88 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
         ['soft', 'lift'],
         ['soft', 'bank'],
         ['leaf', 'card'], // and the other way round, on a switch that is on
-        ['news', 'bank']
+        ['news', 'bank'],
+        ['news', 'card'] // eight more, and you can have them all now
       ]) {
         const r = ratio(colour(text, dark, tint, all), colour(on, dark, tint, all));
         ok(r >= 4.5, `${text} on ${on} at ${name}, ${dark ? 'dark' : 'light'} device: ${r.toFixed(2)}`);
       }
   }
+}
+// 10a. The shop. What it says about a doubling, a stretch or a wait is true to the last fly.
+{
+  const g = fresh(),
+    S = g.state,
+    D = g.derived,
+    m = TE.missing;
+  for (const T of X.TOADS.concat(X.AXOLOTL))
+    for (const own of [1, 9, 10, 24, 49, 160, 299, 300, 399, 1000]) {
+      const axo = T.id === 'axolotl';
+      if (axo) S.axo = own;
+      else S.toads[T.id] = own;
+      g.recalc();
+      const k = g.toTwice(T.id);
+      if (axo || !T.rate) ok(k === 0, `${T.id} never doubles, so nobody says so`);
+      else ok(k > 0 && g.steps(own + k) === g.steps(own) + 1 && g.steps(own + k - 1) === g.steps(own), `${own} ${T.id}: ${k} more, and not one fewer`);
+    }
+  ok(X.TOADS.filter(T => !T.rate).map(T => T.id).join() === 'surinam', 'only one of them catches nothing');
+}
+{
+  const g = fresh(),
+    S = g.state,
+    D = g.derived;
+  g.gain(1e6);
+  g.buyToad('common', 23);
+  const k = g.toTwice('common'),
+    each = D.toad.common.each,
+    was = D.income,
+    said = g.wouldAdd('common', k),
+    cost = g.toadCost('common', k),
+    had = S.flies;
+  ok(k === 2 && g.buyToad('common', k), 'two more common toads, and there are twenty-five');
+  ok(Math.abs(D.toad.common.each / each - 2) < 1e-9, 'and every one of them is twice as good');
+  ok(Math.abs(D.income / was - 1 - said) < 1e-9 && had - S.flies === cost, `for the price it said, and with what it said: +${Math.round(said * 100)}%`);
+  // so many to go, and with the last of them you are there
+  S.flags.bent = 1;
+  for (let i = 0, last = 0; i < 6; i++) {
+    const n = g.stretchesTo(g.ladder[S.run.marks].m),
+      at = S.run.marks;
+    S.flies = 1e30;
+    if (n > 1) g.buyStretch(n - 1);
+    ok(n > 0 && S.run.marks === at && g.stretchesTo(g.ladder[at].m) === 1, `${n} to go to the ${g.ladder[at].id}, and one before that you are not there`);
+    g.buyStretch();
+    ok(S.run.marks > at, 'and then it gets there');
+  }
+}
+{
+  // as long as you can count along, it counts; after that it tells the time; and it never gives up on ten flies
+  const m = TE.missing;
+  ok(m(4, 0.2, 0.2) === '4 more flies' && m(3.2, 0, 0) === '4 more flies' && m(1, 0, 0) === '1 more fly' && m(30, 2.9, 40) === '30 more flies', 'thirty flies can be counted');
+  ok(m(31, 2.9, 2.9) === 'in ' + TE.span(31 / 2.9) && m(4, 3, 3) === 'in ' + TE.span(4 / 3), 'and after that it is a matter of time');
+  for (const pond of [0, 0.2, 2.9]) for (let n = 1; n <= 30; n++) ok(!/while|in /.test(m(n, pond, pond)), `${n} flies at ${pond} a second are not a while`);
+  ok(m(1e12, 1, 1) === 'a while yet' && !/NaN|Inf/.test(m(1e300, 5, 0)), 'only what is not coming this month is');
+}
+{
+  // The page itself needs a screen, so this only reads it. Nothing in the list may take up more room, or less, because you can suddenly pay.
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'style.css'), 'utf8').replace(/\/\*[^]*?\*\//g, ''),
+    room = /(^|[;\s])((min-|max-)?(height|width)|padding|margin|display|font|line-height|grid|gap|border(-width)?|position|flex)[\w-]*:/;
+  for (const [, who, what] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+    if (/\.(can|now)\b/.test(who)) ok(!room.test(what), 'being able to pay moves something: ' + who.trim().replace(/\s+/g, ' '));
+  const ui = fs.readFileSync(J('ui.js'), 'utf8');
+  for (const c of ['line', 'open', 'grown', 'known', 'now', 'until', 'plus', 'name', 'what', 'taken'])
+    ok(new RegExp(`['" .]${c}['" ]`).test(ui) && new RegExp(`\\.${c}\\b`).test(css), 'the shop and its stylesheet use the same word: ' + c);
+  // The first shop comes in on the end of your tongue, once ever. Whoever has a pond already never sees that, and in Calm nothing slides.
+  const page = fs.readFileSync(J('page.js'), 'utf8'),
+    main = fs.readFileSync(J('main.js'), 'utf8');
+  ok(/L\.metas \|\| \$\('#game'\)\.dataset\.stage !== '1'\) return;[^]{0,200}L\.caught >= 6\) F = /.test(page), 'the tongue only goes for a shop that is not there yet, and only in the first life');
+  ok(/if \(stage > 1 && TE\.page\.fetching\(\)\) return;[^\n]*\n\s*U\.stage\(stage\);/.test(main), 'and the story waits for it');
+  ok(/soft: V\.calm/.test(page) && /if \(!F\.soft\) return;/.test(page) && /'resize', \(\) => F/.test(page), 'in Calm it comes up slowly, and it does not mind being turned round');
+  ok(/noHero = true;\s*TE\.mirror\.again\(\);\s*V\.bg\.back\([^\n]*\s*V\.noHero = false;/.test(page) && /again: \(\) =>/.test(fs.readFileSync(J('mirror.js'), 'utf8')), 'and he is not in the water where he does not sit any more');
+  ok(TE.text.SAY.shop.length <= 62 && /SAY\.shop/.test(page), 'and what he says about it fits on a phone in one breath');
+  ok(/60fr\) minmax\(0, 40fr\)/.test(css) && /max-height: 739px\) \{\s*#game \{\s*--halves: minmax\(0, 55fr\) minmax\(0, 45fr\)/.test(css), 'three fifths of a phone are the pond, and a little less where it is short');
+  // where the Moon stands on a phone, and the town in the drain that is lower there
+  const drain = fs.readFileSync(J('ponds-a.js'), 'utf8');
+  ok(/S\.moon\.x = lerp\(0\.64, 0\.79, clamp\(\(S\.W - 430\)/.test(fs.readFileSync(J('scene.js'), 'utf8')) && (drain.match(/moonAt\(\)/g) || []).length === 2 && !/[*-] 0\.79\b/.test(drain), 'the skyline follows the Moon');
 }
 // 11. What happens in the sky: js/swarms.js moves it about, but what it is worth is decided here.
 {
@@ -1573,6 +1823,309 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   const again = TE.createGame(JSON.parse(JSON.stringify(S)), 0);
   for (let i = 0; i < 4; i++) again.tick(1);
   ok(again.state.worn.join() === 'propeller', 'and after a reload');
+}
+// 16. The first hour. How far it is to the first egg is counted down to nothing, never past it.
+{
+  const g = TE.createGame(null, 0),
+    S = g.state;
+  for (const f of [0.05, 0.3, 0.9, 0.96, 0.999]) {
+    S.life.made = S.run.made = X.META_AT * f;
+    const need = g.madeFor(g.recalc().spawnNow + 1) - S.life.made;
+    ok(!g.derived.canMeta && Math.abs(need - X.META_AT * (1 - f)) < 1, `at ${f} of the way there are ${Math.round(X.META_AT * (1 - f))} flies to go, not ${Math.round(need)}`);
+  }
+  // and the same in hundredths, on the tab
+  for (const [f, says] of [[0.04, 4], [0.12, 12], [0.5, 50], [0.99999, 99]]) {
+    S.life.made = S.run.made = X.META_AT * f;
+    ok(Math.floor(g.ripe() * 100) === says && !g.recalc().canMeta, `Genes ${says}%, and no egg yet`);
+  }
+  S.life.made = S.run.made = X.META_AT;
+  g.recalc();
+  ok(g.derived.canMeta && g.derived.spawnNow > 0 && g.madeFor(g.derived.spawnNow + 1) > S.life.made, 'and then it can be laid, and the next one is still to come');
+}
+// 17. The narrator. ui.js needs a page, so he is cut out of it and given a clock and somebody to talk to.
+{
+  const t = fs.readFileSync(J('ui.js'), 'utf8'),
+    code = t.slice(t.indexOf('/* ---------- the voice'), t.indexOf('  // Change what is in a box without losing')),
+    narrator = (wide, tall = 500) => {
+      let now = 1e6;
+      const off = new Set(['off']),
+        v = { textContent: '', classList: { add: k => off.add(k), remove: k => off.delete(k), contains: k => off.has(k), toggle: () => 0 } },
+        W = { scene: { H: tall, welcome: () => false }, moments: { now: null }, chase: { now: null } },
+        f = new Function(
+          'TE, $, clamp, document, performance, innerWidth',
+          `let talk = [], talkT = 0, talkP = 0; ${code}; return { voice, speak, breaths, mute, hold, queue: () => talk }`
+        )(W, () => v, (a, b, c) => Math.max(b, Math.min(c, a)), { querySelector: () => v }, { now: () => now }, wide),
+        heard = []; // what there was to read, and for how long
+      const go = secs => {
+        for (let i = 0; i < secs * 10; i++) {
+          now += 100;
+          f.speak(0.1);
+          const s = off.has('off') ? '' : v.textContent,
+            last = heard[heard.length - 1];
+          if (last && last[0] === s) last[1] += 0.1;
+          else heard.push([s, 0.1]);
+        }
+      };
+      return { ...f, W, heard, go, said: () => heard.map(h => h[0]).filter(Boolean).join(' | ') };
+    },
+    enough = s => 0.75 * (0.8 + s.length * 0.042); // for this long, and it has been read
+  const words = 'fly toad pond moon tongue reed gnome daisy nobody somebody quietly again never wet green spoon cow hat evening'.split(' '),
+    line = (id, long) => {
+      let s = 'Number ' + id;
+      while (s.length < long) s += ' ' + words[Math.floor(Math.random() * words.length)];
+      return (s.length > 62 ? s.replace(/^(.{20,50}?) /, '$1. ') : s) + '.';
+    };
+  let said = 0,
+    lost = '',
+    twice = '',
+    mixed = '',
+    again = 0;
+  for (let k = 0; k < 500; k++) {
+    const him = narrator(k % 2 ? 390 : 1280),
+      all = [];
+    for (let i = 0; i < 9; i++) {
+      const cue = Math.random() < 0.3,
+        q = { text: line(i, 18 + Math.random() * 80), p: 1 + Math.floor(Math.random() * 4), cue, keep: Math.random() < 0.4 };
+      if (him.queue().length < 5 && him.voice(q.text, q)) all.push(q);
+      him.go(Math.random() * Math.random() * 9);
+    }
+    him.go(120);
+    for (const q of all) {
+      const bits = k % 2 ? him.breaths(q.text) : [q.text];
+      said++;
+      let last = -1;
+      for (const b of bits) {
+        const times = him.heard.filter(h => h[0] === b);
+        if (times.length > 1) again++;
+        if ((q.cue || q.keep || q.p > 3) && !times.some(h => h[1] > enough(b) - 0.21)) lost = b;
+        if (times.filter(h => h[1] > enough(b) + 0.21).length > 1) twice = b;
+        const at = him.heard.findIndex(h => h[0] === b && h[1] > enough(b) - 0.21);
+        if (at >= 0 && at < last) mixed = b;
+        last = at;
+      }
+    }
+  }
+  ok(said > 3000 && again > 100, `he has been interrupted often enough: ${again} times in ${said} remarks`);
+  ok(!lost, 'nothing that matters is lost, whoever has pushed in: ' + lost);
+  ok(!twice, 'and nothing is said twice that could be read the first time: ' + twice);
+  ok(!mixed, 'and nobody hears the end of it first: ' + mixed);
+  const talk = (list, wide = 1280) => {
+    const him = narrator(wide);
+    for (const [text, o, secs] of list) {
+      him.voice(text, o);
+      him.go(secs);
+    }
+    him.go(40);
+    return him.said();
+  };
+  ok(talk([['A wart.', { p: 1 }, 0], ['A king.', { p: 6 }, 0], ['Look.', { p: 1, cue: 1 }, 0]]) === 'Look. | A king. | A wart.', 'what belongs to the picture goes first, however little it matters');
+  ok(talk([['A long story about a cow and a hat.', { p: 6 }, 0.5], ['Look.', { p: 2, cue: 1 }, 0]]) === 'A long story about a cow and a hat. | Look. | A long story about a cow and a hat.', 'at once, and what nobody could read is said again');
+  ok(talk([['A long story about a cow and a hat.', { p: 6 }, 2.1], ['Look.', { p: 2, cue: 1 }, 0]]) === 'A long story about a cow and a hat. | Look.', 'but not what everybody could');
+  ok(talk([['Look here, there is a fly on the wall.', { p: 3, cue: 1 }, 0.5], ['And here.', { p: 3, cue: 1 }, 0]]) === 'Look here, there is a fly on the wall. | And here.', 'two pictures take turns');
+  {
+    const him = narrator(1280),
+      tag = { p: 3, cue: 1, tag: 'wall' };
+    him.voice('Look here, there is a fly on the wall.', tag);
+    him.go(0.5);
+    him.voice('It has gone.', tag);
+    him.go(0.3);
+    ok(him.said().endsWith('| It has gone.'), 'unless they are the same picture');
+    ok(narrator(390, 290).mute() === false && (him.W.moments.now = {}) && him.mute() === false, 'he may speak beside a glass');
+  }
+  {
+    // while the one with the bent wing is here
+    const him = narrator(390);
+    him.voice('You have a new wart. Peckish. All flies +1%.', { p: 1 });
+    him.go(0.4);
+    him.W.chase.now = {};
+    him.voice(TE.text.SAY.bent, { p: 7, cue: 1, tag: 'chase' });
+    him.voice('It gets dark.', { p: 4 });
+    him.voice('There is something else.', { p: 2 });
+    him.go(12);
+    ok(him.said().endsWith('| ' + TE.text.SAY.bent) && him.heard[him.heard.length - 1][0] === '', 'nobody speaks of anything else in the meantime');
+    him.W.chase.now = null;
+    him.voice(TE.text.SAY.daisy, { p: 5 });
+    him.go(30);
+    ok(him.said().endsWith(`| ${TE.text.SAY.daisy} | It gets dark. | You have a new wart. Peckish. All flies +1%. | There is something else.`), 'and it is all said afterwards: ' + him.said());
+  }
+  {
+    // The first thing you eat off a price is told even then, because he is eating it just now. Whatever else has happened has gone by afterwards.
+    const him = narrator(1280);
+    him.W.chase.now = {};
+    him.voice(TE.text.SAY.bent, { p: 7, cue: 1, tag: 'chase' });
+    him.go(3);
+    him.voice(X.TOAD.peeper.hello, { p: 3, cue: 1, tag: 'peeper' });
+    him.voice(TE.text.SAY.reflex, { p: 5, cue: 1, tag: 'neck' });
+    him.go(4);
+    him.W.chase.now = null;
+    him.voice(TE.text.SAY.daisy, { p: 5 });
+    him.go(20);
+    ok(him.said() === [TE.text.SAY.bent, TE.text.SAY.reflex, TE.text.SAY.daisy, X.TOAD.peeper.hello].join(' | '), 'the card, then the daisy, then whoever has moved in: ' + him.said());
+  }
+  {
+    // under the title of a film nobody begins to talk
+    const him = narrator(390);
+    him.voice(X.MARK.eyebrow.say, { p: 4, cue: 1 });
+    him.go(1);
+    him.voice(TE.text.SAY.daisy, { p: 5 });
+    him.voice('You have a new wart. Peckish. All flies +1%.', { p: 1 });
+    him.hold(4.1, 'alone');
+    him.voice(X.TOAD.common.hello, { p: 3, cue: 1 });
+    him.go(4);
+    ok(him.said() === X.MARK.eyebrow.say && him.heard[him.heard.length - 1][0] === '', 'he finishes, and then the title has the sky to itself');
+    him.hold(1, 'alone');
+    him.voice('Still the Moon.', { p: 3, cue: 1, now: 1 });
+    him.go(0.2);
+    ok(him.said().endsWith('| Still the Moon.'), 'unless you have just done something to the sky');
+    him.go(30);
+    ok(him.said().endsWith(`| ${X.TOAD.common.hello} | ${TE.text.SAY.daisy} | You have a new wart. Peckish. All flies +1%.`), 'and nothing has got lost by waiting: ' + him.said());
+    const two = narrator(390),
+      long = 'This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.';
+    two.voice(long, { p: 4 });
+    two.go(1);
+    two.hold(6.1, 'alone');
+    two.go(6);
+    ok(two.said() === two.breaths(long).join(' | ') && two.breaths(long).length === 2, 'nor does he stop in the middle of a remark');
+  }
+  {
+    // on a phone nobody gets in between the two halves of a remark, unless there is something to look at, and then he begins again
+    const [a, b] = ['Your tongue is longer than it was.', 'This is not how tongues work.'],
+      card = 'There is a postcard for you.';
+    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 1], [card, { p: 4 }, 0]], 390) === [a, b, card].join(' | '), 'whoever has begun finishes first');
+    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 1], [card, { p: 4 }, 0], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, 'Look.', card, a, b].join(' | '), 'or says all of it afterwards');
+    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 3], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, b, 'Look.'].join(' | '), 'and nobody cuts off the end of it');
+    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 2.35], ['Look.', { p: 3, cue: 1 }, 0]], 390) === [a, b, 'Look.'].join(' | '), 'or gets in between just when the first half has been read');
+    const glass = { p: 4, cue: 1, now: 1 };
+    ok(talk([[`${a} ${b}`, { p: 2, keep: 1 }, 3], ['A daisy.', glass, 0]], 390) === [a, b, 'A daisy.', a, b].join(' | '), 'only a landmark does, and then he tells it all again');
+    const two = narrator(390);
+    two.voice(`${a} ${b}`, { p: 2, keep: 1 });
+    two.go(1);
+    two.hold(3, 'hush');
+    two.go(2.8);
+    ok(two.said() === a, 'he does not start on the second half when there is a glass on the water');
+    two.voice('A daisy.', glass);
+    two.go(20);
+    ok(two.said() === [a, 'A daisy.', a, b].join(' | '), 'but afterwards: ' + two.said());
+    const him = narrator(1280);
+    him.voice(TE.text.SAY.daisy, { p: 5 });
+    him.go(1);
+    him.voice('Look.', { p: 3, cue: 1 });
+    him.go(4);
+    him.voice('That was you.', { p: 4, cue: 1 });
+    him.go(20);
+    ok(him.said() === [TE.text.SAY.daisy, 'Look.', TE.text.SAY.daisy, 'That was you.'].join(' | '), 'nor is anything cut short twice: ' + him.said());
+    ok(talk([['That was air.', { p: 0.9 }, 0.2], ['Look.', { p: 3, cue: 1 }, 0]]) === 'That was air. | Look.', 'and small talk is not repeated');
+  }
+  {
+    // a remark that is no longer true by the time there is room for it
+    const him = narrator(1280);
+    let flies = 3;
+    him.voice('A long story about a cow and a hat.', { p: 6 });
+    him.voice(TE.text.BEATS[0].say, { p: 2, keep: 1, until: () => TE.text.BEATS[0].until({ life: { caught: flies } }) });
+    him.go(1);
+    flies = 90;
+    him.go(20);
+    ok(TE.text.BEATS[0].id === 'more' && him.said() === 'A long story about a cow and a hat.', 'after ninety flies nobody has to be told that there are more');
+  }
+  // Every landmark has its glass open for four seconds at most, and by then the last thing about it has been there for one, or nearly.
+  const him = narrator(390),
+    first = s => him.breaths(s).slice(0, -1).reduce((a, b) => a + Math.max(2.4, b.length * 0.062), 0);
+  for (const m of X.MARKS.concat(X.BEYOND)) ok(first(m.say) < 3.05, `can be read while there is something to see: ${m.id}, ${first(m.say).toFixed(1)} s`);
+  for (const s of [X.MARK.eyebrow.say, TE.text.SAY.reflex, TE.text.SAY.wall, TE.text.SAY.wallGot, TE.text.SAY.bent, TE.text.SAY.daisy, TE.text.SAY.moonShort.replace('{reach}', '10 cm')])
+    ok(him.breaths(s).length === 1, 'is said in one breath, also on a phone: ' + s);
+}
+// 18. The first evening: what is said when, and the one that gets away.
+{
+  require(J('chase.js')); // the rules of it. The rest needs a pond
+  const T = TE.text,
+    F = TE.chase,
+    beat = id => T.BEATS.find(b => b.id === id),
+    g = TE.createGame(null, 0),
+    S = g.state;
+  S.life.caught = 7;
+  ok(beat('twitch').when(S, g.derived) && !beat('twitch').until(S, g.derived), 'something twitches after the sixth fly');
+  S.up.reflex1 = 1;
+  ok(beat('twitch').until(S, g.derived) && !beat('reflex'), 'but not when it is a reflex already. That has its own moment, when you have eaten the card');
+  ok(fs.readFileSync(J('ui.js'), 'utf8').includes(`SAY.reflex, { p: eaten ? 5 : 2, cue: eaten, tag: '${beat('twitch').tag}'`), 'and what is still waiting to be said about the twitch is not said then');
+  S.flags.bent = 1;
+  S.life.settled = 1;
+  S.run.secs = 69;
+  ok(!beat('still').when(S), 'whoever sits still can wait until there is less to look at');
+  S.run.secs = 71;
+  ok(beat('still').when(S), 'which is after a minute and ten seconds');
+  S.run.stretch = 1;
+  ok(!beat('eleven').when(S), 'the first stretch licks your eyebrow, and nobody talks about anything else');
+  S.run.stretch = 2;
+  ok(beat('eleven').when(S) && !beat('eleven').until(S), 'the second one makes your tongue longer');
+  // What he says about something waits until it can be seen, and is dropped if it has been seen to.
+  S.life.nights = 1;
+  const at0 = S.time;
+  ok([0.57, 0.6].every(v => ((S.time = v), !beat('night').when(S))) && ((S.time = 0.65), beat('night').when(S) && !beat('night').until(S)), 'it is night when it is dark, and not when the clock says so');
+  S.life.nights = 2;
+  ok(!beat('night').when(S), 'and that is only news the first time');
+  S.time = at0;
+  S.up.croak1 = 1;
+  ok(beat('croak').when(S) && !beat('croak').until(S) && ((S.life.croaks = 1), beat('croak').until(S)), 'nobody asks you to press a button that you have pressed');
+  // The first thing you buy must not leave the shop with nothing in it but a heading that goes away and comes back.
+  ok(X.UP.spit1.need[0] === 'caught' && X.UP.spit1.need[1] <= X.UP.reflex1.cost, 'there is something else to improve by the time that you can pay for Reflex');
+
+  // It comes at the twentieth fly of the first life, and never in any other.
+  const at = (caught, secs, o = {}) => F.due({ flags: o.flags || {}, life: { caught, metas: o.metas || 0 }, run: { secs } });
+  ok(at(20, 26) && !at(19, 99) && !at(20, 20) && at(5000, 9000), 'at the twentieth, or as soon after that as there is time');
+  ok(!at(20, 26, { flags: { bent: 1 } }) && !at(20, 26, { metas: 1 }) && !at(5000, 60, { metas: 17 }), 'and only on the first evening');
+  const old = { life: { metas: 3, eclipses: 0 }, flags: {} };
+  F.owe(old);
+  ok(!old.flags.title && !F.writes(old, 'daisy') && F.writes(old, 'gnome'), 'nor does an old pond get the title, or the first letter');
+  ok(F.late(old, 'daisy') && !F.late(old, 'gnome') && /TE\.chase\.late\(S, at\)/.test(fs.readFileSync(J('main.js'), 'utf8')), 'not even if it has been waiting for that all along');
+  const young = { life: { metas: 0, eclipses: 0 }, flags: {} };
+  F.owe(young);
+  ok(young.flags.title === 1 && F.writes(young, 'daisy'), 'a young one does');
+  young.flags.title = 2;
+  F.owe(young);
+  ok(young.flags.title === 2, 'once');
+  ok(T.CARDS[0].at === 'daisy' && new Set(T.CARDS.map(c => c.at)).size === T.CARDS.length, 'the first letter comes from the daisy, and there is only one from anywhere');
+  // Afterwards you are told where it is now, however quick you are.
+  const L = X.MARKS.concat([X.MARK.moon]),
+    where = (marks, ...got) => F.where({ run: { marks } }, L, got.map(id => ({ mark: X.MARK[id] })));
+  ok(where(0) === T.SAY.daisy && where(1) === T.SAY.daisy && where(1, 'eyebrow') === T.SAY.daisy, 'it is on the daisy, and licking your own eyebrow first does not say that');
+  ok(where(2) === L[2].fly && where(2, 'eyebrow', 'daisy') === '', 'or further on, and nobody says so twice');
+  ok(F.short(0.1, X.MARK.moon.m) === 'short by 384,399,999.9 m' && F.short(1e6, X.MARK.moon.m) === 'short by 383,400,000 m', 'he is short by what it says: ' + F.short(0.1, X.MARK.moon.m));
+
+  // The line from the ladder to the Moon is there for as long as that is the Moon you are stretching for, and says how far it is.
+  let seen = 0;
+  for (const type of ['', ...X.MOONS.map(m => m.id)])
+    for (let n = type ? 1 : 0; n < 34; n += type ? 4 : 1) {
+      const g = TE.createGame(null, 0),
+        S = g.state,
+        line = () => F.far(S, g.recalc(), g.moonM());
+      S.life.eclipses = n;
+      S.life.metas = n;
+      ok(n || line() === 0, 'not before there is a ladder');
+      S.flags.bent = 1;
+      S.moonType = type;
+      const m = g.recalc() && g.moonM();
+      ok(line() === m && Math.abs(m / (X.MARK.moon.m * 2 ** n * g.derived.x('moon.near')) - 1) < 1e-9 && !/NaN|undefined|e\+/.test(TE.dist(line())), `after ${n} of them it is ${TE.dist(m)} away ${type}`);
+      S.run.lift = Math.ceil(Math.log(m / g.derived.reach) / Math.log(g.derived.ratio)) + 2;
+      ok(g.recalc().reach >= m && line() === 0, 'until you can touch it');
+      S.flags.moonless = 1;
+      S.run.lift = 0;
+      ok(line() === 0, 'and not while it is in your stomach');
+      S.flags.moonless = 0;
+      S.flags.egg = 1;
+      ok(line() === 0, 'and an egg does not stretch');
+      seen++;
+    }
+  ok(seen > 60, 'every Moon has been tried');
+
+  // How long things take. They are written down where they happen.
+  const read = f => fs.readFileSync(J(f), 'utf8'),
+    B = eval('(' + read('moments.js').match(/const BROW = (\{[^}]+\})/)[1] + ')'),
+    [, out, , stick, home] = read('page.js').match(/const OUT = ([\d.]+),\s+NEXT = ([\d.]+),\s+STICK = ([\d.]+),\s+HOME = ([\d.]+)/).map(Number);
+  ok(B.wait === 1.5 && Math.abs(B.off - B.hit - 1.5) < 1e-9 && B.home > B.off, 'your tongue is on your eyebrow for a second and a half, and waits for as long at most');
+  ok(B.turn >= 0.8 + 0.042 * Math.max(...[T.SAY.reflex, X.TOAD.common.hello, 'Gerald has caught one. He says you can count it.'].map(s => s.length)), 'or until what is being said about somebody else has been read');
+  ok(Math.abs((out + stick + home) * 3 - 1) < 0.05 && /slow: o\.first \? 3 :/.test(read('page.js')), 'the first thing off a card takes a second');
+  const sounds = new Set(fs.readdirSync(J('')).flatMap(f => [...read(f).matchAll(/^ +(\w+)\(\w+, t(?:, \w+)?\) \{/gm)].map(m => m[1])));
+  for (const [, id] of read('chase.js').matchAll(/sfx\('(\w+)'/g)) ok(sounds.has(id), 'there is no such sound: ' + id);
 }
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

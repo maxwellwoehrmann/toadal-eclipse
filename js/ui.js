@@ -4,7 +4,7 @@
   'use strict';
   const TE = (root.TE = root.TE || {}),
     X = TE.data,
-    { fmt, words, rank, dist, span } = TE,
+    { fmt, words, rank, dist, span, missing } = TE,
     { drawToad, LOOKS } = TE.toads,
     { drawFly } = TE.flies;
   const $ = q => document.querySelector(q),
@@ -42,6 +42,9 @@
       n['_' + c] = !!on;
       n.classList.toggle(c, !!on);
     }
+  }
+  function tip(n, t) {
+    if (n && n._tip !== t) n.title = n._tip = t;
   }
   function prop(n, k, v) {
     if (n && n['_p' + k] !== v) {
@@ -126,29 +129,55 @@
   const ALL = X.TOADS.concat(X.AXOLOTL);
 
   /* ---------- the voice: one line at a time, never stacked ---------- */
+  // p: how much it matters, and what matters more is said first. cue: it belongs to something you are looking at, so it is said now, and
+  // before anything else, however much that matters. What it cuts short and nobody can have read yet is said again afterwards. Two that
+  // belong to what you are looking at take turns, unless they are about the same thing (tag): then only the later one is of any interest.
+  // Nobody gets in between the two halves of a remark, and nothing is cut short twice, but for what cannot wait (now): a landmark, say, is
+  // only there for a moment.
+  // until: a function that says when it would no longer be true, or no longer news. If nobody has got round to it by then it is not said.
   function voice(text, o = {}) {
     const p = o.p === undefined ? 1 : o.p;
     if ((TE.finale && TE.finale.on && p < 9) || (TE.guests && TE.guests.now && p < 3)) return;
     if (talk.some(q => q.full === text) || (p < 1 && talk.length) || (p === 0 && !document.querySelector('#voice').classList.contains('off'))) return;
     if (o.tag) talk = talk.filter(q => q.tag !== o.tag); // only the latest news of the same thing
+    const cue = o.cue && !(TE.chase.now && !NOW.includes(o.tag)) ? 1 : 0; // what you were looking at will have gone by the time he may speak of it
+    const same = !!o.tag && !!saying && saying.tag === o.tag,
+      read = !saying || talkMin <= saying.min / 4,
+      turns = !!saying && !same && (o.now ? !!saying.cue : firm(saying) || (read && halfway()));
+    if (cue && !turns && !same && (!read || halfway())) again();
     const bits = p < 9 && innerWidth < 640 ? breaths(text) : [text];
     talk.push({
-      text: bits[0],
-      rest: bits.slice(1),
+      bits,
+      i: 0, // which of the bits comes next. After the first he has begun, and finishes before anybody else says anything
       full: text,
       p,
+      cue,
+      now: o.now,
       tag: o.tag,
       keep: o.keep,
+      until: o.until,
       on: o.on, // something that belongs to it, and happens when it is said
       grand: !!o.grand,
       at: performance.now(),
-      secs: (bits.length < 2 && o.secs) || clamp(bits[0].length * 0.062, 2.4, 7)
+      secs: bits.map(t => (bits.length < 2 && o.secs) || clamp(t.length * 0.062, 2.4, 7))
     });
-    talk.sort((a, b) => b.p - a.p);
+    talk.sort((a, b) => (b.i > 0) - (a.i > 0) || b.cue - a.cue || b.p - a.p);
     for (let i = talk.length - 1; talk.length > 6 && i >= 0; i--) if (!talk[i].keep) talk.splice(i, 1);
-    if (p >= 3) talkT = Math.min(talkT, p >= 8 || o.cue ? 0 : Math.max(0.05, talkMin)); // cue: it belongs to something you are looking at, so now
+    if (p >= 3 || cue) talkT = Math.min(talkT, p >= 8 || (cue && !turns) ? 0 : Math.max(0.05, talkMin));
     return true;
   }
+  // What had only just been said is said again when there is room, all of it, unless it was small talk (p under 1).
+  function again() {
+    talkMin = 0;
+    if (saying.p < 1) return;
+    talk = talk.filter(q => q.full !== saying.full);
+    talk.unshift({ ...saying, i: 0, again: 1, on: null, keep: 1, cue: 0, at: performance.now(), p: Math.min(8.6, saying.p + 1.1) });
+  }
+  // firm: nobody should cut this short. halfway: there is a second half to come. soon: there is something on the screen that he is just about
+  // to speak of (he looks up from time to time, and not in every frame).
+  const firm = q => !!q.cue || q.i > 0 || !!q.again,
+    halfway = () => !!talk[0] && talk[0].i > 0,
+    soon = () => talk.some(q => q.cue);
   // On a phone there is room for about two lines between the buttons, so a long remark is made in two breaths.
   function breaths(t) {
     if (t.length <= 62) return [t];
@@ -160,46 +189,56 @@
     }
     return out;
   }
+  const NOW = ['chase', 'neck']; // while the fly is in front of the Moon he speaks of that, or of the first thing you have eaten off a price
+  // Something is about to happen that has a sentence of its own. So for a moment nobody begins to talk about anything that is not on the
+  // screen. Whoever has begun finishes, or not even that (how: 'hush'). Or there is a title in the sky, and then nobody begins at all, but for
+  // what cannot wait ('alone').
+  const rests = { hold: 0, hush: 0, alone: 0 }; // until when
+  function hold(secs, how) {
+    const t = performance.now() + secs * 1000;
+    rests.hold = Math.max(rests.hold, t);
+    if (how) rests[how] = Math.max(rests[how], t);
+  }
+  const may = (q, now) => (q.i > 0 ? now >= rests.hush : now < rests.alone ? q.now : q.cue);
   let talkMin = 0, // long enough to have been read
     spokeAt = 0, // when he stopped, or is going to
     saying = null; // what is on the water just now
+  // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him. The card is larger.
+  const mute = () => talkP < 9 && ((TE.scene.H < 300 && !!TE.moments.now) || (TE.scene.H < 360 && TE.scene.welcome()));
   function speak(dt) {
     talkT -= dt;
     talkMin -= dt;
-    const v = $('#voice');
-    // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him.
-    if (TE.scene.H < 360 && talkP < 9 && (TE.moments.now || TE.scene.welcome())) {
+    const v = $('#voice'),
+      only = TE.chase.now, // while that goes on nobody speaks of anything else (chase.js), and having to wait for it is not being late
+      still = performance.now() < rests.hold;
+    if (only || still) for (const q of talk) if (q.tag !== 'chase') q.at += dt * 1000;
+    if (mute()) {
       v.classList.add('off');
-      // What had only just been said is said again when there is room. (The second half of it is in the queue already.)
-      if (saying && talkMin > 0) talk.unshift({ ...saying, rest: [], on: null, keep: 1, at: performance.now(), p: Math.min(8.6, saying.p + 1.1) });
+      if (saying && talkMin > saying.min / 4) again();
       saying = null;
       talkT = 0;
       return;
     }
     if (talkT > 0) return;
     const now = performance.now();
-    talk = talk.filter(q => q.p >= 4 || q.keep || now - q.at < (q.p < 3 ? 7000 : 18000)); // a remark that has missed its moment is not made
-    if (talk.length) {
-      const q = talk.shift();
-      if (q.rest.length)
-        talk.unshift({
-          ...q,
-          text: q.rest[0],
-          rest: q.rest.slice(1),
-          on: null,
-          p: Math.min(8.5, q.p + 1),
-          at: now,
-          secs: clamp(q.rest[0].length * 0.062, 2.4, 7)
-        }); // the second breath comes straight after the first
+    // a remark that has missed its moment is not made
+    talk = talk.filter(q => !(q.until && q.until()) && (q.p >= 4 || q.keep || now - q.at < (q.p < 3 ? 7000 : 18000)));
+    const i = only ? talk.findIndex(q => NOW.includes(q.tag)) : still ? talk.findIndex(q => may(q, now)) : 0;
+    if (talk[i]) {
+      const [q] = talk.splice(i, 1),
+        text = q.bits[q.i],
+        secs = q.secs[q.i];
+      if (q.cue) for (const o of talk) o.at += secs * 1000; // nor is it, if somebody has pushed in
+      if (q.i + 1 < q.bits.length) talk.unshift({ ...q, i: q.i + 1, on: null, until: null, at: now }); // the second breath comes straight after the first
       if (q.on) q.on();
       saying = q;
-      v.textContent = q.text;
-      spokeAt = now + q.secs * 1000;
+      v.textContent = text;
+      spokeAt = now + secs * 1000;
       v.classList.toggle('grand', q.grand);
       v.classList.remove('off');
-      talkT = q.secs;
       talkP = q.p;
-      talkMin = Math.min(q.secs, 0.8 + q.text.length * 0.042);
+      talkMin = q.min = Math.min(secs, 0.8 + text.length * 0.042);
+      talkT = talk.some(o => o.cue) ? q.min : secs; // if there is something to look at it stays no longer than it takes to read
     } else if (talkP < 9) v.classList.add('off');
   }
 
@@ -229,7 +268,7 @@
     const p = el('div', 'panel');
     p.id = 'p-pond';
     p.innerHTML = `<div class="two"><div><div id="stretchBox" hidden><button class="stretch buy" data-buy="stretch"><span><b>Stretch</b><small id="stFrom"></small></span><span class="pay">${price()}<small></small></span><span class="lick"><span class="rail"></span><span class="tip"></span><canvas></canvas></span></button>${SAVE('stretch', '')}<p id="stSay"></p></div>
-      <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="10">10</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
+      <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="2" title="As many as it takes until all of them are twice as good">to ×2</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
     p.prepend(buildBar(), TE.court.box);
     return p;
   }
@@ -394,10 +433,7 @@
   function income() {
     return D.income + (S.streak.n > 2 ? D.click * 2 : 0);
   }
-  const wait = c => {
-    const s = (c - S.flies) / Math.max(1e-9, income());
-    return s > LONG ? 'a while yet' : 'in ' + span(Math.max(1, s));
-  };
+  const wait = (c, pond = Infinity) => missing(c - S.flies, pond, income());
   function payment(box, cost, ok, extra, many) {
     const pill = box.querySelector('.price');
     set(pill.lastChild, fmt(cost));
@@ -410,7 +446,7 @@
     }
     prop(pill, '--f', ok ? 1 : Math.round(clamp(S.flies / cost, 0, 1) * 200) / 200);
     const sm = box.querySelector('.pay small');
-    if (sm) set(sm, ok ? extra || '' : wait(cost));
+    if (sm) set(sm, ok ? extra || '' : wait(cost, D.income));
     drawSave(box, cost, ok, many);
   }
 
@@ -456,27 +492,31 @@
     setTimeout(() => t.remove(), 1500);
   }
 
+  // What they do now, and the end of the sentence, which has to do without where there is no room for it (style.css).
   function liveLine(id, d) {
-    if (id === 'axolotl') return S.axo ? `All flies +${Math.round((D.axoBonus - 1) * 100)}%, in every life` : '';
-    if (!d.n) return '';
-    if (id === 'surinam') return D.births >= 1 ? `${fmt(D.births)} more toads a second` : `One more toad every ${span(1 / Math.max(1e-9, D.births))}`;
-    if (id === 'purple' && !d.total) return 'Underground. It comes up at night, or when you go';
-    if (id === 'wood' || D.x('all.ice') > 1) return `${fmt(d.total)} a second into the ice`;
+    if (id === 'axolotl') return [S.axo ? `All flies +${Math.round((D.axoBonus - 1) * 100)}%, in every life` : ''];
+    if (!d.n) return [''];
+    if (id === 'surinam') return [D.births >= 1 ? `${fmt(D.births)} more toads a second` : `One more toad every ${span(1 / Math.max(1e-9, D.births))}`];
+    if (id === 'purple' && !d.total) return ['Underground', ' until it is dark'];
+    if (id === 'wood' || D.x('all.ice') > 1) return [`${fmt(d.total)} a second`, ' into the ice'];
     const share = D.perSecAll ? d.total / D.perSecAll : 0;
-    return `${fmt(d.total)} a second` + (share > 0.005 ? `, ${Math.round(share * 100)}% of the pond` : '');
+    return share > 0.005 ? [`${fmt(d.total)} a second, ${Math.round(share * 100)}%`, ' of the pond'] : [`${fmt(d.total)} a second`];
   }
   // 0.09 is 9% more, and 219 is 220× as much, because nobody can picture 21,900%.
   const muchMore = v => (v < 4 ? Math.max(1, Math.round(v * 100)) + '% more' : fmt(Math.round(1 + v)) + '× as much');
-  // What another one would do for the whole pond, with everything that comes of it. Worked out about once a second for each kind.
+  // What so many more would do for the whole pond, with everything that comes of it. Worked out about once a second for each kind,
+  // and once for each of the two places where it is said (at), so that they do not keep asking each other to start again.
   const worths = {};
-  function worth(id, k) {
-    const q = worths[id] || (worths[id] = { at: -1e9 }),
-      own = id === 'axolotl' ? S.axo : S.toads[id] || 0;
+  function worth(id, k, at = '') {
+    const q = worths[at + id] || (worths[at + id] = { at: -1e9 }),
+      own = g.bought(id);
     if (performance.now() - q.at > 1100 || q.k !== k || q.own !== own) Object.assign(q, { at: performance.now(), k, own, v: g.wouldAdd(id, k) });
-    return q.v;
+    const pct = q.v * 100;
+    return D.income > 0 && pct >= 0.01 ? `pond +${pct >= 10 ? fmt(Math.round(pct)) : pct.toFixed(pct >= 0.1 ? 1 : 2)}%` : '';
   }
   // The one rule of each toad, with the number it has now and not the number it started with.
   const pc = v => +v.toFixed(1) + '%',
+    ruleOf = id => (RULE[id] ? RULE[id](D.x) : X.TOAD[id].rule),
     RULE = {
       peeper: x => `Every peeper makes all the peepers ${pc(x('chorus.power'))} better. They will not stop telling you.`,
       redeye: x => `Catches ${+(3 * x('redeye.night')).toFixed(1)}× as much at night.`,
@@ -495,10 +535,10 @@
       axolotl: x =>
         `Not a frog. Never metamorphoses, so it stays with you from life to life. Each one makes all flies ${pc(13 * x('axolotl.power'))} better.`
     };
+  // many: 1 is one, 2 is as many as it takes until all of them are twice as good, and 0 is as many as you can pay for.
   function howMany(id) {
-    if (id === 'axolotl') return 1;
-    const n = many || Math.max(1, g.toadMax(id));
-    return n;
+    if (many === 1 || id === 'axolotl') return 1;
+    return many ? g.toTwice(id) || 1 : Math.max(1, g.toadMax(id));
   }
   // The tongue: one card in the shop, and on a phone one button on the water. Kept up to date whichever tab is open.
   function drawStretch() {
@@ -526,8 +566,10 @@
           prop(b.querySelector('.price'), '--f', 0);
           drawSave(b, 0, true);
         } else {
-          const pass = !moonNext && D.reach * D.ratio >= nx.m ? X.MARK_BONUS : 1;
-          payment(b, c, S.flies >= c, 'all flies +' + Math.round(((1 + X.STRETCH.bonus + D.add('stretch.power')) * pass - 1) * 100) + '%');
+          const left = g.stretchesTo(goal),
+            pass = !moonNext && left < 2 ? X.MARK_BONUS : 1;
+          payment(b, c, S.flies >= c, left < 2 ? 'gets there' : left + ' to go');
+          tip(b, 'All flies +' + Math.round(((1 + X.STRETCH.bonus + D.add('stretch.power')) * pass - 1) * 100) + '%');
         }
       const k = clamp(Math.log(D.reach / prev) / Math.log(goal / prev), 0, 1);
       prop(b.querySelector('.tip'), '--w', (4 + k * 94).toFixed(1) + '%');
@@ -559,10 +601,11 @@
     TE.court.page();
     // Somebody is buying toads: nothing above their finger moves until they stop. Nor does it while a tongue is going down the list.
     const busy = (!force && performance.now() - touched < 1500) || !!(sweep && !sweep.turn);
-    // improvements. The toads underneath have to be on the screen as well, and the bar at the top takes the place of one card, and whoever wants to be king of two
+    // improvements. Beside the pond the next one is a card, and whatever comes after it is one line each (style.css, .line). It is not a
+    // card because you can pay for it, or the list would jump under your finger. The toads underneath have to be on the screen as well,
+    // and whoever wants to be king takes the place of two lines.
     if (!($('#p-pond').scrollTop > 4)) fewer = TE.court.open() ? 2 : 0; // only while you can see it
-    const room =
-      allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : Math.max(1, (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - (under() ? 1 : 0) - fewer);
+    const room = allIdeas || (innerWidth < 980 && innerHeight > 430) ? 8 : (innerHeight < 800 ? 3 : innerHeight < 1000 ? 4 : 6) - fewer;
     const box = $('#ideas'),
       ups = g.upgradesOpen().sort((a, b) => a.cost - b.cost),
       shown = ups.slice(0, allIdeas ? 99 : room),
@@ -585,11 +628,10 @@
             n = el(
               'button',
               'idea buy',
-              `<canvas></canvas><b>${esc(u.name)}</b><small>${esc(u.does)}</small><em>${esc(u.joke)}</em><span class="pay">${price()}<small></small></span>`
+              `<canvas></canvas><b>${esc(u.name)}</b><span class="what"><small>${esc(u.does)}</small><em>${esc(u.joke)}</em></span><span class="pay">${price()}<small></small></span>`
             );
             n.dataset.buy = 'up';
             n.dataset.id = u.id;
-            n.title = u.joke;
             upIcon(n.firstChild, 42, u);
             fresh.push((n = offered(n)));
           }
@@ -611,6 +653,11 @@
         () => {
           $('#ideaBox').hidden = !ups.length && !ghosts.length;
           swap(box, [...list, ...ghosts]);
+          list.forEach((n, i) => {
+            n.firstChild.classList.toggle('line', i > 0);
+            tip(n.firstChild, i ? '' : X.UP[n.dataset.id].joke); // a line says what it does instead, in the same place
+          });
+          fold();
           if (home) box.scrollLeft = 0;
         },
         gap
@@ -635,9 +682,19 @@
     // toads, newest first, with the next one as a shape in the mist
     const vis = ALL.filter(q => g.toadShown(q.id)),
       next = X.TOADS.find(q => !g.toadShown(q.id) && !(q.id === 'common')),
-      rows = [...vis].sort((a, b) => (a.id === 'axolotl' ? 0.5 : X.TOADS.indexOf(a)) - (b.id === 'axolotl' ? 0.5 : X.TOADS.indexOf(b))).reverse(),
-      tk = rows.map(q => q.id).join() + '|' + (next && vis.length ? next.id : '');
-    if (tk !== sig.toads && !busy) {
+      short = innerWidth < 640,
+      at = q => (q.id === 'axolotl' ? (short ? -1 : 0.5) : X.TOADS.indexOf(q)),
+      rows = [...vis].sort((a, b) => at(b) - at(a)),
+      mine = rows.findIndex(q => q.id !== 'axolotl' && D.toad[q.id].n > 0);
+    // On a phone there is room for one of them and a bit. The newest you have goes first there, because that is the one you can pay for, then
+    // whoever you have none of yet, the cheapest of them first, and then everybody else.
+    if (short) rows.unshift(...rows.splice(0, mine < 0 ? rows.length : mine + 1).reverse());
+    const ids = rows.map(q => q.id),
+      tk = ids.join() + '|' + (next && vis.length ? next.id : ''),
+      // So when you have bought the first of a new kind they change places. Not under your thumb, though
+      here = tk === sig.toads ? [] : [...$('#toads').children].map(n => n.dataset.id).filter(id => ids.includes(id)),
+      swaps = here.join() !== ids.filter(id => here.includes(id)).join();
+    if (tk !== sig.toads && !busy && !(swaps && !force && thumb())) {
       sig.toads = tk;
       const box = $('#toads'),
         old = {};
@@ -656,22 +713,23 @@
           n = el(
             'button',
             'row buy',
-            `<canvas></canvas><span><b>${esc(q.name)}</b><span class="n"></span><small class="live"></small><small class="rule">${esc(q.rule)}</small><span class="pips"><i></i></span></span><span class="pay">${price()}<small></small></span>`
+            `<canvas></canvas><span><span class="name"><b>${esc(q.name)}</b><span class="n"></span><span class="plus"></span></span><small class="live"><b></b><i></i></small><small class="rule">${esc(q.rule)}</small><span class="pips"><i></i></span></span><span class="pay">${price()}<small></small></span><small class="until"><b></b><span></span><i></i></small>`
           );
           n.dataset.buy = 'toad';
           n.dataset.id = q.id;
           face(n.firstChild, q.id, 64, 56);
-          if (box.firstChild && !still()) n.classList.add('seen'); // so that is who it was
+          if (box.firstChild && !still()) n.classList.add('seen'); // so that is who it was. And once is enough, or everybody would do it again with the next one
+          n.addEventListener('animationend', e => e.animationName === 'seen' && e.currentTarget.classList.remove('seen'));
           n = offered(n);
         }
         list.push(n);
       }
       if (next && vis.length) shy();
-      // Somebody new arrives at the top. Whatever your thumb is over must not move.
+      // Somebody new arrives at the top, or just underneath. Whatever your thumb is over must not move.
       const P = $('#p-pond'),
         top = P.getBoundingClientRect().top + under(),
-        stay =
-          performance.now() - touched < 4000 && [...box.children].find(n => n.matches('.offer') && n.getBoundingClientRect().bottom > top),
+        there = n => n.getBoundingClientRect().bottom > top,
+        stay = performance.now() - touched < 4000 && (box.contains(pressed) && there(pressed) ? pressed : [...box.children].find(n => n.matches('.offer') && there(n))),
         y0 = stay && stay.getBoundingClientRect().top;
       slide([...box.children], () => {
         swap(box, list);
@@ -691,19 +749,22 @@
       const d = id === 'axolotl' ? { n: S.axo, own: S.axo, next: S.axo + 1 } : D.toad[id],
         k = howMany(id),
         c = g.toadCost(id, k),
-        ok = S.flies >= c;
+        ok = S.flies >= c,
+        rule = ruleOf(id);
       set(n.querySelector('.n'), d.n ? fmt(d.n) : '');
-      set(n.querySelector('.live'), liveLine(id, d));
-      if (RULE[id]) set(n.querySelector('.rule'), RULE[id](D.x));
-      let more = '';
-      if (ok && D.income > 0) {
-        const pct = worth(id, k) * 100;
-        more = pct >= 0.01 ? 'pond +' + (pct >= 10 ? Math.round(pct) : pct >= 0.1 ? pct.toFixed(1) : pct.toFixed(2)) + '%' : '';
-      }
-      payment(n, c, ok, k > 1 ? `for ${k}` : more, k);
+      set(n.querySelector('.plus'), k > 1 ? '+' + fmt(k) : '');
+      const [now, rest] = liveLine(id, d);
+      set(n.querySelector('.live b'), now);
+      set(n.querySelector('.live i'), rest || '');
+      // Whoever is here already has been explained. After that it is in the tooltip and in the Guide.
+      flag(n, 'known', d.n > 0);
+      set(n.querySelector('.rule'), rule);
+      tip(n, d.n > 0 ? rule : '');
+      payment(n, c, ok, ok ? worth(id, k) : '', k);
+      until(n.querySelector('.until'), id, d.n > 0 && g.toTwice(id));
       const pip = n.querySelector('.pips'),
         prev = Math.max(0, ...X.MILESTONES.filter(m => m <= d.own));
-      pip.hidden = id === 'axolotl' || id === 'surinam' || !d.own;
+      pip.hidden = !g.toTwice(id) || !d.own;
       if (!pip.hidden) {
         const i = pip.firstChild,
           w = Math.round(((d.own - prev) / (d.next - prev)) * 100) + '%',
@@ -711,9 +772,20 @@
         if (full > i._full) doubled(n, i, w);
         i._full = full;
         prop(i, '--w', w);
-        pip.title = `${d.own} of ${d.next}, then double`;
       }
     }
+  }
+  // Under the bar: how many more until all of them are twice as good. The best thing in the shop used to look like the worst, because one
+  // more common toad is next to nothing, and two more are twenty-five times two. As soon as you can pay for all of it, it says so.
+  function until(box, id, to) {
+    const [what, brings, costs] = box.children,
+      c = to ? g.toadCost(id, to) : 0,
+      can = to > 0 && S.flies >= c,
+      more = can ? worth(id, to, 'all ') : '';
+    set(what, to ? `${to} more: twice as good` : '');
+    set(brings, more && ', ' + more);
+    set(costs, can ? ', ' + fmt(c) : '');
+    flag(box, 'now', can);
   }
 
   /* ---------- the Gene Pool ---------- */
@@ -746,7 +818,7 @@
         $('#metaNote'),
         n
           ? `That makes all flies worth ${muchMore((n * (X.SPAWN_EACH + D.add('spawn.each'))) / D.spawnBonus)}, in every life after this one. The next is ${wait(need + S.flies)}.`
-          : `You are ${fmt(need)} flies away from feeling the urge${income() > 0 ? ', about ' + span(need / income()) : ''}.`
+          : `You are ${fmt(need)} flies away from feeling the urge${S.life.metas && income() > 0 ? ', about ' + span(need / income()) : ''}.` // the first time it comes ten times as soon as that, so there is only the percentage on the tab
       );
     }
     set($('#spawnN'), fmt(S.spawn));
@@ -910,7 +982,7 @@
             pond: id,
             time: id === 'garden' ? 0.5 : id === 'drain' ? 0.77 : 0.3,
             horizon: 0.6,
-            moon: { x: 0.8, y: 0.24, r: 0.1 },
+            moon: { x: TE.scene.moon.x, y: 0.24, r: 0.1 }, // where it hangs outside as well
             t: 3,
             dpr: 2,
             rain: 0
@@ -1131,6 +1203,7 @@
         Object.keys(S.marks).length,
         S.cards.length,
         S.golden,
+        D.share,
         TE.guests ? TE.guests.key() : '',
         TE.pairs ? TE.pairs.key() : '',
         TE.letters ? TE.letters.key() : ''
@@ -1139,7 +1212,12 @@
     $('#chips [data-g=pairs]').hidden = !(TE.pairs && TE.pairs.any());
     if (page !== 'sums' && key === sig.guide && !force) return;
     sig.guide = key;
-    for (const b of $('#chips').children) b.setAttribute('aria-pressed', b.dataset.g === page);
+    const C = $('#chips');
+    for (const b of C.children) {
+      b.setAttribute('aria-pressed', b.dataset.g === page);
+      const x = b.offsetLeft - C.offsetLeft - C.scrollLeft; // on a phone they do not all fit
+      if (b.dataset.g === page && (x < 0 || x + b.offsetWidth > C.clientWidth)) C.scrollLeft += x - (C.clientWidth - b.offsetWidth) / 2;
+    }
     const L = $('#leaf');
     if (page === 'sums' && L.firstChild && L.firstChild.tagName === 'DL' && !force) {
       sums(L.firstChild);
@@ -1147,6 +1225,8 @@
     }
     L.innerHTML = '';
     if (page === 'toads') {
+      const part = D.share === X.SHARE ? 'a hundredth' : +(D.share * 100).toFixed(1) + '%';
+      if (D.share) L.append(el('p', 'soft', `Every catch of yours also brings ${part} of what the pond makes in a second.`));
       if (S.life.kings || S.run.king)
         L.append(el('p', 'soft', `Late in every life the frogs want a king, and from the second life on, if there is time, a queen as well. If the two are of the same kind: all flies +${Math.round((X.COUPLE - 1) * 100)}%.`));
       for (const q of ALL) {
@@ -1154,7 +1234,7 @@
           n = el(
             'article',
             'leaf' + (met ? '' : ' blank'),
-            `<canvas></canvas><div><h3>${met ? esc(q.name) : 'Not met yet'}</h3>${met ? `<i>${esc(q.latin)}</i><p>${esc(q.fact)}</p><p class="soft">${esc(q.more)}</p>` : ''}</div>`
+            `<canvas></canvas><div><h3>${met ? esc(q.name) : 'Not met yet'}</h3>${met ? `<i>${esc(q.latin)}</i><p class="rule">${esc(ruleOf(q.id))}</p><p>${esc(q.fact)}</p><p class="soft">${esc(q.more)}</p>` : ''}</div>`
           );
         face(n.firstChild, q.id, 96, 84);
         if (!met) shadow(n.firstChild);
@@ -1237,7 +1317,7 @@
       if (id === 'nose') {
         drawToad(c, S.body, 75, 176, 150 * (FIT[S.body] || 1), { look: { x: 0, y: 0.5 }, hats: S.worn }, 2);
         TE.scene.drawBent(c, 78, 73, 30, 0.2, 0, true);
-      } else TE.scene.drawBent(c, 116, 34, 30, 0.2, 0.1, true);
+      } else TE.scene.drawBent(c, 92, 28, 28, 0.2, 0.1, true); // on a phone there is only room for the middle of the picture
     });
     return n;
   }
@@ -1316,7 +1396,8 @@
     slots.forEach((y, k) => {
       if (L[i + k]) list.push([L[i + k], y]);
     });
-    const key = list.map(q => q[0].id).join() + C.clientHeight;
+    const sits = L[i] && !L[i].fly ? L[i + 1] : L[i], // it waits on the next one, but not on your own face, and not before it has got there
+      key = list.map(q => q[0].id).join() + C.clientHeight + !!TE.chase.now;
     if (key !== sig.climb) {
       if (sig.climb) name();
       sig.climb = key;
@@ -1342,7 +1423,7 @@
         n.className = 'stop' + (next ? ' next' : '');
         n.lastChild.textContent = next ? `${m.name}, ${dist(m.m)}` : '';
         mark(n.firstChild, 34, m.id);
-        if (next && m.fly && !S.life.eclipses) {
+        if (m === sits && !S.life.eclipses && !TE.chase.now) {
           const c = n.firstChild.getContext('2d');
           TE.scene.drawBent(c, 25, 9, 19, 0.1, 0.2, true);
         }
@@ -1503,7 +1584,7 @@
     if (n > 0) road.add(q);
     return (x, y, o = {}) => {
       if (!road.has(q)) return;
-      const many = clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16),
+      const many = Math.min(n, clamp(Math.round(4 + 2.6 * Math.log2(1 + n / Math.max(1, g.seconds(4)))), 5, 16)), // one fly is one fly
         land = (k, first) => arrive(q, k, first);
       if (x === undefined || !TE.moments.stream(x, y, many, { text: '+' + fmt(n), ...o, sum: n, land })) road.delete(q);
     };
@@ -1659,7 +1740,7 @@
     const b = $('#tabs [data-tab=genes]');
     if (b) {
       if (!b.lastElementChild) b.append(el('i'));
-      set(b.lastElementChild, D.canMeta ? '+' + fmt(D.spawnNow) : '');
+      set(b.lastElementChild, D.canMeta ? '+' + fmt(D.spawnNow) : S.life.metas ? '' : Math.floor(g.ripe() * 100) + '%'); // how far the first life has come
     }
     if (b)
       flag(
@@ -1749,10 +1830,36 @@
       if (q.dataset.id && x >= q.offsetLeft && x < q.offsetLeft + q.offsetWidth && y >= q.offsetTop && y < q.offsetTop + q.offsetHeight) return q.firstChild;
     return n;
   }
+  // What an improvement does is not always all there to be read. On a phone there is room for two lines of it, beside the pond for one, and
+  // with a mouse it is on a flap (style.css, .line). It opens when you press it and cannot pay for it, or press it for a little longer, or
+  // point at it. It lies on top of whatever is underneath, and nothing moves.
+  let opened = null;
+  const flap = n => getComputedStyle(n.querySelector('.what')).position === 'absolute',
+    cut = n => flap(n) || [n.querySelector('b'), n.querySelector('.what small')].some(t => t.scrollHeight > t.clientHeight + 8); // by a line. The letters alone stand out by a few pixels
+  function unfold(n) {
+    if (!n || n === opened || !n.matches('.idea') || !cut(n)) return;
+    fold();
+    const box = $('#ideas'),
+      o = n.parentNode,
+      h = o.offsetHeight;
+    opened = n;
+    o.style.height = h + 'px';
+    o.classList.add('open');
+    box.classList.add('grown');
+    box.style.setProperty('--open', Math.max(0, n.offsetHeight - h) + 'px');
+  }
+  function fold() {
+    if (!opened) return;
+    const o = opened.parentNode;
+    opened = null;
+    $('#ideas').classList.remove('grown');
+    o.classList.remove('open');
+    o.style.height = '';
+  }
   // A card that has been bought stays for a moment after the list has forgotten it, so that something can be taken off it.
   function ghost(n) {
     const box = $('#ideas'),
-      c = el('div', 'idea can going' + (n.classList.contains('taken') ? ' taken' : ''), n.innerHTML),
+      c = el('div', 'idea can going' + ['taken', 'line'].map(k => (n.classList.contains(k) ? ' ' + k : '')).join(''), n.innerHTML),
       a = n.getBoundingClientRect(),
       b = box.getBoundingClientRect(),
       from = n.querySelector('canvas'),
@@ -1805,7 +1912,9 @@
 
   // An improvement to you is food: your tongue comes out of the pond and takes the picture off its card. One to somebody else goes to
   // them by itself. Either way it is yours from the moment you press.
-  const mine = u => u.who === 'you' || u.who === 'croak';
+  const mine = u => u.who === 'you' || u.who === 'croak',
+    // Is this the very first thing you have ever eaten off a card?
+    firstBite = list => !S.life.metas && list.some(mine) && X.UPGRADES.filter(u => S.up[u.id] && mine(u)).length === list.filter(mine).length;
   function serve(n, u) {
     const at = sight(n.querySelector('canvas')),
       c = ghost(n),
@@ -1813,7 +1922,7 @@
     gap = 30;
     if (still() || !at) {
       leave(c);
-      return answer([u]);
+      return answer([u], still()); // in Calm he has eaten it all the same, only nobody has seen how
     }
     if (mine(u)) {
       const place = {
@@ -1826,7 +1935,7 @@
           leave(c, true);
         }
       };
-      if (TE.page.lick(place, { home: () => answer([u]) })) {
+      if (TE.page.lick(place, { home: () => answer([u], true), first: firstBite([u]) && TE.text.SAY.reflex })) {
         gap = 150;
         return;
       }
@@ -1835,11 +1944,12 @@
     send(pic, at, u);
     leave(c, true);
   }
-  // It has got there, and whoever it was for can feel it. Several at once all answer together.
-  function answer(list) {
+  // It has got there, and whoever it was for can feel it. Several at once all answer together. eaten: with your tongue, just now.
+  function answer(list, eaten) {
     const V = TE.scene;
     if (S.flags.egg || V.only) return;
     TE.audio.sfx('upgrade');
+    if (firstBite(list)) voice(TE.text.SAY.reflex, { p: eaten ? 5 : 2, cue: eaten, tag: 'neck', keep: 1 });
     const who = {};
     for (const u of list) {
       const id = mine(u) ? 'you' : u.who,
@@ -1932,12 +2042,12 @@
     p.quick = 0.16;
     return p;
   }
-  function full() {
+  function full(eaten) {
     const got = sweep.got;
     if ($('#ideas').querySelector('.taken:not(.going)')) clear();
     sweep = null;
     refresh(true);
-    if (got.length) answer(got);
+    if (got.length) answer(got, eaten);
   }
   // What was for somebody else leaves the shop by itself.
   function send(src, at, u) {
@@ -1982,11 +2092,13 @@
     if (k) k.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.55)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
     if (p) p.animate([{ transform: 'scale(.93)' }, { transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 170, easing: 'ease-out' });
   }
-  function purchase(n) {
+  // lot: as many as it takes until all of them are twice as good
+  function purchase(n, lot) {
     const b = n.dataset.buy,
       id = n.dataset.id;
     let ok = false;
     touched = b === 'toad' ? performance.now() : -1e9;
+    if (b === 'toad') pressed = n.parentNode;
     if (b === 'stretch') {
       ok = g.buyStretch();
       const t = $('#climb .next b');
@@ -2001,12 +2113,7 @@
       if (ok) serve(n, X.UP[id]);
     } else if (b === 'toad') {
       if (performance.now() < sliding && performance.now() - boughtUp < 400) return true; // a second tap on an improvement is not an order for a toad
-      const k = howMany(id);
-      ok = g.buyToad(id, k);
-      if (!ok && many !== 1 && !(S.save && S.save.k === 'toad' && S.save.id === id)) { // not with what you are saving up
-        const m = g.toadMax(id);
-        ok = m > 0 && g.buyToad(id, m);
-      }
+      ok = g.buyToad(id, lot ? g.toTwice(id) : howMany(id));
     }
     if (ok) {
       if (b === 'up') boughtUp = performance.now();
@@ -2024,6 +2131,7 @@
     n.classList.add('shake');
     if (!still()) $('#count').animate({ translate: ['0', '-5px', '4px', '-2px', '0'] }, { duration: 230 });
     n._asked = performance.now();
+    unfold(n);
     if (n.id === 'btnStretch') drawStretch();
   }
   // What you have been saving up for has come, just as if you had pressed the button.
@@ -2038,22 +2146,26 @@
     gap = 0;
   }
   let touched = -1e9,
+    pressed = null, // whoever that was
     fewer = 0, // improvements, to make room for whoever wants to be king
     owed = 0, // how far the shop has been moved from under you, to keep the same toad under your thumb
     boughtUp = -1e9;
+  const thumb = () => performance.now() - touched < 4000 || (matchMedia('(hover: hover)').matches && $('#toads').matches(':hover')); // is it still there?
   // And when your thumb has gone, it goes back to where it was. Otherwise it walks off down the page, one newcomer at a time.
   function giveBack() {
     const P = $('#p-pond');
-    if (!owed || P.hidden || performance.now() - touched < 4000) return;
-    if (matchMedia('(hover: hover)').matches && $('#toads').matches(':hover')) return;
+    if (!owed || P.hidden || thumb()) return;
     P.scrollBy({ top: -owed, behavior: still() ? 'auto' : 'smooth' });
     owed = 0;
   }
+  const line = e => !!e.target.closest('.until.now'); // it says how many, what they bring and what they cost, so that is what you get if you press there
   function buying(host) {
     host.addEventListener(
       'pointerdown',
       e => {
-        if (e.target.closest('#toads')) touched = performance.now();
+        if (!e.target.closest('#toads')) return;
+        touched = performance.now();
+        pressed = e.target.closest('.offer');
       },
       true
     );
@@ -2066,7 +2178,8 @@
       t = 0;
     };
     host.addEventListener('pointerdown', e => {
-      const n = e.target.closest('.buy');
+      const n = e.target.closest('.buy'),
+        lot = line(e);
       held = false;
       if (!n || e.button > 0) return;
       x = e.clientX;
@@ -2075,11 +2188,16 @@
       let gap = 130;
       const go = () => {
         held = true;
-        if (!purchase(n)) return stop();
+        if (!purchase(n, lot) || lot) return stop();
         gap = Math.max(45, gap * 0.93);
         t = setTimeout(go, gap);
       };
       if (n.dataset.buy !== 'up') t = setTimeout(go, 420);
+      else if (e.pointerType !== 'mouse' && n !== opened && cut(n))
+        t = setTimeout(() => {
+          held = true;
+          unfold(n);
+        }, 420);
     });
     host.addEventListener('pointermove', e => {
       if (t && Math.hypot(e.clientX - x, e.clientY - y) > 12) stop();
@@ -2097,7 +2215,7 @@
       const n = aimed(e);
       if (!n) return;
       if (held) held = false;
-      else if (!purchase(n)) refuse(n);
+      else if (!purchase(n, line(e))) refuse(n);
       if (e.detail) n.blur();
     }); // so that the space bar goes back to catching flies
   }
@@ -2224,6 +2342,14 @@
       }
     };
     $('#many').children[0].setAttribute('aria-pressed', true);
+    const card = e => e.target.closest('.idea.buy');
+    $('#ideas').addEventListener('pointerover', e => {
+      const n = e.pointerType === 'mouse' && card(e);
+      if (n && !flap(n)) unfold(n); // a flap sees to itself
+    });
+    $('#ideas').addEventListener('pointerleave', e => e.pointerType === 'mouse' && fold());
+    $('#ideas').addEventListener('focusin', e => e.target.matches(':focus-visible') && unfold(card(e)));
+    for (const go of ['pointerdown', 'focusin']) addEventListener(go, e => opened && !opened.contains(e.target) && fold(), true); // you are somewhere else
     for (const how of ['wheel', 'touchmove']) $('#p-pond').addEventListener(how, () => (owed = 0), { passive: true }); // you have been somewhere yourself
     $('#ideaMore').onclick = () => {
       allIdeas = !allIdeas;
@@ -2236,7 +2362,7 @@
       loose = true;
     }).observe($('#bank'));
   }
-  // On a phone, something you can afford is often scrolled out of sight. Say so at the edge.
+  // Something you can afford is often scrolled out of sight, or cut through by the edge. Say so there.
   function edges() {
     const P = $('#p-pond');
     if (!$('#edgeUp'))
@@ -2246,29 +2372,49 @@
       ]) {
         const n = el('button', 'edge');
         n.id = id;
+        n.hidden = n._gone = true;
         n.onclick = () => P.scrollBy({ top: s * P.clientHeight * 0.8, behavior: 'smooth' });
         $('#panels').append(n);
       }
-    let a = 0,
-      b = 0,
-      here = 0; // as long as there is something in sight that can be bought, nobody needs to be sent anywhere
-    if (!P.hidden && innerWidth < 640) {
+    const up = { n: 0, best: 0, ups: 0 },
+      down = { ...up };
+    let here = 0; // as long as there is something in sight that can be bought, nobody needs to be sent anywhere
+    // not while your tongue is still pulling it in: then all of it is further down (page.js)
+    if (!P.hidden && !TE.page.fetching()) {
       const r = P.getBoundingClientRect();
       for (const n of P.querySelectorAll('.buy.can, .choose')) {
         const buy = n.querySelector('.price'), // or else it is a king, and nobody is told to go back and look at him, but he counts
-          q = (buy || n).getBoundingClientRect();
-        if (!q.width || q.left > r.right || q.right < r.left) continue;
-        if (q.bottom < r.top + under() + 10) a += buy ? 1 : 0;
-        else if (q.top > r.bottom - 10) b += buy ? 1 : 0;
-        else here++;
+          q = (buy || n).getBoundingClientRect(),
+          k = n.dataset.buy,
+          side = q.left > r.right || q.right < r.left,
+          far = q.bottom < r.top + under() + 10 ? up : q.bottom > r.bottom + 6 ? down : null;
+        if (!q.width) continue;
+        if (!far) here += side ? 0 : 1;
+        else if (buy) {
+          if (!side) far.n++;
+          // Somebody you have none of is worth going for even if there is a cheap toad in sight. So are improvements and the next stretch, if
+          // they have gone out at the top. Unless somebody is seeing to those
+          if (!(k === 'toad' ? !n.matches('.known') : far === up) || (g.buying(k === 'toad' ? 'toads' : k) && !S.save)) continue;
+          far.best++;
+          if (k === 'up') far.ups++;
+        }
       }
     }
-    $('#edgeUp').hidden = !a || !!here;
-    $('#edgeDown').hidden = !b || !!here;
-    set($('#edgeUp'), 'You can afford ' + a + ' above');
-    set($('#edgeDown'), 'You can afford ' + b + ' below');
+    for (const [id, q, where] of [
+      ['#edgeUp', up, 'above'],
+      ['#edgeDown', down, 'below']
+    ]) {
+      const n = $(id),
+        some = q.best || (here ? 0 : q.n);
+      // When it goes it is only out of sight at first. Your thumb may be on its way to it already, and did not mean whoever is underneath
+      flag(n, 'off', !some);
+      n.hidden = !some && (n._gone || P.hidden);
+      n._gone = !some;
+      if (some) set(n, q.best && q.best === q.ups ? `${some} improvement${some > 1 ? 's' : ''} ${where}` : `You can afford ${some} ${where}`);
+    }
   }
   function update(dt) {
+    if (document.querySelector('dialog[open]')) g.waitStreak(); // you are reading
     if (tick % 4 === 0) {
       edges();
       giveBack();
@@ -2291,6 +2437,7 @@
     update,
     voice,
     spoke: () => spokeAt,
+    telling: text => !mute() && (talk.some(q => q.full === text) || (!!saying && saying.full === text && talkMin > 0)), // is there still something of this that nobody can have read yet?
     news,
     roomy: () => matchMedia('(min-width: 640px) and (max-width: 979px) and (min-height: 431px), (min-width: 980px) and (min-height: 1000px)').matches, // as in style.css, .idea em
     show,
@@ -2325,6 +2472,15 @@
     },
     get tab() {
       return tab;
+    },
+    reading: () => talkMin > 0 || halfway() || soon(), // what he has said has only just been said
+    hold,
+    showing: () => (talkMin > 0 && !!saying && firm(saying)) || halfway() || soon(), // and nobody should cut it short, so whatever is new waits
+    // it is about something on the screen, and not about this
+    pointing: but => (talkMin > 0 && !!saying && !!saying.cue && saying.full !== but) || talk.some(q => q.cue && q.full !== but),
+    quiet: secs => {
+      talkT = Math.max(talkT, secs); // he has finished, and for so long he does not begin
+      $('#voice').classList.add('off');
     },
     hush: () => {
       talk = [];
