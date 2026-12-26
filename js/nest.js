@@ -349,7 +349,7 @@
     let tall = 0;
     if (on) for (const h of V.hero.hats) tall += TE.toads.HAT_TALL[h] || 24;
     const z = clamp(V.U * 0.036, 15, 26),
-      y = on ? p.y - p.z * 0.3 - V.hero.size * (1.08 + tall / 100) : p.y - p.z * 1.12,
+      y = on ? p.y - p.z * 0.3 - V.hero.size * (1.08 + tall / 100) : p.y - p.z * 1.12 - (q.i % 2 && [...eggs.values()].some(o => o.i === q.i - 1) ? z * 1.25 : 0), // two of them side by side do not say it on top of each other
       full = !e.left && R.full();
     c.globalAlpha = a * V.seen;
     if (!e.left) {
@@ -1089,7 +1089,7 @@
         can ? `<p class="soft then">In charge, it makes all ${many(r.k)} ${Math.round(better * 100)}% better` : '',
         can ? (r.w ? `, and ${many(r.w)} half as much.</p>` : '.</p>') : '',
         '<div class="ask"><button class="quiet" data-keep>Keep</button>',
-        can ? `<button class="big" data-lead>Put in charge${same ? ' instead of ' + esc(same.m) : ''}</button>` : '',
+        can ? `<button class="leafy" data-lead>Put in charge${same ? ' instead of ' + esc(same.m) : ''}</button>` : '',
         '</div></div>'
       ],
       d = TE.ui.dialog(parts.join(''), 'born t' + r.t);

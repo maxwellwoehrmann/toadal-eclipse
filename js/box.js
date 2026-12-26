@@ -1723,7 +1723,7 @@
       many = low(K.many),
       k = +(RR.leads(r) * D.x('lead.power')).toFixed(2),
       looks = TE.rares.words(r.l),
-      w = Q.$('.who'),
+      w = Q.$('.newcomer'),
       led = RR.led(),
       same = led.find(q => q.k === r.k),
       last = same || (led.length >= D.leadSlots ? led.reduce((a, b) => (RR.leads(b) < RR.leads(a) ? b : a)) : null), // whose place it would take
@@ -1797,7 +1797,7 @@
   function again() {
     fresh();
     Object.assign(Q, { from: null, drop: Q.t, purseAt: null }); // drop: when it was let go of, somewhere up there
-    const f = Q.$('.who');
+    const f = Q.$('.newcomer');
     f.hidden = true;
     f.innerHTML = '';
     Q.d.classList.remove('told', 'dark');

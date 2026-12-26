@@ -765,7 +765,7 @@
   const line = (kind, text) => (text ? `<p class="${kind}">${esc(text)}</p>` : '');
   function full(o) {
     const top = `<p class="top">${o.pic ? '<canvas></canvas>' : ''}<b>${esc(o.name)}</b>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}</p>`;
-    return top + line('who', o.who) + line('does', o.does) + line(o.gold ? 'when gold' : 'when', o.when) + line('soft', o.rest);
+    return top + line('whose', o.who) + line('does', o.does) + line(o.gold ? 'when gold' : 'when', o.when) + line('soft', o.rest);
   }
   function word(b, text) {
     if (telling()) return;
