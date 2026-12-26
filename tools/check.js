@@ -1999,6 +1999,49 @@ seed = dice;
   for (let i = 0; i < 20 && by.length < 2; i++) g.tick(0.1);
   ok(by.join() === 'false,true', 'a croak knows whether it was you: ' + by);
 }
+// Abilities, the way js/acts.js uses the rules: whoever shows one says how it went, and it is paid once, whatever they do.
+{
+  const g = fresh(),
+    S = g.state,
+    R = g.rares,
+    ends = [],
+    one = { n: 1000, m: 500, o: 100, k: 3, lv: 1 };
+  let mine = false;
+  g.on('cast', t => mine && (t.mine = true)).on('castEnd', p => ends.push(p));
+  S.toads.common = 40;
+  S.giga = { peeper: { ...one }, redeye: { ...one }, glass: { ...one }, clawed: { ...one } };
+  g.recalc();
+  let t = R.cast('giga.peeper');
+  ok(t.done && ends.length === 1 && ends[0].cast === t && ends[0].n > 0 && !ends[0].away, 'an ability that nobody shows is over at once, and paid');
+  ok(!R.cast('giga.peeper') && R.abilities().find(q => q.key === 'giga.peeper').left > 0, 'and then it rests');
+  mine = true;
+  t = R.cast('giga.redeye');
+  ok(!t.done && R.open.includes(t) && !t.auto && !t.away, 'one that somebody shows goes on until they say so');
+  const a = S.flies,
+    n1 = R.settle(t, 1);
+  ok(R.settle(t, 1) === 0 && ends.length === 2 && S.flies - a === n1 && !R.open.length, 'and is paid once, however often they say so');
+  t = R.cast('giga.clawed');
+  ok(t.copy && t.q.key === 'giga.redeye', 'the clawed frog does what was done last');
+  for (let i = 0; i < (t.time + 8) * 4; i++) g.tick(0.25);
+  ok(t.done && ends.length === 3, 'one that is never said to be over is over in the end');
+  t = R.cast('giga.glass', { auto: true });
+  g.away(600);
+  ok(t.done && t.auto && ends.length === 4 && ends[3].away, 'and if you have gone out in the middle of it, it says so');
+  // The page and the pond cannot run here, so this only reads what they have to say.
+  const read = f => fs.readFileSync(J(f), 'utf8'),
+    acts = read('acts.js'),
+    part = (from, to) => acts.slice(acts.indexOf(from), acts.indexOf(to, acts.indexOf(from))),
+    why = part('const WHY = {', '},'),
+    tricks = part('const TRICKS = {', '\n  };'),
+    hints = part('const HINT = {', '\n  };');
+  for (const k in X.WHEN) ok(new RegExp(`\\b${k}: '`).test(why), 'there is a word for being twice as good: ' + k);
+  for (const q of X.ABILITIES) {
+    ok(X.WHEN[q.best], `${q.id} is at its best at a time that there is: ${q.best}`);
+    ok(q.id === 'clawed' || new RegExp(`\\n    ${q.id}[(:]`).test(tricks), 'a hundred of them have a small trick: ' + q.id);
+  }
+  for (const [, from, id] of hints.matchAll(/'(giga|verb)\.(\w+)'/g)) ok(from === 'giga' ? X.ABILITY[id] : X.VERBS[id], 'somebody is told what to do about something that exists: ' + id);
+  for (const b of ['stare', 'chill']) ok(X.BUFF[b].fx[0][0] === 'hand' && X.BUFF[b].fx[0][2] > 1, 'your own catches are worth more: ' + b); // acts.js says how much
+}
 // 12. What a finger finds in the water. The ponds are painted with a pen that leaves no mark, to hear what is standing where.
 {
   const pen = new Proxy(

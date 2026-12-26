@@ -748,6 +748,7 @@
     );
     const box = d.querySelector('#saveText');
     box.value = TE.saveText(S);
+    TE.strip.settings(d); // whether abilities go off by themselves, and which keys they are on
     d.querySelectorAll('[data-v]').forEach(
       i =>
         (i.oninput = () => {
@@ -964,7 +965,7 @@
     });
     $('#btnCroak').onclick = () => {
       A.start();
-      g.croak();
+      TE.strip.croak(); // and if it cannot, it says when
     };
     $('#btnSound').onclick = () => {
       A.start();

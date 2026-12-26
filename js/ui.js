@@ -170,8 +170,9 @@
     talkT -= dt;
     talkMin -= dt;
     const v = $('#voice');
-    // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him.
-    if (TE.scene.H < 360 && talkP < 9 && (TE.moments.now || TE.scene.welcome())) {
+    // On a short pond there is only room for one of them: the picture, or the card that says how long you were gone, or him. And while an
+    // ability is going on, or somebody new is being introduced, there is something else to read (acts.js, strip.js).
+    if (talkP < 9 && (TE.acts.speaking() || TE.strip.telling() || (TE.scene.H < 360 && (TE.moments.now || TE.scene.welcome())))) {
       v.classList.add('off');
       // What had only just been said is said again when there is room. (The second half of it is in the queue already.)
       if (saying && talkMin > 0) talk.unshift({ ...saying, rest: [], on: null, keep: 1, at: performance.now(), p: Math.min(8.6, saying.p + 1.1) });
@@ -1431,7 +1432,7 @@
     flag($('#pond'), 'handful', !!TE.scene.carry || TE.scene.says.length > 0);
     const list = Object.keys(S.buffs)
       .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
-      .filter(b => b.q);
+      .filter(b => b.q && !(b.q.by === 'ability' && TE.acts.speaking())); // the ability says so itself, while it goes on
     if (D.raining) list.push({ id: 'rain', q: { name: `${S.pond === 'frozen' ? 'Snow' : 'Rain'}: toads +${Math.round(50 * D.x('rain.power'))}%`, fly: '' }, left: S.rain.left });
     if (S.act.left > 0) list.push({ id: 'act', q: { name: ACTS[S.act.id] || 'The Moon', fly: '' }, left: S.act.left });
     const k = list.map(b => b.id).join();
@@ -1465,28 +1466,10 @@
         q = Math.round(r * 40);
       if (cb._q !== q || (r === 1 && tick % 4 === 0)) {
         cb._q = q;
+        // the same hand paints all of them (strip.js)
         paint(cb.firstChild, 72, 72, c => {
           c.translate(36, 36);
-          c.beginPath();
-          c.arc(0, 0, 34, 0, 7);
-          c.fillStyle = r === 1 ? '#fff6d6' : 'rgba(13,58,53,.8)';
-          c.fill();
-          c.save();
-          c.beginPath();
-          c.arc(0, 0, 31, 0, 7);
-          c.clip();
-          c.fillStyle = r === 1 ? '#8fd3b4' : '#2b6a5d';
-          c.fillRect(-36, -36, 72, 72);
-          if (I().UI && I().UI.croak) I().UI.croak(c, r === 1 ? 0.82 + Math.sin(performance.now() / 260) * 0.18 : r * 0.5, 0);
-          else drawToad(c, S.body, 0, 26, 44, { puff: r === 1 ? 1 : 0 }, 2);
-          c.restore();
-          if (r < 1) {
-            c.beginPath();
-            c.arc(0, 0, 32.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * r);
-            c.lineWidth = 4;
-            c.strokeStyle = '#a9dc7c'; // pink is for tongues
-            c.stroke();
-          }
+          TE.strip.dial(c, 34, { k: r, art: c => I().UI.croak(c, r === 1 ? 0.82 + Math.sin(performance.now() / 260) * 0.18 : r * 0.5, 0) });
         });
       }
     }
@@ -2090,6 +2073,7 @@
       atWork();
     })
       .on('croak', p => p.auto || atWork())
+      .on('cast', t => t.auto || atWork())
       .on('swallow', () => {
         if (mouth) bump(1);
         mouth = 0;
