@@ -687,6 +687,7 @@
         f.setTransform(d, 0, 0, d, -x, -y);
         ((ART[s.pond] || ART.garden).far || ART.garden.far)(f, w, s.horizon * h, u, L);
         try {
+          if (blind()) throw 0;
           // a tree hides the Moon, and a sunbeam or a bit of mist does not
           const all = f.getImageData(0, 0, z, z),
             a = all.data;
@@ -724,12 +725,19 @@
     // So are the stars. How far down the sky goes, across the pond: 200 places, each a share of the way to the horizon.
     let roofs = null,
       roofKey = '';
+    // Some browsers that keep secrets do not say no when we look at our own picture: they show white paper instead. An empty one that is not empty tells
+    function blind() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 1;
+      return c.getContext('2d').getImageData(0, 0, 1, 1).data[3] > 0;
+    }
     function skyline(w, h, s) {
       const k = [w, h, s.pond, s.horizon].join();
       if (k === roofKey) return roofs;
       roofKey = k;
       roofs = new Float32Array(200).fill(1);
       try {
+        if (blind()) throw 0;
         const cv = shapes(w, h, s, 200 / w),
           H = cv.height,
           a = cv.getContext('2d').getImageData(0, 0, 200, H).data;

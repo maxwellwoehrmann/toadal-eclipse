@@ -719,6 +719,7 @@
     V.toads = [];
     V.flies = [];
     V.owed = {};
+    V.earned = 0;
     V.enterEgg(S.body);
     U.hush();
     U.openEgg();

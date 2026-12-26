@@ -192,7 +192,14 @@
     if (r.width < 2 || r.height < 2) return;
     S.W = r.width;
     S.H = r.height;
+    const was = S.U;
     S.U = Math.min(S.W, S.H * 1.15);
+    // whoever is in the air already grows with the window, or the first fly of a window that opened small stays small for good
+    if (was)
+      for (const f of S.flies) {
+        f.size *= S.U / was;
+        if (f.grip) f.grip *= S.U / was;
+      }
     S.phone = S.H < 460 || (S.W < 640 && S.H < S.W * 1.5);
     if (!S.room) {
       S.dpr = Math.min(root.devicePixelRatio || 1, 2) * (S.slow ? 0.8 : 1);
@@ -549,7 +556,7 @@
       const k = Math.min(1, dt * (f.perch ? 8 : 3.4));
       f.vx += ((dx / d) * sp - f.vx) * k;
       f.vy += ((dy / d) * sp - f.vy) * k;
-      if (d < S.U * 0.05 && !f.perch) {
+      if (d < S.U * 0.05 && !f.perch && !f.leaving) {
         if (!f.special && Math.random() < 0.16) {
           perch(f);
           if (!f.perch) wander(f);
@@ -2000,6 +2007,7 @@
     for (let i = 0; i < n; i++) step(dt / n);
   }
   function step(dt) {
+    if (!S.W) return; // there is no window yet
     const g = G(),
       D = g.derived;
     // at the biggest moments of contact, everything holds its breath for a few frames
@@ -2649,7 +2657,7 @@
       const x = W * 0.175,
         y = waterY(-0.02),
         z = U * 0.075;
-      S.mumAt = { x, y, size: z, dropY: 0, hop: 0, u: 0.175 };
+      S.mumAt = Object.assign(S.mumAt || {}, { x, y, size: z, dropY: 0, hop: 0, u: 0.175 }); // the same one every time, so that say() knows whose line it was
       TE.backdrop.pad(c, x, y, z * 0.9, null, { notch: 2 });
       c.save();
       c.globalAlpha = 0.96;
@@ -2800,7 +2808,7 @@
         if (q.hero && lamp) TE.light.belly(c, q, where(q), lamp.k);
         if (!q.hero && (q.id === 'wood' || allIce) && !S.others.includes(q)) ice(c, q);
         if (rock) c.restore();
-        if (st.cheer.left > 0 && st.cheer.id === q.id && !q.hero && Math.sin(S.t * 14 + q.seed) > 0.5) hop(q, 0.5);
+        if (!S.calm && st.cheer.left > 0 && st.cheer.id === q.id && !q.hero && Math.sin(S.t * 14 + q.seed) > 0.5) hop(q, 0.5);
       }
       if (!S.only) {
         const stacked = S.toads.filter(q => q.on),
