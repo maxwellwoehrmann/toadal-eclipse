@@ -27,13 +27,15 @@ The weekly usage limit was reached on 26 December, about 00:45 UTC, in the middl
 - `workshop/paper/PAPER.md`: the rules of the look, for whoever draws. `workshop/paper/PLAN.md`: all 1,388 drawings of the game in 57 parcels, what is settled, the contract for sheets, and in section 4 what changes in the code. `plan.json` is the same for programs.
 - `workshop/paper/kit/`: scissors, paper, light; `sheet.js` to look at things, `bake.js` to bake sheets.
 - Parcels so far: `letters` passed. `cast` (the big toad, and the pattern every other animal follows), `flies`, `fx` and `light` are cut and went through two looks; one or two musts are open in each (`OPEN.md`, part 2). The other 52 have not been begun. `cast` and `light` come first, because nearly everybody waits for them.
+- **In the middle of being changed when work stopped** (their third round; the code is newer than what the critic saw, so look at it with fresh eyes): `cast` (the big toad got a body for when he hangs in the air), `flies`, `fx`, `light`. The sheets in `paper/out/` are baked from the newest code; `paper/out-round2/` holds the ones the critic judged. `paper/proof/*.jpg` shows every parcel so far, `cast-now.jpg` the toad as he is now.
+- Decided on the way and only written down in PLAN.md: the Moon sleeps at first, opens one eye now and then to look at you, and keeps both half open from "The Moon has noticed." on. Shop pictures lie on dark cards. Water has no mirror image. The other frogs are shown at 0.72 of your scale.
 - Then the frogs. **The owner has been promised, as the next lookbook, all kinds side by side: mouth shut, mouth open, tongue out.**
 - `workshop/toy/paper/page/`: a small page in the new look to play with (tap a fly, he catches it). It runs at about half the cost per frame of today's game. The owner has been promised the link once it holds up; 8 findings are open (`OPEN.md`, part 3), one a must: the empty tongue must not lie across his own eye.
 - The live game changes to the new look in whole families only, never half and half.
 
 **C. The engine for it.** Have `paper` checked by somebody who did not write it (is every picture still the same dot for dot, is nothing slower: `workshop/paper/engine/BASELINE.md`), then go on with step 3 of PLAN.md 4.8.
 
-**D. Later.** The tongue that lies about at rest (`workshop/kit/PHASE1.md`, 7), then phase two, then phase three (frogs on the Moon and in other galaxies).
+**D. Later.** The tongue that lies about at rest, eyes in the hedge for the crowd, a lick that changes with every improvement, "Send it on" under the postcards and a preview picture for links (all in `workshop/kit/PHASE1.md`; they wait for the new drawings). Then phase two, more frogs behind stretch goals included, then phase three (frogs on the Moon and in other galaxies).
 
 ## 4. What the owner wants, in their own words
 
@@ -57,7 +59,7 @@ node workshop/kit/pace.js .              whole games by a bot: how long is the r
 GAME=$PWD PORT=8160 node workshop/kit/serve.js &     serves a folder
 bash workshop/proto/suite.sh 8160 3      22 page tests in a real browser, about 4 min
 bash workshop/proto/one.sh 8160 still dir/still.js   one test alone (still is real time and fails on a busy machine: run it alone)
-cd workshop/paper/kit && node sheet.js you.big,cow out.png          looks at drawings of the new look
+cd workshop/paper/kit && node sheet.js common0,cow out.png          looks at drawings of the new look
 ```
 Needs Node 20 or newer, Playwright with Chromium, `@napi-rs/canvas` for the paper kit, Python 3 with Pillow for pressing WebP. `setup.sh` installs the two Node packages if they are missing.
 
@@ -68,5 +70,5 @@ Never tested: a real phone, Safari, Firefox, the sound by ear. Everything was me
 ## 6. Left out of this repository on purpose
 
 - Photographs and pictures of other people's games that were used to learn from (`refs/` in the notes): they belong to others. `workshop/artkit/animals/` has what was learned from them, with sources. Where a note tells an artist to open `refs/`, look up photographs of the real animal instead.
-- Films, contact sheets and trial pictures: the tools paint them again.
+- Most films, contact sheets and trial pictures: the tools paint them again. What is here: small copies in `workshop/paper/proof/` and `workshop/toy/paper/look/`, both looks in `workshop/lookbooks/both-looks.jpg`, and the new opening as a film, `workshop/lookbooks/new-opening-first-90-seconds.mp4` (still with the old drawings, one round of repairs before the current state).
 - The bold ink look (the other candidate) is only here as pictures and code, `workshop/art/ink/`: it is not going to be used.

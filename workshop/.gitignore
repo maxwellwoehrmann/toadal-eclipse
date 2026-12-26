@@ -4,7 +4,6 @@ proto/run-*/
 proto/run-one/
 paper/tmp/
 paper/look/
-paper/proof/
 shots/
 *.log
 *.pid
