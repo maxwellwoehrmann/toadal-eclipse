@@ -1,0 +1,22 @@
+{
+ "key": "hud",
+ "passed": false,
+ "state": "First round, handed in by the artist, who has looked at it at 390x844, 320x568, 820x1180, 844x390, 1280x800, 1440x900 and 1920x1080, by day, dusk, night and on the frozen lake. Nobody else has.",
+ "files": [
+  "things/hud.js",
+  "things/hud.data.json",
+  "bake/hud-src/bake.js",
+  "page/paper-hud.css",
+  "page/hud-canvas.js",
+  "page/hud.patch"
+ ],
+ "proof": [
+  "proof/hud-1.jpg",
+  "proof/hud-2.jpg",
+  "proof/hud-3.jpg"
+ ],
+ "kb": "page/paper-hud.css 52 KB, about 43 of them twelve pictures inside it (node bake/hud-src/bake.js puts them there); page/hud-canvas.js 5 KB. Nothing else is loaded, so it also works from a folder. No atlas: out/ is empty for this parcel.",
+ "left_out": "The sights on the plates belong to another parcel: today's drawings lie on the new plates. The face on the Big Croak and the price tag on Stretch are not in this parcel. The parcels page-frame and page-shop were called off before they were begun.",
+ "numbers": "Lines for the engine: page/hud.patch. Everything else: things/hud.data.json.",
+ "weak": "The narrator's strip hides more of the pond than bare letters did, on a phone up to 81 px high (75 today), 110 instead of 94 at 320 px. The strips with a name and with the distance are larger than today's letters and cover some sky. The real ending has not been played, only its classes set by hand; the drawing of the ladder up to the Moon stays while the ladder itself is hidden there, as the dots do today, but it is easier to see."
+}

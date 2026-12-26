@@ -1,0 +1,45 @@
+{
+ "why": "Numbers of what stands on the water that are not visible in page/paper-hud.css. One unit is one css px.",
+ "light": "Light comes from the upper right, the shadow falls down to the left, as in screen.png.",
+ "ladder": {
+  "strip": 9,
+  "hole": 1.5,
+  "step": 6,
+  "dark": "#17383f",
+  "holes": "#efdfae",
+  "why": "css .rope and TE.hudpaper.rope use the same numbers: whoever changes one changes the other"
+ },
+ "strips": {
+  "dark": "#17383f",
+  "pill": "#1c4550",
+  "letters": "#efdfae",
+  "straw": "#d8c27c",
+  "shadow": "rgba(6,18,24,.45)"
+ },
+ "bubble": {
+  "paper": "#efdfae",
+  "ink": "#14313a",
+  "name": "#3d5a5c",
+  "cuts": 4,
+  "why": "which of the four is chosen by the words themselves, so the same words always come on the same piece of paper; w, h, z, tail are those of scene.js bubble()"
+ },
+ "voice": {
+  "phone": "16 px (15 below 350 px wide); no wider than the pond less 188 px, which is what is free between the Big Croak and Stretch",
+  "wide": "17 to 22 px",
+  "comes": "0.18 s from below the edge, and down again; nothing fades",
+  "letters only": "data-stage 0 and 1, and .grand: no strip, he is written on the sky"
+ },
+ "contrast": {
+  "voice and names": 9.5,
+  "pills and Stretch": 7.9,
+  "far (straw)": 7.1,
+  "bubble": 10.4,
+  "name in the bubble": 5.6,
+  "welcome": 10.0,
+  "the number in it": 5.4,
+  "Save up": 7.8,
+  "its waiting time": 4.9,
+  "Save up when set": 5.8,
+  "its waiting time then": 4.9
+ }
+}

@@ -1,0 +1,16 @@
+Lines of the engine that the paper on the water needs. The pictures are all in page/paper-hud.css, so nothing has to be loaded for them.
+
+index.html, only for the paper edition, straight after css/style.css, in this order:
+  <link rel="stylesheet" href="css/letters-font.css">
+  <link rel="stylesheet" href="css/letters.css">
+  <link rel="stylesheet" href="css/paper-hud.css">
+and straight after js/scene.js:
+  <script src="js/hud-canvas.js"></script>
+
+--- a/js/scene.js   bubble(): everything from the first c.beginPath() after c.translate(x, y) down to c.fillText(s.text, 0, -z * 0.55)
++    TE.hudpaper.bubble(c, { w, h, z, tail, text: s.text, name: s.name });
+
+--- a/js/chase.js   tie()
+-    dots(c, l.x, y, mx + Math.cos(a) * (r + 5), my + Math.sin(a) * (r + 5));
++    const [x1, y1] = [mx + Math.cos(a) * (r + 5), my + Math.sin(a) * (r + 5)];
++    TE.hudpaper.rope(c, l.x, y, lerp(l.x, x1, 0.3), Math.min(y, y1) - Math.abs(x1 - l.x) * 0.2, x1, y1);
