@@ -9,19 +9,25 @@ New here? Read this file, then `workshop/kit/BRIEF.md` (house rules). To continu
 | branch | what it is | state |
 |---|---|---|
 | `main` | the version that is **live** (kings and queens event), plus this handoff and `workshop/` | live, all tests passed |
-| `first` | the new first fifteen minutes: his tongue fetches the shop, Gerald's first catch, the fly that gets away across the Moon, a clearer shop | **next release.** 8 findings open, 1 of them a must (`workshop/OPEN.md`, part 1) |
+| `first` | the new first fifteen minutes: his tongue fetches the shop, Gerald's first catch, the fly that gets away across the Moon, a clearer shop | as it was at the handoff. Its 8 findings are mended on the branch below, not here |
 | `paper` | `first` plus an engine that can take in pictures cut out of paper; nothing visible has changed yet | steps 0 to 2 of `workshop/paper/PLAN.md` 4.8 are done and committed. **Nobody has checked them independently** |
+| `claude/wonderful-tesla-g16o6u` | `first` with its 8 findings mended, what four fresh readers found in the whole code mended as well, and all paper work since the handoff | **work goes on here.** Not merged into anything, not live |
 | `r-*`, `all` | phase two, put on the shelf by the owner: boxes, rare and giant frogs, breeding, abilities | 8 of 11 parts finished, not merged (`workshop/kit/PHASE2.md`) |
 
 The live game is a private claude.ai artifact of the owner: https://claude.ai/artifact/2tLPQ6VwdUnsTVo9nHJtbF . It serves `index.html`, `css/` and `js/` of `main` (without `workshop/`). Only the owner can share or update it. The ponds of its players are saved in the artifact's own database; Settings, "Copy", gives a pond as text that can be pasted into any other copy of the game.
 
-## 2. Why work stopped where it did
+## 2. Where it stands now
 
-The weekly usage limit was reached on 26 December, about 00:45 UTC, in the middle of several jobs. Everything that existed then is in this repository.
+Work was taken up again on 26 December, on `claude/wonderful-tesla-g16o6u`.
+
+- **The next release** (`index.html`, `css/`, `js/` on that branch): the 8 findings are mended. The whole code has been read once more by four readers, and what they found is mended too: several ways to lose a pond (`workshop/proto/ponds/`, tests for each), flies nobody could catch, the Moon that could not be pressed out of the stomach through the goldfish bowl, credits that began at their end, and smaller things (see the log). **The live game still has the ways to lose a pond.** Before this goes live the owner has to say so.
+- **A private copy to try it**, not the live game: https://claude.ai/artifact/HWrT6wxAzT6uUEeEf35SJe (old look, for how it plays).
+- **The paper game**, the first thing one can really play in the new look: https://claude.ai/artifact/VHgzpxwKUKMco1bE7BUaHd . Source in `workshop/toy/paper/game/`; `sh workshop/toy/paper/game/make.sh` puts it together out of the game's own rules (`js/`) and the pond of the page to play with (`../page`). Only what has been cut can be had there: six kinds, no odd flies, no landmarks as pictures, always the same evening.
+- Both pages were made by the session that works on this branch, in the owner's account. Neither touches the live game or its ponds.
 
 ## 3. What to do next, in this order
 
-**A. Release `first`.** Mend the 8 findings (each with place and tried fix in `workshop/OPEN.md`, part 1). Then the tests of section 5, then merge into `main` and hand the files to the owner for the artifact. Old ponds must not show anything of a first life.
+**A. Release it.** The 8 findings are mended. Then the tests of section 5, show the owner, and after their yes merge into `main` and hand the files to the owner for the artifact. Old ponds must not show anything of a first life.
 
 **B. The new look, cut out of paper.** The owner chose it on 25 December from two finished pictures: `workshop/art/paper/screen.png` (approved, this is the measure of everything), `close.png`, `strike.png`, `cast.png`.
 - `workshop/paper/PAPER.md`: the rules of the look, for whoever draws. `workshop/paper/PLAN.md`: all 1,388 drawings of the game in 57 parcels, what is settled, the contract for sheets, and in section 4 what changes in the code. `plan.json` is the same for programs.

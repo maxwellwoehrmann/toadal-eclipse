@@ -4,6 +4,8 @@ Each was found and tried by somebody who did not build the thing. Paths beginnin
 
 ## Part 1. Branch `first`, the new first fifteen minutes
 
+**All eight are mended on `claude/wonderful-tesla-g16o6u`** and were looked at before and after, side by side. They stay here because each says what to look for.
+
 Found on commit 2d823ed. All findings of the round before are mended.
 
 ### Right after the great burp he says it was worth 4 flies, and the run of 72 is gone (must fix)
