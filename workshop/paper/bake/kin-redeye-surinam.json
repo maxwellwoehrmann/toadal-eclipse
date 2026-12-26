@@ -1,0 +1,17 @@
+[
+  {"id":"redeye.P.rest","px":236.88,"as":"redeye.P.rest"},
+  {"id":"redeye.P.open","px":236.88,"as":"redeye.P.open"},
+  {"id":"redeye.P.puff","px":236.88,"as":"redeye.P.puff"},
+  {"id":"redeye.P.sunk","px":236.88,"as":"redeye.P.sunk"},
+  {"id":"redeye.P.hang","px":236.88,"as":"redeye.P.hang"},
+  {"id":"redeye.P.asleep","px":114.97,"as":"redeye.P.asleep"},
+  {"id":"redeye.P.climbs","px":434.84,"as":"redeye.P.climbs"},
+  {"id":"redeye.far","px":109.38,"as":"redeye.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"redeye.head","px":44,"as":"redeye.head","margin":40},
+  {"id":"surinam.P.rest","px":331.47,"as":"surinam.P.rest"},
+  {"id":"surinam.P.fold","px":331.47,"as":"surinam.P.fold"},
+  {"id":"surinam.P.young","px":41.76,"as":"surinam.P.young"},
+  {"id":"surinam.far","px":88.79,"as":"surinam.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"surinam.head","px":44,"as":"surinam.head","margin":40},
+  {"id":"surinam.shadow","px":331}
+]

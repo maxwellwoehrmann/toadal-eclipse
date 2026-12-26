@@ -1,0 +1,11 @@
+{
+ "key": "kin-redeye-surinam",
+ "passed": false,
+ "state": "First round of the artist's own work. NOT a pass: nobody but the artist has looked at it.",
+ "files": ["things/kin-redeye-surinam.js", "things/kin-redeye-surinam-2.js", "things/kin-redeye-surinam.data.json", "bake/kin-redeye-surinam.json", "bake/kin-redeye-surinam-L-redeye.json", "bake/kin-redeye-surinam-L-surinam.json", "out/kin-redeye-surinam.json", "out/kin-redeye-surinam-1.webp", "out/kin-redeye-surinam-2.webp", "out/kin-redeye-surinam-L-redeye.json", "out/kin-redeye-surinam-L-redeye-2.webp", "out/kin-redeye-surinam-L-redeye-3.webp", "out/kin-redeye-surinam-L-surinam.json", "out/kin-redeye-surinam-L-surinam-2.webp", "out/kin-redeye-surinam-L-surinam-3.webp", "proof/kin-redeye-surinam.page.js"],
+ "proof": ["proof/kin-redeye-surinam-1.jpg", "proof/kin-redeye-surinam-2.jpg"],
+ "bake": "node castbake.js redeye surinam --key kin-redeye-surinam ; then node kit/bake.js bake/kin-redeye-surinam-L-surinam.json --out out --name kin-redeye-surinam-L-surinam --density 2,3 --q 82,80 . castbake keeps the keys tongues, wake and places of the data file.",
+ "numbers": "At rest redeye, redeye.P.asleep and redeye.P.climbs, and surinam with { young: 'wave' }, are redeye0, redeye2, redeye1 and surinam0 dot for dot (proof/kin-redeye-surinam.page.js --same). castcheck redeye: everything fits, also out of the pressed sheets. castcheck surinam: only what she does not have is missing (mouth, holes for a moved pupil, pad, water, the air).",
+ "left_out": "Seven of the 68 places for warts: her legs are too thin, there are 61. Ankles (a touched foot does not move). The crab at 34 px beside the Surinam toad: no crab is cut yet. The film of her arrival and the common toad climbing out of a lid belong to the engine: the pictures are there.",
+ "weak": "Tickled, castpose opens the empty funnel at 0.56, and that is a grin. 61 warts on her shins are close to a rash. The approved one on the reed has its lid half down, though she is never sleepy."
+}
