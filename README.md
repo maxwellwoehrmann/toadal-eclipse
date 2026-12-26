@@ -45,6 +45,7 @@ What it looks and sounds like:
 | File | What is in it |
 | --- | --- |
 | `js/light.js` | One light for the whole pond, so that everybody sits in the same evening. |
+| `js/tongue.js` | The tongue, cut out of paper afresh in every frame. Only for toads who are out of paper themselves: the others have theirs from `scene.js`. |
 | `js/mirror.js` | What the water shows: everybody, upside down, and the Moon in slices. |
 | `js/weather.js` | Rain, lightning, snow, and what comes afterwards. |
 | `js/sky.js` | Tonight's real Moon, its phases and eclipses. |
@@ -52,7 +53,8 @@ What it looks and sounds like:
 | `js/sounds.js` | Every single sound, your own catch first among them. Files with noises of their own keep them at the bottom. |
 | `js/band.js` | What the pond tells the sound, and what the toads do in time with it. |
 | `js/propeller.js` | The propeller beanie, which spins faster the more flies you get. |
-| `js/toads.js`, `flies.js`, `hats.js`, `props.js`, `icons-*.js`, `ponds-*.js`, `backdrop.js`, `art.js` | The drawings. |
+| `js/sheets.js`, `sheet-table.js` | Pictures that have been cut out of paper beforehand: how they are fetched and laid down, and where each of them lies on its sheet. The table is written by `tools/sheets.js`. |
+| `js/toads.js`, `flies.js`, `hats.js`, `props.js`, `icons-*.js`, `ponds-*.js`, `backdrop.js`, `art.js` | The drawings. `toads.js` also says where everything is on a toad: `TE.toads.at(q, 'head')`. No other file has numbers for that. |
 
 ## Changing the numbers
 

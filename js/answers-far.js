@@ -9,6 +9,7 @@
     M = TE.answers,
     T = TE.backdrop.touched,
     { oval, smooth, line, mix, TAU } = TE.draw,
+    { at: whereOn } = TE.toads,
     { tone, hiss, rattle, hz, degree, VOICES } = A.kit,
     { THINGS, lv, sfx } = M,
     { clamp, lerp, rnd, pick, soft, ramp, ringing } = M.sums;
@@ -137,9 +138,9 @@
       A.sfx('slap', { pan: 0 });
       q.sqv = 10;
       if (!V.calm) V.stop = 0.05;
-      V.smack(q.x - d * q.size * 0.1, q.y - q.size * 0.9, q.size * 0.13, true);
+      V.smack(q.x - d * q.size * 0.1, whereOn(q, 'head', q, 6).y, q.size * 0.13, true);
       if (M.hats) M.hats.hop(0.7);
-      for (const o of V.toads) o.aimAt = { x: q.x, y: q.y - q.size * 0.6, t: V.t + 1.4 };
+      for (const o of V.toads) o.aimAt = { ...whereOn(q, 'face'), t: V.t + 1.4 };
     }
     if (hit(LICK[1] + 0.04)) A.sfx('lap', { pan: 0 });
     if (hit(LICK[2])) {
@@ -172,8 +173,8 @@
       t = lick.t,
       [mx, my, , side] = cowMouth(lick.i),
       d = mx < q.x ? 1 : -1,
-      head = [q.x - d * q.size * 0.16, q.y - q.size * 0.96],
-      chin = [q.x + d * q.size * 0.06, q.y - q.size * 0.3],
+      head = [q.x - d * q.size * 0.16, whereOn(q, 'head', q, 12).y],
+      chin = [q.x + d * q.size * 0.06, whereOn(q, 'face', q, -30).y],
       m = [mx + side * U * 0.004, my + U * 0.012];
     let tip, k;
     if (t < LICK[1]) {
@@ -434,7 +435,7 @@
   /* ---------- somebody going over ---------- */
   THINGS.push({
     id: 'glider',
-    at: (x, y) => V.gliders.find(q => Math.hypot(x - q.x, y - (q.y - q.size * 0.4)) < Math.max(q.size * 0.62, 24)),
+    at: (x, y) => V.gliders.find(q => Math.hypot(x - q.x, y - whereOn(q, 'mid').y) < Math.max(q.size * 0.62, 24)),
     say(q, shy) {
       sfx('whee', { level: shy ? 0.5 : 1, pan: M.pan(q.x) });
       if (!shy) V.after(0.58, () => V.gliders.includes(q) && V.say(q, pick(TE.text.PETS.flying), '', 1.4)); // once it is the right way up
@@ -814,7 +815,7 @@
       for (const e of eyes) {
         const open = clamp(e.t / 0.09, 0, 1) * (1 - clamp((e.t - e.life) / 0.1, 0, 1)) * (e.t > 0.8 && e.t < 0.92 ? 0.1 : 1),
           h = V.hero,
-          a = Math.atan2(h.y - h.size * 0.7 - e.y, h.x - e.x);
+          a = Math.atan2(whereOn(h, 'face', h, 10).y - e.y, h.x - e.x);
         if (open <= 0.01) continue;
         for (const d of [-1, 1]) {
           oval(c, e.x + d * e.r * e.gap, e.y, e.r * 1.22, e.r * 1.22 * open);

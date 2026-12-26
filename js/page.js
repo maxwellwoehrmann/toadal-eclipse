@@ -41,7 +41,7 @@
     const a = q.hero && q.awe;
     if (!a || V.t > a.until) return;
     const dx = a.x - q.x,
-      dy = a.y - q.y + q.size * 0.85,
+      dy = a.y - TE.toads.at(q, 'gaze', q, 5).y,
       far = Math.hypot(dx, dy) || 1,
       k = Math.min(1, (V.t - a.from) / 0.14),
       to = (v, w) => v + (w - v) * k;
@@ -231,17 +231,7 @@
       cx = l.cx - ox,
       cy = l.cy - oy;
     for (const q of l.smacks) if (q.t < V.lasts(q)) V.drawSmack(c, { ...q, x: q.x - ox, y: q.y - oy });
-    V.tonguePath(
-      c,
-      w,
-      () => {
-        c.beginPath();
-        c.moveTo(mx, my);
-        c.quadraticCurveTo(cx, cy, x, y);
-      },
-      x,
-      y
-    );
+    V.tonguePath(c, w, [[mx, my], [cx, cy, x, y]]);
     const n = l.on.length,
       far = Math.hypot(x - mx, y - my) || 1;
     for (let i = Math.max(0, n - 16); i < n; i++) {

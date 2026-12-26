@@ -12,7 +12,8 @@
     A = TE.audio,
     B = TE.backdrop,
     { oval, smooth, mix, alpha, seeded, TAU } = TE.draw,
-    { tone, hiss, rattle, hz, degree, VOICES } = A.kit;
+    { tone, hiss, rattle, hz, degree, VOICES } = A.kit,
+    { at: whereOn } = TE.toads;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
     rnd = (a, b) => a + Math.random() * (b - a),
@@ -505,8 +506,8 @@
     let X = x,
       Y = V.waterY(a);
     const taken = q =>
-      Math.hypot((X - q.x) / (q.size * 1.25), (Y - q.y) / (q.size * 0.5)) < 1 ||
-      (Math.abs(X - q.x) < q.size * 0.68 && Y > q.y - q.size * 1.05 && Y < q.y); // pads and all
+      Math.hypot((X - q.x) / (whereOn(q, 'pad').rx + q.size * 0.27), (Y - q.y) / (q.size * 0.5)) < 1 ||
+      (Math.abs(X - q.x) < whereOn(q, 'half') + q.size * 0.13 && Y > whereOn(q, 'top', q, 5).y && Y < q.y); // pads and all
     for (let i = 0; i < 40; i++) {
       X = clamp(x + rnd(-0.03, 0.03) * V.U * (1 + i), V.W * 0.06, V.W * 0.94);
       Y = V.waterY(rnd(a, Math.min(0.96, b + i * 0.02)));
@@ -717,9 +718,10 @@
     q.puffTo = 1;
     q.puffT = 0.2;
     // it looks at you, and the others look at it
-    const to = V.place(q);
+    const { x, y } = V.place(q),
+      up = whereOn(q, 'top', { x, y });
     for (const o of V.toads) {
-      o.aimAt = o === q ? { x: V.hero.x, y: V.hero.y - V.hero.size, t: V.t + 0.6 } : { x: to.x, y: to.y - q.size, t: V.t + 0.8 };
+      o.aimAt = o === q ? { ...whereOn(V.hero, 'top'), t: V.t + 0.6 } : { ...up, t: V.t + 0.8 };
       o.thinkIn = Math.min(o.thinkIn || 0, 0.05);
     }
     if (!V.calm) {
@@ -740,11 +742,11 @@
   // A note goes up from whoever sang it. High ones are small. Gold, once they know it.
   const notes = [];
   function puffNote(q, deg, gold) {
-    const p = V.place(q);
+    const { x, y } = V.place(q);
     if (notes.length > 20) notes.shift();
     notes.push({
-      x: p.x + q.size * 0.34,
-      y: p.y - q.size * 0.92,
+      x: x + q.size * 0.34,
+      y: whereOn(q, 'head', { x, y }, 8).y,
       t: 0,
       z: V.U * (0.021 - 0.0011 * clamp(deg, -4, 5)),
       d: Math.random() < 0.5 ? -1 : 1,

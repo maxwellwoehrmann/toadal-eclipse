@@ -10,6 +10,7 @@
     X = TE.data,
     A = TE.audio,
     { mix, alpha, oval, seeded, TAU } = TE.draw,
+    { tall, at: whereOn } = TE.toads,
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
     rnd = (a, b) => a + Math.random() * (b - a),
@@ -220,7 +221,7 @@
       m.h = u;
       if (wind) {
         const x = m.x - V.hero.x,
-          y = m.y - V.hero.y + V.hero.size * 0.6,
+          y = m.y - whereOn(V.hero, 'face').y,
           d = Math.hypot(x, y) || 1;
         if (Math.abs(d - wind) < U * 0.05) shove(m, x / d, y / d, U * 0.5);
       }
@@ -495,9 +496,7 @@
   // Over your own head, where nothing is in front of it.
   function above(h) {
     const q = V.hero;
-    let tall = 0;
-    for (const id of q.hats) tall += TE.toads.HAT_TALL[id] || 24;
-    return [q.x, Math.max(q.y - q.size * (1.05 + tall / 100) - h, V.hudH + V.U * 0.1)];
+    return [q.x, Math.max(whereOn(q, 'top', q, 5 + tall(q.hats)).y - h, V.hudH + V.U * 0.1)];
   }
   const crown = n => V.pop(...above(0), '+' + TE.fmt(n), { size: V.U * 0.075, col: '#ffe27a', life: 1.7 });
   // n of them have gone down, on one lick. Says what that was worth, and what comes on top of it if they were nearly the last.

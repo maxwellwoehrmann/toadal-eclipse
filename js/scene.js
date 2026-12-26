@@ -5,7 +5,7 @@
   'use strict';
   const TE = (root.TE = root.TE || {});
   const { oval, line, mix, alpha, TAU, smooth } = TE.draw;
-  const { LOOKS, drawToad, mouthPoint } = TE.toads;
+  const { LOOKS, ONE, drawToad, tall, at: whereOn } = TE.toads; // whereOn(q, 'head'): where that is on this one, see toads.js
   const { drawFly } = TE.flies;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
@@ -212,7 +212,7 @@
     S.moon.x = lerp(0.64, 0.79, clamp((S.W - 430) / 140, 0, 1)); // on a phone it would hang behind the ladder and the button for the sound
     if (S.hero) {
       seat(S.hero);
-      S.cv.parentNode.style.setProperty('--head', Math.round(S.H - S.hero.y + S.hero.size * 1.06) + 'px');
+      S.cv.parentNode.style.setProperty('--head', Math.round(S.H - whereOn(S.hero, 'top', S.hero, 6).y) + 'px');
     }
     for (const q of [...S.toads, ...S.others]) seat(q);
     if (S.alive && !S.room) draw(); // changing a canvas's size wipes it, so paint again before anybody sees
@@ -304,11 +304,16 @@
   const risen = q =>
       q.rise !== undefined ? q.rise : q.id === 'spadefoot' ? S.mudK || 0 : clamp(S.purpleUp, 0, 1) || (G().derived.toad.purple.total > 0 ? 1 : 0),
     muddy = q => !q.hero && !q.at && (q.id === 'spadefoot' || q.id === 'purple'),
-    sunk = q => (muddy(q) ? (1 - risen(q)) * q.size * 0.56 : 0);
+    sunk = q => (muddy(q) ? (1 - risen(q)) * whereOn(q, 'bed') : 0);
   const where = q => {
     const p = place(q);
     return { x: p.x, y: p.y + q.dropY - q.hop + sunk(q) };
   }; // its feet, as they are drawn
+  // The same for any other part of it, with the way it has slid on its pad, and how far it leans.
+  const partOf = (q, what) => {
+    const p = place(q);
+    return whereOn(q, what, { x: p.x + (q.dx || 0), y: p.y + (q.dip || 0) + q.dropY - q.hop + sunk(q), size: p.size }, 0, q.lean || 0);
+  };
   function stepToad(q, dt) {
     if (q.home && (q.home.t += dt) >= q.home.d) {
       q.home = null;
@@ -375,12 +380,11 @@
     q.breath = Math.sin(S.t * 1.9 + q.seed * 3) * 0.055;
   }
   function aimEyes(q) {
-    const hx = q.x,
-      hy = q.y - q.size * 0.8;
+    const { x: hx, y: hy } = whereOn(q, 'gaze');
     let best = null,
       bd = 1e9;
     if (S.lookAt) best = S.lookAt;
-    else if (S.stare > S.t && !q.hero) best = { x: S.hero.x, y: S.hero.y - S.hero.size * 0.6 };
+    else if (S.stare > S.t && !q.hero) best = whereOn(S.hero, 'face');
     else if (q.aimAt && q.aimAt.t > S.t) best = q.aimAt;
     else {
       for (const f of S.flies) {
@@ -418,15 +422,8 @@
         q.puffT = dur;
       }
   }
-  // Where a tongue starts. If the rest of it is round somebody's own face just now, that is the far end of it (q.curl, moments.js), unless it
-  // is the mouth itself you want.
-  const mouthOf = (q, mouth) => {
-    if (q.curl && !mouth) return q.curl;
-    const m = mouthPoint(q.id),
-      p = place(q),
-      k = (p.size || q.size) / 100;
-    return { x: p.x + (q.dx || 0) - (q.lean || 0) * m.y * k, y: p.y + (q.dip || 0) + q.dropY - q.hop + m.y * k + sunk(q) };
-  };
+  // Where a tongue starts. If the rest of it is round somebody's own face just now, that is the far end of it (q.curl, moments.js).
+  const mouthOf = q => q.curl || partOf(q, 'mouth');
 
   /* ---------- flies ---------- */
   const flyTop = () => S.H * 0.08,
@@ -481,7 +478,7 @@
       edge = Math.random() < 0.6,
       d = Math.random() < 0.5 ? -1 : 1;
     if (!q || S.flies.some(o => o.perch && o.perch.q === q)) return;
-    f.perch = { q, dx: edge ? d * 0.78 : d * 0.2, dy: edge ? 0.04 : -1.02 };
+    f.perch = edge ? { q, dx: d * (whereOn(q, 'pad', ONE).rx - 0.2), dy: 0.04 } : { q, dx: d * 0.2, dy: whereOn(q, 'top', ONE, 2).y };
     f.wait = 0;
   }
   const STYLE = {
@@ -726,7 +723,16 @@
   // What a tongue is made of. Pink, unless something it caught has got into it (powers.js). k: how thick.
   const PINK = { edge: '#a82a4c', mid: '#ff6d8a', core: 'rgba(255,214,222,.75)', wet: 'rgba(255,230,235,.9)', k: 1 },
     inkOf = q => (S.ink && S.ink(q)) || PINK;
-  function tonguePath(c, w, path, ex, ey, ink = inkOf(S.hero)) {
+  // line: where it goes, from the mouth of q outwards. [x, y] is a point, and [cx, cy, x, y] a curve to x, y.
+  function tonguePath(c, w, line, q = S.hero) {
+    const ink = inkOf(q),
+      [ex, ey] = line[line.length - 1].slice(-2),
+      path = () => {
+        c.beginPath();
+        c.moveTo(...line[0]);
+        for (const p of line.slice(1)) p.length > 2 ? c.quadraticCurveTo(...p) : c.lineTo(...p);
+      };
+    if (TE.toads.cutOut(q)) return TE.tongue.strip(c, line, w, ink);
     w *= ink.k;
     c.lineCap = c.lineJoin = 'round';
     path();
@@ -771,23 +777,8 @@
       b = g.bend * (1 - g.k * 0.55) + wob,
       cx = (m.x + g.x) / 2 - dy * b,
       cy = (m.y + g.y) / 2 + dx * b,
-      chain = g.hit && g.chain,
-      at = p => [lerp(m.x, p.x, g.k), lerp(m.y, p.y, g.k)],
-      end = chain && chain.length ? at(chain[chain.length - 1]) : [g.x, g.y],
-      ink = inkOf(g.q);
-    tonguePath(
-      c,
-      g.w,
-      () => {
-        c.beginPath();
-        c.moveTo(m.x, m.y);
-        c.quadraticCurveTo(cx, cy, g.x, g.y);
-        if (chain) for (const p of chain) c.lineTo(...at(p));
-      },
-      end[0],
-      end[1],
-      ink
-    );
+      chain = (g.hit && g.chain) || [];
+    tonguePath(c, g.w, [[m.x, m.y], [cx, cy, g.x, g.y], ...chain.map(p => [lerp(m.x, p.x, g.k), lerp(m.y, p.y, g.k)])], g.q);
     for (const b of g.riders) {
       const u = 1 - clamp(b.t / 0.17, 0, 1),
         v = 1 - u;
@@ -821,7 +812,7 @@
       if (f.silk) silk(c, 0, 0, z * 0.5);
       c.restore();
       // the end of the tongue is flat against it at first, and then it is wrapped round it
-      knob(c, x - Math.cos(a) * z * 0.24, y - Math.sin(a) * z * 0.24, Math.min(g.w * 1.5, z * 0.34), a, clamp(1.4 - p / 0.06, 0, 1), ink);
+      knob(c, x - Math.cos(a) * z * 0.24, y - Math.sin(a) * z * 0.24, Math.min(g.w * 1.5, z * 0.34), a, clamp(1.4 - p / 0.06, 0, 1), inkOf(g.q));
     }
   }
 
@@ -1023,7 +1014,7 @@
       return true;
     }
     const m = S.mumAt;
-    if (m && Math.abs(x - m.x) < m.size * 0.6 && y > m.y - m.size && y < m.y + 6) {
+    if (m && Math.abs(x - m.x) < whereOn(m.id, 'half', m) + m.size * 0.05 && y > whereOn(m.id, 'top', m).y && y < m.y + 6) {
       say(m, pick(TE.text.MUM.filter(q => !q[1] || q[1](g.state, g.derived)))[0], 'Your mother', 2.4);
       TE.audio.sfx('ribbit', { id: g.state.mum.body });
       g.state.life.pets++;
@@ -1422,9 +1413,7 @@
     for (const fn of hooks.swallow) fn(w.on, r.crit > 0 || w.on.some(b => b.lucky));
     if (!r.n) return;
     g.emit('swallow');
-    let tall = 0;
-    for (const h of q.hats) tall += TE.toads.HAT_TALL[h] || 24;
-    const top = Math.max(q.y - q.size * (1.05 + tall / 100), S.hudH + S.U * 0.1),
+    const top = Math.max(whereOn(q, 'top', q, 5 + tall(q.hats)).y, S.hudH + S.U * 0.1),
       o = mine({
         size: S.U * Math.min(0.074, 0.042 + 0.0024 * r.count) * (r.crit ? 1.15 : 1),
         col: r.gold || r.crit ? '#ffe27a' : '#fff6d6',
@@ -1452,17 +1441,7 @@
   function drawLong(c) {
     const w = S.whip;
     if (!w) return;
-    tonguePath(
-      c,
-      S.U * 0.0145 * clamp(S.hero.size / (S.U * 0.23), 0.8, 1.2) * (w.fat || 1),
-      () => {
-        c.beginPath();
-        c.moveTo(w.m.x, w.m.y);
-        c.quadraticCurveTo(w.cx, w.cy, w.x, w.y);
-      },
-      w.x,
-      w.y
-    );
+    tonguePath(c, S.U * 0.0145 * clamp(S.hero.size / (S.U * 0.23), 0.8, 1.2) * (w.fat || 1), [[w.m.x, w.m.y], [w.cx, w.cy, w.x, w.y]]);
     if (w.tip) w.tip(c, w);
     for (let i = w.on.length - 1; i >= 0; i--) {
       const b = w.on[i],
@@ -1472,21 +1451,24 @@
     }
   }
   // The circle that counts as touching yourself. Inside it, a press is a poke, a tickle or a stroke. Dragged out of it, it is your tongue.
-  const onSelf = (x, y) => !!S.hero && Math.hypot(x - S.hero.x, y - (S.hero.y - S.hero.size * 0.45)) < S.hero.size * 0.62;
-  const feetOf = q => 0.33 + 0.0082 * Math.max(...(LOOKS[q.id].torso || [[50]]).map(p => p[0])), // how far out they go
-    tallOf = q => (q.hats || []).reduce((n, h) => n + (TE.toads.HAT_TALL[h] || 24), 0); // how high the hats go, in its own units
+  function onSelf(x, y) {
+    if (!S.hero) return false;
+    const o = whereOn(S.hero, 'self');
+    return Math.hypot(x - o.x, y - o.y) < o.rx;
+  }
   function toadAt(x, y) {
     const list = [...S.toads, ...S.others, S.hero].sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.v - a.v);
     for (const q of list)
-      if (q && !(sunk(q) && y < q.y - q.size + sunk(q))) { // the water above somebody asleep in the mud is only water
+      if (q && !(sunk(q) && y < whereOn(q, 'top').y + sunk(q))) { // the water above somebody asleep in the mud is only water
         const p = place(q),
-          z = p.size || q.size,
-          low = q.id === 'surinam' ? 0.28 : 0.1; // she lies flat
-        if (Math.abs(x - p.x) < z * 0.55 && y > p.y - z && y < p.y + z * low) return q;
+          far = Math.abs(x - p.x),
+          top = whereOn(q, 'top', p).y,
+          ground = p.y + whereOn(q, 'low', p);
+        if (far < whereOn(q, 'half', p) && y > top && y < ground) return q;
         if (!q.hero && !q.at) continue;
         // your hats are part of you, and so are your feet. And a crown is part of a king
-        if (Math.abs(x - p.x) < z * 0.42 && y <= p.y - z && y > p.y - z * (1.06 + tallOf(q) / 100)) return q;
-        if (q.hero && Math.abs(x - p.x) < z * feetOf(q) && y > p.y - z * 0.2 && y < p.y + z * low) return q;
+        if (far < whereOn(q, 'neck', p) && y <= top && y > whereOn(q, 'top', p, 6 + tall(q.hats)).y) return q;
+        if (q.hero && far < whereOn(q, 'feet', p) && y > p.y - (p.size || q.size) * 0.2 && y < ground) return q;
       }
     return null;
   }
@@ -1850,7 +1832,7 @@
   }
   const topOf = o => {
       const p = place(o);
-      return { x: p.x, y: p.y - (p.size || o.size) * 0.84 };
+      return { x: p.x, y: whereOn(o, 'head', p).y };
     },
     riders = o => {
       let n = 0,
@@ -1876,12 +1858,12 @@
         return q;
       }
       const p = place(q.on),
-        k = (p.size || q.on.size) / q.on.size;
-      let tall = 0;
-      for (const h of q.on.hats || []) tall += TE.toads.HAT_TALL[h] || 24;
+        k = (p.size || q.on.size) / q.on.size,
+        // on top of all the hats, and sunk in a little, or a little more if that head is just being squashed
+        top = whereOn(q.on, 'head', p, tall(q.on.hats) - 4 - Math.max(0, q.on.sq) * 16);
       return {
         x: p.x + (q.on.dx || 0) + (q.sway || 0) * k,
-        y: p.y + (q.on.dip || 0) + q.on.dropY - q.on.hop - (q.gap || 0) - q.on.size * k * (0.8 + tall / 100 - Math.max(0, q.on.sq) * 0.16),
+        y: top.y + (q.on.dip || 0) + q.on.dropY - q.on.hop - (q.gap || 0),
         size: (q.size * k * (0.4 + 0.5 * q.on.v)) / (0.4 + 0.5 * q.v) // it is as near as whoever is underneath
       };
     }
@@ -2141,9 +2123,10 @@
     if (S.carry) {
       const u = S.carry.up,
         k = Math.min(1, dt * 16),
+        low = u.y - whereOn(S.carry, 'nape', u, -7).y, // its feet below the hand that has it
         x0 = u.x;
       u.x += (clamp(S.ptr.x, 20, S.W - 20) - u.x) * k;
-      u.y += (clamp(S.ptr.y + u.size * 0.55 - (S.ptr.mouse ? 0 : S.U * 0.07), 40, S.H) - u.y) * k; // above a finger, so that there is a face to see
+      u.y += (clamp(S.ptr.y + low - (S.ptr.mouse ? 0 : S.U * 0.07), 40, S.H) - u.y) * k; // above a finger, so that there is a face to see
       u.vx = (u.x - x0) / Math.max(0.001, dt);
       S.carry.sq = -0.35 + Math.sin(S.t * 9) * 0.08;
     } else if (!D.sweep && S.sweepIn <= 0 && ((S.hover && S.ptr.in && S.ptr.mouse) || (S.keyHeld && !S.egg))) {
@@ -2190,8 +2173,9 @@
   // Once a year. A fly wrapped in a lily leaf and tied with straw, by somebody with no thumbs.
   // It is at the front of your lily pad, by your foot, where nobody is ever sitting in front of it. If somebody is, it is by the other foot.
   const parcelAt = () => {
-    const h = S.hero;
-    return [h.x + h.size * (S.others.length ? 0.62 : -0.4), h.y + h.size * 0.25, h.size * 0.36];
+    const h = S.hero,
+      edge = whereOn(h, 'leaf').rx;
+    return [S.others.length ? h.x + edge - h.size * 0.44 : h.x - edge + h.size * 0.66, h.y + h.size * 0.25, h.size * 0.36];
   };
   // One of the small ones who climb out of the Surinam toad, on its way to wherever they go.
   function baby(c, b) {
@@ -2376,6 +2360,17 @@
     c.rotate(q.rock.tilt);
     c.translate(-q.x, -q.y);
   }
+  // The lily pad somebody sits on, and the flower at the edge of yours.
+  const leafOf = q => whereOn(q, q.hero ? 'leaf' : 'pad'),
+    lotusAt = () => {
+      const { x, rx } = leafOf(S.hero);
+      return [x + rx - S.hero.size * 0.02, S.hero.y + S.hero.size * 0.02];
+    };
+  function leaf(c, q, dip = 0) {
+    const { x, y, rx } = leafOf(q),
+      notch = q.hero ? -0.5 : q.u * 9 + q.v * 5;
+    padStamp(c, x, y + dip, rx, notch, TE.light.zone(q), sideOf(q), q.pad);
+  }
   // Which side of somebody the light comes from.
   const sideOf = q => (S.moon.gone ? (q.hero || q.x < S.hero.x ? 1 : -1) : q.x < S.moon.x * S.W || q.hero ? 1 : -1);
   // The far bank, with its cows and souvenirs, is refreshed a few times a second and not sixty.
@@ -2466,18 +2461,19 @@
   function mud(c, q, up, sleepy) {
     const h = q.heap === undefined ? 1 : q.heap; // how much of it there is, while there is not very much yet
     if (h <= 0) return;
+    const z = whereOn(q, 'bulk');
     c.save();
     c.beginPath();
-    c.rect(q.x - q.size * 1.4, q.y - q.size * 2, q.size * 2.8, q.size * 2);
+    c.rect(q.x - z * 1.4, q.y - z * 2, z * 2.8, z * 2);
     c.clip();
-    put(c, q, (1 - up) * q.size * 0.56);
+    put(c, q, (1 - up) * whereOn(q, 'bed'));
     c.restore();
     c.beginPath();
-    c.ellipse(q.x, q.y, q.size * 0.82 * h, q.size * 0.2 * h, 0, 0, TAU);
+    c.ellipse(q.x, q.y, z * 0.82 * h, z * 0.2 * h, 0, 0, TAU);
     c.fillStyle = TE.light.col('#4b3a2a', 'front');
     c.fill();
     c.beginPath();
-    c.ellipse(q.x + q.size * 0.1 * h, q.y - q.size * 0.04 * h, q.size * 0.6 * h, q.size * 0.11 * h, 0, 0, TAU);
+    c.ellipse(q.x + z * 0.1 * h, q.y - z * 0.04 * h, z * 0.6 * h, z * 0.11 * h, 0, 0, TAU);
     c.fillStyle = TE.light.col('#6a5340', 'front');
     c.fill();
     if (sleepy && up < 0.5 && !q.show) {
@@ -2501,7 +2497,7 @@
       back = clamp((since - FROST.bare) / (FROST.back - FROST.bare), 0, 1),
       fill = D.iceRate ? clamp(g.state.ice / (D.iceRate * D.iceMax), 0, 1) : 0,
       at = place(q),
-      s = q.size,
+      s = whereOn(q, 'bulk'),
       x = at.x,
       y = at.y + q.dropY - q.hop,
       n = TE.light.night;
@@ -2657,7 +2653,7 @@
       const x = W * 0.175,
         y = waterY(-0.02),
         z = U * 0.075;
-      S.mumAt = Object.assign(S.mumAt || {}, { x, y, size: z, dropY: 0, hop: 0, u: 0.175 }); // the same one every time, so that say() knows whose line it was
+      S.mumAt = Object.assign(S.mumAt || {}, { id: s.mum.body, x, y, size: z, dropY: 0, hop: 0, u: 0.175 }); // the same one every time, so that say() knows whose line it was
       TE.backdrop.pad(c, x, y, z * 0.9, null, { notch: 2 });
       c.save();
       c.globalAlpha = 0.96;
@@ -2758,13 +2754,12 @@
           c.strokeStyle = `rgba(236,255,240,${(1 - k) * 0.6})`;
           c.stroke();
         }
-      const pad = (k, x, y, r, o) => padStamp(k, x, y, r, o.notch, o.z, o.s, o.now),
-        allIce = g.derived.x('all.ice') > 1,
+      const allIce = g.derived.x('all.ice') > 1,
         deepAt = q => (q.away && q.away.v !== undefined ? q.away.v : q.v),
         all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), ...S.others, S.hero, ...among()].sort((a, b) => deepAt(a) - deepAt(b));
       paint('water', c);
       if (S.egg) {
-        pad(c, S.hero.x, S.hero.y, S.hero.size * 1.06, { notch: -0.5 });
+        padStamp(c, S.hero.x, S.hero.y, leafOf(S.hero).rx, -0.5);
         S.drawEgg(c, U);
         all.length = 0;
       }
@@ -2773,7 +2768,7 @@
         for (const q of [...S.toads, ...S.others])
           if ((q.on || q.up || q.away) && !padless(q) && !q.draw) {
             if (q.rock) afloat(c, q);
-            pad(c, q.x, q.y - q.size * 0.03, q.size * 0.98, { notch: q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q), now: q.pad }); // they have left, but not for good
+            leaf(c, q); // they have left, but not for good
             if (q.rock) c.restore();
           }
       for (const q of all) {
@@ -2793,15 +2788,21 @@
         const rock = q.rock;
         if (rock) afloat(c, q);
         if (padless(q)) {
+          const z = whereOn(q, 'bulk');
           c.beginPath();
-          c.ellipse(q.x, q.y + q.size * 0.02, q.size * 0.8, q.size * 0.15, 0, 0, TAU);
+          c.ellipse(q.x, q.y + z * 0.02, z * 0.8, z * 0.15, 0, 0, TAU);
           c.fillStyle = 'rgba(3,40,42,.35)';
           c.fill();
-        } else if (!q.away) pad(c, q.x, q.y + q.dip - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q), now: q.pad });
+        } else leaf(c, q, q.dip);
         if (q.hero && st.pond === 'garden') {
           const open = Math.round(10 * (1 - 0.62 * B.light().night) * (S.lotus === undefined ? 1 : S.lotus)) / 10; // it shuts at night, and when it is touched
           c.globalAlpha = S.seen;
-          thing(c, 'lotus' + open, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), { z: 'hero', own: 0.7, plain: 0.7 });
+          const [x, y] = lotusAt();
+          thing(c, 'lotus' + open, x, y, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), {
+            z: 'hero',
+            own: 0.7,
+            plain: 0.7
+          });
           c.globalAlpha = 1;
         }
         put(c, q);
@@ -2834,10 +2835,11 @@
       for (const q of S.gliders) {
         const L = q.loop; // { x, y, turn }: showing off (answers.js)
         if (L) {
+          const mid = whereOn(q, 'mid');
           c.save();
-          c.translate(q.x + L.x, q.y - q.size * 0.4 + L.y);
+          c.translate(mid.x + L.x, mid.y + L.y);
           c.rotate(L.turn);
-          c.translate(-q.x, q.size * 0.4 - q.y);
+          c.translate(-mid.x, -mid.y);
         }
         drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
         if (L) c.restore();
@@ -2965,9 +2967,9 @@
     if (s.name) w = Math.max(w, c.measureText(s.name).width);
     w += z * 1.3;
     const h = z * (s.name ? 2.5 : 1.8),
-      aside = rider ? (q.x < S.W / 2 ? 1 : -1) * (place(rider).size * 0.42 + w / 2) : 0,
+      aside = rider ? (q.x < S.W / 2 ? 1 : -1) * (whereOn(rider, 'neck', place(rider)) + w / 2) : 0,
       x = clamp(q.x + aside, w / 2 + (S.phone && S.others.includes(q0) ? 88 : 6), S.W - w / 2 - (S.lane ? 48 : 6)), // not behind the button that croaks, nor the ladder
-      y = Math.max(h + 6, q.y + q.dropY - q.hop - q.size * (1.12 + tallOf(q) * 0.009)),
+      y = Math.max(h + 6, whereOn(q, 'top', q, 12 + tall(q.hats) * 0.9).y + q.dropY - q.hop),
       tail = clamp(q.x - x, z * 0.9 - w / 2, w / 2 - z * 0.9);
     c.save();
     c.globalAlpha = Math.max(0, k);
@@ -3159,6 +3161,7 @@
     near,
     shoot,
     mouthOf,
+    partOf,
     tonguePath,
     newFly,
     waterY,
@@ -3171,6 +3174,8 @@
     sit,
     riders,
     topOf,
+    leafOf,
+    lotusAt,
     GRIP,
     sideOf,
     openWeb,

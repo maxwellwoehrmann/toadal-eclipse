@@ -8,7 +8,7 @@
     V = TE.scene,
     A = TE.audio,
     M = TE.answers,
-    { LOOKS, HATS, HAT_TALL } = TE.toads,
+    { HATS, HAT_TALL, at: whereOn } = TE.toads,
     { oval, TAU } = TE.draw,
     { tone, hiss, hz, degree } = A.kit,
     { INK, lv, unit } = M,
@@ -18,16 +18,14 @@
 
   /* ---------- where they sit ---------- */
   // As in drawToad: from the top of the head upwards, and a goldfish bowl goes on first.
-  const crownOf = id => {
-      const L = LOOKS[id];
-      return L.hatY !== undefined ? L.hatY : Math.min(L.eye.y - L.eye.r + 3, L.head ? L.head[0][1] : -86);
-    },
+  const crownOf = id => whereOn(id, 'hat').y,
     stackOf = q => TE.toads.stackOf(q.hats),
     tall = h => HAT_TALL[h] || 24;
   function hatAt(q, dx, dy) {
-    const list = stackOf(q);
-    if (!list.length || Math.abs(dx) > 44) return -1;
-    let y = crownOf(q.id) + 5;
+    const list = stackOf(q),
+      crown = whereOn(q.id, 'hat');
+    if (!list.length || Math.abs(dx - crown.x) > 44) return -1;
+    let y = crown.y + 5;
     if (dy > y) return -1;
     for (let i = 0; i < list.length; i++) {
       y -= tall(list[i]);
@@ -551,9 +549,8 @@
     c.translate(at.x, at.y);
     if (pose.lean) c.transform(1, 0, -pose.lean, 1, 0, 0);
     c.scale(k * (1 + sq * 0.16), k * (1 - sq * 0.2));
-    let y = crownOf(id),
-      lean = 0, // what the ones below are doing to the ones above
-      off = 0;
+    let { x: off, y } = whereOn(id, 'hat'),
+      lean = 0; // what the ones below are doing to the ones above
     for (const h of hats) {
       const m = h.m,
         t = tall(h.id),
@@ -604,9 +601,7 @@
   }
   // From the hat, which is at X, Y, to where your cheeks are.
   function elastic(c, id, X, Y) {
-    const L = LOOKS[id],
-      y = (L.mouth ? L.mouth.y : -50) + 2 - Y,
-      x = Math.min(48, (L.head ? Math.max(...L.head.map(p => p[0])) : 50) * 0.92);
+    const { x, y } = whereOn(id, 'cheek');
     for (const [w, col] of [
       [3.4, INK],
       [1.5, '#fff6d6']
@@ -614,7 +609,7 @@
       c.beginPath();
       for (const d of [-1, 1]) {
         c.moveTo(d * 21, -2);
-        c.lineTo(d * x - X, y);
+        c.lineTo(d * x - X, y - Y);
       }
       c.lineWidth = w;
       c.lineCap = 'round';
@@ -653,7 +648,7 @@
       a = k * TAU,
       x = -Math.cos(a) * 34 * swim.d,
       dx = Math.sin(a) * swim.d,
-      y = -62 + Math.sin(a * 2) * 6,
+      y = whereOn(q.id, 'face').y - 2 + Math.sin(a * 2) * 6,
       front = k < 0.5,
       s = at.size / 100,
       z = front ? 1 : 0.8;

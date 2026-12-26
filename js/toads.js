@@ -1,5 +1,6 @@
 /* Toadal Eclipse: the toads and frogs.
-   Each species has a LOOK. paintBody() paints the still parts once; drawToad() puts the live parts on top. */
+   Each species has a LOOK. paintBody() paints the still parts once; drawToad() puts the live parts on top. And at() knows where everything is
+   on each of them, so that nobody else has to. */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
@@ -451,6 +452,184 @@
       throat: '#fff8dc'
     }
   };
+
+  /* ---------- where things are on a toad ---------- */
+  // How a toad is built is nobody else's business. Whoever puts something on it, hangs something over it, pokes it or takes hold of it asks at().
+  // All of it is in a toad's own units: (0, 0) is the ground under its belly, up is negative, and 100 of them are its size. A place is
+  // [x, y], or [x, y, across, down] if it has a size of its own; a number is only how far something goes. What stands here is true of
+  // everybody, OWN says who is built differently, and everything else follows from the looks above.
+  const EVERYBODY = {
+    fit: 1, // how large it looks for its size, if it sits in the pond. You are as large as you are
+    // looking at it, from the top down
+    name: [0, -113], // what it is called, written over its head
+    top: [0, -100], // the highest there is of it, without the hats
+    count: [0, -95], // how many more of its kind there are
+    head: [0, -84], // the top of its head, between the eyes, where there is room for somebody else
+    gaze: [0, -80], // where it looks from
+    bridge: [2, -68], // of its nose, where a fly likes to sit
+    nape: [0, -62], // where one takes hold of it
+    face: [0, -60], // where to look, if one looks at it
+    self: [0, -45, 62, 62], // the circle that counts as touching yourself
+    mid: [0, -45], // what it turns over in the air
+    heat: [0, -30, 62, 50], // what shines through its skin, if it has eaten something hot
+    heart: [0, -27],
+    meal: [2, -22], // and what can be seen in there, if it is made of glass
+    toe: [52, -2], // the one it taps
+    all: [0, -48, 74, 60], // everything, from the toes to the top
+    // how large it is, from the middle outwards
+    half: 55,
+    neck: 42, // the part of it above that
+    low: 10, // how far it reaches towards us, over the edge of the ground
+    bed: 56, // how deep it lies when it is asleep in the mud
+    bulk: 100, // and all in all, for whatever goes round it or under it: rings, ice, a heap of mud
+    // its lily pad, which lies a little higher up than it does. Your own is larger
+    pad: [0, -3, 98],
+    leaf: [0, -3, 106]
+  };
+  const OWN = {
+    // seen from above, so it is her back that one pokes. She lies flat, and further out than anybody
+    surinam: { name: [0, -70], count: [0, -60], nose: [0, -50, 9, 9], belly: [0, 0, 38, 26], floor: 16, low: 28 },
+    axolotl: { name: [0, -108] },
+    goliath: { name: [0, -102] },
+    spadefoot: { count: [0, -60] }, // there is seldom more of these two to be seen
+    purple: { count: [0, -60], nose: [0, -60, 11, 11], belly: [0, -26, 46, 26] },
+    clawed: { name: [0, -110], glass: [0, -60, 44, 40], belly: [0, -13, 30, 18] },
+    flying: { mid: [0, -40] }
+  };
+  // Where the stomach is: how far up, and how large a Moon there is room for.
+  const STOMACH = {
+    you: [26, 23],
+    peeper: [25, 20],
+    redeye: [27, 18],
+    bullfrog: [25, 25],
+    dart: [26, 18],
+    surinam: [10, 21],
+    wood: [25, 21],
+    spadefoot: [25, 22],
+    glass: [25, 20],
+    flying: [28, 18],
+    purple: [27, 25],
+    goliath: [27, 26],
+    axolotl: [21, 16],
+    clawed: [23, 18]
+  };
+  const rows = {};
+  function row(id) {
+    const L = LOOKS[id] || LOOKS.common, // a cow has a head as well
+      e = L.eye,
+      m = L.mouth,
+      wide = Math.max(...(L.torso || TORSO).map(p => p[0])),
+      crown = L.head ? L.head[0][1] : HEAD[0][1],
+      [up, r] = STOMACH[id] || STOMACH.you;
+    return (rows[id] = {
+      ...EVERYBODY,
+      eyes: [
+        [-e.x, e.y, e.r, e.r],
+        [e.x, e.y, e.r, e.r]
+      ],
+      mouth: [0, m ? m.y + m.dip * 0.7 : -40], // where things go in, and come out
+      lips: m ? [0, m.y + m.dip / 2 + 2, m.x * 0.8, m.dip / 2 + 5] : [0, -999, 1, 1],
+      nose: m ? [0, (e.y + m.y) / 2 - 1, 13, (m.y - e.y) / 2 + 1] : [0, -999, 1, 1],
+      sneeze: [0, m ? m.y - 8 : -50],
+      nostril: [12, (m ? m.y : -56) - 9],
+      cheek: [Math.min(48, (L.head ? Math.max(...L.head.map(p => p[0])) : 50) * 0.92), (m ? m.y : -50) + 2], // where the elastic of a party hat ends
+      hat: [0, L.hatY !== undefined ? L.hatY : Math.min(e.y - e.r + 3, crown)],
+      belly: [0, -24, wide * 0.7, 23],
+      stomach: [0, -up, r, r],
+      feet: 33 + 0.82 * wide, // how far out they go
+      toes: [wide * 0.92 + 24, 1, 24, 13],
+      floor: -10, // below this it is a foot
+      sunk: Math.min(65, Math.max(42, -e.y - e.r - 4)), // how deep it lies in the water, so that there is only a forehead and two eyes
+      ...OWN[id]
+    });
+  }
+  // The artists who cut a kind out of paper say where things are on it as well (the casts in sheet-table.js), in fewer words than there are
+  // questions. Its half is from the middle to the end of its toes, which is more of a toad than there used to be.
+  function paper(q) {
+    const [head, top] = q.top,
+      [l, r] = q.mouth.corners,
+      [bx, by, rx, ry] = q.belly,
+      lips = (l[1] + r[1]) / 2,
+      hand = q.half * 0.58; // in front, and turned inwards
+    return {
+      ...EVERYBODY,
+      fit: q.fit,
+      name: [0, top - 13],
+      top: [0, top],
+      count: [0, top + 5],
+      head: [q.hat[0], head],
+      gaze: [0, (q.eyes[0][1] + q.eyes[1][1]) / 2],
+      bridge: q.nose.slice(0, 2),
+      nape: [0, head * 0.74],
+      face: [0, lips],
+      self: [0, head * 0.54, q.half * 0.84, q.half * 0.84],
+      mid: [0, head * 0.54],
+      heat: [bx, by, rx * 1.25, ry * 1.6],
+      heart: [bx, by],
+      meal: [bx, by],
+      toe: [hand, q.low - 4],
+      all: [0, (top + q.low) / 2 - 4, q.half, (q.low - top) / 2 + 4],
+      half: q.half * 0.8,
+      neck: r[0] * 1.15,
+      low: q.low,
+      bed: -head - 28, // so that there is as much of it to be seen as there used to be
+      bulk: (q.half * 100) / 74,
+      pad: [0, -3, q.pad],
+      leaf: [0, -3, q.pad],
+      eyes: q.eyes,
+      mouth: [(l[0] + r[0]) / 2, lips + 8],
+      lips: [(l[0] + r[0]) / 2, lips + 5, r[0] * 0.8, 9],
+      nose: [q.nose[0], q.nose[1], q.nose[2], q.nose[2]],
+      nostril: [q.nose[0] + 7, q.nose[1]],
+      sneeze: [q.nose[0], q.nose[1] + 5],
+      cheek: [r[0] * 0.92, lips + 2],
+      hat: q.hat.slice(0, 2),
+      belly: q.belly,
+      stomach: [bx, by, Math.min(26, Math.max(16, Math.min(rx * 0.72, ry * 0.8)))],
+      feet: q.half,
+      toes: [hand, q.low * 0.45, 28, q.low * 0.55],
+      floor: -10,
+      sunk: -q.water
+    };
+  }
+  // Those whose sheet has come: large ones, whom you can be, and the ones who sit in the pond.
+  const large = {},
+    small = {};
+  function arrived() {
+    const { casts } = TE.sheetTable;
+    for (const id in casts) {
+      large[id] = TE.sheets.has(id + '.L.body') ? paper(casts[id]) : null;
+      small[id] = TE.sheets.has(id + '.P.rest') ? paper(casts[id]) : null;
+    }
+  }
+  if (TE.sheets) TE.sheets.on(arrived); // whoever only wants the drawings gets by without them
+  // Has this one been cut out of paper? who: a toad of the pond, or only a kind, and then the large one of it.
+  const paperRow = who => (typeof who === 'string' || who.hero ? large : small)[who.id || who],
+    cutOut = who => !!paperRow(who);
+  // Where something is on somebody. who: a toad of the pond, or only a kind. p: where the ground under it is, and how large it is there
+  // ({ x, y, size }), if that is not where it sits; for a kind without a place the answer is in units. up: so many units higher. lean: how far
+  // it leans just now. A place comes back as { x, y, rx, ry }, both eyes as two of those, and a number as a number. Nothing, if it has not got
+  // one: only the clawed frog wears glass.
+  const UNITS = { x: 0, y: 0 },
+    ONE = { x: 0, y: 0, size: 1 }; // or in shares of its size, for whoever has to remember it while that changes
+  function at(who, what, p = typeof who === 'string' ? UNITS : who, up = 0, lean = 0) {
+    const id = typeof who === 'string' ? who : who.id,
+      R = paperRow(who) || rows[id] || row(id),
+      v = R[what],
+      z = p === UNITS ? 1 : (p.size || who.size) * (id === who || who.hero ? 1 : R.fit),
+      u = p === UNITS ? 1 : 100;
+    if (typeof v === 'number') return z * (v / u);
+    return v && (typeof v[0] === 'number' ? spot(v, p, z, u, up, lean) : v.map(q => spot(q, p, z, u, up, lean)));
+  }
+  // This is asked a few hundred times in every frame.
+  function spot(v, p, z, u, up, lean) {
+    const y = v[1] - up,
+      rx = v[2] || 0,
+      ry = v[3] === undefined ? rx : v[3];
+    return { x: p.x + z * ((v[0] - lean * y) / u), y: p.y + z * (y / u), rx: z * (rx / u), ry: z * (ry / u) };
+  }
+  // How high a pile of hats is, in the same units.
+  const tall = hats => (hats || []).reduce((n, h) => n + (HAT_TALL[h] || 24), 0);
 
   function clipTo(c, path, fn) {
     c.save();
@@ -2023,7 +2202,7 @@
       }
     }
     if (pose.hats && pose.hats.length) {
-      let hy = L.hatY !== undefined ? L.hatY : Math.min(L.eye.y - L.eye.r + 3, (L.head || HEAD)[0][1]);
+      const hy = at(id, 'hat').y;
       const stack = stackOf(pose.hats),
         turning = stack[stack.length - 1] === 'propeller' && TE.propeller; // its blades never stop, so they are not part of the picture
       // A tower of hats is a lot of paths, so it is painted ten times a second at most and stamped in between.
@@ -2090,11 +2269,5 @@
     }
     c.restore();
   }
-  // Where the tongue comes from, in the toad's own units.
-  function mouthPoint(id) {
-    const m = LOOKS[id].mouth;
-    return m ? { x: 0, y: m.y + m.dip * 0.7 } : { x: 0, y: -40 };
-  }
-
-  TE.toads = { LOOKS, HATS, HAT_TALL, stackOf, drawToad, eye, bodySprite, mouthPoint, cache };
+  TE.toads = { LOOKS, HATS, HAT_TALL, BOX, ONE, at, tall, cutOut, stackOf, drawToad, eye, bodySprite, cache };
 })(typeof window !== 'undefined' ? window : globalThis);

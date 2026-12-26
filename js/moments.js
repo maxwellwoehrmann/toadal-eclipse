@@ -5,7 +5,8 @@
   'use strict';
   const TE = (root.TE = root.TE || {});
   const V = TE.scene,
-    { oval, line, TAU } = TE.draw;
+    { oval, line, TAU } = TE.draw,
+    { at: whereOn } = TE.toads;
   const $ = q => document.querySelector(q),
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
@@ -396,17 +397,17 @@
   // Out of the mouth, round the side of your face, and along the top of one eye.
   function brow(k) {
     const q = V.hero,
-      L = TE.toads.LOOKS[q.id].eye || { x: 26, y: -84, r: 14 },
+      { x, y, rx: r } = whereOn(q.id, 'eyes')[1],
       s = q.size / 100,
-      m = V.mouthOf(q, true),
-      top = L.y - L.r - 1,
+      m = V.partOf(q, 'mouth'),
+      top = y - r - 1,
       K = [
         [0, (m.y - q.y) / s + 9],
         [27, (m.y - q.y) / s + 9],
-        [L.x + L.r * 1.9, L.y + L.r * 0.9],
-        [L.x + L.r * 1.55, top + L.r * 0.3],
-        [L.x + L.r * 0.5, top - 2],
-        [L.x - L.r * 0.9, top + 1]
+        [x + r * 1.9, y + r * 0.9],
+        [x + r * 1.55, top + r * 0.3],
+        [x + r * 0.5, top - 2],
+        [x - r * 0.9, top + 1]
       ];
     const at = through(K, 6);
     const n = k * (at.length - 1),
@@ -534,6 +535,7 @@
     if (P.length < 2) return;
     const n = P.length,
       ink = (V.ink && V.ink(V.hero)) || PINK; // it is not always pink (powers.js)
+    if (TE.toads.cutOut(V.hero)) return TE.tongue.strip(c, P, w, ink);
     w *= ink.k;
     for (const [k, col] of [
       [0.875, ink.edge],

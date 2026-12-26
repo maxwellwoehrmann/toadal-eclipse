@@ -5,7 +5,8 @@
   'use strict';
   const TE = (root.TE = root.TE || {});
   const V = TE.scene,
-    { mix, TAU } = TE.draw;
+    { mix, TAU } = TE.draw,
+    { BOX, at: whereOn } = TE.toads;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const N = 34,
     CUT = Array.from({ length: N + 1 }, (_, i) => Math.pow(i / N, 1.35)),
@@ -75,17 +76,17 @@
         B = TE.toads.bodySprite(q.id, q.size * V.dpr, full),
         f = (q.size / 100) * z0;
       k.setTransform(f, 0, 0, -f * 0.8, q.x * z0, (q.y - hz + q.hop - q.dropY) * z0);
-      k.drawImage(M.lit(q.id + full, B, z, V.sideOf(q), B.width / 220, { eye: L.custom ? null : L.eye, own: L.own }), -110, -125, 220, 170);
+      k.drawImage(M.lit(q.id + full, B, z, V.sideOf(q), B.width / BOX.w, { eye: L.custom ? null : L.eye, own: L.own }), BOX.x, BOX.y, BOX.w, BOX.h);
       if (L.custom) continue;
       // their eyes as well, which at night is most of what there is to see
       const shut = Math.max(L.eye.lid, q.blink);
       if (shut > 0.9) continue;
-      const r = L.eye.r * 0.8,
-        y = L.eye.y + r * shut;
       k.beginPath();
-      for (const d of [-1, 1]) {
-        k.moveTo(d * L.eye.x + r, y);
-        k.ellipse(d * L.eye.x, y, r, r * (1 - shut), 0, 0, TAU);
+      for (const e of whereOn(q.id, 'eyes')) {
+        const r = e.rx * 0.8,
+          y = e.y + r * shut;
+        k.moveTo(e.x + r, y);
+        k.ellipse(e.x, y, r, r * (1 - shut), 0, 0, TAU);
       }
       k.fillStyle = mix(M.look(q.id, z).eye.iris, M.water[1], 0.35);
       k.fill();

@@ -76,14 +76,15 @@
       const v = Math.random();
       return S.drops.push({ x: rnd(0, V.W), y: V.waterY(v), t: 0, life: 0.27, s: 0.5 + 0.7 * v });
     }
-    const p = V.where(q);
-    let tall = 0;
-    for (const h of q.hats || []) tall += TE.toads.HAT_TALL[h] || 24;
-    const d = rnd(-1, 1),
-      pad = Math.random() < 0.35 && !V.NO_PAD[q.id];
+    const { at, tall } = TE.toads,
+      p = V.where(q),
+      hats = tall(q.hats),
+      d = rnd(-1, 1),
+      pad = Math.random() < 0.35 && !V.NO_PAD[q.id],
+      wide = pad ? at(q, 'pad').rx - q.size * 0.12 : hats ? q.size * 0.16 : at(q, 'neck') - q.size * 0.08;
     S.drops.push({
-      x: p.x + d * q.size * (pad ? 0.86 : tall ? 0.16 : 0.34),
-      y: pad ? q.y + rnd(-0.1, 0.12) * q.size : p.y - q.size * (0.86 - (tall ? 0 : Math.abs(d) * 0.08) + tall / 100),
+      x: p.x + d * wide,
+      y: pad ? q.y + rnd(-0.1, 0.12) * q.size : at(q, 'head', p, hats ? 2 + hats : 2 - Math.abs(d) * 8).y,
       t: 0,
       life: 0.12,
       s: 0.7 + 0.5 * q.v,

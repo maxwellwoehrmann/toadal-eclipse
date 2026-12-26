@@ -5,7 +5,7 @@
   const TE = (root.TE = root.TE || {}),
     X = TE.data,
     { fmt, words, rank, dist, span, missing } = TE,
-    { drawToad, LOOKS } = TE.toads,
+    { drawToad, LOOKS, at: whereOn } = TE.toads,
     { drawFly } = TE.flies;
   const $ = q => document.querySelector(q),
     clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -1977,7 +1977,7 @@
       );
       if (who[id] > 1) {
         const x = on.reduce((a, q) => a + V.where(q).x, 0) / on.length,
-          y = Math.min(...on.map(q => V.where(q).y - q.size * 1.05));
+          y = Math.min(...on.map(q => whereOn(q, 'top', V.where(q), 5).y));
         V.pop(x, y, '×' + +who[id].toFixed(1), { size: V.U * 0.055, col: '#ffe27a', life: 1.3 });
       }
     }
@@ -2065,7 +2065,7 @@
       list = V.toads.filter(q => (u.who === 'pond' || q.id === u.who) && !q.dropY),
       q = TE.deliveries.gate(u) || (list.length ? list[Math.floor(Math.random() * list.length)] : V.hero), // gate: where a cow or a lamp belongs
       x = z.left + q.x - at.x,
-      y = z.top + q.y - q.size * 0.55 - at.y;
+      y = z.top + whereOn(q, 'face', q, -5).y - at.y;
     if (z.bottom < 20 || document.querySelectorAll('.sent').length > 7) return answer([u]);
     const c = el('canvas', 'sent');
     c.width = src.width;
@@ -2084,7 +2084,7 @@
     ).onfinish = () => {
       c.remove();
       if (S.flags.egg) return;
-      V.smack(q.x, q.y - q.size * 0.5, q.size * 0.34, true);
+      V.smack(q.x, whereOn(q, 'face', q, -10).y, q.size * 0.34, true);
       TE.audio.sfx('plop', { size: 0.6 });
       answer([u]);
     };
