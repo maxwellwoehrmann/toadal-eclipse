@@ -489,7 +489,7 @@
   // The lotus does not care for it. It shuts, and thinks, and opens again.
   function shy(x, y) {
     const q = V.hero;
-    if (pond() !== 'garden' || V.egg || V.noHero || hypot(x - q.x - q.size * 1.04, y - q.y + q.size * 0.12) > q.size * 0.24) return false;
+    if (pond() !== 'garden' || V.egg || V.noHero || hypot(x - q.x - q.size * V.flower[0], y - q.y - q.size * (V.flower[1] - 0.14)) > q.size * 0.24) return false;
     lotus.shut = V.t;
     noise('padtap', 0.06, { n: 11, of: 'leaf', pan: pan(x) });
     if (!V.calm) rock(q).v += 0.25;
@@ -1461,7 +1461,7 @@
     if (q) blow(q, x);
     else if (i >= 0) pluck(i, 1, x, y);
     else return false;
-    return !V.near(x, y, r).length;
+    return !V.near(x, y, r).length && !(TE.nest && TE.nest.at(x, y)); // and so does an egg that is behind it
   });
   V.join('miss', (x, y) => {
     const g = ground(x, y),

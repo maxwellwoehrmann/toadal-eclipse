@@ -93,6 +93,7 @@
     purpleUp: 0,
     bent: null,
     wrapping: new Set(), // parcels that belong to Susan already and are not in the web yet
+    flower: [1.04, 0.02], // where the lotus is on your lily pad, in your own size: to the right, and down (nest.js moves it, if there is a nest there)
     jig: { x: 0, y: 0, lx: 0, ly: 0 }, // Susan, when something is pulling at her, and where she is looking
     hover: false,
     bigFlies: 1,
@@ -127,8 +128,7 @@
   //                                      w is the long tongue, if it was that one, and w.on is what was stuck to it
   // join('lure', (x, y, far) => ...)     something nearer than far that is not a fly but wants licking: { x, y }, for whoever is not pointing
   // A third argument of true puts you first in the line.
-  // join('among', () => [...])           whatever sits in among the toads and is not one of them: a list of { v: how near it is, draw(c) }
-  // Something that is in among the toads (a present, a swimmer) is none of these: see among(), which has it painted in its turn.
+  // join('among', () => [{ v, draw(c, W, H, U) }, ...])  something that is in among the toads (a present, a swimmer): painted in its turn, by v
   // stir(k, y): the water shakes (mirror.js), from 0 to 1, near y or everywhere.
   // Smaller things: q.dx is how far a toad has slid on its pad, q.dip how far it has sunk with it. S.stare: until when everybody looks at you.
   // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
@@ -289,7 +289,7 @@
     sunk = q => (q.hero || (q.id !== 'spadefoot' && q.id !== 'purple') ? 0 : (1 - risen(q)) * q.size * 0.56);
   const where = q => {
     const p = place(q);
-    return { x: p.x, y: p.y + q.dropY - q.hop + sunk(q) };
+    return { x: p.x + (q.dx || 0), y: p.y + q.dropY - q.hop + sunk(q) };
   }; // its feet, as they are drawn
   function stepToad(q, dt) {
     if (q.home && (q.home.t += dt) >= q.home.d) {
@@ -2684,13 +2684,17 @@
           c.fillStyle = 'rgba(3,40,42,.35)';
           c.fill();
         } else if (!q.away) pad(c, q.x, q.y + q.dip - q.size * 0.03, q.size * (q.hero ? 1.06 : 0.98), { notch: q.hero ? -0.5 : q.u * 9 + q.v * 5, z: TE.light.zone(q), s: sideOf(q), now: q.pad });
-        if (q.hero && st.pond === 'garden') {
-          const open = Math.round(10 * (1 - 0.62 * B.light().night) * (S.lotus === undefined ? 1 : S.lotus)) / 10; // it shuts at night, and when it is touched
-          c.globalAlpha = S.seen;
-          thing(c, 'lotus' + open, q.x + q.size * 1.04, q.y + q.size * 0.02, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), { z: 'hero', own: 0.7, plain: 0.7 });
-          c.globalAlpha = 1;
-        }
+        const [fx, fy] = S.flower,
+          bloom = front => {
+            if (!q.hero || st.pond !== 'garden' || fy > 0.1 !== front) return;
+            const open = Math.round(10 * (1 - 0.62 * B.light().night) * (S.lotus === undefined ? 1 : S.lotus)) / 10; // it shuts at night, and when it is touched
+            c.globalAlpha = S.seen;
+            thing(c, 'lotus' + open, q.x + q.size * fx, q.y + q.size * fy, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), { z: 'hero', own: 0.7, plain: 0.7 });
+            c.globalAlpha = 1;
+          };
+        bloom(false);
         put(c, q);
+        bloom(true);
         if (q.hero && lamp) TE.light.belly(c, q, where(q), lamp.k);
         if (!q.hero && (q.id === 'wood' || allIce)) ice(c, q);
         if (rock) c.restore();
@@ -2852,7 +2856,7 @@
     w += z * 1.3;
     const h = z * (s.name ? 2.5 : 1.8),
       aside = rider ? (q.x < S.W / 2 ? 1 : -1) * (place(rider).size * 0.42 + w / 2) : 0,
-      x = clamp(q.x + aside, w / 2 + 6, S.W - w / 2 - 6),
+      x = clamp(q.x + aside, w / 2 + 6, S.W - w / 2 - 6 - (S.lane ? 40 : 0)), // nor is anything said behind the ruler
       y = Math.max(h + 6, q.y + q.dropY - q.hop - q.size * 1.12),
       tail = clamp(q.x - x, z * 0.9 - w / 2, w / 2 - z * 0.9);
     c.save();
