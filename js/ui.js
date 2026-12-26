@@ -930,6 +930,8 @@
     ['toads', 'Toads'],
     ['odd', 'Odd flies'],
     ['pairs', 'Two at once'],
+    ['rares', 'Rares'],
+    ['giants', 'Giga frogs'],
     ['up', 'The way up'],
     ['cards', 'Postcards'],
     ['callers', 'Callers'],
@@ -961,13 +963,24 @@
         S.golden,
         TE.guests ? TE.guests.key() : '',
         TE.pairs ? TE.pairs.key() : '',
+        TE.album.key(),
         TE.letters ? TE.letters.key() : ''
       ].join();
     $('#chips [data-g=callers]').hidden = !(TE.guests && TE.guests.any());
     $('#chips [data-g=pairs]').hidden = !(TE.pairs && TE.pairs.any());
+    $('#chips [data-g=rares]').hidden = !TE.album.any();
+    $('#chips [data-g=giants]').hidden = !TE.album.huge();
     if (page !== 'sums' && key === sig.guide && !force) return;
     sig.guide = key;
     for (const b of $('#chips').children) b.setAttribute('aria-pressed', b.dataset.g === page);
+    if (sig.page !== page) {
+      // there are more of them than fit on a phone, and the one you are on is to be seen
+      sig.page = page;
+      const C = $('#chips'),
+        a = C.getBoundingClientRect(),
+        b = C.querySelector('[aria-pressed=true]').getBoundingClientRect();
+      if (b.left < a.left + 14 || b.right > a.right - 40) C.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
+    }
     const L = $('#leaf');
     if (page === 'sums' && L.firstChild && L.firstChild.tagName === 'DL' && !force) {
       sums(L.firstChild);
@@ -1009,6 +1022,8 @@
       }
     } else if (page === 'pairs') {
       TE.pairs.page(L);
+    } else if (page === 'rares' || page === 'giants') {
+      TE.album[page](L);
     } else if (page === 'up') {
       const list = X.MARKS.concat(S.life.eclipses ? X.BEYOND : []),
         past = list.filter(m => S.marks[m.id]);
@@ -1085,6 +1100,15 @@
         ['Off the wall', fmt(L.wall)],
         ['Big Croaks', fmt(L.croaks)],
         ['Climbed out of her back', fmt(L.births)],
+        ...[
+          ['Boxes opened', L.boxes],
+          ['Eggs of rares hatched', L.hatched],
+          ['Rares let go', L.freed],
+          ['Giga frogs', L.gigas],
+          ['Abilities used', L.casts]
+        ]
+          .filter(r => r[1])
+          .map(r => [r[0], fmt(r[1])]),
         ['Toads petted', fmt(L.pets)],
         ['Tries at the Moon', fmt(L.moonTaps)],
         ['Time spent here', span(L.secs)],
@@ -1104,6 +1128,16 @@
       ]
         .filter(r => r[1] > 1.004 || r[1] < 0.996)
         .map(r => [r[0], by(r[1])]);
+    // Whoever is in charge does not make all flies worth more, but only their own kind.
+    const R = g.rares,
+      low = id => X.TOAD[id].many.replace(/^(?!Surinam)./, c => c.toLowerCase()),
+      led = R.led().flatMap(r => {
+        const k = R.leads(r) * D.x('lead.power');
+        return [[r.k, k], ...(r.w ? [[r.w, 1 + (k - 1) / 2]] : [])].map(([id, k]) => [`${esc(r.m)} is in charge of the ${low(id)}`, by(k)]);
+      }),
+      giga = D.perSecAll > 0 ? X.TOADS.reduce((n, q) => n + D.toad[q.id].giga, 0) / D.perSecAll : 0;
+    if (R.active().length) led.push(['With everybody in charge the pond makes', muchMore(TE.album.worth())]);
+    if (giga > 0) led.push(['What the giga frogs catch', Math.max(1, Math.round(giga * 100)) + '% of the pond']);
     const now = [
       [
         D.night ? 'It is night, so toads catch' : 'It is day, so your own catches are worth',
@@ -1111,10 +1145,18 @@
       ]
     ];
     if (D.raining) now.push(['It is raining, so toads catch', '+' + Math.round(50 * D.x('rain.power')) + '%']);
+    // What is bought by itself, and where to stop it. While you are saving up for something, nothing is.
+    const buys = [['toads', 'toads'], ['stretch', 'stretches'], ['up', 'improvements']].filter(q => D.add('auto.' + q[0]) > 0);
+    if (buys.length) {
+      const on = buys.filter(q => (g.buying ? g.buying(q[0]) : S.auto[q[0]] !== 0)).map(q => q[1]);
+      const where = `(the switch is ${g.buying ? 'at the top of the shop' : 'in the settings'})`;
+      now.push([`Bought by itself${S.save && on.length ? ', once you have what you are saving up for' : ' ' + where}`, on.join(', ') || 'nothing']);
+    }
     const put = l => l.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join(''),
       h =
         put(rows) +
         (why.length ? '<dt class="head">What makes all flies worth more</dt><dd class="head"></dd>' + put(why) : '') +
+        (led.length ? '<dt class="head">What the rares and the giga frogs do</dt><dd class="head"></dd>' + put(led) : '') +
         '<dt class="head">Just now</dt><dd class="head"></dd>' +
         put(now);
     if (d._h !== h) {
@@ -1525,7 +1567,7 @@
     rares: force => TE.rarepage.draw(force),
     genes: drawGenes,
     you: drawYou,
-    guide: drawGuide,
+    guide: force => keep($('#p-guide'), () => drawGuide(force)),
     egg: () => {
       drawEgg();
       drawGenes();

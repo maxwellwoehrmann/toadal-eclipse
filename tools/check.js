@@ -521,6 +521,152 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   const g = fresh();
   ok(g.catchString([0, 2, 2, 1]).over === 2, 'the ones that were upside down are counted');
 }
+// The words about the rares: everybody can be described, everybody has a name, and whatever is said is so.
+const dice = seed; // whoever is checked after this has the same luck as before
+{
+  const T = TE.text,
+    C = X.CALLED,
+    pond = Object.values(T.NAMES).flat().concat('Susan'),
+    genes = Object.entries(X.GENOME).flatMap(([k, l]) => l.slice(1).map(q => ({ key: k + '.' + q[0], row: q }))),
+    seconds = Object.entries(C).filter(([k]) => k !== 'first'),
+    longest = l => Math.max(...l.map(q => q.length)),
+    plain = t => /^[A-Z0-9]/.test(t) && /[.]$/.test(t) && !/[a-z][A-Z]| {2}|undefined|NaN/.test(t);
+  for (const { key, row } of genes) {
+    ok(row[2] && row[3] && row[2] !== row[3] && !/^a little (a|of a) /.test(row[3]), `${key} is something in words, and something else if there is only a little of it`);
+    ok(X.FACTS[key] && plain(X.FACTS[key]) && X.FACTS[key].length <= 150, `somebody has it in real life, and it is not a long story: ${key} ${(X.FACTS[key] || '').length}`);
+    ok((C[key] || []).length >= 3, 'somebody can be called after it: ' + key);
+  }
+  for (const q of X.ELEMENTS) ok(plain(X.FACTS[q.id]) && X.FACTS[q.id].length <= 150 && C[q.id].length >= 6, 'and after what is in the blood: ' + q.id);
+  for (const k in X.FACTS) ok(X.ELEMENT[k] || genes.some(q => q.key === k), 'it is known who has this, but nobody can have it: ' + k);
+  ok(C.first.length >= 120 && new Set(C.first).size === C.first.length, 'there are enough first names, and no two of them the same: ' + C.first.length);
+  for (const n of C.first) ok(!pond.includes(n) && !/\s/.test(n), 'there is one of them in the pond already: ' + n);
+  for (const [k, l] of seconds) {
+    ok(k === 'any' || X.ELEMENT[k] || X.KNACK[k] || genes.some(q => q.key === k), 'nobody is ever called after this: ' + k);
+    ok(longest(C.first) + 1 + longest(l) <= 34, `a name for ${k} is cut off: ${longest(C.first) + 1 + longest(l)}`);
+  }
+  for (const q of X.KNACKS) {
+    ok((C[q.id] || []).length >= 4, 'somebody can be called after being ' + q.name.toLowerCase());
+    for (let l = 1; l <= 5; l++) {
+      const t = q.does(l),
+        [[, op, v]] = q.fx(l),
+        said = +(t.match(/([\d.]+)%/) || t.match(/([\d.]+)/) || [0, 0])[1],
+        is = op === 'x' ? Math.abs(v - 1) * 100 : q.id === 'lucky' ? (Math.pow(2, v) - 1) * 100 : q.id === 'greasy' ? (v / 34) * 100 : /%/.test(t) ? v * 100 : v;
+      ok(plain(t) && t.length <= 110, `${q.id} ${l}: ${t}`);
+      ok(Math.abs(said - is) <= 0.51, `${q.id} ${l} says ${said} and is ${is.toFixed(2)}`);
+    }
+  }
+  // no two things on the buttons and in the shop have the same name
+  const elsewhere = [...X.UPGRADES, ...X.GENES, ...X.MOONS, ...X.PAIRS].map(q => q.name.toLowerCase()),
+    blends = Object.entries(X.BLENDS).flatMap(([a, l]) => Object.entries(l).map(([b, name]) => ({ a, b, name }))),
+    names = [...X.ABILITIES, ...blends].map(q => q.name.toLowerCase());
+  ok(blends.length === 36 && new Set(names).size === 50, 'fifty things that can be done, and each has a name of its own');
+  for (const n of names) ok(!elsewhere.includes(n), 'something in the shop is called that as well: ' + n);
+  for (const q of X.ABILITIES) ok(plain(q.does) && plain(q.aside) && q.aside.length <= 76 && (!q.best || plain(X.WHEN[q.best])), q.id + ' can be explained, and talked about');
+  for (const { a, b } of blends) ok(plain(X.ASIDES[a][b]) && X.ASIDES[a][b].length <= 76, `there is something to be said about ${a} and ${b}`);
+  for (const l of [X.VERBS, X.MODS]) for (const k in l) ok(plain(l[k].does) && l[k].does.length <= 125, 'can be read at a glance: ' + l[k].does);
+}
+{
+  // In words: nothing is said twice, nothing is left out, and one that is like all the others is not described at all.
+  const R = TE.rares,
+    look = o => Object.assign({ z: [0.5, 0.5], s: 1, c: ['wild', 'wild'], p: ['plain', 'plain'], a: ['none', 'none'], x: ['usual', 'usual'], e: ['usual', 'usual'] }, o),
+    say = o => R.words(look(o)).join('; ');
+  ok(say({}) === '' && !R.facts(look({})).length, 'there is nothing to be said about somebody who is like all the others');
+  ok(say({ p: ['netted', 'netted'], c: ['blue', 'wild'] }) === 'a net pattern; a touch of blue', 'the most striking first: ' + say({ p: ['netted', 'netted'], c: ['blue', 'wild'] }));
+  ok(say({ c: ['blue', 'blue'], a: ['flanks', 'flanks'] }) === 'blue', 'if all of it is blue, so are its sides');
+  ok(say({ c: ['albino', 'albino'], e: ['copper', 'copper'] }) === 'cream with pink eyes', 'an albino has the eyes of an albino');
+  ok(say({ c: ['ghost', 'ghost'], e: ['copper', 'copper'] }) === 'white all over; copper eyes', 'nobody has two pairs of eyes');
+  ok(R.words(look({ c: ['blue', 'wild'], x: ['hairy', 'hairy'] }), true).join() === 'something like hair', 'and what can be seen from across the pond');
+  ok(R.facts(look({ x: ['hairy', 'hairy'], c: ['blue', 'wild'] })).length === 1, 'who has it in real life is only told of what shows in full');
+}
+{
+  // What there has been is written down, by name, and stays there when they go.
+  const g = fresh(),
+    S = g.state,
+    R = g.rares,
+    r = Object.assign(R.make(3, 'dart'), { e: ['storm', 'moon'] });
+  r.l = { z: [0.5, 0.5], s: 1, c: ['blue', 'blue'], p: ['plain', 'netted'], a: ['none', 'none'], x: ['usual', 'usual'], e: ['usual', 'usual'] };
+  R.join(r);
+  const A = S.life.seen;
+  ok(A['c.blue'] === 'dart' && A['p.netted'] === '' && A['k.dart'] === 4 && A['t.3'] === 1 && A.storm === 1 && A.moon === 1 && A['storm+moon'] === 1, 'what there has been: ' + JSON.stringify(A));
+  const q = Object.assign(R.make(1, 'dart'), { e: ['storm'], l: { ...r.l, c: ['wild', 'blue'], p: ['netted', 'netted'] } });
+  R.join(q);
+  ok(A['c.blue'] === 'dart' && A['p.netted'] === 'dart' && A['k.dart'] === 4 && A['t.1'] === 1 && A.storm === 2, 'the best of each is remembered');
+  const was = JSON.stringify(A);
+  R.release(q.u);
+  R.release(r.u);
+  ok(!S.rares.length && JSON.stringify(S.life.seen) === was, 'also when they have gone');
+  const old = JSON.parse(JSON.stringify(S));
+  delete old.life.seen;
+  old.rares = [r];
+  ok(TE.createGame(old, 0).state.life.seen['c.blue'] === 'dart', 'and whoever was here before anybody wrote it down is written down as well');
+}
+{
+  // The genes for boxes, eggs and armies do what they say.
+  const with_ = (genes, fn) => {
+      const g = fresh(),
+        S = g.state;
+      S.life.metas = 1;
+      Object.assign(S.genes, genes);
+      g.recalc();
+      return fn(g, S, g.rares, g.derived);
+    },
+    plain = with_({}, (g, S, R, D) => [D.boxRoom, D.nests, D.leadSlots, R.need('common'), R.luck(0)]),
+    all = with_({ boxes: 3, nests: 2, seats: 2, quorum: 1, shake: 1 }, (g, S, R, D) => [D.boxRoom, D.nests, D.leadSlots, R.need('common'), R.luck(0)]);
+  ok(all[0] === plain[0] + 3 && all[1] === plain[1] + 2 && all[2] === plain[2] + 2 && all[3] === plain[3] * 0.8, 'more room for all of them: ' + all);
+  ok(Math.abs(Math.pow(2, all[4] - plain[4]) - 1.2) < 1e-9, 'a good shake is worth 20% more flies');
+  with_({ stays: 1 }, (g, S, R) => {
+    S.toads.common = S.toads.peeper = 600;
+    g.recalc();
+    R.merge('common');
+    R.merge('peeper');
+    g.gain(1e12);
+    g.recalc();
+    g.metamorphose();
+    ok(Object.keys(S.giga).length === 1 && S.giga[Object.keys(S.giga)[0]].lv === 1, 'one of them comes with you, and it is a small one: ' + JSON.stringify(S.giga));
+  });
+  with_({ timing: 1 }, (g, S) => {
+    const casts = [];
+    g.on('cast', t => casts.push(t.auto));
+    S.giga.common = { n: 1000, m: 500, o: 0, k: 0, lv: 1 };
+    g.recalc();
+    S.auto.power = 0;
+    for (let i = 0; i < 4000; i++) g.tick(0.1);
+    ok(!casts.length, 'the instinct can be switched off');
+    S.auto.power = 1;
+    for (let i = 0; i < 9000 && !casts.length; i++) g.tick(0.1);
+    ok(casts.length === 1 && casts[0] === true, 'and on again');
+  });
+  // an army that is ready when nobody is looking
+  const g = fresh(),
+    S = g.state;
+  S.toads.common = 499;
+  S.free.common = 1;
+  S.quiet = 99;
+  g.recalc();
+  g.away(120);
+  ok(S.life.asleep === 1, 'they managed without you');
+}
+{
+  // The narrator. He is on the page, where nothing can be checked, but his lines can be read: there is one for everybody, and each part of it
+  // fits on a phone, which has room for two lines of about thirty letters between the buttons.
+  const was = TE.scene;
+  TE.scene = was || { join() {}, after() {}, taken: () => false, stage: {} };
+  require(J('tales.js'));
+  TE.scene = was;
+  const T = TE.tales,
+    m = 'Wilfred of the Grand Staircase',
+    k = 'red-eyed tree frogs',
+    how = { lids: ['Three'], away: ['Three'], army: ['1,120', k], awayArmy: ['1,120', k] },
+    said = [...Object.entries(T.SAY).map(([id, q]) => (typeof q === 'function' ? q(...(how[id] || [m, k])) : q)), ...T.TIER, ...T.MORE.map(q => q('1,120', k)), ...T.GONE.map(q => q('Wilfred')), ...Object.values(T.HUNDRED), ...Object.values(T.GIGA).map(q => q('1,120'))];
+  for (const q of X.ABILITIES) ok(T.HUNDRED[q.id] && T.GIGA[q.id], 'there is something to be said when there are a hundred of them, and when there is one: ' + q.id);
+  ok(T.TIER.length === X.TIERS.length, 'and the first time for everybody, however rare');
+  ok(new Set(said).size === said.length, 'he does not say the same thing twice');
+  for (const t of said) {
+    ok(/^[A-Z0-9]/.test(t) && /[.]$/.test(t) && !/undefined|function|=>/.test(t), 'a whole sentence: ' + t);
+    for (const s of t.split(/(?<=[.?]) /)) ok(s.length <= 78, `in one breath, on a phone: ${s.length} ${s}`);
+  }
+}
+seed = dice;
 // 7. The long lick, the full stomach and what comes of it.
 {
   const g = fresh(),
