@@ -133,16 +133,14 @@
   /* ---------- paper ---------- */
   // It was cut in the light of the evening, from the upper right, and that is how it stays. At any other hour a veil of one colour lies over it, over
   // its own shadow as well, but not beside it: [red, green, blue, how much of it]. Whoever sits further from the Moon has a thicker one. How thick at
-  // which hour the artists have measured (sheet-table.js). These two come on top of it, when it rains and when it has just stopped.
-  const NONE = [0, 0, 0, 0],
-    RAIN = [96, 124, 130, 0.12],
-    SHINE = [240, 200, 124, 0.08];
+  // which hour the artists have measured (sheet-table.js).
+  const NONE = [0, 0, 0, 0];
   // so much of one, and so much of another
   const both = (p, i, q, j) => {
     const a = p[3] * i + q[3] * j;
     return a > 0.002 ? [...[0, 1, 2].map(n => (p[n] * p[3] * i + q[n] * q[3] * j) / a), a] : NONE;
   };
-  // z: which row, or bank, for whatever stands over there. x: how far across the pond, 0 to 1. The Moon is on the right.
+  // z: which row, or bank, for whatever stands over there. Any other is as good as near. x: how far across the pond, 0 to 1. The Moon is on the right.
   function veil(z, x = 1) {
     const { data } = TE.sheetTable;
     if (!zones || !data.light) return NONE;
@@ -154,15 +152,18 @@
     let sum = 0;
     for (const h of M.gone ? ['gone'] : HOURS) {
       const k = M.gone ? 1 : lamp[h],
-        q = data.light.veils[h][z === 'front' ? 'near' : z],
+        rows = data.light.veils[h],
+        q = rows[z] || rows.near,
         side = clamp((step / 4 - 0.12) / 0.7, 0, 1);
       if (!k) continue;
       sum += k;
       v = both(v, 1 - k / sum, q.left ? both(q.left, 1 - side, q.right, side) : q, k / sum);
     }
+    // Two more come on top of it, when it rains and when it has just stopped. It is the day that shines then: at night black would turn milky.
+    const { rain, after } = data.light.weather;
     for (const [q, k] of [
-      [RAIN, M.rain],
-      [SHINE, M.after]
+      [rain, M.rain],
+      [after, M.after * (1 - lamp.night)]
     ])
       if (k) v = both(v, 1 - q[3] * k, q, k);
     looks.set(key, v);
@@ -185,7 +186,7 @@
     const V = o.paper === undefined ? null : veil(z, o.paper);
     if (V && V[3] < 0.004) return base; // it was made for this hour
     key += '|' + z + (V ? 'p' + Math.round(clamp(o.paper, 0, 1) * 4) : side) + base.width;
-    let s = kept.get(key);
+    let s = V ? TE.sheets.pile.get(key) : kept.get(key); // copies of paper lie with what they are copies of (sheets.js)
     if (s) s.used = frame;
     if (s && s.base === base && s.fresh === o.fresh && (s.now === now || left <= 0)) return s.cv;
     if (!s && left <= -14) return base; // a great many at once: the rest get theirs in the next frame
@@ -193,6 +194,7 @@
     const w = base.width,
       h = base.height,
       Z = zones[z];
+    if (!s && V) s = TE.sheets.pile.put(key, { cv: make(w, h), base });
     if (!s) {
       // anybody who has not been seen for a while is forgotten
       if (kept.size > 240) for (const [k, q] of kept) if (frame - q.used > 300) kept.delete(k);

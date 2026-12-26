@@ -6,7 +6,7 @@
   const TE = (root.TE = root.TE || {});
   const V = TE.scene,
     { mix, TAU } = TE.draw,
-    { BOX, at: whereOn } = TE.toads;
+    { BOX, UNITS, at: whereOn } = TE.toads;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const N = 34,
     CUT = Array.from({ length: N + 1 }, (_, i) => Math.pow(i / N, 1.35)),
@@ -82,7 +82,7 @@
       const shut = Math.max(L.eye.lid, q.blink);
       if (shut > 0.9) continue;
       k.beginPath();
-      for (const e of whereOn(q.id, 'eyes')) {
+      for (const e of whereOn(q, 'eyes', UNITS)) {
         const r = e.rx * 0.8,
           y = e.y + r * shut;
         k.moveTo(e.x + r, y);

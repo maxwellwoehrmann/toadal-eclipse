@@ -1014,7 +1014,7 @@
       return true;
     }
     const m = S.mumAt;
-    if (m && Math.abs(x - m.x) < whereOn(m.id, 'half', m) + m.size * 0.05 && y > whereOn(m.id, 'top', m).y && y < m.y + 6) {
+    if (m && Math.abs(x - m.x) < whereOn(m, 'half') + m.size * 0.05 && y > whereOn(m, 'top').y && y < m.y + 6) {
       say(m, pick(TE.text.MUM.filter(q => !q[1] || q[1](g.state, g.derived)))[0], 'Your mother', 2.4);
       TE.audio.sfx('ribbit', { id: g.state.mum.body });
       g.state.life.pets++;

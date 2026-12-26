@@ -10,7 +10,7 @@
     A = TE.audio,
     X = TE.data,
     { oval, line, smooth, mix, TAU } = TE.draw,
-    { LOOKS, BOX, drawToad, tall, at: whereOn } = TE.toads,
+    { LOOKS, BOX, UNITS, drawToad, tall, at: whereOn } = TE.toads,
     { drawFly } = TE.flies;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
@@ -667,7 +667,7 @@
       col = mix(mix(L.mid, L.near, 0.45), '#6f9a4a', 0.35),
       shake = V.calm || t > 1.05 ? 0 : Math.sin(t * 60) * 1.2,
       crouch = 1 - 0.16 * soft(ramp(t, 1.55, 1.75)),
-      crown = whereOn('goliath', 'head').y;
+      crown = whereOn(q, 'head', UNITS).y;
     c.save();
     c.beginPath();
     c.rect(q.x - q.size * 2, q.y - q.size * 2.5, q.size * 4, q.size * 2.5);
@@ -692,7 +692,7 @@
     const { iris } = TE.light.look('goliath', TE.light.zone(q)).eye,
       wide = ramp(t, 1.12, 1.2) * (1 - bump(t, 1.38, 1.5));
     if (wide > 0.02)
-      for (const e of whereOn('goliath', 'eyes')) {
+      for (const e of whereOn(q, 'eyes', UNITS)) {
         const x = q.x + e.x * k * 1.04,
           y = q.y + e.y * k * 1.04 * crouch,
           r = e.rx * k;
@@ -867,7 +867,7 @@
     const px = Math.ceil(size / 3) * 3,
       key = [id, px, d, z, side, V.dpr].join(),
       hour = TE.light.stamp(),
-      room = whereOn(id, 'bulk') / 100;
+      room = whereOn({ id }, 'bulk', UNITS) / 100;
     let s = stamps.get(key);
     if (!s || s.hour !== hour) {
       const k = (px / 100) * V.dpr * room,

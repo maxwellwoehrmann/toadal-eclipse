@@ -42,7 +42,7 @@
       legs: pose.dangle ? Math.sin((pose.t || 0) * 9) : undefined,
       tongue:
         g &&
-        ((k, unit, mouth) => {
+        ((k, unit, mouth, lip) => {
           const d = V.dpr,
             P = V.place(V.hero),
             X = P.x + (V.hero.dx || 0),
@@ -53,6 +53,15 @@
           TE.tongue.draw(k, p, 1, {
             rim: mouth.rim,
             roof: mouth.roof,
+            lip: (from, to) => {
+              k.save();
+              k.beginPath();
+              k.rect(from, -200, to - from, 400);
+              k.clip();
+              k.scale(1 / unit, 1 / unit); // his lip is laid in dots, the tongue is painted in units
+              lip();
+              k.restore();
+            },
             ...(fly
               ? {
                   fly: (k, fx, fy, fk, turn) =>

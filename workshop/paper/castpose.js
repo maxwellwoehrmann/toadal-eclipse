@@ -16,7 +16,8 @@
    He has two open mouths. The heavy one (part mouth), with his tongue flat in the dark, is there whenever nothing else is said: croak, yawn, burp, sneeze, a mouth that opens and shuts. There is no other empty tongue: also when it
    comes home and has caught nothing it goes back behind the lip, 'tongue' and 'inside' stay away, and this is the picture one sees. The funnel (jaw, shade, lip), which was cut round a tongue, is there when one of these says so:
      inside(c, unit, mouth)  paints what lies in the open mouth (a fly on its way down, on its tongue): it is cut off at both lips
-     tongue(c, unit, mouth)  paints what comes out of it, over the head and behind the lip
+     tongue(c, unit, mouth, lip)  paints what comes out of it, over the head. It goes over the lip somewhere, and only whoever paints it knows where: lip() lays the lip down, cut off by whatever c is clipped to,
+                             so to the left and right of a tongue that leaves sideways there is lip and on top of it there is none. Whoever takes only three gets the whole lip laid over it, which is right as long as it goes up
      laughs 1                nothing in it. The empty funnel laughs: only for who is tickled
      belly(c, unit)  what shines through his belly or lies on it (heart, light, the Moon): over the body, under arms and jaw             hat(c, unit)  on his head, moves with it        */
 (function (root) {
@@ -65,7 +66,7 @@ root.CASTPOSE = (sheet, about) => {
         const hole = A.holes[i][lid], P = A.pupil; if (!hole || !P) continue; const v = LIDS[lid], [lx, ly] = looks[i], px = clamp(lx * 0.33 + 0.02, -0.33, 0.34) * rx, py = clamp(ly < 0 ? lerp(0.04, -0.26, -ly) : lerp(0.04, 0.24, ly), Math.max(-0.3, 0.12 - v), 0.3) * ry;
         c.save(); c.translate(Math.round(e[0] * u), Math.round((e[1] + dy) * u)); c.clip(trace(i + lid, hole, u)); c.rotate((tilt || 0) * D); c.translate(px * u, py * u); if (lid === 'wide') c.scale(0.76, 0.76); c.fillStyle = A.ink || '#0c181b'; c.fill(trace('pupil' + i, P.map(q => [q[0] * rx, q[1] * ry]), u)); c.restore(); }
       if (p.hat) { c.save(); c.translate(0, up * u); p.hat(c, u); c.restore(); }
-      if (p.tongue) { p.tongue(c, u, H); if (lv) put('lip', 'lip' + lv, 0, nod); }
+      if (p.tongue) { const lip = () => { if (lv) put('lip', 'lip' + lv, 0, nod); }; p.tongue(c, u, H, lip); if (p.tongue.length < 4) lip(); }
       c.restore();
     } };
   return him;

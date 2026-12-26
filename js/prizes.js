@@ -246,7 +246,7 @@
         to = p.q || { x: V.W * 1.15, y: V.H * 0.2 }, // the ones that fly do not need putting down
         e = clamp(k, 0, 1),
         x = lerp(p.from[0], to.x, e),
-        head = whereOn(p.q || p.id, 'head', { x: 0, y: to.y, size: p.size }, -4).y,
+        head = whereOn(p.q || p, 'head', { x: 0, y: to.y, size: p.size }, -4).y,
         y = lerp(p.from[1], p.fresh ? to.y : head, e * (0.4 + 0.6 * e)) - Math.sin(e * Math.PI) * V.U * 0.24,
         size = p.size * lerp(0.3, 1, Math.min(1, e * 3.2));
       p.at = { x, y, size };

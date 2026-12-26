@@ -2137,14 +2137,75 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     const both = sheets[q.in] || [];
     ok(both.length && both.length === q.at.length, id + ' is on a sheet, and in as many sizes as there are of it');
     q.at.forEach((list, i) => ok(list.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= both[i][2] && y + h <= both[i][3]), id + ' lies within its sheet'));
-    ok(!q.names || q.names.length === q.at[0].length, id + ' has a name for each of its pictures');
+    ok(!q.names || (q.names.length === q.at[0].length && new Set(q.names).size === q.names.length), id + ' has a name for each of its pictures, and no two have the same');
   }
   // an animal says where everything is on it, and there is a veil for every hour and every row, or it would sit in the evening at midnight
   const HAS = ['fit', 'eyes', 'mouth', 'nose', 'belly', 'hat', 'pad', 'water', 'half', 'low', 'top'];
   for (const [id, q] of Object.entries(casts)) ok(HAS.every(k => q[k] !== undefined) && q.mouth.corners && q.mouth.root, id + ' says where everything is on it');
   const ROWS = ['hero', 'near', 'mid', 'far', 'bank'];
   if (Object.keys(casts).length)
-    ok(data.light && ['dawn', 'noon', 'dusk', 'night', 'gone'].every(h => ROWS.every(z => data.light.veils[h][z])), 'light has been taken in as well');
+    ok(data.light && ['dawn', 'noon', 'dusk', 'night', 'gone'].every(h => ROWS.every(z => data.light.veils[h][z])) && data.light.weather.rain && data.light.weather.after, 'light has been taken in as well');
+
+  // Whoever lays a picture down asks for it by its name. If there is a mistake in it nothing complains: it is painted by hand for ever, or it is
+  // the first picture and not the one that was meant. So whatever the code calls by name has to be there, as soon as anything of its family is.
+  // 'sag' + level is only the beginning of a name, and then something has to begin like that.
+  const parts = (s, stop) => {
+    // up to the bracket that closes it, or to the next comma: what stands between them
+    const list = [''];
+    for (let i = 0, deep = 0, quote = ''; i < s.length; i++) {
+      const ch = s[i];
+      if (quote) quote = ch === quote && s[i - 1] !== '\\' ? '' : quote;
+      else if (`'"\``.includes(ch)) quote = ch;
+      else if ('([{'.includes(ch)) deep++;
+      else if (')]}'.includes(ch) && !deep--) break;
+      if (ch !== ',' || deep || quote) list[list.length - 1] += ch;
+      else if (stop) break;
+      else list.push('');
+    }
+    return list.map(q => q.trim());
+  };
+  // Every name in a piece of code: [the name, whether that is all of it]. Not what something is only compared with, and not the end of a sum.
+  const called = code =>
+    [...(code || '').matchAll(/(===? *|!== *|\+ *)?(?:'([^']*)'|`([^`$]*)([^`]*)`)( *\+)?/g)].filter(m => !m[1]).map(m => [m[2] === undefined ? m[3] : m[2], !m[4] && !m[5]]);
+  const suits = ([name, all], list) => list.some(q => (all ? q === name : q.startsWith(name)));
+  function misspelt(code, { things, sheets }) {
+    const wrong = [],
+      ids = Object.keys(things),
+      firsts = (list, by) => new Set(list.map(q => q.split(by)[0])),
+      families = firsts(ids, '.'),
+      kinds = firsts(Object.keys(sheets), '-'),
+      whole = ids.flatMap(id => id.split('.').slice(1).map((_, i, a) => id.split('.').slice(0, a.length - i).join('.'))), // you.L, for a puppet
+      also = [...code.matchAll(/(\w+) = TE\.sheets\b(?!\.)/g)].map(m => m[1]);
+    for (const m of code.matchAll(/([\w.]+)\.(draw|cut|has|puppet|want)\(/g)) {
+      if (m[1] !== 'TE.sheets' && !also.includes(m[1])) continue;
+      const a = parts(code.slice(m.index + m[0].length)),
+        what = called(a[m[2] === 'draw' || m[2] === 'puppet' ? 1 : 0]);
+      if (m[2] === 'want') {
+        for (const q of what) if (kinds.has(q[0].split('-')[0]) && !suits(q, Object.keys(sheets))) wrong.push(q[0]);
+        continue;
+      }
+      for (const q of what) if (families.has(q[0].split('.')[0]) && !suits(q, m[2] === 'puppet' ? whole : ids)) wrong.push(q[0]);
+      if (what.some(q => !families.has(q[0].split('.')[0]))) continue; // it has not been cut yet
+      const there = ids.filter(id => !what.length || what.some(([name, all]) => (all && m[2] !== 'puppet' ? id === name : id.startsWith(name)))),
+        names = there.flatMap(id => things[id].names || []),
+        frames = m[2] === 'cut' ? [a[2]] : [...a.join().matchAll(/\bframe: */g)].map(f => parts(a.join().slice(f.index + f[0].length), true)[0]);
+      if (there.length) for (const q of frames.flatMap(called)) if (!suits(q, names)) wrong.push(what.map(w => w[0]).join('/') + ' ' + q[0]);
+    }
+    return wrong;
+  }
+  for (const f of fs.readdirSync(J(''))) {
+    const wrong = misspelt(fs.readFileSync(J(f), 'utf8'), TE.sheetTable);
+    ok(!wrong.length, `${f} asks for pictures nobody has cut: ${wrong.join(', ')}`);
+  }
+  // and it does find them
+  const table = { sheets: { 'cast-L-you': [], cast: [] }, things: { 'you.L.body': { names: ['body', 'sag1', 'sag2'] }, 'you.L.eye': { names: ['shut', 'bored'] }, 'fly.grey': {} } },
+    finds = (code, ...list) => ok(misspelt(code, table).join() === list.join(), `the names in "${code}": ${misspelt(code, table)}`);
+  finds(`const S = TE.sheets; S.draw(c, 'you.L.body', x, f(y, 2), 9, { turn: 1, frame: a === 'no' ? 'sag1' : 'body' }); S.cut('you.L.eye', px, 'shut')`);
+  finds(`TE.sheets.has('you.L.boddy') || TE.sheets.has(id + '.L.body') || TE.sheets.has('cow.body')`, 'you.L.boddy');
+  finds(`TE.sheets.draw(c, 'you.L.body', x, y, 9, { frame: 'sagg1' }) || TE.sheets.draw(c, 'fly.' + kind, x, y, 9)`, 'you.L.body sagg1');
+  finds(`TE.sheets.cut('you.L.' + part, 9, 'sag' + n); TE.sheets.cut('you.L.' + part, 9, 'sog' + n); TE.sheets.cut('you.M.' + part, 9)`, 'you.L. sog', 'you.M.');
+  finds(`TE.sheets.puppet(c, 'you.L', x, y, 9, { eye: { frame: 'shot' } }); TE.sheets.puppet(c, 'you.K', x, y, 9)`, 'you.L shot', 'you.K');
+  finds("TE.sheets.want('cast-L-yuo', 'body'); TE.sheets.want('cast-L-' + id, 'body'); TE.sheets.want('cast'); TE.sheets.cut(`you.L.${part}`, 9, `sag${n}`)", 'cast-L-yuo');
 }
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

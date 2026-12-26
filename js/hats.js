@@ -1002,7 +1002,7 @@
       const m = c.getTransform(),
         size = 46;
       TE.toads.drawToad(c, 'common', 0, 4, size, { look: { x: 0.1, y: -0.1 }, blink: blink(t, 4.7) }, Math.hypot(m.a, m.b));
-      c.translate(0, TE.toads.at('common', 'hat', { x: 0, y: 4, size }).y);
+      c.translate(0, TE.toads.at({ id: 'common' }, 'hat', { x: 0, y: 4, size }).y);
       c.scale(0.42, 0.42);
       H.party(c);
     },

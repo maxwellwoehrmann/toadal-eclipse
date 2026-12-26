@@ -606,8 +606,9 @@
   // Has this one been cut out of paper? who: a toad of the pond, or only a kind, and then the large one of it.
   const paperRow = who => (typeof who === 'string' || who.hero ? large : small)[who.id || who],
     cutOut = who => !!paperRow(who);
-  // Where something is on somebody. who: a toad of the pond, or only a kind. p: where the ground under it is, and how large it is there
-  // ({ x, y, size }), if that is not where it sits; for a kind without a place the answer is in units. up: so many units higher. lean: how far
+  // Where something is on somebody. who: a toad of the pond, or only a kind, and that is always the large one of it, whom you can be: whoever
+  // means one that sits there says so ({ id } will do). p: where the ground under it is, and how large it is there ({ x, y, size }), if that is
+  // not where it sits; in UNITS, or for a kind without a place, the answer is in units. up: so many units higher. lean: how far
   // it leans just now. A place comes back as { x, y, rx, ry }, both eyes as two of those, and a number as a number. Nothing, if it has not got
   // one: only the clawed frog wears glass.
   const UNITS = { x: 0, y: 0 },
@@ -2202,7 +2203,7 @@
       }
     }
     if (pose.hats && pose.hats.length) {
-      const hy = at(id, 'hat').y;
+      const hy = (rows[id] || row(id)).hat[1]; // where it is on this drawing, whether there is a large one out of paper or not
       const stack = stackOf(pose.hats),
         turning = stack[stack.length - 1] === 'propeller' && TE.propeller; // its blades never stop, so they are not part of the picture
       // A tower of hats is a lot of paths, so it is painted ten times a second at most and stamped in between.
@@ -2269,5 +2270,5 @@
     }
     c.restore();
   }
-  TE.toads = { LOOKS, HATS, HAT_TALL, BOX, ONE, at, tall, cutOut, stackOf, drawToad, eye, bodySprite, cache };
+  TE.toads = { LOOKS, HATS, HAT_TALL, BOX, UNITS, ONE, at, tall, cutOut, stackOf, drawToad, eye, bodySprite, cache };
 })(typeof window !== 'undefined' ? window : globalThis);

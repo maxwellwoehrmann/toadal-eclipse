@@ -11,23 +11,21 @@
   const TE = (root.TE = root.TE || {}),
     T = () => TE.sheetTable;
   const FOLDER = 'sheets/',
-    TRIES = 3,
-    KEEP = 24 * 1048576, // so many bytes of pictures that have been cut to size
+    MB = 1048576,
     PLAIN = {};
 
   /* ---------- fetching them ---------- */
   const kept = {}, // by name: { pic: the sheet, unpacked, tries, slot, turn: how many had been asked for before }
     told = [];
   let off = false,
-    fine = null,
+    dots = 0,
     asked = 0;
-  // There are two of every sheet, and one of them will do. The pictures of the coarse one are 1.25 dots for every pixel of a pond that is a
-  // thousand pixels wide, which is enough for a telephone and for most screens. It is decided once, by the screen and not by the window,
-  // because a window can be made larger at any moment.
-  function which(list) {
-    if (fine === null) fine = Math.min(root.screen.width, root.screen.height * 1.15) * Math.min(root.devicePixelRatio || 1, 2) > 1400;
-    return list[Math.min(list.length - 1, fine ? 1 : 0)];
-  }
+  // How many dots there are across the pond, at most. That is decided once, by the screen and not by the window, because a window can be made
+  // larger at any moment.
+  const across = () => dots || (dots = Math.min(root.screen.width, root.screen.height * 1.15) * Math.min(root.devicePixelRatio || 1, 2));
+  // There are two of every sheet, of the largest animals three, and one of them will do. The pictures of the coarse one are 1.25 dots for every
+  // pixel of a pond that is a thousand pixels wide, which is enough for a telephone and for most screens.
+  const which = list => list[Math.min(list.length - 1, across() > 1900 ? 2 : across() > 1400 ? 1 : 0)];
   // Somebody is going to need this one. In a slot there is only room for one, so whatever was in it goes as soon as this one has come: nobody
   // is more than one large animal at a time.
   function want(name, slot) {
@@ -65,16 +63,16 @@
         clear(q.slot);
         if (kept[name] === q) tell(name);
       },
-      () => {
-        if (++q.tries < TRIES) setTimeout(() => bring(name, q), 2000 * q.tries);
-      }
+      // Nobody asks twice, so it goes on trying by itself: after two seconds, four, eight, and then every half a minute. Until then they are
+      // painted by hand, and one bad moment on a train does not mean that it stays like that.
+      () => setTimeout(() => bring(name, q), Math.min(30, 2 ** ++q.tries) * 1000)
     );
   }
   function drop(name) {
     const { pic } = kept[name];
     delete kept[name];
     if (pic.close) pic.close();
-    for (const [key, s] of cuts) if (s.of === name) forget(key);
+    for (const [key, s] of pile) if (s.of === name) forget(key);
   }
   // on(fn): fn(name) is called when a sheet has come, and without a name when all of them have been switched on or off. Whoever has kept a
   // picture made of the old drawings throws it away then.
@@ -84,8 +82,9 @@
     has = id => !off && !!T().things[id] && ready(T().things[id].in);
 
   /* ---------- laying them down ---------- */
-  // Which picture of a thing: a number, or the name the artist has given it.
-  const nth = (t, frame) => (typeof frame === 'string' ? Math.max(0, (t.names || []).indexOf(frame)) : frame || 0),
+  // Which picture of a thing: a number, or the name the artist has given it. There is always one: the first, if nothing is called that
+  // (tools/check.js looks for names with a mistake in them), and the last, if there are not so many.
+  const nth = (t, frame) => (typeof frame === 'string' ? Math.max(0, (t.names || []).indexOf(frame)) : Math.max(0, Math.min(which(t.at).length - 1, frame | 0))),
     // how much larger than it was painted
     scale = (t, size, units) => size / (units ? units * t.unit : t.px);
   // One picture, with its middle at x, y. z: pixels on the canvas for each pixel it was painted at.
@@ -147,22 +146,47 @@
   }
 
   /* ---------- cut to size ---------- */
+  // Whatever has been cut to size lies on one pile, and so does every copy of it in another light (light.js), which is half of it at night. What
+  // has not been wanted for longest goes first, and the copies of a picture go when it goes. There has to be room for everything a large toad
+  // does, by day and by night, or he would be cut anew with every lick. That came to 8 MB on a telephone and to 79 on 1920 by 1080 at two dots
+  // a pixel, because it goes by the number of dots: so that is what the room goes by as well, and there is half as much again.
+  const pile = new Map(); // by key: { cv, base: what it is a copy of, of: the sheet it is from, bytes }
+  const room = () => Math.min(128 * MB, Math.max(24 * MB, 20 * across() ** 2));
+  let bytes = 0;
+  function get(key) {
+    const s = pile.get(key);
+    if (s) {
+      pile.delete(key);
+      pile.set(key, s);
+    }
+    return s;
+  }
+  function put(key, s) {
+    s.bytes = s.cv.width * s.cv.height * 4;
+    pile.set(key, s);
+    bytes += s.bytes;
+    for (const old of pile.keys()) {
+      if (bytes <= room() || old === key) break;
+      forget(old);
+    }
+    return s;
+  }
+  function forget(key) {
+    const s = pile.get(key);
+    pile.delete(key);
+    bytes -= s.bytes;
+    for (const [k, q] of pile) if (q.base === s.cv) forget(k);
+  }
   // Making sixty pictures smaller in every frame costs more than copying them, so each is made as large as it is going to be, once, and kept.
   // px is size in real pixels. x and y say where its upper left corner is, seen from its middle, in whole dots, so that several pictures of
-  // the same animal fit together. Whatever has not been wanted for longest goes first.
-  const cuts = new Map();
-  let bytes = 0;
+  // the same animal fit together.
   function cut(id, px, frame, units) {
     if (!has(id)) return null;
     const t = T().things[id],
       n = nth(t, frame),
-      key = id + '#' + n + '@' + px.toFixed(2) + (units || '');
-    let s = cuts.get(key);
-    if (s) {
-      cuts.delete(key);
-      cuts.set(key, s);
-      return s;
-    }
+      key = id + '#' + n + '@' + px.toFixed(2) + (units || ''),
+      s = get(key);
+    if (s) return s;
     const z = scale(t, px, units),
       d = which(T().sheets[t.in])[1],
       box = i => {
@@ -180,17 +204,7 @@
     const c = cv.getContext('2d');
     c.imageSmoothingQuality = 'high';
     whole(c, t, n, -x, -y, z);
-    cuts.set(key, (s = { key, cv, x, y, of: t.in, bytes: cv.width * cv.height * 4 }));
-    bytes += s.bytes;
-    for (const old of cuts.keys()) {
-      if (bytes <= KEEP || old === key) break;
-      forget(old);
-    }
-    return s;
-  }
-  function forget(key) {
-    bytes -= cuts.get(key).bytes;
-    cuts.delete(key);
+    return put(key, { key, cv, x, y, of: t.in });
   }
 
   /* ---------- things in several parts ---------- */
@@ -218,7 +232,7 @@
           c.translate(at[0] * k, at[1] * k);
         }
         const j = joints[p.joint];
-        if (j) c.rotate(j.frame === undefined ? j : j.turn || 0);
+        if (j) c.rotate(typeof j === 'number' ? j : j.turn || 0);
       };
     for (const p of parts) {
       c.save();
@@ -278,6 +292,7 @@
     on,
     draw,
     cut,
+    pile: { get, put, size: () => bytes }, // for the copies in another light
     puppet,
     shape,
     tint,
