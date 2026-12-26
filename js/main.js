@@ -272,7 +272,10 @@
       S.flags['b_' + id] = 1;
       return true;
     };
-  const you = () => (S.body === 'you' ? 'a toad' : 'a ' + low(X.BODY[S.body].name));
+  const you = () => {
+    const me = g.rares.of(S.me); // one of your rares has a name, and is a frog of some kind as well
+    return me ? `${me.m}, a ${TE.rarepage.kind(me)}` : S.body === 'you' ? 'a toad' : 'a ' + low(X.BODY[S.body].name);
+  };
   // Every so often there are enough of one kind that they all try twice as hard.
   let prideAt = 0;
   const proud = () => TE.text.PRIDE[prideAt++ % TE.text.PRIDE.length];

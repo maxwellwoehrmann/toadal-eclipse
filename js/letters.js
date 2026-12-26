@@ -123,7 +123,7 @@
       oval(c, 39, 19, 7, 7);
       c.fillStyle = '#fff7d8';
       c.fill();
-      TE.toads.drawToad(c, S.body, 28, 60, 34 * Math.min(1.1, 1.05 / Math.sqrt(TE.toads.LOOKS[S.body].scale)), { look: { x: 0.4, y: -0.6 } }, 2);
+      TE.toads.drawToad(c, TE.variants.me() || S.body, 28, 60, 34 * Math.min(1.1, 1.05 / Math.sqrt(TE.toads.LOOKS[S.body].scale)), { look: { x: 0.4, y: -0.6 } }, 2);
       c.fillStyle = '#0d3a35';
       c.font = '400 9px "Bagel Fat One","Baloo 2",sans-serif';
       c.fillText('1 fly', 11, 18);

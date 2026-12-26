@@ -209,7 +209,7 @@
     cv.width = z * 2;
     cv.height = z * 1.7;
     const c = cv.getContext('2d');
-    TE.toads.drawToad(c, S.body, z, z * 1.45, z, { hats: S.worn, warts: g.derived.warts, look: { x: 0, y: -1 } }, 1);
+    TE.toads.drawToad(c, TE.variants.me() || S.body, z, z * 1.45, z, { hats: S.worn, warts: g.derived.warts, look: { x: 0, y: -1 } }, 1);
     if (S.worn.length) {
       c.fillRect(z - z * 0.16, z * 1.45 - z * 1.02, z * 0.32, z * 0.2);
     }
