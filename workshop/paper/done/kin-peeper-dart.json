@@ -1,0 +1,53 @@
+{
+ "key": "kin-peeper-dart",
+ "passed": false,
+ "state": "First round, handed in by the artist. NOT a pass: nobody but the artist has looked at it. castcheck.js says 'everything fits' for both, from the scissors and out of the baked sheets.",
+ "files": [
+  "things/kin-peeper-dart.js",
+  "things/kin-peeper-dart.data.json",
+  "proof/kin-peeper-dart.page.js",
+  "bake/kin-peeper-dart.json",
+  "bake/kin-peeper-dart-L-peeper.json",
+  "bake/kin-peeper-dart-L-dart.json",
+  "out/kin-peeper-dart.json",
+  "out/kin-peeper-dart-1.webp",
+  "out/kin-peeper-dart-2.webp",
+  "out/kin-peeper-dart-L-peeper.json",
+  "out/kin-peeper-dart-L-peeper-2.webp",
+  "out/kin-peeper-dart-L-peeper-3.webp",
+  "out/kin-peeper-dart-L-dart.json",
+  "out/kin-peeper-dart-L-dart-2.webp",
+  "out/kin-peeper-dart-L-dart-3.webp"
+ ],
+ "proof": [
+  "proof/kin-peeper-dart-1.jpg",
+  "proof/kin-peeper-dart-2.jpg"
+ ],
+ "kb": "Pond, far and faces of both together 155 KB (density 1) or 279 KB (density 2). The big peeper 256 or 406 KB, the big dart frog 170 or 271 KB, loaded only while one plays as it.",
+ "numbers": {
+  "mouths": "levels 0, 0.2, 0.4, 0.6, 0.8, 1 = m1..m5 (heavy) and jaw0..jaw5, s1..s5, lip1..lip5 (funnel, tongue: 0)",
+  "peeper": {
+   "root": [
+    -1,
+    -40
+   ],
+   "tongue wide at the root": 54,
+   "tongue times his": 0.7,
+   "head goes up": 8
+  },
+  "dart": {
+   "root": [
+    -0.6,
+    -35
+   ],
+   "tongue wide at the root": 44,
+   "tongue times his": 0.6,
+   "head goes up": 7
+  },
+  "dart.P.spots": "s1, s2, s3 laid over any front picture; 3.5 units higher at half, 7 at all",
+  "arrive.dart": "up, down; point tip, there arrive.dart.tap",
+  "arrive.peeper": "full, the balloon at 1.15"
+ },
+ "left_out": "The three rings over the water when the peeper comes (numbers of powers.js, no picture). The toe is not a part of its own but two whole pictures, up and down. No spots on the dart frog's belly: the approved one has a pale patch there.",
+ "weak": "dart2 (dart.P.waves) is the approved drawing, and its mouth turns up at the ends. In set L the window in the dart frog's eye only slides until castpose.js chooses among about.windows. The big peeper's chin stays brown over his full balloon until castpose.js listens to about.chin. Out of the funnel an empty mouth laughs: only for who is tickled."
+}
