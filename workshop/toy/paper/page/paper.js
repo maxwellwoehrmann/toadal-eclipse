@@ -26,8 +26,8 @@
   /* ---------- sheets ---------- */
   /* a sheet, cut to the size in which it is going to be seen: f dots for one dot of the sheet, never more than one. So that every part can be laid
      down dot on dot, the origin of each lies on a whole dot, and what
-   belongs together fits together. Gives { cv, p: { name: [x, y, w, h, left, top] } } */
-  function cut(group, img, set, f = 1) {
+   belongs together fits together. big: so many times larger is what belongs to a catch, because it is seen larger. Gives { cv, p: { name: [x, y, w, h, left, top] } } */
+  function cut(group, img, set, f = 1, big = 1) {
     const G = SHEETS[set][group],
       out = { p: {}, f, cv: null },
       cv = document.createElement('canvas'),
@@ -49,20 +49,22 @@
       row = 0;
     const W = Math.max(256, Math.ceil(G.size[0] * f) + 64),
       at = [];
-    for (const n of Object.keys(G.p).sort((a, b) => G.p[b][3] - G.p[a][3])) {
+    const k = n => (big > 1 && /^(caught|star)/.test(n) ? f * big : f);
+    for (const n of Object.keys(G.p).sort((a, b) => G.p[b][3] * k(b) - G.p[a][3] * k(a))) {
       const q = G.p[n],
-        ox = Math.floor(q[4] * f),
-        oy = Math.floor(q[5] * f),
-        dx = q[4] * f - ox,
-        dy = q[5] * f - oy,
-        w = Math.ceil(dx + q[2] * f),
-        h = Math.ceil(dy + q[3] * f);
+        z = k(n),
+        ox = Math.floor(q[4] * z),
+        oy = Math.floor(q[5] * z),
+        dx = q[4] * z - ox,
+        dy = q[5] * z - oy,
+        w = Math.ceil(dx + q[2] * z),
+        h = Math.ceil(dy + q[3] * z);
       if (x + w + 2 > W) {
         x = 0;
         y += row;
         row = 0;
       }
-      at.push([q, x + dx + 1, y + dy + 1]);
+      at.push([q, x + dx + 1, y + dy + 1, z]);
       out.p[n] = [x + 1, y + 1, w, h, ox, oy];
       x += w + 2;
       row = Math.max(row, h + 2);
@@ -71,7 +73,7 @@
     cv.height = y + row;
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
-    for (const [q, a, b] of at) c.drawImage(img, q[0], q[1], q[2], q[3], a, b, q[2] * f, q[3] * f);
+    for (const [q, a, b, z] of at) c.drawImage(img, q[0], q[1], q[2], q[3], a, b, q[2] * z, q[3] * z);
     out.cv = cv;
     return out;
   }
@@ -207,7 +209,7 @@
      tongue.bend(a, b, e)                 one path on its way to being another. Both leave the mouth by the same way
      tongue.draw(c, path, k, on)          k 0 .. 1: how far it is out. on: { fly(c, x, y, k, turn, flip) paints what has been caught, in his units }
                                           and size (1): how large it is just now; or nothing, then the end is
-                                          bare, and lag 0 .. 1 says how far it still hangs behind. rim, roof: the lower and the upper lip
+                                          bare, and lag 0 .. 1 says how far it still hangs behind. rim: the lower lip
                                           (SHEETS.about), lip(from, to) paints the lower one once more, over the root. home: it is back in the mouth.
                                           alone: only the fly
    It never crosses an eye: it leaves between them, or under one of them to the side, or down over the lip */
@@ -360,13 +362,13 @@
           lerp(lerp(0.62, 0.45, smooth((Math.abs(X) - 40) / 200)), 0.4, hang)
         );
       } else if (way === 'down') {
-        // it comes out of the dark behind the upper lip, runs down through the open mouth and over the lower lip
+        // it rises from the floor of his mouth, back where it is dark, and rolls over the lower lip. Nothing of it touches the upper one
         const x = clamp(X * 0.16, -9, 8);
         P = [
-          [-1, -92],
-          [-1.6, -72],
-          [-2.6 + x * 0.3, -48],
-          [-3 + x, -19]
+          [-3, -45],
+          [-3 + x * 0.12, -38],
+          [-3 + x * 0.45, -30],
+          [-3 + x, -17]
         ];
         F = free(P[3], [clamp(X, -60, 60) * 0.006, 1], 0.4, 0.45);
       } else {
@@ -410,8 +412,8 @@
         fk,
         rot,
         over: way === 'down',
-        root: way === 'down' ? 54 : 80, // how broad it is where it begins
-        home: way === 'down' ? 64 : 34 // how much of it is still out when it is back in the mouth
+        root: way === 'down' ? 37 : 80, // how broad it is where it begins
+        home: way === 'down' ? 17 : 34 // how much of it is still out when it is back in the mouth
       });
     },
     short(p, k) {
@@ -575,16 +577,18 @@
     }
     const N = LINE.length - 1;
     if (N < 1) return c.restore();
-    const waist = caught ? lerp(25, 16.4, smooth(S / 170)) : lerp(28, 21, smooth((S - 70) / 260)),
-      end = caught ? p.wide : 29,
+    // the end is as broad as the fly needs it, and no broader when it comes home between his eyes with a fly that has become smaller
+    const broad = p.wide * Math.min(1, on.size || 1),
+      waist = caught ? lerp(25, 16.4, smooth(S / 170)) : lerp(28, 21, smooth((S - 70) / 260)),
+      end = caught ? broad : 29,
       reach = caught ? 36 : 74,
       pow = caught ? 1.6 : 2;
     const root = p.over
-        ? s => (s < 66 ? lerp(p.root, 45, s / 66) : waist + (45 - waist) * Math.exp(-Math.pow((s - 66) / 44, 1.5)))
+        ? s => (s < 26 ? lerp(p.root, 46, Math.sin((s / 52) * Math.PI)) : waist + (46 - waist) * Math.exp(-Math.pow((s - 26) / 48, 1.5)))
         : s => waist + (p.root - waist) * Math.exp(-s / 26.5),
       wide = home
         ? s => (s < 16 ? lerp(80, 50, s / 16) : s < 24 ? lerp(50, 41, (s - 16) / 8) : lerp(41, 38, (s - 24) / 8))
-        : s => root(s) + Math.max(0, (end - waist) * Math.exp(-Math.pow((S - s) / reach, pow))) * (p.over ? smooth((s - 40) / 50) : 1);
+        : s => root(s) + Math.max(0, (end - waist) * Math.exp(-Math.pow((S - s) / reach, pow))) * (p.over ? smooth(s / 50) : 1);
     const nor = [],
       W = [],
       A = [],
@@ -602,14 +606,13 @@
     }; // r: how far across, -1 .. 1; or a list of it, one for each place
     const E = LINE[N],
       [nx, ny] = nor[N],
-      kw = (caught && !home ? p.wide : W[N]) / 32,
+      kw = (caught && !home ? broad : W[N]) / 32,
       out = q => [E[0] - q[0] * kw * ny - q[1] * kw * f * nx, E[1] + q[0] * kw * nx - q[1] * kw * f * ny];
     // the lip hides what lies behind it, and nothing beside the mouth. So the sheet is cut along the lip, from the place where its one edge comes out
     // over it to the place of the other
-    // On the way down it is the upper lip behind which it begins, and it lies over the lower one
-    const down = p.over ? -1 : 1,
-      rim = (p.over ? on.roof : on.rim) || null,
-      hid = (x, y, by = 0) => (y - brim(x)) * down > by, // is this place behind that lip?
+    // On the way down it lies over that lip, and nothing hides it
+    const rim = (!p.over && on.rim) || null,
+      hid = (x, y, by = 0) => y - brim(x) > by, // is this place behind that lip?
       brim = x => {
         for (let i = 1; i < rim.length; i++)
           if (x <= rim[i][0]) return lerp(rim[i - 1][1], rim[i][1], clamp((x - rim[i - 1][0]) / (rim[i][0] - rim[i - 1][0] || 1)));
@@ -617,7 +620,7 @@
       };
     // Towards the corner of the mouth a broad sheet does not come out above the lip at all: there it hangs over it. Its edge leaves the lip a little
     // before (at the point x), and sags across it in a curve (sag) to where it goes on
-    const side = !rim || home || p.over ? 0 : p.way === 'right' ? 1 : p.way === 'left' ? -1 : 0,
+    const side = !rim || home ? 0 : p.way === 'right' ? 1 : p.way === 'left' ? -1 : 0,
       CORNER = 41;
     const sag = (j, r, q) => {
       const d = q[1] - brim(q[0]);
@@ -667,6 +670,13 @@
       if (v.x < u.x) l.reverse();
       return [...u.sag.slice().reverse(), ...l, ...v.sag];
     };
+    // on the way down: where it comes up from the floor of his mouth, round like the back of any tongue, and not quite even
+    const hump = (u, v, h) =>
+      Array.from({ length: 11 }, (q, i) => {
+        const a = ((i + 1) / 12) * Math.PI,
+          x = (1 - Math.cos(a)) / 2;
+        return [lerp(u[0], v[0], x), lerp(u[1], v[1], x) - h * Math.pow(Math.sin(a), 0.9) * (1 + 0.12 * Math.cos(a))];
+      });
     const a0 = out0(f),
       b0 = out0(-f);
     for (let j = a0.j; j <= N; j++) A.push(at(j, f));
@@ -677,7 +687,7 @@
     }
     const sa = j => LINE[Math.min(N, Math.max(0, rim ? a0.j + j - 1 : j))][2],
       sb = j => LINE[Math.min(N, Math.max(0, rim ? b0.j + j - 1 : j))][2],
-      edge = along(b0, a0);
+      edge = p.over ? hump(b0.p, a0.p, 12) : along(b0, a0);
     // its end
     const plain = p.over || S < p.home + 38; // so close to his mouth nothing hangs out to the side any more; and on the way down it just hangs, or it has a heel and a toe like a stocking
     let tip = null;
@@ -753,7 +763,15 @@
       fill(sheet, PINK.hollow, -lx * 3.2, -ly * 3.2);
       c.restore();
     }
+    c.save();
+    if (p.over) {
+      // where it comes up in his mouth no light falls on it
+      c.beginPath();
+      c.rect(-900, LINE[0][1] + 7, 1800, 1800);
+      c.clip();
+    }
     fill(sheet, PINK.edge, lx * g, ly * g);
+    c.restore();
     fill(sheet, paper || PINK.hot);
     // it is creased along its middle, so it has two planes, and the one that is turned away from the lamp lies in shade, right up to the crease.
     // Towards the end it lies flat
@@ -821,27 +839,23 @@
       fill([...P, ...Q], PINK.lit, 0.45 * lx, 0.45 * ly);
       fill([...P, ...Q], PINK.hollow);
     }
-    if (p.over && rim) {
-      // the upper lip throws its shadow on it, and it bends over the lower one
-      const x0 = Math.min(a0.x, b0.x) - 3,
-        x1 = Math.max(a0.x, b0.x) + 3,
-        band = (L, u, v, col) => {
-          const l = L.filter(q => q[0] > x0 && q[0] < x1);
-          fill([...l.map(q => [q[0], q[1] + u]), ...l.reverse().map(q => [q[0], q[1] + v])], col);
-        };
+    if (p.over) {
+      // its root lies in the shadow of his head, in two steps, and it bends over the lower lip
+      const [x, y] = LINE[0],
+        shade = (l, m, r, col) => fill([[x - 40, y - 30], [x - 40, y + l], [x - 9, y + m], [x + 40, y + r], [x + 40, y - 30]], col); // prettier-ignore
       c.save();
       c.beginPath();
       trace(sheet);
       c.clip();
-      band(rim, 0, 6.4, 'rgba(58,14,32,.6)');
-      band(rim, 6.4, 13, 'rgba(74,16,38,.3)');
-      if (on.rim) band(on.rim, 3, 9, 'rgba(203,55,85,.4)');
+      shade(15, 7, 1, PINK.deep);
+      shade(4, -1.5, -5, 'rgba(74,16,38,.5)');
+      if (on.rim) {
+        const l = on.rim.filter(q => Math.abs(q[0]) < 40);
+        fill([...l.map(q => [q[0], q[1] + 3]), ...l.map(q => [q[0], q[1] + 9 - Math.abs(q[0] + 3) * 0.16]).reverse()], 'rgba(203,55,85,.4)');
+      }
       c.restore();
-      const [u, v] = [Math.min(a0.x, b0.x), Math.max(a0.x, b0.x)].map(x => [x, brim(x)]),
-        l = [u, ...rim.filter(q => q[0] > u[0] && q[0] < v[0]), v];
-      fill([...l.map(q => [q[0], q[1] - 0.5]), ...l.reverse().map(q => [q[0], q[1] + 1.1])], '#170d15'); // and close to it lies the same black line as beside it
     }
-    if (rim && !p.over && on.lip) {
+    if (rim && on.lip) {
       const l = a0.x < b0.x ? a0 : b0,
         r = l === a0 ? b0 : a0;
       on.lip(l.x - (l.sag.length ? 0 : side < 0 ? 0.6 : 2), r.x + (r.sag.length ? 0 : side > 0 ? 0.6 : 2));
@@ -912,7 +926,8 @@
         ready: false,
         sound: true,
         L: null,
-        tongue: null
+        tongue: null,
+        calm: false // no flashes, nothing that jumps: for those who have asked their machine for less motion
       };
     const me = (S.me = {
       stage: 'idle',
@@ -940,6 +955,14 @@
     /* ---------- the catch ---------- */
     const X = x => (x - S.L.me.x) / S.L.me.u,
       Y = y => (y - S.L.me.y) / S.L.me.u;
+    /* His head, with a finger's breadth round it: 1 is its edge, less is inside. There is no way for a tongue in there that does not lie across his own
+       face. So a tap in it pokes him, no fly hangs in it, and one that is flying through is caught just outside, or simply snapped at */
+    const crown = (x, y) => Math.pow(Math.pow(x / 74, 4) + Math.pow((y + 94) / 54, 4), 0.25);
+    function beside(x, y) {
+      const k = crown(X(x), Y(y)),
+        L = S.L.me;
+      return k >= 1 || Y(y) > -88 ? [x, y] : [L.x + (x - L.x) / k, L.y - 94 * L.u + (y - L.y + 94 * L.u) / k];
+    }
     // may the tongue stay on that side of his eyes if it is to go there next?
     const fits = (way, x, y) =>
       way === 'up'
@@ -947,8 +970,8 @@
         : way === 'down'
           ? below(x, y) && y > -34
           : (way === 'left' ? x < -66 : x > 66) && y > -230 && !below(x * 0.85, y);
-    // is it right in front of his mouth? For that he needs no tongue
-    const served = (x, y) => Math.pow(x / 46, 2) + Math.pow((y + 48) / 34, 2) < 1;
+    // is it right in front of his mouth, or of his nose? For that he needs no tongue
+    const served = (x, y) => Math.pow(x / 46, 2) + Math.pow((y + 48) / 34, 2) < 1 || (y <= -48 && y > -112 && Math.abs(x) < 52);
     // how much of its way it has behind it, and what of it is out at this moment
     const under = T => clamp((T.t - T.wait) / (T.out - T.wait || 1)),
       shape = T =>
@@ -957,6 +980,7 @@
       const was = S.tongue,
         L = S.L.me,
         bite = !!f && served(X(x), Y(y));
+      if (f && !bite) [x, y] = beside(x, y);
       let from = null,
         old = null,
         riders = [],
@@ -964,6 +988,7 @@
       if (was) {
         // He has one tongue. If it is out already it goes on from where it is, and what was on it runs home
         if (!was.hit) touch(was);
+        S.stars = []; // where it has been there is nobody any more
         riders = was.riders;
         const last = was.load && { ...was.load, load: was.load, t: 0 };
         if (last) riders.push(last);
@@ -975,7 +1000,10 @@
           // already. Nobody ever sees two of them
           if (!was.bite)
             old = {
-              path: tongue.short(was.path, clamp(was.path.len * was.k * 0.42, was.path.home, was.path.way === 'up' ? 62 : 120) / was.path.len),
+              path: tongue.short(
+                was.path,
+                clamp(was.path.len * was.k * 0.42, was.path.home, { up: 62, down: 40 }[was.path.way] || 120) / was.path.len
+              ),
               load: was.load
             };
           for (const r of riders) r.t = Math.max(r.t, bite ? RIDE : RIDE * 0.62);
@@ -985,11 +1013,15 @@
         d = Math.hypot(x - L.x - tip[0] * L.u, y - L.y - tip[1] * L.u) / S.L.U,
         wait = old ? SNAP : 0,
         path = tongue.path(L, { x, y }, L.size, {
-          fly: f ? f.wide * 1.16 : WIDE_FLY * S.L.fly,
+          fly: (f ? f.wide * 1.16 : WIDE_FLY * S.L.fly) * S.L.big,
           bare: !f,
           way: bite ? 'down' : way,
           f: was ? was.path.f : 0
         });
+      // an older "+1" on which the tongue is going to lie has been read by now
+      for (const q of S.plus)
+        if (!q.gone && q.t > 0.25 && path.line.some(p => Math.hypot(L.x + p[0] * L.u - q.x, L.y + p[1] * L.u - q.y + 22 * S.L.z) < 26 * S.L.z))
+          q.gone = 0.001;
       S.tongue = {
         path,
         from,
@@ -1031,19 +1063,21 @@
         if (S.sfx) S.sfx('miss', { x: T.x });
         return;
       }
+      f.x = T.x;
+      f.y = T.y;
       T.load = { coat: f.coat, k: T.path.fk };
       S.flies.splice(S.flies.indexOf(f), 1);
       S.n++;
       S.beat = S.t;
       S.last = { x: f.x, y: f.y, t: S.t };
       me.many = (me.many || 0) + 1;
-      S.stars.push({ x: f.x, y: f.y, t: 0, a: S.n % 2, k: (S.ptr.touch ? 1 : 0.84) * (f.kind === 'rub' ? 1.2 : 1) });
-      for (let i = 0; i < 8; i++) {
+      if (!S.calm) S.stars.push({ x: f.x, y: f.y, t: 0, a: S.n % 2, k: (S.ptr.touch ? 1 : 0.84) * (f.kind === 'rub' ? 1.2 : 1) });
+      for (let i = 0; i < 8 && !S.calm; i++) {
         const a = ((i + rnd(-0.3, 0.3)) / 8) * TAU,
           v = rnd(260, 400) * z,
           q = {
-            x: f.x + Math.cos(a) * 44 * S.L.fly,
-            y: f.y + Math.sin(a) * 44 * S.L.fly,
+            x: f.x + Math.cos(a) * 44 * S.L.fly * S.L.big,
+            y: f.y + Math.sin(a) * 44 * S.L.fly * S.L.big,
             vx: Math.cos(a) * v,
             vy: Math.sin(a) * v,
             a,
@@ -1055,6 +1089,7 @@
         if (![0, 0.35, 0.7, 1].some(u => inEye(X(q.x + q.vx * 0.12 * u), Y(q.y + q.vy * 0.12 * u), 1.5))) S.chips.push(q);
       }
       S.plus.push(plusFor(f, T));
+      for (const q of S.plus.slice(0, -3)) q.gone = q.gone || 0.001; // three of them are enough to read. The oldest goes
       if (S.sfx) S.sfx('lick', { x: f.x });
       for (const g of S.flies) {
         const d = Math.hypot(g.x - f.x, g.y - f.y);
@@ -1084,14 +1119,29 @@
     /* Where the "+1" is to hang. Above the fly, clear of the thumb, if the whole of its way is free there; or else beside the fly, or below it. It
        is cream, so it can be read neither on the Moon nor on
        the count nor on his belly; and it keeps off the button, off his eyes and off the others of its kind */
+    const soon = g => {
+      // three places of a fly: now, in a third of a second, and a little later
+      const z = S.L.z,
+        s = g.flip ? -1 : 1,
+        v = g.kind === 'side' ? 44 * z * s : g.kind === 'loop' && !g.phase ? 58 * z * s : 0;
+      return [0, 0.35, 0.65].map(t => {
+        if (g.coming) {
+          const d = Math.hypot(g.gx - g.ax, g.gy - g.ay) || 1,
+            k = 1 - Math.exp(-3.2 * t);
+          return [g.x + ((g.gx - g.ax) / d) * Math.min(d * k, 480 * z * t), g.y + ((g.gy - g.ay) / d) * Math.min(d * k, 480 * z * t)];
+        }
+        return [g.x + v * t, g.y + (g.kind === 'zig' ? (g.phase === 2 ? 80 : -26) * z * t : 0)];
+      });
+    };
     function plusFor(f, T) {
       const L = S.L,
         z = L.z,
         q = L.eyes ? sheets.hud.p.plus : [0, 0, 100, 60, -50, -46],
         d = L.dpr,
         [l, t, w, h] = [q[4] / d, q[5] / d, q[2] / d, q[3] / d],
-        side = f.wide * 0.55 + w / 2 + 4 * z,
-        tall = (S.ptr.touch ? 62 : 46) * z,
+        wide = f.wide * L.big,
+        side = wide * 0.55 + w / 2 + 4 * z,
+        tall = 62 * z,
         far = (x, y, a, b, e, g) => Math.hypot(Math.max(a - x, 0, x - e), Math.max(b - y, 0, y - g)); // how far a point is from a box
       const TRY = [[0, -tall], [-0.6 * side, -tall * 0.9], [0.6 * side, -tall * 0.9], [-side, -tall * 0.5], [side, -tall * 0.5], [-side, h / 3], [side, h / 3], [-side, tall], [side, tall], [0, tall + h], [-side * 1.5, 0], [side * 1.5, 0], [-side * 1.7, tall], [side * 1.7, tall], [-side * 2, -tall], [side * 2, -tall], [0, tall + 2 * h]]; // prettier-ignore
       if (Math.abs(X(f.x)) < 70 && Y(f.y) > -124 && Y(f.y) < 0) TRY.unshift([0, L.me.y - 122 * L.me.u - f.y]); // in front of him: then it hangs over his head
@@ -1115,7 +1165,15 @@
           const over = (x0, y0, x1, y1) =>
             (Math.max(0, Math.min(e, x1) - Math.max(a, x0)) * Math.max(0, Math.min(g, y1) - Math.max(b, y0))) / (w * h); // how much of it lies in front of something
           if (!T.bite && T.path.line.some(([x, y]) => far(L.me.x + x * L.me.u, L.me.y + y * L.me.u, a, b, e, g) < 9 * L.me.u)) bad += 45; // there it will be coming home in a moment
-          for (const o of S.plus) if (o.t < 0.6) bad += 200 * Math.min(1, over(o.x + l, o.y + t - o.up, o.x + l + w, o.y + t + h));
+          // nor on the white wings of somebody else: neither where he is now, nor where he is going to be before it has faded
+          for (const g of S.flies)
+            if (g !== f && !g.held) {
+              const at = soon(g),
+                m = g.wide * 0.52,
+                n = g.wide * 0.4;
+              bad += 150 * Math.min(1, Math.max(...at.map(([x, y]) => over(x - m, y - n, x + m, y + n))) * 2.5);
+            }
+          for (const o of S.plus) if (o.t < 0.6 && !o.gone) bad += 200 * Math.min(1, over(o.x + l, o.y + t - o.up, o.x + l + w, o.y + t + h));
           for (const k of L.seats) {
             const r = sheets.kin.p[k.n];
             bad += 34 * Math.min(1, over(k.x + r[4] / d, k.y + r[5] / d, k.x + (r[4] + r[2]) / d, k.y + (r[5] + r[3]) / d));
@@ -1279,7 +1337,7 @@
     function poke(x, y) {
       const a = X(x),
         b = Y(y);
-      if (!(Math.abs(a) < 60 && b > -122 && b < -40) && !(Math.abs(a) < 104 && b > -62 && b < 30)) return false;
+      if (crown(a, b) >= 1 && !(Math.abs(a) < 104 && b > -62 && b < 30)) return false;
       if (S.sfx) S.sfx('croak', { x });
       me.poke = { t: 0.34, i: Math.hypot(a + 36, b + 94) < 19 ? 0 : Math.hypot(a - 34, b + 95) < 19 ? 1 : 2 };
       me.you = 1;
@@ -1300,7 +1358,8 @@
           dip: 0
         };
       if (T) {
-        p.open = !T.open && T.t < 0.0201 && !T.hit ? 0.6 : 1;
+        // in the first picture it is only half open, but not if the tongue leaves by the corner, or downwards: over such a shallow lip it looks like two
+        p.open = !T.open && T.t < 0.0201 && !T.hit && T.path.way === 'up' ? 0.6 : 1;
         p.look = T.hit ? { x: 0, y: 0 } : me.look;
         if (T.hit) p.lid = 3;
         p.blink = 0;
@@ -1350,7 +1409,8 @@
       if (me.puffT > 0 && !p.open) p.puff = 0.5;
       p.nod = p.open ? (T && T.t < T.out ? -0.8 : 0) : -p.breath * 0.9;
       // his weight: he is lifted a little when the tongue leaves him, and he settles when his mouth falls shut. Whole dots, so that he stays sharp
-      if (T && !T.hit) p.dip = -1;
+      if (S.calm) p.dip = 0;
+      else if (T && !T.hit) p.dip = -1;
       else if (me.stage === 'gulp') {
         p.nod = me.t < 0.05 ? 1.4 : me.t < 0.1 ? 0.7 : 0;
         p.dip = me.t < 0.035 ? 1.6 : me.t < 0.085 ? 0.8 : 0;
@@ -1414,6 +1474,11 @@
     const wideOf = kind => (kind === 'rub' ? BIG_FLY : WIDE_FLY) * S.L.fly;
     // where there is room for one more: far from the others, not in front of the Moon, the number or his face, and rather in the sky than over the
     // land
+    // how near the way from (x, y) to (e, g) comes to the point (a, b)
+    const past = (x, y, e, g, a, b) => {
+      const k = clamp(((a - x) * (e - x) + (b - y) * (g - y)) / ((e - x) * (e - x) + (g - y) * (g - y) || 1));
+      return Math.hypot(lerp(x, e, k) - a, lerp(y, g, k) - b);
+    };
     function spot(f) {
       const L = S.L,
         a = L.air,
@@ -1426,12 +1491,12 @@
         let s = rnd(0, 30 * L.z);
         for (const g of S.flies)
           if (g !== f) s += 1.6 * Math.min(0, Math.hypot((g.gx === undefined ? g.x : g.gx) - x, (g.gy === undefined ? g.y : g.gy) - y) - L.gap);
-        s += 5 * Math.min(0, Math.hypot(L.moon.x - x, L.moon.y - y) - L.moon.r - 38 * L.z);
+        s += 5 * Math.min(0, Math.hypot(L.moon.x - x, L.moon.y - y) - L.moon.r - f.wide * 0.5 - 12 * L.z);
         if (x < L.hud.x + 24 * L.z && y < L.hud.y + 30 * L.z) s -= 500;
         if (L.button && Math.hypot(L.button.x - x, L.button.y - y) < 60 * L.z) s -= 300;
-        const hx = (x - L.me.x) / (90 * L.me.u),
-          hy = (y - (L.me.y - 96 * L.me.u)) / (66 * L.me.u);
-        if (hx * hx + hy * hy < 1) s -= 600;
+        if (f.ax && !f.coming) s += 3 * Math.min(0, past(f.ax, f.ay, x, y, L.moon.x, L.moon.y) - L.moon.r - f.wide * 0.5); // nor beyond the Moon
+        s -= 600 * clamp((1.5 - crown(X(x), Y(y))) / 0.2);
+        for (const q of S.plus) if (!q.gone) s -= Math.hypot(q.x - x, q.y - y) < 60 * L.z ? 120 : 0; // nor where there is something to read just now
         s -= Math.max(0, y - L.wl + 78 * L.z) * 0.5;
         s -= Math.abs(x - f.x) * 0.05;
         if (s > bs) {
@@ -1480,18 +1545,39 @@
       f.ay = f.gy;
       f.x = f.gx;
       f.y = f.gy;
+      if (kind === 'side' || kind === 'loop') f.gy = Math.min(f.gy, S.L.air.pass);
       if (kind === 'side') f.lane = f.gy;
       if (!first) {
-        const left = kind === 'rub' || f.gx < L.W / 2 === Math.random() < 0.75; // the big one has been painted from one side only
-        f.x = f.ax = left ? -f.wide * 0.7 : L.W + f.wide * 0.7;
-        f.y = f.ay = clamp(f.gy + (f.host ? rnd(-150, -50) : rnd(-120, 60)) * L.z, L.air.y0, L.air.y1);
-        f.flip = !left;
+        // it takes a way that does not lead past in front of the Moon, or his face, or a "+1" that somebody is just reading, if there is one
+        let least = 1e9;
+        for (let i = 0; i < 12 && least > 0; i++) {
+          const left = kind === 'rub' || f.gx < L.W / 2 === Math.random() < (i < 4 ? 0.75 : 0.5), // the big one has been painted from one side only
+            x = left ? -f.wide * 0.7 : L.W + f.wide * 0.7,
+            y = clamp(f.gy + (f.host ? rnd(-150, -50) : rnd(-120, 60)) * L.z * (1 + i * 0.12), L.air.y0, L.air.y1),
+            [dx, dy] = [f.gx - x, f.gy - y],
+            close = (a, b, r) => Math.max(0, r + f.wide * 0.4 - past(x, y, f.gx, f.gy, a, b));
+          let bad = close(L.moon.x, L.moon.y, L.moon.r);
+          for (const q of S.plus) if (!q.gone && q.t < 0.5) bad += 0.8 * close(q.x, q.y - 20 * L.z, 22 * L.z);
+          for (let j = 1; j < 8; j++) bad += 40 * clamp(1.2 - crown(X(x + (dx * j) / 8), Y(y + (dy * j) / 8)));
+          if (bad < least) {
+            least = bad;
+            f.x = f.ax = x;
+            f.y = f.ay = y;
+            f.flip = !left;
+          }
+        }
       }
       return f;
     }
     function arrive(kind, coat) {
       if (S.L) newFly(kind, coat);
     }
+    // is she in its way? Whoever flies past turns back before he is in front of her. room: how much of it he needs
+    const moonward = (f, room) => {
+      const L = S.L,
+        dx = (L.moon.x - f.ax) * (f.flip ? -1 : 1);
+      return dx > 0 && dx < L.moon.r + room && Math.abs(f.ay - L.moon.y) < L.moon.r + f.wide * 0.4;
+    };
     function stepFly(f, dt) {
       f.t += dt;
       f.beat += dt * 22;
@@ -1554,11 +1640,11 @@
           f.ax += (f.flip ? -v : v) * dt;
           const a = L.air,
             e = f.wide * 0.55,
-            m = f.ax < a.x0 + e ? 0 : f.ax > a.x1 - e ? 1 : -1;
+            m = f.ax < a.x0 + e ? 0 : f.ax > a.x1 - e ? 1 : moonward(f, e + 6 * z) ? (f.flip ? 0 : 1) : -1;
           if (m >= 0 && (m === 1) === !f.flip) {
             f.turn = 0.24;
             f.flip = !f.flip;
-            f.lane = clamp(f.lane + rnd(-60, 60) * z, a.y0 + 10 * z, a.y1);
+            f.lane = clamp(f.lane + rnd(-60, 60) * z, a.y0 + 10 * z, a.pass);
           }
         }
         f.ay += (f.lane - f.ay) * Math.min(1, dt * 1.4);
@@ -1579,14 +1665,16 @@
           if (f.ax > L.air.x1 - e && !f.flip) {
             f.flip = true;
           }
+          if (moonward(f, e + 6 * z)) f.flip = !f.flip;
           py = Math.sin(f.t * 5) * 3 * z;
-          const room = f.flip ? f.ax - R - e > L.air.x0 : f.ax + R + e < L.air.x1;
+          const room =
+            (f.flip ? f.ax - R - e > L.air.x0 : f.ax + R + e < L.air.x1) && Math.hypot(f.ax - L.moon.x, f.ay - R - L.moon.y) > L.moon.r + R + e;
           if (f.wait < 0 && room) {
             f.phase = 0.001;
           }
           if (f.t > 9) {
             f.t = 0;
-            f.gy = spot(f)[1];
+            f.gy = Math.min(spot(f)[1], L.air.pass);
           }
           f.ay += (f.gy - f.ay) * Math.min(1, dt);
         } else {
@@ -1625,9 +1713,11 @@
             dy = f.gy - f.ay,
             d = Math.hypot(dx, dy) || 1,
             v = 120 * z * dt;
-          if (d < 6 * z || f.ay > L.air.y1) {
+          const close = Math.hypot(f.ax - L.moon.x, f.ay - L.moon.y) < L.moon.r + f.wide * 0.5 && dy * (L.moon.y - f.ay) > 0;
+          if (d < 6 * z || f.ay > L.air.y1 - 2 * z || close || crown(X(f.ax), Y(f.ay)) < 1.3) {
             f.phase = 1;
             f.t = 0;
+            f.gy = f.ay;
           } else {
             f.ax += (dx / d) * v;
             f.ay += (dy / d) * v;
@@ -1736,8 +1826,13 @@
       }
       const old = T.t < T.wait && !T.hit ? T.old : null, // on its last frame. The new one leaves after it
         P = old ? old.path : T.from && !T.hit ? shape(T) : T.path,
-        k = old || (T.from && !T.hit) ? 1 : T.k,
-        load = old ? old.load : T.load;
+        load = old ? old.load : T.load,
+        gate = P.at[N1 - 1], // so far it is to the gap between his eyes
+        s = old || (T.from && !T.hit) ? P.len : P.len * T.k,
+        // With nothing on it, it never ends between his eyes: there it would stand up like a post. It is over his head, or it is back in his mouth
+        k =
+          (P.way !== 'up' || load || old || s > gate + 42 ? s : !T.hit ? Math.min(P.len, gate + 42) : s > gate + 30 ? s : Math.min(s, P.home)) /
+          P.len;
       if (load) {
         on.fly = prey(load.coat);
         on.size = lerp(old ? 1 : swell(T.p), Math.min(1, 0.45 / load.k), old ? 0.5 : Math.pow(T.u, 1.4));
@@ -1747,24 +1842,27 @@
       for (const r of T.riders) {
         if (old && r.load === old.load) continue; // that is the one on its end
         const v = clamp(r.t / RIDE),
-          q = tongue.short(P, lerp(k, Math.min(k, (P.over ? 34 : P.home + 2) / P.len), Math.pow(v, 1.3))).line,
+          end = P.over ? 4 : P.home + 2,
+          far = lerp(k * P.len, Math.min(k * P.len, end), Math.pow(v, 1.3)), // so much of its way it has left. It keeps to the line of the tongue
+          q = tongue.short(P, far / P.len).line,
           e = q[q.length - 1],
-          deep = smooth((v - 0.5) / 0.45),
+          near = smooth(((P.over ? 34 : gate + 40) - far) / (P.over ? 28 : 76)), // until it is close to his face. Then it makes for the middle of his mouth
+          deep = P.over ? near : smooth((gate * 0.86 - far) / (gate * 0.86 - end)), // and slips down behind his lip
           go = P.over ? -1 : 1;
         c.save();
         c.translate(P.x, P.y);
         c.scale(P.u, P.u);
         if (deep) {
           const l = (P.over ? on.roof : on.rim).filter(q => Math.abs(q[0]) < 52),
-            far = 900 * go;
+            m = 900 * go;
           c.beginPath();
-          for (const [x, y] of [[-far, far], [-far, -far], [far, -far], [far, far], ...(go > 0 ? [[52, far], ...l.slice().reverse(), [-52, far]] : [[-52, far], ...l, [52, far]])]) c.lineTo(x, y); // prettier-ignore
+          for (const [x, y] of [[-m, m], [-m, -m], [m, -m], [m, m], ...(go > 0 ? [[52, m], ...l.slice().reverse(), [-52, m]] : [[-52, m], ...l, [52, m]])]) c.lineTo(x, y); // prettier-ignore
           c.clip();
         }
         prey(r.coat)(
           c,
-          lerp(e[0], -3, smooth((v - 0.35) / 0.4)),
-          e[1] + 4 + deep * 36 * go,
+          lerp(e[0], -3, near),
+          e[1] + 4 * near + deep * 36 * go,
           lerp(r.k, Math.max(0.33, r.k * 0.55), v),
           Math.sin(r.t * 40) * 0.2,
           P.f
@@ -1772,7 +1870,9 @@
         c.restore();
       }
     }
-    const swell = t => (t < 0.068 ? 1 + 0.2 * Math.sin((t / 0.068) * Math.PI) : 1); // the fly, for as long as it sticks there
+    // the fly, when it sticks there: it takes fright, and then it has the size that it has in the picture. (On a wide window that is a good deal more)
+    const swell = t =>
+      S.calm || t > 0.068 ? 1 : lerp(1 / Math.sqrt(S.L.big), 1, clamp(t / 0.034)) + 0.2 * Math.sin((clamp(t, 0) / 0.068) * Math.PI);
     function draw() {
       const L = S.L,
         d = L.dpr;
@@ -1823,11 +1923,10 @@
       stepTongue(dt);
       stepMe(dt);
       for (const f of S.flies) stepFly(f, dt);
-      // nobody hangs in front of anybody else, or in front of the Moon: they push each other aside, gently
+      // nobody hangs in front of anybody else, or in front of the Moon, or over his head: they push each other aside
       {
         const L = S.L,
           F = S.flies,
-          near = 62 * Math.max(L.fly, 0.8 * L.z),
           push = (f, dx, dy, m, v) => {
             if (f.kind === 'walk' || f.held || f.coming) return;
             const k = (v * dt) / (m || 1);
@@ -1840,14 +1939,27 @@
             }
           };
         for (let i = 0; i < F.length; i++) {
-          const f = F[i];
+          const f = F[i],
+            goes = !f.coming && !f.held && (f.kind === 'side' || (f.kind === 'loop' && !f.phase)); // he is on his way past the others
+          if (goes)
+            for (const g of F) {
+              // somebody is in the way: he sees it in time, and goes over him or under him
+              const on = (g.x - f.x) * (f.flip ? -1 : 1),
+                dy = f.ay - g.y;
+              if (g === f || g.held || on < 0 || on > 120 * L.z || Math.abs(dy) > (f.wide + g.wide) * 0.42) continue;
+              const v = (dy < 0 ? -1 : 1) * 62 * L.z * dt;
+              f.ay += v;
+              if (f.kind === 'side') f.lane += v;
+              else f.gy += v;
+            }
           for (let j = i + 1; j < F.length; j++) {
             const g = F[j],
               dx = f.x - g.x,
               dy = f.y - g.y || 1,
               m = Math.hypot(dx, dy);
+            const near = Math.max(0.5 * (f.wide + g.wide), 50 * L.z);
             if (m < near) {
-              const v = 46 * L.z * (1 - m / near) + 6 * L.z;
+              const v = 92 * L.z * (1 - m / near) + 14 * L.z;
               push(f, dx, dy, m, v);
               push(g, -dx, -dy, m, v);
             }
@@ -1855,9 +1967,15 @@
           const dx = f.x - L.moon.x,
             dy = f.y - L.moon.y,
             m = Math.hypot(dx, dy),
-            r = L.moon.r + 34 * L.z;
-          if (m < r) push(f, dx, dy, m, 70 * L.z * (1 - m / r) + 24 * L.z);
-          f.ay = clamp(f.ay, L.air.y0 - 10 * L.z, Math.max(L.air.y1, f.host ? 1e9 : 0));
+            r = L.moon.r + f.wide * 0.46 + 6 * L.z;
+          if (m < r) push(f, dx, dy, m, 140 * L.z * (1 - m / r) + 48 * L.z);
+          const k = crown(X(f.x), Y(f.y));
+          if (k < 1.3) {
+            const [a, b] = [f.x - L.me.x, f.y - L.me.y + 94 * L.me.u];
+            push(f, a * 0.5, b, Math.hypot(a * 0.5, b), 140 * L.z * (1 - k / 1.3) + 48 * L.z); // rather upwards than to the side
+          }
+          f.ay = clamp(f.ay, L.air.y0 - 10 * L.z, f.host ? 1e9 : goes ? L.air.pass : L.air.y1);
+          if (goes && f.lane) f.lane = clamp(f.lane, L.air.y0, L.air.pass);
         }
       }
       for (const s of S.stars) s.t += dt;
@@ -1873,8 +1991,11 @@
         }
       }
       S.chips = S.chips.filter(q => q.t < 0.18);
-      for (const q of S.plus) q.t += dt;
-      S.plus = S.plus.filter(q => q.t < 0.8);
+      for (const q of S.plus) {
+        q.t += dt;
+        if (q.gone) q.gone += dt;
+      }
+      S.plus = S.plus.filter(q => q.t < 0.8 && !(q.gone > 0.12));
       if (S.L.step) S.L.step(dt);
     }
     // the nearest fly under the thumb that has not been caught yet
@@ -1959,6 +2080,7 @@
           heads: [],
           pads: []
         };
+      L.big = z / L.fly; // once it sticks to his tongue a fly is as large, measured against him, as in the picture: on a wide window it is worth a second look
       L.moon = tall
         ? { x: W - 80 * z, y: Math.max(140, Math.min(158, wl * 0.3)) * z, r: 60 * z }
         : low
@@ -1968,12 +2090,14 @@
       L.count = { x: 170 * hz, y: 80 * hz }; // and so much of it the number really needs
       L.button = { x: W - 36 * hz, y: 38 * hz, r: 19 * hz };
       L.air = { x0: 14 * z, x1: W - 14 * z, y0: tall ? L.hud.y + 34 * z : 50 * z, y1: wl - (tall ? 6 : -30) * z };
+      L.air.pass = Math.min(L.air.y1, me.y - 172 * u); // those who fly past do it above his head
       L.many = tall ? 7 : low ? 8 : 10;
       L.gap = clamp(Math.sqrt(((L.air.x1 - L.air.x0) * (L.air.y1 - L.air.y0)) / L.many) * 1.05, 96 * z, 230 * z);
       // how large each group of sheets is seen, in px of that telephone; and which of the two sets is good enough for that
       const m = L.moon.r / 60;
       L.scale = { sky: m, moon: m, you: z, flies: L.fly, kin: z, land: z, hud: hz };
-      L.sets = Object.fromEntries(Object.entries(L.scale).map(([g, k]) => [g, k * dpr > 2.02 && SHEETS.large[g] ? 'large' : 'small']));
+      const seen = { ...L.scale, flies: L.fly * L.big }; // a fly is never seen larger than when it has been caught
+      L.sets = Object.fromEntries(Object.entries(seen).map(([g, k]) => [g, k * dpr > 2.02 && SHEETS.large[g] ? 'large' : 'small']));
       return L;
     }
     // a canvas that is not needed any more. (What has come out of the box as it is belongs to pics)
@@ -1986,10 +2110,11 @@
         full = set === 'large' ? 3 : 2,
         k = Math.min(1, (L.scale[g] * L.dpr) / full),
         f = k > 0.996 ? 1 : k,
-        key = set + f.toFixed(4);
+        big = g === 'flies' ? Math.min(L.big, 1 / f) : 1,
+        key = set + f.toFixed(4) + '/' + big.toFixed(3);
       if (sheets[g] && sheets[g].key === key) return false;
       if (sheets[g]) drop(sheets[g].cv);
-      sheets[g] = Object.assign(cut(g, pics[set][g], set, f), { key, dots: full * f }); // dots: so many of them are one px of that telephone
+      sheets[g] = Object.assign(cut(g, pics[set][g], set, f, big), { key, dots: full * f, caught: full * f * big }); // dots: so many of them are one px of that telephone
       return true;
     }
     // Everything that has to be done before the first picture, and when the window has changed. It is done in steps, so that nothing stands still for
@@ -2006,7 +2131,6 @@
       }
       yield;
       if (want(L, 'flies')) {
-        sheets.flies.caught = sheets.flies.dots;
         for (const n in stars) delete stars[n];
         for (const k of [1, 0.84])
           for (const a of [0, 1])
@@ -2040,7 +2164,7 @@
     // 700, and they are drawn apart with it), y: from the water line
     // prettier-ignore
     const TALL = [['common1', 'padtwo', -204, 22], [null, 'padpair', 146, 24], ['common2', null, 192, 20], ['common0', null, 104, 24, 1], ['redeye1', null, 257, 124], ['dart2', 'paddart', -238, 98], ['peeper0', 'padtenor', -226, 200]],
-    TALLF = [['peeper2', 'padback', -138, -30], ['bull1', 'wetbull', 208, -34]],
+    TALLF = [['peeper2', 'padback', -159, -30], ['bull1', 'wetbull', 208, -34]],
     WIDE = [['common3', 'padone', -556, 16], ['common1', 'padtwo', -410, 18], [null, 'padpair', 372, 19], ['common2', null, 418, 15, 1], ['common0', null, 330, 19], ['redeye1', null, 640, 46], [null, 'paddarts', -486, 84], ['dart1', null, -482, 69], ['dart0', null, -562, 81], ['dart2', null, -406, 89], ['redeye0', 'padred', 316, 112], ['peeper1', 'padpeep', -640, 164], ['peeper0', 'padtenor', -330, 168], ['bull0', 'padbull', 540, 256], ['surinam0', 'wetflat', -500, 292]],
     WIDEF = [['peeper2', 'padback', -262, -26], ['bull1', 'wetbull', 288, -23], ['redeye2', 'padsleep', 640, -38]];
     // the grain of the tongue: a tile of his pink paper, turned over at its edges so that it joins
@@ -2328,7 +2452,7 @@
         A = SHEETS.about,
         d = L.dpr,
         k = L.hz * d,
-        up = S.beat !== undefined && S.t - S.beat < 0.12 ? Math.round(Math.sin(((S.t - S.beat) / 0.12) * Math.PI) * 4 * k) : 0,
+        up = !S.calm && S.beat !== undefined && S.t - S.beat < 0.12 ? Math.round(Math.sin(((S.t - S.beat) / 0.12) * Math.PI) * 4 * k) : 0,
         word = S.n === 1 ? 'fly' : 'flies',
         line = [...said(S.n)].map(ch => (ch === ',' ? 'comma' : 'n' + ch)),
         wide = line.reduce((a, n) => a + A[n].w + 1.6, 9 + A[word].w);
@@ -2348,8 +2472,8 @@
       for (const q of S.plus)
         if (q.t > 0) {
           const v = q.t / 0.8;
-          c.globalAlpha = clamp((1 - v) / 0.25);
-          lay(c, s, 'plus', Math.round(q.x * d), Math.round((q.y - 34 * eOut(v) * L.z) * d));
+          c.globalAlpha = Math.min(clamp((1 - v) / 0.25), clamp(1 - (q.gone || 0) / 0.12));
+          lay(c, s, 'plus', Math.round(q.x * d), Math.round((q.y - (S.calm ? 0.5 : eOut(v)) * 34 * L.z) * d));
           c.globalAlpha = 1;
         }
     }
@@ -2386,7 +2510,51 @@
       ];
       for (const [k, q] of all.slice(0, L.many)) newFly(k, q, true);
     }
-    const pace = { t: 0, n: 0, late: 0 };
+    /* Three dots to a px are more than some telephones can paint in time, and then two have to do. But late pictures alone do not say so: a telephone
+       that is saving its battery shows thirty a second, however little there is to paint, and so does many a page in a frame before the first tap.
+       So if one picture in four comes late, five of them are not painted at all, at a moment when he is doing nothing. If they come no sooner, then it
+       was not the painting, and the three dots stay. beat: how long a picture takes here at its best */
+    const pace = { t: 0, n: 0, late: 0, quick: 0, beat: 1 / 60, look: 0, gaps: [], mean: 0, well: 0, again: false };
+    function tooSlow(dt) {
+      const begin = () => (pace.t = pace.n = pace.late = pace.quick = 0);
+      if (pace.look) {
+        if (S.tongue) {
+          pace.look = 0; // somebody has tapped. Another time
+          begin();
+          return false;
+        }
+        if (pace.look < 5) pace.gaps.push(dt); // the first of them still pays for the last picture, so it does not count
+        if (--pace.look) return false;
+        begin();
+        if (pace.mean > 1.2 * pace.gaps.sort((a, b) => a - b)[1]) S.cap = 2;
+        else pace.beat = pace.mean;
+        return S.cap === 2;
+      }
+      pace.t += dt;
+      pace.n++;
+      if (dt > pace.beat * 1.4) pace.late++;
+      if (dt < pace.beat * 0.7) pace.quick++;
+      const calm = !S.tongue && (me.stage === 'idle' || me.stage === 'bored'),
+        late = pace.late > pace.n / 4;
+      if (pace.t < 2 || (late && !calm)) return false; // it waits until he has swallowed
+      if (pace.quick > pace.n / 2) pace.beat = 1 / 60; // the battery is full again
+      pace.mean = pace.t / pace.n;
+      begin();
+      if (S.L.dpr > 2) {
+        if (!late) return false;
+        pace.look = 5;
+        pace.gaps = [];
+      } else if (S.cap === 2 && !pace.again) {
+        // Twenty seconds without a hitch: perhaps it was something else that was in the way then. Three are tried once more, but only once
+        pace.well = late ? 0 : pace.well + 1;
+        if (pace.well > 9 && calm) {
+          pace.again = true;
+          S.cap = 3;
+          return true;
+        }
+      }
+      return false;
+    }
     const frame = now => {
       if (over) return;
       raf = requestAnimationFrame(frame);
@@ -2394,19 +2562,9 @@
       last = now;
       if (!(dt > 0)) return;
       if (dt > 0.25) dt = 0.016;
-      else if (S.L.dpr > 2 && S.t > 0.5) {
-        // Three dots to a px are more than some telephones can paint in time. If for two seconds one frame in four has come late, two have to do
-        pace.t += dt;
-        pace.n++;
-        if (dt > 0.0235) pace.late++;
-        if (pace.t > 2) {
-          if (pace.late > pace.n / 4) S.cap = 2;
-          pace.t = pace.n = pace.late = 0;
-        }
-        if (S.cap === 2 && !S.tongue && me.stage === 'idle') return anew(); // and that is changed while nothing is going on
-      }
+      else if ((devicePixelRatio || 1) > 2 && S.t > 0.5 && tooSlow(dt)) return anew(); // and that is changed while nothing is going on
       step(Math.min(dt, 0.05));
-      draw();
+      if (!pace.look || S.tongue) draw();
     };
     /* ---------- from the first picture to the last ---------- */
     const begin = () => {
@@ -2427,7 +2585,8 @@
     const rest = ms => new Promise(ok => setTimeout(ok, ms)),
       coming = {},
       unpacked = async (src, soon) => {
-        if (window.createImageBitmap)
+        // (opened from a folder, or shut up in a frame without an origin of its own, it may not ask for a file in this way)
+        if (window.createImageBitmap && self.origin !== 'null')
           try {
             const r = await fetch(src, { priority: soon ? 'high' : 'auto' }),
               box = r.ok && (await r.blob());
@@ -2466,6 +2625,11 @@
         ends.push(() => who.removeEventListener(what, fn, opt));
       };
     function load() {
+      const less = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)');
+      if (less) {
+        S.calm = less.matches;
+        if (less.addEventListener) on(less, 'change', () => (S.calm = less.matches));
+      }
       const css = canvas.style,
         was = [css.touchAction, css.userSelect, css.webkitUserSelect, css.webkitTouchCallout, css.cursor, css.objectFit];
       css.touchAction = 'none';
@@ -2597,7 +2761,7 @@
       S.chips = [];
       S.plus = [];
       S.row = [];
-      me.stage = 'idle';
+      if (me.stage !== 'bored') me.stage = 'idle';
       atOnce(plan());
       dress(S.L);
       const L = S.L;
