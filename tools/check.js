@@ -2072,6 +2072,32 @@ seed = dice;
   for (const [, from, id] of hints.matchAll(/'(giga|verb)\.(\w+)'/g)) ok(from === 'giga' ? X.ABILITY[id] : X.VERBS[id], 'somebody is told what to do about something that exists: ' + id);
   for (const b of ['stare', 'chill']) ok(X.BUFF[b].fx[0][0] === 'hand' && X.BUFF[b].fx[0][2] > 1, 'your own catches are worth more: ' + b); // acts.js says how much
 }
+// What comes out of an egg can be seen: every verb and every mod in rares.js has somebody in acts-d.js to show it, in colours of its own.
+{
+  const file = fs.readFileSync(J('acts-d.js'), 'utf8'),
+    table = name => (file.match(new RegExp(`const ${name} = \\{([\\s\\S]*?)\\n  \\};`)) || ['', ''])[1],
+    ids = X.ELEMENTS.map(q => q.id);
+  for (const k of [X.VERBS, X.MODS, X.BLENDS]) ok(Object.keys(k).join() === ids.join(), 'verbs, mods and blends are the six elements: ' + Object.keys(k));
+  for (const id of ids) {
+    ok(file.includes(`VERB.${id} = {`), `the verb ${id} has nobody to show it`);
+    ok(file.includes(`MOD.${id} = {`), `the mod ${id} has nobody to show it`);
+    for (const t of ['BLOOD', 'SKY', 'HEAT', 'GREEN', 'SIGN', 'SMALL']) ok(new RegExp(`\\n    ${id}[:(]`).test(table(t)), `${id} has no line in ${t}`);
+  }
+  // lightning: eight times, all of it in the time there is, and never more than three in any one second, for whoever is sensitive to that
+  const at = JSON.parse((file.match(/STRIKES = (\[[^\]]+\])/) || ['', '[]'])[1]).map(k => k * X.VERBS.storm.time);
+  ok(at.length === 8 && at[7] < X.VERBS.storm.time, 'it strikes eight times, in time: ' + at);
+  for (const t of at) ok(at.filter(q => q >= t && q < t + 1).length < 4, 'no more than three in one second, from ' + t);
+  // pink is a tongue, or a price
+  const pink = (file.match(/#[0-9a-f]{6}\b/g) || []).filter(h => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)),
+      top = Math.max(r, g, b),
+      low = Math.min(r, g, b);
+    if (r !== top || top - low < 90 || top + low < 250) return false;
+    const hue = (60 * (g - b)) / (top - low);
+    return hue < -2 && hue > -45;
+  });
+  ok(!pink.length, 'something out of an egg is pink: ' + pink);
+}
 // 12. What a finger finds in the water. The ponds are painted with a pen that leaves no mark, to hear what is standing where.
 {
   const pen = new Proxy(

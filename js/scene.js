@@ -2101,7 +2101,6 @@
     if (TE.guests) list.push(...TE.guests.among());
     for (const fn of hooks.among) list.push(...fn());
     if (S.bg.swims(S.env)) list.push({ v: 0.04, draw: (c, W, H) => S.bg.swim(c, W, H, S.env) });
-    for (const fn of hooks.among) list.push(...fn());
     return list;
   }
   // When it may be opened it cannot keep still.
