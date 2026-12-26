@@ -1,0 +1,60 @@
+{
+ "key": "kin-common-bullfrog",
+ "passed": false,
+ "state": "First round of the artist's own work. Nobody but the artist has looked at it.",
+ "files": [
+  "things/kin-common-bullfrog.data.json",
+  "things/kin-common-bullfrog.js",
+  "bake/kin-common-bullfrog-L-bullfrog.json",
+  "bake/kin-common-bullfrog.json",
+  "out/kin-common-bullfrog-1.webp",
+  "out/kin-common-bullfrog-2.webp",
+  "out/kin-common-bullfrog-L-bullfrog-2.webp",
+  "out/kin-common-bullfrog-L-bullfrog-3.webp",
+  "out/kin-common-bullfrog-L-bullfrog.json",
+  "out/kin-common-bullfrog.json",
+  "proof/kin-common-bullfrog.page.js",
+  "proof/kin-common-bullfrog.page2.js"
+ ],
+ "proof": [
+  "proof/kin-common-bullfrog-1.jpg",
+  "proof/kin-common-bullfrog-2.jpg",
+  "proof/kin-common-bullfrog-3.jpg"
+ ],
+ "kb": "Pond, telephone and shop of both kinds with prince, walkers and baby: 228 KB with one dot a px, 428 with two. The big bullfrog: 319 KB with 253 dots for 100 units, 521 with 380. things/kin-common-bullfrog.data.json 26 KB.",
+ "left_out": "No portrait on a pad as a thing of its own (common.head and bullfrog.head are there). The common toad has no large version, as the plan says. common1 to common3 and bull1 are the approved drawings, unchanged; they have no far cut. Not tried in the game or in a browser.",
+ "numbers": {
+  "mouth levels": [
+   0,
+   0.2,
+   0.4,
+   0.6,
+   0.8,
+   1
+  ],
+  "tongue root": {
+   "common": [
+    -3.4,
+    -13
+   ],
+   "bullfrog": [
+    -3,
+    -30.6
+   ]
+  },
+  "shut and at rest against common0 and bull0": "0 values differ",
+  "eyes shut": "common toad: 0 differ. Bullfrog: the hood over the eye stays, bull0 with shut takes it away, and a patch cannot take paper away",
+  "longest ruled stretch of the tongue": {
+   "common": 32,
+   "bullfrog": 30,
+   "limit": 33
+  },
+  "air between tongue and eyes, mouth 1, units": {
+   "common": 7.2,
+   "common far": 7.5,
+   "bullfrog": 5.0,
+   "bullfrog far": 3.3
+  },
+  "what the file changes for other kinds": "nothing: 696 things, tables and sets compared with and without it"
+ }
+}
