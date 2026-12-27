@@ -1105,23 +1105,23 @@
   const PLACES = {
     // the last one used to be behind your hat, and it looked as if that had a tongue
     common: [[0.392, -0.02], [0.64, -0.02], [0.845, -0.02], [0.743, -0.02], [0.285, -0.02]],
-    peeper: [[0.168, 0.218], [0.285, 0.247], [0.107, 0.157], [0.143, 0.335], [0.12, 0.21]],
-    redeye: [[0.715, 0.221], [0.9, 0.216], [0.968, 0.14], [0.718, 0.145]],
-    bullfrog: [[0.947, 0.614], [0.949, 0.729], [0.856, 0.785]],
-    dart: [[0.144, 0.276], [0.165, 0.139], [0.04, 0.164], [0.281, 0.103]],
-    surinam: [[0.812, 0.443], [0.266, 0.365], [0.971, 0.336]],
-    wood: [[0.743, 0.076], [0.909, 0.129], [0.674, 0.077]],
-    cane: [[0.163, 0.139], [0.04, 0.328], [0.145, 0.539], [0.047, 0.473], [0.047, 0.635]],
-    spadefoot: [[0.243, 0.776], [0.268, 1.031], [0.037, 0.748]],
-    glass: [[0.723, 0.261], [0.842, 0.29], [0.795, 0.321]],
-    goliath: [[0.057, 0.109], [0.943, 0.106]],
-    clawed: [[0.964, 0.201], [0.071, 0.14]],
-    axolotl: [[0.755, 1.046], [0.899, 1.092], [0.621, 1.03]],
-    purple: [[0.229, 0.694]]
+    peeper: [[0.177, 0.283], [0.265, 0.248], [0.15, 0.327], [0.11, 0.339], [0.113, 0.102]],
+    redeye: [[0.7, 0.209], [0.863, 0.206], [0.952, 0.136], [0.73, 0.306]],
+    bullfrog: [[0.972, 0.562], [0.903, 0.68], [0.873, 0.78]],
+    dart: [[0.083, 0.123], [0.169, 0.099], [0.047, 0.157], [0.273, 0.097]],
+    surinam: [[0.811, 0.481], [0.263, 0.375], [0.915, 0.337]],
+    wood: [[0.728, 0.076], [0.873, 0.107], [0.668, 0.077]],
+    cane: [[0.126, 0.28], [0.036, 0.317], [0.151, 0.552], [0.043, 0.462], [0.046, 0.63]],
+    spadefoot: [[0.243, 0.776], [0.264, 1.038], [0.046, 0.76]],
+    glass: [[0.675, 0.117], [0.849, 0.226], [0.799, 0.331]],
+    goliath: [[0.138, 0.096], [0.951, 0.104]],
+    clawed: [[0.919, 0.189], [0.054, 0.1]],
+    axolotl: [[0.76, 1.046], [0.902, 1.09], [0.619, 1.042]],
+    purple: [[0.228, 0.699]]
   };
   // And whoever reigns has a place that nobody else has: beside you, a little further back, with nobody in front of his face, his crown or his belly, and
-  // nobody's face behind the crown. [how far from you, in shares of the small side of the pond, down the water]. They keep it free while there is no king.
-  P.THRONES = { king: [0.283, 0.211], queen: [0.257, 0.201] };
+  // nobody's face behind the crown. It is kept free while there is no king.
+  P.THRONES = { king: [0.225, 0.199], queen: [0.794, 0.196] };
   P.sit = function (seats) {
     if (!TE.sheets || !TE.sheets.any) return seats;
     P.sat = true;
@@ -1149,7 +1149,7 @@
   // She was a sticker on the pond. So whatever of her is under water is laid down before anybody else is, half clear, and it is never in front of a
   // neighbour; and her back, which is dry, comes when it is her turn. As soon as she leaves the water she is all one picture again.
   const FLAT = 0.76; // so much flatter than from straight above (kin-redeye-surinam-2.js)
-  const swims = (P.swims = q => has(q.id + '.W.rest') && !q.hero && !q.at && !q.away && !q.on && !q.up && !q.show && !q.hidden && !(q.hop > 1) && !q.dropY && !q.home);
+  const swims = (P.swims = q => has(q.id + '.W.rest') && !q.hero && !q.at && !q.away && !q.on && !q.up && !q.hidden && !(q.hop > 1) && !q.dropY && !q.home);
   P.under = function (c) {
     const V = TE.scene;
     for (const q of V.toads) {
@@ -1163,11 +1163,11 @@
         s = TE.sheets.cut(q.id + (tiny(q.id, long * V.dpr) ? '.W.few' : '.W.legs'), px, kicks ? 'half' : 'rest', 100),
         m = c.getTransform(),
         k = V.calm ? 0.45 : (t * 0.19) % 1;
-      if (!TE.paperPond.deep(q.x, q.y - long * 0.25)) TE.paperPond.hole(c, x, y - long * 0.2, long * 1.2, long * 0.58);
+      if (!TE.paperPond.deep(q.x, q.y - long * 0.25)) TE.paperPond.hole(c, x, y - long * 0.2, long * 1.34, long * 0.62);
       TE.paperPond.ring(c, x, y - long * 0.24, long * (0.62 + 0.5 * k), k, 0.8);
       c.save();
       c.setTransform(1, 0, 0, 1, 0, 0);
-      c.globalAlpha *= 0.58;
+      c.globalAlpha *= 0.58 * (q.show && q.show.t < 1.1 ? clamp((q.show.t - 0.85) / 0.23) : 1); // she is just coming up (arrivals.js)
       c.drawImage(lit(s.key, s.cv, TE.light.zone(q), clamp(q.x / V.W)), Math.round(m.a * x + m.e) + s.x, Math.round(m.d * y + m.f) + s.y);
       c.restore();
     }
@@ -1219,7 +1219,7 @@
     }
     if (pose.hats && pose.hats.length) {
       const [hx, hy, turn = 0, k = 1] = A.hat;
-      wears(who && mind(who), hats(c, pose.hats, u, hx, hy, turn, k, pose, z, share));
+      wears(who && mind(who), hats(c, pose.hats, u, hx, wet ? hy * FLAT : hy, turn, k, pose, z, share));
     }
     c.restore();
     return true;
