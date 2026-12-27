@@ -12,7 +12,7 @@
     { TAU } = TE.draw;
   const key = t => (t || '').trim().toLowerCase();
   const DRINKS = {
-    seba: ['negroni', 'Equal parts. You have checked.'],
+    seb: ['negroni', 'Equal parts. You have checked.'],
     maxwell: ['beer', 'You are mostly here for the foam.']
   };
   const WISHES = {
