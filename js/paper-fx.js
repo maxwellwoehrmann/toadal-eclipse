@@ -11,6 +11,7 @@
     P = (TE.paperFx = {}),
     data = () => TE.sheetTable.data.fx,
     TAU = Math.PI * 2,
+    WIDE = 1.42, // a golden toad from hand to hand, for each unit of its size
     clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
     now = () => TE.scene.t,
@@ -432,6 +433,46 @@
       n.y - U * 0.085 * (1 - (1 - k) ** 2),
       n.z * 2.35 * (k < 0.1 ? 0.5 + k * 5 : 1)
     );
+    return true;
+  };
+  // What a sleeper blows out of its nose. It has three sizes and is never pricked.
+  P.blown = (c, x, y, r) => on() && (stamp(c, 'water.bubble', r < 4 ? 'small' : r < 9 ? 'middle' : 'large', x, y, r * 2.2), true);
+
+  /* ---------- the light of the golden ones ---------- */
+  // Every one of them sits in a pool of light: one sheet by day, two in the evening, three at night, and one more while somebody is touching it.
+  // Sheets of the same width are one sheet, so where two pools meet nothing gets brighter. They lie under all of the toads.
+  // seat(i): x, y and size of the one at place i, from <= i < many. lit(i): is it being touched?
+  P.pools = function (c, from, many, seat, lit) {
+    const L = TE.sheets && TE.sheets.any && TE.sheetTable.data.light;
+    if (!L || !L.golden) return false;
+    const n = L.golden.steps[{ dawn: 'dawn', day: 'noon', evening: 'dusk', night: 'night' }[hour()]] || 2,
+      lie = L.lie[L.golden.lie],
+      cuts = L.cuts[10];
+    for (let k = lie.length - 1; k >= 0; k--) {
+      const [much, dx, dy] = lie[k];
+      c.beginPath();
+      for (let i = from; i < many; i++) {
+        if (k >= n + (lit(i) ? 1 : 0)) continue;
+        const [x, y, z] = seat(i),
+          R = z * WIDE * L.golden.R,
+          p = cuts[(i + k) % cuts.length],
+          m = p.length / 2,
+          at = j => [x + (((p[(j % m) * 2] / 1000) * much + dx) * R), y - z * 0.05 + ((p[(j % m) * 2 + 1] / 1000) * much + dy) * R * L.golden.flat],
+          part = (a, b) => [lerp(a[0], b[0], L.soft), lerp(a[1], b[1], L.soft)];
+        for (let j = 0; j < m; j++) {
+          const a = at(j + m - 1),
+            b = at(j),
+            d = at(j + 1);
+          c[j ? 'lineTo' : 'moveTo'](...part(b, a));
+          c.quadraticCurveTo(...b, ...part(b, d));
+        }
+        c.closePath();
+      }
+      c.globalAlpha = L.paints.gold[k][1];
+      c.fillStyle = L.paints.gold[k][0];
+      c.fill();
+    }
+    c.globalAlpha = 1;
     return true;
   };
   P.stamp = stamp;
