@@ -269,7 +269,7 @@
     const q = V.hero,
       { y } = TE.toads.at(q, 'mid'),
       far = Math.hypot(Math.max(q.x, W - q.x), Math.max(y, H - y)) * 1.12;
-    black(c, W, H, q.x, y, [0, 1, 2, 3].map(i => far * (1 - soft(clamp(k * 1.42 - i * 0.14)))), 0.56);
+    if (k < 1) black(c, W, H, q.x, y, [0, 1, 2, 3].map(i => far * (1 - soft(clamp(k * 1.42 - i * 0.14)))), 0.56);
     c.globalAlpha = ramp(k, 0.78, 1);
     c.fillStyle = '#04141a';
     c.fillRect(-20, -20, W + 40, H + 40);
@@ -309,13 +309,15 @@
       } else {
         const top = lerp(-h * 1.02, h * 0.8, lid);
         c.globalAlpha = k;
-        c.beginPath();
-        // his lid slopes towards the nose, as it does by day
-        c.moveTo(-w * 2, top + s * h * 0.1);
-        c.lineTo(w * 2, top - s * h * 0.1);
-        c.lineTo(w * 2, h * 2);
-        c.lineTo(-w * 2, h * 2);
-        c.clip();
+        if (lid > 0.02) {
+          // his lid slopes towards the nose, as it does by day
+          c.beginPath();
+          c.moveTo(-w * 2, top + s * h * 0.1);
+          c.lineTo(w * 2, top - s * h * 0.1);
+          c.lineTo(w * 2, h * 2);
+          c.lineTo(-w * 2, h * 2);
+          c.clip();
+        }
         const ball = (kx, ky, dx, dy, colour) => {
           c.beginPath();
           trace(c, about(13, i + 3, 0.035).map(([u, v]) => [u * w * kx + dx, v * h * ky + dy]));
