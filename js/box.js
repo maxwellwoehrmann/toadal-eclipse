@@ -1285,7 +1285,7 @@
     const W = (Q.W = innerWidth),
       H = (Q.H = innerHeight),
       // paper has grain and edges, and a telephone has three dots where others have two. It is small enough for that
-      d = (Q.dpr = Math.min(TE.sheets.any && W * H < 5e5 ? 3 : 2, root.devicePixelRatio || 1) * (V.slow ? 0.8 : 1));
+      d = (Q.dpr = Math.min(TE.sheets.any && W * H < 5e5 ? 2.5 : 2, root.devicePixelRatio || 1) * (V.slow ? 0.8 : 1));
     Q.cv.width = Math.round(W * d);
     Q.cv.height = Math.round(H * d);
     behind();
