@@ -364,7 +364,7 @@
       V = TE.scene,
       only = pose.only || '', // back: him alone. front: whatever lies on him. moon: what shines in him
       m = who && !only ? mind(who) : null,
-      px = snug(id, size * dots),
+      px = pose.cut || snug(id, size * dots), // cut: it is the size it is, and he has a drawer of his own
       u = px / 100,
       h = { id, px, u, z, A, grow: Math.round(clamp((pose.full || 0) / 5) * 8), warts: Math.min(pose.warts || 0, A.warts && A.warts.places ? A.warts.places.length : 0) },
       airs = who ? who.breath || 0 : 0,
@@ -1191,7 +1191,7 @@
     const A = T().casts[id],
       V = TE.scene,
       long = size * fit,
-      px = snug(id, long * dots),
+      px = pose.cut || snug(id, long * dots),
       u = px / 100,
       airs = who ? who.breath || 0 : 0,
       share = z && V.W ? clamp(x / V.W) : 1,
@@ -1853,5 +1853,8 @@
   P.mind = mind;
   P.want = want;
   Object.assign(P, { has, largeSheet, smallSheet, trace, fly, stand, TAU });
+  // Somebody very large, behind the pond: always the large cut, if there is one. px: dots for 100 of his units
+  P.large = (c, id, px, pose) => (has(id + '.L.body') ? big(c, id, 0, 0, px, pose, 1, '', null) : has(id + '.L.rest') && lies(c, id, 0, 0, px, pose, 1, '', null, '.L.', 1));
+  P.level = level;
   if (TE.paperKin) TE.paperKin.wrap(P); // from here on they all know the names of the rare ones
 })(typeof window !== 'undefined' ? window : globalThis);

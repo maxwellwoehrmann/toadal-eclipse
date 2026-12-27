@@ -73,7 +73,7 @@
   };
   K.wrap = P => {
     // these take a name ..
-    for (const [k, i] of Object.entries({ draw: 1, card: 1, sprite: 0, high: 0, widest: 0, room: 0 })) {
+    for (const [k, i] of Object.entries({ draw: 1, card: 1, large: 1, sprite: 0, high: 0, widest: 0, room: 0 })) {
       const f = P[k];
       P[k] = (...a) => {
         const name = a[i];
@@ -142,6 +142,7 @@
     }
     return l;
   }
+  K.rim = id => places('rim', id); // all along his outer edge, clockwise, in his units
   const HAS = 'EMLJBDFHANU';
   // One picture: its outlines by letter, and where its middle is, if it is not the ground under him.
   // part: which part of him it is, 0 trunk, 1 head, 2 arms, 3 jaw. -1: all of him
