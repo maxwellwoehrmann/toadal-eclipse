@@ -538,8 +538,8 @@
   };
 
   /* ---------- parcels ---------- */
-  // It lies in front of your belly. The Surinam toad has the right foot, and a green leaf by the left one is only a bow.
-  P.foot = h => [h.x - h.size * 0.02, h.y + h.size * 0.13, h.size * 0.42];
+  // It lies in front of your belly. The Surinam toad has her mouth there, so it lies by her side: nobody sticks a parcel's bow out at you.
+  P.foot = h => (h.id === 'surinam' ? [h.x + h.size * 0.62, h.y + h.size * 0.2, h.size * 0.42] : [h.x - h.size * 0.02, h.y + h.size * 0.13, h.size * 0.42]);
   P.parcel = (c, x, y, z, turn) => {
     const g = S.any ? got('icon.ui.present', c) : 0;
     return g < 2 ? !!g : S.draw(c, 'icon.ui.present', x, y, z, { units: 40, turn, z: 'hero', u: x / TE.scene.W });
