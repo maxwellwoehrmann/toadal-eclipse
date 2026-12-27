@@ -4,7 +4,7 @@
 
      path(root, target, size, o)  how it lies. root { x, y }: the ground under his middle. target { x, y }: the middle of the fly. size: his
      short(p, k)                  the same, but only so far, 0 to 1
-     bend(a, b, e)                one path on its way to being another
+     bend(a, b, e, straight)      one path on its way to being another. straight: across his face, if that is where a finger takes it
      resting(root, size, f, down) the path of one that is back in his mouth, and has not been swallowed yet
      draw(c, p, k, on)            your own, large. k: how far it is out
      strip(c, line, w, ink)       everybody else's, and wherever else a tongue may turn up: one tapering shape along any line
@@ -168,8 +168,24 @@
     WAIST = 24; // with so much of it below its waist
   // Does it go down over the lip to get there?
   const below = (x, y) => (Math.abs(x) < 62 && y > -52) || y + 30 > Math.abs(x) * 0.85;
+  // The same for one that stays out: whatever lies on his lower lip or under it. In between it goes over the corner of his mouth
+  const under = (x, y) => (Math.abs(x) < 62 && y > lerp(-48, -12, smooth(Math.abs(x) / 50))) || y + 30 > Math.abs(x) * 0.85;
+  // One that stays out is limp as long as it is short: it lies in one bow, a (where it begins), b (which way), c (where it ends), and the bow is
+  // never tighter than a tongue can be bent (tight). All the ways round his eyes are for one that has got as far as his eyes.
+  function bow(a, b, c, tight, n) {
+    const m = [(a[0] + c[0]) / 2 - b[0], (a[1] + c[1]) / 2 - b[1]],
+      size = Math.abs((a[0] - b[0]) * (c[1] - b[1]) - (a[1] - b[1]) * (c[0] - b[0])) / 2,
+      k = Math.min(1, (size * size) / (Math.pow(Math.hypot(...m), 3) * tight + 1e-6)),
+      q = [0, 1].map(i => (a[i] + c[i]) / 2 - m[i] * k);
+    return Array.from({ length: n }, (_, i) => {
+      const t = i / (n - 1),
+        v = 1 - t;
+      return [0, 1].map(j => v * v * a[j] + 2 * v * t * q[j] + t * t * c[j]);
+    });
+  }
   // o: { id: whose mouth it is. fly: how wide it is, from one wing tip to the other. bare: there is no fly. way: up, left, right or down, if it is
-  // out already and has to stay on that side of his eyes. f: the side to which the end points just now, which it keeps for a while }
+  // out already and has to stay on that side of his eyes. f: the side to which the end points just now, which it keeps for a while.
+  // stays: it is held out, and not a lick. goal: where it is being pulled to }
   function path(root, target, size, o = {}) {
     const u = size / 100,
       his = face(o.id || 'you'),
@@ -179,12 +195,13 @@
       wide = 36 * clamp(fk / 0.68, 0.62, 1.12); // the end is as large as the fly needs it
     let way = o.way;
     if (!way) {
-      const e = Math.atan2(-104 - Y, Math.abs(X)) / D;
-      way = below(X, Y) ? 'down' : e > lerp(-12, 37, smooth((Math.abs(X) - 50) / 34)) ? 'up' : X < 0 ? 'left' : 'right';
+      const [x, y] = o.goal ? [(o.goal.x - root.x) / u, (o.goal.y - root.y) / u] : [X, Y],
+        e = Math.atan2(-104 - y, Math.abs(x)) / D;
+      way = (o.stays ? under : below)(x, y) ? 'down' : e > lerp(-12, 37, smooth((Math.abs(x) - 50) / 34)) ? 'up' : x < 0 ? 'left' : 'right';
     }
     const f = way === 'left' ? -1 : way === 'right' ? 1 : X < -2 - (o.f || 0) * 24 ? -1 : 1,
       // the end slants upwards. With nothing on it, it hangs down
-      hang = way === 'up' ? smooth((Y + 150) / 34) : 0,
+      hang = way === 'up' ? smooth((Y + 150) / 34) * (o.stays ? 0.25 : 1) : 0,
       slant =
         way === 'up'
           ? lerp(lerp(14, 30, smooth((Math.abs(X) - 40) / 160)), -62, hang)
@@ -193,15 +210,20 @@
               ? -74
               : -4
             : clamp((Math.atan2(-60 - Y, Math.abs(X) - 40) / D) * 0.6, -14, 40),
-      tx = Math.cos(slant * D) * f,
-      ty = -Math.sin(slant * D),
+      // what stays out over his head goes from one side to the other little by little
+      h = o.stays && way === 'up' ? clamp(X / 26, -1, 1) : f,
+      tx = h === f ? Math.cos(slant * D) * f : Math.sin((90 - slant) * D * h),
+      ty = h === f ? -Math.sin(slant * D) : -Math.cos((90 - slant) * D * h),
       kw = wide / 32,
       rot = TILT * f,
       // so the path does not go to the middle of the fly, but to a place beside it
       sx = SEAT[0] * kw,
       sy = SEAT[1] * kw * f,
-      ex = X - Math.sin(rot) * WAIST * fk - (sx * tx - sy * ty),
-      ey = Y + Math.cos(rot) * WAIST * fk - (sx * ty + sy * tx);
+      last = (tx, ty) =>
+        o.stays && o.bare
+          ? [X + tx * 9, Y + ty * 9] // the finger is on the middle of the end
+          : [X - Math.sin(rot) * WAIST * fk - (sx * tx - sy * ty), Y + Math.cos(rot) * WAIST * fk - (sx * ty + sy * tx)],
+      [ex, ey] = last(tx, ty);
     // from the gate G, setting out in the direction t0, in one curve to the end
     const free = (G, t0, a0, a1) => {
       const d = far(G, [ex, ey]),
@@ -222,15 +244,15 @@
     };
     let P, F;
     if (way === 'up') {
-      const g = f * 7.4,
+      const g = h * 7.4,
         high = ey < -168 && !hang;
-      P = [HERE.root, [HERE.gap + f * 1.6, -35], [HERE.gap + f * 6, -58], [HERE.gap + g, -79], [HERE.gap + g * 0.96, -99]];
+      P = [HERE.root, [HERE.gap + h * 1.6, -35], [HERE.gap + h * 6, -58], [HERE.gap + g, -79], [HERE.gap + g * 0.96, -99]];
       const lean = lerp(0.42, 0.12, smooth((Math.abs(X) - 30) / 220));
-      if (high) P.push([HERE.gap + g * 0.96 - f * lean * 13, -121]);
+      if (high) P.push([HERE.gap + g * 0.96 - h * lean * 13, -121]);
       P = P.map(his.at);
       F = free(
         P[P.length - 1],
-        [-f * lean * (high ? 1 : 0.7), -1],
+        [-h * lean * (high ? 1 : 0.7), -1],
         lerp(lerp(0.5, 0.42, smooth(Math.hypot(ex, ey + 98) / 500)), 0.62, hang),
         lerp(lerp(0.62, 0.45, smooth((Math.abs(X) - 40) / 200)), 0.4, hang)
       );
@@ -254,7 +276,40 @@
     const all = thread([...P, ...F], 240),
       gate = P[Math.min(4, P.length - 1)],
       d = all.map(q => far(gate, q)),
-      g = d.indexOf(Math.min(...d));
+      g = d.indexOf(Math.min(...d)),
+      halves = l => [...even(l.slice(0, g + 1), HALF[0]), ...even(l.slice(g), HALF[1] + 1).slice(1)];
+    const brow = his.at([0, -99])[1];
+    let line = halves(all),
+      limp = 0;
+    if (o.stays) {
+      const side = Math.abs(his.at([way === 'left' ? -55 : 49, -60])[0]);
+      limp = way === 'down' ? 1 : 1 - Math.max(smooth((brow - 4 - Y) / 32), smooth((Math.abs(X) - side - 28) / 45));
+      if (limp > 0) {
+        const soft = halves(even(slack(), 240));
+        line = line.map((q, i) => [lerp(q[0], soft[i][0], limp), lerp(q[1], soft[i][1], limp)]);
+      }
+    }
+    // from where it comes out to where it is held, in one bow
+    function slack() {
+      const down = way === 'down',
+        lip = his.at([0, -20])[1],
+        a = his.at(down ? [-1, -92] : [HERE.root[0] - clamp(X * 0.3, -12, 12) * his.k * smooth((Y + 80) / 40), HERE.root[1]]), // far enough away for a bow
+        lips = his.at([0, HERE.lips])[1],
+        low = down ? Math.max(0, lerp(lip, lips, Math.pow(Math.min(1, X / his.at([53, 0])[0]), 2)) + 10 - Y) : 0, // it does hang out over the lip
+        turn = q => {
+          if (down) return [a[0] + (q[0] - a[0]) * 0.16, Math.min(lip + 6, lerp(a[1], q[1], 0.75))];
+          const k = smooth((q[1] - brow) / 50);
+          return [a[0] + (q[0] - a[0]) * lerp(0.2, 0.42, k), lerp(lerp(a[1], q[1], 0.6), lips - 45, k)];
+        };
+      let q = [X, Y + low];
+      for (let i = 0; i < 2; i++) {
+        const b = turn(q),
+          l = far(b, q) || 1;
+        q = last((q[0] - b[0]) / l, (q[1] - b[1]) / l);
+        q[1] += low;
+      }
+      return bow(a, turn(q), q, 25 * lerp(1, his.k, 0.6), 48);
+    }
     return measure({
       way,
       f,
@@ -262,7 +317,8 @@
       x: root.x,
       y: root.y,
       his,
-      line: [...even(all.slice(0, g + 1), HALF[0]), ...even(all.slice(g), HALF[1] + 1).slice(1)],
+      line,
+      limp,
       wide,
       fk,
       rot,
@@ -285,8 +341,8 @@
     for (let j = 1; j <= HALF[1]; j++) line.push(at(lerp(gate, s, j / HALF[1])));
     return measure({ ...p, line });
   }
-  function bend(a, b, e) {
-    const over = b.way === 'up' && e < 1,
+  function bend(a, b, e, straight) {
+    const over = b.way === 'up' && e < 1 && !straight,
       // from one side to the other it swings over his head, and not across his face
       clear = x => {
         x = Math.abs(x + 1);
@@ -575,7 +631,7 @@
       cut = lip ? lip.along(b0, a0) : deep ? arch(1) : [];
     // So close to his mouth a bare end does not hang out to the side any more, and on the way down it just hangs, or it has a heel and a toe like a
     // stocking. Nor does it hang in front of an eye.
-    const plain = p.over || S < p.home + 38;
+    const plain = p.over || p.limp > 0.5 || S < p.home + 38;
     let tip = null;
     if (!caught)
       for (let i = 0; i < 5; i++) {

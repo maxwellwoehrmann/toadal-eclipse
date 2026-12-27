@@ -295,6 +295,22 @@
     V.held = F.long ? 0.75 : V.env.time || 0.001;
   };
 
+  // The tongues on their way to her, and with her. Out of paper they go behind the reeds in front.
+  function reaching(c) {
+    const [mx, my, r] = moonXY();
+    if (F.v.reach > 0 && !(F.v.pull >= 1)) {
+      const at = F.moonAt || [mx, my, r];
+      tongues(c, at[0], at[1] + (F.v.pull ? 0 : 0), F.v.reach);
+      if (F.v.pull) {
+        halo(c, at[0], at[1], r * 2.4, '#fff7d8', 0.4);
+        drawMoon(c, at[0], at[1], r);
+      }
+    }
+  }
+  V.join('front', c => {
+    if (F.on && TE.paperEnd.on) reaching(c);
+  });
+
   function hooks() {
     TE.paperEnd.start();
     V.overSky = null;
@@ -310,15 +326,7 @@
       }
     };
     V.over = (c, W, H, Un) => {
-      const [mx, my, r] = moonXY();
-      if (F.v.reach > 0 && !(F.v.pull >= 1)) {
-        const at = F.moonAt || [mx, my, r];
-        tongues(c, at[0], at[1] + (F.v.pull ? 0 : 0), F.v.reach);
-        if (F.v.pull) {
-          halo(c, at[0], at[1], r * 2.4, '#fff7d8', 0.4);
-          drawMoon(c, at[0], at[1], r);
-        }
-      }
+      if (!TE.paperEnd.on) reaching(c);
       if (F.v.dark > 0) {
         c.fillStyle = TE.paperEnd.on ? alpha(TE.paperEnd.black, F.v.dark) : `rgba(3,17,22,${F.v.dark})`;
         c.fillRect(-20, -20, W + 40, H + 40);
