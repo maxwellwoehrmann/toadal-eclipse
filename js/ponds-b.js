@@ -793,7 +793,7 @@
         [w - u * 0.025, 0.42, 3]
       ]) {
         const s = Math.sin(t * 0.6 + i * 2) * u * 0.012,
-          H = h * y,
+          H = h * y * TE.paperPond.short(x, -4, -h * y, 0, u * 0.02, 'leaf'),
           { push } = stem(x, -4, H, 0, Math.PI, u * 0.02),
           X = k => x + u * 0.012 * Math.sin(k * 5 + i) + (s - push) * k * k;
         line(
@@ -818,6 +818,7 @@
       // leaves bigger than any toad, and somebody. They shut now and then, and then there is nobody
       let moved = 0;
       const big = (half, x, y, s, turn, ...rest) => {
+        s *= TE.paperPond.short(x, y, s * Math.cos(turn), s * Math.sin(turn), s * (half === MONSTERA ? 0.34 : 0.13), 'leaf');
         const { push } = stem(x, y, s, 0, turn, s * (half === MONSTERA ? 0.3 : 0.13));
         if (x < u) moved = Math.max(moved, Math.abs(push) / s);
         leaf(c, half, x, y, s, turn + push / s, ...rest);
@@ -825,7 +826,9 @@
       big(BANANA, -u * 0.02, h + u * 0.04, u * 0.53, 0.1 + sw(1), f2, rib2, 0.1);
       const e = t % 13,
         open = e > 10.4 || moved > 0.07 || touched.shy > t ? 0 : e % 4.3 < 0.16 ? 0.15 : 1,
-        lx = Math.sin(t * 0.37) * u * 0.003;
+        lx = Math.sin(t * 0.37) * u * 0.003,
+        small = TE.paperPond.short(0, h - u * 0.24, u * 0.2, 0, u * 0.075, 'leaf');
+      if (small !== 1) c.save(), c.translate(0, h - u * 0.34), c.scale(small, small), c.translate(0, u * 0.34 - h);
       curve(
         c,
         [
@@ -846,6 +849,7 @@
           dot(c, x + lx, y, u * 0.0045, u * 0.0095 * open, '#12201a');
           if (open === 1) dot(c, x + u * 0.004, y - u * 0.005, u * 0.003, u * 0.003, '#ffffff');
         }
+      if (small !== 1) c.restore();
       big(MONSTERA, -u * 0.14, h - u * 0.4, u * 0.24, 1.15 + sw(2), f, rib, 0.06);
       big(MONSTERA, -u * 0.12, h + u * 0.01, u * 0.32, 0.4 + sw(4), f, rib, 0.06);
       big(BANANA, w + u * 0.045, h + u * 0.04, u * 0.56, -0.05 - sw(5), f2, rib2, -0.14);
@@ -1641,14 +1645,18 @@
         for (let i = 0; i < 6; i++)
           blade(
             c,
-            X + d * u * (r() * 0.12 - 0.02),
-            h + 6,
-            u * (0.16 + r() * 0.24),
-            d * u * (0.02 + r() * 0.07),
-            Math.sin(t * 0.8 + i * 2 + d) * u * 0.006,
-            u * 0.02,
+            ...TE.paperPond.fit(
+              X + d * u * (r() * 0.12 - 0.02),
+              h + 6,
+              u * (0.16 + r() * 0.24),
+              d * u * (0.02 + r() * 0.07),
+              Math.sin(t * 0.8 + i * 2 + d) * u * 0.006,
+              u * 0.02
+            ),
             f2
           );
+        const short = TE.paperPond.short(X + d * u * 0.05, h, u * (d > 0 ? 0.45 : 0.52), d * u * 0.02, u * 0.06, 'leaf');
+        u *= short;
         c.save();
         c.translate(X, h);
         c.scale(d * u, u);
@@ -1695,6 +1703,7 @@
           stem(X + d * u * x, h + u * y, u * s, 0, 0, 0, 'rose');
         }
         c.restore();
+        u /= short;
       }
     }
   };
@@ -2375,10 +2384,8 @@
           d = side ? -1 : 1;
         for (let i = 0; i < 7; i++) {
           const x = X + d * (R() * u * 0.14 - u * 0.02),
-            hh = u * (0.2 + R() * 0.3),
-            l = d * u * (0.03 + R() * 0.09),
-            s = sw(i + side * 4),
-            y = h + 6;
+            y = h + 6,
+            [, , hh, l, s] = TE.paperPond.fit(x, y, u * (0.2 + R() * 0.3), d * u * (0.03 + R() * 0.09), sw(i + side * 4), u * 0.02);
           const tip = blade(c, x, y, hh, l, s, u * 0.02, i % 3 ? f : f2);
           if (i % 2 === 0) continue;
           const on = (k, o) => [2 * k * (1 - k) * l * 0.25 + k * k * tip + x - d * o, y - 2 * k * (1 - k) * hh * 0.55 - k * k * hh];
@@ -2388,7 +2395,7 @@
             snow
           );
         }
-        for (const [a, k, l] of side
+        for (let [a, k, l] of side
           ? [
               [0.05, 0.42, 0.02],
               [0.11, 0.3, 0.04]
@@ -2399,7 +2406,10 @@
             ]) {
           const x = X + d * u * a,
             s = sw(side * 3 + k * 9),
-            tip = x + cattail(c, x, h + 4, u * k, d * u * l, s, f, head),
+            short = TE.paperPond.short(x, h + 4, u * k, d * u * l);
+          k *= short;
+          l *= short;
+          const tip = x + cattail(c, x, h + 4, u * k, d * u * l, s, f, head),
             cap = 1 - stem.last.bare; // it falls off with the head
           if (cap < 0.1) continue;
           dot(c, tip, h + 4 - u * k + u * 0.004, u * k * 0.036 * cap, u * k * 0.03 * cap, snow);
@@ -3071,11 +3081,14 @@
             k
           );
         };
+      const U = u;
       stone(-u * 0.01, h + u * 0.02, u * 0.2, u * 0.16);
       stone(u * 0.17, h + u * 0.035, u * 0.11, u * 0.085);
+      u = U * TE.paperPond.short(w, h, U * 0.17, 0, U * 0.17, 'thing');
       stone(w + u * 0.01, h + u * 0.02, u * 0.19, u * 0.19);
       stone(w - u * 0.19, h + u * 0.04, u * 0.1, u * 0.08);
-      let y = h - u * 0.125,
+      u = U * TE.paperPond.short(U * 0.055, h - U * 0.1, U * 0.2, 0, U * 0.05, 'thing');
+      let y = h - U * 0.125,
         lean = stem(u * 0.055, y, u * 0.2, 0, 0, u * 0.034, 'stones').push; // nobody used any glue
       for (const [a, b] of [
         [0.062, 0.026],
@@ -3087,12 +3100,13 @@
         stone(u * 0.055 + (((a * 40) % 1) - 0.5) * u * 0.008 + lean * Math.pow(Math.max(0, h - u * 0.125 - y) / (u * 0.14), 1.6), y, a * u, b * u);
         y -= b * u * 1.5;
       }
+      u = U;
       const r = seeded(17);
       for (let i = 0; i < 16; i++) {
         const side = i % 2,
           x = side ? w - r() * u * 0.24 : u * 0.1 + r() * u * 0.17,
           y0 = h + 4,
-          hh = u * (0.05 + r() * 0.07),
+          [, , hh] = TE.paperPond.fit(x, y0, u * (0.05 + r() * 0.07), 0, 0, u * 0.012),
           lean = (side ? -1 : 1) * hh * 0.16,
           sw = Math.sin(t * 0.9 + i) * u * 0.004 + stem(x, y0, hh, lean, 0, u * 0.008).push;
         c.beginPath();

@@ -705,7 +705,9 @@
     front(c, w, h, u, L, t) {
       const f = L.frame,
         f2 = mix(f, L.near, 0.6),
-        r = seeded(12);
+        r = seeded(12),
+        U = u;
+      u = U * TE.paperPond.short(U * 0.07, h, U * 0.42, 0, U * 0.12, 'thing');
       // somebody's bicycle
       const x = u * 0.085,
         y = h - u * 0.1,
@@ -762,6 +764,7 @@
       edge(c, u * 0.006, f2);
       dot(c, x, y, u * 0.018, u * 0.018, f);
       dot(c, x + u * 0.003, y - u * 0.003, u * 0.008, u * 0.008, f2);
+      u = U * TE.paperPond.short(w - U * 0.05, h, U * 0.34, -U * 0.07, U * 0.07, 'thing');
       // a traffic cone, on holiday
       const { push } = stem(w - u * 0.05, h + u * 0.015, u * 0.34, 0, -0.2, u * 0.06, 'rubber');
       put(c, w - u * 0.05, h + u * 0.015, u * 0.0034, -0.2 + push / (u * 0.34), c => {
@@ -804,17 +807,20 @@
         });
         dot(c, 0, -100, 9, 2.6, mix(col, f, 0.4));
       });
+      u = U;
       for (const side of [0, 1])
         for (let i = 0; i < 6; i++) {
           const d = side ? -1 : 1;
           blade(
             c,
-            (side ? w : 0) + d * (r() * u * 0.2 - u * 0.02),
-            h + 6,
-            u * (0.1 + r() * 0.16),
-            d * u * (r() - 0.3) * 0.1,
-            Math.sin(t * 0.8 + i + side * 4) * u * 0.005,
-            u * 0.016,
+            ...TE.paperPond.fit(
+              (side ? w : 0) + d * (r() * u * 0.2 - u * 0.02),
+              h + 6,
+              u * (0.1 + r() * 0.16),
+              d * u * (r() - 0.3) * 0.1,
+              Math.sin(t * 0.8 + i + side * 4) * u * 0.005,
+              u * 0.016
+            ),
             i % 3 ? f : f2
           );
         }
@@ -1307,10 +1313,11 @@
       for (const side of [0, 1]) {
         const X = side ? w : 0,
           d = side ? -u : u;
-        for (let i = 0; i < (side ? 3 : 5); i++) cattail(c, X + d * (0.018 + i * 0.034), h + 4, u * 0.46, 0, sway, f, mix('#6b4224', f, 0.35));
+        for (let i = 0; i < (side ? 3 : 5); i++) cattail(c, ...TE.paperPond.fit(X + d * (0.018 + i * 0.034), h + 4, u * 0.46, 0, sway), f, mix('#6b4224', f, 0.35));
         for (let i = 0; i < 12; i++)
-          blade(c, X + d * (0.004 + i * 0.0165), h + 6, u * (i % 2 ? 0.15 : 0.165), 0, sway * 0.4, u * 0.018, i % 2 ? f2 : f);
+          blade(c, ...TE.paperPond.fit(X + d * (0.004 + i * 0.0165), h + 6, u * (i % 2 ? 0.15 : 0.165), 0, sway * 0.4, u * 0.018), i % 2 ? f2 : f);
       }
+      if (!(u *= TE.paperPond.short(w - u * 0.16, h, u * 0.42, -u * 0.06, u * 0.03, 'tool'))) return;
       // somebody's seven iron
       const x = w - u * 0.115,
         { push } = stem(x - u * 0.045, h + 6, u * 0.4, -u * 0.05, 0, u * 0.01, 'steel');
@@ -1833,15 +1840,13 @@
       for (let i = 0; i < 26; i++) {
         const k = r(),
           x = (k * 0.15 - 0.01) * u,
-          z = u * (0.14 + r() * 0.3) * (1.1 - k * 0.55),
-          lean = u * (k * 0.16 + r() * 0.05),
-          sway = Math.sin(t * 0.9 + i * 0.4) * u * 0.007;
+          [, , z, lean, sway] = TE.paperPond.fit(x, h + 6, u * (0.14 + r() * 0.3) * (1.1 - k * 0.55), u * (k * 0.16 + r() * 0.05), Math.sin(t * 0.9 + i * 0.4) * u * 0.007, u * 0.0085);
         const tip = blade(c, x, h + 6, z, lean, sway, u * 0.0085, i % 3 ? f : f2);
         if (i % 5 === 0)
           for (let j = 0; j < 5; j++)
             dot(c, x + tip * (1 - j * 0.09) - j * u * 0.001, h + 6 - z * (1 - j * 0.055), u * 0.0042, u * 0.0085, f2, j % 2 ? -0.4 : 0.5);
       }
-      put(c, w - u * 0.045, h + u * 0.02, u * 0.0027, 0, c => {
+      put(c, w - u * 0.045, h + u * 0.02, u * 0.0027 * TE.paperPond.short(w - u * 0.06, h, u * 0.3, 0, u * 0.09, 'thing'), 0, c => {
         for (const [x, y, rx, ry, a] of [
           [-19, -28, 15, 22, -0.5],
           [18, -36, 17, 25, 0.3],
