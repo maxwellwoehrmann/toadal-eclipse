@@ -185,6 +185,12 @@
     return (w[key] = p);
   }
 
+  // Clip to his skin. The mouth is cut out by itself: where its outline lies over that of the lip, the two would cancel each other out.
+  function skinOnly(c, w, letters) {
+    c.clip(but(w, letters.replace('M', '')), 'evenodd');
+    if (w.M) c.clip(but(w, 'M'), 'evenodd');
+  }
+
   function outside(q) {
     const p = new Path2D();
     p.rect(...HUGE);
@@ -440,7 +446,7 @@
       if (w.B) paint([w.B], 1);
       if (w.D) paint([w.D], 0);
     }
-    if (a === 'lips' && (w.L || (bare && A.mouth && w.part % 2 && !w.eye))) {
+    if (a === 'lips' && (w.L || (bare && A.mouth && w.part % 2 && !w.eye && !w.J))) { // a throat has no lips
       // As broad at the corners as in the middle: thick in the middle and thin at the ends, it would be a row of teeth.
       if (w.L) paint([w.L], 4);
       const [m, n] = A.mouth.corners,
@@ -486,7 +492,7 @@
     const zone = (letters, only, fn) => {
       c.save();
       c.translate(-w.dx, -w.dy);
-      c.clip(but(w, letters), 'evenodd');
+      skinOnly(c, w, letters);
       if (only) c.clip(only);
       c.translate(w.dx, w.dy);
       fn();
@@ -690,7 +696,7 @@
     const zone = fn => {
       c.save();
       c.translate(-w.dx, -w.dy);
-      c.clip(but(w, SKIN), 'evenodd');
+      skinOnly(c, w, SKIN);
       c.translate(w.dx, w.dy);
       fn();
       c.restore();
