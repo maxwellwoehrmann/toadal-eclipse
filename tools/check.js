@@ -2418,6 +2418,8 @@ seed = dice;
   );
   globalThis.document = { createElement: () => ({ getContext: () => pen }) };
   for (const f of ['art', 'sheet-table', 'sheets', 'paper-pond', 'paper-ponds', 'backdrop', 'ponds-a', 'ponds-b']) require(J(f + '.js'));
+  // they are handed to every() and some(), which put a number behind the name. With a second argument the whole pond was once left out of paper
+  for (const f of ['ready', 'has', 'coming']) ok(TE.sheets[f].length === 1, `TE.sheets.${f} knows of nothing but a name`);
   const B = TE.backdrop,
     paint = (pond, stems, t = 3) => B.create().front(pen, 700, 700, { pond, t, stems });
   for (const p of X.PONDS) {

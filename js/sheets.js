@@ -185,8 +185,10 @@
     if (all !== counted) some = Object.keys((counted = all)).length > 0;
     return !off && some;
   };
-  // need: and is it as fine as that? It is not, if a finer one is on its way.
-  const ready = (name, need, slot) => !off && !!kept[name] && !!kept[name].pic && (!need || kept[name].n >= enough(T().sheets[name], need, slot)),
+  // ready is handed to every() and the like, which put a number behind the name. So it knows of nothing but names.
+  const ready = name => !off && !!kept[name] && !!kept[name].pic,
+    // and is it as fine as that? It is not, if a finer one is on its way
+    sharp = (name, need, slot) => ready(name) && kept[name].n >= enough(T().sheets[name], need, slot),
     has = id => {
       const t = !off && T().things[id];
       if (!t) return false;
@@ -455,6 +457,7 @@
     has,
     grain,
     ready,
+    sharp,
     get any() {
       return any();
     },

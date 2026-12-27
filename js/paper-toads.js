@@ -115,7 +115,7 @@
   P.expect = (id, px) => {
     if (painted || !TE.sheets || !TE.sheets.any || !T().casts[id]) return true;
     lend(id, px / 100);
-    return TE.sheets.ready(largeSheet(id), fineness(id, px / 100), 'page');
+    return TE.sheets.sharp(largeSheet(id), fineness(id, px / 100), 'page');
   };
 
   /* ---------- one picture, cut to size ---------- */
