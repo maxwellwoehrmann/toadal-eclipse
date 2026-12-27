@@ -141,7 +141,7 @@
         p.lineTo(m, -h * edge * (0.7 + 0.6 * some(i, k + 40)));
       }
       p.lineTo(w, 0);
-      p.quadraticCurveTo(0, h * 0.9, -w, 0); // where it grows out of the ground, which has the same colour
+      p.quadraticCurveTo(0, h * 0.5, -w, 0); // where it grows out of the ground, which has the same colour
       return p;
     }
     for (let k = 0; k < n; k++) {
