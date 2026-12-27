@@ -38,6 +38,14 @@
         own = Object.keys(toads).filter(id => toads[id] > 0);
       return [largeSheet(body), 'cast', save && save.flags && save.flags.moonless && sheetOf('belly.moon'), ...['common', ...own].map(smallSheet)].filter(Boolean);
     });
+  // Then everybody else, in the order in which one can have them, and yourself as whoever you may be next.
+  if (TE.sheets && TE.sheets.soon)
+    TE.sheets.soon(save => {
+      const { toads = {}, life = {} } = save || {},
+        all = TE.data.TOADS.map(t => t.id),
+        rest = all.filter(id => !toads[id]);
+      return [...rest.slice(0, 5).map(smallSheet), 'fx', 'faces-first', ...(life.metas ? all.map(largeSheet) : []), ...rest.map(smallSheet), 'faces-later'];
+    });
   // Whose eyes are close together, and as high as the top of his head, would have the brim of every hat in front of them. On him it lies on top of them.
   if (T())
     for (const A of Object.values(T().casts)) {
@@ -839,7 +847,7 @@
     if (!from) return false;
     if (!TE.sheets.ready(from)) {
       want(from);
-      return false;
+      return TE.sheets.coming(from);
     }
     const fit = hero || pose.whole ? 1 : Math.min(PAGE, T().casts[id].fit);
     return has(id + '.P.open') || !has(id + '.P.fold') ? small(c, id, x, y, size, pose, dots, z, who, fit) : lies(c, id, x, y, size, pose, dots, z, who, '.P.', fit);

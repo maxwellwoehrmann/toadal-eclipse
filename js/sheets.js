@@ -31,7 +31,7 @@
   // is more than one large animal at a time.
   function want(name, slot) {
     if (!T().sheets[name]) return;
-    const q = kept[name] || { pic: null, tries: 0, slot },
+    const q = kept[name] || { pic: null, tries: 0, slot, since: performance.now() },
       fresh = !kept[name];
     q.turn = ++asked;
     if (slot) q.slot = slot; // it may have been there before anybody knew what for
@@ -49,10 +49,15 @@
   // Unpacking a large one takes a tenth of a second. If it is fetched as data the browser does that on the side, and nobody notices. Out of
   // a folder it can only be had as a picture, and then everything stands still for that long, once. Either way it stays unpacked: otherwise
   // that would be done by whichever frame needs it first, and again later on.
-  const asData = file =>
-      fetch(file)
-        .then(r => (r.ok ? r.blob() : Promise.reject(r.status)))
-        .then(b => root.createImageBitmap(b)),
+  const packed = {}, // by file: a promise of what has come through the air, still pressed
+    pack = (file, o) => {
+      if (!packed[file]) {
+        packed[file] = fetch(file, o).then(r => (r.ok ? r.blob() : Promise.reject(r.status)));
+        packed[file].catch(() => delete packed[file]);
+      }
+      return packed[file];
+    },
+    asData = file => pack(file).then(b => root.createImageBitmap(b)),
     asPicture = file => {
       const img = new Image();
       img.src = file;
@@ -93,6 +98,7 @@
         if (over || (names.some(n => !ready(n)) && !late)) return;
         over = true;
         fn();
+        setTimeout(() => stock(save), 1200);
       },
       wait = names.length ? setTimeout(() => ((late = true), go()), 5000) : 0;
     let late = false;
@@ -100,6 +106,22 @@
     names.forEach(n => want(n));
     go();
   }
+  // Whoever turns up has to be there in paper at once, and a sheet takes its time to come through the air. So once the pond is open all of them are
+  // fetched, one after the other, while nobody is waiting: first those that somebody expects soon, soon(save => names), then the rest. They stay
+  // pressed, which is a thirtieth of the room, and only want() unpacks one. Whoever has asked his browser to save data gets the first ones only.
+  const next = [];
+  const soon = fn => next.push(fn);
+  let stocked = false;
+  async function stock(save) {
+    if (stocked || !any() || !root.createImageBitmap || location.protocol === 'file:') return;
+    stocked = true;
+    const thrifty = (root.navigator.connection || PLAIN).saveData;
+    for (const n of new Set([...next.flatMap(q => q(save) || []), ...(thrifty ? [] : Object.keys(T().sheets))]))
+      if (T().sheets[n] && !kept[n])
+        await pack(FOLDER + which(T().sheets[n])[0], { priority: 'low' }).catch(() => new Promise(go => setTimeout(go, 3000))); // want() asks again if it has to
+  }
+  // It has been asked for and will be here any moment. Better nothing for that long than one flash of the old drawings.
+  const coming = name => !off && !!kept[name] && !kept[name].pic && !kept[name].tries && performance.now() - kept[name].since < 4000;
   // Is this the edition out of paper? Without a table there is nothing here but the old drawings, and nothing below is ever used.
   const any = () => !off && Object.keys(T().sheets).length > 0;
   const ready = name => !off && !!kept[name] && !!kept[name].pic,
@@ -325,6 +347,8 @@
     },
     on,
     first,
+    soon,
+    coming,
     start,
     draw,
     cut,
