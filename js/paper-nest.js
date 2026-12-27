@@ -2115,7 +2115,8 @@
       now = u * dpr;
     let s = all[id];
     // while it only grows or shrinks a little it is the same picture, and as soon as it stands still it is a sharp one
-    if (!s || s.key !== key || (Math.abs(s.u / now - 1) > 1e-3 && (s.last === now || Math.abs(s.u / now - 1) > 0.14))) {
+    if (s) s.still = s.last === now ? s.still + 1 : 0;
+    if (!s || s.key !== key || (Math.abs(s.u / now - 1) > 1e-3 && (s.still > 9 || Math.abs(s.u / now - 1) > 0.14))) {
       const w = Math.ceil(box[2] * now),
         t = Math.ceil(box[3] * now),
         cv = s && s.cv.width >= w && s.cv.height >= t && s.cv.width < w * 1.4 ? s.cv : canvas(w, t),
@@ -2125,7 +2126,7 @@
       g.clearRect(0, 0, cv.width, cv.height);
       g.setTransform(now, 0, 0, now, -box[0] * now, -box[1] * now);
       fn(g);
-      s = all[id] = { cv, key, u: now, w, t, box };
+      s = all[id] = { cv, key, u: now, w, t, box, still: 0 };
     }
     s.last = now;
     const m = c.getTransform();
@@ -2139,8 +2140,7 @@
   // o as for a crate; u: how large it is meant to be, whatever it is being squashed to
   function crateOn(c, Q, geom, u, o) {
     const { on, onLid, swell, HW, TALL, THICK, REACH, HOLES } = geom,
-      n = q => Math.round(q * 24) / 24,
-      p = { ...o, glow: n(o.glow), big: 9 * n(o.big / 9), lidless: 1 },
+      p = { ...o, lidless: 1 },
       look = [p.glow, p.big, o.col, o.dusk].join();
     shelved(c, Q, 'body', look, u, BODY, g => geom.crate(g, p));
     if (o.eyes)
@@ -2171,7 +2171,7 @@
     box.push(Math.max(...xs) + 4 - box[0], Math.max(...ys) + 5 - box[1]);
     c.save();
     if (dx || dy) c.transform(1 + dx * m, dy * m, dx * l, 1 + dy * l, -dx * (m * H0[0] + l * H0[1]), -dy * (m * H0[0] + l * H0[1]));
-    shelved(c, Q, 'lid', [a0, Math.round(o.glow * 10), o.col, o.dusk].join(), u, box, g => P.lid(g, { ...o, lid: a0, snail: 0 }, o.dusk));
+    shelved(c, Q, 'lid', [a0, Math.round(o.glow * 6), o.col, o.dusk].join(), u, box, g => P.lid(g, { ...o, lid: a0, snail: 0 }, o.dusk));
     c.restore();
     const far = o.gone || 0;
     snail(c, onLid(30 - far, lerp(56, REACH - 3, clamp(o.lid / 0.5)), THICK, o.lid), o.snail === undefined ? 1 : o.snail, o.dusk);
@@ -2246,15 +2246,16 @@
       c.translate(x, y);
       if (!calm) c.rotate(Math.sin(Q.t * 47) * 0.007 * Q.shake + Q.sq * 0.02);
       c.scale(u * (1 + Q.sq * 0.12), u * (1 - Q.sq * 0.15));
+      const kk = Math.round(k * 20) / 20; // it does not get fuller a little at a time, but a sheet at a time
       crateOn(c, Q, geom, u, {
         lid: Q.lid,
-        glow: 0.05 + 0.95 * k,
+        glow: 0.05 + 0.95 * kk,
         col: climb ? str(LIGHT(Math.max(0, Q.n))) : AMBER,
-        big: 9 * k,
+        big: 9 * kk,
         snail: Q.snail,
         gone: Q.crawl,
         eyes: k < 0.7 && !climb ? (g, X, Y, i) => peepers(g, X, Y, i, Q) : null,
-        dusk: climb ? Math.round(24 * ramp(Q.at, 0, 0.25)) / 100 : Math.round(8 * k) / 100
+        dusk: climb ? Math.round(24 * ramp(Q.at, 0, 0.25)) / 100 : Math.round(8 * kk) / 100
       });
       c.restore();
       if (Q.lid > 0.12) shaft(c, x, y, u, Q, false);
