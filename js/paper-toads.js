@@ -1149,7 +1149,7 @@
   // She was a sticker on the pond. So whatever of her is under water is laid down before anybody else is, half clear, and it is never in front of a
   // neighbour; and her back, which is dry, comes when it is her turn. As soon as she leaves the water she is all one picture again.
   const FLAT = 0.76; // so much flatter than from straight above (kin-redeye-surinam-2.js)
-  const floats = q => has(q.id + '.W.rest') && !q.hero && !q.at && !q.away && !q.on && !q.up && !q.hidden && !q.dropY && !q.home,
+  const floats = q => has(q.id + '.W.rest') && !q.hero && (!q.at || !!q.reigns) && !q.away && !q.on && !q.up && !q.hidden && !q.dropY && !q.home,
     swims = (P.swims = q => floats(q) && !(q.hop > 1));
   P.under = function (c) {
     const V = TE.scene;
