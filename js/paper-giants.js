@@ -56,7 +56,10 @@
     at = (x, y) => ({ x, y }),
     POSES = [
       ...[{}, { blink: 1 }, { blink: 0.3 }, { blink: 0.55 }, { look: at(0, -0.5) }, { look: at(0, -1) }, { look: at(0, 0.8) }, { wide: 1 }, { look: at(-1, 0) }, { look: at(1, 0) }],
-      ...[{ open: 0.4, out: true }, { open: 1, out: true }, { open: 0.4 }, { open: 1 }, { puff: 0.5 }, { puff: 1 }, { gulp: 0.4 }, { gulp: 0.6 }, { gulp: 1 }, { gulp: 1, side: -1 }, { gulp: 1, side: 1 }]
+      ...[{ open: 0.4, out: true }, { open: 1, out: true }, { open: 0.4 }, { open: 1 }, { puff: 0.5 }, { puff: 1 }, { gulp: 0.4 }, { gulp: 0.6 }, { gulp: 1 }, { gulp: 1, side: -1 }, { gulp: 1, side: 1 }],
+      // and every step in between that giants.js knows. Most of them are there by now, and then it takes no time
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ blink: n / 9 })),
+      ...[1, 2, 3, 4, 6, 7, 8, 9].map(n => ({ puff: n / 10 }))
     ];
   let bare = null; // one dot, to paint on when only the cutting matters
   // So far open: shut, half way, or wide. He is a long way away, and it takes him a tenth of a second.
@@ -65,7 +68,7 @@
     const kind = (TE.toads.LOOKS[name] || {}).base || name,
       A = cast(kind),
       sheet = A && sheetOf(kind);
-    return sheet ? { key: name + '|' + px, name, kind, sheet, fit: fitOf(A), px: Math.max(8, Math.round(px * fitOf(A))), d: TE.sheets.newDrawer(), n: 0 } : null;
+    return sheet ? { key: name + '|' + px, name, kind, sheet, fit: fitOf(A), px: Math.max(8, Math.round(px * fitOf(A))), d: TE.sheets.newDrawer(), n: 0, todo: POSES } : null;
   }
   const paint = (D, c, P, z) => TE.sheets.from(D.d, () => TE.paperToads.large(c || bare || (bare = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')), D.name, D.px, { ...three(P), look: P.look || at(0, 0), cut: D.px }, z));
   let busy = null; // whose sheet is out just now
@@ -99,14 +102,14 @@
     }
     const t = performance.now(),
       long = q.drawer ? 2.5 : 6; // he is there already, and has only got the small sheet
-    do paint(D, null, POSES[D.n]);
-    while (++D.n < POSES.length && performance.now() - t < long);
+    do paint(D, null, D.todo[D.n]);
+    while (++D.n < D.todo.length && performance.now() - t < long);
     if (q.drawer !== D && D.n) {
       D.d.short = false;
       q.drawer = D;
       q.key = ''; // from now on he is sharp
     }
-    if (D.n < POSES.length) return;
+    if (D.n < D.todo.length) return;
     q.filling = busy = null;
     if (!list.some(o => o && o.filling && o.filling.sheet === D.sheet)) TE.sheets.letGo(D.sheet);
   };
@@ -135,10 +138,10 @@
     D.d.short = false;
     paint(D, null, pose);
     if (D.d.short) {
-      // something that nobody had thought of. It is fetched, and until then he does it small
-      if (!q.filling) {
-        q.filling = D;
-        D.n = 0;
+      // something that nobody had thought of. That one is fetched, and until then he does it small. Never more than a dozen of them: the sheet is large
+      if (!q.filling && (D.more = (D.more || 0) + 1) < 12) {
+        const { look, blink, wide, open, puff, gulp, side, glow, wink, cheeks, tongue, strike, aim, out } = pose;
+        Object.assign((q.filling = D), { n: 0, todo: [{ look: { ...look }, blink, wide, open, puff, gulp, side, glow, wink, cheeks, tongue, strike, aim, out }] });
       }
       return null;
     }
