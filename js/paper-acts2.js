@@ -1375,11 +1375,12 @@
     c.restore();
     return true;
   };
-  // Every tongue leaves a strip of it behind.
+  // Every tongue leaves a strip of it behind. It is in the air: yours begins where your face ends, and not on it (off).
   P.gilt = (c, p, cx, cy, k, U, pale) => {
     if (!on()) return false;
+    if (p.off === undefined) p.off = p.hero ? Math.min(0.6, (V.hero.size * 0.5) / (Math.hypot(p.x - p.m.x, p.y - p.m.y) || 1)) : 0;
     const w = p.w * (p.faint ? 0.7 : 1),
-      from = (1 - k) * 0.85,
+      from = lerp(p.off, 1, (1 - k) * 0.85),
       e = thick() * 0.8,
       cut = z => way(along(bow(p.m.x, p.m.y, cx, cy, p.x, p.y, 12, from), w * z * 0.3, w * z * (0.4 + 0.6 * k)));
     lay(c, cut(1.5), pale ? '#a79bd0' : '#d9992e', e, { shade: p.faint ? 0 : SHADE });

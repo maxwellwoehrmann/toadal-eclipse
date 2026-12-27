@@ -3604,7 +3604,7 @@
         if (p.faint) continue;
         c.globalAlpha = k;
         for (let i = 1; i < 4; i++) {
-          const u = i / 4,
+          const u = lerp(p.off || 0, 1, i / 4),
             x = (1 - u) * (1 - u) * p.m.x + 2 * u * (1 - u) * cx + u * u * p.x,
             y = (1 - u) * (1 - u) * p.m.y + 2 * u * (1 - u) * cy + u * u * p.y;
           glint(c, x + Math.sin(i * 7 + p.x) * U * 0.012, y + p.t * U * 0.03, U * 0.012 * k * (1 + (i & 1)), '#fffce4');
