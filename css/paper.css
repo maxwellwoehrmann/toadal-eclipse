@@ -701,10 +701,10 @@ html.paper .ranks i { border-radius: 0; --sheet: linear-gradient(90deg, #0000 ca
 html.paper #game[data-strip]:is([data-strip='band'], [data-strip='side']) #strip { background: var(--p-grain) 0 0/80px 80px, var(--frame); }
 html.paper .abil .dial { filter: none; }
 html.paper .abil .dial::after { inset: 1px; background: rgba(12, 34, 40, 0.66); }
-html.paper .abil.now .dial::before { inset: -4px; border-radius: 0; background: var(--p-halo) 50%/100% 100% no-repeat; animation: halo 1.7s ease-in-out infinite; }
+html.paper .abil.now .dial::before { inset: -4px; border-radius: 0; background: var(--p-halo) 50%/100% 100% no-repeat; animation: halo 0.9s steps(4, jump-none) 4 alternate; }
 html.paper .abil.dim .dial::before, html.paper #strip.calm .abil.now .dial::before { animation: none; opacity: 1; }
 html.paper .abil.dim .dial::before { opacity: 0; }
-@keyframes halo { 0%, 100% { scale: 0.94; rotate: 0deg; } 50% { scale: 1.05; rotate: 9deg; } }
+@keyframes halo { from { scale: 0.95; rotate: 0deg; } to { scale: 1.05; rotate: 9deg; } } /* a notch at a time, as somebody would move it by hand. Then it stays where it is: an animation that never ends is paid for with every picture */
 html.paper #strip :is(.edge-l, .edge-r) { width: 23px; background: var(--frame); color: #dfd1a0; clip-path: polygon(0 0, 88% 0, 100% 34%, 84% 70%, 96% 100%, 0 100%); }
 html.paper #strip:is(.gold-l .edge-l, .gold-r .edge-r) { color: #efb137; }
 html.paper #strip :is(.edge-l, .edge-r)::before { border-radius: 0; left: 7px; }
