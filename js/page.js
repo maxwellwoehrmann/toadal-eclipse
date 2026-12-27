@@ -501,6 +501,7 @@
     if (key === air.key) return; // three hours out of four nothing changes
     air.key = key;
     document.querySelector('#bank').dataset.pond = TE.game.state.pond;
+    if (TE.paperPage.hour(much, air.c)) return;
     const R = document.documentElement.style;
     R.setProperty('--tint', tint);
     R.setProperty('--k', much + '%');

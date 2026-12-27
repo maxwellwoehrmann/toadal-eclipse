@@ -248,12 +248,12 @@ html.paper {
   --tongue: #ff5c7c; --tongue-deep: #8c1f3b; --tongue-pale: #e8bfb4; --cream: #efdfae; --deep: #17383f; --gold: #ffd35a; --plaque: #d8c27c; --sprout: #2b6a40; --news: #ffa9ba; --frame: #10292f;
   --veil: transparent;
 }
-/* the bank keeps the same hours as the pond (js/page.js: --tint, --k and half of it, --kd): by day it is lighter, by night it is deep, and the slips take a little of the colour of the air */
+/* the bank keeps the same hours as the pond (js/page.js; js/paper-page.js hands them on in steps, as --pt, --pk, --pkd and --pks, or the whole bank would be painted afresh three times a second): by day it is lighter, by night it is deep, and the slips take a little of the colour of the air */
 @supports (color: color-mix(in srgb, red, red)) {
   html.paper {
-    --bank: color-mix(in srgb, #1b4048, #112b31 calc(var(--k) * 3));
-    --card: color-mix(in srgb, #24535b, #17393f calc(var(--k) * 3));
-    --veil: color-mix(in srgb, var(--tint) var(--kd), transparent);
+    --bank: color-mix(in srgb, #1b4048, #112b31 calc(var(--pk, 0%) * 3));
+    --card: color-mix(in srgb, #24535b, #17393f calc(var(--pk, 0%) * 3));
+    --veil: color-mix(in srgb, var(--pt, #1d5257) var(--pkd, 0%), transparent);
   }
 }
 /* and on a slip of cream paper */
@@ -262,8 +262,8 @@ html.paper :is(.row:not(.shy), .idea, .wanted, .hat:not(.no), .leaf:not(.blank),
   color: var(--ink);
 }
 @supports (color: color-mix(in srgb, red, red)) {
-  html.paper :is(.row:not(.shy), .idea, .wanted, .hat:not(.no), .leaf:not(.blank), .sums) { --soft: color-mix(in srgb, #3d5a5c, #14313a var(--ks)); --leaf: color-mix(in srgb, #255e38, #123524 var(--ks)); --news: color-mix(in srgb, #a32049, #560d24 var(--ks)); }
-  @media (min-width: 640px) { html.paper #stretchBox:not(#a) { --soft: color-mix(in srgb, #3d5a5c, #14313a var(--ks)); --leaf: color-mix(in srgb, #255e38, #123524 var(--ks)); --news: color-mix(in srgb, #a32049, #560d24 var(--ks)); } }
+  html.paper :is(.row:not(.shy), .idea, .wanted, .hat:not(.no), .leaf:not(.blank), .sums) { --soft: color-mix(in srgb, #3d5a5c, #14313a var(--pks, 0%)); --leaf: color-mix(in srgb, #255e38, #123524 var(--pks, 0%)); --news: color-mix(in srgb, #a32049, #560d24 var(--pks, 0%)); }
+  @media (min-width: 640px) { html.paper #stretchBox:not(#a) { --soft: color-mix(in srgb, #3d5a5c, #14313a var(--pks, 0%)); --leaf: color-mix(in srgb, #255e38, #123524 var(--pks, 0%)); --news: color-mix(in srgb, #a32049, #560d24 var(--pks, 0%)); } }
 }
 html.paper body { background: #0c1c20; }
 html.paper :focus-visible { outline-color: #ffd35a; border-radius: 2px; }

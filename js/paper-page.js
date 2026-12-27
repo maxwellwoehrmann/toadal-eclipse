@@ -682,6 +682,22 @@
     was = { l, k, q };
     return q;
   }
+  // The hour on the bank (page.js), but in steps nobody can see: every one of them paints all the slips again.
+  let step = '';
+  function hour(much, tint) {
+    if (!on) return false;
+    const k = Math.round(much / 2) * 2,
+      c = tint.map(v => Math.min(255, Math.round(v / 16) * 16)),
+      key = k ? k + ' ' + c : '0',
+      R = html.style;
+    if (key === step) return true;
+    step = key;
+    R.setProperty('--pt', `rgb(${c})`);
+    R.setProperty('--pk', k + '%');
+    R.setProperty('--pkd', k / 2 + '%');
+    R.setProperty('--pks', Math.min(90, k * 2) + '%');
+    return true;
+  }
   // Once a frame, before anything is painted: what the pond is made of just now (letters look for the paper that can be read on it).
   let dark = null,
     water = null;
@@ -985,6 +1001,7 @@
     round,
     dial,
     ground,
+    hour,
     pop,
     word,
     bubble: said,
