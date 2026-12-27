@@ -218,15 +218,23 @@
   };
   const near = (x0, w, y, z, [mx, my, r]) => Math.hypot(Math.max(x0 - mx, 0, mx - x0 - w), Math.max(y - z - my, 0, my - y - z * 0.3)) < r;
   // 0: light paper, 1: dark paper, or a list with a 0 or 1 for every sign
+  let faint = 21; // how well light paper can be read where the last line stands
   function papers(c, x0, w, x, y, words, z, name, o) {
+    faint = 21;
     if (Array.isArray(o.pale)) return o.pale;
     if (o.pale) return 1;
     if (o.on) return darker(worst([o.on], name, z), z);
     const g = o.ground || (o.lift === 0 || o.pale !== undefined || o.moon ? null : TE.cut.ground),
       moon = o.moon || (g && g.moon);
-    if ((!g && !moon) || !INK[INK[name] ? name : OLD[name]]) return 0;
+    if ((!g && !moon) || !INK[INK[name] ? name : OLD[name]]) {
+      faint = 0;
+      return 0;
+    }
     const k = o.keep && o.keep._cut;
-    if (k && k[0] === words.length && k[1] === name && Math.hypot(x - k[2], y - k[3]) < 3 * z) return k[4];
+    if (k && k[0] === words.length && k[1] === name && Math.hypot(x - k[2], y - k[3]) < 3 * z) {
+      faint = k[5];
+      return k[4];
+    }
     const her = moon && near(x0, w, y, z, moon),
       split = f => {
         let last = 0;
@@ -237,6 +245,7 @@
     if (g && o.pale === undefined && !(n = tiny(g, y, z) ? 1 : 0)) {
       const q = worst(under(g, x0, w, y, z), name, z),
         best = Math.max(...q);
+      faint = q[0];
       n = darker(q, z);
       if (best < 2.2) {
         let least = 99;
@@ -250,7 +259,7 @@
       }
     }
     if (her && n === 0) n = split(() => 0);
-    if (o.keep) o.keep._cut = [words.length, name, x, y, n];
+    if (o.keep) o.keep._cut = [words.length, name, x, y, n, faint];
     return n;
   }
 
@@ -269,11 +278,20 @@
       free = o.pale !== undefined && !o.moon && !Array.isArray(o.pale),
       w = free ? 0 : c.measureText(words).width,
       x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
-    const n = papers(c, x0, w, x, y, words, z, name, o);
+    let n = papers(c, x0, w, x, y, words, z, name, o);
+    // a line among cows and toads, by day: there neither paper can be read, so it gets a strip of its own
+    const strip = o.strip === 1 || (o.strip === 0 && z < (/gold|#ffe27a/.test(name) ? 30 : 62) && (n !== 0 || faint < 3));
+    if (strip) n = 0;
     if (see < 0.996 && !o.only) {
       const long = c.measureText(words).width,
         l = align === 'left' ? x : align === 'right' ? x - long : x - long / 2;
-      return asOne(c, l - z / 2, y - z * 1.2, long + z, z * 1.7, q => text(q, x, y, words, z, name, { align, pale: n, lift: o.lift, plain: o.plain }));
+      return asOne(c, l - z, y - z * 1.4, long + z * 2, z * 2.2, q =>
+        text(q, x, y, words, z, name, { align, pale: n, lift: o.lift, plain: o.plain, strip: strip ? 1 : undefined })
+      );
+    }
+    if (strip) {
+      const long = w || c.measureText(words).width;
+      under1(c, align === 'left' ? x : align === 'right' ? x - long : x - long / 2, y, long, z, words.length);
     }
     const rows =
       typeof n === 'number'
@@ -320,6 +338,31 @@
       }
     }
     c.letterSpacing = '0px'; // what others write on this canvas is not to be spaced
+  }
+  // The strip under a small line: dark paper, cut by hand, its two ends never alike.
+  function under1(c, x, y, w, z, n) {
+    const a = z * 0.42,
+      t = y - z * 0.97,
+      b = y + z * 0.3,
+      k = z * 0.07,
+      p = [
+        [x - a - k * (n % 3), t + k],
+        [x + w * 0.4, t - k * 0.4],
+        [x + w + a + k * (n % 2), t + k * (n % 4) * 0.5],
+        [x + w + a - k * (1 + (n % 3)), b - k * 0.3],
+        [x + w * 0.55, b + k * 0.5],
+        [x - a + k, b - k * (n % 2)]
+      ];
+    for (const [dx, dy, col] of [
+      [-1.1, 1.5, 'rgba(6,18,24,.45)'],
+      [0.5, -0.6, '#4d7d7c'],
+      [0, 0, '#17383f']
+    ]) {
+      c.fillStyle = col;
+      c.beginPath();
+      p.forEach(([u, v], i) => c[i ? 'lineTo' : 'moveTo'](u + dx, v + dy));
+      c.fill();
+    }
   }
   // whoever paints see-through gets ONE flat picture that is see-through: paint(q) is done aside, on a canvas of its own, for the box l, t, w, h
   function asOne(c, l, t, w, h, paint) {
@@ -621,23 +664,50 @@
   }
 
   /* ---------- letters on the pond ---------- */
+  // When it rains the light goes, and the sky the count stands on is as dark as in the evening.
+  let was = null;
+  function soaked(l, k) {
+    if (was && was.l === l && was.k === k) return was.q;
+    const to = (a, b, t) =>
+        '#' +
+        [1, 3, 5]
+          .map(i =>
+            Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t)
+              .toString(16)
+              .padStart(2, '0')
+          )
+          .join(''),
+      q = { ...l, sky: l.sky.map((v, i) => to(v, i ? '#4f7480' : '#466876', k)) };
+    if (l.rings) q.rings = l.rings.map(v => to(v, '#4a6e7a', k));
+    was = { l, k, q };
+    return q;
+  }
   // Once a frame, before anything is painted: what the pond is made of just now (letters look for the paper that can be read on it).
   let dark = null,
     water = null;
   function ground(light, S) {
     if (!on || !light || !light.sky) return;
-    const { W, H, moon } = S;
+    const { W, H, moon } = S,
+      wet = Math.round(((S.air && S.air.rain) || 0) * 4) / 4;
+    if (wet) light = soaked(light, wet);
     TE.cut.ground = { light, W, H, hz: S.hz * H, moon: moon.gone ? null : [moon.x * W, moon.y * H, moon.r * Math.min(W, H * 1.15)] };
     const a = TE.cut.ink(light.sky[0]),
       b = TE.cut.ink(light.water[2]);
     if (a !== dark) doc.getElementById('hud').classList.toggle('ink', (dark = a));
     if (b !== water) doc.getElementById('btnStretch').classList.toggle('ink', (water = b));
   }
+  const low = () => TE.cut.ground && TE.cut.ground.hz - TE.cut.ground.W * 0.12; // from here down there are hills, cows and toads behind a line
   // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller.
   function pop(c, p) {
     if (!on) return false;
-    TE.cut.text(c, p.x + p.dx, p.y + p.dy, p.text, p.size * TE.cut.size(p.t / p.life), p.col, { keep: p });
+    word(c, p.x + p.dx, p.y + p.dy, p.text, p.size * TE.cut.size(p.t / p.life), p.col, { keep: p });
     return true;
+  }
+  // Every other line that somebody writes on the pond (scene.js, V.text). edge 0: it lies on a badge, and there it needs neither a shadow nor a strip.
+  function word(c, x, y, text, z, col, o) {
+    if (typeof o !== 'object') o = o === 0 ? { lift: 0 } : {};
+    if (o.lift === undefined && o.pale === undefined && y > low()) o = { ...o, strip: 0 };
+    TE.cut.text(c, x, y, text, z, col, o);
   }
   // What somebody says. k: 0 to 1 while it comes and goes. It grows out of whoever says it; nobody can look through paper.
   function said(c, s, w, h, z, tail, k) {
@@ -746,6 +816,23 @@
   // The dot of the i in flies is a fly. (The word is still flies for whoever has it read out.)
   function unit(n, text) {
     if (on && /ies$/.test(text)) n.innerHTML = text.replace(/i(?=es$)/, '<b class="fly">i</b>');
+  }
+  // The narrator's strip is cut to his sentence. When it goes over two lines the browser would leave it as wide as there is room.
+  if (on) {
+    const v = doc.getElementById('voice'),
+      snug = () => {
+        v.style.width = '';
+        const r = doc.createRange(),
+          k = root.getComputedStyle(v),
+          z = parseFloat(k.fontSize) || 17;
+        r.selectNodeContents(v);
+        const b = r.getBoundingClientRect(),
+          s = (v.offsetWidth && v.getBoundingClientRect().width / v.offsetWidth) || 1;
+        if (b.height / s > z * 1.8) v.style.width = Math.ceil(b.width / s + 1 + parseFloat(k.paddingLeft) + parseFloat(k.paddingRight)) + 'px';
+      };
+    new root.MutationObserver(snug).observe(v, { childList: true });
+    root.addEventListener('resize', snug);
+    if (doc.fonts) doc.fonts.ready.then(snug);
   }
   // Between the eggs: strands of jelly, laid flat. list: [x0, y0, x1, y1, how wide, are they yours].
   function strand(c, x0, y0, x1, y1, w, mine) {
@@ -899,6 +986,7 @@
     dial,
     ground,
     pop,
+    word,
     bubble: said,
     rope: strip,
     title: sign,

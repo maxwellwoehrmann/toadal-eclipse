@@ -2945,7 +2945,7 @@
     c.restore();
   }
   function pop1(c, x, y, text, z, col, edge = 0.24, weight = 0, keep) {
-    if (TE.paperPage.on) return TE.cut.text(c, x, y, text, z, col, keep || edge);
+    if (TE.paperPage.on) return TE.paperPage.word(c, x, y, text, z, col, keep || edge);
     c.font = weight ? `${weight} ${z}px "Baloo 2",sans-serif` : `${z}px "Bagel Fat One","Baloo 2",sans-serif`;
     c.textAlign = 'center';
     if (edge) {
