@@ -322,7 +322,10 @@
       S.flags['b_' + id] = 1;
       return true;
     };
-  const you = () => (S.body === 'you' ? 'a toad' : 'a ' + low(X.BODY[S.body].name));
+  const you = () => {
+    const me = g.rares.of(S.me); // one of your rares has a name, and is a frog of some kind as well
+    return me ? `${me.m}, a ${TE.rarepage.kind(me)}` : S.body === 'you' ? 'a toad' : 'a ' + low(X.BODY[S.body].name);
+  };
   // Every so often there are enough of one kind that they all try twice as hard.
   let prideAt = 0;
   const proud = () => TE.text.PRIDE[prideAt++ % TE.text.PRIDE.length];
@@ -728,7 +731,7 @@
     if (!D.canMeta || (TE.finale && TE.finale.on)) return;
     const first = !S.life.metas;
     U.sheet(
-      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, your improvements${S.run.king ? `, your king${S.run.queen ? ' and queen' : ''}` : ''} and the length of your tongue. You keep your spawn and genes, ${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
+      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, ${Object.keys(S.giga).length > D.add('giga.keep') ? (D.add('giga.keep') ? 'all but one of your giga frogs, ' : 'giga frogs included, ') : ''}your improvements${S.run.king ? `, your king${S.run.queen ? ' and queen' : ''}` : ''} and the length of your tongue. You keep your spawn and genes, ${S.rares.length ? `your rare frogs${S.eggs.length ? ' and what is in the nest' : ''}, ` : ''}${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
       first ? 'Lay the spawn' : `Lay ${fmt(D.spawnNow)} spawn`,
       meta,
       first ? 'Not yet' : 'Not yet'
@@ -757,12 +760,12 @@
     push();
   }
   // And they only change again when you have landed.
-  function hatch(body, pond) {
-    if (S.flags.egg) TE.lives.hatch(() => land(body, pond));
+  function hatch(body, pond, me) {
+    if (S.flags.egg) TE.lives.hatch(() => land(body, pond, me));
   }
-  function land(body, pond) {
+  function land(body, pond, me) {
     S.flags.egg = 0;
-    g.hatch(body, pond);
+    g.hatch(body, pond, me);
     V.leaveEgg();
     V.makeHero(S.body);
     V.hero.hats = S.worn;
@@ -807,10 +810,11 @@
         croak: ['Croaks by itself', 'whenever it can']
       };
     const d = U.dialog(
-      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off.</p><h3>Your pond, as text</h3><p class="soft">${where} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
+      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it.</p><h3>Your pond, as text</h3><p class="soft">${where} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
     );
     const box = d.querySelector('#saveText');
     box.value = TE.saveText(S);
+    TE.strip.settings(d); // whether abilities go off by themselves, and which keys they are on
     d.querySelectorAll('[data-v]').forEach(
       i =>
         (i.oninput = () => {
@@ -1022,6 +1026,8 @@
     V.init($('#scene'));
     U.init(g);
     wire();
+    TE.acts.wire(g);
+    TE.tales.wire(g);
     comfort();
     V.hero.hats = S.worn;
     V.hero.warts = D.warts;
@@ -1056,7 +1062,7 @@
     });
     $('#btnCroak').onclick = () => {
       A.start();
-      g.croak();
+      TE.strip.croak(); // and if it cannot, it says when
     };
     $('#btnSound').onclick = () => {
       A.start();
@@ -1117,6 +1123,8 @@
         const w = (V.webAt || [])[0];
         if (w) V.openWeb(w);
       } else if (k === 'f' && TE.pairs) TE.pairs.ask();
+      else if (k === 'b') TE.box.key();
+      else if (k >= '1' && k <= '9') TE.strip.keys(k);
     });
     document.addEventListener(
       'pointerup',

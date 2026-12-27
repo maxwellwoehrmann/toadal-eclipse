@@ -220,6 +220,45 @@
     c.restore();
   }
 
+  // Only the shape of one of them, in one colour, with the same edge.
+  function shade(c, id, x, y, size, col) {
+    const k = sharp(c),
+      W = size * 2.4,
+      H = size * 2,
+      shape = fill => {
+        const cv = document.createElement('canvas'),
+          g = cv.getContext('2d');
+        cv.width = Math.ceil(W * k);
+        cv.height = Math.ceil(H * k);
+        g.scale(k, k);
+        TE.toads.drawToad(g, id, W / 2, H * 0.7, size, {}, k);
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = fill;
+        g.fillRect(0, 0, W + 1, H + 1);
+        return cv;
+      },
+      put = (cv, a, b) => c.drawImage(cv, x - W / 2 + a, y - H * 0.7 + b, cv.width / k, cv.height / k),
+      edge = shape(INK);
+    for (let i = 0; i < 16; i++) put(edge, Math.cos((i / 16) * TAU) * 1.3, Math.sin((i / 16) * TAU) * 1.3);
+    put(shape(col), 0, 0);
+  }
+  // Somebody very young, in an egg. w: what the tail is doing.
+  function spawnling(c, x, y, k, w = 0) {
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    c.beginPath();
+    c.moveTo(1, -2.6);
+    c.bezierCurveTo(6, -4.4 + w, 7.6, -0.4 + w, 8.6, -3.4 + w);
+    c.bezierCurveTo(8.8, 2 + w, 5, 3.6 + w * 0.5, 1, 2.4);
+    c.closePath();
+    c.fillStyle = '#4a5a28';
+    c.fill();
+    dot(c, -1.6, 0, 4.7, 3.7, '#33401a', 0.08);
+    dot(c, -3.6, -1, 1.15, 1.15, '#e3f7ee');
+    c.restore();
+  }
+
   /* ---------- hats to stack: (0,0) is the middle of the brim ---------- */
   const STACK = {
     cowboy(c, lw) {
@@ -1636,6 +1675,264 @@
       c.lineWidth = 2;
       c.strokeStyle = INK;
       c.stroke();
+    },
+
+    /* ---------- boxes, eggs and armies ---------- */
+    // Somebody upstream is very careless. There is somebody in it.
+    boxes(c, t) {
+      const wood = () => c.roundRect(-15, -5, 30, 21, 1.6),
+        lid = () => c.roundRect(-17.4, -3.4, 34.8, 6.4, 1.4);
+      cut(c, wood, '#dba25c', '#a86f35', 2, 1.8);
+      inside(c, wood, () => {
+        c.fillStyle = '#241a14';
+        c.fillRect(-20, -6, 40, 9.6);
+        for (const x of [-5.4, 5.4]) line(c, [[x, 4], [x, 18]], 1.6, '#8a5a2b');
+      });
+      for (const x of [-4.2, 4.2]) eye(c, x, -0.6, 3.5, { ink: '#241a14', lx: 0.4, ly: -0.5 });
+      c.save();
+      c.translate(-15, -4.6);
+      c.rotate(-0.24 + Math.sin(t * 2.2) * 0.03);
+      c.translate(15, 0);
+      cut(c, lid, '#e8b673', '#b37a3d', 2, 1.4);
+      for (const x of [-13.4, 13.4]) dot(c, x, -0.4, 1, 1, '#7a4c22');
+      c.restore();
+      // and a label on a string
+      line(c, [[11, 5], [13.4, 8.4], [12, 11]], 1.6, INK);
+      c.translate(11.4, 13.4);
+      c.rotate(0.34);
+      cut(c, () => poly(c, [[0, -4.4], [4.6, -1.8], [4.6, 7], [-4.6, 7], [-4.6, -1.8]]), '#fff6dc', '#d8c69a', 1.6, 1);
+      dot(c, 0, -1.8, 1, 1, INK);
+      for (const y of [1.4, 4]) line(c, [[-2.4, y], [2.4, y]], 1, '#8a7d62');
+    },
+    // You do not have that kind of ear.
+    shake(c, t) {
+      c.save();
+      c.rotate(0.2 + Math.sin(t * 9) * 0.05);
+      const box = () => c.roundRect(-11, -11, 22, 22, 2);
+      cut(c, box, '#dba25c', '#a86f35');
+      inside(c, box, () => {
+        for (const x of [-4, 4]) line(c, [[x, -12], [x, 12]], 1.5, '#8a5a2b');
+        c.fillStyle = '#e9bd7c';
+        c.fillRect(-12, -2.6, 24, 5.2);
+        c.fillStyle = '#8a5a2b';
+        c.fillRect(-12, 2.6, 24, 1.2);
+      });
+      for (const x of [-8.6, 8.6]) dot(c, x, 0, 1, 1, '#7a4c22');
+      c.restore();
+      for (const d of [-1, 1])
+        for (const r of [16.4, 20.6]) {
+          const a = r > 18 ? 0.34 : 0.44;
+          for (const [w, col] of [[5, INK], [2.1, '#fff6d6']]) {
+            c.beginPath();
+            c.arc(0, 0, r, (d > 0 ? 0 : Math.PI) - a + 0.2, (d > 0 ? 0 : Math.PI) + a + 0.2);
+            c.lineWidth = w;
+            c.strokeStyle = col;
+            c.stroke();
+          }
+        }
+    },
+    // Twenty minutes, and nobody needs to know.
+    naps(c, t) {
+      const shape = () => {
+        c.moveTo(-9.4, -14);
+        c.lineTo(9.4, -14);
+        c.bezierCurveTo(9.6, -5, 2, -4, 2, 0);
+        c.bezierCurveTo(2, 4, 9.6, 5, 9.4, 14);
+        c.lineTo(-9.4, 14);
+        c.bezierCurveTo(-9.6, 5, -2, 4, -2, 0);
+        c.bezierCurveTo(-2, -4, -9.6, -5, -9.4, -14);
+        c.closePath();
+      };
+      c.save();
+      c.translate(-4, 1);
+      c.rotate(0.14);
+      cut(c, shape, '#eefaf4', '#b4d6cb', 2, 1.6);
+      inside(c, shape, () => {
+        c.fillStyle = GOLD;
+        c.beginPath();
+        c.moveTo(-12, -7.4);
+        c.quadraticCurveTo(0, -5, 12, -7.4);
+        c.lineTo(0, 1.4);
+        c.closePath();
+        c.fill();
+        c.fillRect(-0.8, -1, 1.6, 12);
+        c.beginPath();
+        c.moveTo(-12, 16);
+        c.lineTo(-9, 12.4);
+        c.quadraticCurveTo(0, 2.6, 9, 12.4);
+        c.lineTo(12, 16);
+        c.closePath();
+        c.fill();
+      });
+      for (const y of [-15.6, 15.6]) cut(c, () => c.roundRect(-12, y - 2.3, 24, 4.6, 2), '#c98a4a', '#935f2c', 1.8, 0.9);
+      c.restore();
+      // it is asleep
+      for (const [x, y, s] of [[11.4, 1.6, 0.9], [15.8, -7.4, 1.2]]) {
+        const k = s * (1 + Math.sin(t * 2 + x) * 0.06),
+          z = [[x - 2.9 * k, y - 3 * k], [x + 2.9 * k, y - 3 * k], [x - 2.9 * k, y + 3 * k], [x + 2.9 * k, y + 3 * k]];
+        for (const [w, col] of [[5, INK], [2.2, '#fff6d6']]) {
+          c.beginPath();
+          z.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])));
+          c.lineWidth = w;
+          c.strokeStyle = col;
+          c.stroke();
+        }
+      }
+    },
+    // You meant to do that. The hand of it is a tongue.
+    timing(c, t) {
+      c.translate(-2, 1);
+      cut(c, () => c.roundRect(-3, -19.4, 6, 6, 1.6), '#c9d6da', '#8fa3ab', 1.8, 0.9);
+      cut(c, () => disc(c, 0, 2, 15.8), '#c9d6da', '#8fa3ab');
+      dot(c, 0, 2, 12.8, 12.8, '#fffaf0');
+      for (let i = 0; i < 12; i++) {
+        const a = (i * TAU) / 12,
+          r = i % 3 ? 10.8 : 9.2;
+        line(c, [[Math.sin(a) * r, 2 - Math.cos(a) * r], [Math.sin(a) * 11.8, 2 - Math.cos(a) * 11.8]], i % 3 ? 1 : 1.7, '#59625f');
+      }
+      tongue(c, [[[-0.6, 2.6], [2.6, -0.8], [6, -3.4], [10.4, -6.6]], 1.9, 3]);
+      dot(c, -0.4, 2.4, 2.7, 2.7, INK);
+      c.translate(14, -10);
+      c.scale(0.42, 0.42);
+      TE.flies.FLIES.fly(c, 0.3, t);
+    },
+    // Somebody has knitted it something.
+    warm(c, t) {
+      cut(c, () => disc(c, 0, 4.8, 13.6, 12.8), '#e3f7ee', '#9ccfbf');
+      spawnling(c, -1, 8.2, 1.2, Math.sin(t * 2.4) * 0.5);
+      shine(c, 8, 2.6, 1.2, 2, -0.5, 0.9);
+      const hat = () => {
+        c.moveTo(-13.8, -3.6);
+        c.bezierCurveTo(-12.4, -17.4, 12.4, -17.4, 13.8, -3.6);
+        c.quadraticCurveTo(0, 0.6, -13.8, -3.6);
+        c.closePath();
+      };
+      cut(c, hat, '#e2574c', '#a5332f');
+      inside(c, hat, () => {
+        c.beginPath();
+        c.moveTo(-16, -8.6);
+        c.quadraticCurveTo(0, -5, 16, -8.6);
+        c.lineWidth = 3.4;
+        c.strokeStyle = '#fff3d6';
+        c.stroke();
+        for (let i = -4; i < 5; i++) line(c, [[i * 3, -8.4 + Math.abs(i) * -0.3], [i * 3, -5.4 + Math.abs(i) * -0.3]], 0.9, '#d9c49a');
+      });
+      rod(c, [[-13.4, -3.4], [-7, -1.7], [0, -1.1], [7, -1.7], [13.4, -3.4]], 3.2, '#ef7a68', 1.6);
+      cut(c, () => disc(c, 0, -15.8, 3.9), '#fff3d6', '#d8c69a', 1.8, 1);
+    },
+    // The same view. Slightly damper.
+    nests(c, t) {
+      const leaf = (x, y, s, turn) => {
+        c.save();
+        c.translate(x, y);
+        c.scale(s, s);
+        const bowl = () => {
+          c.moveTo(-14, -1);
+          c.quadraticCurveTo(-13, 9.6, 0, 9.8);
+          c.quadraticCurveTo(13, 9.6, 14, -1);
+          c.quadraticCurveTo(0, 5, -14, -1);
+          c.closePath();
+        };
+        cut(c, () => disc(c, 0, -1, 14, 4.4), '#3f8d45', '#2f6f38', 2 / s, 1);
+        cut(c, () => disc(c, 0, -5, 8.6, 8.4), '#e3f7ee', '#9ccfbf', 1.8 / s, 1.4);
+        c.save();
+        c.translate(0, -4.6);
+        c.scale(turn, 1);
+        spawnling(c, 0, 0, 0.78, Math.sin(t * 2 + x) * 0.5);
+        c.restore();
+        shine(c, 4.4, -9, 1.7, 0.9, 0.7, 1);
+        cut(c, bowl, '#8fd058', '#4f9a3f', 2 / s, 1.6);
+        for (const d of [-0.62, 0, 0.62]) line(c, [[d * 8, 4.4 - Math.abs(d) * 1.4], [d * 13, 8.4 - Math.abs(d) * 3]], 1.1, '#c5ec95');
+        c.restore();
+      };
+      leaf(7, -6, 0.74, -1);
+      leaf(-3.4, 7, 1, 1);
+    },
+    // There is a committee now.
+    seats(c) {
+      const S = '#aebcc4',
+        S2 = '#74858f',
+        G1 = '#5fae5a',
+        G2 = '#357a41';
+      for (const [x, y] of [[-10.6, 16], [10.6, 16], [0, 17.8]]) {
+        rod(c, [[0, 11.4], [x, y - 1.8]], 2.6, S, 1.6);
+        cut(c, () => disc(c, x, y, 2.3), S2, null, 1.5);
+      }
+      rod(c, [[0, 4], [0, 12]], 3, S, 1.7);
+      for (const d of [-1, 1]) {
+        rod(c, [[d * 11, 3.4], [d * 13.4, -1.6]], 2, S, 1.5);
+        rod(c, [[d * 13.8, -3], [d * 10.4, -3.2]], 3, G2, 1.6);
+      }
+      const back = () => c.roundRect(-9.6, -18.4, 19.2, 18.4, 6);
+      cut(c, back, G1, G2, 2, 1.8);
+      inside(c, back, () => {
+        for (const x of [-3.4, 3.4]) line(c, [[x, -20], [x, 2]], 1.1, G2);
+      });
+      cut(c, () => c.roundRect(-11.8, -0.6, 23.6, 7.4, 3.4), '#7cc56c', G2, 2, 1.4);
+    },
+    // It is meant for you.
+    calls(c) {
+      c.rotate(-0.07);
+      const paper = () => c.roundRect(-13.6, -18.6, 27.2, 37.2, 1.4),
+        RED = '#e2574c',
+        PALE = '#fff3d6';
+      cut(c, paper, '#fbf1d2', '#d3bf8d', 2, 1.6);
+      inside(c, paper, () => {
+        c.fillStyle = RED;
+        c.fillRect(-16, 9.6, 32, 12);
+        // YOU
+        line(c, [[-10, 11.4], [-7.4, 14], [-7.4, 16.6]], 1.9, PALE);
+        line(c, [[-4.8, 11.4], [-7.4, 14]], 1.9, PALE);
+        line(c, [[5, 11.4], [5, 15.2], [7.4, 16.6], [9.8, 15.2], [9.8, 11.4]], 1.9, PALE);
+        c.beginPath();
+        c.ellipse(0, 14, 2.6, 2.6, 0, 0, TAU);
+        c.lineWidth = 1.9;
+        c.strokeStyle = PALE;
+        c.stroke();
+      });
+      head(c, 'you', 0, -7, 0.25, { look: { x: 0, y: 0 }, awake: 1 });
+      // and the finger, which follows you round the room
+      const fist = () => {
+        disc(c, 0.6, 5.4, 7, 4.6);
+        disc(c, -5.4, 3.2, 2.4, 3.2, -0.4);
+      };
+      cut(c, fist, SKIN, SKIN2, 1.8, 1.2);
+      for (const x of [3.4, 5.6]) line(c, [[x, 3], [x + 0.4, 7.2]], 1.2, SKIN2);
+      cut(c, () => disc(c, -1, 4.6, 4.3, 4.1), '#c3d472', '#8a9c3c', 1.9, 1);
+      for (const r of [1.3, 2.6]) {
+        c.beginPath();
+        c.arc(-1, 5, r, 3.5, 5.9);
+        c.lineWidth = 0.7;
+        c.strokeStyle = '#8a9c3c';
+        c.stroke();
+      }
+    },
+    // Those in favour.
+    quorum(c, t) {
+      const arm = (x, tall, turn, k, fill, dark) => {
+        c.save();
+        c.translate(x, 17);
+        c.rotate(turn);
+        c.scale(k, k);
+        const top = -tall,
+          tips = [[-6.8, top - 1], [-2.7, top - 6], [2.7, top - 6], [6.8, top - 1]],
+          roads = [[[[0, 0], [0, top + 4]], 3.6, 3]].concat(tips.map(p => [[[0, top + 3], p], 2.1, 1.5]));
+        tube(c, roads, fill, dark, 2 / k);
+        for (const p of tips) cut(c, () => disc(c, p[0], p[1], 2.7), fill, dark, 1.7 / k, 0.8);
+        c.restore();
+      };
+      const w = i => Math.sin(t * 2.6 + i * 2) * 0.03;
+      arm(-6.6, 19, -0.36 + w(0), 0.84, '#e0a366', '#a86c36');
+      arm(6.8, 20, 0.36 + w(1), 0.84, '#6d9ce6', '#3f63b4');
+      arm(0, 26, w(2), 0.98, '#9ccc4e', '#6f9f37');
+    },
+    // It has shrunk. Its shadow has not been told.
+    stays(c) {
+      const e = TE.toads.LOOKS.redeye.eye,
+        z = 27;
+      shade(c, 'redeye', -2, 15, z, '#8d7bb0');
+      for (const d of [-1, 1]) dot(c, -2 + (d * e.x * z) / 100, 15 + (e.y * z) / 100, (e.r * z) / 130, (e.r * z) / 130, '#6a5a90');
+      toad(c, 'redeye', 8.6, 18, 11.4, { look: { x: -0.2, y: -0.4 }, awake: 1 });
     }
   };
 

@@ -845,7 +845,7 @@
   });
 
   /* ---------- hooks ---------- */
-  const ORDER = ['susan', 'glider', 'golden', 'mark', 'king', 'cow', 'house', 'place', 'tree', 'cloud', 'star']; // nearest first
+  const ORDER = ['susan', 'glider', 'golden', 'mark', 'king', 'cow', 'giant', 'house', 'place', 'tree', 'cloud', 'star']; // nearest first
   const inOrder = () => THINGS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   inOrder();
   // Nothing that was going on in one pond goes on in the next.

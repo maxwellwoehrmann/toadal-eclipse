@@ -606,7 +606,8 @@
   }
   if (TE.sheets) TE.sheets.on(arrived); // whoever only wants the drawings gets by without them
   // Has this one been cut out of paper? who: a toad of the pond, or only a kind, and then the large one of it.
-  const paperRow = who => (typeof who === 'string' || who.hero ? large : small)[who.id || who],
+  const kindOf = id => (LOOKS[id] && LOOKS[id].base) || id, // a rare is drawn under a name of its own (variants.js), and is cut like the others of its kind
+    paperRow = who => (typeof who === 'string' || who.hero ? large : small)[kindOf(who.id || who)],
     cutOut = who => !!paperRow(who);
   // Where something is on somebody. who: a toad of the pond, or only a kind, and that is always the large one of it, whom you can be: whoever
   // means one that sits there says so ({ id } will do). p: where the ground under it is, and how large it is there ({ x, y, size }), if that is
@@ -1870,9 +1871,24 @@
 
   /* ---------- live parts ---------- */
 
-  // An eye is twenty strokes of the pen, and there can be a hundred of them on the screen. So each one is painted once for every
-  // way it can look, and stamped after that. px is how many real pixels there are in one drawing unit; big eyes are painted live.
+  // An eye is twenty strokes of the pen, and there can be a hundred of them on the screen. So its parts are painted once each, the ball, the pupil and
+  // the lid, and stamped on top of one another after that. (All of it as one picture for every way it can look is thousands of pictures.)
+  // px is how many real pixels there are in one drawing unit; big eyes are painted live.
   const eyes = new Map();
+  function eyePart(key, half, k, paint) {
+    let s = eyes.get(key);
+    if (!s) {
+      if (eyes.size > 2500) eyes.clear();
+      s = document.createElement('canvas');
+      s.width = s.height = Math.ceil(half * 2 * k);
+      const c = s.getContext('2d');
+      c.scale(k, k);
+      c.translate(half, half);
+      paint(c);
+      eyes.set(key, s);
+    }
+    return s;
+  }
   // look.each: [left, right], for an eye with ideas of its own: { x, y, lid, wide (lid up), sink (into the head, as toads can) }
   function eye(c, L, d, look, lid, px) {
     const own = look.each && look.each[d > 0 ? 1 : 0],
@@ -1883,31 +1899,34 @@
     }
     if (!px || px > 2.6 || sink) return paintEye(c, L, d, look, lid, sink);
     const e = L.eye,
-      q = Math.max(3, Math.ceil(e.r * px)),
-      lx = Math.round(look.x * 7),
-      ly = Math.round(look.y * 7),
+      r = e.r,
+      q = Math.max(3, Math.ceil(r * px)),
+      k = q / r, // pixels in a drawing unit
       n = Math.round(Math.min(1, lid) * 12),
-      key = (L.eyeKey || (L.eyeKey = [e.iris, e.pupil, e.r, L.skin, L.light, L.ink, L.moon].join())) + d + '|' + q + '|' + lx + '|' + ly + '|' + n,
-      R = e.r + 3;
-    let s = eyes.get(key);
-    if (!s) {
-      if (eyes.size > 700) eyes.clear();
-      const k = q / e.r;
-      s = document.createElement('canvas');
-      s.width = s.height = Math.ceil(R * 2 * k);
-      const c2 = s.getContext('2d');
-      c2.scale(k, k);
-      c2.translate(R - d * e.x, R - e.y);
-      paintEye(c2, L, d, { x: lx / 7, y: ly / 7 }, n / 12);
-      eyes.set(key, s);
+      x = d * e.x,
+      R = r + 3,
+      put = (s, x, y, half) => c.drawImage(s, x - half, y - half, s.width / k, s.height / k);
+    if (!L.eyeKey) {
+      L.eyeKey = [r, L.skin, L.light, L.ink].join();
+      L.ballKey = ['ball', e.iris, e.pupil === 'none', r, L.ink].join();
     }
-    c.drawImage(s, d * e.x - R, e.y - R, s.width / (q / e.r), s.height / (q / e.r));
+    if (n < 12) {
+      put(eyePart(L.ballKey + q, R, k, c => ball(c, L, 0, 0)), x, e.y, R);
+      const P = r * 0.7;
+      put(eyePart('pupil' + [e.pupil, !!L.moon, r, q].join(), P, k, c => pupil(c, L, 0, 0)), x + look.x * r * 0.34, e.y + look.y * r * 0.3, P);
+      if (n) put(eyePart(L.eyeKey + d + '|' + q + '|' + n, R, k, c => eyelid(c, L, d, 0, 0, n / 12)), x, e.y, R);
+    } else put(eyePart(L.eyeKey + d + '|' + q + '|shut', R, k, c => (ball(c, L, 0, 0), eyelid(c, L, d, 0, 0, 1))), x, e.y, R);
   }
-  // No clipping here: the lid is cut along the eye's own circle.
   function paintEye(c, L, d, look, lid, sink = 0) {
     const e = L.eye,
       x = d * e.x,
-      y = e.y + sink,
+      y = e.y + sink;
+    ball(c, L, x, y);
+    pupil(c, L, x + look.x * e.r * 0.34, y + look.y * e.r * 0.3);
+    if (lid > 0.01) eyelid(c, L, d, x, y, lid);
+  }
+  function ball(c, L, x, y) {
+    const e = L.eye,
       r = e.r,
       R = r - 1.7;
     oval(c, x, y, r, r);
@@ -1916,45 +1935,50 @@
     oval(c, x, y, R, R);
     c.fillStyle = e.iris;
     c.fill();
-    if (e.pupil !== 'none') {
-      const t = Math.asin(Math.min(1, (0.19 * r) / R));
-      c.beginPath();
-      c.arc(x, y, R, t * 0.2, Math.PI - t * 0.2);
-      c.quadraticCurveTo(x, y - r * 0.5, x + R * Math.cos(t * 0.2), y + R * Math.sin(t * 0.2));
-      c.fillStyle = 'rgba(255,255,255,.25)';
-      c.fill();
-    }
-    const px = x + look.x * r * 0.34,
-      py = y + look.y * r * 0.3;
-    if (e.pupil === 'h') oval(c, px, py, r * 0.56, r * 0.36);
-    else if (e.pupil === 'v') oval(c, px, py, r * 0.22, r * 0.62);
-    else if (e.pupil === 'round') oval(c, px, py, r * 0.42, r * 0.46);
+    if (e.pupil === 'none') return;
+    const t = Math.asin(Math.min(1, (0.19 * r) / R));
+    c.beginPath();
+    c.arc(x, y, R, t * 0.2, Math.PI - t * 0.2);
+    c.quadraticCurveTo(x, y - r * 0.5, x + R * Math.cos(t * 0.2), y + R * Math.sin(t * 0.2));
+    c.fillStyle = 'rgba(255,255,255,.25)';
+    c.fill();
+  }
+  // And the light in it.
+  function pupil(c, L, x, y) {
+    const e = L.eye,
+      r = e.r;
+    if (e.pupil === 'h') oval(c, x, y, r * 0.56, r * 0.36);
+    else if (e.pupil === 'v') oval(c, x, y, r * 0.22, r * 0.62);
+    else if (e.pupil === 'round') oval(c, x, y, r * 0.42, r * 0.46);
     if (e.pupil !== 'none') {
       c.fillStyle = L.moon ? '#5b5130' : '#17120e';
       c.fill();
     }
-    oval(c, px + r * 0.26, py - r * 0.3, r * 0.2, r * 0.18);
+    oval(c, x + r * 0.26, y - r * 0.3, r * 0.2, r * 0.18);
     c.fillStyle = '#fff';
     c.fill();
-    if (lid > 0.01) {
-      const h = (r * 2 + 1) * Math.min(1, lid),
-        yl = Math.max(-R, Math.min(R, h - r - 1)),
-        a = Math.asin(yl / R),
-        w = Math.cos(a) * R,
-        dip = 3.4 * (1 - lid) * Math.min(1, w / r);
-      c.beginPath();
-      c.arc(x, y, R, Math.PI - a, Math.PI * 2 + a);
-      c.quadraticCurveTo(x, y + yl + dip, x - w, y + yl);
-      c.closePath();
-      c.fillStyle = d > 0 ? mix(L.skin, L.light, 0.32) : L.skin;
-      c.fill();
-      c.beginPath();
-      c.moveTo(x - w, y + yl);
-      c.quadraticCurveTo(x, y + yl + dip, x + w, y + yl);
-      c.lineWidth = 2;
-      c.strokeStyle = L.ink;
-      c.stroke();
-    }
+  }
+  // No clipping here: the lid is cut along the eye's own circle.
+  function eyelid(c, L, d, x, y, lid) {
+    const r = L.eye.r,
+      R = r - 1.7,
+      h = (r * 2 + 1) * Math.min(1, lid),
+      yl = Math.max(-R, Math.min(R, h - r - 1)),
+      a = Math.asin(yl / R),
+      w = Math.cos(a) * R,
+      dip = 3.4 * (1 - lid) * Math.min(1, w / r);
+    c.beginPath();
+    c.arc(x, y, R, Math.PI - a, Math.PI * 2 + a);
+    c.quadraticCurveTo(x, y + yl + dip, x - w, y + yl);
+    c.closePath();
+    c.fillStyle = d > 0 ? mix(L.skin, L.light, 0.32) : L.skin;
+    c.fill();
+    c.beginPath();
+    c.moveTo(x - w, y + yl);
+    c.quadraticCurveTo(x, y + yl + dip, x + w, y + yl);
+    c.lineWidth = 2;
+    c.strokeStyle = L.ink;
+    c.stroke();
   }
   function mouth(c, L, open, tongue = '#ff6d8a') {
     const m = L.mouth;
@@ -2072,6 +2096,31 @@
     return s;
   }
 
+  // How much of its picture somebody takes up, as shares of it: [left, top, right, bottom]. The rest is empty, and there is a lot of it.
+  // At night there is some light round the eyes as well (light.js).
+  // SPREAD: how far each kind goes from the middle to either side, and where the top of its head is, measured with a full stomach and with an empty
+  // one. Whoever is not in it, or wears something else, is given more room than anybody needs.
+  const SPREAD = {
+      ...{ you: [0.375, 0.105], common: [0.375, 0.125], peeper: [0.345, 0.085], redeye: [0.33, 0.09], bullfrog: [0.42, 0.155], dart: [0.33, 0.16] },
+      ...{ wood: [0.345, 0.15], spadefoot: [0.385, 0.11], cane: [0.405, 0.12], golden: [0.345, 0.135], glass: [0.35, 0.115], goliath: [0.45, 0.145] }
+    },
+    boxes = new Map();
+  for (const id in SPREAD) if (LOOKS[id]) LOOKS[id].spread = SPREAD[id];
+  function boxOf(id) {
+    let q = boxes.get(id);
+    if (q) return q;
+    const L = LOOKS[id];
+    if (L.custom || !L.eye) q = [0, 0, 1, 1];
+    else {
+      const [w, top] = L.spread || [0.45, 0.085],
+        r = L.eye.r * 2.1,
+        side = Math.max(w, (Math.abs(L.eye.x) + r) / BOX.w);
+      q = [0.5 - side, Math.max(0, Math.min(top, (L.eye.y - r - BOX.y) / BOX.h)), 0.5 + side, 0.8];
+    }
+    boxes.set(id, q);
+    return q;
+  }
+
   // One wart for every achievement, always in the same places, so your toad ends up looking like nobody else's.
   function wartSprite(id, n, px) {
     const L = LOOKS[id];
@@ -2161,20 +2210,21 @@
       hold = L.mouth && !L.custom ? pose.cheeks || 0 : 0,
       shut = open <= 0.05 && puff < 0.03 && !hold && !!L.mouth,
       full = L.custom ? 0 : pose.full || 0,
-      body = bodySprite(id, size * dpr, full, shut);
-    const skin = z ? TE.light.lit(id + full + (shut ? 'm' : ''), body, z, lamp, body.width / BOX.w, { eye: LOOKS[id].custom ? null : LOOKS[id].eye, own: L.own }) : body;
-    c.drawImage(skin, BOX.x, BOX.y, BOX.w, BOX.h);
+      body = bodySprite(id, size * dpr, full, shut),
+      box = boxOf(id);
+    const skin = z ? TE.light.lit(id + full + (shut ? 'm' : ''), body, z, lamp, body.width / BOX.w, { eye: LOOKS[id].custom ? null : LOOKS[id].eye, own: L.own, box }) : body;
+    TE.draw.part(c, skin, box, BOX.x, BOX.y, BOX.w, BOX.h);
     if (pose.glow > 0.02) {
       const a = c.globalAlpha;
       c.globalCompositeOperation = 'lighter';
       c.globalAlpha = a * pose.glow;
-      c.drawImage(skin, BOX.x, BOX.y, BOX.w, BOX.h);
+      TE.draw.part(c, skin, box, BOX.x, BOX.y, BOX.w, BOX.h);
       c.globalAlpha = a;
       c.globalCompositeOperation = 'source-over';
     }
     if (pose.warts) {
       const w = wartSprite(id, pose.warts, size * dpr);
-      if (w) c.drawImage(z ? TE.light.lit(id + 'w' + pose.warts, w, z, lamp, 0) : w, BOX.x, BOX.y, BOX.w, BOX.h);
+      if (w) TE.draw.part(c, z ? TE.light.lit(id + 'w' + pose.warts, w, z, lamp, 0, { box }) : w, box, BOX.x, BOX.y, BOX.w, BOX.h);
     }
     if (!shut) throat(c, L, puff);
     // Toads swallow with their eyes: they sink into the head and push. side: one of them (-1, 1) or both (0).
@@ -2241,7 +2291,9 @@
             y -= HAT_TALL[h] || 24;
           }
       }
-      c.drawImage(z ? TE.light.lit('hat' + key, s.cv, z, lamp, step / 100, { fresh: now, tall: true }) : s.cv, -85, hy - tall - (pose.lift || 0), 170, tall + 80); // lift: how far they are off the head
+      // there is a lot of room round it, for the ones that need it. The others take up this much of the picture
+      const room = stack.some(h => MOVES.has(h)) ? [0, 0, 1, 1] : [27 / 170, 20 / (tall + 80), 143 / 170, (tall + 20) / (tall + 80)];
+      TE.draw.part(c, z ? TE.light.lit('hat' + key, s.cv, z, lamp, step / 100, { fresh: now, tall: true, box: room }) : s.cv, room, -85, hy - tall - (pose.lift || 0), 170, tall + 80); // lift: how far they are off the head
       if (turning) {
         c.save();
         c.translate(0, stack.slice(0, -1).reduce((y, h) => y - (HAT_TALL[h] || 24), hy) - (pose.lift || 0));
@@ -2273,5 +2325,8 @@
     }
     c.restore();
   }
-  TE.toads = { LOOKS, HATS, HAT_TALL, BOX, UNITS, ONE, at, tall, cutOut, stackOf, drawToad, eye, bodySprite: (...a) => (TE.paperToads && TE.paperToads.sprite(...a)) || bodySprite(...a), cache };
+  // Where the tongue comes from, in the toad's own units.
+  const mouthPoint = id => at(id, 'mouth') || { x: 0, y: -40 };
+
+  TE.toads = { LOOKS, HATS, HAT_TALL, BOX, UNITS, ONE, at, tall, cutOut, stackOf, boxOf, mouthPoint, drawToad, eye, bodySprite: (...a) => (TE.paperToads && TE.paperToads.sprite(...a)) || bodySprite(...a), cache };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1672,6 +1672,135 @@
       does: 'All flies doubled.',
       joke: 'It keeps looking at you.',
       love: 4
+    },
+    // boxes, and abilities
+    {
+      id: 'boxes',
+      name: 'Lost property',
+      cost: 8,
+      max: 3,
+      grow: 3.2,
+      at: [1, 0],
+      from: ['memory'],
+      fx: [x('box.rate', 1.15), p('box.room', 1)],
+      does: 'Boxes float by 15% more often, and there is room for one more of them to wait.',
+      joke: 'Somebody upstream is very careless.',
+      love: 1.6
+    },
+    {
+      id: 'shake',
+      name: 'A good shake',
+      cost: 16,
+      max: 4,
+      grow: 3.2,
+      at: [2, 0],
+      from: ['boxes'],
+      fx: [p('box.luck', Math.log2(1.2))],
+      does: 'Boxes are as lucky as if you had poured in 20% more.',
+      joke: 'You hold it to your ear first. You do not have that kind of ear.',
+      love: 1.3
+    },
+    {
+      id: 'naps',
+      name: 'Short naps',
+      cost: 34,
+      max: 4,
+      grow: 3.5,
+      at: [3, 0],
+      from: ['shake', 'linger'],
+      fx: [x('power.speed', 1.1)],
+      does: 'Abilities are ready 10% more often.',
+      joke: 'Twenty minutes, and nobody needs to know.',
+      love: 1.6
+    },
+    {
+      id: 'timing',
+      name: 'Instinct: timing',
+      cost: 66,
+      at: [3, 1],
+      from: ['naps', 'wrist'],
+      fx: [p('auto.power', 1)],
+      does: 'Uses your abilities for you, at a good moment if there is one. They pay 40% less. You can switch it off next to them.',
+      joke: 'You meant to do that.',
+      love: 2
+    },
+    // eggs, and whoever is in charge
+    {
+      id: 'warm',
+      name: 'A warm seat',
+      cost: 7,
+      max: 4,
+      grow: 3,
+      at: [-1, 0],
+      from: ['memory'],
+      fx: [x('egg.speed', 1.2)],
+      does: 'The eggs of your rares are ready 20% faster.',
+      joke: 'You come from a long line of people who sat on things.',
+      love: 1.2
+    },
+    {
+      id: 'nests',
+      name: 'Another nest',
+      cost: 38,
+      max: 2,
+      grow: 8,
+      at: [-2, 0],
+      from: ['warm'],
+      fx: [p('nests', 1)],
+      does: 'Your rares can have one more egg at a time.',
+      joke: 'The same view. Slightly damper.',
+      love: 1.3
+    },
+    {
+      id: 'seats',
+      name: 'Middle management',
+      cost: 240,
+      max: 2,
+      grow: 14,
+      at: [-3, 0],
+      from: ['nests'],
+      fx: [p('lead.slots', 1)],
+      does: 'One more of your rares can be in charge at the same time.',
+      joke: 'There is a committee now. It has met, to agree on when to meet.',
+      love: 3
+    },
+    // armies, and what becomes of them
+    {
+      id: 'calls',
+      name: 'Your pond needs you',
+      cost: 42,
+      max: 4,
+      grow: 3.5,
+      at: [-2, 3],
+      from: ['coldstone', 'eggs'],
+      fx: [x('call.speed', 1.2)],
+      does: 'Recruits for whoever is in charge turn up 20% faster.',
+      joke: 'The finger follows them round the room.',
+      love: 1.5
+    },
+    {
+      id: 'quorum',
+      name: 'A quorum',
+      cost: 96,
+      max: 2,
+      grow: 7,
+      at: [-3, 3],
+      from: ['calls', 'kaeru'],
+      fx: [x('giga.need', 0.8)],
+      does: 'It takes a fifth fewer of a kind to become one giga frog.',
+      joke: 'The rest can send a note.',
+      love: 1.7
+    },
+    {
+      id: 'stays',
+      name: 'An old friend',
+      cost: 320,
+      at: [-3, 4],
+      from: ['quorum'],
+      fx: [p('giga.keep', 1)],
+      does: 'When you start again, one of your giga frogs comes with you, as a smaller one.',
+      joke: 'It has shrunk. It says that it has not.',
+      love: 2
     }
   ];
 

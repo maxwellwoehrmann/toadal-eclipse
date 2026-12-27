@@ -93,6 +93,7 @@
     purpleUp: 0,
     strained: false, // your tongue is as far out as it goes, and there is nothing else it could do (chase.js)
     wrapping: new Set(), // parcels that belong to Susan already and are not in the web yet
+    flower: [1.04, 0.02], // where the lotus is on your lily pad, in your own size: to the right, and down (nest.js moves it, if there is a nest there)
     jig: { x: 0, y: 0, lx: 0, ly: 0 }, // Susan, when something is pulling at her, and where she is looking
     hover: false,
     bigFlies: 1,
@@ -109,6 +110,7 @@
   //   moon: on the Moon, and like the Moon behind the trees. sky: behind the far bank. water: on the water, under the lily pads. middle: over the toads, under the flies and tongues.
   //   flies: with the flies. front: over the pond, under the numbers. top: over everything.
   //   bank: with the cows. Only refreshed nine times a second, but it gets the air of the far bank, and lies in the water.
+  //   mirror: what stands behind the far bank, once more, for the water to show upside down (mirror.js). The same places as always.
   // join('step', dt => ...)              every frame, with the time gone by
   // join('touch', (x, y, r, how) => ...) sees every tap ('tap') and every place the long tongue goes ('hold') before the flies do;
   //                                      say true if it was yours, and nobody else gets it
@@ -128,7 +130,7 @@
   //                                      w is the long tongue, if it was that one, and w.on is what was stuck to it
   // join('lure', (x, y, far) => ...)     something nearer than far that is not a fly but wants licking: { x, y }, for whoever is not pointing
   // A third argument of true puts you first in the line.
-  // Something that is in among the toads (a present, a swimmer) is none of these: see among(), which has it painted in its turn.
+  // join('among', () => [{ v, draw(c, W, H, U) }, ...])  something that is in among the toads (a present, a swimmer): painted in its turn, by v
   // stir(k, y): the water shakes (mirror.js), from 0 to 1, near y or everywhere.
   // Smaller things: q.dx is how far a toad has slid on its pad, q.dip how far it has sunk with it. S.stare: until when everybody looks at you.
   // S.hushed: until when every fly hangs where it is. S.ink(q): what its tongue is made of today.
@@ -137,7 +139,8 @@
   // S.few: how much of the usual crowd of flies is about, if something else has the sky for a while.
   // join('seat', q => ...)               somebody new has taken a seat (not while loading, and not after time away)
   // join('way', (what, i) => ...)        a cow, a log or a king that is not in its place yet: { x, y } is how far from it, { gone } not here at all
-  // join('among', () => [...])           whatever is in among the toads and is not one of them, each with how near it is: { v, draw }
+  // join('size', q => ...)               how much larger or smaller than usual somebody is: 1.1. Afterwards V.seat(q) measures it again
+  // join('many', (id, n) => ...)         how many of a kind sit in the pond, if it is not n just now
   // A toad that is somewhere else for a while has q.away = { x, y, size?, v? }: that is where it is drawn, touched and sorted.
   // q.paint = (c, draw) => ...           turns, stretches or cuts off a toad, and calls draw()
   // S.whip.by = (whip, dt) => ...        somebody else has hold of the long tongue, and says where it goes until they reel() it in
@@ -145,6 +148,7 @@
   // q.pad = { a, k } is how its lily pad is lying just now: tilted by a, and k times its size. q.hidden: nobody is there yet.
   // S.room = { width, height, hz, k, to }: the pond has only so much of its canvas, because something is on its way in over the edge (page.js).
   // After every change resize(). k: how far it has come, to: what there will be in the end. The picture behind everybody is stretched meanwhile.
+  // q.rare: it is one of the rare ones, and looks like it.
   const layers = { moon: [], sky: [], bank: [], water: [], middle: [], flies: [], front: [], top: [] },
     hooks = { step: [], touch: [], hand: [], pose: [], worn: [], toad: [], poke: [], miss: [], land: [], drop: [], swallow: [], under: [], number: [], worth: [], lure: [], seat: [], way: [], among: [] };
   const join = (where, fn, first) => (hooks[where] || layers[where])[first ? 'unshift' : 'push'](fn);
@@ -154,6 +158,8 @@
     pond: () => S.only || S.egg || S.leaving || S.noHero || S.big > 0 || !!S.belch || !!(TE.finale && TE.finale.on) || S.welcome() || !!document.querySelector('dialog') // welcome: there is a card up that says how long you were gone
   };
   const taken = but => Object.keys(stage).some(k => k !== but && stage[k]());
+  Object.assign(hooks, { size: [], many: [] });
+  layers.mirror = [];
   const heard = (what, x, y, e) => hooks.hand.some(fn => fn(what, x, y, e));
   const lured = (x, y, far) => hooks.lure.map(fn => fn(x, y, far)).find(Boolean);
   // A mistake in one of these files is said out loud (three times, and then no more), and the rest of the pond carries on without it.
@@ -229,6 +235,7 @@
     q.x = q.hero ? q.u * S.W : q.u * (S.W - room);
     q.y = waterY(q.v);
     q.size = q.hero ? S.U * 0.172 * L.scale * heroScale(q.id) : S.U * 0.2 * (0.4 + 0.5 * q.v) * S.crowd * L.scale * (PLUMP[q.id] || 0.92);
+    for (const fn of hooks.size) q.size *= fn(q) || 1;
   }
   // The more of them there are the smaller they sit, so there is always some water. You stay as you are.
   const crowded = () => 1 - 0.12 * clamp((S.toads.length - 24) / 12, 0, 1);
@@ -284,7 +291,7 @@
   function syncToads(quiet) {
     if (S.leaving) return;
     for (const id in SEATS) {
-      const want = Math.min(SEATS[id].length, showCount(count(id))),
+      const want = hooks.many.reduce((n, fn) => fn(id, n), Math.min(SEATS[id].length, showCount(count(id)))),
         have = S.toads.filter(q => q.id === id && !q.at).length;
       for (let i = have; i < want; i++) {
         const q = newToad(id, i, !quiet && !NO_PAD[id]);
@@ -308,7 +315,7 @@
     sunk = q => (muddy(q) ? (1 - risen(q)) * whereOn(q, 'bed') : 0);
   const where = q => {
     const p = place(q);
-    return { x: p.x, y: p.y + q.dropY - q.hop + sunk(q) };
+    return { x: p.x + (q.dx || 0), y: p.y + q.dropY - q.hop + sunk(q) };
   }; // its feet, as they are drawn
   // The same for any other part of it, with the way it has slid on its pad, and how far it leans.
   const partOf = (q, what) => {
@@ -1890,6 +1897,7 @@
       O[id] = 0;
       return;
     }
+    if (!list.length && id !== 'you' && TE.giants && TE.giants.lick(id, O[id])) return (O[id] = 0);
     if (!list.length || S.tongues.length > (S.calm ? 8 : 24)) return;
     const q = pick(list);
     if ((S.lickBank || 0) < 1) return; // a steady patter of tongues, however rich the pond is
@@ -2315,10 +2323,13 @@
     pads.clear();
     things.clear();
   }
+  // How much of its picture a leaf takes up. It lies flat, and none of them is higher than that. In the storm drain it is something else.
+  const padBox = () => (G().state.pond === 'drain' ? [0.03, 0.27, 0.97, 0.81] : [0.085, 0.27, 0.915, 0.8]);
   function padStamp(c, x, y, r, notch, z = 'near', side = 1, now) {
     if (TE.paperPond.pad(c, x, y, r, { notch, z, now, k: S.padK })) return;
     forget();
-    const R = Math.max(4, Math.ceil(r / 4) * 4), // a few sizes, so that nobody needs a new one for being a little smaller
+    const PAD = padBox(),
+      R = Math.max(4, Math.ceil(r / 4) * 4), // a few sizes, so that nobody needs a new one for being a little smaller
       key = R + ':' + notch.toFixed(2);
     let s = pads.get(key);
     if (!s) {
@@ -2331,13 +2342,13 @@
       pads.set(key, s);
     }
     const f = r * (S.padK || 1) * (now ? now.k : 1),
-      cv = TE.light.lit('pad' + key, s, z, side, (S.dpr * R) / 160);
+      cv = TE.light.lit('pad' + key, s, z, side, (S.dpr * R) / 160, { box: PAD });
     if (f < r * 0.03) return;
-    if (!now || !now.a) return c.drawImage(cv, x - f * 1.35, y - f * 0.95, f * 2.7, f * 1.9);
+    if (!now || !now.a) return TE.draw.part(c, cv, PAD, x - f * 1.35, y - f * 0.95, f * 2.7, f * 1.9);
     c.save();
     c.translate(x, y);
     c.rotate(now.a);
-    c.drawImage(cv, -f * 1.35, -f * 0.95, f * 2.7, f * 1.9);
+    TE.draw.part(c, cv, PAD, -f * 1.35, -f * 0.95, f * 2.7, f * 1.9);
     c.restore();
   }
   // Anything else that keeps its shape: painted once in a box of its own, given the light of the hour, and stamped.
@@ -2377,7 +2388,9 @@
   const leafOf = q => whereOn(q, q.hero ? 'leaf' : 'pad'),
     lotusAt = () => {
       const { x, y, rx } = leafOf(S.hero);
-      return [x + rx + S.hero.size * (TE.paperPond.now ? 0.17 : -0.02), y + S.hero.size * 0.05];
+      const z = S.hero.size,
+        [fx, fy] = S.flower;
+      return [x + rx + z * ((TE.paperPond.now ? 0.17 : -0.02) + fx - 1.04), y + z * (0.05 + fy - 0.02)];
     };
   function leaf(c, q, dip = 0) {
     const { x, y, rx } = leafOf(q),
@@ -2468,7 +2481,7 @@
     for (const fn of hooks.under) fn(c, q, at);
     const foot = { x: at.x + q.dx + (pose.x || 0), y: at.y + q.dip + q.dropY - q.hop + sink + (pose.y || 0), size: at.size || q.size },
       z = TE.light.zone(at.v === undefined ? q : at);
-    drawToad(c, id, foot.x, foot.y, foot.size, pose, S.dpr, z, sideOf(at));
+    drawToad(c, TE.variants.of(q), foot.x, foot.y, foot.size, pose, S.dpr, z, sideOf(at));
     for (const fn of hooks.worn) fn(c, q, pose, foot, z);
     c.globalAlpha = 1;
   }
@@ -2814,7 +2827,8 @@
           c.fillStyle = 'rgba(3,40,42,.35)';
           TE.paperPond.shadow(c, q.x, q.y + z * 0.02, z * 1.7) || c.fill();
         } else leaf(c, q, q.dip);
-        if (q.hero && st.pond === 'garden') {
+        const bloom = front => {
+          if (!q.hero || st.pond !== 'garden' || S.flower[1] > 0.1 !== front) return;
           const open = Math.round(10 * (1 - 0.62 * B.light().night) * (S.lotus === undefined ? 1 : S.lotus)) / 10; // it shuts at night, and when it is touched
           c.globalAlpha = S.seen;
           const [x, y] = lotusAt();
@@ -2824,8 +2838,10 @@
             plain: 0.7
           });
           c.globalAlpha = 1;
-        }
+        };
+        bloom(false);
         put(c, q);
+        bloom(true);
         if (q.hero && lamp) TE.light.belly(c, q, where(q), lamp.k);
         if (!q.hero && (q.id === 'wood' || allIce) && !S.others.includes(q)) ice(c, q);
         if (rock) c.restore();
@@ -2861,7 +2877,7 @@
           c.rotate(L.turn);
           c.translate(-mid.x, -mid.y);
         }
-        drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0, part: ['glide', (q.d < 0 ? 'left' : 'right') + (q.open > 0.3 ? 'open' : '')] }, S.dpr, 'near', sideOf(q));
+        drawToad(c, TE.variants.of(q), q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0, part: ['glide', (q.d < 0 ? 'left' : 'right') + (q.open > 0.3 ? 'open' : '')] }, S.dpr, 'near', sideOf(q));
         if (L) c.restore();
       }
       const mist = B.light().sky[1];
@@ -3194,6 +3210,9 @@
     tonguePath,
     newFly,
     waterY,
+    paint,
+    posed: (q, pose) => hooks.pose.forEach(fn => fn(q, pose)), // for somebody who is drawn elsewhere and is a toad all the same
+    seat,
     toadAt,
     onSelf,
     hasPad: q => !NO_PAD[q.id] && q.id !== 'clawed' && q.id !== 'glass',

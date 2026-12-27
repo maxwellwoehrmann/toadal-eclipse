@@ -78,12 +78,13 @@
     const S = TE.game.state,
       M = TE.moments,
       gerald = V.toads.find(q => q.name === 'Gerald'),
-      rest = V.toads.filter(q => q !== gerald).sort((a, b) => a.v - b.v),
+      giants = TE.giants.bed(), // who are the furthest away, and the first to go
+      rest = [...giants, ...V.toads.filter(q => q !== gerald).sort((a, b) => a.v - b.v)],
       gap = Math.min(0.09, 0.46 / Math.max(1, rest.length - 1)),
       shut = 1.42,
       last = rest.length ? shut + gap * (rest.length - 1) + 0.08 : shut - 0.2,
       rate = S.life.metas < 2 ? 1 : 2.3, // from the third life on it is told at more than twice the speed
-      B = (bye = { t: 0, n, dark, rate, deaf: 0.3, said: 0, kick: 0, left: 1, ticks: 0, look: { ...V.hero.look }, now: null });
+      B = (bye = { t: 0, n, dark, rate, deaf: 0.3, said: 0, kick: 0, left: 1, ticks: 0, look: { ...V.hero.look }, now: null, giants });
     curtain();
     hold(true);
     dusk(rate > 1 ? 0.2 : 0.45);
@@ -108,7 +109,7 @@
     V.leaving = V.noFlies = true;
     V.covered = () => B.t >= B.gloom[1]; // there is nothing to paint in the dark
     V.lookAt = whereOn(V.hero, 'face');
-    for (const q of V.toads) q.thinkIn = q.wake;
+    for (const q of [...giants, ...V.toads]) q.thinkIn = q.wake;
     V.bg.travel(NIGHT, 1150 / rate);
     if (M.now && !M.now.go) M.now.go = M.now.t; // something large was being licked. It can go home first
     for (const q of M.next.splice(0)) delete V.coming[q.mark.id]; // it is a souvenir already, only nobody has seen it fall
@@ -403,7 +404,7 @@
       c.fillStyle = alpha(DARK, k);
       c.fillRect(-20, -20, W + 40, H + 40);
     }
-    if (k > 0.05) for (const q of [...V.toads, V.hero]) eyes(c, q, k);
+    if (k > 0.05) for (const q of [...B.giants, ...V.toads, V.hero]) eyes(c, q, k);
     // how many, over your head, hats and all
     const a = ramp(B.t, B.lay[0], B.lay[0] + 0.12) * (1 - ramp(B.t, B.lay[1] + 0.12, B.lay[1] + 0.42));
     if (B.said && a > 0) {
@@ -591,7 +592,7 @@
   // Clear, with somebody in it who keeps turning over.
   function jelly(c, e, r) {
     if (TE.paperLives.jelly(c, e, r)) return;
-    const K = LOOKS[V.eggKind] || LOOKS.you,
+    const K = LOOKS[TE.variants.me() || V.eggKind] || LOOKS.you, // one of your rares has colours of its own
       w = Math.sin(V.t * 34) * e.wob * (V.calm ? 0.03 : 0.12),
       k = 1 + Math.sin(V.t * 1.7) * 0.02 + e.wob * (V.calm ? 0.01 : 0.06),
       turn = V.t * 0.5 + e.n * 1.2;
@@ -899,7 +900,7 @@
     const [x, y, a, k, deep] = lap(U);
     if (deep > -0.12 !== near) return;
     if (TE.paperLives.swim(c, V.hero.id, x, y, U, a, k, deep)) return;
-    const K = TE.light.look(V.hero.id, 'hero');
+    const K = TE.light.look(TE.variants.of(V.hero), 'hero');
     oval(c, x, y + U * 0.018, U * 0.052, U * 0.016);
     c.fillStyle = 'rgba(3,36,40,.28)';
     c.fill();
@@ -930,7 +931,7 @@
       s = lerp(0.32, 1, k * k),
       z = q.size * s,
       tail = 1 - k / 0.75,
-      K = TE.light.look(q.id, 'hero');
+      K = TE.light.look(TE.variants.of(q), 'hero');
     if (tail > 0 && !TE.paperLives.tail(c, q, y, z, tail))
       for (const [w, col] of [
         [z * 0.22, K.ink],
@@ -960,7 +961,7 @@
     c.save();
     c.translate(x, y);
     c.scale(s, s);
-    TE.toads.drawToad(c, q.id, 0, 0, q.size, { hats: q.hats, warts: q.warts, t: V.t, look: { x: 0, y: 0 }, who: q, ...pose }, V.dpr, 'hero', V.sideOf(q));
+    TE.toads.drawToad(c, TE.variants.of(q), 0, 0, q.size, { hats: q.hats, warts: q.warts, t: V.t, look: { x: 0, y: 0 }, who: q, ...pose }, V.dpr, 'hero', V.sideOf(q));
     c.restore();
   }
 

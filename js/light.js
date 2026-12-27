@@ -9,7 +9,7 @@
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
-  const { mix, alpha, hexToRgb } = TE.draw,
+  const { mix, alpha, hexToRgb, within } = TE.draw,
     { BOX, at: whereOn } = TE.toads;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const hex = v =>
@@ -179,6 +179,7 @@
   // o.eye: the look's eye, for the light around it at night. o.own: keeps more of its own colour in the evening.
   // o.fresh: anything that changes when the picture itself has been repainted.
   // o.tall: the bright edge goes all the way down (hats), and not only to the shoulders. o.plain: how much of it is left as it was.
+  // o.box: where there is anything on it at all, as shares of it: [left, top, right, bottom]. The rest is empty, and is left alone.
   // o.paper: it has been cut out of paper, and stands so far across the pond, 0 to 1. Then there is only a veil, and o.fresh is all that counts.
   function lit(key, base, z, side, u, o = {}) {
     if (!zones || !z) return base;
@@ -205,6 +206,8 @@
     s.fresh = o.fresh;
     const c = s.cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0);
+    const only = o.box && within(w, h, o.box);
+    if (only) keepTo(c, only);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'copy';
     c.drawImage(base, 0, 0);
@@ -248,6 +251,7 @@
       const e = edge.getContext('2d'),
         dx = -side * u,
         dy = (M.gone ? 0.35 : 0.8) * u;
+      if (only) keepTo(e, only);
       e.globalCompositeOperation = 'copy';
       e.drawImage(base, dx * 2.8, dy * 2.8);
       e.globalCompositeOperation = 'destination-in';
@@ -264,6 +268,7 @@
         e.fillStyle = g;
       }
       e.fillRect(0, 0, edge.width, edge.height);
+      if (only) e.restore();
       c.globalAlpha = Z.rim * (o.tall ? 0.7 : 1);
       c.drawImage(edge, 0, 0, w, h, 0, 0, w, h);
       c.globalAlpha = 1;
@@ -285,8 +290,15 @@
         c.fillRect(x - r, y - r, r * 2, r * 2);
       }
     }
+    if (only) c.restore();
     return s.cv;
   }
+  const keepTo = (c, q) => {
+    c.save();
+    c.beginPath();
+    c.rect(...q);
+    c.clip();
+  };
   // For something painted afresh each time, on a canvas of its own: the air, and nothing cleverer.
   function wash(c, w, h, z) {
     if (!zones || !z) return;
