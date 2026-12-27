@@ -219,6 +219,7 @@
       const k = b.t / b.life,
         r = b.r * (0.5 + 0.5 * k),
         y = b.y - V.U * 0.02 * k;
+      if (TE.paperCourt.bubble(c, b.x, y, b.r, k)) continue;
       oval(c, b.x, y, r, r);
       c.fillStyle = 'rgba(214,246,238,.28)';
       c.fill();
@@ -311,6 +312,7 @@
           z = q.size;
         if (k >= 1) return;
         const toe = whereOn(q, 'toe');
+        if (TE.paperCourt.tap(c, toe.x, toe.y, z, k)) return;
         c.save();
         c.translate(toe.x, toe.y);
         for (const a of [-1.9, -1.1, -0.3]) {
@@ -661,6 +663,7 @@
     c.globalAlpha = 1;
   }
   function hill(c, q, t) {
+    if (TE.paperCourt.hill(c, q, t)) return;
     const L = V.bg.light(),
       k = q.size / 100,
       up = eOut(ramp(t, 0, 1.05)),
@@ -706,6 +709,7 @@
   }
   // A swelling in the mud.
   function dome(c, q, b) {
+    if (TE.paperCourt.swell(c, q, b)) return;
     const z = q.size,
       swell = (x, k, h) => {
         c.beginPath();
