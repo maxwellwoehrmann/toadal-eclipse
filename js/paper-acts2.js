@@ -113,12 +113,14 @@
 
   /* ---------- the small pictures ---------- */
   // 100 units is what acts-d.js calls its size. (0, 0) is the middle of it, or the ground if it stands on some. at: how large it gets at the most, as a
-  // share of the pond. box: [left, top, right, bottom], with room for its shadow
+  // share of the pond. box: [left, top, right, bottom], with room for its shadow and none for anything else (workshop/paper/snug.js says how much): what is
+  // empty costs as much as the rest as soon as it is turned. There can be one box for each number of it, and for each blood.
   const PIC = (P.PIC = {});
   P.pic = (id, m = 'storm', i = 0) => {
     const q = PIC[id];
     if (!q || !on()) return null;
-    const [l, t, r, b] = q.box,
+    const own = q.box[m] || q.box,
+      [l, t, r, b] = own[0].length ? own[Math.min(i, own.length - 1)] : own,
       k = clamp((q.at * V.U * V.dpr) / 100, 0.12, 5);
     return cut(id + '.' + m + '.' + i, l, t, r - l, b - t, k, h => q.fn(h, i, m), 11 + i * 7);
   };
@@ -135,7 +137,7 @@
 
   // The weather. Three sheets of cloud, each of them cut from the same few discs
   PIC.cloud = {
-    box: [-116, -78, 114, 54],
+    box: [[-101, -65, 99, 41], [-91, -66, 99, 44], [-98, -59, 101, 42]],
     at: 0.5,
     fn(h, i, m, sky = SKY[m]) {
       const r = n => hash(n + i * 31, 5),
@@ -171,10 +173,10 @@
       h.slit([[(d * 4.1 - 2.9) * z, -8.6 * z], [d * 4.1 * z, -7 * z], [(d * 4.1 + 2.9) * z, -8.8 * z]], 1.3 * z);
     }
   };
-  PIC.roast = { box: [-62, -60, 60, 66], at: 0.09, fn: (h, i, m) => toasted(h, m === 'gold') };
+  PIC.roast = { box: [-42, -37, 42, 47], at: 0.09, fn: (h, i, m) => toasted(h, m === 'gold') };
   // For one blink you can see right through it. Flies do not have bones. Nobody has told this one.
   PIC.bones = {
-    box: [-62, -60, 62, 66],
+    box: [-56, -41, 55, 47],
     at: 0.1,
     fn(h) {
       const D = '#1a2740',
@@ -191,7 +193,7 @@
   };
   // The same one, on ice: a block of tracing paper, and two sides of it folded back
   PIC.cube = {
-    box: [-60, -62, 62, 60],
+    box: [-51, -52, 52, 51],
     at: 0.1,
     fn(h) {
       const ICE = '#a9d0d8';
@@ -205,7 +207,7 @@
     }
   };
   PIC.hail = {
-    box: [-54, -52, 52, 56],
+    box: [-57, -53, 54, 57],
     at: 0.036,
     fn(h) {
       const p = h.piece([[-44, 4], [-32, -34], [2, -44], [38, -28], [45, 8], [26, 38], [-14, 42]], '#dfeeee', { lift: 2.4, edge: 1 });
@@ -213,7 +215,7 @@
     }
   };
   PIC.petal = {
-    box: [-46, -56, 46, 58],
+    box: [-46, -54, 43, 55],
     at: 0.034,
     fn(h, i, m) {
       const col = { storm: '#8ba3d6', frost: LILY, ember: '#df7634', moon: '#c4b7df', gold: '#e7b53b', moss: '#f0dcc0' }[m],
@@ -222,10 +224,10 @@
     }
   };
   // A coin. There is a fly on it, because that is what money is here.
-  PIC.coin = { box: [-54, -52, 52, 56], at: 0.062, fn: (h, i, m) => money(h, 0, 0, 1, m) };
+  PIC.coin = { box: [-54, -53, 53, 55], at: 0.062, fn: (h, i, m) => money(h, 0, 0, 1, m) };
   // Somebody has put it up on your lily pad, to be on the safe side.
   PIC.rod = {
-    box: [-30, -242, 28, 12],
+    box: [-23, -240, 22, 10],
     at: 0.3,
     fn(h) {
       const D = '#a8701f';
@@ -242,7 +244,7 @@
 
   // Fire: three sheets, and four ways of standing there
   PIC.flame = {
-    box: [-46, -124, 48, 16],
+    box: [[-38, -115, 38, 12], [-38, -107, 37, 12], [-38, -121, 39, 12], [-37, -103, 38, 12]],
     at: 0.13,
     fn(h, i, m) {
       const [tx, ty, side] = [[6, -112, -22], [-10, -104, 18], [2, -118, -26], [12, -100, 24]][i],
@@ -271,7 +273,7 @@
 
   /* ---------- what grows ---------- */
   PIC.bloom = {
-    box: [-54, -120, 54, 12],
+    box: [[-40, -116, 45, 7], [-40, -104, 37, 7], [-40, -106, 51, 7]],
     at: 0.17,
     fn(h, i, m) {
       const G = GREEN[m],
@@ -299,7 +301,7 @@
     }
   };
   PIC.green = {
-    box: [-54, -100, 54, 12],
+    box: [[-43, -68, 44, 9], [-42, -88, 47, 7], [-43, -72, 45, 7], [-36, -96, 39, 7]],
     at: 0.16,
     fn(h, i, m) {
       const col = GREEN[m].leaf;
@@ -335,7 +337,7 @@
   };
   // Some people call them toadstools. Nobody here has ever sat on one.
   PIC.shroom = {
-    box: [-54, -88, 54, 12],
+    box: [[-43, -82, 46, 11], [-50, -74, 58, 11]],
     at: 0.15,
     fn(h, i, m) {
       const cap = GREEN[m].cap,
@@ -357,7 +359,7 @@
   };
   // The one thing that grows only there.
   PIC.rare = {
-    box: [-62, -136, 60, 14],
+    box: { storm: [-49, -133, 51, 7], frost: [-43, -116, 47, 7], ember: [-44, -128, 43, 14], moon: [-48, -133, 51, 7], gold: [-52, -131, 53, 8], moss: [-48, -134, 47, 10] },
     at: 0.18,
     fn(h, i, m) {
       const G = GREEN[m].leaf;
@@ -430,7 +432,7 @@
   };
   // The leaf of something that has been told not to grow any further, and half of a palm.
   PIC.big = {
-    box: [-96, -194, 92, 12],
+    box: [[-92, -192, 90, 11], [-55, -183, 71, 12]],
     at: 0.24,
     fn(h, i, m) {
       const G = GREEN[m].leaf;
@@ -468,7 +470,7 @@
   };
   // Hanging in from the top, and at the end of it a flower.
   PIC.vine = {
-    box: [-48, -8, 46, 246],
+    box: [[-35, -9, 41, 247], [-42, -9, 43, 183]],
     at: 0.18,
     fn(h, i, m) {
       const { leaf: G, petal, eye } = GREEN[m],
@@ -488,7 +490,7 @@
   };
   // A piece of the bank, once it has let itself go.
   PIC.turf = {
-    box: [-64, -46, 64, 18],
+    box: [-65, -44, 67, 19],
     at: 0.22,
     fn(h, i, m) {
       const { leaf: G, petal } = GREEN[m],
@@ -505,7 +507,7 @@
   };
   // It does grow on trees after all.
   PIC.tree = {
-    box: [-98, -202, 98, 12],
+    box: [-90, -199, 89, 10],
     at: 0.22,
     fn(h) {
       const G = '#6f8f34',
@@ -525,7 +527,7 @@
   // Tracing paper, folded into a stone: whoever is inside is painted by the pond itself, and one sees them through it. How it is cut says whose it is.
   const PANE = { storm: ['#c4dbe6', '#6f94b4'], frost: ['#dcedee', '#6fa3b4'], ember: ['#efb474', '#a8442a'], moon: ['#dcd2e6', '#8279b0'], gold: ['#f0cc68', '#b0761f'], moss: ['#d6e8d8', '#6f9f8c'] };
   PIC.crystal = {
-    box: [-82, -82, 80, 84],
+    box: { storm: [-79, -70, 49, 67], frost: [[-78, -77, 78, 78], [-65, -67, 65, 67], [-80, -79, 80, 80]], ember: [-48, -70, 49, 67], moon: [-48, -70, 49, 67], gold: [-55, -61, 53, 63], moss: [-79, -79, 78, 80] },
     at: 0.12,
     fn(h, i, m) {
       const [pane, dark] = PANE[m];
@@ -568,7 +570,7 @@
   };
   const star = (x, y, r, slim = 0.24) => round(8, (a, i) => [x + Math.sin(a) * (i & 1 ? r * slim : r), y - Math.cos(a) * (i & 1 ? r * slim : r), 1]);
   PIC.shard = {
-    box: [-52, -56, 54, 56],
+    box: [[-49, -54, 49, 40], [-42, -36, 46, 53], [-34, -53, 34, 53]],
     at: 0.05,
     fn(h, i, m) {
       const [pane, dark] = PANE[m],
@@ -577,7 +579,7 @@
     }
   };
   PIC.flake = {
-    box: [-54, -54, 52, 56],
+    box: [[-57, -53, 54, 56], [-45, -41, 43, 46]],
     at: 0.03,
     fn(h, i) {
       if (i) return void h.piece(ell(0, 0, 34, 33, 0, 9), LILY, { lift: 2 });
@@ -588,7 +590,7 @@
 
   /* ---------- what is left afterwards ---------- */
   PIC.cinder = {
-    box: [-46, -46, 46, 48],
+    box: [-45, -45, 46, 48],
     at: 0.042,
     fn(h) {
       h.piece([[-34, 6], [-22, -30], [10, -38], [38, -10], [28, 28], [-10, 36]], '#4a2a22', { lift: 2.4 });
@@ -598,7 +600,7 @@
   };
   PIC.meringue = {
     // sponge, ice, and a hat that has seen a flame
-    box: [-60, -86, 58, 38],
+    box: [-60, -86, 58, 43],
     at: 0.07,
     fn(h) {
       const s = h.piece([[-45, 4, 1], [-38, 26], [-20, 32], [22, 32], [38, 25], [45, 4, 1]], '#c08a4a', { lift: 2.4 });
@@ -611,7 +613,7 @@
   };
   PIC.candle = {
     // on a leaf, because it has to get home by itself
-    box: [-72, -56, 68, 30],
+    box: [-68, -56, 67, 32],
     at: 0.082,
     fn(h) {
       const G = '#4f8463',
@@ -624,7 +626,7 @@
     }
   };
   PIC.toast = {
-    box: [-58, -62, 56, 62],
+    box: [-61, -58, 57, 57],
     at: 0.072,
     fn(h) {
       const slice = k => [[-36 * k, 49 * k, 1], [-39 * k, -6 * k, 1], [-53 * k, -26 * k], [-42 * k, -48 * k], [-18 * k, -51 * k], [0, -55 * k], [20 * k, -51 * k], [43 * k, -47 * k], [53 * k, -25 * k], [39 * k, -6 * k, 1], [37 * k, 48 * k, 1], [0, 52 * k]];
@@ -638,7 +640,7 @@
   };
   PIC.drop = {
     // it is going up, so the tail of it is underneath
-    box: [-42, -46, 40, 62],
+    box: [-44, -46, 41, 70],
     at: 0.03,
     fn(h) {
       const p = h.piece([[0, 56, 1], [-12, 28], [-32, 6], [-28, -26], [0, -39], [28, -26], [32, 6], [12, 28]], '#9fcbd6', { lift: 2.2 });
@@ -646,7 +648,7 @@
     }
   };
   PIC.leaf = {
-    box: [-40, -62, 40, 66],
+    box: [-38, -62, 36, 71],
     at: 0.05,
     fn(h, i) {
       const col = i ? '#d98a2e' : '#e2bb4c',
@@ -703,7 +705,7 @@
     },
     ROUND = { storm: '#35456a', frost: '#8fc0d0', ember: '#ee9032', moon: '#e6deea', gold: '#e4a836', moss: '#66b0a6' };
   PIC.core = {
-    box: [-58, -56, 56, 60],
+    box: [-53, -52, 53, 53],
     at: 0.38,
     fn(h, i, m) {
       const p = h.piece(disc, ROUND[m], { lift: 2.6, edge: 0.8, turn: 11, soft: 0.4 });
@@ -713,7 +715,7 @@
   };
   // The side of it that is away from the light: a flat shadow, and it has an edge.
   PIC.dusk = {
-    box: [-56, -56, 56, 56],
+    box: [-52, -22, 33, 52],
     at: 0.38,
     fn(h) {
       const p = h.path(h.outline(ell(0, 0, 50.6, 50.6, 0, 30), { cut: 0 }));
@@ -863,6 +865,7 @@
     const deep = U * { fire: [0.092, 0.058, 0.026], night: [0.15, 0.1, 0.05], rays: [0.034, 0.018, 0], leaves: [0.056, 0.034, 0] }[kind][j],
       r = n => hash(n + frame * 97, 70 + j),
       L = [],
+      far = [], // how far in it comes: below, on the right, above, on the left
       wide = { fire: 0.075, night: 0.21, rays: 0.036, leaves: 0.068 }[kind] * U * (1 - j * 0.1),
       f = kind === 'fire',
       // once round: where, which way it goes there, how far that side comes in
@@ -870,7 +873,8 @@
     let m = 0;
     for (const [x, y, dx, dy, l, nx, ny, k] of sides) {
       const n = Math.max(3, Math.round(l / wide)),
-        at = (u, d) => [x + dx * l * u + nx * d * deep * k, y + dy * l * u + ny * d * deep * k];
+        side = far.length,
+        at = (u, d) => ((far[side] = Math.max(far[side] || 0, d * deep * k)), [x + dx * l * u + nx * d * deep * k, y + dy * l * u + ny * d * deep * k]);
       for (let i = 0; i < n; i++, m++) {
         const u = i / n,
           v = (i + 1) / n;
@@ -887,8 +891,34 @@
     }
     p = way(L);
     p.rect(-W, -H, 3 * W, 3 * H);
+    p.far = far;
     edges.set(key, p);
     return p;
+  }
+  // Once they are all the way in they stay as they are. Then there are four strips of it, and what is in the middle of the pond costs nothing.
+  let still = { of: '', at: new Map() };
+  function strips(kind, W, H, U, f, sheets) {
+    const of = [kind, W, H, V.dpr].join();
+    if (still.of !== of) still = { of, at: new Map() };
+    if (!still.at.has(f)) {
+      const far = [0, 1, 2, 3].map(i => Math.min(Math.ceil(Math.max(...RIMS[kind].map((_, j) => edge(kind, W, H, U, j, kind === 'fire' ? (f + j) % 3 : 0).far[i])) + 4), i & 1 ? W / 2 : H / 2) | 0),
+        [low, right, top, left] = far;
+      still.at.set(f, [[0, 0, W, top], [0, H - low, W, low], [0, top, left, H - top - low], [W - right, top, right, H - top - low]].filter(q => q[2] > 0 && q[3] > 0).map(([x, y, w, h]) => {
+        // from one whole dot to another, or it would be blurred
+        const D = V.dpr,
+          [x0, y0, x1, y1] = [Math.floor(x * D), Math.floor(y * D), Math.ceil((x + w) * D), Math.ceil((y + h) * D)],
+          cv = Object.assign(document.createElement('canvas'), { width: x1 - x0, height: y1 - y0 }),
+          c = cv.getContext('2d');
+        // two of them never have the same dot
+        c.beginPath();
+        c.rect(0, y ? Math.round(y * D) - y0 : 0, x1 - x0, Math.round((y + h) * D) - Math.round(y * D));
+        c.clip();
+        c.setTransform(D, 0, 0, D, -x0, -y0);
+        sheets(c, f);
+        return { cv, x: x0, y: y0 };
+      }));
+    }
+    return still.at.get(f);
   }
   const RIM = { '255,112,30': 'fire', '255,72,24': 'fire', '14,18,64': 'night', '255,190,50': 'rays', '110,190,60': 'leaves' },
     RIMS = { fire: ['#c8472a', '#e8883a', '#f6d68a'], night: ['#1c2650', '#172045', '#131a3a'], rays: ['#c8902c', GOLD], leaves: ['#5b8f3a', '#86a94a'] };
@@ -930,21 +960,29 @@
       c.fillRect(-10, -10, W + 20, H + 20);
       c.globalAlpha = 1;
     }
-    RIMS[kind].forEach((col, j) => {
-      const q = 1 - soft(clamp(k * 1.3 - j * 0.15)),
-        f = kind === 'fire' ? (beat(3, 5) + j) % 3 : 0;
-      c.save();
-      c.translate(W / 2, H / 2 + (kind === 'fire' ? far * q : 0));
-      c.scale(1 + (2 * far * q) / W, 1 + (kind === 'fire' ? 0 : (2 * far * q) / H));
-      c.translate(-W / 2, -H / 2);
-      const p = edge(kind, W, H, V.U, j, f);
-      if (night) {
-        c.globalAlpha = 0.24;
-        c.fillStyle = col;
-        c.fill(p, 'evenodd');
-      } else lay(c, p, col, thick() * 1.2, { rule: 'evenodd' });
-      c.restore();
-    });
+    const sheets = (c, beat, q = () => 0) =>
+        RIMS[kind].forEach((col, j) => {
+          const d = far * q(j);
+          c.save();
+          c.translate(W / 2, H / 2 + (kind === 'fire' ? d : 0));
+          c.scale(1 + (2 * d) / W, 1 + (kind === 'fire' ? 0 : (2 * d) / H));
+          c.translate(-W / 2, -H / 2);
+          const p = edge(kind, W, H, V.U, j, kind === 'fire' ? (beat + j) % 3 : 0);
+          if (night) {
+            c.globalAlpha = 0.24;
+            c.fillStyle = col;
+            c.fill(p, 'evenodd');
+          } else lay(c, p, col, thick() * 1.2, { rule: 'evenodd' });
+          c.restore();
+        }),
+      out = j => 1 - soft(clamp(k * 1.3 - j * 0.15)),
+      f = kind === 'fire' ? beat(3, 5) : 0,
+      m = c.getTransform();
+    if (RIMS[kind].some((_, j) => out(j) > 0.001) || m.a !== V.dpr || m.b || m.e % 1 || m.f % 1) sheets(c, f, out);
+    else {
+      c.setTransform(1, 0, 0, 1, m.e, m.f);
+      for (const q of strips(kind, W, H, V.U, f, sheets)) c.drawImage(q.cv, q.x, q.y);
+    }
     c.restore();
     return true;
   };
