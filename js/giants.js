@@ -1562,6 +1562,7 @@
     Object.assign(sign, { x, y: y - h / 2, w, h });
     c.translate(x, y + bob);
     c.scale(V.calm ? 1 : past(k), V.calm ? 1 : past(k));
+    if (TE.paperRares.tag(c, 0, 0, n ? [[n, '#6b3f08'], [text]] : [[text]], z, { gold: !sign.can, w, h })) return c.restore();
     c.globalAlpha = Math.min(1, k * 1.4);
     const slip = cutOut.sign(c, w, h, z, !sign.can);
     if (!slip) {
