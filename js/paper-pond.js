@@ -799,7 +799,7 @@
   // It is worked out at once when nobody has seen it yet: when one comes to a pond, begins a life, or comes back to the page. After that only while
   // something else is changing the light anyway, one hour into the next, rain that sets in, or while something lies over the pond, and then one lot
   // is laid over the other slowly. Nothing jumps, and nothing grows or shrinks in front of anybody.
-  const SIZES = [1, 0.86, 0.72, 0.58, 0.46],
+  const SIZES = [1, 0.86, 0.72, 0.58, 0.46, 0.34], // the last one only for a blade
     FADE = 2.4;
   let row = null, // the sizes, while a front is being painted
     nth = 0,
@@ -819,20 +819,21 @@
     const k = P.short(x, y, h, lean, wd.length ? wd[0] / 2 : 0);
     return k === 1 ? [x, y, h, lean, sway, ...wd] : [x, y, h * k, lean * k, sway * k, ...wd.map(v => v * Math.sqrt(k))];
   };
-  // The faces there are: [left, right, top, bottom]
+  // The faces there are, from above the eyes to below the mouth: [left, right, top, bottom]
   function faces(H) {
     const V = TE.scene,
       at = TE.toads.at,
-      out = V.toads
-        .filter(q => !q.on && !q.up)
-        .map(q => {
-          const half = at(q, 'half') * 0.62;
-          return [q.x - half, q.x + half, q.y - q.size * 0.9, q.y - q.size * 0.3, q];
-        });
-    for (const q of out) {
-      const top = at(q[4], 'top').y - (q[4].hop || 0);
-      q[2] = top;
-      q[3] = lerp(top, q[4].y, 0.62);
+      out = [];
+    for (const q of [...V.toads.filter(q => !q.on && !q.up), ...V.others]) {
+      const half = at(q, 'half') * 0.56,
+        mouth = at(q, 'mouth'),
+        eyes = at(q, 'eyes') || [],
+        head = at(q, 'top');
+      if (!(half > 0) || !head) continue;
+      const x = mouth ? mouth.x : q.x,
+        top = eyes.length ? Math.min(...eyes.map(e => e.y - e.ry * 1.5)) : head.y,
+        low = mouth ? mouth.y + q.size * 0.09 : lerp(head.y, q.y, 0.62);
+      if (low > top) out.push([Math.min(x - half, ...eyes.map(e => e.x - e.rx)), Math.max(x + half, ...eyes.map(e => e.x + e.rx)), top, low]);
     }
     const web = V.hz * H * 0.7;
     if (V.susanAt && TE.game.state.flags.susan) out.push([V.U * 0.03, V.U * 0.12, web + V.U * 0.04, web + V.U * 0.13]); // what hangs lowest in her web
@@ -858,7 +859,7 @@
   }
   // What a size costs: whoever is hidden by it, more so if there is something in front of them already, and what is missing of the plant.
   const NONE = 0.5,
-    price = (gone, load, k) => gone.reduce((v, q, n) => v + q * 5 * (1 + 7 * (load[n] || 0)), 0) + (1 - k) * 0.55,
+    price = (gone, load, k) => gone.reduce((v, q, n) => v + q * 8 * (1 + 7 * (load[n] || 0)), 0) + (1 - k) * 0.55,
     add = (gone, load) => gone.forEach((q, n) => (load[n] = (load[n] || 0) + q));
   // One after the other, each with those before it in mind. Of three blades one may go sooner than the other two. A 'leaf' and a 'thing' always stay.
   function sizesFor(list, all, u) {
@@ -868,11 +869,12 @@
           least = 1e9,
           its = [];
         for (const k of SIZES) {
+          if (q.is && k < 0.4) break;
           const gone = hides(q, k, all, u),
             v = price(gone, load, k);
           if (v < least - 1e-6) (least = v), (best = k), (its = gone);
         }
-        const none = q.is === 'leaf' || q.is === 'thing' ? 1e9 : q.is || !(i % 3) ? NONE : NONE * 1.5,
+        const none = q.is === 'leaf' || q.is === 'thing' ? 1e9 : q.is || !(i % 3) ? NONE : NONE * 1.3,
           alone = its.reduce((v, n) => v + n, 0);
         if (least <= none) add(its, load);
         return { best, alone, head: q.is === 'head', none, k: least > none ? 0 : best };
@@ -909,7 +911,7 @@
     }
     if (Math.abs((s.rain || 0) - wet.now) > 0.002) Object.assign(wet, { now: s.rain || 0, till: s.t + 0.5 });
     const night = V.only || V.egg, // the toads are not to be seen then
-      key = [P.now.pond, W, H, away, TE.game.state.life.metas].join(),
+      key = [P.now.pond, W, H, away, TE.game.state.life.metas, !!V.lane].join(), // the lane: once it is there everybody has moved up
       fresh = !plan.row || (!night && plan.key !== key);
     if (fresh || (!night && !plan.was && s.t > plan.next && busy(s))) {
       plan.next = s.t + 4;
