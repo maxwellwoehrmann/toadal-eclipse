@@ -1044,6 +1044,7 @@
   }
   // What it was lying on, once there is nothing lying on it: the back of it, and then the front.
   function bed(c, e, x, y, size, front, o = {}) {
+    if (TE.paperNest.bed(c, e, x, y, size, front, o)) return;
     const P = plan(e),
       s = size / 100;
     c.drawImage(other(P, pictures(P, size * (o.dpr || 2)), front ? 'under' : 'over', o), x + BOX.x * s, y + BOX.y * s, BOX.w * s, BOX.h * s);
@@ -1230,6 +1231,7 @@
   // How much room somebody takes up, whoever draws them: measured once, from the picture.
   const rooms = new Map();
   function room(name) {
+    if (TE.paperNest.on) return TE.paperNest.room(name);
     const id = LOOKS[name].base || name;
     let m = rooms.get(id);
     if (m) return m;
@@ -1459,6 +1461,7 @@
 
   /* ---------- all of it ---------- */
   function draw(c, e, x, y, size, o = {}) {
+    if (TE.paperNest.egg(c, e, x, y, size, o)) return;
     if (!(size > 0)) return;
     const P = plan(e),
       t = o.t || 0,

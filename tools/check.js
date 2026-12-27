@@ -2166,7 +2166,7 @@ seed = dice;
   TE.scene = { join: none, stage: {}, puffUp: none, dpr: 1 };
   TE.audio = { SFX: {}, kit: {} };
   TE.answers = { THINGS: [], inOrder: none };
-  for (const f of [...files.slice(0, files.indexOf('light')), 'giants']) require(J(f + '.js')); // everybody who draws a toad
+  for (const f of [...files.slice(0, files.indexOf('light')), 'paper-giants', 'giants']) require(J(f + '.js')); // everybody who draws a toad
   const V = TE.scene,
     kinds = X.ABILITIES.map(q => q.id);
   for (const [W, H, hudW, hudH] of [[390, 380, 230, 62], [360, 300, 240, 62], [840, 800, 390, 93], [760, 414, 390, 93], [476, 390, 300, 62], [1400, 1100, 420, 93]]) {
@@ -2438,13 +2438,18 @@ seed = dice;
             ? t[k]
             : (...a) => {
                 if (a.some(v => typeof v === 'number' && !isFinite(v))) wrong.push(String(k));
-                return /Gradient/.test(k) ? { addColorStop() {} } : k === 'getImageData' ? { data: new Uint8Array(a[2] * a[3] * 4) } : { a: 1, b: 0 };
+                return /Gradient/.test(k) ? { addColorStop() {} } : /^(get|create)ImageData$/.test(k) ? { data: new Uint8Array(a[a.length - 2] * a[a.length - 1] * 4) } : { a: 1, b: 0, setTransform() {} };
               },
         set: (t, k, v) => ((t[k] = v), true)
       }
     );
   globalThis.document = { createElement: () => ({ getContext: () => pen }) };
-  for (const f of ['toads', 'variants', 'eggs']) require(J(f + '.js'));
+  globalThis.DOMMatrix = class {}; // the eggs that are cut out of paper ask for these two
+  globalThis.Path2D = function () {
+    return pen;
+  };
+  for (const f of ['toads', 'variants', 'paper-nest', 'eggs']) require(J(f + '.js'));
+  if (TE.sheets) TE.sheets.off = true; // there is no paper to be had in here
   const g = fresh(),
     S = g.state,
     R = g.rares,
@@ -2474,6 +2479,7 @@ seed = dice;
   ok(seen.size === 260, 'and no two of them are the same: ' + seen.size);
   E.draw(pen, { u: 0, a: { k: 'dart', l: R.make(2, 'dart').l, e: ['frost'] }, b: { k: 'cane', l: R.make(1, 'cane').l, e: ['gold'] }, secs: 100, left: 60, warm: 0, s: 77, c: {} }, 0, 0, 60, { t: 1, k: 0.4 });
   ok(!wrong.length, 'not even one that nobody has laid');
+  if (TE.sheets) TE.sheets.off = false;
 }
 {
   // However an egg gets there, it says when it is ready, once.
@@ -3598,6 +3604,16 @@ seed = dice;
   const ROWS = ['hero', 'near', 'mid', 'far', 'bank'];
   if (Object.keys(casts).length)
     ok(data.light && ['dawn', 'noon', 'dusk', 'night', 'gone'].every(h => ROWS.every(z => data.light.veils[h][z])) && data.light.weather.rain && data.light.weather.after, 'light has been taken in as well');
+
+  // A rare one is dressed by outlines that belong to the pictures of its kind (paper-kin.js). Whoever has been baked anew has to be traced anew.
+  if (Object.keys(casts).length) {
+    const R = data['kin-regions'];
+    for (const id in casts) ok(R.spots[id + '.P.rest'] && R.rim[id + '.P.rest'] && (R.mean[id + '.P.rest'] || R.mean[id + '.far']), id + ' has places for markings: node workshop/paper/regions.js');
+    for (const [id, list] of Object.entries(R.of)) {
+      ok(things[id] && things[id].at[0].length === list.length, id + ' has outlines for each of its pictures, and no older ones');
+      ok(list.every(q => [...q.matchAll(/([A-Z])(-?\d+)/g)].every(([, k, n]) => k === 'U' || R.line[n])), id + ' has all of its outlines');
+    }
+  }
 
   // Whoever lays a picture down asks for it by its name. If there is a mistake in it nothing complains: it is painted by hand for ever, or it is
   // the first picture and not the one that was meant. So whatever the code calls by name has to be there, as soon as anything of its family is.

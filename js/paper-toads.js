@@ -199,7 +199,8 @@
     if (h.warts && on !== undefined) s = dotted(h, s, on, lv, limp);
     return { cv: lit(s.key, s.cv, h.z, 1), x: s.x, y: s.y, base: s.cv };
   }
-  const pile = () => TE.sheets.pile;
+  const pile = () => TE.sheets.pile,
+    worn = () => (TE.paperKin ? TE.paperKin.now() : ''); // what a rare one looks like (paper-kin.js)
   // Cut anew for each of the eight steps of his stomach, one row of dots after the other.
   function wider(h, s) {
     const key = s.key + 'g' + h.grow,
@@ -363,7 +364,7 @@
       V = TE.scene,
       only = pose.only || '', // back: him alone. front: whatever lies on him. moon: what shines in him
       m = who && !only ? mind(who) : null,
-      px = snug(id, size * dots),
+      px = pose.cut || snug(id, size * dots), // cut: it is the size it is, and he has a drawer of his own
       u = px / 100,
       h = { id, px, u, z, A, grow: Math.round(clamp((pose.full || 0) / 5) * 8), warts: Math.min(pose.warts || 0, A.warts && A.warts.places ? A.warts.places.length : 0) },
       airs = who ? who.breath || 0 : 0,
@@ -870,7 +871,7 @@
       return name && TE.sheets.cut(name, px, 'rest', 100);
     }
     if (!has(id + '.L.body')) return has(id + '.L.rest') ? TE.sheets.cut(id + '.L.rest', px, 'rest', 100) : null;
-    const key = id + '.L@' + px.toFixed(2) + 'g' + grow,
+    const key = id + '.L@' + px.toFixed(2) + 'g' + grow + worn(),
       old = pile().get(key);
     if (old) return old;
     const x = Math.ceil(px * 1.6),
@@ -885,7 +886,7 @@
     const little = !!whole(id, 40),
       BOX = TE.toads.BOX,
       step = Math.max(24, Math.ceil(px / 24) * 24),
-      key = 'box' + id + '@' + step + 'f' + full,
+      key = 'box' + id + '@' + step + 'f' + full + worn(),
       old = pile().get(key);
     if (old) return old.cv;
     const s = whole(id, step * (little ? T().casts[id].fit : 1), !little, full);
@@ -908,7 +909,7 @@
   P.eyes = function (c, q, at, look, lid, k, one) {
     if (!TE.toads.cutOut(q)) return false;
     const A = T().casts[q.id],
-      { iris, pupil } = TE.toads.LOOKS[q.id].eye,
+      { iris, pupil } = TE.toads.LOOKS[TE.variants.of(q)].eye,
       u = at.size / 100;
     c.save();
     c.globalAlpha = k;
@@ -988,15 +989,17 @@
       [[0.5, -1], [0.3, -0.76], [0.38, -0.6], [-0.02, -0.42]],
       [[0.86, 0.06], [0.52, -0.12], [0.4, -0.3], [-0.02, -0.42]]
     ];
+  // How high his ice is, in units. Over somebody who lies in the water it is only a sheet.
+  const thickOf = (q, A) => Math.min(-A.top[1] + 6, 126) * (swims(q) ? FLAT : 1);
   function block(q, px, much) {
     const n = (q.i || 0) % BLOCKS.length,
-      key = 'ice' + [q.id, n, much, px.toFixed(2)],
+      key = 'ice' + [q.id, n, much, px.toFixed(2), swims(q)],
       old = pile().get(key);
     if (old) return old;
     const A = T().casts[q.id],
       u = px / 100,
       w = Math.min(A.half * 1.03, 112) * u,
-      h = Math.min(-A.top[1] + 6, 126) * u,
+      h = thickOf(q, A) * u,
       x = Math.ceil(w * 1.1 + 3),
       y = Math.ceil(h * 1.12 + 3),
       low = Math.max(1, ((A.low + 5) * u) / (0.21 * h)), // down to the tips of his fingers
@@ -1064,7 +1067,7 @@
       dots = Math.hypot(m.a, m.b),
       s = block(q, snug(q.id, long * dots), Math.round(o.fill * 4)),
       w = (Math.min(A.half * 1.03, 112) * long) / 100,
-      h = (Math.min(-A.top[1] + 6, 126) * long) / 100,
+      h = (thickOf(q, A) * long) / 100,
       broke = o.since >= 0 && o.since < 0.2;
     c.save();
     if (!broke && o.back < 1) {
@@ -1109,21 +1112,25 @@
   // corners of the pond, but worked out in such a way that in a full one, on a telephone and on a large screen, everybody can be seen, and so can you.
   // A kind that is not in here stays where it was.
   const PLACES = {
-    common: [[0.392, -0.02], [0.616, -0.02], [0.84, -0.02], [0.728, -0.02], [0.285, -0.02]], // the last one used to be behind your hat, and it looked as if that had a tongue
-    peeper: [[0.217, 0.168], [0.268, 0.21], [0.118, 0.18], [0.148, 0.383], [0.182, 0.137]],
-    redeye: [[0.722, 0.138], [0.915, 0.234], [0.953, 0.157], [0.799, 0.208]],
-    bullfrog: [[0.92, 0.507], [0.952, 0.657], [0.904, 0.8]],
-    dart: [[0.125, 0.117], [0.26, 0.112], [0.059, 0.175], [0.32, 0.123]],
-    surinam: [[0.76, 0.715], [0.274, 0.462], [0.818, 0.53]],
-    wood: [[0.785, 0.086], [0.871, 0.125], [0.672, 0.079]],
-    cane: [[0.168, 0.345], [0.035, 0.353], [0.162, 0.621], [0.04, 0.517], [0.046, 0.709]],
-    spadefoot: [[0.289, 0.879], [0.218, 1.041], [0.041, 0.846]],
-    glass: [[0.712, 0.236], [0.857, 0.251], [0.792, 0.45]],
-    goliath: [[0.13, 0.11], [0.95, 0.111]],
-    clawed: [[0.964, 0.325], [0.041, 0.117]],
-    axolotl: [[0.769, 1.039], [0.907, 1.083], [0.623, 1.031]],
-    purple: [[0.265, 0.812]]
+    // the last one used to be behind your hat, and it looked as if that had a tongue
+    common: [[0.392, -0.02], [0.64, -0.02], [0.845, -0.02], [0.743, -0.02], [0.285, -0.02]],
+    peeper: [[0.177, 0.283], [0.265, 0.248], [0.15, 0.327], [0.11, 0.339], [0.113, 0.102]],
+    redeye: [[0.7, 0.209], [0.863, 0.206], [0.952, 0.136], [0.73, 0.306]],
+    bullfrog: [[0.972, 0.562], [0.903, 0.68], [0.873, 0.78]],
+    dart: [[0.083, 0.123], [0.169, 0.099], [0.047, 0.157], [0.273, 0.097]],
+    surinam: [[0.811, 0.481], [0.263, 0.375], [0.915, 0.337]],
+    wood: [[0.728, 0.076], [0.873, 0.107], [0.668, 0.077]],
+    cane: [[0.126, 0.28], [0.036, 0.317], [0.151, 0.552], [0.043, 0.462], [0.046, 0.63]],
+    spadefoot: [[0.243, 0.776], [0.264, 1.038], [0.046, 0.76]],
+    glass: [[0.675, 0.117], [0.849, 0.226], [0.799, 0.331]],
+    goliath: [[0.138, 0.096], [0.951, 0.104]],
+    clawed: [[0.919, 0.189], [0.054, 0.1]],
+    axolotl: [[0.76, 1.046], [0.902, 1.09], [0.619, 1.042]],
+    purple: [[0.228, 0.699]]
   };
+  // And whoever reigns has a place that nobody else has: beside you, a little further back, with nobody in front of his face, his crown or his belly, and
+  // nobody's face behind the crown. It is kept free while there is no king.
+  P.THRONES = { king: [0.225, 0.199], queen: [0.794, 0.196] };
   P.sit = function (seats) {
     if (!TE.sheets || !TE.sheets.any) return seats;
     P.sat = true;
@@ -1147,22 +1154,54 @@
     return true;
   };
 
+  /* ---------- the one who lies in the water ---------- */
+  // She was a sticker on the pond. So whatever of her is under water is laid down before anybody else is, half clear, and it is never in front of a
+  // neighbour; and her back, which is dry, comes when it is her turn. As soon as she leaves the water she is all one picture again.
+  const FLAT = 0.76; // so much flatter than from straight above (kin-redeye-surinam-2.js)
+  const floats = q => has(q.id + '.W.rest') && !q.hero && (!q.at || !!q.reigns || TE.scene.others.includes(q)) && !q.away && !q.on && !q.up && !q.hidden && !q.dropY && !q.home,
+    swims = (P.swims = q => floats(q) && !(q.hop > 1));
+  P.wet = id => has(id + '.W.rest'); // whoever stands for king does that in the water as well, and needs no leaf (court.js)
+  P.under = function (c) {
+    const V = TE.scene;
+    for (const q of V.others.length ? [...V.toads, ...V.others] : V.toads) {
+      if (!floats(q) || !TE.sheets.ready(smallSheet(q.id))) continue;
+      const long = q.size * T().casts[q.id].fit,
+        x = q.x + (q.dx || 0),
+        y = q.y + (q.dip || 0),
+        px = snug(q.id, long * V.dpr),
+        t = V.t + (q.seed || 0) * 3,
+        kicks = !V.calm && (t % 9 < 0.3 || Math.abs(q.sqv || 0) > 4),
+        s = TE.sheets.cut(q.id + (tiny(q.id, long * V.dpr) ? '.W.few' : '.W.legs'), px, kicks ? 'half' : 'rest', 100),
+        m = c.getTransform(),
+        k = V.calm ? 0.45 : (t * 0.19) % 1;
+      if (!TE.paperPond.deep(q.x, q.y - long * 0.25)) TE.paperPond.hole(c, x, y - long * 0.2, long * 1.34, long * 0.62);
+      if (!swims(q)) continue; // she has leapt, and the hole is still there
+      TE.paperPond.ring(c, x, y - long * 0.24, long * (0.62 + 0.5 * k), k, 0.8);
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha *= 0.58 * (q.show && q.show.t < 1.1 ? clamp((q.show.t - 0.85) / 0.23) : 1); // she is just coming up (arrivals.js)
+      c.drawImage(lit(s.key, s.cv, TE.light.zone(q), clamp(q.x / V.W)), Math.round(m.a * x + m.e) + s.x, Math.round(m.d * y + m.f) + s.y);
+      c.restore();
+    }
+  };
+
   /* ---------- the one who is seen from above ---------- */
   // She has no mouth that opens and nothing that hangs. She has a back, and there is somebody in it.
   function lies(c, id, x, y, size, pose, dots, z, who, set, fit) {
     const A = T().casts[id],
       V = TE.scene,
       long = size * fit,
-      px = snug(id, long * dots),
+      px = pose.cut || snug(id, long * dots),
       u = px / 100,
       airs = who ? who.breath || 0 : 0,
       share = z && V.W ? clamp(x / V.W) : 1,
-      at = stand(c, x, y, long / px, pose, clamp((pose.squash || 0) - airs, -1.2, 1.4), pose.flip),
-      pre = id + set,
+      wet = who && set === '.P.' && swims(who),
+      at = stand(c, x, y, long / px, pose, clamp((pose.squash || 0) - airs, -1.2, 1.4) * (wet ? 0.5 : 1), pose.flip),
+      pre = id + (wet ? '.W.' : set),
       l = pose.look || { x: 0, y: 0 },
       e = l.each ? { x: (l.each[0].x + l.each[1].x) / 2, y: (l.each[0].y + l.each[1].y) / 2, lid: Math.min(l.each[0].lid, l.each[1].lid) } : l,
       shut = Math.max(pose.blink || 0, pose.gulp > 0.3 ? 1 : 0, e.lid || 0) > 0.5,
-      kick = who && (who.hop > 1 || Math.abs(who.sqv || 0) > 4),
+      kick = who && !wet && (who.hop > 1 || Math.abs(who.sqv || 0) > 4),
       far = set === '.P.' && tiny(id, long * dots),
       way = shut ? 'shut' : Math.abs(e.x) > 0.5 && Math.abs(e.x) > Math.abs(e.y) * 0.8 ? (e.x < 0 ? 'left' : 'right') : e.y < -0.5 ? 'up' : e.y > 0.6 ? 'down' : 'rest',
       put = (thing, frame, dx = 0, dy = 0, k = 1) => {
@@ -1175,7 +1214,7 @@
     if (who) Object.assign(mind(who), { id, u, lv: 0, H: A.heads && A.heads[0], A, nod: 0, z, M: at.M, plain: at.plain, seen: V.t });
     c.save();
     c.setTransform(...at.M);
-    if (far) put(id + '.far', kick ? 'folded' : shut ? 'shut' : 'rest');
+    if (far) put(wet ? id + '.W.far' : id + '.far', kick ? 'folded' : shut ? 'shut' : 'rest');
     else {
       put(pre + (kick ? 'fold' : 'rest'), kick ? 'half' : way);
       // now and then a lid on her back goes up
@@ -1187,13 +1226,13 @@
         const n = Math.floor(t / 11),
           s = t - n * 11,
           p = places[(n * 3) % places.length];
-        if (s < 3) put(pre + 'young', s < 0.25 || s > 2.75 ? 'peek' : s < 1 || s > 2.4 ? 'look' : Math.floor(s * 6) % 2 ? 'wave' : 'wave2', p[0], p[1], p[2] || 1);
+        if (s < 3) put(id + set + 'young', s < 0.25 || s > 2.75 ? 'peek' : s < 1 || s > 2.4 ? 'look' : Math.floor(s * 6) % 2 ? 'wave' : 'wave2', p[0], p[1] * (wet ? FLAT : 1), p[2] || 1);
       }
     }
     if (pose.holds) glass(c, { id, px, u, z }, pose.holds);
     if (pose.hats && pose.hats.length) {
       const [hx, hy, turn = 0, k = 1] = A.hat;
-      wears(who && mind(who), hats(c, pose.hats, u, hx, hy, turn, k, pose, z, share));
+      wears(who && mind(who), hats(c, pose.hats, u, hx, wet ? hy * FLAT - 15 : hy, turn, k, pose, z, share)); // wet: further back, or it is in front of her eyes
     }
     c.restore();
     return true;
@@ -1283,7 +1322,12 @@
       home: o.home,
       size: o.size,
       rise: o.rise,
-      fly: load ? fly(load) : undefined,
+      fly: load
+        ? (c, ...at) => {
+            if (o.hop) o.hop.legs(c); // out from under it
+            fly(load)(c, ...at);
+          }
+        : undefined,
       lip: big
         ? (from, to) => {
             const l = piece(h, 'lip', 'lip' + lv);
@@ -1298,8 +1342,17 @@
           }
         : undefined
     });
-    for (const [f, at, size, dx = 0, dy = 0] of many) {
-      const [x, y] = along(p, Math.min(s, at));
+    if (o.hop) {
+      c.save();
+      c.scale(u, u);
+      if (!load) o.hop.legs(c);
+      o.hop.flies(c);
+      c.restore();
+    }
+    for (const [f, at, size, dx = 0, dy = 0, was] of many) {
+      let [x, y] = along(p, Math.min(s, at));
+      // it was somewhere else a moment ago: [x, y, how much of that is left]
+      if (was) (x = lerp(x, was[0] / u, was[2])), (y = lerp(y, (was[1] - Math.round(nod * u)) / u, was[2]));
       TE.flies.drawFly(c, f.id, x * u + dx, y * u + dy, size, 0, Math.sin((f.seed || f.t || 0) * 9) * 0.5, undefined, '', f);
     }
     c.restore();
@@ -1310,25 +1363,141 @@
   }
   const coatOf = f => (/green|fly1/.test(f.id) ? 'green' : 'blue');
 
+  /* ---------- off the wing ---------- */
+  // From the first fly he has learned to go on to a second, and so on (chainFrom in scene.js). They have all been counted when the first one is
+  // touched; this is only how it looks: the end of his tongue stays where it is, with the first one stuck on it, and out from under that one a
+  // piece more goes on to the next. One after the other, with a beat between. Then it comes back the way it went, and brings them along.
+  // Seconds, from the first touch. every: from one fly to the next, the more there are the quicker, or he would be at it until tomorrow.
+  const HOP = { wait: 0.055, stay: 0.09 },
+    paceOf = n => {
+      const every = clamp(0.32 / n, 0.045, 0.105);
+      return { every, go: every * 0.62, back: Math.min(0.11, 0.05 + 0.012 * n) };
+    };
+  // How far it is to this one, for the choice of who is next. Whoever is right behind the last one is as good as any, but nobody would see that the
+  // tongue went anywhere: so rather the nearest of those who are clear of all he has, and in sight. Whoever is within reach is so all the same.
+  P.leg = function (f, taken, d) {
+    const V = TE.scene;
+    if (taken[0].past || !TE.toads.cutOut(V.hero)) return d;
+    const clear = Math.max(...taken.map(o => Math.max(o.size, f.size) * 1.6 - Math.hypot(f.x - o.x, f.y - o.y))), // over 0: how much too close
+      out = f.x < 8 || f.x > V.W - 8 || f.y < 8 || V.behind(f.x, f.y);
+    return (clear > 0 ? V.U + clear : d) + (out ? V.U * 2 : 0);
+  };
+  // Is there anything to be seen of it? Not if the first one is in his mouth already: then his tongue is as well (stub).
+  function shows(q, n, x, y) {
+    const m = TE.scene.mouthOf(q);
+    return n > 0 && !!q.hero && TE.toads.cutOut(q) && Math.hypot(x - m.x, y - m.y) > gape(q);
+  }
+  // When does he get to each of them? Nothing, if there is nothing to be seen: then they come all at once.
+  P.beat = function (taken) {
+    const n = taken.length - 1;
+    if (!shows(TE.scene.hero, n, taken[0].x, taken[0].y)) return null;
+    const { every, go } = paceOf(n);
+    return i => (i ? HOP.wait + (i - 1) * every + go : 0);
+  };
+  // He has just touched the first one (stepTongue in scene.js).
+  P.hops = function (g) {
+    const n = g.chain ? g.chain.length : 0,
+      V = TE.scene;
+    if (!shows(g.q, n, g.tx, g.ty)) return;
+    const t = paceOf(n),
+      from = Math.max(HOP.wait, g.hold - 0.04), // something large holds him up a little
+      full = from + (n - 1) * t.every + t.go + HOP.stay;
+    g.hops = {
+      ...t,
+      from,
+      full,
+      home: full + t.back,
+      // on: how it hangs on his tongue. The first one may have got away, and the others are there all the same
+      list: g.chain.map((f, i) => ({ f, x: f.x, y: f.y, on: g.load.find(o => o.x === f.x && o.y === f.y), side: i % 2 ? -1 : 1 }))
+    };
+    g.hold = g.hops.home;
+    g.q.busy = Math.max(g.q.busy, g.hold + g.back);
+    g.hops.list.forEach((o, i) => V.after(from + i * t.every, () => !g.over && (g.q.aimAt = { x: o.x, y: o.y, t: V.t + 0.25 })));
+  };
+  // A new lick, and this one was not done yet: where is f of it just now, if it is not with the first one? It runs home from there (shoot in scene.js).
+  P.left = function (g, f) {
+    const H = g.hops,
+      i = H && g.t - g.out < H.home ? H.list.findIndex(o => o.on === f) : -1;
+    if (i < 0) return null;
+    const [x, y] = perch(g, [[g.tx, g.ty], ...H.list.map(o => [o.x, o.y])], legsOut(g), i).at;
+    return { x, y };
+  };
+  // Number i of those that came along: where it is, and whether it still knows nothing about it.
+  function perch(g, P, out, i) {
+    const free = g.t - g.out < g.hops.full && out < i + 0.93;
+    return { free, at: free || out >= i + 1 ? P[i + 1] : legAt(P, side(g), out) };
+  }
+  const side = g => i => g.hops.list[i].side;
+  // How many legs of it are out just now, 0 to n. Each sets out fast, and is there for a moment before the next one leaves.
+  function legsOut(g) {
+    const { from, every, go, full, back, list } = g.hops,
+      t = g.t - g.out;
+    if (t >= full) return list.length * (1 - Math.pow(clamp((t - full) / back), 1.6));
+    const i = Math.floor((t - from) / every);
+    return i < 0 ? 0 : Math.min(list.length, i + 1 - Math.pow(1 - clamp((t - from - i * every) / go), 2.4));
+  }
+  // The place m legs along the way: whole numbers are flies. One leg is a slight bow, first to the one side and then to the other.
+  function legAt(P, side, m) {
+    const i = Math.min(P.length - 2, Math.floor(m)),
+      t = m - i,
+      v = 1 - t,
+      [a, b] = [P[i], P[i + 1]],
+      s = side(i) * 0.26,
+      x = (a[0] + b[0]) / 2 + (b[1] - a[1]) * s,
+      y = (a[1] + b[1]) / 2 - (b[0] - a[0]) * s;
+    return [v * v * a[0] + 2 * v * t * x + t * t * b[0], v * v * a[1] + 2 * v * t * y + t * t * b[1]];
+  }
+  // to: from a place in the pond to a place on this canvas, where u dots are one unit of his. Under the first fly (the pieces), and over it (the flies).
+  function hopper(g, u, to, his, ink) {
+    const { list } = g.hops,
+      V = TE.scene,
+      P = [to(g.tx, g.ty), ...list.map(o => to(o.x, o.y))],
+      out = legsOut(g);
+    return {
+      legs(c) {
+        for (let i = 0; i < list.length && out > i; i++) {
+          const k = Math.min(1, out - i),
+            z = list[i].on ? (list[i].on.size * V.dpr) / u / 26 : 1,
+            line = Array.from({ length: 11 }, (_, j) => [...legAt(P, side(g), i + (k * j) / 10), lerp(1, clamp(z, 0.8, 1.35), j / 10)]);
+          TE.tongue.strip(c, line, 7.4 * lerp(1, his, 0.55), ink, true);
+        }
+      },
+      // whoever it has not got to yet has no idea
+      flies(c) {
+        list.forEach(({ f, on }, i) => {
+          if (!on) return;
+          const { free, at } = perch(g, P, out, i),
+            [x, y] = at,
+            size = (on.size * V.dpr) / u;
+          if (free) TE.flies.drawFly(c, on.id, x, y, size, V.t + on.t, on.rot, undefined, f.deep < 0 ? V.bg.light().sky[1] : '', f);
+          else TE.flies.drawFly(c, on.id, x, y, size, 0, Math.sin((on.t || 0) * 9) * 0.4, undefined, '', on);
+        });
+      }
+    };
+  }
   // A lick (drawTongue in scene.js). g: out, stuck there, and home again with whatever it has caught.
   P.tongue = function (c, g) {
     const { q } = g;
     if (!TE.toads.cutOut(q)) return false;
+    if (g.over && q.hero) return true; // the long one has taken over a moment ago, and he only has the one
     const V = TE.scene,
       m = ready(q),
       n = m || closed(q);
     if (!n) return false;
     const far = stub(g);
     if (far < 1) return goesIn(c, n, g.hit ? g.load : [], lerp(g.m.x, g.tx, g.k), lerp(g.m.y, g.ty, g.k), far);
-    if (!m) return slim(c, q, n, g.tx, g.ty, g.k, g.w, V.ink && V.ink(q), g);
-    const load = g.hit ? g.load[0] : null,
-      { M } = m,
+    // while he is off the wing the others are not on his tongue yet (hopper)
+    const hops = g.hops && g.t - g.out < g.hops.home ? g.hops : null,
+      ink = V.ink && V.ink(q),
+      load = g.hit && !(hops && hops.list[0].on === g.load[0]) ? g.load[0] : null; // the first one, unless that got away
+    if (!m) return slim(c, q, n, g.tx, g.ty, g.k, g.w, ink, g);
+    const { M } = m,
       dot = (V.dpr * 100) / 100,
       lift = Math.round(m.nod * m.u),
       [x, y] = into(c, M, g.tx, g.ty),
       wide = load ? load.size : g.target && g.target.size,
       swings = g.from && g.t < g.out;
-    if (!q.hero && !chosen(q)) return slim(c, q, m, g.tx, g.ty, g.k, g.w, V.ink && V.ink(q), g);
+    if (!q.hero && !chosen(q)) return slim(c, q, m, g.tx, g.ty, g.k, g.w, ink, g);
     const p = TE.tongue.path({ x: 0, y: 0 }, { x, y: y - lift }, 100 * m.u, {
       id: m.id,
       fly: wide ? wide * dot : undefined,
@@ -1349,14 +1518,24 @@
       flies = [],
       len = path.len * k;
     // the others that came along with the first, one behind the other, and those that were on it before
-    g.load.slice(1).forEach((f, i) => flies.push([f, len - (i + 1) * Math.min(26, (len * 0.7) / g.load.length), f.size * dot * (0.6 + 0.4 * g.k), (i % 2 ? 1 : -1) * 5 * m.u]));
-    for (const b of g.riders) if (b.t > 0) flies.push([b, len * (1 - clamp(b.t / 0.17)), b.size * dot * (1 - 0.5 * clamp(b.t / 0.17))]);
+    const to = (x, y) => {
+        const [X, Y] = into(c, M, x, y);
+        return [X / m.u, (Y - lift) / m.u];
+      },
+      hop = hops && hopper(g, m.u, to, TE.tongue.broad(m.id), ink || V.PINK),
+      apart = g.hops ? Math.min(1, gone * 6) : 1; // they have all come back to where the first one is, and then they fall into line
+    if (!hop) g.load.slice(1).forEach((f, i) => flies.push([f, len - (i + 1) * Math.min(26, (len * 0.7) / g.load.length) * apart, f.size * dot * (0.6 + 0.4 * g.k), (i % 2 ? 1 : -1) * 5 * m.u * apart]));
+    for (const b of g.riders) {
+      const k = clamp(b.t / 0.17);
+      if (b.t > 0 || b.x !== undefined) flies.push([b, len * (1 - k), b.size * dot * (1 - 0.5 * k), 0, 0, b.x === undefined ? null : [...into(c, M, b.x, b.y), 1 - clamp(b.t / 0.07)]]);
+    }
     behind(c, q, m, m.A.mouth.root[0] * m.u, (Math.max(...m.H.rim.map(p => p[1])) - (path.over ? 6 : 0)) * m.u + lift, (c, M) =>
       tongue(c, q, m, M, path, k, load, {
-        ink: V.ink && V.ink(q),
+        ink,
         lag: load ? 0 : g.t < g.out ? 1 : 0.5,
         size: lerp(1, Math.min(1, 0.45 / path.fk), Math.pow(gone, 0.8)),
-        flies
+        flies,
+        hop
       })
     );
     if (load) m.last = coatOf(load);
@@ -1586,8 +1765,9 @@
       gap = Math.min((V.U * 0.021 * V.dpr) / m.u, (len * 0.8) / Math.max(1, w.on.length));
     for (let i = w.on.length - 1; i > 0; i--) {
       const b = w.on[i],
-        near = clamp((len - i * gap) / 40, 0.55, 1);
-      flies.push([b, len - i * gap - 10, b.size * 0.8 * V.dpr * near, Math.sin(i * 2.4) * V.U * 0.011 * V.dpr, Math.cos(i * 2.4) * V.U * 0.009 * V.dpr]);
+        near = clamp((len - i * gap) / 40, 0.55, 1),
+        was = b.at && b.t < 0.13 ? [...into(c, m.M, b.at.x, b.at.y), 1 - clamp((b.t - 0.05) / 0.08)] : null; // off the wing, and not back yet
+      flies.push([b, len - i * gap - 10, b.size * 0.8 * V.dpr * near, Math.sin(i * 2.4) * V.U * 0.011 * V.dpr, Math.cos(i * 2.4) * V.U * 0.009 * V.dpr, was]);
     }
     tongue(c, q, m, m.M, p, k, load, { ink: V.ink && V.ink(q), lag: 0.35, size: back ? lerp(1, Math.min(1, 0.45 / p.fk), Math.pow(1 - k, 0.8)) : 1, flies });
     if (load) m.last = coatOf(load);
@@ -1673,4 +1853,8 @@
   P.mind = mind;
   P.want = want;
   Object.assign(P, { has, largeSheet, smallSheet, trace, fly, stand, TAU });
+  // Somebody very large, behind the pond: always the large cut, if there is one. px: dots for 100 of his units
+  P.large = (c, id, px, pose) => (has(id + '.L.body') ? big(c, id, 0, 0, px, pose, 1, '', null) : has(id + '.L.rest') && lies(c, id, 0, 0, px, pose, 1, '', null, '.L.', 1));
+  P.level = level;
+  if (TE.paperKin) TE.paperKin.wrap(P); // from here on they all know the names of the rare ones
 })(typeof window !== 'undefined' ? window : globalThis);

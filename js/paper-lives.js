@@ -117,7 +117,7 @@
     goliath: ['#777a42', '#4d532d', '#a5a667', '#cfa03f'],
     clawed: ['#9ca38b', '#6b735e', '#cbcfb6', '#dcbd5c']
   };
-  const paperOf = id => PAPERS[id] || PAPERS.you;
+  const paperOf = (id, name) => TE.paperKin.cloth(name, PAPERS[id] || PAPERS.you); // name: if it is one of the rare ones
   // The bare paper is a sixth darker than white. px: dots for 100 units
   const lifted = new Map();
   function dip(id, px, frame, col) {
@@ -282,9 +282,10 @@
     if (!P.on) return false;
     if (!TE.toads.cutOut(q)) return lid > 0.99;
     const A = TE.sheetTable.casts[q.id],
-      { iris, pupil } = TE.toads.LOOKS[q.id].eye,
+      name = TE.variants.of(q),
+      { iris, pupil } = TE.toads.LOOKS[name].eye,
       at = { ...V.where(q), size: q.size },
-      col = pupil === 'none' ? '#9fd0c1' : (paperOf(q.id)[3] || iris),
+      col = pupil === 'none' ? '#9fd0c1' : (paperOf(q.id, name)[3] || iris),
       gone = 1 - ramp(bed(q), 0.5, 1.4);
     c.save();
     TE.toads.at(q, 'eyes', at).forEach((e, i) => {
@@ -461,7 +462,7 @@
     HIND = [[14, 12, 0]];
   function inside(c, e, r) {
     const n = Math.min(2, e.n),
-      paper = paperOf(V.eggKind),
+      paper = paperOf(V.eggKind, TE.variants.me()),
       o = { c, x: 0, y: 0, a: turned(e), k: 1, px: r * V.dpr },
       busy = 0.35 + 0.65 * Math.abs(Math.sin((V.t * Math.PI) / EVERY)),
       bone = TAIL[n].map(([x, y, w], i) => {
@@ -582,7 +583,7 @@
     if (stage.width !== size) stage.width = stage.height = size;
     c.setTransform(V.dpr, 0, 0, V.dpr, -ox * V.dpr, -oy * V.dpr);
     c.clearRect(ox, oy, 2 * R + 1, 2 * R + 1);
-    const paper = paperOf(id),
+    const paper = paperOf(id, TE.variants.me()),
       r = U * (0.04 + 0.014 * k) * (1 + 0.12 * deep) * 1.02,
       full = U * 0.061,
       o = { c, x, y, a, k: r / full, px: full * V.dpr },
@@ -643,7 +644,7 @@
   // The last of it, while you jump. left: how much of it there is. z: how large you are already
   P.tail = (c, q, y, z, left) => {
     if (!P.on) return false;
-    const paper = paperOf(q.id).map(v => v && TE.light.col(v, 'hero')),
+    const paper = paperOf(q.id, TE.variants.me()).map(v => v && TE.light.col(v, 'hero')),
       pts = [];
     for (let i = 0; i < 6; i++) {
       const s = i / 5;

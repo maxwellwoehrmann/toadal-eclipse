@@ -2,9 +2,10 @@
      moon.disc@<hour>    she herself, without a face, in the paper of the hour
      moon.harvest .blue .honey .paper .super     the five one can choose after the first eclipse, without a face
      moon.red            on the night of a real one
-     moon.eye.l, .r      an eye with its lid: shut, then half open and wide open, each looking in six directions (left down, down left, down right, right down, left, right)
+     moon.eye.l, .r      an eye with its lid: shut, nearly shut, half open, wide open. There is no pupil in them: the engine puts it there and moves it (features in
+                         js/paper-pond.js), so no open eye can ever be without one. Shut, the lid is all the way down: a rounded edge below, and nothing pale under it
      moon.mouth          flat, and an "oh" for the ending
-     moon.off            switched off, eyes open and shut       moon.back   turned round, with the label        moon.lamp   the shade alone        moon.cloud   the cloud alone
+     moon.off            switched off, eyes open (without pupils, as above) and shut       moon.back   turned round, with the label        moon.lamp   the shade alone        moon.cloud   the cloud alone
      moon.pill.*, moon.pick.*     the same as small pictures
    Phases are not pictures: the engine lays sky paper over her */
 (function (root) {
@@ -35,14 +36,18 @@ KIT.thing('moon.super', { seed: 12 }, h => disc(h.at(0, 0, 1.12, 0, { seed: 12 }
 M.EYES = { l: [-46, -8, 25, 4], r: [24, -17, 27, 8] };
 M.LOOKS = [[-1, 0.8], [-0.45, 1], [0.45, 1], [1, 0.8], [-1.1, -0.1], [1.1, -0.1]];
 const LID = { dusk: '#ead79e' };
+// all the way down it is a whole lid, and hangs lower in the middle than at its ends
+function down(h, [x, y, r, rot]) { const e = h.at(x, y, 1, rot), low = r * 0.52, edge = [[r * 1.16, 1.2, 1], [r * 0.86, low * 0.62], [r * 0.36, low * 0.96], [-r * 0.3, low], [-r * 0.84, low * 0.64], [-r * 1.16, 1.2, 1]];
+  e.piece([[-r * 1.16, 1.2, 1], [-r * 1.06, -r * 0.3], [-r * 0.62, -r * 0.6], [0, -r * 0.7], [r * 0.64, -r * 0.6], [r * 1.08, -r * 0.28], ...edge.slice(0, -1)], LID.dusk, { v: 0.05, lift: 1.8, edge: 0.9, ek: 0.8, tex: 'chalk', tk: 0.5, turn: 18 });
+  e.slit(edge.map(p => p.slice(0, 2)), 3, { w: v => Math.pow(Math.sin(Math.PI * clamp(v)), 0.3), col: '#5a4a2e' }); }
 function lid(h, [x, y, r, rot], look, gap, lift = 0) { const e = h.at(x, y, 1, rot), d = r * gap, up = lift * r;
   e.hole([[-r, -up * 0.4, 1], [-r * 0.8, d * 0.62], [-r * 0.3, d], [r * 0.34, d * 0.98], [r * 0.82, d * 0.56], [r, -up * 0.4, 1], [0, -up]], q => { q.flat(ell(0, 0, r * 1.2, r * 1.2), EYE, { v: 0, cut: 0, tk: 0.3 }); if (look) q.flat(ell(look[0] * r * 0.5, look[1] * d * 0.36 - up * 0.3, r * 0.3, r * 0.32, 0, 16), C.black, { flat: 1, cut: 0, tk: 0 }); }, { deep: 2.2, cut: 0, col: EYE });
   const t = -up; e.piece([[-r * 1.16, t + 1.2, 1], [-r * 1.06, t - r * 0.36 * (1 - lift * 0.5)], [-r * 0.62, t - r * 0.68 * (1 - lift * 0.5)], [0, t - r * 0.8 * (1 - lift * 0.5)], [r * 0.64, t - r * 0.68 * (1 - lift * 0.5)], [r * 1.08, t - r * 0.34 * (1 - lift * 0.5)], [r * 1.16, t + 1.2, 1], [0, t + 2.4]], LID.dusk, { v: 0.05, lift: 1.8, edge: 0.9, ek: 0.8, tex: 'chalk', tk: 0.5, turn: 18 });
   e.slit([[-r * 1.16, t + 1], [0, t + 2.6], [r * 1.16, t + 1]], 2.6, { w: v => Math.pow(Math.sin(Math.PI * clamp(v)), 0.3), col: '#5a4a2e' }); }
 M.GAP = { l: [0.62, 0.74], r: [0.72, 0.8] };
-const SETS = [{ shut: 1 }, ...M.LOOKS.map(look => ({ look })), ...M.LOOKS.map(look => ({ look, wide: 1 }))];
-M.NAMES = ['shut', 'half.1', 'half.2', 'half.3', 'half.4', 'half.5', 'half.6', 'wide.1', 'wide.2', 'wide.3', 'wide.4', 'wide.5', 'wide.6'];
-for (const s of ['l', 'r']) KIT.thing('moon.eye.' + s, { seed: s === 'l' ? 21 : 22, frames: SETS }, (h, o) => (o.shut || !o.look ? lid(h, M.EYES[s], null, 0.07) : lid(h, M.EYES[s], o.look, M.GAP[s][o.wide ? 1 : 0], o.wide ? 0.42 : 0)));
+const SETS = [{ shut: 1 }, { low: 1 }, { half: 1 }, { wide: 1 }];
+M.LOW = 0.34; // so much of it is open on the way down, and on the way up again
+for (const s of ['l', 'r']) KIT.thing('moon.eye.' + s, { seed: s === 'l' ? 21 : 22, frames: SETS }, (h, o) => (o.shut ? down(h, M.EYES[s]) : lid(h, M.EYES[s], o.look, o.low ? M.LOW : M.GAP[s][o.wide ? 1 : 0], o.wide ? 0.42 : 0)));
 const mouth = (h, col) => h.slit([[-34, 45], [-22, 42.6], [-6, 42], [8, 43.4]], 4.8, { col, w: t => Math.pow(Math.sin(Math.PI * clamp(t)), 0.4) });
 KIT.thing('moon.mouth', { seed: 23, box: [-40, 30, 16, 62], frames: [{}, { oh: 1 }] }, (h, o) => (o.oh ? h.hole(ell(-12, 45, 9, 11, 6, 12), null, { deep: 1.6, col: '#3a2a1c' }) : mouth(h)));
 
@@ -52,7 +57,7 @@ KIT.thing('moon.off', { seed: 12, frames: [{}, { shut: 1 }] }, (h, o) => { const
   h.on(m, () => { SEAS.forEach((p, i) => h.flat(p, '#17343e', { flat: 1, tk: 0.5, v: 0, tex: 'chalk' })); });
   for (const s of ['l', 'r']) { const [x, y, r, rot] = M.EYES[s], e = h.at(x, y, 1, rot), d = r * M.GAP[s][0];
     if (o.shut) { e.slit([[-r * 0.9, 2], [0, 5], [r * 0.9, 2]], 3.4, { col: '#a9bfae', w: v => Math.pow(Math.sin(Math.PI * clamp(v)), 0.3) }); continue; }
-    e.hole([[-r, 0, 1], [-r * 0.8, d * 0.62], [-r * 0.3, d], [r * 0.34, d * 0.98], [r * 0.82, d * 0.56], [r, 0, 1]], q => { q.flat(ell(0, 0, r * 1.2, r), '#efe9cf', { v: 0, cut: 0, tk: 0.3 }); q.flat(ell(-r * 0.5, d * 0.32, r * 0.3, r * 0.32, 0, 16), C.black, { flat: 1, cut: 0, tk: 0 }); }, { deep: 2.2, cut: 0, col: '#efe9cf' }); } });
+    e.hole([[-r, 0, 1], [-r * 0.8, d * 0.62], [-r * 0.3, d], [r * 0.34, d * 0.98], [r * 0.82, d * 0.56], [r, 0, 1]], q => { q.flat(ell(0, 0, r * 1.2, r), '#efe9cf', { v: 0, cut: 0, tk: 0.3 }); }, { deep: 2.2, cut: 0, col: '#efe9cf' }); } });
 // turned round: nothing is on it but a pin, a thread, and what hangs on the thread
 KIT.thing('moon.back', { seed: 12 }, h => { const m = h.piece(ell(0, 0, 100, 100, 0, 24), '#dccb98', { v: 0.1, lift: 5, edge: 1, ek: 0.8, tex: 'chalk', tk: 0.8, soft: 0.4, turn: 13, amp: 0.6 }); h.on(m, () => { h.flat(SEAS[0], '#cdb983', { v: 0.12, tex: 'chalk' }); h.flat([[-30, -110], [10, -90], [44, -96], [70, -40], [110, -30], [110, -120]], '#e4d5a6', { v: 0.1, a: 0.7 }); });
   const q = h.at(0, 14, 1, -7); for (const s of [-1, 1]) q.slit([[s * 52, -26], [s * 26, -54], [0, -74]], 1.7, { col: '#4a3c26', w: () => 1 }); h.piece(ell(-9, -60, 5.4, 5.4, 0, 9), C.rust, { lift: 1.6, edge: 0.7, tk: 0.3 });

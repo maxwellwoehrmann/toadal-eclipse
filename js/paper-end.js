@@ -55,8 +55,13 @@
   }
 
   /* ---------- she ---------- */
-  // how: 0 asleep, 1 one look, 2 wide awake, 3 without a face
-  P.moon = (c, x, y, r, how) => S && S.has('end.moon') && S.draw(c, 'end.moon', x, y, r, { units: 100, keep: 1, frame: how });
+  // how: -1 awake, and looking anywhere but down, 0 asleep, 1 one look at what is coming, 2 wide awake, 3 without a face
+  P.moon = (c, x, y, r, how) => {
+    if (!S || !S.has('end.moon')) return false;
+    S.draw(c, 'end.moon', x, y, r, { units: 100, keep: 1, frame: Math.abs(how) });
+    if (how && how < 3) TE.paperPond.pupils(c, x, y, r, { t: V.t, calm: V.calm, hero: { x: x + r * 9, y: y + r }, lookAt: how > 0 && { x: x - r * 0.4, y: y + r * 4 } }, how === 2 ? 'wide' : 'half');
+    return true;
+  };
   // The other times she is of whatever paper she is of just now, and has the face she has over the pond.
   P.face = (c, x, y, r) => P.on && TE.paperPond.face(c, { hero: V.hero, t: V.t, calm: V.calm, tongues: [], moon: { x, y, r, act: '' } }, 1, 1, 1);
   // The sheets of light behind her. papers: from the inside to the outside. t: they breathe, one after the other
