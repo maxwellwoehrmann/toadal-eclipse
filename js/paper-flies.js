@@ -19,7 +19,7 @@
 
   /* ---------- who there is ---------- */
   // Whatever a drawing has not got is shown by the next best one.
-  const NEXT = { dive: 'arms', turn: 'arms', loop: 'arms', hover: 'arms', up: 'arms', back: 'arms', rub: 'sitl', sitl: 'sit', sit: 'arms', dazedr: 'dazed', dazed: 'caught', caught: 'arms' },
+  const NEXT = { dive: 'arms', turn: 'arms', loop: 'arms', hover: 'arms', up: 'arms', back: 'arms', arms: 'right', rub: 'sitl', sitl: 'sit', sit: 'arms', dazedr: 'dazed', dazed: 'caught', caught: 'arms' },
     ODD = ['odd-a', 'odd-b', 'swarms'],
     BEAT = [0, 1, 0, 2]; // level, up, level, down
   const who = {};
@@ -27,8 +27,8 @@
   function coat(id) {
     let q = who[id];
     if (q !== undefined) return q;
-    const name = (data('flies').coats || {})[id] || id,
-      at = far => (T().things[`fly.${name}${far}.arms`] || {}).in;
+    const name = (data('flies').coats || {})[id] || (data('swarms').also || {})[id] || id,
+      at = far => (T().things[`fly.${name}${far}.arms`] || T().things[`fly.${name}${far}.right`] || {}).in;
     q = at('') || at('.far') ? { name, near: at('') || at('.far'), far: at('.far') || at(''), poses: {} } : null;
     if (q)
       for (const d of ODD.map(data)) {
@@ -46,7 +46,10 @@
         list = T().sheets[T().things[id].in];
       return T().things[id].unit * list[Math.min(list.length - 1, w > 1900 ? 2 : w > 1400 ? 1 : 0)][1];
     },
-    tiny = (q, size, dot, pond) => (pond ? (size * dot) / scene().dpr < 50 : !T().things[`fly.${q.name}.far.arms`] || size * dot < 115 * grain(`fly.${q.name}.far.arms`));
+    tiny = (q, size, dot, pond) => {
+      const far = [`fly.${q.name}.far.arms`, `fly.${q.name}.far.right`].find(id => T().things[id]);
+      return pond ? (size * dot) / scene().dpr < 50 : !far || size * dot < 115 * grain(far);
+    };
   // The thing to be laid down, or null while its sheet is not there. The other cut will do meanwhile, and so will another pose.
   function thing(q, small, pose) {
     const key = pose + (small ? 's' : 'n');
@@ -177,7 +180,7 @@
       if (!m) seen.set(o, (m = { since: -9, at: V.t, seed: o.seed === undefined ? Math.random() * 99 : o.seed }));
       const grown = o.vx !== undefined ? size / Math.max(0.02, o.grow === undefined ? 1 : o.grow) : Math.max(size, o.size || 0);
       if (!m.full || Math.abs(m.full / grown - 1) > 0.02) m.full = grown;
-      if (m.small === undefined) m.small = tiny(q, m.full, dot, pond);
+      if (m.small === undefined || o.past) m.small = tiny(q, m.full, dot, pond);
       full = m.full;
     }
     if (size < 1) return !!thing(q, false, 'arms');
@@ -191,6 +194,7 @@
     } else if (o) {
       const dt = clamp(V.t - m.at, 0, 0.1);
       m.at = V.t;
+      if (o.past && q.name === 'ace') return ace(c, q, id, o, m, x, y, size, t, turn, dot);
       if (o.daze > 0) return dazed(c, q, o, m, x, y, size, t, rot, dot);
       if (o.still && o.perch) return sits(c, q, o, m, x, y, size, t, dot, mist);
       const [vx, vy] = going(o, m, x, y, dt);
@@ -496,6 +500,123 @@
     }
   };
 
+  /* ---------- in the evening ---------- */
+  // The midges come out of the water, and so does what they are in front of: three torn sheets of thin paper that are pushed up through a slit, and slide past each other.
+  // When there are fewer of them the sheets go down again, and when they have gone, so have the sheets. Nothing in here fades.
+  P.dusty = () => TE.sheets.any && TE.sheets.has('midge.one') && !!column();
+  const column = () => {
+    const V = scene(),
+      name = V.H * 0.55 > V.U * 0.76 ? 'tall' : 'wide';
+    return ['midges.' + name, name === 'tall' ? 'midges.wide' : 'midges.tall'].find(TE.sheets.has);
+  };
+  P.smoke = function (c, M, out, { middle, spire }) {
+    if (!P.dusty()) return false;
+    const V = scene(),
+      t = Math.max(0, M.t),
+      id = column(),
+      high = data('swarms').heights[id.slice(7)],
+      wide = V.U * 0.2, // of 100 units
+      k = clamp(t / 3.1, 0, 1),
+      come = k * k * (3 - 2 * k) * out;
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, V.W, M.base);
+    c.clip();
+    for (const q of M.cols) {
+      const some = q.thick.reduce((a, b) => a + b, 0) / q.thick.length,
+        full = (M.base - M.top) * q.roof,
+        foot = middle(q, 0, t),
+        point = spire(q),
+        up = come * lerp(0.12, 1, some);
+      for (let i = 0; i < 4; i++) {
+        const last = i === 3,
+          name = last ? id.replace('midges.', 'midges.steeple.') : id,
+          h = up * (last ? point : 1 - point);
+        if (h < 0.02 || !TE.sheets.has(name)) continue;
+        const s = TE.sheets.cut(name, snap(wide * V.dpr), last ? 0 : i, 100),
+          z = wide / snap(wide * V.dpr),
+          tall = full * (last ? 1 : 1 + 0.03 * Math.sin(t * 0.7 + i * 2.1 + q.s)),
+          slide = last || V.calm ? 0 : V.U * 0.011 * Math.sin(t * (0.5 + 0.17 * i) + i * 2.4 + q.s),
+          lean = last ? 0 : (middle(q, 0.8, t - i * 0.4) - foot) / (0.8 * full);
+        c.save();
+        c.translate(foot + slide, M.base + (1 - h) * tall);
+        c.transform(1, 0, -lean, 1, 0, 0);
+        c.scale(z, tall / ((high * wide) / 100) * z);
+        c.drawImage(s.cv, s.x, s.y);
+        c.restore();
+      }
+    }
+    c.restore();
+    for (const q of M.cols) if (come > 0.05) lay(c, 'midges.mirror', 0, middle(q, 0, t) + Math.sin(t * 1.3 + q.s) * V.U * 0.006, M.base + V.U * 0.004, V.U * 0.15 * come, 0, V.dpr, { full: V.U * 0.15 });
+    return true;
+  };
+  // There are up to a hundred and fifty of them, so each is cut once in each size and only copied after that. Nobody asks twice where they are.
+  const midges = { size: new Map(), of: '' };
+  P.midge = function (c, face, beat, lit, x, y, z) {
+    if (!P.dusty()) return false;
+    const V = scene(),
+      of = V.U + '|' + V.dpr;
+    if (midges.of !== of) (midges.of = of), midges.size.clear();
+    const px = Math.round((z / 1.5) * V.dpr),
+      n = Math.min(2, lit) * 10 + (face % 5) * 2 + (beat & 1);
+    let list = midges.size.get(px);
+    if (!list) midges.size.set(px, (list = []));
+    const s = list[n] || (list[n] = TE.sheets.cut('midge.one', px, n, 20)),
+      d = 1 / V.dpr;
+    c.drawImage(s.cv, x + s.x * d, y + s.y * d, s.cv.width * d, s.cv.height * d);
+    return true;
+  };
+  // The display team. They are all in step, and now and then one looks across to see whether the others are.
+  function ace(c, q, id, o, m, x, y, size, t, turn, dot) {
+    const V = scene(),
+      s = thing(q, m.small, id === 'ace2' ? 'left' : 'right'),
+      look = o.past > 1 && Math.sin(Math.floor(V.t * 1.4 + o.past * 0.61) * 91.7 + o.past * 13) > 0.7;
+    return !!s && lay(c, s[0], BEAT[Math.floor((t + 9) * 30) & 3] + (look ? 3 : 0), x, y, size, turn, dot, { full: m.full, zone: 'hero', deep: 1 });
+  }
+  // What they leave behind them is paper as well: a ribbon that gets wider, turns over and over, and comes to a point. It is as long as it is old.
+  P.ribbons = function (c, past, U) {
+    if (!TE.sheets.any || !TE.sheets.has('fly.ace.right') && !TE.sheets.has('fly.ace.far.right')) return false;
+    for (const s of past.smoke) {
+      const n = s.at.length,
+        step = Math.max(1, Math.floor(n / 26)),
+        list = s.at.filter((_, i) => i % step === 0 || i === n - 1),
+        far = list.length - 1;
+      if (far < 4) continue;
+      const col = '#' + s.col.split(',').map(v => (+v).toString(16).padStart(2, '0')).join(''),
+        tone = [TE.light.veiled(col, 'hero', 1), TE.light.veiled(TE.draw.mix(col, '#3d4a55', 0.42), 'hero', 1)],
+        over = p => Math.cos(Math.max(0, p.t - 0.22) * 6.2),
+        at = list.map((p, i) => {
+          const a = list[Math.max(0, i - 1)],
+            b = list[Math.min(far, i + 1)],
+            l = Math.hypot(b.x - a.x, b.y - a.y) || 1,
+            w = U * (0.0045 + 0.0125 * p.t) * p.k * Math.min(1, ((far - i) / far) * 2.6) * over(p),
+            sway = Math.sin(p.t * 7 + p.x * 0.01) * U * 0.006 * p.t * p.k;
+          return { x: p.x - ((b.y - a.y) / l) * sway, y: p.y + ((b.x - a.x) / l) * sway, dx: (-(b.y - a.y) / l) * w, dy: ((b.x - a.x) / l) * w, front: over(p) >= 0 };
+        }),
+        strip = (i, j) => {
+          c.beginPath();
+          for (let k = i; k <= j; k++) c.lineTo(at[k].x + at[k].dx, at[k].y + at[k].dy);
+          for (let k = j; k >= i; k--) c.lineTo(at[k].x - at[k].dx, at[k].y - at[k].dy);
+          c.closePath();
+          c.fill();
+        },
+        d = U * 0.008;
+      c.save();
+      c.translate(-0.68 * d, 0.73 * d);
+      c.globalAlpha *= 0.3;
+      c.fillStyle = now().shade;
+      strip(0, far);
+      c.restore();
+      // from where it is turned edge on to where it is edge on again it is the one side of it that one sees, and then the other
+      for (let i = 0, j; i < far; i = j) {
+        for (j = i + 1; j < far && at[j].front === at[i].front; j++);
+        c.fillStyle = tone[at[i].front ? 0 : 1];
+        strip(i, j);
+      }
+    }
+    return true;
+  };
+
   /* ---------- upside down ---------- */
   function dazed(c, q, o, m, x, y, size, t, rot, dot) {
     const V = scene(),
@@ -580,6 +701,9 @@
     if (!S.flags.bent && !S.life.metas && S.life.caught > 8) want('flies');
     if (D.reach > 3e4) bring('space');
     if (V.moon.gone) bring('star');
+    // in the evening the midges come up, and the ones in pullovers whenever they like
+    if (S.time > 0.38 && S.time < 0.55) want('swarms'), want('swarms-' + (V.H * 0.55 > V.U * 0.76 ? 'tall' : 'wide'), 'sky');
+    if (D.sweep && S.life.caught > 100) for (const n of [wide() ? 'swarms-ace' : '', 'swarms-ace-small']) want(n);
     if (!S.life.specials && !S.specials.length && S.life.caught < 25) return;
     bring('gold');
     for (const s of S.specials) bring(s.type), s.type === 'bot' && want(BOT);
