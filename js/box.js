@@ -155,6 +155,7 @@
     fill(c, 'rgba(255,246,220,.75)');
   }
   function wall(c, side, o) {
+    if (TE.paperNest.wall(c, side, o, dusk)) return;
     const a = (o.fall || NONE)[side],
       U = side === FRONT || side === BACK ? HW : HD;
     // is it the outside of it that we see?
@@ -256,6 +257,7 @@
   }
   // All the light there is on the outside of it, once more. For when the wood itself is in the dark.
   function leaks(c, o) {
+    if (TE.paperNest.leaks(c, o)) return;
     gaps(c, LEFT, o, 0, HD, HD);
     gaps(c, FRONT, o, 0, HW, HW - 13);
     holes(c, o, 0);
@@ -299,6 +301,7 @@
   }
   // Looking in from above: the inside of the back, and the light coming up.
   function opening(c, o) {
+    if (TE.paperNest.opening(c, o)) return;
     const g = o.glow || 0;
     c.beginPath();
     for (const [x, z] of [[-HW + 2, -HD + 2], [HW - 2, -HD + 2], [HW - 2, HD - 2], [-HW + 2, HD - 2]]) {
@@ -318,6 +321,7 @@
   const FOOT = [[49, 13, 3.4], [47, 7, 4.8], [42, 3.4, 4.4], [36.5, 1.4, 3.2]],
     EDGE = [[-55, 66, 3.4], [-52, 73, 4.8], [-46, 78, 5.6], [-39, 80, 5.2], [-32, 81, 4], [-26.5, 81, 2.8], [-43, 87, 3.4]];
   function moss(c, list, put) {
+    if (TE.paperNest.moss(c, list, (a, b) => (put(a, b), [px, py]), dusk)) return;
     const all = (k, dx, dy, more, s) => {
       c.beginPath();
       for (const [a, b, r] of list) {
@@ -332,6 +336,7 @@
     all(0.62, 0.22, -0.26, 0, '#8cb552');
   }
   function lidOf(c, o) {
+    if (TE.paperNest.lid(c, o, dusk)) return;
     const a = o.lid || 0,
       E = HW + LIP,
       shape = (list, col, w = 3) => {
@@ -427,6 +432,7 @@
   const LINE = [[HW, 13, HD], [-HW, 13, HD], [-HW, 13, -HD]].map(p => (at(...p), [px, py]));
   // It is the colour of half of the toads, so it has a thin golden edge, like everything here that there are not many of.
   function edge(c, u, fn) {
+    if (TE.paperNest.edge(c, u, fn)) return;
     const a = paper(c.canvas.width, c.canvas.height),
       g = a.getContext('2d');
     g.setTransform(c.getTransform());
@@ -465,6 +471,7 @@
     },
     // What gets out when the lid goes up, fanning out as it goes.
     beam(c) {
+      if (TE.paperNest.beam(c)) return;
       const g = c.createRadialGradient(4, -52, 8, 4, -52, 54);
       g.addColorStop(0, 'rgba(255,240,176,.85)');
       g.addColorStop(1, 'rgba(255,214,110,0)');
@@ -482,7 +489,7 @@
   // how much of its picture each of them takes up
   const FILLS = { dry: [0.04, 0.2, 1, 1], afloat: [0.04, 0.2, 1, 1], lid: [0, 0.13, 1, 0.6] };
   function part(c, id, z, zone, side) {
-    const k = V.dpr + '|' + V.U;
+    const k = V.dpr + '|' + V.U + TE.paperNest.on;
     if (k !== made) {
       made = k;
       kept.clear();
@@ -500,7 +507,7 @@
       kept.set(key, s);
     }
     const box = FILLS[id] || [0, 0, 1, 1];
-    TE.draw.part(c, zone ? TE.light.lit(key, s, zone, side, (V.dpr * Z) / 100, { tall: true, own: 0.4, plain: 0.25, box }) : s, box, ...ROOM);
+    TE.draw.part(c, zone ? TE.light.lit(key, s, zone, side, (V.dpr * Z) / 100, TE.paperNest.on ? { paper: 0 } : { tall: true, own: 0.4, plain: 0.25, box }) : s, box, ...ROOM);
   }
   // The lid is a flat picture, and this is how it is laid to look as if it were open: its hinge stays where it is, and its front goes up.
   const HINGE = [[-HW, 0], [HW, 0], [-HW, REACH]].map(p => (onLid(p[0], p[1], 0, 0), [px, py])),
@@ -544,6 +551,7 @@
     c.restore();
   }
   function show(c, b) {
+    if (TE.paperNest.box(c, b, GEO)) return;
     const z = b.z,
       k = z / 100,
       zone = b.kind === 'pile' ? 'hero' : 'near',
@@ -1302,6 +1310,7 @@
   }
   // The pond, seen by somebody who is looking at something else: a very small picture of it, made large again.
   function behind() {
+    if ((Q.bg = TE.paperNest.den(Q))) return;
     const cv = V.cv,
       a = paper(36, (36 * cv.height) / cv.width),
       b = paper(150, (150 * cv.height) / cv.width),
@@ -1488,17 +1497,9 @@
       e = L.t < BITE[0] ? eOut(L.t / BITE[0]) : 1 - Math.pow(ramp(L.t, BITE[0], BITE[0] + BITE[1]), 2),
       X1 = lerp(x, L.x, e),
       Y1 = lerp(y, L.y, e);
-    V.tonguePath(
-      c,
-      Q.cam.z * 0.021,
-      () => {
-        c.beginPath();
-        c.moveTo(x, y);
-        c.quadraticCurveTo((x + X1) / 2 + (Y1 - y) * 0.14, (y + Y1) / 2, X1, Y1);
-      },
-      X1,
-      Y1
-    );
+    const line = [[x, y], [(x + X1) / 2 + (Y1 - y) * 0.14, (y + Y1) / 2, X1, Y1]];
+    if (TE.paperNest.on) TE.tongue.strip(c, line, Q.cam.z * 0.03, { ...V.PINK, k: 1 });
+    else V.tonguePath(c, Q.cam.z * 0.021, line);
     if (L.f) drawFly(c, L.f.id, X1, Y1, clamp(Q.cam.z * 0.12, 18, 34) * (0.4 + 0.6 * e), Q.t, 0.4);
   }
   // And out again, all of them, a little ruffled.
@@ -1916,9 +1917,11 @@
       TE.backdrop.padFor(S().pond)(g, 0, 0, R, { notch: -0.5 });
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = 'source-atop';
-      const d = g.createRadialGradient(s.width / 2, s.height * 0.4, 0, s.width / 2, s.height * 0.4, s.width * 0.5);
-      d.addColorStop(0, 'rgba(6,40,42,.06)');
-      d.addColorStop(1, 'rgba(6,40,42,.62)');
+      const d = TE.paperNest.on ? 'rgba(6,40,42,.2)' : g.createRadialGradient(s.width / 2, s.height * 0.4, 0, s.width / 2, s.height * 0.4, s.width * 0.5);
+      if (d.addColorStop) {
+        d.addColorStop(0, 'rgba(6,40,42,.06)');
+        d.addColorStop(1, 'rgba(6,40,42,.62)');
+      }
       g.fillStyle = d;
       g.fillRect(0, 0, s.width, s.height);
     }
@@ -1927,6 +1930,7 @@
   // How large it is, and where its middle is, without asking whoever drew it.
   const sizes = new Map();
   function measure(name) {
+    if (TE.paperNest.on) return TE.paperNest.fit(name); // it has the measurements, and need not look
     if (sizes.has(name)) return sizes.get(name);
     const p = paper(420, 420),
       c = p.getContext('2d', { willReadFrequently: true });
@@ -1954,10 +1958,26 @@
     return o;
   }
 
+  // Where it is just now, and how much of the way down there is left.
+  function where() {
+    const { cam } = Q,
+      calm = V.calm,
+      jig = calm ? 0 : Q.shake * cam.z * 0.009,
+      drop = Q.drop !== undefined ? 1 - ramp(Q.t - Q.drop, 0, 0.3) : 0,
+      at = [cam.x + Math.sin(Q.t * 71) * jig, cam.y + Math.cos(Q.t * 83) * jig * 0.7 - (calm ? 0 : drop * drop * Q.H * 0.8), drop];
+    if (Q.drop !== undefined && !drop) {
+      Q.drop = undefined;
+      A.sfx('boxthud', {});
+      if (!calm) Q.sqv = 11;
+      Q.rings.push({ t: 0, k: 1.5 });
+    }
+    return at;
+  }
   function picture() {
     const { c, W, H, cam, dpr } = Q;
     if (!cam || !W) return;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (TE.paperNest.page(c, Q, GEO)) return;
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
     if (Q.a < 1) c.clearRect(0, 0, W, H);
@@ -1981,16 +2001,7 @@
       c.globalAlpha = Q.a;
     }
     // it trembles, and the next one comes down from above
-    const jig = calm ? 0 : Q.shake * z * 0.009,
-      drop = Q.drop !== undefined ? 1 - ramp(Q.t - Q.drop, 0, 0.3) : 0,
-      x = cam.x + Math.sin(Q.t * 71) * jig,
-      y = cam.y + Math.cos(Q.t * 83) * jig * 0.7 - (calm ? 0 : drop * drop * H * 0.8);
-    if (Q.drop !== undefined && !drop) {
-      Q.drop = undefined;
-      A.sfx('boxthud', {});
-      if (!calm) Q.sqv = 11;
-      Q.rings.push({ t: 0, k: 1.5 });
-    }
+    const [x, y, drop] = where();
     // the light behind it, and going out from it
     c.globalCompositeOperation = 'screen';
     if (open) {
@@ -2277,11 +2288,14 @@
         blink,
         squash: clamp((calm ? 0 : Q.sq) + Math.sin(Q.t * 1.9) * 0.05, -1, 1),
         puff: Q.puff ? Math.sin(Math.min(1, Q.puff) * Math.PI) : 0,
+        whole: 1, // in paper a picture on a page is a little smaller otherwise
         t: Q.t
       };
-    oval(c, x, y + z * 0.07, z * 0.62 * (1 - hop), z * 0.14 * (1 - hop));
-    c.fillStyle = 'rgba(4,30,24,.4)';
-    c.fill();
+    if (!TE.paperNest.shade(c, x, y + z * 0.045, f.w * size * 0.96 * (1 - hop))) {
+      oval(c, x, y + z * 0.07, z * 0.62 * (1 - hop), z * 0.14 * (1 - hop));
+      c.fillStyle = 'rgba(4,30,24,.4)';
+      c.fill();
+    }
     c.save();
     c.translate(x, y + z * 0.06 - hop * z);
     c.scale(k, k);
@@ -2305,6 +2319,10 @@
     }
     c.restore();
   }
+
+  // For whoever cuts it out of paper (paper-nest.js): where every point of it is, and what is painted here in either case.
+  const spotOf = fn => (...a) => (fn(...a), [px, py]),
+    GEO = { HW, HD, TALL, THICK, LIP, REACH, HOLES, LINE, NONE, BOARDS, at: spotOf(at), on: spotOf(on), onLid: spotOf(onLid), swell, lift, part, falls, crate, wall, lidOf, frog, where, leaf, drawFlies, drawBite };
 
   /* ---------- sounds ---------- */
   // Wood and water, and quiet. Whatever has a note has one of the pond's.

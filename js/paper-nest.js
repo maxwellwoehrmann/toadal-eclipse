@@ -1650,4 +1650,688 @@
     }
     return true;
   };
+
+  /* ---------- the crate ---------- */
+  // Where a point of it is on the page is up to box.js (geo, handed over by it). Here it is boards, and each of them is a piece of paper: nailed one over the other,
+  // and between them one sees the sheet that is behind them, which is dark, or has all the light on it.
+  const WOOD = { out: ['#a97744', '#b3814c', '#bb8a54'], lid: ['#c39862', '#caa06a', '#d0a872'], inside: ['#5f4126', '#68482b', '#714f30'], post: '#cda56c', dark: '#2a1b11', word: '#442a16' },
+    MOSS = ['#5f8238', '#7c9f47', '#6d9140'],
+    AMBER = '#efb137';
+  let G = null; // the geometry
+  const geo = () => G || (G = TE.box.geo),
+    // the light in it: the sheet itself, and a paler one that lies on that
+    dye = col => mix(col || AMBER, '#cdb98a', 0.16),
+    ray = (col, g) => (g < 0.45 ? mix(WOOD.dark, mix(dye(col), NIGHT, 0.24), g / 0.45) : mix(mix(dye(col), NIGHT, 0.24), mix(dye(col), CREAM, 0.42), (g - 0.45) / 0.55));
+  // The crate is measured in units of its own, and the scissors count in CSS pixels.
+  function scissors(c, seed, fn) {
+    const m = c.getTransform(),
+      dpr = Math.min(2, root.devicePixelRatio || 1),
+      k = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) / dpr || 1;
+    c.save();
+    c.scale(1 / k, 1 / k);
+    const h = new Hand(c, 100 * k, seed);
+    h.tiny = 100 * k < 58;
+    fn(h.at(0, 0, k));
+    c.restore();
+    return true;
+  }
+  // how dark it is out here
+  const dusky = (col, d) => (d ? mix(col, '#0a2230', d) : col);
+  // One board, not quite straight, as nobody has planed it: from (a0, b0) to (a1, b1) in whatever plane put() is
+  function plank(h, put, a0, a1, b0, b1, col, s, o = {}) {
+    const n = o.bend ? 6 : 2,
+      r = i => (hash(i, s) - 0.5) * 0.9,
+      top = [],
+      low = [];
+    for (let i = 0; i <= n; i++) {
+      const a = lerp(a0, a1, i / n);
+      low.push([...put(a + (i ? 0 : r(1)), b0 + (i && i < n ? r(i + 9) * 0.6 : 0)), 1]);
+      top.push([...put(a + (i < n ? 0 : r(2)), b1 + (i && i < n ? r(i + 19) * 0.6 : 0)), 1]);
+    }
+    return h.piece([...low, ...top.reverse()], col, { raw: 1, tex: 'brush', tk: 0.85, lift: 1.1, edge: 0.6, seed: s * 7 + 1, ...o });
+  }
+  // The grain of the wood, two or three long cuts in a darker sheet that never go as far as the end
+  function veins(h, put, a0, a1, b0, b1, col, s, n = 2) {
+    if (h.tiny) return;
+    for (let i = 0; i < n; i++) {
+      const b = lerp(b0, b1, 0.24 + 0.5 * ((i + hash(i, s)) / n)),
+        l = a1 - a0,
+        x = a0 + l * (0.06 + 0.34 * hash(i, s + 3)),
+        e = x + l * (0.28 + 0.26 * hash(i, s + 5));
+      h.flat([[...put(x, b), 1], put(lerp(x, e, 0.3), b + 0.9), put(lerp(x, e, 0.7), b + 0.4), [...put(e, b + 0.5), 1], put(lerp(x, e, 0.6), b - 0.6)], col, { v: -0.42, cut: 0, tk: 0 });
+    }
+  }
+  const nail = (h, p, z = 1.7, d = 0) => {
+    if (h.tiny) return;
+    h.dab(p[0], p[1], z, z * 0.92, 0, dusky('#3a2a1c', d * 0.6), { tk: 0, lift: 0.4 });
+    h.dab(p[0] + z * 0.3, p[1] - z * 0.34, z * 0.42, z * 0.32, 0, dusky('#b9a688', d), { tk: 0, n: 5 });
+  };
+  function ovalAt(h, [x, y], rx, ry, col, dx = 0, dy = 0) {
+    h.fill(h.outline(ell(x + dx, y + dy, rx, ry, 0, 11), { raw: 1 }), css(hex(col)));
+  }
+
+  // One side of it. o as in box.js; dark: how dark it is out here
+  P.wall = function (c, side, o, dark = 0) {
+    if (!P.on) return false;
+    const { on, HW, HD, TALL, HOLES, NONE, swell } = geo(),
+      FRONT = 0,
+      LEFT = 1,
+      a = (o.fall || NONE)[side],
+      U = side === FRONT || side === 3 ? HW : HD,
+      g = clamp(o.glow || 0),
+      put = w => (u, v) => on(side, u, v, w + swell(o, u, U, v), a),
+      face = put(0),
+      A = on(side, -U, 0, 0, a),
+      B = on(side, U, 0, 0, a),
+      C = on(side, U, TALL, 0, a),
+      turn = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]),
+      out = side === FRONT || side === LEFT ? turn < 0 : turn > 0,
+      v = !out ? (side === 3 ? 0 : -0.24) : side === LEFT ? -0.62 : 0,
+      wood = out ? WOOD.out : WOOD.inside;
+    return scissors(c, side * 7 + 3, h => {
+      const bend = o.big && a < 0.01,
+        gap = 1.1 + 0.9 * g;
+      // the sheet behind the boards
+      plank(h, face, -U + 0.8, U - 0.8, 0.8, TALL - 0.6, g > 0.05 ? ray(o.col, g) : dusky(WOOD.dark, dark), 40 + side, { bend, tk: g > 0.05 ? 0.3 : 0.6, lift: 0, edge: 0 });
+      for (let i = 0; i < 3; i++) {
+        const v0 = (TALL * i) / 3 + (i ? gap : 0),
+          v1 = (TALL * (i + 1)) / 3 - (i < 2 ? gap : 0),
+          s = side * 10 + i;
+        plank(h, face, -U, U, v0, v1, dusky(wood[i], dark), s, { bend, v });
+        // the foot of each is in the shade of the one above it, and where the lamp gets to it there is a paler sheet on it
+        if (!h.tiny) {
+          h.flat([face(-U + 0.6, v0 + 0.5), face(U - 0.6, v0 + 0.4), face(U - 0.6, v0 + 3.4), face(U * 0.2, v0 + 4.4), face(-U + 0.6, v0 + 3.6)].map(p => [...p, 1]), dusky(wood[i], dark), { v: v - 0.3, raw: 1, tk: 0.3 });
+          if (out) h.flat([face(-U * 0.3, v1 - 0.6), face(U - 0.6, v1 - 0.6), face(U - 0.6, v1 - 5.4), face(U * 0.3, v1 - 4.2)].map(p => [...p, 1]), dusky(wood[i], dark), { v: v + 0.36, raw: 1, tk: 0.3 });
+          veins(h, face, -U, U, v0 + 3, v1 - 3, dusky(wood[i], dark), s, out ? 2 : 1);
+        }
+      }
+      if (!out) return;
+      if (side === FRONT || side === LEFT) {
+        // it has been standing in the water for some time
+        const wet = [];
+        for (let i = 0; i <= 8; i++) {
+          const u = lerp(-U, U, i / 8);
+          wet.push([...face(u, 12.6 + Math.sin(i * 2.3 + side * 2) * 1.8), 1]);
+        }
+        h.flat([...wet, [...face(U, 0.3), 1], [...face(0, 0.3), 1], [...face(-U, 0.3), 1]], dusky('#4d4a2a', dark), { raw: 1, a: 0.42, v: side === LEFT ? -0.3 : 0, tex: 'sponge' });
+      }
+      if (side === LEFT) {
+        // something to carry it by, if there were two of you
+        for (const u of [-19, 19]) ovalAt(h, on(side, u, 45, 0.3, a), 2.7, 3.4, BLACK);
+        const line = [];
+        for (let i = 0; i <= 10; i++) {
+          const k = i / 5 - 1;
+          line.push(on(side, k * 19, 45 - 17 * (1 - k ** 4), 1 + 4 * (1 - k * k), a));
+        }
+        h.piece(band(line, [3.6, 4.4, 4.6, 4.4, 3.6]), dusky('#c4aa72', dark), { raw: 1, lift: 2, edge: 0.7, v: -0.12, tk: 0.5 });
+      }
+      if (side !== FRONT) return;
+      // holes, so that whoever is in there can breathe
+      const hv = TALL * 0.84;
+      HOLES.forEach((u, i) => {
+        const p = face(u, hv);
+        ovalAt(h, p, 4.5, 4.8, tone(wood[2], 0.7), -0.7, 0.8);
+        ovalAt(h, p, 4.4, 4.7, WOOD.dark);
+        if (g > 0.05) ovalAt(h, p, 3.7, 4, ray(o.col, g), -0.4, 0.4);
+        if (g > 0.5) ovalAt(h, p, 2.3, 2.5, ray(o.col, 1), -0.2, 0.4);
+        if (!o.eyes) return;
+        h.c.save();
+        h.c.scale(h.k, h.k);
+        o.eyes(h.c, p[0] - 0.3, p[1] + 0.3, i);
+        h.c.restore();
+      });
+      // and one word, so that you know that there is somebody. It is cut out as well: one sees the edge of the wood
+      const at = on(side, 0, TALL * 0.5, 0.3 + swell(o, 0, HW, TALL * 0.5), a),
+        x1 = on(side, 10, TALL * 0.5, 0.3 + swell(o, 0, HW, TALL * 0.5), a),
+        y1 = on(side, 0, TALL * 0.5 + 10, 0.3 + swell(o, 0, HW, TALL * 0.5), a),
+        q = h.c,
+        [X, Y] = h.to(at);
+      q.save();
+      q.transform(((x1[0] - at[0]) / 10) * h.k, ((x1[1] - at[1]) / 10) * h.k, ((at[0] - y1[0]) / 10) * h.k, ((at[1] - y1[1]) / 10) * h.k, X, Y);
+      q.font = '15px "Bagel Fat One","Baloo 2",sans-serif';
+      q.textAlign = 'center';
+      for (const [d, col] of [[0.55, tone(dusky(wood[1], dark), 0.9)], [0, dusky(WOOD.word, dark * 0.7)]]) {
+        q.fillStyle = css(hex(col));
+        q.fillText('SOMEBODY', -1.6 - d, 6.6 + d, 66);
+      }
+      q.restore();
+      // two boards hold it together
+      for (const u of [U - 12, -U]) {
+        plank(h, (b, w) => put(4)(w, b), 0, TALL, u, u + 12, dusky(WOOD.post, dark), 60 + u, { lift: 2, v: u > 0 ? 0.14 : -0.06 });
+        if (!h.tiny) h.flat([put(4)(u + 0.8, 1), put(4)(u + 4.4, 1), put(4)(u + 3.6, TALL * 0.5), put(4)(u + 4.6, TALL - 1), put(4)(u + 0.8, TALL - 1)].map(p => [...p, 1]), dusky(WOOD.post, dark), { raw: 1, v: -0.3, tk: 0.4 });
+        for (let i = 0; i < 3; i++) nail(h, put(4.2)(u + 6.6, (TALL * (i + 0.5)) / 3), 1.7, dark);
+      }
+    });
+  };
+  // Looking in from above. The light lies in there in sheets
+  P.opening = function (c, o) {
+    if (!P.on) return false;
+    const { at, HW, HD, TALL } = geo(),
+      g = clamp(o.glow || 0),
+      sheet = (d, z) => [[-HW + d, -HD + z], [HW - d, -HD + z], [HW - d * 0.8, HD - 2], [-HW + d * 0.8, HD - 2]].map(([x, q]) => [...at(x, TALL, q), 1]);
+    return scissors(c, 9, h => {
+      h.flat(sheet(2, 2), ray(o.col, g * 0.5), { raw: 1 });
+      if (g < 0.12) return;
+      h.flat(sheet(7, 22), ray(o.col, 0.3 + g * 0.45), { raw: 1, tex: 'chalk' });
+      h.flat(sheet(15, 44), ray(o.col, 0.4 + g * 0.6), { raw: 1, tex: 'chalk' });
+    });
+  };
+  // The light that comes out of it, once more and without the wood: for a crate in the dark
+  P.leaks = function (c, o) {
+    if (!P.on) return false;
+    const { on, HW, HD, TALL, HOLES } = geo();
+    return scissors(c, 9, h => {
+      for (const [side, U, to] of [[1, HD, HD - 1], [0, HW, HW - 13]])
+        for (let i = 1; i < 3; i++) {
+          const e = (TALL * i) / 3;
+          h.flat([on(side, -to, e - 1.4, 0.2, 0), on(side, to, e - 1.4, 0.2, 0), on(side, to, e + 1.4, 0.2, 0), on(side, -to, e + 1.4, 0.2, 0)].map(p => [...p, 1]), ray(o.col, 0.8), { raw: 1, tk: 0 });
+        }
+      for (const u of HOLES) ovalAt(h, on(0, u, TALL * 0.84, 0.3, 0), 3.7, 4, ray(o.col, 0.9), -0.4, 0.4);
+    });
+  };
+  // list: [a, b, r]. put(a, b): where that is
+  P.moss = function (c, list, put, dark = 0) {
+    if (!P.on) return false;
+    return scissors(c, 31, h => list.forEach(([a, b, r], i) => h.dab(...put(a, b), r * 1.12, r, 0, dusky(MOSS[i % 3], dark), { v: 0.3 - i * 0.07, lift: 0.9, edge: 0.6, tex: 'sponge', tk: 0.8, n: 8 })));
+  };
+  P.lid = function (c, o, dark = 0) {
+    if (!P.on) return false;
+    const { onLid, HW, LIP, THICK, REACH } = geo(),
+      a = o.lid || 0,
+      E = HW + LIP,
+      A = onLid(-E, -2, THICK, a),
+      B = onLid(E, -2, THICK, a),
+      C = onLid(E, REACH, THICK, a),
+      top = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) > 0,
+      hi = top ? THICK : 0,
+      put = (x, r) => onLid(x, r, hi, a),
+      R = i => lerp(-2, REACH, i / 3),
+      wood = top ? WOOD.lid : WOOD.inside.map(q => mix(q, ray(o.col, 0.6), 0.5 * clamp(o.glow || 0)));
+    scissors(c, 17, h => {
+      plank(h, put, -E + 0.8, E - 0.8, -1.4, REACH - 0.6, dusky(WOOD.dark, dark), 71, { lift: 2.4, edge: 0 });
+      for (let i = 0; i < 3; i++) {
+        // the plank furthest from us first, and the grain goes along it
+        plank(h, put, -E, E, R(i) + (i ? 0.9 : 0), R(i + 1) - (i < 2 ? 0.9 : 0), dusky(wood[i], dark), 80 + i, { v: top ? 0.16 : -0.2, lift: 0.8 });
+        if (top && !h.tiny) h.flat([put(-E * 0.1, R(i) + 1.6), put(E - 1, R(i) + 1.6), put(E - 1, R(i) + 9), put(E * 0.34, R(i) + 7)].map(p => [...p, 1]), dusky(wood[i], dark), { raw: 1, v: 0.5, tk: 0.3 });
+        veins(h, put, -E, E, R(i) + 3, R(i + 1) - 3, dusky(wood[i], dark), 90 + i, 2);
+      }
+      const box = l => l.map(([x, r, z]) => [...onLid(x, r, z, a), 1]);
+      h.piece(box([[-E, -2, 0], [-E, -2, THICK], [-E, REACH, THICK], [-E, REACH, 0]]), dusky(WOOD.lid[0], dark), { raw: 1, v: -0.6, lift: 1.6, edge: 0.5 });
+      h.piece(box([[-E, REACH, 0], [-E, REACH, THICK], [E, REACH, THICK], [E, REACH, 0]]), dusky(WOOD.lid[1], dark), { raw: 1, v: -0.1, lift: 2.6, edge: 0.7 });
+      if (!h.tiny) h.flat(box([[-E * 0.2, REACH, THICK - 0.6], [E - 0.8, REACH, THICK - 0.6], [E - 0.8, REACH, THICK * 0.5], [E * 0.3, REACH, THICK * 0.62]]), dusky(WOOD.lid[1], dark), { raw: 1, v: 0.3, tk: 0.4 });
+      for (const x of [8 - E, E - 8]) nail(h, onLid(x, REACH + 0.2, THICK * 0.46, a), 1.7, dark);
+    });
+    const EDGE = [[-55, 66, 3.4], [-52, 73, 4.8], [-46, 78, 5.6], [-39, 80, 5.2], [-32, 81, 4], [-26.5, 81, 2.8], [-43, 87, 3.4]];
+    P.moss(c, EDGE, (x, r) => (r > REACH + 1 ? onLid(x, REACH + 1, THICK - (r - REACH), a) : onLid(x, r, THICK, a)), dark);
+    const far = o.gone || 0;
+    if (o.snail !== 0) snail(c, onLid(30 - far, lerp(56, REACH - 3, clamp(a / 0.5)), THICK, a), o.snail === undefined ? 1 : o.snail, dark);
+    return true;
+  };
+  // Somebody else has been living on it. k: how far out it is
+  function snail(c, [x, y], k, d) {
+    scissors(c, 47, H => {
+      const h = H.at(x, y, 1);
+      if (k > 0.05) {
+        for (const q of [-1, 1]) {
+          h.piece(band([[-11.4 * k + q, -5 * k], [-13 * k + q * 2.6, -12 * k]], [1.5, 1.1]), dusky('#c3a66c', d), { raw: 1, tk: 0, lift: 0.6, edge: 0 });
+          h.dab(-13 * k + q * 2.6, -12.6 * k, 1.5, 1.5, 0, dusky('#2a1b11', d * 0.5), { tk: 0 });
+        }
+        h.piece([[10, 1.4, 1], [2, 2], [-8, 1.8], [-13.6 * k, 0.6], [-14.2 * k, -5 * k], [-11 * k, -7.4 * k], [-7.4 * k, -4.6], [-2, -2.4], [6, -2.4]], dusky('#d8bd84', d), { cut: 0, lift: 1.2, tk: 0.4 });
+      }
+      const q = h.piece(ell(1.5, -6.6, 7.8, 7.4, 0, 11), dusky('#a5562f', d), { lift: 1.4, tex: 'sponge', tk: 0.7 });
+      h.on(q, () => h.flat(ell(3.4, -8.6, 5.4, 4.8, 0, 10), dusky('#a5562f', d), { v: 0.42, tex: 'sponge' }));
+      h.slit([...arc(1.5, -6.4, 4, 4, 0.5, 4.8, 9), ...arc(0.7, -6.6, 1.8, 1.8, 4.8, 8, 5)], 1.1, dusky('#5a2b16', d));
+    });
+  }
+  // There are not many of them, so it lies on a sheet of gold that is a little larger than it is
+  P.edge = function (c, u, fn) {
+    if (!P.on) return false;
+    const { width: w, height: t } = c.canvas,
+      copy = col => {
+        const cv = canvas(w, t),
+          g = cv.getContext('2d');
+        if (col === AMBER) {
+          g.setTransform(c.getTransform());
+          fn(g);
+          g.setTransform(1, 0, 0, 1, 0, 0);
+        } else g.drawImage(col, 0, 0);
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = col === AMBER ? AMBER : 'rgb(6,18,24)';
+        g.fillRect(0, 0, w, t);
+        return cv;
+      },
+      a = copy(AMBER),
+      b = copy(a),
+      r = u * 0.82,
+      l = Math.max(1, u * 0.7);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 0.3;
+    for (let i = 0; i < 8; i++) c.drawImage(b, Math.cos((i * TAU) / 8) * r - l * 0.68, Math.sin((i * TAU) / 8) * r + l * 0.73);
+    c.globalAlpha = 1;
+    for (let i = 0; i < 14; i++) c.drawImage(a, Math.cos((i * TAU) / 14) * r, Math.sin((i * TAU) / 14) * r);
+    return true;
+  };
+  // What gets out when the lid goes up: five strips, wider at their far end
+  P.beam = function (c) {
+    if (!P.on) return false;
+    for (const [i, [a, w, z]] of [[-2.62, 0.13, 1], [-2.16, 0.17, 1.16], [-1.62, 0.19, 1.24], [-1.06, 0.17, 1.12], [-0.6, 0.12, 0.96]].entries()) {
+      const at = (b, r, q) => [4 + Math.cos(b) * r, -52 + Math.sin(b) * q];
+      c.fillStyle = css(hex(i % 2 ? '#efd38a' : '#f4e3b0'), 0.62);
+      c.beginPath();
+      for (const p of [at(a - 0.05, 24, 12), at(a - w, 62 * z, 48 * z), at(a, 66 * z, 51 * z), at(a + w, 61 * z, 47 * z), at(a + 0.05, 24, 12)]) c.lineTo(...p);
+      c.fill();
+    }
+    return true;
+  };
+
+  /* ---------- in the pond ---------- */
+  const STARS = [[-62, -58], [56, -64], [60, -28], [-34, -80], [14, -74], [-64, -20], [36, -78]],
+    WEED = [[-33, 21, 3.4], [-26, 23, 2.6], [-39, 17.5, 2.4], [38, 10.5, 3.2], [45, 9, 2.3]],
+    four = (x, y, r) => Array.from({ length: 8 }, (_, i) => [x + Math.sin((i / 8) * TAU) * r * (i % 2 ? 0.24 : 1), y - Math.cos((i / 8) * TAU) * r * (i % 2 ? 0.24 : 1), 1]);
+  P.box = function (c, b, geom) {
+    if (!P.on) return false;
+    G = geom;
+    const V = TE.scene,
+      { part, lift, LINE } = geom,
+      z = b.z,
+      k = z / 100,
+      zone = b.kind === 'pile' ? 'hero' : 'near',
+      side = V.sideOf(b),
+      dark = 0.45 + 0.55 * TE.light.night,
+      id = b.wet ? 'afloat' : 'dry';
+    c.globalAlpha = 1;
+    TE.paperPond.shadow(c, b.x, b.y + z * (b.wet ? 0.07 : 0.05), z * (b.wet ? 1.44 : 1.36), 0.4);
+    P.glow(c, b.x, b.y - z * 0.36, z * 0.92, Math.min(1, b.glow * 0.42 * dark));
+    c.globalAlpha = 1;
+    c.save();
+    c.translate(b.x, b.y + b.dy);
+    c.rotate(b.roll);
+    c.scale(k * (1 + b.sq * 0.14), k * (1 - b.sq * 0.16));
+    part(c, id + 'edge', z);
+    c.save();
+    lift(c, b.lid);
+    part(c, 'lidedge', z);
+    c.restore();
+    part(c, id, z, zone, side);
+    c.globalAlpha = Math.min(1, Math.round((0.25 + b.glow) * 10) / 10);
+    part(c, 'light', z);
+    c.globalAlpha = 1;
+    if (b.lid > 0.035) lookOut(c, b);
+    c.save();
+    lift(c, b.lid);
+    part(c, 'lid', z, zone, side);
+    c.restore();
+    if (b.lid > 0.05) part(c, 'beam', z);
+    const h = new Hand(c, 100, 5);
+    h.lift = h.thick = 1 / Math.max(0.4, k);
+    // it is worth having, and it says so in the only way a box can
+    if (!V.calm)
+      for (let j = b.kind === 'float' ? 1 : 0; j >= 0; j--) {
+        const n = V.t / 1.9 + j * 0.47 + b.i * 0.31,
+          p = n % 1;
+        if (p > 0.32) continue;
+        const [x, y] = STARS[(Math.floor(n) * 5 + j * 3 + b.i) % STARS.length],
+          r = 13 * Math.sin((p / 0.32) * Math.PI);
+        if (r > 2) {
+          h.piece(four(x, y, r), AMBER, { raw: 1, tk: 0, lift: 1.2, edge: 0 });
+          h.piece(four(x, y, r * 0.56), CREAM, { raw: 1, tk: 0, lift: 0, edge: 0 });
+        }
+      }
+    if (b.wet) {
+      // the water goes round it: a strip of the paper that the light on the water is made of
+      const at = (i, d) => {
+        const [x, y] = LINE[i];
+        return [x * (1.02 + d * 0.012), y + d * 1.6 + Math.sin(V.t * 2.3 + i * 2) * 0.8];
+      };
+      c.fillStyle = (TE.paperPond.now && TE.paperPond.now.light) || '#cfe3d6';
+      for (const [d, w, a] of [[2.6, 1.3, 0.42], [0, 1.9, 0.86]]) {
+        c.globalAlpha = a;
+        c.beginPath();
+        [0, 1, 2].forEach(i => c.lineTo(...at(i, d)));
+        [2, 1, 0].forEach(i => c.lineTo(at(i, d)[0], at(i, d)[1] + (i === 1 ? w * 1.3 : w * 0.4)));
+        c.closePath();
+        c.fill();
+      }
+      c.globalAlpha = 1;
+      for (const [x, y, r] of WEED) disc(c, x, y + Math.sin(V.t * 1.6 + x) * 0.8, r, r * 0.5, TE.light.col('#7fa84f', 'near'));
+    }
+    c.restore();
+    c.globalAlpha = 1;
+    return true;
+  };
+  // Two eyes in the dark under the lid. They look at whatever there is to look at.
+  function lookOut(c, b) {
+    const { at, HW, HD, TALL } = G,
+      [x0, y0] = at(-HW, TALL, HD),
+      [x1, y1] = at(HW, TALL, HD);
+    c.save();
+    c.beginPath();
+    for (const p of [[x0, y0], [x1, y1], [x1, y1 - 60], [-HW, y1 - 60]]) c.lineTo(...p);
+    c.closePath();
+    c.clip();
+    for (const d of [-1, 1]) {
+      const [x, y] = at(2 + d * 9, TALL + 1.5, HD - 5);
+      disc(c, x - 0.7, y + 0.7, 6.4, 6.4, '#1d120b');
+      if (b.shut > 0.8) {
+        disc(c, x, y, 5.6, 5.2, '#6d5230');
+        continue;
+      }
+      disc(c, x, y, 5.6, 5.2, '#d7a23a');
+      disc(c, x + b.look * 1.7, y - 0.3, 3, 1.9, BLACK);
+      disc(c, x + b.look * 1.7 + 1.2, y - 1.3, 0.9, 0.7, '#f4eedb');
+      // its lid is half shut, as theirs always are
+      c.fillStyle = '#6d5230';
+      c.beginPath();
+      c.ellipse(x, y, 5.7, 5.3, 0, Math.PI * 1.08, Math.PI * 1.92);
+      c.fill();
+    }
+    c.restore();
+  }
+  function disc(c, x, y, rx, ry, col) {
+    c.fillStyle = col;
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, 0, 0, TAU);
+    c.fill();
+  }
+
+  /* ---------- the page on which it is opened ---------- */
+  // How large somebody is, and where their middle is. The sheets know.
+  P.fit = name => {
+    const m = P.room(name);
+    return { x: m.x / 100, w: m.w / 100, h: m.h / 100, low: (m.y + m.h / 2) / 100 };
+  };
+  P.shade = (c, x, y, wide) => P.on && TE.paperPond.shadow(c, x, y, wide, 0.36);
+  // Everybody else has stepped back behind a few dark sheets. What is left is a corner of the water in the evening, with a clearing in the middle.
+  P.den = function (Q) {
+    if (!P.on) return null;
+    const { W, H } = Q,
+      s = Math.min(Q.dpr, Math.sqrt(2.6e6 / (W * H))),
+      cv = canvas(W * s, H * s),
+      c = cv.getContext('2d'),
+      U = Math.min(W, H, 900),
+      y0 = H * 0.36,
+      r = rng(Math.round(W) + 7),
+      side = W / Math.max(1, Math.ceil(W / 150)),
+      // a line of tops from one side to the other. fn(x, i): how high it is there
+      ridge = (fn, foot) => {
+        const l = [[-20, foot, 1]];
+        for (let x = -20, i = 0; x <= W + side; x += side * 0.5, i++) l.push([x, fn(x, i)]);
+        return [...l, [W + 40, foot, 1]];
+      };
+    c.scale(s, s);
+    const h = new Hand(c, 140, 5);
+    c.fillStyle = '#2a5c63';
+    c.fillRect(0, 0, W, H);
+    h.flat([[0, 0, 1], [W, 0, 1], [W, y0 + 30, 1], [0, y0 + 30, 1]], '#3b7678', { raw: 1, tex: 'sponge', tk: 0.8 });
+    // trees over there, twice
+    h.piece(ridge((x, i) => y0 - U * (0.12 + 0.09 * hash(i, 3)), y0 + 60), '#2f656a', { lift: 2, tex: 'sponge', tk: 0.8 });
+    h.piece(ridge((x, i) => y0 - U * (0.03 + 0.08 * hash(i, 9)), y0 + 60), '#21525a', { lift: 3, tex: 'sponge', tk: 0.8 });
+    // the water, and what is left of the light on it
+    h.piece([[-20, y0, 1], [W * 0.3, y0 + 3], [W * 0.7, y0 - 2], [W + 20, y0 + 1, 1], [W + 20, H + 20, 1], [-20, H + 20, 1]], '#296068', { lift: 1, tex: 'brush', tk: 0.8 });
+    for (let i = 0; i < 9; i++) {
+      const y = y0 + (H - y0) * (0.06 + 0.88 * Math.pow(i / 9, 1.3)),
+        l = W * (0.1 + 0.2 * r()) * (1 + i * 0.08),
+        x = W * r();
+      h.flat(band([[x - l, y], [x - l * 0.2, y + 1.5], [x + l, y - 0.5]], [0.4, 2.4 + i * 0.7, 0.4]), '#3f7f82', { cut: 0, tk: 0.4 });
+    }
+    // three sheets with a hole in them, each one darker and nearer. What grows at the edge of them has been cut out along with it
+    const all = [[-30, -30, 1], [W + 30, -30, 1], [W + 30, H + 30, 1], [-30, H + 30, 1]];
+    [['#18434c', 0.05, 0.05], ['#113540', 0.02, 0.028], ['#0c2a33', -0.02, 0.004]].forEach(([col, dx, dy], j) => {
+      const n = Math.round(clamp((W + H) / 90, 14, 34)),
+        q = [];
+      for (let i = 0; i < n * 2; i++) {
+        const a = ((i + (hash(i, 31 + j) - 0.5) * 0.8) / (n * 2)) * TAU,
+          // round in the middle and nearly square at the edge
+          f = 1 / Math.pow(Math.pow(Math.abs(Math.cos(a)), 3.4) + Math.pow(Math.abs(Math.sin(a)), 3.4), 1 / 3.4),
+          tip = i % 2 ? 0 : (0.02 + 0.13 * hash(i, 11 + j) ** 1.6) * U * (0.55 + 0.45 * Math.abs(Math.sin(a * 2)));
+        q.push([W / 2 + Math.cos(a) * ((W / 2) * (1 - dx * 1.6) * f - tip), H / 2 + Math.sin(a) * ((H / 2) * (1 - dy * 1.6) * f - tip), i % 2 ? 0 : 1]);
+      }
+      const o = h.outline(q, { seed: 91 + j, max: 60 }),
+        sheet = Object.assign([], { rule: 'evenodd', many: [all, o] });
+      h.shadow(sheet, 9 * h.lift, 0.42);
+      h.fill(sheet, css(tone(col, 0.5)), 0.9, -1);
+      h.coat(Object.assign(h.path(sheet), {}), hex(col), { tex: 'sponge', tk: 0.8, seed: 50 + j });
+    });
+    return cv;
+  };
+  // A sun cut out of one sheet: n long points, no two as long. R: how far they go
+  function rosette(h, x, y, R, n, col, turned, s, o = {}) {
+    const q = [];
+    for (let i = 0; i < n * 2; i++) {
+      const a = ((i + (hash(i, s) - 0.5) * (i % 2 ? 0.5 : 0.2)) / (n * 2)) * TAU + turned,
+        d = i % 2 ? R * (o.in || 0.5) : R * (0.84 + 0.2 * hash(i, s + 5));
+      q.push([x + Math.cos(a) * d, y + Math.sin(a) * d, 1]);
+    }
+    h.piece(q, col, { raw: 1, tk: 0, lift: 4, edge: 0.8, sa: 0.34, ...o });
+  }
+  const disk = (x, y, r, s, n = 26) => Array.from({ length: n }, (_, i) => {
+    const a = ((i + (hash(i, s) - 0.5) * 0.4) / n) * TAU,
+      k = 1 + (hash(i, s + 3) - 0.5) * 0.05;
+    return [x + Math.cos(a) * r * k, y + Math.sin(a) * r * k];
+  });
+  const LIGHT = i => RARE[TE.data.TIERS[i].id];
+
+  P.page = function (c, Q, geom) {
+    if (!P.on || !Q.bg) return false;
+    G = geom;
+    const V = TE.scene,
+      calm = V.calm,
+      { W, H, cam } = Q,
+      z = cam.z,
+      climb = Q.phase === 'climb',
+      open = Q.phase === 'burst' || Q.phase === 'who',
+      T = open ? Q.at : 0,
+      k = Q.k;
+    // all of it comes and goes together, or one would see through a crate to the sheets it is made of
+    const seen = Q.a < 1 ? Q.a.toFixed(3) : '';
+    if (Q.cv.style.opacity !== seen) Q.cv.style.opacity = seen;
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+    c.drawImage(Q.bg, 0, 0, W, H);
+    // it gets darker, so that there is something for the light to be lighter than
+    const dim = climb || open ? lerp(0.3 * ramp(Q.at, 0, 0.3) + 0.3 * k, 0.5 - 0.2 * ramp(T, 0.9, 1.8), open ? 1 : 0) : 0.34 * k;
+    if (dim > 0.01) {
+      c.fillStyle = `rgba(6,22,30,${dim.toFixed(2)})`;
+      c.fillRect(0, 0, W, H);
+    }
+    const [x, y, drop] = geom.where(),
+      h = new Hand(c, 200, 5),
+      my = y - z * 0.4;
+
+    /* the water, and the light behind it */
+    for (const q of Q.rings) if (q.t > 0) TE.paperPond.ring(c, cam.x, cam.y + z * 0.04, z * (0.9 + (q.t / 1.2) * q.k), q.t / 1.2, 1.4);
+    if (climb || open) {
+      const top = open ? Q.r.t : Q.n,
+        turn = calm ? 0 : Q.t * 0.07;
+      // one more for every colour there has been: the last one is the largest, and lies furthest back
+      for (let i = top; i >= 0; i--) {
+        const here = open ? 1 + (calm ? 0 : 0.5 * eOut(ramp(T, 0, 0.4)) * (1 - 0.25 * ramp(T, 0.5, 1.6))) : i === top ? (calm ? ramp(Q.since, 0, 0.35) : back(ramp(Q.since, 0, 0.26))) : 1,
+          R = z * (0.98 + 0.24 * i) * here * (!open ? 1 : i === top ? 1.16 : 0.84);
+        if (R > 4) rosette(h, x, my, R, 13 + i * 2, mix(LIGHT(i), NIGHT, open ? 0.02 : 0.12), turn * (i % 2 ? -1 : 1) + i, 20 + i, { in: 0.62 + 0.03 * i });
+      }
+      if (open) {
+        // and what there is of it when the lid is off
+        const g = calm ? ramp(T, 0, 0.5) : back(ramp(T, 0.02, 0.34));
+        h.piece(disk(x, my, z * 0.92 * g, 7), mix(LIGHT(top), CREAM, 0.5), { raw: 1, tk: 0, lift: 3, sa: 0.3 });
+        h.piece(disk(x, my, z * 0.72 * g, 8), mix(LIGHT(top), CREAM, 0.72), { raw: 1, tk: 0, lift: 2, sa: 0.26 });
+      }
+    } else if (k > 0.03 && !drop)
+      [[1, 0.4, 7], [0.84, 0.62, 8], [0.68, 0.84, 9]].forEach(([r, a, s]) => {
+        const d = r * (0.62 + 0.44 * k);
+        if (d * z > z * 0.4) h.piece(disk(x, my, z * d, s), mix('#1f4f57', '#efc566', a * Math.min(1, 0.2 + k * 1.3)), { raw: 1, tk: 0, lift: 2.4, sa: 0.3 });
+      });
+    if (open) watchers(c, h, Q, T);
+
+    /* the leaf */
+    geom.leaf(c, cam.x, cam.y + z * 0.03 + Q.sq * z * 0.03, z * 0.98);
+    const lit = open ? 0.8 * (1 - 0.5 * ramp(T, 1.2, 2.4)) : climb ? 0.2 + k * 0.6 : k;
+    if (lit > 0.05 && !drop)
+      [[0.86, 0.13, 3], [0.66, 0.16, 5]].forEach(([r, a, s]) => {
+        c.globalAlpha = a * lit;
+        h.fill(disk(0, 0, z * r, s).map(([u, v]) => [cam.x + u, cam.y + z * 0.04 + v * 0.34]), css(climb || open ? mix(LIGHT(Math.max(0, open ? Q.r.t : Q.n)), CREAM, 0.4) : hex('#f2dc9c')));
+      });
+    c.globalAlpha = 1;
+
+    if (open) apart(c, x, y, z, T, Q, geom);
+    else {
+      if (!drop) TE.paperPond.shadow(c, x + z * 0.02, y + z * 0.06, z * 1.42, 0.42);
+      const u = (z / 100) * (1 + 0.11 * k * (climb ? 0.6 : 1));
+      if (Q.lid > 0.12) shaft(c, x, y, u, Q, true);
+      c.save();
+      c.translate(x, y);
+      if (!calm) c.rotate(Math.sin(Q.t * 47) * 0.007 * Q.shake + Q.sq * 0.02);
+      c.scale(u * (1 + Q.sq * 0.12), u * (1 - Q.sq * 0.15));
+      geom.crate(c, {
+        lid: Q.lid,
+        glow: 0.05 + 0.95 * k,
+        col: climb ? str(LIGHT(Math.max(0, Q.n))) : AMBER,
+        big: 9 * k,
+        snail: Q.snail,
+        gone: Q.crawl,
+        eyes: k < 0.7 && !climb ? (g, X, Y, i) => peepers(g, X, Y, i, Q) : null,
+        dusk: climb ? Math.round(24 * ramp(Q.at, 0, 0.25)) / 100 : Math.round(8 * k) / 100
+      });
+      c.restore();
+      if (Q.lid > 0.12) shaft(c, x, y, u, Q, false);
+    }
+    geom.drawFlies(c);
+    geom.drawBite(c);
+    bits(c, h, Q, z);
+    // For the wink of an eye there is nothing but light, and that is a sheet as well
+    if (Q.flash > 0) {
+      const f = ramp(T, 0, 0.32);
+      if (f >= 1) Q.flash = 0;
+      else {
+        // it is torn open from the middle, and there somebody is
+        const far = Math.hypot(W, H) * 0.62,
+          R = far * (0.3 + 0.7 * eOut(Math.min(1, f / 0.35))),
+          rip = far * 1.1 * soft(ramp(f, 0.2, 1)),
+          star = (r, n, inner, s) => Array.from({ length: n * 2 }, (_, i) => {
+            const a = ((i + (hash(i, s) - 0.5) * 0.4) / (n * 2)) * TAU + f * 0.3,
+              d = r * (i % 2 ? inner : 0.86 + 0.18 * hash(i, s + 5));
+            return [x + Math.cos(a) * d, my + Math.sin(a) * d, 1];
+          });
+        h.piece(rip > 6 ? holed(star(R, 17, 0.7, 41), star(rip, 11, 0.6, 43)) : star(R, 17, 0.7, 41), mix(LIGHT(Q.r.t), CREAM, 0.75), { raw: 1, tk: 0, lift: 5, sa: 0.34 });
+      }
+    }
+    c.globalAlpha = 1;
+    return true;
+  };
+  const back = t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2); // a little too far, and back
+  // While the lid is up the light stands over it: three strips out of the crate, wider at the top. behind: the wide one, which is behind the lid
+  function shaft(c, x, y, u, Q, behind) {
+    const { at, HW, HD, TALL } = G,
+      up = Math.min(1, (Q.lid - 0.12) * 3) * Q.k,
+      high = (behind ? 92 : 50) * u * (0.6 + 0.6 * Q.k);
+    if (up < 0.05) return;
+    for (const [a, b, lean, w, v, i] of behind ? [[-0.86, 0.86, 0, 1.3, 0.3, 0]] : [[-0.6, -0.16, -0.16, 1.5, 0.3, 1], [0.18, 0.68, 0.14, 1.5, 0.3, 2]]) {
+      const sway = TE.scene.calm ? 0 : Math.sin(Q.t * 1.7 + a * 5) * 7 * u,
+        [x0, y0] = at(HW * a, TALL, behind ? -HD * 0.4 : HD * 0.4),
+        [x1, y1] = at(HW * b, TALL, behind ? -HD * 0.4 : HD * 0.4),
+        X0 = x + x0 * u,
+        X1 = x + x1 * u,
+        m = (X0 + X1) / 2 + lean * high + sway,
+        l = ((X1 - X0) / 2) * w;
+      c.globalAlpha = up * v;
+      c.fillStyle = i ? '#f7ebbd' : '#f0cf7c';
+      c.beginPath();
+      for (const p of [[X0, y + y0 * u], [m - l, y + y0 * u - high * 0.97], [m - l * 0.2, y + y0 * u - high * 1.03], [m + l, y + y1 * u - high * 0.96], [X1, y + y1 * u]]) c.lineTo(...p);
+      c.closePath();
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  // Whoever is in there has seen you. Two of the holes are just far enough apart for that.
+  function peepers(c, x, y, i, Q) {
+    if ((i !== 1 && i !== 2) || (Q.t + 0.4) % 3.1 < 0.14) return;
+    const f = Q.flies.length ? -0.9 : Math.sin(Q.t * 0.7) > 0.3 ? 0.7 : -0.2;
+    disc(c, x, y, 3.2, 3.4, '#d7a23a');
+    disc(c, x + f * 0.9, y - (Q.flies.length ? 0.9 : 0), 1.8, 1.3, BLACK);
+    c.fillStyle = '#6d5230';
+    c.beginPath();
+    c.ellipse(x, y, 3.3, 3.5, 0, Math.PI * 1.1, Math.PI * 1.9);
+    c.fill();
+  }
+  // It comes apart. The sides fall over, the lid is on its way to somebody else, and there it sits.
+  function apart(c, x, y, z, T, Q, geom) {
+    const calm = TE.scene.calm,
+      u = z / 100,
+      { wall, lidOf, falls, BOARDS, NONE, TALL } = geom,
+      // and afterwards nobody needs the boards: they are drawn away from under it
+      left = 1 - soft(ramp(T, calm ? 0.35 : 1.7, calm ? 0.8 : 2.2)),
+      o = { lidless: 1, glow: 0.8 * (1 - ramp(T, 0.3, 0.9)), col: str(LIGHT(Q.r.t)), fall: calm ? BOARDS.map(() => Math.PI / 2) : BOARDS.map(b => falls(T - b)) },
+      put = fn => {
+        c.save();
+        c.translate(x, y);
+        c.scale(u * left, u * left);
+        fn();
+        c.restore();
+      };
+    if (left > 0.03)
+      put(() => {
+        for (const s of [3, 2, 1]) wall(c, s, o);
+        if (o.fall[0] >= 1.1) wall(c, 0, o);
+      });
+    c.save();
+    c.globalAlpha = (calm ? ramp(T, 0.2, 0.6) : 1);
+    geom.frog(c, x, y, z, T);
+    c.restore();
+    if (o.fall[0] < 1.1) put(() => wall(c, 0, o));
+    if (!calm && T < 0.8) {
+      c.save();
+      c.translate(x + z * T * 0.9, y - z * (3.6 * T - 0.5 * T * T));
+      c.rotate(T * 5.5);
+      c.scale(u, u);
+      c.translate(0, TALL);
+      lidOf(c, { snail: 0, glow: 0.4, col: o.col });
+      c.restore();
+    }
+  }
+  // Pairs of eyes in the dark, round the edge of it. The others have come to look, and each has the eyes that it has.
+  function watchers(c, h, Q, T) {
+    const { cam } = Q,
+      z = cam.z,
+      half = Math.max(0.84 * z, Math.min(1.9 * z, Math.min(cam.x, (Q.phase === 'who' ? Q.right : Q.W) - cam.x) - 16));
+    for (const e of Q.eyes) {
+      const t = e.t + T - 1;
+      if (t <= 0) continue;
+      const s = clamp(z * 0.044, 8, 16) * e.z,
+        x = cam.x + e.side * lerp(0.72 * z, half, e.x),
+        y = cam.y - z * e.y,
+        o = eOut(ramp(t, 0, 0.2)) * ((Q.t + e.seed) % 3.7 < 0.15 ? 0 : 1),
+        dx = clamp((cam.x - x) / z, -1, 1) * 0.34,
+        dy = clamp((cam.y - z * 0.4 - y) / z, -1, 1) * 0.26,
+        dark = e.pupil === 'none',
+        iris = dark ? '#3b2a1c' : str(mix(e.iris, '#cdb98a', 0.14));
+      // somebody has cut a hole in the sheet, and is looking through it
+      h.hole([[x - s * 2.8, y + s * 0.1, 1], [x - s * 1.7, y - s * 1.25], [x - s * 0.1, y - s * 1.05], [x + s * 1.6, y - s * 1.35], [x + s * 2.7, y - s * 0.1, 1], [x + s * 1.5, y + s * 1.25], [x, y + s * 1.1], [x - s * 1.5, y + s * 1.3]], '#0e2f37', () => {
+        for (const d of [-1, 1]) {
+          const X = x + d * s * 1.25;
+          disc(c, X, y, s, s * 0.94, o < 0.3 ? '#28585c' : iris);
+          if (o < 0.3) continue;
+          if (!dark) disc(c, X + dx * s, y + dy * s, s * (e.pupil === 'v' ? 0.24 : 0.56), s * (e.pupil === 'v' ? 0.6 : 0.38), BLACK);
+          disc(c, X + dx * s + s * 0.26, y + dy * s - s * 0.26, s * 0.17, s * 0.14, '#f4eedb');
+          c.fillStyle = '#28585c';
+          c.beginPath();
+          c.ellipse(X, y, s * 1.02, s * 0.96, 0, Math.PI * 1.12, Math.PI * 1.88);
+          c.fill();
+        }
+      }, { deep: 2.2, sa: 0.5, rim: '#efdfae', cut: 0 });
+    }
+  }
+  // Splinters, scraps of light and scraps of something softer. They leave by getting smaller: paper does not fade.
+  function bits(c, h, Q, z) {
+    for (const b of Q.bits) {
+      const k = b.t / b.life,
+        s = b.s * (1 - soft(ramp(k, b.kind === 'petal' ? 0.82 : 0.6, 1)));
+      if (s < 0.4) continue;
+      const g = h.at(b.x + (b.kind === 'petal' ? Math.sin(b.t * 2.4 + b.a) * z * 0.05 : 0), b.y, 1, b.a / RAD, { seed: 3 });
+      if (b.kind === 'chip') g.piece([[-s, -s * 0.26, 1], [s * 0.7, -s * 0.34, 1], [s, 0, 1], [s * 0.8, s * 0.3, 1], [-s * 0.9, s * 0.24, 1]], WOOD.out[Math.round(b.s * 9) % 3], { raw: 1, tk: 0, lift: 1.8, edge: 0.5 });
+      else if (b.kind === 'petal') {
+        const col = str(mix(b.col, '#cdb98a', 0.12));
+        g.piece([[-s, 0, 1], [-s * 0.3, -s * 0.56, 1], [s * 0.5, -s * 0.46, 1], [s, 0, 1], [s * 0.3, s * 0.5, 1], [-s * 0.5, s * 0.44, 1]], col, { raw: 1, tk: 0, lift: 1.8, edge: 0 });
+        g.fill(g.outline([[-s, 0, 1], [s, 0, 1], [s * 0.3, s * 0.5, 1], [-s * 0.5, s * 0.44, 1]], { raw: 1 }), css(tone(col, -0.3)));
+      } else g.piece([[0, -s * 1.5, 1], [s * 1.1, 0, 1], [0, s * 1.5, 1], [-s * 1.1, 0, 1]], str(mix(b.col, '#cdb98a', 0.1)), { raw: 1, tk: 0, lift: 1.2, edge: 0 });
+    }
+  }
 })(typeof window !== 'undefined' ? window : globalThis);
