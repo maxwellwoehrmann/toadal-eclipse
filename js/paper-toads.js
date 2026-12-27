@@ -38,6 +38,15 @@
         own = Object.keys(toads).filter(id => toads[id] > 0);
       return [largeSheet(body), 'cast', save && save.flags && save.flags.moonless && sheetOf('belly.moon'), ...['common', ...own].map(smallSheet)].filter(Boolean);
     });
+  // Whose eyes are close together, and as high as the top of his head, would have the brim of every hat in front of them. On him it lies on top of them.
+  if (T())
+    for (const A of Object.values(T().casts)) {
+      if (!A.hat || !A.eyes) continue;
+      const [a, b] = A.eyes,
+        k = A.hat[3] || 1,
+        gap = Math.min(-a[0] - a[2], b[0] - b[2]);
+      if (gap > 0 && gap < 30 * k && A.hat[1] + 7 * k > (a[1] + b[1]) / 2) A.hat[1] = Math.round((a[1] - a[3] + b[1] - b[3]) / 2);
+    }
   const want = (name, slot) => name && TE.sheets.want(name, slot);
   let body = '';
   function bodyOf(id) {
