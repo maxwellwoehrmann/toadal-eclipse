@@ -2444,7 +2444,7 @@ seed = dice;
       }
     );
   globalThis.document = { createElement: () => ({ getContext: () => pen }) };
-  for (const f of ['toads', 'variants', 'eggs']) require(J(f + '.js'));
+  for (const f of ['toads', 'variants', 'paper-nest', 'eggs']) require(J(f + '.js'));
   const g = fresh(),
     S = g.state,
     R = g.rares,

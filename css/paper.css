@@ -117,7 +117,7 @@ html.paper {
 }
 /* The two copies under a letter, as long as page/letters-canvas.js makes them: the larger the letter, the higher it lies. They are worked out on the element that wears them, for its own size and its own --cut-edge
    (on :root they would be finished once and for all, with the cream edge). Whoever writes cut letters somewhere else gives the element the class "cut", text-shadow: var(--cut) and, if it is not cream, its --cut-edge */
-html.paper .cut, html.paper #count, html.paper #unit, html.paper #rate, html.paper #voice, html.paper #btnStretch > b, html.paper dialog.roll h1 {
+html.paper .cut, html.paper #count, html.paper #unit, html.paper #rate, html.paper #voice, html.paper #btnStretch > b, html.paper dialog.roll h1, html.paper .boxing .purse {
   --cut: clamp(0px, (1em - 16px) * 0.034, 0.55px) clamp(-0.6px, (16px - 1em) * 0.037, 0px) 0 var(--cut-edge), calc(-0.68px - 0.0187em) calc(0.73px + 0.02em) 0 var(--cut-shade); /* 17 px and more; up to 26 px with letter-spacing: 0.015em */
   --cut-tiny: calc(-0.68px - 0.0187em) calc(0.73px + 0.02em) 0 var(--cut-shade); /* up to 16 px: no pale copy, it would fill the gaps; with letter-spacing: 0.03em */
 }
@@ -562,6 +562,56 @@ html.paper input[type='range']:focus-visible::-webkit-slider-thumb { outline: 3p
 html.paper input[type='range']:focus-visible::-moz-range-thumb { outline: 3px solid #14313a; outline-offset: 1px; border-radius: 50%; }
 html.paper .tick input { -webkit-appearance: none; appearance: none; margin: 0; background: var(--p-square) 50%/30px 31px no-repeat; }
 html.paper .tick input:checked { background: var(--p-hook) 60% 20%/26px 27px no-repeat, var(--p-square) 50%/30px 31px no-repeat; }
+
+/* ---------- somebody is introduced (js/nest.js) ---------- */
+/* its picture stands out over the top of the sheet, so the sheet does not scroll, and what is written on it does */
+html.paper dialog.born { overflow: visible; padding: 0; }
+html.paper .born .up { margin-top: -62px; }
+html.paper .born .up canvas { margin-left: -176px; }
+/* how rare it is: a scrap of coloured paper, stuck on. The shadow is a scrap of its own, because a clipped one has none */
+html.paper :is(.born, .newcomer) .tier { position: relative; isolation: isolate; border-radius: 0; background: none; color: #14313a; }
+html.paper :is(.born, .newcomer) .tier::before, html.paper :is(.born, .newcomer) .tier::after { content: ''; position: absolute; inset: 0; z-index: -1; clip-path: polygon(1% 9%, 34% 2%, 98.5% 6%, 100% 52%, 98% 95%, 52% 100%, 2% 93%, 0 48%); background: var(--p-grain) 0 0/80px 80px, var(--t, var(--c)); box-shadow: inset -2px 2px 0 rgba(255, 250, 225, 0.45); }
+html.paper :is(.born, .newcomer) .tier::before { z-index: -2; translate: -2px 3px; background: rgba(6, 18, 24, 0.5); box-shadow: none; }
+html.paper .born .can { border: 0 solid transparent; border-radius: 0; background: none; border-image: var(--p-straw-2) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; --soft: #27434a; }
+html.paper .born .ask { background: linear-gradient(transparent, #e9dcb2 10px); }
+html.paper :is(.born, .newcomer) .ask .leafy { border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: #fbf3d8; border-image: var(--p-green) 7 12 10 12 fill / 9px 16px 13px 16px / 2px 2px 5px 4px stretch; }
+html.paper .born .ask .leafy:active { translate: -1px 2px; box-shadow: none; }
+
+/* ---------- the box, open in front of you (js/box.js) ---------- */
+/* the odds and what goes in lie on two slips of cream paper, and so does whoever has come out */
+html.paper dialog.boxing { --slip: var(--p-slip-1) 18 24 21 24 fill / 14px 18px 17px 18px / 2px 2px 5px 4px stretch; color: #14313a; --ink: #14313a; --soft: #3d5a5c; --deep: transparent; }
+html.paper .boxing .purse { color: var(--cut-cream); -webkit-text-stroke: 0; text-shadow: var(--cut); }
+html.paper .boxing :is(.odds, .pour) { padding: 14px 18px 15px; border: 0 solid transparent; border-image: var(--slip); }
+html.paper .boxing .pour { border-image-source: var(--p-slip-3); }
+html.paper .boxing :is(h2, .amount b) { text-shadow: none; }
+html.paper .odds li i { border-radius: 0; background: #c3b27c; clip-path: polygon(0 12%, 30% 0, 99.4% 8%, 100% 88%, 62% 100%, 0.4% 92%); }
+html.paper .odds li u { border-radius: 0; background: var(--p-grain) 0 0/80px 80px, var(--c); box-shadow: inset 0 2px 0 rgba(255, 250, 225, 0.4), 2px 0 0 rgba(6, 18, 24, 0.35); }
+html.paper .boxing :is(.note, .amount small, .quiet small, .newcomer h3) { color: #3d5a5c; }
+html.paper .boxing .tell { color: #8c3320; }
+html.paper .boxing .hold { border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: #fff8e8; border-image: var(--p-big) 14 22 16 22 fill / 14px 22px 16px 22px / 2px 2px 5px 4px stretch; overflow: visible; }
+html.paper .boxing .hold i { inset: 4px 3px 5px 3px; background: #8c1f3b; clip-path: polygon(0 3%, 99.2% 0, 100% 50%, 98.8% 100%, 0.4% 96%); }
+html.paper .boxing .hold.on { translate: -1px 2px; border-image-source: var(--p-big-down); }
+html.paper .boxing .hold[aria-disabled='true'] { background: none; color: #14313a; border-image-source: var(--p-big-no); }
+html.paper .boxing .hold[aria-disabled='true'] i { background: rgba(20, 49, 58, 0.16); }
+html.paper .boxing input[type='range'] { width: 100%; }
+html.paper .boxing input[type='range']::-webkit-slider-runnable-track { background: none; border: 0 solid transparent; border-image: var(--p-rail) 9 14 9 14 fill / 8px 14px 8px 14px / 5px 3px 6px 3px stretch; }
+html.paper .boxing input[type='range']::-moz-range-track { background: none; border: 0 solid transparent; border-image: var(--p-rail) 9 14 9 14 fill / 8px 14px 8px 14px / 5px 3px 6px 3px stretch; }
+html.paper .boxing input[type='range']:disabled { opacity: 0.5; }
+html.paper .boxing .gold { border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: #14313a; border-image: var(--p-gold) 10 14 13 14 fill / 10px 14px 13px 14px / 2px 2px 5px 4px stretch; }
+html.paper .boxing .gold small { color: #14313a; }
+html.paper .boxing .gold:active { translate: -1px 2px; border-image-source: var(--p-gold-down); }
+html.paper .boxing .gold:disabled { translate: none; color: rgba(20, 49, 58, 0.62); border-image: var(--p-straw-2) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
+html.paper .boxing .quiet { color: #14313a; }
+html.paper .boxing .quiet:disabled { opacity: 1; color: rgba(20, 49, 58, 0.55); }
+html.paper .boxing .x { color: transparent; border-radius: 0; background: var(--p-sticker) 50%/44px 45px no-repeat; }
+html.paper .boxing .x { right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); }
+@media (max-height: 430px) and (min-width: 600px) { html.paper .boxing .x { right: calc(min(46vw, 390px) + 12px); } }
+html.paper .boxing .x::before { content: ''; position: absolute; inset: 0; background: #efdfae; -webkit-mask: var(--p-cross) 48% 48%/24px 24px no-repeat; mask: var(--p-cross) 48% 48%/24px 24px no-repeat; }
+html.paper .boxing.noroom .pour { color: #14313a; }
+html.paper .newcomer { border: 10px solid transparent; border-radius: 0; background: var(--p-grain) 0 0/80px 80px padding-box, linear-gradient(#e9dcb2, #e9dcb2) padding-box; border-image: var(--p-window) 32 32 30 34 fill / 30px 32px 30px 32px / 2px 2px 5px 4px stretch; padding: 8px 10px 8px; scrollbar-color: #8b7c4b transparent; }
+html.paper .newcomer li::before { border-radius: 0; clip-path: polygon(50% 0, 100% 46%, 54% 100%, 0 52%); width: 11px; height: 11px; left: -1px; }
+html.paper .newcomer .ask { bottom: -8px; margin: 10px -10px -8px !important; padding: 10px 10px 8px; background: linear-gradient(transparent, #e9dcb2 10px); }
+html.paper .newcomer .gold:disabled { color: #1c5231; }
 
 /* ---------- the end ---------- */
 html.paper dialog.roll { background: var(--p-grain) 0 0/80px 80px, #0c1c20; color: #efdfae; }
