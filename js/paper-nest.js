@@ -1766,7 +1766,7 @@
         h.piece(band(line, [3.6, 4.4, 4.6, 4.4, 3.6]), dusky('#c4aa72', dark), { raw: 1, lift: 2, edge: 0.7, v: -0.12, tk: 0.5 });
       }
       if (side !== FRONT) return;
-      // holes, so that whoever is in there can breathe
+      // holes, so that whoever is in there can breathe. (Whoever that is, is painted afterwards: watching)
       const hv = TALL * 0.84;
       HOLES.forEach((u, i) => {
         const p = face(u, hv);
@@ -1774,11 +1774,6 @@
         ovalAt(h, p, 4.4, 4.7, WOOD.dark);
         if (g > 0.05) ovalAt(h, p, 3.7, 4, ray(o.col, g), -0.4, 0.4);
         if (g > 0.5) ovalAt(h, p, 2.3, 2.5, ray(o.col, 1), -0.2, 0.4);
-        if (!o.eyes) return;
-        h.c.save();
-        h.c.scale(h.k, h.k);
-        o.eyes(h.c, p[0] - 0.3, p[1] + 0.3, i);
-        h.c.restore();
       });
       // and one word, so that you know that there is somebody. It is cut out as well: one sees the edge of the wood
       const at = on(side, 0, TALL * 0.5, 0.3 + swell(o, 0, HW, TALL * 0.5), a),
@@ -2111,6 +2106,76 @@
   });
   const LIGHT = i => RARE[TE.data.TIERS[i].id];
 
+  // On the page the crate is as large as the page, and everything on it is cut out of paper: too much to do again for every picture. So it is cut twice, the box and
+  // its lid, and it is only cut anew when there is something else to see. u: CSS pixels a unit
+  const BODY = [-78, -92, 156, 122];
+  function shelved(c, Q, id, key, u, box, fn) {
+    const dpr = Q.dpr,
+      all = Q.kept || (Q.kept = {}),
+      now = u * dpr;
+    let s = all[id];
+    // while it only grows or shrinks a little it is the same picture, and as soon as it stands still it is a sharp one
+    if (!s || s.key !== key || (Math.abs(s.u / now - 1) > 1e-3 && (s.last === now || Math.abs(s.u / now - 1) > 0.14))) {
+      const w = Math.ceil(box[2] * now),
+        t = Math.ceil(box[3] * now),
+        cv = s && s.cv.width >= w && s.cv.height >= t && s.cv.width < w * 1.4 ? s.cv : canvas(w, t),
+        g = cv.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = 1;
+      g.clearRect(0, 0, cv.width, cv.height);
+      g.setTransform(now, 0, 0, now, -box[0] * now, -box[1] * now);
+      fn(g);
+      s = all[id] = { cv, key, u: now, w, t, box };
+    }
+    s.last = now;
+    const m = c.getTransform();
+    if (Math.abs(m.b) + Math.abs(m.c) < 1e-4 && Math.abs(m.a / s.u - 1) < 2e-3 && Math.abs(m.d / s.u - 1) < 2e-3) {
+      c.save();
+      c.setTransform(1, 0, 0, 1, Math.round(m.e + s.box[0] * s.u), Math.round(m.f + s.box[1] * s.u));
+      c.drawImage(s.cv, 0, 0, s.w, s.t, 0, 0, s.w, s.t);
+      c.restore();
+    } else c.drawImage(s.cv, 0, 0, s.w, s.t, s.box[0], s.box[1], s.w / s.u, s.t / s.u);
+  }
+  // o as for a crate; u: how large it is meant to be, whatever it is being squashed to
+  function crateOn(c, Q, geom, u, o) {
+    const { on, onLid, swell, HW, TALL, THICK, REACH, HOLES } = geom,
+      n = q => Math.round(q * 24) / 24,
+      p = { ...o, glow: n(o.glow), big: 9 * n(o.big / 9), lidless: 1 },
+      look = [p.glow, p.big, o.col, o.dusk].join();
+    shelved(c, Q, 'body', look, u, BODY, g => geom.crate(g, p));
+    if (o.eyes)
+      HOLES.forEach((x, i) => {
+        const [X, Y] = on(0, x, TALL * 0.84, swell(p, x, HW, TALL * 0.84), 0);
+        o.eyes(c, X - 0.3, Y + 0.3, i);
+      });
+    // The lid moves, and the flat picture of it is laid to look as if it did: its hinge stays where it is and its front goes up. If that goes too far, it is cut again
+    if (Q.lidAt === undefined || Math.abs(Q.lidAt - o.lid) > 0.045) Q.lidAt = o.lid;
+    const a0 = Q.lidAt,
+      ends = [-1, 1].flatMap(q => [[-6, 0], [-6, THICK], [REACH + 4, 0], [REACH + 4, THICK]].map(([r, h]) => onLid(q * (HW + 8), r, h, a0))),
+      xs = ends.map(q => q[0]),
+      ys = ends.map(q => q[1]),
+      box = [Math.min(...xs) - 4, Math.min(...ys) - 6],
+      H0 = onLid(-HW, 0, 0, 0),
+      H1 = onLid(HW, 0, 0, 0),
+      F0 = onLid(-HW, REACH, 0, a0),
+      F = onLid(-HW, REACH, 0, o.lid),
+      ex = H1[0] - H0[0],
+      ey = H1[1] - H0[1],
+      fx = F0[0] - H0[0],
+      fy = F0[1] - H0[1],
+      det = ex * fy - ey * fx,
+      m = -ey / det,
+      l = ex / det,
+      dx = F[0] - F0[0],
+      dy = F[1] - F0[1];
+    box.push(Math.max(...xs) + 4 - box[0], Math.max(...ys) + 5 - box[1]);
+    c.save();
+    if (dx || dy) c.transform(1 + dx * m, dy * m, dx * l, 1 + dy * l, -dx * (m * H0[0] + l * H0[1]), -dy * (m * H0[0] + l * H0[1]));
+    shelved(c, Q, 'lid', [a0, Math.round(o.glow * 10), o.col, o.dusk].join(), u, box, g => P.lid(g, { ...o, lid: a0, snail: 0 }, o.dusk));
+    c.restore();
+    const far = o.gone || 0;
+    snail(c, onLid(30 - far, lerp(56, REACH - 3, clamp(o.lid / 0.5)), THICK, o.lid), o.snail === undefined ? 1 : o.snail, o.dusk);
+  }
   P.page = function (c, Q, geom) {
     if (!P.on || !Q.bg) return false;
     G = geom;
@@ -2181,7 +2246,7 @@
       c.translate(x, y);
       if (!calm) c.rotate(Math.sin(Q.t * 47) * 0.007 * Q.shake + Q.sq * 0.02);
       c.scale(u * (1 + Q.sq * 0.12), u * (1 - Q.sq * 0.15));
-      geom.crate(c, {
+      crateOn(c, Q, geom, u, {
         lid: Q.lid,
         glow: 0.05 + 0.95 * k,
         col: climb ? str(LIGHT(Math.max(0, Q.n))) : AMBER,
@@ -2283,7 +2348,7 @@
       c.rotate(T * 5.5);
       c.scale(u, u);
       c.translate(0, TALL);
-      lidOf(c, { snail: 0, glow: 0.4, col: o.col });
+      lidOf(c, { snail: 0.01, glow: 0.4, col: o.col });
       c.restore();
     }
   }
