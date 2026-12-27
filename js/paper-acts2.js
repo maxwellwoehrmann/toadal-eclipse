@@ -893,12 +893,28 @@
   const RIM = { '255,112,30': 'fire', '255,72,24': 'fire', '14,18,64': 'night', '255,190,50': 'rays', '110,190,60': 'leaves' },
     RIMS = { fire: ['#c8472a', '#e8883a', '#f6d68a'], night: ['#1c2650', '#172045', '#131a3a'], rays: ['#c8902c', GOLD], leaves: ['#5b8f3a', '#86a94a'] };
   // What lies behind the count while clouds or an evening have come over it: it chooses its paper by that (ground in paper-page.js).
-  let above = null;
-  P.above = (m, k) => (above = { t: V.t, m, k });
+  let above = null,
+    snowed = -9;
+  const NEITHER = '#47707c';
+  P.above = (m, k) => {
+    above = { t: V.t, m, k };
+    if (m === 'gold' && k > 0.4) snowed = V.t; // a golden count on golden clouds
+  };
   P.top = sky => {
     if (!on() || !above || Math.abs(V.t - above.t) > 0.1 || above.k < 0.4) return sky;
-    return above.m ? SKY[above.m][above.m === 'gold' ? 2 : 1] : both(sky, '#262a4c', above.k * 0.72);
+    // under those two it is neither one nor the other as soon as the lightning is in them: strips behind the letters
+    return above.m === 'gold' || above.m === 'moon' ? NEITHER : above.m ? SKY[above.m][1] : both(sky, '#262a4c', above.k * 0.72);
   };
+  // Snow right round the edge, and the count lies across that and whatever is dark behind it. Then the figures get a strip as well.
+  // grand: so much of it that there is nothing else.
+  P.snow = (k, grand) => {
+    if (!on() || k < 0.4) return;
+    const T = TE.cut,
+      sky = T && T.ground && T.ground.light.sky[0];
+    if (grand || !sky || T.ink(P.top(sky))) return void (grand && P.above('frost', k));
+    P.above('gold', k);
+  };
+  P.snowed = () => on() && Math.abs(V.t - snowed) < 0.1;
   P.rim = (c, rgb, a, W, H, middle = 0) => {
     if (!on()) return false;
     const kind = RIM[rgb] || 'rays',
@@ -967,7 +983,6 @@
   // in the middle of it.
   P.rime = (c, W, H, U, much) => {
     if (!on()) return false;
-    P.above('frost', 1);
     const e = U * (much ? 0.3 : 0.18),
       h = new Hand(c, U * 0.1, 21),
       at = [];

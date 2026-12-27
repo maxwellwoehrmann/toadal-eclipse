@@ -706,7 +706,8 @@
   // Once a frame, before anything is painted: what the pond is made of just now (letters look for the paper that can be read on it).
   let dark = null,
     water = null,
-    slip = null;
+    slip = null,
+    snow = false;
   function ground(light, S) {
     if (!on || !light || !light.sky) return;
     const { W, H, moon } = S,
@@ -719,6 +720,8 @@
       m = TE.cut.between(top);
     if (a !== dark) doc.getElementById('hud').classList.toggle('ink', (dark = a));
     if (m !== slip) doc.getElementById('hud').classList.toggle('slip', (slip = m));
+    const f = !!TE.paperActs2 && TE.paperActs2.snowed();
+    if (f !== snow) doc.getElementById('hud').classList.toggle('snow', (snow = f));
     if (b !== water) doc.getElementById('btnStretch').classList.toggle('ink', (water = b));
   }
   const low = () => TE.cut.ground && TE.cut.ground.hz - TE.cut.ground.W * 0.12; // from here down there are hills, cows and toads behind a line

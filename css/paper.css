@@ -174,8 +174,10 @@ html.paper #buffs li { --in: linear-gradient(#1c4550, #1c4550) 50%/calc(100% - 8
 html.paper #buffs li:nth-child(even) { border-image-source: var(--p-hud-pill-2); }
 /* At dawn and in the rain (js/paper-page.js, between) the small words of the count lie on a slip as well. It takes no room: nothing below it moves */
 html.paper #hud.slip #rate { width: fit-content; }
-html.paper #hud.slip #rate:not(:empty), html.paper #hud.slip #unit { border: 0 solid transparent; --in: linear-gradient(#1c4550, #1c4550) 50%/calc(100% - 8px) calc(100% - 10px) no-repeat; background: var(--in); border-image: var(--p-hud-pill-2) 16 28 28 32 fill / 8px 14px 14px 16px / 1px 9px 4px 10px stretch; }
+html.paper #hud.slip #rate:not(:empty), html.paper #hud.slip #unit, html.paper #hud.slip.snow #flies { border: 0 solid transparent; --in: linear-gradient(#1c4550, #1c4550) 50%/calc(100% - 8px) calc(100% - 10px) no-repeat; background: var(--in); border-image: var(--p-hud-pill-2) 16 28 28 32 fill / 8px 14px 14px 16px / 1px 9px 4px 10px stretch; }
 html.paper #hud.slip #unit { border-image-source: var(--p-hud-pill-1); }
+/* With snow round the edge (js/paper-acts2.js, snow) the figures as well */
+html.paper #hud.slip.snow #flies { --in: none; border-image-outset: 0 9px 0 10px; }
 
 /* ---------- the two buttons ---------- */
 /* Two nibbled leaves. The picture says whether there is any sound, so whatever js/main.js puts into them is only for whoever cannot see it */

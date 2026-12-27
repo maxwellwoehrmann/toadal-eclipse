@@ -2001,6 +2001,7 @@
       }
     },
     front(s, c, W, H) {
+      OUT.snow(s.k, s.grand);
       // only the edges of the sheet: there is nothing in the middle of it
       const cv = rime(s.grand ? 1 : 0),
         far = (1 - eOut(s.k)) * V.U * 0.12,
