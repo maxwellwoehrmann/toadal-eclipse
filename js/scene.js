@@ -1228,7 +1228,7 @@
       w.y = was.y;
       w.cx = (m.x + w.x) / 2;
       w.cy = (m.y + w.y) / 2;
-      w.on = was.load.map(f => ({ id: f.id, x: f.x, y: f.y, size: f.size, t: 0.05, seed: f.t, paid: true, lucky: f.lucky }));
+      w.on = was.load.map(f => ({ id: f.id, x: f.x, y: f.y, size: f.size, t: 0.05, seed: f.t, paid: true, lucky: f.lucky, at: TE.paperToads.left(was, f) }));
       if (w.on.length) w.first = 0;
     }
     return w;
