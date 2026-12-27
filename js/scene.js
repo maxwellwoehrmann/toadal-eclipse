@@ -2747,7 +2747,7 @@
         moonFace(k, W, H, U);
         paint('moon', k);
       });
-      R.before(c, W, H, U);
+      R.before(c, W, H, U); // from here on everything that is in the sky: it is all nearer than she is
       if (S.overSky) S.overSky(c, W, H, U);
       B.sky(c, W, H, env);
       R.over(c, W, H, U);
