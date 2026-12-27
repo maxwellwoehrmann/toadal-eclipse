@@ -1870,6 +1870,11 @@
     q.twin = q.id;
     q.curl = { x: (M[0] * x + M[4]) / dpr, y: (M[3] * y + M[5]) / dpr }; // where that begins (mouthOf in scene.js)
   };
+  // How far down his jaw hangs just now, on the pond. Nothing while his mouth is shut.
+  P.chin = q => {
+    const m = ready(q);
+    return m && m.lv ? (m.M[3] * (Math.max(...m.H.rim.map(p => p[1])) + 7) * m.u + m.M[5]) / TE.scene.dpr : -1e9;
+  };
   P.licks = q => TE.scene.tongues.some(g => g.q === q && !g.over && stub(g) >= 1);
   if (TE.paperKin) TE.paperKin.wrap(P); // from here on they all know the names of the rare ones
 })(typeof window !== 'undefined' ? window : globalThis);

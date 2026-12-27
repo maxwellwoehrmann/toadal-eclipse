@@ -1152,11 +1152,13 @@
       if (!s.told && s.n >= STRIKES.length && s.time > STRIKES[7] * s.T + 0.75) tell(s, s.hits / STRIKES.length);
     },
     sky(s, c, W, H, U) {
-      const up = (1 - s.roof) * -U * 0.3,
+      const up = (1 - s.roof) * -U * (OUT.on ? 0.5 : 0.3), // paper goes away, and does not fade
+        thin = OUT.on ? 1 : s.roof,
         still = s.time > 1.1 && s.roofed;
+      OUT.above(s.mod, s.roof);
       // once they are all there it is one roof, and one picture
       if (s.time > 1.1 && !s.roofed) s.roofed = roofOf(s, W, U);
-      c.globalAlpha = s.roof;
+      c.globalAlpha = thin;
       if (still) c.drawImage(s.roofed, Math.sin(V.t * 0.5) * U * 0.008 - U * 0.02, up, W + U * 0.04, U * 0.4);
       for (const front of [0, 1])
         for (const q of s.clouds) {
@@ -1166,9 +1168,9 @@
             x = lerp(q.from, q.x, k) * W + Math.sin(V.t * 0.5) * U * 0.008,
             y = q.y * U + up + (V.calm ? 0 : q.lit * U * 0.006),
             p = pic('cloud', s.mod, q.i);
-          c.globalAlpha = Math.min(1, k * 2) * s.roof;
+          c.globalAlpha = OUT.on ? 1 : Math.min(1, k * 2) * s.roof;
           if (!still) stamp(c, p, x, y, z / 1.6, 0, 1, 1, lit(p, 0.5));
-          if (q.lit > 0.02 && !OUT.lightcloud(c, stamp, q, s.mod, x, y, z / 1.6, s.roof)) {
+          if (q.lit > 0.02 && !OUT.lightcloud(c, stamp, q, s.mod, x, y, z / 1.6, thin)) {
             c.globalCompositeOperation = 'lighter';
             c.globalAlpha = 0.75 * q.lit * s.roof;
             stamp(c, p, x, y, z / 1.6);
@@ -3121,31 +3123,31 @@
         body = mix(L.water[1], '#5fb7b4', 0.4 - 0.2 * L.night),
         light = mix(body, '#e8fbf2', 0.42);
       if (!OUT.tide(c, x, y, w, h, lean, k, L)) {
-      c.globalAlpha = Math.min(1, k * 1.5);
-      for (const [q, col] of [[1, mix(body, L.water[2], 0.35)], [0.84, body], [0.4, light]]) {
+        c.globalAlpha = Math.min(1, k * 1.5);
+        for (const [q, col] of [[1, mix(body, L.water[2], 0.35)], [0.84, body], [0.4, light]]) {
+          c.beginPath();
+          c.moveTo(x - w * q, y);
+          side(-1, q);
+          c.lineTo(x + w * 0.03 * q + lean, y - h);
+          c.bezierCurveTo(x + w * 0.16 * q + lean * 0.5, y - h * 0.42, x + w * 0.42 * q, y - h * 0.02, x + w * q, y);
+          c.ellipse(x, y, w * q, w * q * 0.13, 0, 0, Math.PI);
+          c.fillStyle = col;
+          c.fill();
+        }
+        // it is on its way up: you can see it go
         c.beginPath();
-        c.moveTo(x - w * q, y);
-        side(-1, q);
-        c.lineTo(x + w * 0.03 * q + lean, y - h);
-        c.bezierCurveTo(x + w * 0.16 * q + lean * 0.5, y - h * 0.42, x + w * 0.42 * q, y - h * 0.02, x + w * q, y);
-        c.ellipse(x, y, w * q, w * q * 0.13, 0, 0, Math.PI);
-        c.fillStyle = col;
-        c.fill();
-      }
-      // it is on its way up: you can see it go
-      c.beginPath();
-      for (const q of [-0.92, -0.66, -0.2, 0.24, 0.6, 0.88]) {
-        c.moveTo(x + w * q, y + w * 0.02);
-        side(Math.sign(q), Math.abs(q));
-      }
-      c.setLineDash([U * 0.05, U * 0.035]);
-      c.lineDashOffset = -V.t * U * (V.calm ? 0.04 : 0.16);
-      c.lineCap = 'round';
-      c.lineWidth = Math.max(1.2, U * 0.0042);
-      c.strokeStyle = 'rgba(236,255,250,.6)';
-      c.stroke();
-      c.setLineDash([]);
-      c.globalAlpha = 1;
+        for (const q of [-0.92, -0.66, -0.2, 0.24, 0.6, 0.88]) {
+          c.moveTo(x + w * q, y + w * 0.02);
+          side(Math.sign(q), Math.abs(q));
+        }
+        c.setLineDash([U * 0.05, U * 0.035]);
+        c.lineDashOffset = -V.t * U * (V.calm ? 0.04 : 0.16);
+        c.lineCap = 'round';
+        c.lineWidth = Math.max(1.2, U * 0.0042);
+        c.strokeStyle = 'rgba(236,255,250,.6)';
+        c.stroke();
+        c.setLineDash([]);
+        c.globalAlpha = 1;
       }
       if ((s.drip = (s.drip || 0) - (s.eat || s.end ? 0 : 1)) < 0) {
         // and whatever has let go of the rest of it

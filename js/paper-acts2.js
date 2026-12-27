@@ -892,12 +892,20 @@
   }
   const RIM = { '255,112,30': 'fire', '255,72,24': 'fire', '14,18,64': 'night', '255,190,50': 'rays', '110,190,60': 'leaves' },
     RIMS = { fire: ['#c8472a', '#e8883a', '#f6d68a'], night: ['#1c2650', '#172045', '#131a3a'], rays: ['#c8902c', GOLD], leaves: ['#5b8f3a', '#86a94a'] };
+  // What lies behind the count while clouds or an evening have come over it: it chooses its paper by that (ground in paper-page.js).
+  let above = null;
+  P.above = (m, k) => (above = { t: V.t, m, k });
+  P.top = sky => {
+    if (!on() || !above || Math.abs(V.t - above.t) > 0.1 || above.k < 0.4) return sky;
+    return above.m ? SKY[above.m][1] : both(sky, '#262a4c', above.k * 0.72);
+  };
   P.rim = (c, rgb, a, W, H, middle = 0) => {
     if (!on()) return false;
     const kind = RIM[rgb] || 'rays',
       night = kind === 'night',
-      k = clamp(a / { fire: 0.16, night: 0.4, rays: 0.24, leaves: 0.26 }[kind]),
-      far = V.U * (kind === 'fire' ? 0.2 : 0.13);
+      k = clamp(a / { fire: 0.16, night: 0.4, rays: 0.24, leaves: 0.26 }[kind]);
+    if (night && !(above && above.m && V.t - above.t < 0.1)) P.above('', k);
+    const far = V.U * (kind === 'fire' ? 0.2 : 0.13);
     c.save();
     c.globalCompositeOperation = 'source-over';
     if (middle) {
@@ -936,8 +944,12 @@
   // A warm light in your stomach, for as long as it lasts: it shines through, so there is not much left of it but the middle.
   P.belly = (c, m, x, y, rx, ry, k) => {
     if (!on()) return false;
-    const q = 0.8 + 0.2 * clamp(k * 1.4);
+    const q = 0.8 + 0.2 * clamp(k * 1.4),
+      chin = TE.paperToads.chin(V.hero);
     c.save();
+    c.beginPath();
+    c.rect(x - 2 * rx, Math.max(chin, y - 2 * ry), 4 * rx, 6 * ry); // his jaw hangs down in front of it
+    c.clip();
     c.globalCompositeOperation = 'source-over';
     c.translate(x, y);
     HEAT[m].forEach((col, j) => {
@@ -955,6 +967,7 @@
   // in the middle of it.
   P.rime = (c, W, H, U, much) => {
     if (!on()) return false;
+    P.above('frost', 1);
     const e = U * (much ? 0.3 : 0.18),
       h = new Hand(c, U * 0.1, 21),
       at = [];
@@ -1622,11 +1635,18 @@
     }
     return true;
   };
+  // The crack begins in the grass, and not in the air above that.
+  const inTurf = L => {
+    const i = L.findIndex(p => p[1] > -71);
+    if (i < 1) return L;
+    const [a, b] = [L[i - 1], L[i]];
+    return [[lerp(a[0], b[0], (-71 - a[1]) / (b[1] - a[1])), -71], ...L.slice(i)];
+  };
   // It cracks: a slit, and a torn edge of the paper on both sides of it.
   P.crack = (c, L, n, s) => {
     if (!on()) return false;
     if (n < 2) return true;
-    const l = L.slice(0, n).map(([x, y]) => [x * s, y * s]);
+    const l = inTurf(L.slice(0, n)).map(([x, y]) => [x * s, y * s]);
     lay(c, way(along(l, 8 * s, 5 * s)), '#d9c096', thick() * 0.6, { edge: 0 });
     c.fillStyle = INK;
     c.fill(way(along(l, 4.4 * s, 1.4 * s)));
@@ -1635,23 +1655,23 @@
   // And where it has come apart one sees how thick it was. d: which half
   P.torn = (c, L, s, d, light) => {
     if (!on()) return false;
-    const l = L.map(([x, y]) => [x * s, y * s]),
+    const l = inTurf(L).map(([x, y]) => [x * s, y * s]),
       far = w => [...l, ...l.slice().reverse().map(([x, y], i) => [x + d * w * s * (0.8 + 0.4 * hash(i, 7)), y])];
     c.fillStyle = light('#4a3526');
-    c.fill(way(far(11)));
+    c.fill(way(far(8)));
     c.fillStyle = light('#d9c096');
-    c.fill(way(far(3.4)));
+    c.fill(way(far(2.8)));
     return true;
   };
   // What was in it is worth looking at: a paper sun, for a moment. It is cut smaller when it goes.
   P.burst = (c, x, y, r, a) => {
     if (!on()) return false;
-    const k = 0.55 + 0.45 * Math.sqrt(clamp(a)),
+    const k = a > 0.9 ? 1 : a > 0.66 ? 0.8 : a > 0.42 ? 0.5 : 0, // in three steps
       e = thick();
-    if (a < 0.04) return true;
+    if (!k) return true;
     const ring = (n, R, q) => way(round(n * 2, (g, i) => [x + Math.cos(g + 0.2) * R * (i & 1 ? q : 1), y + Math.sin(g + 0.2) * R * (i & 1 ? q : 1)]));
-    lay(c, ring(13, r * 0.8 * k, 0.74), '#e2b65a', e);
-    lay(c, ring(11, r * 0.54 * k, 0.8), '#f4dfa4', e);
+    lay(c, ring(13, r * 0.6 * k, 0.72), '#e6d2a0', e);
+    lay(c, ring(11, r * 0.4 * k, 0.78), '#f6efd4', e);
     return true;
   };
   P.hole = (c, x, y, rx, ry, col) => {
@@ -1699,8 +1719,10 @@
   // Her arm, and four long fingers, and what she is called after. S, E, W: shoulder, elbow, wrist. up: which way the hand points, open: how far it is
   P.arm = (c, S, E, W, up, open, wag, L, s) => {
     if (!on()) return false;
+    if (!L.genes) L = { ...L, skin: TE.light.col('#a8b3ae', 'far'), ink: TE.light.col('#3f4c4d', 'far') }; // what she is cut from
     const e = clamp(1 / s, 0.6, 1.6) * thick() * 0.8,
-      limb = bow(S[0], S[1], E[0], E[1], W[0], W[1], 9),
+      limb = bow(S[0] * 1.42, S[1] + 4, E[0], E[1], W[0], W[1], 9),
+      joint = (x, y, r) => round(11, a => [x + Math.cos(a) * r, y + Math.sin(a) * r]).reverse(),
       F = [-0.8, -0.27, 0.25, 0.76].map((b, i) => {
         const k = up + (b + wag * i) * open,
           n = [19, 24, 24, 19][i];
@@ -1712,13 +1734,14 @@
     c.fillStyle = L.ink;
     for (const [a, b, n] of F) c.fill(way([[x + a * (n - 2) - b * 3, y + b * (n - 2) + a * 3], [x + a * (n + 8), y + b * (n + 8)], [x + a * (n - 2) + b * 3, y + b * (n - 2) - a * 3]]));
     F.forEach(([a, b, n], i) => lay(c, way(along([[x, y], [x + a * n * 0.6, y + b * n * 0.6], [x + a * n, y + b * n]], 8, 5.4)), i < 2 ? dark : L.skin, e));
-    lay(c, way(along(limb, 17, 10.5)), L.skin, e);
+    lay(c, ways([along(limb, 16, 10.5), joint(...limb[0], 8.6), joint(...W, 6.4)]), L.skin, e);
     c.fillStyle = dark;
     const n = limb.length,
-      edge = along(limb, 17, 10.5),
+      edge = along(limb, 16, 10.5),
       [one, two] = [edge.slice(0, n).reverse(), edge.slice(n)];
     c.fill(way([...limb, ...(one[n >> 1][0] < two[n >> 1][0] ? one : two)])); // the side that is turned away from the lamp
-    lay(c, way(round(9, a => [x + Math.cos(a) * 7, y + Math.sin(a) * 7])), L.skin, e * 0.7, { shade: 0 });
+    c.fillStyle = L.skin;
+    c.fill(way(joint(x, y, 5.6)));
     return true;
   };
   // What goes over, as under the lid of a photocopier: three strips of light, and the one in front has got a hard edge.
