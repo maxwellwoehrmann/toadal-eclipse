@@ -814,6 +814,24 @@
     const it = m && row[m.no - 1];
     if (it && it === row[row.length - 1] && it.M === m.M) (it.on || (it.on = [])).push(on);
   };
+  // A new face has to be cut out first. There are a few of those in a frame, and whoever is not among them keeps the one he has for a moment longer: when
+  // the whole pond looks up for the first time nobody waits for sixty pairs of scissors. A tongue waits for nobody.
+  const CUTS = 3,
+    LATE = 0.2,
+    cuts = { t: -1, n: 0 };
+  function patient(m, thing, frame, px) {
+    const { t } = TE.scene,
+      f = m.face;
+    if (f && f.thing === thing && f.frame === frame && f.px === px) f.t = t;
+    else if (TE.sheets.there(thing, px, frame, 100)) m.face = { thing, frame, px, t };
+    else {
+      if (cuts.t !== t) Object.assign(cuts, { t, n: 0 });
+      if (cuts.n >= CUTS && f && f.px === px && f.frame !== 'lick' && frame !== 'lick' && t >= f.t && t - f.t < LATE) return f;
+      cuts.n++;
+      m.face = { thing, frame, px, t };
+    }
+    return m.face;
+  }
   function small(c, id, x, y, size, pose, dots, z, who, fit) {
     const A = T().casts[id],
       V = TE.scene,
@@ -821,10 +839,11 @@
       long = size * fit,
       thin = who && !pose.dangle && c.globalAlpha < 0.99 && has(id + '.clear') ? 1 - c.globalAlpha : 0; // it fades, and that has a picture of its own
     if (thin && m) m.front = V.t;
-    const [thing, frame] = figure(id, pose, who, m, !thin && tiny(id, long * dots));
+    let [thing, frame] = figure(id, pose, who, m, !thin && tiny(id, long * dots));
     if (!has(thing, frame)) return false;
-    const px = snug(id, long * dots),
-      u = px / 100,
+    const px = snug(id, long * dots);
+    if (m && !thin && !pose.dangle) ({ thing, frame } = patient(m, thing, frame, px));
+    const u = px / 100,
       airs = who ? who.breath || 0 : 0,
       share = z && V.W ? clamp(x / V.W) : 1,
       at = stand(c, x, y, long / px, pose, clamp((pose.squash || 0) - airs, -1.2, 1.4), pose.flip),
