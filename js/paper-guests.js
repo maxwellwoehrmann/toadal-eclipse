@@ -141,6 +141,8 @@
     const feet = n.feet || (n.feet = [{}, {}]),
       hurry = n.fled ? 2 : 1,
       phase = (t - from) / secs + (n.fled ? (t - n.fled) / secs : 0);
+    // whoever has not been painted for a while starts afresh: his other foot is no longer where it was
+    if (feet.some((f, d) => Math.floor((phase - d) / 2) - f.m > 1)) for (const f of feet) f.m = f.to = undefined;
     return feet.map((f, d) => {
       const u = phase - d,
         m = Math.floor(u / 2),
