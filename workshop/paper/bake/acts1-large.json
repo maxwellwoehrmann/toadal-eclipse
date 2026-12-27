@@ -1,0 +1,50 @@
+[
+ {
+  "id": "acts1.leaf",
+  "px": 290
+ },
+ {
+  "id": "acts1.frost.tl",
+  "px": 280
+ },
+ {
+  "id": "acts1.frost.tr",
+  "px": 280
+ },
+ {
+  "id": "acts1.frost.br",
+  "px": 280
+ },
+ {
+  "id": "acts1.frost.bl",
+  "px": 280
+ },
+ {
+  "id": "acts1.tuft.down",
+  "px": 150
+ },
+ {
+  "id": "acts1.tuft.up",
+  "px": 150
+ },
+ {
+  "id": "acts1.tuft.right",
+  "px": 150
+ },
+ {
+  "id": "acts1.tuft.left",
+  "px": 150
+ },
+ {
+  "id": "acts1.carp.body",
+  "px": 390
+ },
+ {
+  "id": "acts1.carp.tail",
+  "px": 158
+ },
+ {
+  "id": "acts1.carp.fin",
+  "px": 180
+ }
+]
