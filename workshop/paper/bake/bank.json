@@ -1,0 +1,12 @@
+[
+ {"id":"giraffe.body","px":98.4},
+ {"id":"giraffe.neck","px":76.8},
+ {"id":"giraffe.head","px":72},
+ {"id":"tree.drain","px":168.6},
+ {"id":"tree.golf","px":172.8},
+ {"id":"tree.forest","px":174.6},
+ {"id":"tree.desert","px":160.8},
+ {"id":"tree.moat","px":165.6},
+ {"id":"tree.frozen","px":194.4},
+ {"id":"tree.tarn","px":163.2}
+]

@@ -1,6 +1,7 @@
 /* SURINAM TOAD: 'surinam'. She has no mouth that opens, no tongue, no sac, and nobody carries her. So she is not put together out of parts: she is ONE whole picture, and over it lie small ones.
      surinam.P.rest   rest, and as patches over it shut, left, right, up, down (her eyes)          surinam.P.fold   half, folded: whole pictures again, for a closed fan has another outline. The eyes fit on all three
      surinam.P.young  peek, look, wave, wave2: the lid goes up, somebody looks out, waves, and goes back by the same way. (0, 0) is the middle of his lid. Laid on her at table.places [x, y, size]: five of them
+     surinam.W. ..    she lies IN the pond, seen a little more from the side: legs what of her is under water (painted first of all, half clear), rest her back, above it, cut off where the water begins, far the same for a telephone
      surinam.L. ..    the same three for whoever plays as her, 2.53 and 3.8 dots a unit            surinam.shadow   her dark shape under the water, outline only
    With { young: 'wave' } she is surinam0 of the approved picture, cut for cut; at rest that lid lies shut, as all the others do. Lids are round pieces of paper with a darker one on them. Nowhere is there an empty hole:
    a hole is only seen with somebody in it, who fills it. (0, 0) is the water under the tip of her nose */
@@ -59,7 +60,7 @@ const draw = (h, o, to) => {
       for (const [q, v] of [[[[-33, -27], [-22, -31], [-13, -26], [-17, -20], [-28, -19]], 0.25], [[[6, -25], [16, -29], [24, -24], [15, -17], [8, -19]], 0.3], [[[31, -44], [40, -46], [41, -34], [34, -33]], 0.3], [[[-6, -14], [3, -15.6], [5, -11], [-3, -9]], 0.3]]) h.flat(q, P.M, { v, a: 0.55, tk: 0.5 }); });
     for (const l of LIDS) lid(h, ...l); const at = PLACES[o.at || 0]; if (o.young !== undefined && (o.at || 0) === 0) young(h.at(at[0], at[1], at[2], 0, { seed: 88 }), o.young); else { due(h); if (o.young !== undefined) young(h.at(at[0], at[1], at[2], 0, { seed: 88 }), o.young); }
     for (const x of [-2.6, 4.2]) h.flat(ell(x, -2.4, 1.1, 0.8, 0, 7), C.black, { flat: 1, cut: 0, tk: 0 });
-    h.slit([[-44, -12.6], [-38, -7.8], [-27, -2.2], [-14, 1.2], [0, 2.2], [15, 1.4], [28, -1.8], [39, -7.2], [45, -12.2]], 2.4, { w: t => Math.pow(Math.sin(Math.PI * t), 0.35) }); }
+    if (!o.blind) h.slit([[-44, -12.6], [-38, -7.8], [-27, -2.2], [-14, 1.2], [0, 2.2], [15, 1.4], [28, -1.8], [39, -7.2], [45, -12.2]], 2.4, { w: t => Math.pow(Math.sin(Math.PI * t), 0.35) }); }
   if (to('eyes', 110)) for (const i of [0, 1]) if (o.eye === undefined || o.eye === i) { h.n = 110 + 4 * i; bead(h, i, o); }
   return { eyes: EYES.map(e => [e[0], e[1]]), holes: [] };
 };
@@ -79,8 +80,8 @@ function tray(h, o, eye, step, high = 0) {
   const L = [[-27, -57, 8], [-6, -60, 8.4], [-29, -39, 7.6], [-8, -41, 8.4], [30, -40, 7.6]]; for (const [x, y, r] of L) h.flat(ell(x, y - high * 0.6, r, r * 0.68, 0, 12), P.E, { v: x > 8 ? 0 : -0.25, cut: 0.6 });
   const [x, y] = [17, -57 - high * 0.6]; if (o.young === undefined) h.flat(ell(x, y, 9.6, 6.8, 0, 12), P.E, { v: 0, cut: 0.6 });
   else { h.piece(ell(x, y + 1, 11.4, 9.4, 0, 14), P.L, { v: 0.35, lift: 1.2 }); for (const d of [-4.8, 4.8]) h.flat(ell(x + d, y + 1.6, 2.7, 3, 0, 9), C.black, { flat: 1, cut: 0, tk: 0 }); h.piece(ell(x - 1, y - 7.4, 11.6, 4.6, -9, 12), P.E, { v: 0.4, lift: 1.6 }); if (o.young !== 'look' && o.young !== 'peek') h.piece(arm([[x + 11.6, y + 2], [x + 18, y - 5], [x + 15.6, y - 15]], [5, 5, 6.6]), P.T, { v: 0.35, lift: 1 }); }
-  EYES.forEach(([ex, ey], i) => { const X = ex * 1.12, Y = ey - 5, l = o.lid[i], [lx, ly] = o.look[i]; h.piece(ell(X, Y, 5.4 * eye, 4.7 * eye, 0, 14), P.L, { v: i ? 0.35 : 0.1, lift: 1.4 }); if (l < 0) h.slit([[X - 5 * eye, Y], [X, Y + 2 * eye], [X + 5 * eye, Y - 0.2]], 2 * step); else { h.flat(ell(X + lx * 2.4, Y + ly * 1.6, 3.7 * eye, 3.4 * eye, 0, 14), C.black, { flat: 1, cut: 0, tk: 0 }); h.flat(ell(X + lx * 2.4 + 1.8, Y - 2.4 + ly * 1.6, 1.1 * eye, eye, 0, 8), P.J, { cut: 0, tk: 0 }); } });
-  h.slit([[-38.4, -0.8], [-32, -2.2], [-16, 0.4], [0, 1.1], [17, 0.6], [34, -1.9], [41, -0.2]], 2.7 * step, { w: t => Math.pow(Math.sin(Math.PI * t), 0.5) }); }
+  if (!o.blind) EYES.forEach(([ex, ey], i) => { const X = ex * 1.12, Y = ey - 5, l = o.lid[i], [lx, ly] = o.look[i]; h.piece(ell(X, Y, 5.4 * eye, 4.7 * eye, 0, 14), P.L, { v: i ? 0.35 : 0.1, lift: 1.4 }); if (l < 0) h.slit([[X - 5 * eye, Y], [X, Y + 2 * eye], [X + 5 * eye, Y - 0.2]], 2 * step); else { h.flat(ell(X + lx * 2.4, Y + ly * 1.6, 3.7 * eye, 3.4 * eye, 0, 14), C.black, { flat: 1, cut: 0, tk: 0 }); h.flat(ell(X + lx * 2.4 + 1.8, Y - 2.4 + ly * 1.6, 1.1 * eye, eye, 0, 8), P.J, { cut: 0, tk: 0 }); } });
+  if (!o.blind) h.slit([[-38.4, -0.8], [-32, -2.2], [-16, 0.4], [0, 1.1], [17, 0.6], [34, -1.9], [41, -0.2]], 2.7 * step, { w: t => Math.pow(Math.sin(Math.PI * t), 0.5) }); }
 // for a square: the front half of her, with a star hand on both sides of the chin and one lid with somebody in it
 function face(h, o) { for (const [x, y, a, v] of [[-39, 6, [150, 100, 52], -0.05], [40, 4, [26, 80, 128], 0.3]]) h.piece(sheet(fingers(x, y, a.map(u => [u, 20, 7.4, 7]), 'blunt', { palm: 8 })), P.T, { v, lift: 1.6 }); tray(h, { ...o, young: 'look' }, 1.62, 1.5, 9); }
 
@@ -96,4 +97,32 @@ for (const S of ['P', 'L']) { const enter = (n, o, frames, f) => { const name = 
 for (const [n, frames] of [['far', { rest: {}, shut: { eyes: 'shut' }, folded: { fold: 1 }, young: { young: 'wave' } }], ['head', { rest: {}, shut: { eyes: 'shut' } }]]) { const T = KIT.THINGS['surinam.' + n]; own[n === 'far' ? 'F' : 'H']['surinam.' + n] = Object.keys(frames); T.frames = Object.values(frames); T.coats = frames; T.arg = {}; }
 // her dark shape under the water, before she comes up: only the outline, in one paint, without edge and shadow
 KIT.thing('surinam.shadow', { seed: 1058, box: [-126, -96, 128, 40] }, h => { const H = h.at(0, 0, 1, 0); H.mono = h.mono || '#0f3039'; CAST.run('surinam', H, { fold: 0.55 }); });
+
+/* ================= in the water =================
+   The pond is seen at a slant and she was painted from straight above, so on it she was a sticker. Here she is flatter, and in two sheets that the game lays down separately: `legs`, all of her as she is seen through water
+   (paler, bluer, no thorns and no lids, and her shadow on the mud, away from her, as with everything that floats), and `rest`, the back with the houseful on it and her eyes, cut off along the line where the water laps over it.
+   DRY is that line, in the units of the tray: the rim of her lies under it all the way round, and so does her mouth, which is seen from here a smile. She breathes through what is left. */
+const FLAT = 0.76, DRY = [[-47.4, -24], [-48, -36], [-43.6, -49.6], [-34, -60.6], [-17, -67.4], [2, -69.4], [21, -67.4], [37, -60], [45.8, -48.6], [49, -35], [48, -23], [39.6, -12], [25, -4.4], [9, -0.8], [-7, -0.9], [-23, -4.4], [-38, -12]],
+  WET = '#a9cfcb', grown = (p, dx, dy) => { const cx = 0.6, cy = -31; return p.map(([x, y]) => [cx + (x - cx) * (1 + dx / 46), cy + (y - cy) * (1 + dy / 36)]); };
+const slant = (h, o) => h.at(0, 0, 1, 0, { sy: FLAT, seed: 1058, ...o });
+function legs(h, o) { const f = o.fold || 0, S = slant(h.at(-7, 13, 1, 0)), H = slant(h, { far: 0.62, lift: 0.4 });
+  S.mono = h.mono || '#0f3a47'; for (const [g, m] of [[S, 1], [H, 0]]) { const n = m ? null : undefined;
+    if (o.small) { for (const [x, y, a, l, v] of [[-60, -51, 190 + 14 * f, 52, 0.1], [63, -54, -11 - 17 * f, 53, 0.4]]) { const q = g.at(x, y, 1, a), s = lerp(37, 15, f), rays = [-1, 0, 1].map(i => [Math.cos(i * s * D) * l, Math.sin(i * s * D) * l]), gap = i => { const b = i * s / 2 * D, d = l * lerp(0.74, 0.86, f); return [Math.cos(b) * d, Math.sin(b) * d]; };
+        q.piece([[-6, -8], [...rays[0], 1], gap(-1), [...rays[1], 1], gap(1), [...rays[2], 1], [-6, 8]], P.W, { v, lift: 0 }); rays.forEach((t, i) => q.flat(band([[-2, (i - 1) * 3], [t[0] * 1.03, t[1] * 1.03]], [8, 5.6], { ends: [1, 1] }), P.T, { v, cut: 0 })); }
+      for (const [line, x, y, a] of [[[[-40, -30], [-72, -31], [-81, -18], [-80, -2]], -80, 0, [156, 98, 46]], [[[42, -32], [75, -34], [86, -21], [85, -5]], 85, -3, [18, 74, 128]]]) { g.piece(sheet(fingers(x, y, a.map(u => [u, 33, 9, 8]), 'blunt', { palm: 8 })), P.T, { v: 0.2, lift: 0 }); g.piece(arm(line, [15, 14, 13, 11]), P.S, { v: 0.1, lift: 0.8 }); } }
+    else { fan(g, -62, -50, 190 + 14 * f, 50, 80, 0.1, f); fan(g, 65, -53, -11 - 17 * f, 50, 82, 0.4, f);
+      limb(g, [[-42, -28], [-66, -31], [-80, -21], [-80, -3]], [15, 14, 12, 8.4], null, P.S, 0, { lift: 0.8, shade: 0 }); limb(g, [[44, -30], [69, -34], [84, -24], [85, -6]], [15, 14, 12, 8.4], null, P.S, 0.35, { lift: 0.8, shade: 0 });
+      put(g, sheet(fingers(-80, -1, HANDL, 'star', { palm: 5.4 })), P.T, 0.1, 0); put(g, sheet(fingers(85, -4, HANDR, 'star', { palm: 5.4 })), P.T, 0.4, 0); }
+    put(g, [[-34, -60], [-50, -66], [-66, -61], [-72, -51], [-62, -42], [-40, -42]], P.S, -0.1, 0.8); put(g, [[38, -63], [54, -69], [69, -64], [75, -54], [65, -45], [44, -45]], P.S, 0.3, 0.8);
+    put(g, grown(DRY, 9, 7.5), P.S, 0.1, 1); if (n === undefined) g.flat(grown(DRY, 4.6, 4.2), P.M, { v: 0, cut: 0 }); } }
+// her back. small: for a telephone. The light edge is the water against her, and it is thicker towards us
+function back(h, o) { const H = slant(h), low = slant(h.at(-0.6, 1.3, 1, 0)); if (!h.mono) { low.flat(grown(DRY, 1.9, 1.8), WET, { v: 0.3, cut: 0, tk: 0 }); low.flat(grown(DRY, 0.5, 0.1), P.M, { v: -0.5, cut: 0, tk: 0 }); }
+  const p = H.flat(DRY, P.S, { v: 0.2, cut: 0.5 }); if (h.mono) return;
+  H.on(p, () => { if (o.small) tray(H, { ...o, blind: 1 }, 1.7, 1.7); else draw(H, { ...o, blind: 1 }, w => w === 'head'); });
+  EYES.forEach(([x, y], i) => { if (o.small) { const l = o.lid[i], X = x * 1.12, Y = (y - 5) * FLAT, e = 1.7; h.piece(ell(X, Y, 5.4 * e, 4.4 * e, 0, 14), P.L, { v: i ? 0.35 : 0.1, lift: 1.2 }); if (l < 0) h.slit([[X - 5 * e, Y], [X, Y + 2 * e], [X + 5 * e, Y - 0.2]], 3.4); else { const [lx, ly] = o.look[i]; h.flat(ell(X + lx * 2.4, Y + ly * 1.6, 3.7 * e, 3.2 * e, 0, 14), C.black, { flat: 1, cut: 0, tk: 0 }); h.flat(ell(X + lx * 2.4 + 1.8, Y - 2.2 + ly * 1.6, 1.1 * e, e, 0, 8), P.J, { cut: 0, tk: 0 }); } }
+    else { const q = h.at(0, y * FLAT - y, 1, 0, { seed: 1058 }); q.n = 110 + 4 * i; bead(q, i, o); } }); }
+const LEGS = { rest: {}, half: { fold: 0.45 } }, WBOX = [-128, -76, 130, 42];
+own.W = {}; const wet = (n, o, frames, f) => { const name = 'surinam.W.' + n; own.W[name] = Object.keys(frames); KIT.thing(name, { seed: 1058, frames: Object.values(frames), coats: frames, arg: { ...Object.values(frames)[0] }, ...o }, f); };
+wet('legs', { box: WBOX }, LEGS, legs); wet('few', { box: WBOX }, LEGS, (h, a) => legs(h, { ...a, small: 1 }));
+wet('rest', { patch: 1, box: WBOX }, EYEFRAMES, (h, a) => back(h, CAST.pose(a, t))); wet('far', { box: WBOX }, { rest: {}, shut: { eyes: 'shut' } }, (h, a) => back(h, { ...CAST.pose({ far: 1, ...a }, t), small: 1 }));
 })(typeof self !== 'undefined' ? self : globalThis);

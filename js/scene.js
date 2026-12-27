@@ -33,7 +33,7 @@
   // Where the things you have licked are kept, in the order of data.js: [across, row]. The toads on the log sit in front of them, so
   // the ones on the far bank are arranged like people in a photograph: in the gaps, and behind, a little higher up. Whatever flies
   // hangs in the air over the cows, [across, 2, how high], and moves about a little. The giraffe and the Eiffel Tower have the right-hand end,
-  // where no cow ever stands: nobody wants to see a giraffe that is smaller than the cow behind it.
+  // where no cow ever stands: nobody wants to see a giraffe that is smaller than the cow behind it. Out of paper it has legs and a tree (paper-bank.js).
   const SPOTS = [
     [0.03, 0], [0.322, 0], [0.672, 1], [0.222, 0], [0.902, 0], [0.272, 0], [0.784, 1], [0.955, 0], [0.165, 2, 0.17], [0.448, 1],
     [0.612, 2, 0.19], [0.232, 2, 0.145], [0.688, 2, 0.15], [0.078, 0], [0.765, 2, 0.195], [0.56, 1], [0.84, 2, 0.15], [0.35, 2, 0.155], [0.126, 1], [0.296, 2, 0.195]
@@ -41,11 +41,17 @@
   // The middle of one of them, and its size.
   const spot = i => {
     const [x, row, up = 0] = SPOTS[i],
-      z = S.U * [0.052, 0.05, 0.044][row],
+      own = TE.paperBank && TE.paperBank.stand(i, row), // [how high its foot is, how large it is, and how far across]
+      z = S.U * (own ? own[1] : [0.052, 0.05, 0.044][row]),
       drift = up && !S.calm ? Math.sin(S.t * 0.7 + i * 2.1) * S.U * 0.0035 : 0;
-    return [x * (S.W - (S.lane ? 40 : 0)), S.hz * S.H - S.U * (up || [-0.006, 0.024][row]) - z * 0.475 + drift, z];
+    return [((own && own[2]) || x) * (S.W - (S.lane ? 40 : 0)), S.hz * S.H - S.U * (up || (own ? own[0] : [-0.006, 0.024][row])) - z * 0.475 + drift, z];
   };
   const aloft = i => !!SPOTS[i] && SPOTS[i][1] === 2;
+  // The cows: [across, how large, how far down the bank]. Out of paper there is a full row of toads in front of it, so there they stand further up,
+  // in the gaps, and the small ones furthest.
+  const HERD = [[0.245, 0.15, 0.012], [0.7, 0.13, 0.012], [0.36, 0.11, 0.012], [0.56, 0.1, 0.012], [0.05, 0.11, 0.012]],
+    HILL = [[0.36, 0.102, -0.012], [0.7, 0.088, -0.014], [0.286, 0.074, -0.03], [0.595, 0.068, -0.032], [0.05, 0.074, -0.03]],
+    herd = i => (TE.paperPond.now ? HILL : HERD)[i];
   const PLUMP = { goliath: 0.6, bullfrog: 0.72, cane: 0.74, axolotl: 0.86, surinam: 0.86, spadefoot: 0.86 };
   const NO_PAD = { surinam: 1, spadefoot: 1, goliath: 1, axolotl: 1, purple: 1 },
     NO_TONGUE = { surinam: 1, clawed: 1, axolotl: 1, purple: 1 },
@@ -614,7 +620,7 @@
         }
         was.over = true;
         from = { x: was.x, y: was.y };
-        riders = [...was.riders, ...was.load.map((f, i) => ({ id: f.id, size: f.size, seed: f.t, t: -0.03 * i, lucky: f.lucky }))];
+        riders = [...was.riders, ...was.load.map((f, i) => ({ id: f.id, size: f.size, seed: f.t, t: -0.03 * i, lucky: f.lucky, ...TE.paperToads.left(was, f) }))];
       }
     }
     const d = from ? Math.hypot(target.x - from.x, target.y - from.y) : Math.hypot(target.x - m.x, target.y - m.y),
@@ -681,6 +687,7 @@
         if (g.soon < 1) g.out = g.t; // there it is
         g.hit = true;
         if (g.onHit) g.onHit(g);
+        TE.paperToads.hops(g);
       }
     }
     const home = g.out + g.hold;
@@ -1058,12 +1065,13 @@
     first.held = true;
     for (let i = 0; i < G().derived.bounce; i++) {
       let best = null,
-        bd = S.U * 0.32;
+        bd = 1e9;
       for (const f of S.flies) {
         if (first.past ? !f.past || f.dead || f.held : !plain(f)) continue; // from one of a formation to the next
-        const d = Math.hypot(f.x - from.x, f.y - from.y);
-        if (d < bd) {
-          bd = d;
+        const d = Math.hypot(f.x - from.x, f.y - from.y),
+          e = d < S.U * 0.32 ? TE.paperToads.leg(f, taken, d) : 1e9; // the nearest, or the nearest one can see him go to
+        if (e < bd) {
+          bd = e;
           best = f;
         }
       }
@@ -1077,7 +1085,8 @@
   // The moment of the touch. It is counted here, and nowhere else; onto() hangs it on whatever tongue touched it.
   function touch(taken, onto, held) {
     const g = G(),
-      first = taken[0];
+      first = taken[0],
+      beat = TE.paperToads.beat(taken); // when his tongue gets to each of them, if one can see it go there
     let sum = 0,
       crit = false,
       still = false,
@@ -1101,12 +1110,13 @@
       onto(f, big ? 2 : res.crit ? 1 : 0);
       // each one it bounces on to is seen, and heard, a moment after the one before, so you can count them
       const { x, y } = f,
-        z = bang(f) * (many ? 0.5 : 1),
+        z = bang(f) * (many ? (beat ? 0.7 : 0.5) : 1),
+        wait = beat ? beat(taken.indexOf(f)) : many * 0.032,
         show = () => {
           hit(x, y, z, big || res.crit);
           if (!big) burst(x, y, 2, ['#e8fbf2', '#bfe9dc'], 0.7);
         };
-      many ? after(many * 0.032, show) : show();
+      wait ? after(wait, show) : show();
       many++;
       if (!big) {
         sum += res.n;
@@ -1127,7 +1137,7 @@
       if (!S.calm) S.stop = 0.06;
     }
     if (sum) tell(first, sum, { crit, still, streak, held });
-    if (many) TE.audio.sfx('lick', { streak: g.state.streak.n, more: many - 1, crit, still, pan: (first.x / S.W) * 1.2 - 0.6 });
+    if (many) TE.audio.sfx('lick', { streak: g.state.streak.n, more: many - 1, beat, crit, still, pan: (first.x / S.W) * 1.2 - 0.6 });
   }
   const mine = o => {
     for (const fn of hooks.number) fn(o);
@@ -1231,7 +1241,7 @@
       w.y = was.y;
       w.cx = (m.x + w.x) / 2;
       w.cy = (m.y + w.y) / 2;
-      w.on = was.load.map(f => ({ id: f.id, x: f.x, y: f.y, size: f.size, t: 0.05, seed: f.t, paid: true, lucky: f.lucky }));
+      w.on = was.load.map(f => ({ id: f.id, x: f.x, y: f.y, size: f.size, t: 0.05, seed: f.t, paid: true, lucky: f.lucky, at: TE.paperToads.left(was, f) }));
       if (w.on.length) w.first = 0;
     }
     return w;
@@ -1711,7 +1721,7 @@
       c.restore();
       return;
     }
-    const m = S.hero,
+    const at = TE.paperPond.glance(S, x, y, r),
       blink = Math.sin(S.t * 0.9) > 0.975 || (act === 'off' && Math.sin(S.t * 2.1) > 0.6);
     for (const e of [-0.27, 0.14]) {
       const ex = x + e * r,
@@ -1732,10 +1742,8 @@
         oval(c, ex, ey, z, z);
         c.fillStyle = '#fffef6';
         c.fill();
-        const dx = m.x - ex,
-          dy = m.y - ey,
-          q = Math.hypot(dx, dy) || 1;
-        oval(c, ex + (dx / q) * z * 0.4, ey + (dy / q) * z * 0.4, z * 0.5, z * 0.5);
+        const [dx, dy] = at[e < 0 ? 0 : 1];
+        oval(c, ex + dx * z * 0.4, ey + dy * z * 0.4, z * 0.5, z * 0.5);
         c.fillStyle = '#3a3220';
         c.fill();
       }
@@ -2219,6 +2227,7 @@
     if (S.only || S.egg) return [];
     const list = S.babies.map(b => ({ v: depthOf(b.y) + 0.001, draw: c => baby(c, b) }));
     if (S.parcel) list.push({ v: S.hero.v + 0.001, draw: present });
+    if (G().state.golden > 2) list.push(...goldens());
     if (TE.guests) list.push(...TE.guests.among());
     for (const fn of hooks.among) list.push(...fn());
     if (S.bg.swims(S.env)) list.push({ v: 0.04, draw: (c, W, H) => S.bg.swim(c, W, H, S.env) });
@@ -2441,7 +2450,7 @@
       }
       k.globalCompositeOperation = 'source-over';
       k.setTransform(S.dpr, 0, 0, S.dpr, 0, -top * S.dpr);
-      golden(k, W, H, U);
+      golden(k);
       k.setTransform(1, 0, 0, 1, 0, 0);
       if (TE.paperPond.now) return void c.drawImage(bank.cv, 0, top, bank.cv.width / S.dpr, tall);
       const g = k.createLinearGradient(0, y - z * 0.15, 0, y + z * 0.05);
@@ -2634,21 +2643,14 @@
     S.cowAt = [];
     if (I.drawCow)
       for (let i = 0; i < cows; i++) {
-        const k = [
-          [0.245, 0.15],
-          [0.7, 0.13],
-          [0.36, 0.11],
-          [0.56, 0.1],
-          [0.05, 0.11]
-        ][i];
+        const k = herd(i);
         const p = way('cow', i),
           x = k[0] * W + p.x,
-          far = TE.paperPond.now ? 0.55 : 1, // out of paper they stand by the house, and are no higher than its door
-          y = hz + U * 0.012 + p.y,
+          y = hz + U * k[2] + p.y,
           play = S.play['cow' + i];
         if (p.gone) continue;
-        I.drawCow(c, x, y, U * k[1] * far, S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p);
-        S.cowAt.push([x, y, U * k[1] * far]);
+        I.drawCow(c, x, y, U * k[1], S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p);
+        S.cowAt.push([x, y, U * k[1]]);
       }
     if (!S.cowAt.length) S.cowSeat = null;
     else
@@ -2657,17 +2659,20 @@
         y: S.cowAt[0][1],
         size: S.cowAt[0][2] * 0.94
       });
+    if (TE.paperBank) TE.paperBank.trees(c, W, H, U);
     if (TE.props)
       for (let row = 2; row >= 0; row--)
         TE.data.MARKS.forEach((m, i) => {
           if (!s.marks[m.id] || m.id === 'moon' || S.coming[m.id] || SPOTS[i][1] !== row) return;
-          const [x, y, z] = spot(i);
-          if (row < 2) {
+          const [x, y, z] = spot(i),
+            B = TE.paperBank;
+          if (row < 2 && !(B && B.under(c, i, x, y + z * 0.47, z))) {
             oval(c, x, y + z * 0.47, z * 0.44, z * 0.08);
             c.fillStyle = 'rgba(16,58,46,.3)';
             c.fill();
           }
-          stand(c, m.id, x, y + z * 0.47, z, c => TE.props.drawMark(c, m.id, x, y, z, 0));
+          stand(c, m.id, x, y + z * 0.47, z, (c, p) => (B && B.whole(c, m.id, x, y + z * 0.47, z, p && p.turn)) || TE.props.drawMark(c, m.id, x, y, z, 0));
+          if (row < 2 && B) B.before(c, i, x, y + z * 0.47, z, U);
         });
     if (s.up.log && I.drawLog) {
       const p = way('log'),
@@ -2702,22 +2707,34 @@
     } else S.mumAt = null;
   }
   // The golden ones are not greyed by the distance like the cows. Nobody is going to lose sight of them again.
-  function golden(c, W, H, U) {
-    const s = G().state,
-      n = TE.light.night,
-      F = TE.finale;
+  const goldAt = i => [S.W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885), waterY(goldV(i)) - S.H * 0.012, S.U * (i ? 0.058 : 0.08)],
+    goldV = i => (i ? -0.05 + (i % 4) * 0.035 : -0.02),
     // the first one has not arrived until the ending says so
-    const from = F && F.on && F.long ? 1 : 0,
-      seat = i => [W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885), waterY(i ? -0.05 + (i % 4) * 0.035 : -0.02) - H * 0.012, U * (i ? 0.058 : 0.08)],
-      laid = TE.paperFx.pools(c, from, Math.min(s.golden, 34), seat, i => S.play['golden' + i]);
-    for (let i = Math.min(s.golden, 34) - 1; i >= from; i--) {
-      const [x, y, z] = seat(i),
+    goldFrom = () => (TE.finale && TE.finale.on && TE.finale.long ? 1 : 0),
+    goldTo = () => Math.min(G().state.golden, 34);
+  function goldOne(c, i) {
+    const [x, y, z] = goldAt(i);
+    drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0, sits: i }, S.dpr, 'near', sideOf({ x }));
+  }
+  function golden(c) {
+    const n = TE.light.night,
+      from = goldFrom(),
+      laid = TE.paperFx.pools(c, from, goldTo(), goldAt, i => S.play['golden' + i]);
+    for (let i = goldTo() - 1; i >= from; i--) {
+      const [x, y, z] = goldAt(i),
         lamp = S.play['golden' + i] ? 1 + S.play['golden' + i].glow : 1;
       if (!laid) c.globalAlpha = Math.min(1, (0.2 + 0.16 * n) * lamp);
       if (!laid) c.drawImage(TE.light.glow('water'), x - z * 1.5 * lamp, y - z * (0.4 + 1.5 * lamp), z * 3 * lamp, z * 3 * lamp);
       c.globalAlpha = 1;
-      drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0, sits: i }, S.dpr, 'near', sideOf({ x }));
+      if (goldV(i) <= ROW || S.egg) goldOne(c, i);
     }
+  }
+  // Those of them who sit further out than the toads on the bank do, sit in front of them (among).
+  const ROW = -0.02;
+  function goldens() {
+    const list = [];
+    for (let i = goldTo() - 1; i >= goldFrom(); i--) if (goldV(i) > ROW) list.push({ v: goldV(i), draw: c => goldOne(c, i) });
+    return list;
   }
   function draw() {
     const c = S.c,
@@ -2764,6 +2781,7 @@
         moonFace(k, W, H, U);
         paint('moon', k);
       });
+      R.before(c, W, H, U); // from here on everything that is in the sky: it is all nearer than she is
       if (S.overSky) S.overSky(c, W, H, U);
       B.sky(c, W, H, env);
       R.over(c, W, H, U);
@@ -2799,6 +2817,7 @@
         all.length = 0;
       }
       if (S.noHero) all.splice(all.indexOf(S.hero), 1);
+      if (!S.only && !S.egg) TE.paperToads.under(c);
       if (!S.only)
         for (const q of [...S.toads, ...S.others])
           if ((q.on || q.up || q.away) && !padless(q) && !q.draw) {
@@ -2822,13 +2841,14 @@
         }
         const rock = q.rock;
         if (rock) afloat(c, q);
-        if (padless(q)) {
+        const swims = TE.paperToads.swims(q);
+        if (padless(q) && !swims) {
           const z = whereOn(q, 'bulk');
           c.beginPath();
           c.ellipse(q.x, q.y + z * 0.02, z * 0.8, z * 0.15, 0, 0, TAU);
           c.fillStyle = 'rgba(3,40,42,.35)';
           TE.paperPond.shadow(c, q.x, q.y + z * 0.02, z * 1.7) || c.fill();
-        } else leaf(c, q, q.dip);
+        } else if (!swims) leaf(c, q, q.dip);
         const bloom = front => {
           if (!q.hero || st.pond !== 'garden' || S.flower[1] > 0.1 !== front) return;
           const open = Math.round(10 * (1 - 0.62 * B.light().night) * (S.lotus === undefined ? 1 : S.lotus)) / 10; // it shuts at night, and when it is touched
@@ -3219,6 +3239,7 @@
     snap,
     drawBent,
     near,
+    behind,
     shoot,
     mouthOf,
     partOf,
@@ -3238,6 +3259,7 @@
     riders,
     topOf,
     leafOf,
+    herd,
     lotusAt,
     GRIP,
     sideOf,

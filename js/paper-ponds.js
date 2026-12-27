@@ -1451,7 +1451,7 @@
       };
     c.scale(2, 2);
     try {
-      for (const f of ['back', 'moon', 'sky', 'glints', 'extra']) B[f](c, w, h, s);
+      for (const f of ['back', 'moon', 'face', 'sky', 'glints', 'extra']) f === 'face' ? P.portrait(c, s, w, h) : B[f](c, w, h, s);
       P.pad(c, w * 0.42, h * 0.84, h * 0.2, { notch: -0.5, z: 'hero' });
       TE.toads.drawToad(c, 'you', w * 0.42, h * 0.85, h * 0.32, {}, 2);
       B.front(c, w, h, s);

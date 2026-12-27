@@ -57,12 +57,11 @@
   }
 
   /* ---------- cows ---------- */
-  // Where they stand and how large they are: the same five as in scene.js.
-  const HERD = [[0.245, 0.15], [0.7, 0.13], [0.36, 0.11], [0.56, 0.1], [0.05, 0.11]];
   // They walk. They come from the side they are facing away from, at the speed of somebody who has not been told why.
   function walk(i, wait = 0, last) {
-    const x = HERD[i][0] * V.W,
-      size = HERD[i][1] * V.U,
+    const [across, large] = V.herd(i), // where they stand and how large they are
+      x = across * V.W,
+      size = large * V.U,
       from = i % 2 ? V.W - x + size * 0.95 : -x - size * 0.95;
     send('cow' + i, stepCow, { i, last, t: LEAD - wait, size, from, x: from, need: Math.max(1.2, Math.abs(from) / (V.U * 0.26)), foot: 0 });
   }
@@ -76,7 +75,7 @@
     w.y = there || V.calm ? 0 : -Math.abs(Math.sin(w.walk)) * w.size * 0.025;
     V.busyBank = V.t + 0.1;
     if (w.gone) return;
-    const x = HERD[w.i][0] * V.W + w.x,
+    const x = V.herd(w.i)[0] * V.W + w.x,
       y = V.hz * V.H - w.size * 0.7;
     // She came with flies. They keep up until she stops, and then they have a look round.
     if (!w.swarm) {
@@ -104,9 +103,9 @@
   }
   function moo(i) {
     if (shut()) return;
-    const x = HERD[i][0] * V.W;
+    const x = V.herd(i)[0] * V.W;
     A.sfx('low', { n: i, pan: pan(x) });
-    V.say({ x, y: V.hz * V.H, size: HERD[i][1] * V.U, dropY: 0, hop: 0 }, 'moo', i ? '' : 'The cow', 1.3);
+    V.say({ x, y: V.hz * V.H, size: V.herd(i)[1] * V.U, dropY: 0, hop: 0 }, 'moo', i ? '' : 'The cow', 1.3);
   }
 
   /* ---------- kings ---------- */
@@ -488,7 +487,9 @@
 
   V.join('step', step);
   V.join('sky', (c, W, H, U) => drawLamp(c, U));
-  V.join('bank', drawSandwich);
+  // It lies in the water like everybody else, so whoever sits further back sits behind it. In the old pictures it is part of the far bank, haze and all.
+  V.join('bank', (...a) => TE.paperPond.now || drawSandwich(...a));
+  V.join('among', () => (TE.paperPond.now && S().up.sandwich ? [{ v: LIES[1], draw: drawSandwich }] : []));
   V.join('water', (c, W, H, U) => {
     drawStork(c, U);
     drawCrown(c, U);
