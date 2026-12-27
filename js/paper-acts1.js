@@ -340,15 +340,21 @@
     if (!on()) return false;
     if (k < 0.02) return true;
     c.globalCompositeOperation = 'multiply';
-    for (const [r, col] of [
-      [0.34, '#e3b0a6'],
-      [0.21, '#d99a90']
+    for (const [r, col, wide] of [
+      [0.34, '#e3b0a6', 0.8],
+      [0.21, '#d99a90', 1]
     ]) {
+      c.save();
       c.beginPath();
       along(c, [x, y, U * r * k], 0, TAU, true);
       c.closePath();
+      c.clip();
+      c.beginPath();
+      all(c, V.W, V.H);
+      holes(c, [x, y, 0], you(wide)); // not you: you have seen worse
       c.fillStyle = col;
-      c.fill();
+      c.fill('evenodd');
+      c.restore();
     }
     c.globalCompositeOperation = 'source-over';
     const hung = had.filter(f => f.hung && !f.dead);
