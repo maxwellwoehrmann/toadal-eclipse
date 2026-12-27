@@ -73,7 +73,7 @@
   };
   K.wrap = P => {
     // these take a name ..
-    for (const [k, i] of Object.entries({ draw: 1, card: 1, large: 1, sprite: 0, high: 0, widest: 0, room: 0 })) {
+    for (const [k, i] of Object.entries({ draw: 1, card: 1, large: 1, expect: 0, sprite: 0, high: 0, widest: 0, room: 0 })) {
       const f = P[k];
       P[k] = (...a) => {
         const name = a[i];
