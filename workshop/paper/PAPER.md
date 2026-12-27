@@ -154,4 +154,5 @@ h.at(x, y, size, turn, { flip, seed, far, gloom }) a hand working elsewhere     
 PARTS.goldeye bead awning mouth beak web fold      FLYPARTS.eye wing leg belts stripe      KIN.limb warts spots mouth chin nose      TREES.leafy needles flames      KIT.word(h, x, y, height, text, col)
 node sheet.js <ids> out.png [--with f.js] [--on evening,day,lamp,night,black] [--sizes 34,68,200] [--rows 6] [--dpr 2] [--check]
 node bake.js <id:px,..|list.json> --out dir --name sheet [--with f.js] [--density 2,3] [--light evening] [--q 80,60]
+sh finest.sh [kinds]        the third, finest sheet of a large animal, after castbake.js. Its places go to sheets/fine.<hash>.js and not into the table (tools/sheets.js), because no telephone reads them
 ```

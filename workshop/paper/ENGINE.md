@@ -7,6 +7,8 @@
 - `node workshop/paper/shot.js <folder> <out-> 1280x800 [wait] late 'later:hour(.85);tab("genes")'` takes pictures of it, no server needed. Read its head.
 - `node workshop/paper/cost.js old=<folder> new=<folder> [size] [ponds] [rounds]`: is it slower than today's game?
 - `js/sheets.js`: `TE.sheets.any` (is this the edition), `want`, `has`, `draw`, `cut`, `puppet`, `shape`, `tint`, `first(name or fn(save))` for what must be there before the first picture, `soon(fn(save))` for what comes next (once the pond is open all sheets are fetched quietly, one after the other, and stay pressed), `coming(name)`: it has been asked for and will be here any moment, so paint nothing instead of the old drawing. PLAN.md 4.1 to 4.7 says what goes where in which old file.
+- **How fine**: `want(name, slot, need)` takes the first sheet of a list with `need` dots for a px of what was painted (`TE.paperToads.fineness(id, dots for a unit)`); without `need` it is the usual one of the screen. The third sheet of the large animals exists only where the screen is more than 1400 dots across (`finest()` in `js/sheets.js`), and there only for whoever says that he needs it: the opened box, the one you are, a giant. `ready(name, need, slot)` asks whether it has come. `seldom(name)`: not fetched ahead.
+- **A giant's drawers** (`js/paper-giants.js`): `q.drawer` for behind the bank, `q.tall` for as long as he is up and larger than that. If a pose has a piece in it that nobody has cut, `known()` gives the nearest pose that he has, and fetches the piece. He is never done out of the small sheet once he has a drawer.
 - One new file for each: `js/paper-toads.js`, `-flies`, `-pond`, `-icons`, `-page`, and `css/paper.css`, already in index.html.
 
 ## The rules

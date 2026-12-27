@@ -23,14 +23,16 @@
     waits = 0; // so many times somebody has asked for one that was not there yet
   // How many dots there are across the pond, at most. That is decided once, by the screen and not by the window, because a window can be made
   // larger at any moment.
-  const across = () => dots || (dots = Math.min(root.screen.width, root.screen.height * 1.15) * Math.min(root.devicePixelRatio || 1, 2));
+  const across = () => dots || (dots = Math.min(root.screen.width, root.screen.height * 1.15) * Math.min(root.devicePixelRatio || 1, 2)),
+    phone = () => Math.min(root.screen.width, root.screen.height) < 600;
   // There are two of every sheet, of the largest animals three, and one of them will do. The pictures of the coarse one are 1.25 dots for every
-  // pixel of a pond that is a thousand pixels wide, which is enough for a telephone and for most screens. The third is for large sharp screens alone.
-  const usual = list => Math.min(list.length - 1, across() > 1900 ? 2 : across() > 1400 ? 1 : 0),
+  // pixel of a pond that is a thousand pixels wide, which is enough for a telephone and for most screens. The third is for large sharp screens alone, and
+  // there only for whoever says that he needs it.
+  const usual = list => Math.min(list.length - 1, across() <= 1400 ? 0 : across() > 1900 && !(list[2] && list[2][1] > 3) ? 2 : 1),
     // Whoever knows how large he is going to be gets the first that will do: need, so many dots for a pixel of what was painted. On a telephone only
     // somebody on a page all by himself ever does. name: the sheet it is about.
     enough = (list, need, slot) => {
-      if (!need || (across() < 1100 && !/^page/.test(slot))) return usual(list);
+      if (!need || (phone() && !/^page/.test(slot))) return usual(list);
       const n = list.findIndex(q => q[1] * 1.04 >= need);
       return Math.max(usual(list), n < 0 ? list.length - 1 : n);
     },
@@ -144,7 +146,8 @@
       wait = names.length ? setTimeout(() => ((late = true), go()), 5000) : 0;
     let late = false;
     on(() => over || go() || (over && clearTimeout(wait)));
-    names.forEach(n => want(n));
+    // the large one may be you. How large that is nobody knows yet, but on such a screen it is very large
+    names.forEach(n => want(n, '', across() > 1900 ? 9 : 0));
     go();
   }
   // Whoever turns up has to be there in paper at once, and a sheet takes its time to come through the air. So once the pond is open all of them are
@@ -450,6 +453,10 @@
     },
     get waits() {
       return waits;
+    },
+    // There is room to keep something that may never be wanted. Not on a telephone
+    get roomy() {
+      return !phone();
     },
     later: () => void waits++, // somebody wants one that he cannot have just now. He is painted again when the next one comes
     on,

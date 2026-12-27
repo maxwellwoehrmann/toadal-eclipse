@@ -56,7 +56,7 @@
     at = (x, y) => ({ x, y }),
     POSES = [
       ...[{}, { blink: 1 }, { blink: 0.3 }, { blink: 0.55 }, { look: at(0, -0.5) }, { look: at(0, -1) }, { look: at(0, 0.8) }, { wide: 1 }, { look: at(-1, 0) }, { look: at(1, 0) }],
-      ...[{ open: 0.4, out: true }, { open: 1, out: true }, { open: 0.4 }, { open: 1 }, { puff: 0.5 }, { puff: 1 }, { gulp: 0.4 }, { gulp: 0.6 }, { gulp: 1 }, { gulp: 1, side: -1 }, { gulp: 1, side: 1 }],
+      ...[{ open: 0.4, out: true }, { open: 1, out: true }, { open: 0.4 }, { open: 1 }, { cheeks: 1 }, { puff: 0.5 }, { puff: 1 }, { gulp: 0.4 }, { gulp: 0.6 }, { gulp: 1 }, { gulp: 1, side: -1 }, { gulp: 1, side: 1 }],
       // and every step in between that giants.js knows. Most of them are there by now, and then it takes no time
       ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ blink: n / 9 })),
       ...[1, 2, 3, 4, 6, 7, 8, 9].map(n => ({ puff: n / 10 }))
@@ -73,7 +73,7 @@
     return { key: name + '|' + px, name, kind, sheet, fit: fitOf(A), px: long, need: TE.paperToads.fineness(kind, long / 100), d: TE.sheets.newDrawer(), n: 0, todo: POSES };
   }
   const paint = (D, c, P, z) => TE.sheets.from(D.d, () => TE.paperToads.large(c || bare || (bare = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')), D.name, D.px, { ...three(P), look: P.look || at(0, 0), cut: D.px }, z));
-  let busy = null; // whose sheet is out just now
+  let busy = null; // whose sheet is out just now, and what for: { q, D, as }
   // He has one drawer, and the next one is being filled if he is to have another size or another skin. q: in giants.js, or the one that rises.
   function drawer(q, name, px) {
     px = Math.round(px / 4) * 4;
@@ -85,19 +85,49 @@
   // The pose, or if there is something in it that nobody had thought of, the nearest one that he has. That something is fetched. Never more than a dozen
   // of them: the sheet is large. He is never done small for it. Whoever has a drawer has at least himself at rest.
   function known(q, D, pose, z) {
+    const more = D === q.tall ? 'rising' : 'filling';
     const has = P => {
       D.d.short = false;
       paint(D, null, P, z);
       return !D.d.short;
     };
     if (has(pose)) return pose;
-    if (!q.filling && (D.more = (D.more || 0) + 1) < 12) {
+    if (!q[more] && (D.more = (D.more || 0) + 1) < 12) {
       const { look, blink, wide, awake, open, puff, gulp, side, glow, wink, cheeks, tongue, strike, aim, out, dangle, felt, t } = pose;
-      Object.assign((q.filling = D), { n: 0, todo: [{ look: { ...look }, blink, wide, awake, open, puff, gulp, side, glow, wink, cheeks, tongue, strike, aim, out, dangle, felt, t }] });
+      Object.assign((q[more] = D), { n: 0, asked: 0, todo: [{ look: { ...look }, blink, wide, awake, open, puff, gulp, side, glow, wink, cheeks, tongue, strike, aim, out, dangle, felt, t }] });
     }
     const { squash, lean, flip, turn, nod, open, out, dangle } = pose,
       still = { squash, lean, flip, turn, nod };
     return [{ ...pose, felt: undefined, wink: undefined, cheeks: 0 }, { ...still, open, out, dangle }, { ...still, open, out }].find(has) || still;
+  }
+  // Out there he may be a good deal larger than behind the bank. So he has a second drawer for as long as he is up, and it is begun as soon as he
+  // gets up. Whoever comes right up to the front does that within half a second, and so his first pose lies there from the start, if there is room.
+  const UP = 1.05,
+    LARGEST = 1100,
+    NEAR = { common: 0.42, peeper: 0.4, redeye: 0.5, bullfrog: 0.44, surinam: 0.38 }, // how large he is there, as a share of the pond (forward in acts-a.js, berth in acts-b.js)
+    FIRST = [{}, { look: at(0, -0.9) }, { look: at(0, 0.7) }, { blink: 1 }, { cheeks: 1 }],
+    near = (kind, px = 0) => Math.min(LARGEST, Math.ceil(Math.max(px, (NEAR[kind] || 0) * V.U * V.dpr) / 16) * 16),
+    fits = (D, name, px) => D && D.name === name && D.px >= Math.floor(px * D.fit) / UP;
+  let calm = 0; // since when there has been nothing to cut
+  function drawerFor(q, px) {
+    const D = q.drawer,
+      now = performance.now();
+    if (px * D.fit <= D.px * UP) return D;
+    const want = near(D.kind, px),
+      had = q.tall && q.tall.name === D.name ? q.tall : null;
+    if (had) had.seen = now;
+    if (!fits(q.rising, D.name, want)) {
+      if (!fits(had, D.name, want)) q.rising = Object.assign(cutter(D.name, want), { seen: now });
+      else if (had.ahead) q.rising = had;
+    }
+    if (q.rising && q.rising.ahead) Object.assign(q.rising, { ahead: false, n: 0, todo: POSES, asked: 0 }); // and now all the others
+    return had && had.px > D.px ? had : D;
+  }
+  function ahead(list, t) {
+    if (!calm) calm = t;
+    if (t - calm < 3000 || V.slow || !TE.sheets.roomy) return;
+    const q = list.find(q => q && NEAR[q.id] && q.drawer && !q.rising && near(q.id) * q.drawer.fit > q.drawer.px * UP && !fits(q.tall, q.drawer.name, near(q.id)));
+    if (q) q.rising = Object.assign(cutter(q.drawer.name, near(q.id)), { ahead: true, todo: FIRST, seen: t });
   }
   // Once a frame: the next pieces of whoever is waiting for some. list: all of them. show: the one that is just being made. What he was cut from in the
   // water will do behind the bank, until he has pieces of the right size.
@@ -105,15 +135,21 @@
     if (!on()) return;
     if (show && show.drawer && show.q && !show.q.drawer) show.q.drawer = show.drawer;
     if (show) list = [show, ...list];
-    if (busy && !(busy.q.filling && busy.q.filling === busy.D)) busy = null;
-    if (!busy) {
-      const q = list.find(q => q && q.filling);
-      if (q) busy = { q, D: q.filling };
+    const t = performance.now();
+    if (show && show.z && show.name && !show.drawer && !show.filling) drawer(show, show.name, Math.min(show.z * V.dpr, P.MOST)); // before he comes up
+    for (const q of list) if (q && q.tall && !q.tall.ahead && !q.rising && t - q.tall.seen > 8000) q.tall = null; // he has sat down again
+    if (busy && busy.q[busy.as] !== busy.D) busy = null;
+    // whoever has got up goes before those who are only sitting there
+    for (const as of ['rising', 'filling']) {
+      if (busy && (busy.as === as || as === 'filling')) break;
+      const q = list.find(q => q && q[as]);
+      if (q) busy = { q, D: q[as], as };
     }
-    if (!busy) return;
-    const { q, D } = busy,
-      t = performance.now(),
-      long = q.drawer ? 2.5 : 6; // he is there already, and has only got the small sheet
+    if (!busy) return ahead(list, t);
+    calm = 0;
+    const { q, D, as } = busy,
+      to = as === 'rising' ? 'tall' : 'drawer',
+      long = q[to] ? 2.5 : 6; // he is there already, and has only got the small sheet
     if (!TE.sheets.ready(D.sheet, D.need, 'giant') && !(t - D.asked > 5000 && TE.sheets.ready(D.sheet))) {
       // a coarser one of it may be out for somebody else. He waits for his own, but not for ever
       if (!D.asked || (t - D.again > 500 && !TE.sheets.coming(D.sheet))) {
@@ -125,21 +161,22 @@
     }
     do paint(D, null, D.todo[D.n]);
     while (++D.n < D.todo.length && performance.now() - t < long);
-    if (q.drawer !== D && D.n) {
+    if (q[to] !== D && D.n) {
       D.d.short = false;
-      q.drawer = D;
-      q.key = ''; // from now on he is sharp
+      q[to] = D;
+      if (to === 'drawer') q.key = ''; // from now on he is sharp
     }
     if (D.n < D.todo.length) return;
-    q.filling = busy = null;
-    if (!list.some(o => o && o.filling && o.filling.sheet === D.sheet)) TE.sheets.letGo(D.sheet);
+    q[as] = busy = null;
+    if (!list.some(o => o && ['filling', 'rising'].some(as => o[as] && o[as].sheet === D.sheet))) TE.sheets.letGo(D.sheet);
   };
   // He has got up, and somebody else paints him now (acts.js), from the same pieces, in the light of wherever he is.
   P.stands = (c, kind, x, y, size, pose, dots, z) => {
     if (size * dots < 200 || !on()) return false;
     const q = TE.giants && TE.giants.of && TE.giants.of(kind),
-      D = q && q.drawer;
-    if (!D || (D.name !== kind && TE.paperKin.as(D.name, TE.paperKin.now) !== TE.paperKin.now()) || (D.name === kind && TE.paperKin.now())) return false;
+      name = q && q.drawer && q.drawer.name;
+    if (!name || (name !== kind && TE.paperKin.as(name, TE.paperKin.now) !== TE.paperKin.now()) || (name === kind && TE.paperKin.now())) return false;
+    const D = drawerFor(q, size * dots);
     pose = known(q, D, pose, z);
     const k = (size * D.fit) / D.px;
     c.save();
