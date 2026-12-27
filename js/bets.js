@@ -276,7 +276,7 @@
     }
     const n = M.now;
     if (!n) return;
-    if (n.fly && n.fly.hat && !n.fly.dead) {
+    if (n.fly && n.fly.hat && !n.fly.dead && !TE.paperFlies.hatted()) {
       const f = n.fly,
         k = (f.size * f.grow) / 78;
       c.save();

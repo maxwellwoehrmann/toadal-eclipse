@@ -1012,6 +1012,7 @@
     }
   }
   Object.assign(TE.flies.FLIES, { ace: ace(1), ace2: ace(-1), midges: clump });
+  TE.paperFlies.dress(TE.flies.FLIES);
   for (const id of ['ace', 'ace2', 'midges']) TE.flies.CROWD.add(id);
 
   /* ---------- what it sounds like ---------- */

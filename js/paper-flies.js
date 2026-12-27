@@ -40,6 +40,13 @@
       }
     return (who[id] = q);
   }
+  // The small cut, or the large one? In the pond that goes by how large somebody is, and on a page by how many dots the small one has got.
+  const grain = id => {
+      const w = Math.min(root.screen.width, root.screen.height * 1.15) * Math.min(root.devicePixelRatio || 1, 2),
+        list = T().sheets[T().things[id].in];
+      return T().things[id].unit * list[Math.min(list.length - 1, w > 1900 ? 2 : w > 1400 ? 1 : 0)][1];
+    },
+    tiny = (q, size, dot, pond) => (pond ? (size * dot) / scene().dpr < 50 : !T().things[`fly.${q.name}.far.arms`] || size * dot < 115 * grain(`fly.${q.name}.far.arms`));
   // The thing to be laid down, or null while its sheet is not there. The other cut will do meanwhile, and so will another pose.
   function thing(q, small, pose) {
     const key = pose + (small ? 's' : 'n');
@@ -141,11 +148,10 @@
     return clamp(vx / (scene().U * 0.2), -1, 1) * 0.25;
   }
   // Three pictures of its wings; whoever gallops or burns has three of that as well, and each with all three.
+  const step = (q, t, seed) => q.steps.play[Math.floor((t + 9 + (seed || 0)) * q.steps.perSecond) % q.steps.play.length];
   function beat(q, p, t, seed) {
-    const w = BEAT[Math.floor((t + 9) * 30) & 3],
-      S = q.steps;
-    if (!S || !S.of.includes(p)) return w;
-    return S.play[Math.floor((t + 9 + (seed || 0)) * S.perSecond) % S.play.length] * 3 + w;
+    const w = BEAT[Math.floor((t + 9) * 30) & 3];
+    return q.steps && q.steps.of.includes(p) ? step(q, t, seed) * 3 + w : w;
   }
   const held = flap => (flap === undefined ? -1 : flap < 0.25 ? 1 : flap > 0.75 ? 2 : 0);
 
@@ -171,14 +177,14 @@
       if (!m) seen.set(o, (m = { since: -9, at: V.t, seed: o.seed === undefined ? Math.random() * 99 : o.seed }));
       const grown = o.vx !== undefined ? size / Math.max(0.02, o.grow === undefined ? 1 : o.grow) : Math.max(size, o.size || 0);
       if (!m.full || Math.abs(m.full / grown - 1) > 0.02) m.full = grown;
-      if (m.small === undefined) m.small = (m.full * dot) / (pond ? V.dpr : dots()) < 50;
+      if (m.small === undefined) m.small = tiny(q, m.full, dot, pond);
       full = m.full;
     }
     if (size < 1) return !!thing(q, false, 'arms');
     if (typeof o === 'string') {
       p = o;
       deep = 0;
-      f = Math.max(0, f);
+      f = q.steps && q.steps.of.includes(p) ? step(q, t, 0) * 3 + Math.max(0, f) : Math.max(0, f);
     } else if (o && o.vx === undefined) {
       p = 'caught';
       deep = 0;
@@ -200,16 +206,20 @@
       m.turn = m.turn === undefined ? to : lerp(m.turn, to, Math.min(1, dt * 9));
       turn = m.turn;
     }
-    const s = thing(q, m ? m.small : (size * dot) / (pond ? V.dpr : dots()) < 50, p);
+    const small = m ? m.small : tiny(q, size, dot, pond),
+      s = thing(q, small, p);
+    // On a page it is painted once, and then again as soon as the sheet has come that it was painted without (sheets.js counts them, ui.js paints).
+    if (!pond && (!s || s[0].includes('.far.') !== small) && q.near) want(small ? q.far : q.near);
     if (!s) return false;
-    if (f < 0 || q.steps) f = f < 0 ? beat(q, s[1], t, m ? m.seed : 0) : f;
+    if (f < 0) f = beat(q, s[1], t, m ? m.seed : 0);
     return whole(c, q, s, f, x, y, size, turn, t, dot, { full, deep, zone: pond ? (mist ? 'far' : 'hero') : '', page: !pond }, m);
   };
   // Most of them are one picture. The dragon has a tail, and the crane a hook, and those move by themselves: then it is several, and their shadow
   // is put together first, or it would be twice as dark at every joint.
   function whole(c, q, s, f, x, y, size, turn, t, dot, o, m) {
     const tail = q.name === 'dragon' && q.odd.tail,
-      hook = q.points && q.points[s[1]] && q.points[s[1]].hook;
+      { hook, hub } = (q.points && q.points[s[1]]) || {};
+    if (hub && lay(c, s[0], f, x, y, size, turn, dot, o)) return hands(c, q, s, hub, x, y, size, turn, t, dot, o);
     if (!tail && !hook) return lay(c, s[0], f, x, y, size, turn, dot, o);
     const far = s[0].includes('.far.') ? '.far' : '',
       own = `fly.${q.name}${far}.`,
@@ -240,6 +250,16 @@
     return true;
   }
   let pen = null;
+  // The time goes much too fast. On a tongue it stands still.
+  function hands(c, q, s, [hx, hy], x, y, size, turn, t, dot, o) {
+    const id = `fly.${q.name}${s[0].includes('.far.') ? '.far' : ''}.hand`,
+      k = size / 100,
+      cos = Math.cos(turn) * k,
+      sin = Math.sin(turn) * k,
+      a = s[1] === 'caught' ? [2, 3.7] : [(t * 7) / 9, t * 7];
+    if (TE.sheets.has(id)) for (let i = 0; i < 2; i++) lay(c, id, i, x + hx * cos - hy * sin, y + hx * sin + hy * cos, size, turn + a[i], dot, { ...o, deep: 0 });
+    return true;
+  }
   const RAD = Math.PI / 180;
   // The joints of the tail, the tip first, in front of the body in the list because they are behind it.
   function hang(parts, tail, own, pose, t, seed) {
@@ -271,8 +291,11 @@
 
   /* ---------- in the pond ---------- */
   // Somebody ordinary, and whoever is not like the others paints itself (chase.js, bets.js).
-  P.air = (c, f, mist) => TE.sheets.any && !f.paint && P.draw(c, f.look || f.type, f.x, f.y, f.size * f.grow, f.t, f.rot, f.still ? 0.06 : undefined, f.deep < 0 ? mist : '', f);
+  P.air = (c, f, mist) => TE.sheets.any && !f.paint && P.draw(c, f.hat ? HAT : f.look || f.type, f.x, f.y, f.size * f.grow, f.t, f.rot, f.still ? 0.06 : undefined, f.deep < 0 ? mist : '', f);
   // Somebody odd. Behind it there is a ring of straw, and that is as much of it as there is time left. Snips of slate: how often you still have to.
+  // Somebody has bet you that you cannot catch the one with the hat (bets.js). The richest of them wear one anyway.
+  const HAT = 'fly8';
+  P.hatted = () => TE.sheets.any && !!coat(HAT) && (bring(HAT), !!thing(coat(HAT), true, 'arms'));
   // Stuck. r: how large the parcel is going to be.
   P.web = (c, id, x, y, r, turn) => {
     if (!TE.sheets.any || !coat(id)) return false;
@@ -431,6 +454,48 @@
     return true;
   };
 
+  /* ---------- the bot that has come to help ---------- */
+  // It has its own sheet: with toads one picks up the eyelids. dark: there is not much left in it, or nothing.
+  const BOT = 'odd-b-helper';
+  P.helper = function (c, x, y, size, turn, dark) {
+    if (!TE.sheets.any || !coat('bot')) return false;
+    want(BOT);
+    const q = coat('bot'),
+      V = scene(),
+      id = 'fly.bot.' + (dark ? 'off' : 'help');
+    if (!TE.sheets.has(id)) return P.draw(c, 'bot', x, y, size, V.t, turn);
+    return lay(c, id, dark ? 0 : beat(q, 'help', V.t), x, y, size, turn, V.dpr, { zone: 'hero', deep: 1 });
+  };
+  // Three lengths of tube, one inside the other, and a hand. w: how thick
+  P.reach = function (c, x0, y0, x, y, w) {
+    if (!TE.sheets.any || !TE.sheets.has('fly.bot.tube')) return false;
+    const V = scene(),
+      a = Math.atan2(y - y0, x - x0),
+      l = Math.hypot(x - x0, y - y0) / 3,
+      size = w * 13;
+    for (let i = 2; i >= 0; i--) {
+      const s = TE.sheets.cut('fly.bot.tube', snap(size * V.dpr), i, 100),
+        n = s.cv.width,
+        h = s.cv.height;
+      c.save();
+      c.translate(lerp(x0, x, i / 3), lerp(y0, y, i / 3));
+      c.rotate(a);
+      c.drawImage(TE.light.lit(s.key, s.cv, 'hero', 1, 1, { paper: 1 }), 0, 0, n, h, 0, -h / 2 / V.dpr, l + 1, h / V.dpr);
+      c.restore();
+    }
+    return true;
+  };
+  P.hand = (c, x0, y0, x, y, w) => TE.sheets.any && TE.sheets.has('fly.bot.hand') && lay(c, 'fly.bot.hand', 0, x, y, w * 11, Math.atan2(y - y0, x - x0), scene().dpr, { zone: 'hero' });
+
+  /* ---------- for whoever calls one by its name ---------- */
+  // FLIES[id](c, f, t) in flies.js paints somebody 40 units large, where the canvas happens to be: on a ladder, in a book, on a stick. Now that is a picture as well.
+  P.dress = function (list) {
+    for (const id in list) {
+      const old = list[id];
+      if (!old.paper) (list[id] = (c, f, t) => P.draw(c, id, 0, 0, 40, t || 0, 0, f, '', 'arms') || old(c, f, t)).paper = true;
+    }
+  };
+
   /* ---------- upside down ---------- */
   function dazed(c, q, o, m, x, y, size, t, rot, dot) {
     const V = scene(),
@@ -517,7 +582,7 @@
     if (V.moon.gone) bring('star');
     if (!S.life.specials && !S.specials.length && S.life.caught < 25) return;
     bring('gold');
-    for (const s of S.specials) bring(s.type);
+    for (const s of S.specials) bring(s.type), s.type === 'bot' && want(BOT);
     if (!S.life.specials) return;
     // one after the other, so that nothing stands still because of it
     for (const q of TE.data.SPECIALS) {

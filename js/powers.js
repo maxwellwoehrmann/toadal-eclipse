@@ -903,7 +903,7 @@
           y = lerp(y0, r.y, k),
           w = V.U * 0.011;
         // three lengths of tube, one inside the other
-        for (const [thick, col, cap] of [
+        if (!TE.paperFlies.reach(c, x0, y0, x, y, w)) for (const [thick, col, cap] of [
           [1.8, STEEL[0], 'round'],
           [1, STEEL[1], 'butt']
         ])
@@ -917,6 +917,7 @@
             c.stroke();
           }
         if (r.hit && r.look) TE.flies.drawFly(c, r.look, x, y, r.z * (0.5 + 0.5 * k), 0, 0, 0.1);
+        if (TE.paperFlies.hand(c, x0, y0, x, y, w)) continue;
         oval(c, x, y, w * 1.25, w * 1.25);
         c.fillStyle = STEEL[2];
         c.fill();
@@ -928,6 +929,7 @@
     if (wreck) body(c, wreck.x, wreck.y, wreck.size, wreck.a, true);
   }
   function body(c, x, y, size, a, dark) {
+    if (TE.paperFlies.helper(c, x, y, size, a, dark)) return;
     const k = size / 40;
     TE.flies.drawFly(c, 'bot', x, y, size, dark ? 0 : V.t, a, dark ? 0.2 : undefined);
     c.save();
