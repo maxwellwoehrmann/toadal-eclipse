@@ -143,6 +143,7 @@
       HATS.propeller(c, pose.t || 0, turning.P, z ? h => TE.light.veiled(h, z, share) : undefined);
     }
     c.restore();
+    return [s.cv, Math.round(-85 * step), Math.round(-tall * step), Math.round(x * u), Math.round((y - (pose.lift || 0)) * u), turn * D]; // what he has on, and where
   }
 
   /* ---------- the large one ---------- */
@@ -265,10 +266,13 @@
       far = Math.hypot(g.tx - m.x, g.ty - m.y);
     return (far * e) / Math.max(1, Math.min(gape(g.q), far * 0.6));
   }
+  // Your finger has it, and is so close to your mouth that it only hangs out over the lip.
+  const dangles = w => !!w.by && w.home < 0 && w.fx !== undefined && Math.hypot(w.fx - w.m.x, w.fy - w.m.y) < gape(TE.scene.hero) * 0.64;
   function stubby(w) {
+    if (dangles(w)) return 1;
     const back = w.home >= 0 && w.from,
       far = back ? Math.hypot(w.from[0] - w.m.x, w.from[1] - w.m.y) * (1 - Math.pow(clamp(w.home / (w.back || 0.17)), 2)) : Math.hypot(w.x - w.m.x, w.y - w.m.y);
-    return far / Math.max(1, gape(TE.scene.hero) * 0.8);
+    return far / Math.max(1, gape(TE.scene.hero) * (w.by && !back ? 0.55 : 0.8));
   }
   // { out: his tongue is out, part: it is on its way through his mouth just now, 1 to 0, or -1 }
   const JAW = { out: false, part: -1 };
@@ -731,7 +735,8 @@
     c.drawImage(cv, 0, h - up, cv.width, cv.height - h + up, x, y + h - up, cv.width, cv.height - h + up);
     c.drawImage(cv, 0, 0, cv.width, h, x, y - up, cv.width, h);
   }
-  // Who has been painted just now, from the back to the front: a tongue has to know who sits in front of the mouth it comes out of.
+  // Who has been painted just now, from the back to the front: a tongue has to know who sits in front of the mouth it comes out of, and what he has
+  // on his head (on: [[picture, x, y, its place on him: x, y, turn]]).
   const row = [];
   function sits(c, m, it) {
     const V = TE.scene;
@@ -740,6 +745,10 @@
     row.t = V.t;
     m.no = row.push(it);
   }
+  const wears = (m, on) => {
+    const it = m && row[m.no - 1];
+    if (it && it === row[row.length - 1] && it.M === m.M) (it.on || (it.on = [])).push(on);
+  };
   function small(c, id, x, y, size, pose, dots, z, who, fit) {
     const A = T().casts[id],
       V = TE.scene,
@@ -785,7 +794,7 @@
         lv = frame === 'half' ? 2 : frame === 'all' || frame === 'open' || frame === 'lick' ? 5 : 0,
         lift = A.heads && A.heads[lv] ? A.heads[lv].eyes[0][1] - A.heads[0].eyes[0][1] : 0,
         y0 = helmet(c, id + '.helmet', px, pose, m, z, share, -up);
-      hats(c, pose.hats, u, hx, y0 === null ? hy + lift - up / u : y0, turn, k, pose, z, share);
+      wears(m, hats(c, pose.hats, u, hx, y0 === null ? hy + lift - up / u : y0, turn, k, pose, z, share));
     } else helmet(c, id + '.helmet', px, pose, m, z, share, -up);
     c.restore();
     return true;
@@ -799,6 +808,7 @@
       off = Math.max(pose.helm || 0, t < 1.6 ? 30 * clamp(t / 0.12) * clamp((1.6 - t) / 0.16) : 0),
       y = Math.round(dy - off * u);
     c.drawImage(lit(s.key, s.cv, z, share), s.x, s.y + y);
+    wears(m, [s.cv, s.x, s.y + y, 0, 0, 0]);
     return (s.y + y) / u + 5;
   }
 
@@ -1164,7 +1174,7 @@
     }
     if (pose.hats && pose.hats.length) {
       const [hx, hy, turn = 0, k = 1] = A.hat;
-      hats(c, pose.hats, u, hx, hy, turn, k, pose, z, share);
+      wears(who && mind(who), hats(c, pose.hats, u, hx, hy, turn, k, pose, z, share));
     }
     c.restore();
     return true;
@@ -1342,8 +1352,17 @@
       list = V.tongues.filter(g => !g.over && !g.q.hero).map(g => g.q);
     return list.length <= FEW || list.sort((a, b) => b.v - a.v).indexOf(q) < FEW;
   }
+  // Where a picture lies on the canvas: [left, top, right, bottom]. on: as in row
+  function spot([a, b, , , e, f], w, h, x, y, dx = 0, dy = 0, turn = 0) {
+    const k = Math.hypot(a, b),
+      C = Math.cos(turn),
+      Z = Math.sin(turn),
+      X = [x * C - y * Z, (x + w) * C - y * Z, x * C - (y + h) * Z, (x + w) * C - (y + h) * Z],
+      Y = [x * Z + y * C, (x + w) * Z + y * C, x * Z + (y + h) * C, (x + w) * Z + (y + h) * C];
+    return [e + (dx + Math.min(...X)) * k, f + (dy + Math.min(...Y)) * k, e + (dx + Math.max(...X)) * k, f + (dy + Math.max(...Y)) * k];
+  }
   // Tongues are laid down when everybody has been painted. If somebody sits in front of this mouth, the tongue comes up from behind him, and not out of
-  // his forehead: what he looks like is cut out of it. paint(c, M) lays it down; rx, ry: where it begins, in the dots of q.
+  // his forehead: what he looks like is cut out of it, hat and all. paint(c, M) lays it down; rx, ry: where it begins, in the dots of q.
   let loose = null;
   function behind(c, q, m, rx, ry, paint) {
     const hit = [],
@@ -1356,18 +1375,17 @@
       z = 0;
     if (!q.hero && m.no && row[m.no - 1] && row[m.no - 1].q === q)
       for (let i = m.no; i < row.length; i++) {
-        const o = row[i],
-          k = Math.hypot(o.M[0], o.M[1]),
-          x = o.M[4] + o.x * k,
-          y = o.M[5] + (o.y - o.up) * k,
-          w = o.cv.width * k,
-          h = (o.cv.height + o.up) * k;
-        if (o.q === q || o.clear || x0 < x || x0 > x + w || y0 < y || y0 > y + h) continue;
+        const o = row[i];
+        if (o.q === q || o.clear) continue;
+        if (!o.at) o.at = [spot(o.M, o.cv.width, o.cv.height + o.up, o.x, o.y - o.up), ...(o.on || []).map(([cv, x, y, ...at]) => spot(o.M, cv.width, cv.height, x, y, ...at))];
+        if (!o.at.some(b => x0 >= b[0] && x0 <= b[2] && y0 >= b[1] && y0 <= b[3])) continue;
         hit.push(o);
-        l = Math.min(l, x);
-        t = Math.min(t, y);
-        r = Math.max(r, x + w);
-        z = Math.max(z, y + h);
+        for (const b of o.at) {
+          l = Math.min(l, b[0]);
+          t = Math.min(t, b[1]);
+          r = Math.max(r, b[2]);
+          z = Math.max(z, b[3]);
+        }
       }
     if (!hit.length) return paint(c, m.M);
     l = Math.max(0, Math.floor(l) - 4);
@@ -1398,6 +1416,12 @@
     for (const o of hit) {
       s.setTransform(...off(o.M));
       lay(s, o);
+      for (const [cv, x, y, dx, dy, turn] of o.on || []) {
+        s.setTransform(...off(o.M));
+        s.translate(dx, dy);
+        s.rotate(turn);
+        s.drawImage(cv, x, y);
+      }
     }
     s.restore();
     c.save();
@@ -1415,8 +1439,9 @@
       low = Math.max(...H.rim.map(p => p[1])),
       high = Math.min(...H.roof.map(p => p[1])),
       n = H.rim.length - 1,
-      ex = X / u,
-      ey = Y / u,
+      hang = g && g.hang,
+      ex = hang ? rx + clamp((X / u - rx) * 0.4, -14, 14) : X / u,
+      ey = hang ? low + 15 : Y / u,
       over = ey > H.rim[0][1] && Math.abs(ex) < 140,
       a = over ? [rx, H.slit ? H.slit + 1.8 : lerp(high, low, 0.36)] : [rx, low + 4],
       b = over ? [rx + ex * 0.05, H.slit ? H.sill : low - 2] : [rx + ex * 0.02, lerp(high, low, 0.35)],
@@ -1498,7 +1523,7 @@
     }
     if (!m) {
       const home = w.home >= 0 && w.from;
-      slim(c, q, n, home ? w.from[0] : w.x, home ? w.from[1] : w.y, home ? 1 - Math.pow(clamp(w.home / (w.back || 0.17)), 2) : 1, V.U * 0.0145 * clamp(q.size / (V.U * 0.23), 0.8, 1.2) * (w.fat || 1), V.ink && V.ink(q), { load: w.on });
+      slim(c, q, n, home ? w.from[0] : w.x, home ? w.from[1] : w.y, home ? 1 - Math.pow(clamp(w.home / (w.back || 0.17)), 2) : 1, V.U * 0.0145 * clamp(q.size / (V.U * 0.23), 0.8, 1.2) * (w.fat || 1), V.ink && V.ink(q), { load: w.on, hang: dangles(w) });
       if (w.tip) w.tip(c, w);
       return true;
     }
@@ -1506,29 +1531,35 @@
       [x, y] = into(c, m.M, back ? w.from[0] : w.x, back ? w.from[1] : w.y),
       lift = Math.round(m.nod * m.u),
       load = w.on[0] && w.on[0].t > 0.02 ? w.on[0] : null,
+      hang = dangles(w),
+      goal = w.by && !back && w.fx !== undefined ? into(c, m.M, w.fx, w.fy) : null,
       ask = way =>
-        TE.tongue.path({ x: 0, y: 0 }, { x, y: y - lift }, 100 * m.u, { id: m.id, fly: load ? load.size * 0.9 * V.dpr : undefined, bare: !load, way, f: w.f }),
+        TE.tongue.path({ x: 0, y: 0 }, { x: hang ? x * 0.45 : x, y: y - lift }, 100 * m.u, { id: m.id, fly: load ? load.size * 0.9 * V.dpr : undefined, bare: !load, way: hang ? 'down' : way, f: w.f, stays: true, goal: goal && { x: goal[0], y: goal[1] - lift } }),
       S = w.paper || (w.paper = { way: '', since: V.t, bend: null, last: V.t }),
       dt = clamp(V.t - S.last, 0, 0.05);
     S.last = V.t;
-    let p = ask(back ? S.way : undefined);
+    let p = ask(back ? S.way : undefined),
+      k = 1;
     // It may go round the other side of his eyes now. It does not jump there.
     if (!S.way) S.way = p.way;
     else if (p.way !== S.way && !S.bend) {
       if (V.t - S.since > 0.06) {
-        S.bend = { from: m.path || p, e: 0 };
+        S.bend = { from: m.path || p, e: 0, was: S.way };
         S.way = p.way;
       } else p = ask(S.way);
     } else if (p.way === S.way) S.since = V.t;
     if (S.bend) {
       if (p.way !== S.way) p = ask(S.way);
-      S.bend.e = Math.min(1, S.bend.e + dt / 0.09);
-      const e = S.bend.e;
-      if (e < 1) p = TE.tongue.bend(S.bend.from, p, e * e * (3 - 2 * e));
-      else S.bend = null;
+      const flips = (S.bend.was === 'down') !== (S.way === 'down'),
+        e = (S.bend.e = Math.min(1, S.bend.e + dt / (flips ? 0.13 : 0.09)));
+      if (e >= 1) S.bend = null;
+      // From over the lip to up and out: it goes nearly home on the one way, and comes out again on the other.
+      else if (flips) {
+        if (e < 0.45) p = ask(S.bend.was);
+        k = lerp(1, Math.min(1, 62 / p.len), Math.sin(Math.PI * (e < 0.45 ? e / 0.9 : (e + 0.1) / 1.1)));
+      } else p = TE.tongue.bend(S.bend.from, p, e * e * (3 - 2 * e), !!w.by || p.limp > 0.5);
     }
     w.f = p.f;
-    let k = 1;
     if (back) k = lerp(1, Math.min(1, p.home / p.len), Math.pow(clamp(w.home / (w.back || 0.17)), 2));
     else if (w.t < 0.06 && !m.path) k = clamp(w.t / 0.06, 0.1);
     const flies = [],
@@ -1556,12 +1587,14 @@
     // shorter than half his mouth it is still in it, and before it can come out his mouth has to be open: that is the next picture
     if (Math.hypot(ex - line[0][0], ey - line[0][1]) < gape(q) * 0.45) return (m.in = m.n), true;
     m.out = m.n; // so his mouth stays open in the next picture as well
-    if (m.H && m.H.rim && !m.was) return true;
-    if (!q.hero || !(m.H && m.H.rim)) return slim(c, q, m, ex, ey, 1, w, ink);
+    const { heads } = m.A,
+      opens = m.H && m.H.rim;
+    if (opens ? !m.was : q.hero && heads && heads[5] && heads[5].rim) return true;
+    if (!q.hero || !opens) return slim(c, q, m, ex, ey, 1, w, ink);
     const M = space(c, q, m, own ? null : line[0]),
       [x, y] = into(c, M, ex, ey),
       lift = Math.round(m.nod * m.u),
-      p = TE.tongue.path({ x: 0, y: 0 }, { x, y: y - lift }, 100 * m.u, { id: m.id, bare: true, f: m.f });
+      p = TE.tongue.path({ x: 0, y: 0 }, { x, y: y - lift }, 100 * m.u, { id: m.id, bare: true, f: m.f, stays: true });
     tongue(c, q, m, M, p, 1, null, { ink, lag: 0.25 });
     return true;
   };
