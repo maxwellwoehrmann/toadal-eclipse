@@ -352,7 +352,7 @@
   }
   // at: where your feet are. k: how brightly. bare: it is too dark to see any of you, so it is only the Moon.
   function belly(c, q, at, k = 1, bare = '') {
-    if (k <= 0) return;
+    if (k <= 0 || TE.paperToads.belly(c, q, at, k, bare)) return;
     const V = TE.scene,
       custom = TE.toads.LOOKS[q.id].custom,
       S = whereOn(q, 'stomach', at, 0, q.lean || 0),

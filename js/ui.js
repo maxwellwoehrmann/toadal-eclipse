@@ -60,11 +60,18 @@
       cv.style.width = w + 'px';
       cv.style.height = h + 'px';
     }
-    const c = cv.getContext('2d');
+    const c = cv.getContext('2d'),
+      waits = TE.sheets.waits;
     c.setTransform(d, 0, 0, d, 0, 0);
     c.clearRect(0, 0, w, h);
     fn(c, w, h);
+    cv.again = TE.sheets.waits > waits && (() => paint(cv, w, h, fn)); // there was something in it that is still on its way (sheets.js)
   }
+  let anew = 0;
+  TE.sheets.on(() => {
+    clearTimeout(anew);
+    anew = setTimeout(() => document.querySelectorAll('canvas').forEach(cv => cv.again && cv.again()), 60);
+  });
   // A 40-unit drawing, scaled to fill a square canvas.
   const icon = (cv, size, fn) =>
     paint(cv, size, size, c => {
@@ -96,6 +103,8 @@
     c.fillStyle = darkBank() ? 'rgba(206,228,200,.6)' : 'rgba(20,60,52,.55)';
     c.fillRect(0, 0, cv.width, cv.height);
     c.restore();
+    const { again } = cv;
+    if (again) cv.again = () => (again(), shadow(cv));
   };
   const odd = (cv, size, id, t = 0.3) =>
     paint(cv, size, size, c => drawFly(c, id, size / 2, size * 0.5, size * (id === 'dragon' ? 0.62 : 0.8), t, 0, 0.4));

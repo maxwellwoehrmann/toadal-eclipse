@@ -366,6 +366,7 @@
     const P = bye.peek && bye.peek[0] === q && bye.t > bye.peek[1] ? bye.t - bye.peek[1] : 0,
       lid = P ? 1 - 0.62 * ramp(P, 0, 0.1) * (1 - ramp(P, 0.3, 0.4)) : lidOf(q);
     if (lid > 0.99 || q.gone || q.hidden) return;
+    if (TE.paperToads.eyes(c, q, V.where(q), q.hero ? bye.look : q.look, lid, k, !!P)) return;
     const base = LOOKS[q.id],
       E = base.eye,
       dim = f => mix(base[f], DARK, 0.86),

@@ -232,6 +232,7 @@
       return Math.abs(q.x - d.x) < whereOn(q, 'neck');
     });
   function drawDrops(c, W, H, U) {
+    if (TE.paperFx.water(c, U, drops, crowns, jet)) return;
     const k = colours();
     for (const q of crowns) {
       // for a moment the water itself stands up in a ring
@@ -642,6 +643,7 @@
     const w = clamp(U / 740, 0.62, 1.2),
       here = F.on && F.inn && F.mine && hypot(F.x - F.mx, F.y - F.my) > 2 && !F.cut,
       pts = here ? [...wake, { x: F.x, y: F.y, t: V.t, v: wake[wake.length - 1].v }] : wake;
+    if (TE.paperFx.wake(c, pts, w, U, OPEN, size)) return;
     c.beginPath();
     for (let i = 0; i < pts.length;) {
       let n = i + 1;
@@ -833,7 +835,7 @@
           c.closePath();
           c.fill();
         };
-      if (r < 1) continue;
+      if (r < 1 || TE.paperFx.hole(c, h.x, h.y, h.r, ice, r / h.r, t > 1)) continue;
       c.lineJoin = 'round';
       c.fillStyle = ice ? k.snow : k.earth;
       edge(U * 0.006, 0);
@@ -1210,7 +1212,7 @@
     seeds = seeds.filter(s => V.t - s.t < s.life);
   }
   function drawSeeds(c, W, H, U) {
-    if (!seeds.length) return;
+    if (!seeds.length || TE.paperFx.seeds(c, seeds, U)) return;
     c.lineCap = 'round';
     for (let b = 0; b < 3; b++) {
       const list = seeds.filter(s => Math.min(2, Math.floor(clamp((V.t - s.t) / s.life - 0.4, 0, 1) * 5)) === b);
@@ -1513,6 +1515,7 @@
     drawScars(c, W, H, U);
     drawHoles(c, W, H, U);
     drawWake(c, W, H, U);
+    if (TE.paperFx.dots(c, dots, drops)) return void drawTads(c, W, H, U);
     if (dots.length) {
       for (let b = 0; b < 3; b++) {
         c.beginPath();

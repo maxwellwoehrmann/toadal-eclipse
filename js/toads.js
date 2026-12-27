@@ -2271,5 +2271,5 @@
     }
     c.restore();
   }
-  TE.toads = { LOOKS, HATS, HAT_TALL, BOX, UNITS, ONE, at, tall, cutOut, stackOf, drawToad, eye, bodySprite, cache };
+  TE.toads = { LOOKS, HATS, HAT_TALL, BOX, UNITS, ONE, at, tall, cutOut, stackOf, drawToad, eye, bodySprite: (...a) => (TE.paperToads && TE.paperToads.sprite(...a)) || bodySprite(...a), cache };
 })(typeof window !== 'undefined' ? window : globalThis);

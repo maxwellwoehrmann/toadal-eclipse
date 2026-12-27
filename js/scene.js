@@ -851,6 +851,7 @@
   const flash = s => (s.star && !S.calm ? FLASH : 0), // how long the star is there. Not in Calm, where it would only be something that flashes
     lasts = s => flash(s) + (s.big ? 0.26 : s.star ? 0.17 : 0.13);
   function drawSmack(c, s) {
+    if (TE.paperFx.smack(c, s, flash(s), lasts(s) - flash(s))) return;
     if (s.t < flash(s)) {
       c.save();
       c.translate(s.x, s.y);
@@ -2187,7 +2188,7 @@
       b.x + b.dx * k,
       b.y - Math.abs(Math.sin(k * Math.PI * 2)) * S.U * 0.07 * (1 - k),
       b.s * (k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 1),
-      {},
+      { baby: b },
       S.dpr,
       'near',
       sideOf(b)
@@ -2750,6 +2751,7 @@
       for (const r of S.rings)
         if (r.t > 0) {
           const k = r.t / 1.1;
+          if (TE.paperFx.ring(c, r.x, r.y, r.r * (0.5 + k * 1.5), k, Math.floor(r.x) & 1)) continue;
           c.beginPath();
           c.ellipse(r.x, r.y, r.r * (0.5 + k * 1.5), r.r * (0.5 + k * 1.5) * 0.32, 0, 0, TAU);
           c.strokeStyle = `rgba(236,255,240,${(1 - k) * 0.6})`;
@@ -2759,6 +2761,7 @@
         deepAt = q => (q.away && q.away.v !== undefined ? q.away.v : q.v),
         all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), ...S.others, S.hero, ...among()].sort((a, b) => deepAt(a) - deepAt(b));
       paint('water', c);
+      TE.paperFx.behind(c, S, flash);
       if (S.egg) {
         padStamp(c, S.hero.x, S.hero.y, leafOf(S.hero).rx, -0.5);
         S.drawEgg(c, U);
@@ -2864,6 +2867,7 @@
       paint('flies', c);
       for (const p of S.puffs)
         if (p.t > 0) {
+          if (TE.paperFx.puff(c, p)) continue;
           const k = p.t / p.life;
           oval(c, p.x, p.y, p.r * (0.7 + k * 1.5), p.r * (0.7 + k * 1.3));
           c.fillStyle = `rgba(${p.col || '222,246,206'},${0.5 * (1 - k)})`;
@@ -2899,6 +2903,7 @@
           if (f.ate >= 1) pop1(c, f.x, f.y + r + U * 0.036, TE.fmt(f.ate * 3), U * 0.03, '#ffe27a');
         }
       for (const b of S.bits) {
+        if (TE.paperFx.bit(c, b)) continue;
         c.globalAlpha = 1 - b.t / b.life;
         c.fillStyle = b.col;
         c.save();

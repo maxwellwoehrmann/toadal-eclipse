@@ -755,6 +755,7 @@
   }
   function drawNotes(c, W, H, U) {
     for (const n of notes) {
+      if (TE.paperFx.note(c, n, U)) continue;
       const k = n.t / 1.25,
         z = n.z * (k < 0.1 ? 0.5 + k * 6 : 1.1 - Math.min(0.1, (k - 0.1) * 0.6));
       c.save();

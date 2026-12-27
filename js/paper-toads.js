@@ -38,12 +38,7 @@
         own = Object.keys(toads).filter(id => toads[id] > 0);
       return [largeSheet(body), 'cast', ...['common', ...own].map(smallSheet)].filter(Boolean);
     });
-  const asked = new Set();
-  function want(name, slot) {
-    if (!name || asked.has(name + (slot || ''))) return;
-    if (!slot) asked.add(name);
-    TE.sheets.want(name, slot);
-  }
+  const want = (name, slot) => name && TE.sheets.want(name, slot);
   let body = '';
   function bodyOf(id) {
     if (id === body) return;
@@ -59,15 +54,14 @@
     STEP = Math.log(1.12);
   function snug(id, px) {
     const key = id + px.toFixed(2);
-    if (sizes.has(key)) return px;
-    if (sizes.size > 500) sizes.clear();
+    if (sizes.has(key)) return px; // it is not the first time, so he is sitting there
+    if (sizes.size > 900) sizes.clear();
     sizes.set(key, 1);
     const now = performance.now(),
       q = lately[id] || (lately[id] = { t: 0, n: 0 });
     q.n = now - q.t < 250 ? q.n + 1 : 1;
     q.t = now;
     if (q.n < 7) return px;
-    sizes.delete(key);
     return Math.exp(Math.ceil(Math.log(px) / STEP) * STEP);
   }
   const lit = (key, cv, z, u, o) => (z ? TE.light.lit(key, cv, z, 1, 1, { paper: u, ...o }) : cv);
@@ -238,7 +232,7 @@
   const minds = new WeakMap();
   function mind(who) {
     let m = minds.get(who);
-    if (!m) minds.set(who, (m = { open: 0, at: 0, lid: ['', ''], out: -9, front: -9 }));
+    if (!m) minds.set(who, (m = { open: 0, at: 0, lid: ['', ''], out: -9, front: -9, n: 0 }));
     return m;
   }
   // Is his tongue out? Then the lower jaw hangs in a point, cut round a tongue; otherwise it is a heavy jaw, and the tongue lies in it.
@@ -293,7 +287,7 @@
     if (!m) return { open, out: !!pose.out };
     const V = TE.scene,
       dt = clamp(V.t - m.at, 0, 0.1),
-      out = outOf(who) || V.t - m.out < 0.05;
+      out = outOf(who) || m.out === m.n++;
     if (V.t < m.at) m.open = 0;
     m.at = V.t;
     if (out) {
@@ -313,7 +307,8 @@
   function big(c, id, x, y, size, pose, dots, z, who) {
     const A = T().casts[id],
       V = TE.scene,
-      m = who ? mind(who) : null,
+      only = pose.only || '', // back: him alone. front: whatever lies on him. moon: what shines in him
+      m = who && !only ? mind(who) : null,
       px = snug(id, size * dots),
       u = px / 100,
       h = { id, px, u, z, A, grow: Math.round(clamp((pose.full || 0) / 5) * 8), warts: Math.min(pose.warts || 0, A.warts && A.warts.places ? A.warts.places.length : 0) },
@@ -334,9 +329,6 @@
       up = nod + H.eyes[0][1] - A.heads[0].eyes[0][1],
       lay = (s, dx = 0, dy = 0) => s && c.drawImage(s.cv, Math.round(dx * u) + s.x, Math.round(dy * u) + s.y),
       put = (part, frame, dx, dy, ...o) => lay(piece(h, part, frame, ...o), dx, dy);
-    if (m) Object.assign(m, { id, u, lv, H, A, nod, z, M: at.M, plain: at.plain, seen: V.t });
-    c.save();
-    c.setTransform(...at.M);
     // while he hangs there is one picture of legs and arms for each side, and each is pulled over towards the middle as far as the swing wants it
     const swung = (part, fn) => {
       const q = hangs && A.swing && A.swing[part],
@@ -347,30 +339,38 @@
       fn();
       c.restore();
     };
-    // behind him: legs that hang, or toes
-    if (hangs) swung('legs', () => put('legs', 'legs' + side, 0, 0, undefined, true));
-    else if (A.ankles)
-      for (const i of [0, 1]) {
-        const n = i ? 'toeR' : 'toeL',
-          up = clamp(((pose.felt && pose.felt.toes) || 0) * (i ? 1 : -1)),
-          [ax, ay, far = 0] = A.ankles[i],
-          out = ((GROW * h.grow) / 8) * ax * 1.15;
-        if (!up) {
-          put(n, n, out, 0);
-          continue;
+    function trunk() {
+      // behind him: legs that hang, or toes
+      if (hangs) swung('legs', () => put('legs', 'legs' + side, 0, 0, undefined, true));
+      else if (A.ankles)
+        for (const i of [0, 1]) {
+          const n = i ? 'toeR' : 'toeL',
+            up = clamp(((pose.felt && pose.felt.toes) || 0) * (i ? 1 : -1)),
+            [ax, ay, far = 0] = A.ankles[i],
+            out = ((GROW * h.grow) / 8) * ax * 1.15;
+          if (!up) {
+            put(n, n, out, 0);
+            continue;
+          }
+          c.save();
+          c.translate((ax + out + far * up * (i ? 1 : -1)) * u, ay * u);
+          c.rotate(up * 31 * D * (i ? -1 : 1));
+          c.translate(-ax * u, -ay * u);
+          put(n, n);
+          c.restore();
         }
-        c.save();
-        c.translate((ax + out + far * up * (i ? 1 : -1)) * u, ay * u);
-        c.rotate(up * 31 * D * (i ? -1 : 1));
-        c.translate(-ax * u, -ay * u);
-        put(n, n);
-        c.restore();
-      }
-    // the body, as it is while he breathes, sings, or has his jaw on it, and the arms over it
-    if (aloft) put('hung', 'hung', 0, 0, 0, true, 0, side);
-    else put('body', lv ? 'sag' + lv : airOf(A, breath, puff), 0, 0, 0, true);
-    if (pose.belly) pose.belly(c, u, h);
-    else if (who && who.hero && V.lampK > 0 && P.moon) P.moon(c, u, h, V.lampK, aloft, pose);
+      // the body, as it is while he breathes, sings, or has his jaw on it
+      if (aloft) put('hung', 'hung', 0, 0, 0, true, 0, side);
+      else put('body', lv ? 'sag' + lv : airOf(A, breath, puff), 0, 0, 0, true);
+    }
+    if (m) Object.assign(m, { id, u, lv, H, A, nod, z, M: at.M, plain: at.plain, seen: V.t, pose, size, dots });
+    c.save();
+    c.setTransform(...at.M);
+    if (only !== 'front') {
+      if (only !== 'moon') trunk();
+      if (only || (who && who.hero && V.lampK > 0 && V.lit)) moon(c, h, aloft, breath);
+    }
+    if (only && only !== 'front') return void c.restore();
     swung('arms', () => put('arms', hangs && has(id + '.L.arms', 'limp' + side) ? 'limp' + side : 'arms', 0, 0, 2, true, 0, hangs ? side : undefined));
     if (A.sac && puff > 0.1) {
       const n = A.sac.reduce((a, q, i) => (Math.abs(q - puff) < Math.abs(A.sac[a] - puff) ? i : a), 0);
@@ -481,6 +481,53 @@
     c.globalAlpha = a;
     c.globalCompositeOperation = 'source-over';
   }
+  // The Moon inside him, between his stomach and his hands. The hour has no hold on her: she is the light. Round her lies as much of him as she
+  // lights up, and that is cut anew when his stomach grows. She is touched, and has one lid half up.
+  function moon(c, h, aloft, breath) {
+    const { u } = h,
+      Q = T().data.light && T().data.light.belly;
+    if (!Q || !TE.sheets.has('belly.moon')) return;
+    const V = TE.scene,
+      p = Q.places[h.id] || Q.places.you,
+      at = aloft ? p.hung : p.at,
+      touched = V.t - (V.pressed || -9) < 0.26,
+      glow = TE.sheets.cut('belly.glow' + (h.id === 'you' ? '' : '.' + h.id), h.px, aloft ? 4 : touched ? 2 : breath > 0.6 ? 1 : 0, 100), // there may be none for this one yet
+      G = glow && h.grow ? wider(h, glow) : glow;
+    if (G) c.drawImage(G.cv, G.x, G.y);
+    const s = TE.sheets.cut('belly.moon', p.r * u, touched ? 1 : 0, 100);
+    c.drawImage(s.cv, Math.round(at[0] * u * (1 + ((GROW * h.grow) / 8) * swell(at[1]))) + s.x, Math.round(at[1] * u) + s.y);
+  }
+  // For light.belly, once he has been painted: she is in him already. bare: the dark has come down over him, and then she lies on top of it, with
+  // whatever of him she lights up, and his hands and his jaw in front of her.
+  const spare = [];
+  P.belly = function (c, q, at, k, bare) {
+    const m = TE.toads.cutOut(q) && minds.get(q);
+    if (!m || !m.pose || !has(q.id + '.L.body')) return false;
+    if (!bare || k < 0.3) return true;
+    const w = Math.ceil(m.u * 170),
+      y = Math.ceil(m.u * 150),
+      sheet = (i, only, times = 1) => {
+        const cv = spare[i] || (spare[i] = canvas(1, 1)),
+          g = cv.getContext('2d');
+        cv.width = w * 2; // which empties it as well
+        cv.height = y + Math.ceil(m.u * 60);
+        g.setTransform(m.dots, 0, 0, m.dots, 0, 0);
+        for (let n = 0; n < times; n++) big(g, q.id, w / m.dots, y / m.dots, m.size, { ...m.pose, squash: 0, lean: 0, only }, m.dots, '', q);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        return [cv, g];
+      },
+      [cv, g] = sheet(0, 'back');
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(sheet(1, 'moon', 6)[0], 0, 0);
+    g.globalCompositeOperation = 'destination-out';
+    g.drawImage(sheet(1, 'front')[0], 0, 0);
+    c.save();
+    c.setTransform(1, 0, 0, 1, Math.round(m.M[4]), Math.round(m.M[5]));
+    c.drawImage(cv, -w, -y);
+    c.restore();
+    return true;
+  };
+
   // The end of his tongue, just showing under a shut mouth. felt: { tip: how much of it, side }
   function tip(c, h, felt, nod) {
     const { A, u } = h,
@@ -538,7 +585,7 @@
         pair[1] = frame;
         return pair;
       },
-      out = who ? outOf(who) || V.t - m.out < 0.05 : !!pose.out,
+      out = who ? outOf(who) || m.out === m.n++ : !!pose.out,
       hangs = pose.dangle || (who && who.dropY < -2),
       gulp = pose.gulp || 0,
       puff = pose.puff || 0,
@@ -624,7 +671,6 @@
     if (hero || (!z && size * dots > 130) || (z && !who && !smallSheet(id))) {
       if (has(id + '.L.body')) return big(c, id, x, y, size, pose, dots, z, who);
       if (has(id + '.L.rest')) return lies(c, id, x, y, size, pose, dots, z, who, '.L.', 1);
-      if (hero) return false; // it is on its way
     }
     const from = smallSheet(id);
     if (!from) return false;
@@ -632,9 +678,95 @@
       want(from);
       return false;
     }
-    const fit = z ? T().casts[id].fit : 1;
+    const fit = z && !hero ? T().casts[id].fit : 1;
+    if (pose.baby && baby(c, id, x, y, size, pose.baby, dots, z)) return true;
     return has(id + '.P.open') || !has(id + '.P.fold') ? small(c, id, x, y, size, pose, dots, z, who, fit) : lies(c, id, x, y, size, pose, dots, z, who, '.P.', fit);
   };
+
+  /* ---------- only the look of somebody ---------- */
+  // Him at rest, all in one piece, for whoever wants his outline or what the water makes of him: { key, cv, x, y }, as sheets.js cuts it.
+  // large: the one you play. Nothing, as long as there is no paper of him.
+  function whole(id, px, large, grow = 0) {
+    if (!large) {
+      const name = ['.P.rest', '.far'].map(q => id + q).find(q => TE.sheets.has(q));
+      return name && TE.sheets.cut(name, px, 'rest', 100);
+    }
+    if (!has(id + '.L.body')) return has(id + '.L.rest') ? TE.sheets.cut(id + '.L.rest', px, 'rest', 100) : null;
+    const key = id + '.L@' + px.toFixed(2) + 'g' + grow,
+      old = pile().get(key);
+    if (old) return old;
+    const x = Math.ceil(px * 1.6),
+      y = Math.ceil(px * 1.5),
+      cv = canvas(x * 2, y + Math.ceil(px * 0.5));
+    big(cv.getContext('2d'), id, x, y, px, { full: grow }, 1, '', null);
+    return pile().put(key, { key, cv, x: -x, y: -y, of: largeSheet(id) });
+  }
+  // For bodySprite (toads.js): the same in its box, if there is somebody. px: dots for 100 units, among those who sit in the pond.
+  P.sprite = function (id, px, full = 0) {
+    if (!TE.sheets || !TE.sheets.any || !T().casts[id]) return null;
+    const little = !!whole(id, 40),
+      BOX = TE.toads.BOX,
+      step = Math.max(24, Math.ceil(px / 24) * 24),
+      key = 'box' + id + '@' + step + 'f' + full,
+      old = pile().get(key);
+    if (old) return old.cv;
+    const s = whole(id, step * (little ? T().casts[id].fit : 1), !little, full);
+    if (!s) return null;
+    const cv = canvas(Math.ceil((BOX.w * step) / 100) + 1, Math.ceil((BOX.h * step) / 100)); // one dot wider than the painted one, so that nobody takes it for that
+    cv.getContext('2d').drawImage(s.cv, Math.round((-BOX.x * step) / 100) + s.x, Math.round((-BOX.y * step) / 100) + s.y);
+    return pile().put(key, { key, cv, of: s.of }).cv;
+  };
+  // Upside down in the water (mirror.js). f: dots of k for one of its pixels. y: how far he is above or below the edge of it, in pixels
+  P.mirrored = function (k, q, z, f, y) {
+    if (!TE.toads.cutOut(q)) return false;
+    const A = T().casts[q.id],
+      s = whole(q.id, snug(q.id, q.size * (q.hero ? 1 : A.fit) * f), q.hero, q.hero ? q.full || 0 : 0);
+    if (!s) return false;
+    k.setTransform(1, 0, 0, -0.8, Math.round(q.x * f), Math.round(y * f));
+    k.drawImage(lit(s.key, s.cv, z, q.hero ? 1 : clamp(q.x / TE.scene.W)), s.x, s.y);
+    return true;
+  };
+  // Nothing of him but his eyes, because it is dark (lives.js). lid: how far they are shut, 0 to 1. one: only the right one
+  P.eyes = function (c, q, at, look, lid, k, one) {
+    if (!TE.toads.cutOut(q)) return false;
+    const A = T().casts[q.id],
+      { iris, pupil } = TE.toads.LOOKS[q.id].eye,
+      u = at.size / 100;
+    c.save();
+    c.globalAlpha = k;
+    TE.toads.at(q, 'eyes', at).forEach((e, i) => {
+      if (one && !i) return;
+      const [rx, ry, tilt = 0] = A.eyes[i].slice(2),
+        w = Math.max(e.rx, 4.5 * u), // the smallest ones would not be seen
+        h = (w * ry) / rx;
+      c.save();
+      c.translate(e.x, e.y);
+      c.rotate(tilt * D);
+      c.beginPath();
+      c.rect(-w * 2, lerp(-h, h, lid), w * 4, h * 3);
+      c.clip();
+      c.beginPath();
+      c.ellipse(0, 0, w, h, 0, 0, TAU);
+      c.fillStyle = pupil === 'none' ? '#a5ddcf' : iris;
+      c.fill();
+      c.translate(((look && look.x) || 0) * 0.3 * w, ((look && look.y) || 0) * 0.22 * h);
+      c.beginPath();
+      (A.pupil || [[0.5, 0], [0, 0.5], [-0.5, 0], [0, -0.5]]).forEach((p, n) => c[n ? 'lineTo' : 'moveTo'](p[0] * w, p[1] * h));
+      c.fillStyle = '#0c181b';
+      c.fill();
+      c.restore();
+    });
+    c.restore();
+    return true;
+  };
+  // One of the smallest, on its way to wherever they go (scene.js). dx: which way. up: it is in the air
+  function baby(c, id, x, y, size, b, dots, z) {
+    const name = id + '.baby';
+    if (!has(name)) return false;
+    const k = b.t / 1.6,
+      up = Math.abs(Math.sin(k * TAU)) > 0.25;
+    return TE.sheets.draw(c, name, x, y, size * T().casts[id].fit, { units: 100, grow: true, keep: 1, frame: (b.dx < 0 ? 2 : 0) + (up ? 1 : 0), z, u: TE.scene.W ? clamp(x / TE.scene.W) : 1 });
+  }
 
   /* ---------- the one who is seen from above ---------- */
   // She has no mouth that opens and nothing that hangs. She has a back, and there is somebody in it.
@@ -759,7 +891,6 @@
       TE.flies.drawFly(c, f.id, x * u + dx, y * u + dy, size, 0, Math.sin((f.seed || f.t || 0) * 9) * 0.5, undefined, '', f);
     }
     c.restore();
-    m.out = TE.scene.t;
     m.f = p.f;
     m.from = p.f;
     m.way = p.way;
@@ -866,7 +997,6 @@
     if (g && g.load.length)
       for (const f of g.load) TE.flies.drawFly(c, f.id, tx * u, ty * u, f.size * V.dpr * (0.5 + 0.5 * Math.min(1, k * 1.8)), 0, 0, undefined, '', f);
     c.restore();
-    m.out = V.t;
     return true;
   }
 
@@ -929,6 +1059,7 @@
       [ex, ey] = line[line.length - 1].slice(line[line.length - 1].length > 3 ? 2 : 0),
       own = c === V.c;
     if (!m || (own && Math.hypot(line[0][0] - p0.x, line[0][1] - p0.y) > 0.12 * q.size + 2)) return TE.tongue.strip(c, line, w, ink);
+    m.out = m.n; // so his mouth stays open in the next picture as well
     if (!q.hero) return slim(c, q, m, ex, ey, 1, w, ink);
     const M = space(c, q, m, own ? null : line[0]),
       [x, y] = into(c, M, ex, ey),
