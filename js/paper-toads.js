@@ -1283,7 +1283,12 @@
       home: o.home,
       size: o.size,
       rise: o.rise,
-      fly: load ? fly(load) : undefined,
+      fly: load
+        ? (c, ...at) => {
+            if (o.hop) o.hop.legs(c); // out from under it
+            fly(load)(c, ...at);
+          }
+        : undefined,
       lip: big
         ? (from, to) => {
             const l = piece(h, 'lip', 'lip' + lv);
@@ -1298,8 +1303,17 @@
           }
         : undefined
     });
-    for (const [f, at, size, dx = 0, dy = 0] of many) {
-      const [x, y] = along(p, Math.min(s, at));
+    if (o.hop) {
+      c.save();
+      c.scale(u, u);
+      if (!load) o.hop.legs(c);
+      o.hop.flies(c);
+      c.restore();
+    }
+    for (const [f, at, size, dx = 0, dy = 0, was] of many) {
+      let [x, y] = along(p, Math.min(s, at));
+      // it was somewhere else a moment ago: [x, y, how much of that is left]
+      if (was) (x = lerp(x, was[0] / u, was[2])), (y = lerp(y, (was[1] - Math.round(nod * u)) / u, was[2]));
       TE.flies.drawFly(c, f.id, x * u + dx, y * u + dy, size, 0, Math.sin((f.seed || f.t || 0) * 9) * 0.5, undefined, '', f);
     }
     c.restore();
@@ -1310,25 +1324,141 @@
   }
   const coatOf = f => (/green|fly1/.test(f.id) ? 'green' : 'blue');
 
+  /* ---------- off the wing ---------- */
+  // From the first fly he has learned to go on to a second, and so on (chainFrom in scene.js). They have all been counted when the first one is
+  // touched; this is only how it looks: the end of his tongue stays where it is, with the first one stuck on it, and out from under that one a
+  // piece more goes on to the next. One after the other, with a beat between. Then it comes back the way it went, and brings them along.
+  // Seconds, from the first touch. every: from one fly to the next, the more there are the quicker, or he would be at it until tomorrow.
+  const HOP = { wait: 0.055, stay: 0.09 },
+    paceOf = n => {
+      const every = clamp(0.32 / n, 0.045, 0.105);
+      return { every, go: every * 0.62, back: Math.min(0.11, 0.05 + 0.012 * n) };
+    };
+  // How far it is to this one, for the choice of who is next. Whoever is right behind the last one is as good as any, but nobody would see that the
+  // tongue went anywhere: so rather the nearest of those who are clear of all he has, and in sight. Whoever is within reach is so all the same.
+  P.leg = function (f, taken, d) {
+    const V = TE.scene;
+    if (taken[0].past || !TE.toads.cutOut(V.hero)) return d;
+    const clear = Math.max(...taken.map(o => Math.max(o.size, f.size) * 1.6 - Math.hypot(f.x - o.x, f.y - o.y))), // over 0: how much too close
+      out = f.x < 8 || f.x > V.W - 8 || f.y < 8 || V.behind(f.x, f.y);
+    return (clear > 0 ? V.U + clear : d) + (out ? V.U * 2 : 0);
+  };
+  // Is there anything to be seen of it? Not if the first one is in his mouth already: then his tongue is as well (stub).
+  function shows(q, n, x, y) {
+    const m = TE.scene.mouthOf(q);
+    return n > 0 && !!q.hero && TE.toads.cutOut(q) && Math.hypot(x - m.x, y - m.y) > gape(q);
+  }
+  // When does he get to each of them? Nothing, if there is nothing to be seen: then they come all at once.
+  P.beat = function (taken) {
+    const n = taken.length - 1;
+    if (!shows(TE.scene.hero, n, taken[0].x, taken[0].y)) return null;
+    const { every, go } = paceOf(n);
+    return i => (i ? HOP.wait + (i - 1) * every + go : 0);
+  };
+  // He has just touched the first one (stepTongue in scene.js).
+  P.hops = function (g) {
+    const n = g.chain ? g.chain.length : 0,
+      V = TE.scene;
+    if (!shows(g.q, n, g.tx, g.ty)) return;
+    const t = paceOf(n),
+      from = Math.max(HOP.wait, g.hold - 0.04), // something large holds him up a little
+      full = from + (n - 1) * t.every + t.go + HOP.stay;
+    g.hops = {
+      ...t,
+      from,
+      full,
+      home: full + t.back,
+      // on: how it hangs on his tongue. The first one may have got away, and the others are there all the same
+      list: g.chain.map((f, i) => ({ f, x: f.x, y: f.y, on: g.load.find(o => o.x === f.x && o.y === f.y), side: i % 2 ? -1 : 1 }))
+    };
+    g.hold = g.hops.home;
+    g.q.busy = Math.max(g.q.busy, g.hold + g.back);
+    g.hops.list.forEach((o, i) => V.after(from + i * t.every, () => !g.over && (g.q.aimAt = { x: o.x, y: o.y, t: V.t + 0.25 })));
+  };
+  // A new lick, and this one was not done yet: where is f of it just now, if it is not with the first one? It runs home from there (shoot in scene.js).
+  P.left = function (g, f) {
+    const H = g.hops,
+      i = H && g.t - g.out < H.home ? H.list.findIndex(o => o.on === f) : -1;
+    if (i < 0) return null;
+    const [x, y] = perch(g, [[g.tx, g.ty], ...H.list.map(o => [o.x, o.y])], legsOut(g), i).at;
+    return { x, y };
+  };
+  // Number i of those that came along: where it is, and whether it still knows nothing about it.
+  function perch(g, P, out, i) {
+    const free = g.t - g.out < g.hops.full && out < i + 0.93;
+    return { free, at: free || out >= i + 1 ? P[i + 1] : legAt(P, side(g), out) };
+  }
+  const side = g => i => g.hops.list[i].side;
+  // How many legs of it are out just now, 0 to n. Each sets out fast, and is there for a moment before the next one leaves.
+  function legsOut(g) {
+    const { from, every, go, full, back, list } = g.hops,
+      t = g.t - g.out;
+    if (t >= full) return list.length * (1 - Math.pow(clamp((t - full) / back), 1.6));
+    const i = Math.floor((t - from) / every);
+    return i < 0 ? 0 : Math.min(list.length, i + 1 - Math.pow(1 - clamp((t - from - i * every) / go), 2.4));
+  }
+  // The place m legs along the way: whole numbers are flies. One leg is a slight bow, first to the one side and then to the other.
+  function legAt(P, side, m) {
+    const i = Math.min(P.length - 2, Math.floor(m)),
+      t = m - i,
+      v = 1 - t,
+      [a, b] = [P[i], P[i + 1]],
+      s = side(i) * 0.26,
+      x = (a[0] + b[0]) / 2 + (b[1] - a[1]) * s,
+      y = (a[1] + b[1]) / 2 - (b[0] - a[0]) * s;
+    return [v * v * a[0] + 2 * v * t * x + t * t * b[0], v * v * a[1] + 2 * v * t * y + t * t * b[1]];
+  }
+  // to: from a place in the pond to a place on this canvas, where u dots are one unit of his. Under the first fly (the pieces), and over it (the flies).
+  function hopper(g, u, to, his, ink) {
+    const { list } = g.hops,
+      V = TE.scene,
+      P = [to(g.tx, g.ty), ...list.map(o => to(o.x, o.y))],
+      out = legsOut(g);
+    return {
+      legs(c) {
+        for (let i = 0; i < list.length && out > i; i++) {
+          const k = Math.min(1, out - i),
+            z = list[i].on ? (list[i].on.size * V.dpr) / u / 26 : 1,
+            line = Array.from({ length: 11 }, (_, j) => [...legAt(P, side(g), i + (k * j) / 10), lerp(1, clamp(z, 0.8, 1.35), j / 10)]);
+          TE.tongue.strip(c, line, 7.4 * lerp(1, his, 0.55), ink, true);
+        }
+      },
+      // whoever it has not got to yet has no idea
+      flies(c) {
+        list.forEach(({ f, on }, i) => {
+          if (!on) return;
+          const { free, at } = perch(g, P, out, i),
+            [x, y] = at,
+            size = (on.size * V.dpr) / u;
+          if (free) TE.flies.drawFly(c, on.id, x, y, size, V.t + on.t, on.rot, undefined, f.deep < 0 ? V.bg.light().sky[1] : '', f);
+          else TE.flies.drawFly(c, on.id, x, y, size, 0, Math.sin((on.t || 0) * 9) * 0.4, undefined, '', on);
+        });
+      }
+    };
+  }
   // A lick (drawTongue in scene.js). g: out, stuck there, and home again with whatever it has caught.
   P.tongue = function (c, g) {
     const { q } = g;
     if (!TE.toads.cutOut(q)) return false;
+    if (g.over && q.hero) return true; // the long one has taken over a moment ago, and he only has the one
     const V = TE.scene,
       m = ready(q),
       n = m || closed(q);
     if (!n) return false;
     const far = stub(g);
     if (far < 1) return goesIn(c, n, g.hit ? g.load : [], lerp(g.m.x, g.tx, g.k), lerp(g.m.y, g.ty, g.k), far);
-    if (!m) return slim(c, q, n, g.tx, g.ty, g.k, g.w, V.ink && V.ink(q), g);
-    const load = g.hit ? g.load[0] : null,
-      { M } = m,
+    // while he is off the wing the others are not on his tongue yet (hopper)
+    const hops = g.hops && g.t - g.out < g.hops.home ? g.hops : null,
+      ink = V.ink && V.ink(q),
+      load = g.hit && !(hops && hops.list[0].on === g.load[0]) ? g.load[0] : null; // the first one, unless that got away
+    if (!m) return slim(c, q, n, g.tx, g.ty, g.k, g.w, ink, g);
+    const { M } = m,
       dot = (V.dpr * 100) / 100,
       lift = Math.round(m.nod * m.u),
       [x, y] = into(c, M, g.tx, g.ty),
       wide = load ? load.size : g.target && g.target.size,
       swings = g.from && g.t < g.out;
-    if (!q.hero && !chosen(q)) return slim(c, q, m, g.tx, g.ty, g.k, g.w, V.ink && V.ink(q), g);
+    if (!q.hero && !chosen(q)) return slim(c, q, m, g.tx, g.ty, g.k, g.w, ink, g);
     const p = TE.tongue.path({ x: 0, y: 0 }, { x, y: y - lift }, 100 * m.u, {
       id: m.id,
       fly: wide ? wide * dot : undefined,
@@ -1349,14 +1479,24 @@
       flies = [],
       len = path.len * k;
     // the others that came along with the first, one behind the other, and those that were on it before
-    g.load.slice(1).forEach((f, i) => flies.push([f, len - (i + 1) * Math.min(26, (len * 0.7) / g.load.length), f.size * dot * (0.6 + 0.4 * g.k), (i % 2 ? 1 : -1) * 5 * m.u]));
-    for (const b of g.riders) if (b.t > 0) flies.push([b, len * (1 - clamp(b.t / 0.17)), b.size * dot * (1 - 0.5 * clamp(b.t / 0.17))]);
+    const to = (x, y) => {
+        const [X, Y] = into(c, M, x, y);
+        return [X / m.u, (Y - lift) / m.u];
+      },
+      hop = hops && hopper(g, m.u, to, TE.tongue.broad(m.id), ink || V.PINK),
+      apart = g.hops ? Math.min(1, gone * 6) : 1; // they have all come back to where the first one is, and then they fall into line
+    if (!hop) g.load.slice(1).forEach((f, i) => flies.push([f, len - (i + 1) * Math.min(26, (len * 0.7) / g.load.length) * apart, f.size * dot * (0.6 + 0.4 * g.k), (i % 2 ? 1 : -1) * 5 * m.u * apart]));
+    for (const b of g.riders) {
+      const k = clamp(b.t / 0.17);
+      if (b.t > 0 || b.x !== undefined) flies.push([b, len * (1 - k), b.size * dot * (1 - 0.5 * k), 0, 0, b.x === undefined ? null : [...into(c, M, b.x, b.y), 1 - clamp(b.t / 0.07)]]);
+    }
     behind(c, q, m, m.A.mouth.root[0] * m.u, (Math.max(...m.H.rim.map(p => p[1])) - (path.over ? 6 : 0)) * m.u + lift, (c, M) =>
       tongue(c, q, m, M, path, k, load, {
-        ink: V.ink && V.ink(q),
+        ink,
         lag: load ? 0 : g.t < g.out ? 1 : 0.5,
         size: lerp(1, Math.min(1, 0.45 / path.fk), Math.pow(gone, 0.8)),
-        flies
+        flies,
+        hop
       })
     );
     if (load) m.last = coatOf(load);
@@ -1586,8 +1726,9 @@
       gap = Math.min((V.U * 0.021 * V.dpr) / m.u, (len * 0.8) / Math.max(1, w.on.length));
     for (let i = w.on.length - 1; i > 0; i--) {
       const b = w.on[i],
-        near = clamp((len - i * gap) / 40, 0.55, 1);
-      flies.push([b, len - i * gap - 10, b.size * 0.8 * V.dpr * near, Math.sin(i * 2.4) * V.U * 0.011 * V.dpr, Math.cos(i * 2.4) * V.U * 0.009 * V.dpr]);
+        near = clamp((len - i * gap) / 40, 0.55, 1),
+        was = b.at && b.t < 0.13 ? [...into(c, m.M, b.at.x, b.at.y), 1 - clamp((b.t - 0.05) / 0.08)] : null; // off the wing, and not back yet
+      flies.push([b, len - i * gap - 10, b.size * 0.8 * V.dpr * near, Math.sin(i * 2.4) * V.U * 0.011 * V.dpr, Math.cos(i * 2.4) * V.U * 0.009 * V.dpr, was]);
     }
     tongue(c, q, m, m.M, p, k, load, { ink: V.ink && V.ink(q), lag: 0.35, size: back ? lerp(1, Math.min(1, 0.45 / p.fk), Math.pow(1 - k, 0.8)) : 1, flies });
     if (load) m.last = coatOf(load);

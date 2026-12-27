@@ -120,7 +120,7 @@
         v
       );
     },
-    // streak: how long it is. more: how many more it bounced on to. crit: a lucky one. still: it was sitting down. deg: this note, and no other.
+    // streak: how long it is. more: how many more it bounced on to. beat(i): when that was, if not at once. crit: a lucky one. still: it was sitting down. deg: this note, and no other.
     lick(d, t, o) {
       const w = o.deg === undefined ? tune(o.streak || 0) : { d: o.deg, many: 1 },
         f = at(w.d),
@@ -135,7 +135,7 @@
         hit(d, t, { type: 'triangle', f: f / 2, a: 2, h: 15, d: 380, l: 0.24 * v });
         hit(d, t + 0.004, { f: f * 2, a: 2, d: 300, l: 0.06 * v });
       }
-      for (let i = 1; i <= Math.min(6, o.more || 0); i++) dab(d, t + i * 0.032, Math.min(13, w.d + i), v * Math.pow(0.84, i));
+      for (let i = 1; i <= Math.min(6, o.more || 0); i++) dab(d, t + (o.beat ? o.beat(i) : i * 0.032), Math.min(13, w.d + i), v * Math.pow(0.84, i));
       if (o.still) hit(d, t, { f: [[0, f], [26, f / 4]], a: 1.5, h: 20, d: 240, l: 0.4 });
       if (o.crit) for (const [k, l, ms] of [[2, 0.12, 520], [3.01, 0.085, 420], [5.43, 0.04, 260]]) hit(d, t + 0.03, { f: f * k, a: 1.5, d: ms, l });
     },

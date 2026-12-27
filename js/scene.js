@@ -607,7 +607,7 @@
         }
         was.over = true;
         from = { x: was.x, y: was.y };
-        riders = [...was.riders, ...was.load.map((f, i) => ({ id: f.id, size: f.size, seed: f.t, t: -0.03 * i, lucky: f.lucky }))];
+        riders = [...was.riders, ...was.load.map((f, i) => ({ id: f.id, size: f.size, seed: f.t, t: -0.03 * i, lucky: f.lucky, ...TE.paperToads.left(was, f) }))];
       }
     }
     const d = from ? Math.hypot(target.x - from.x, target.y - from.y) : Math.hypot(target.x - m.x, target.y - m.y),
@@ -674,6 +674,7 @@
         if (g.soon < 1) g.out = g.t; // there it is
         g.hit = true;
         if (g.onHit) g.onHit(g);
+        TE.paperToads.hops(g);
       }
     }
     const home = g.out + g.hold;
@@ -1051,12 +1052,13 @@
     first.held = true;
     for (let i = 0; i < G().derived.bounce; i++) {
       let best = null,
-        bd = S.U * 0.32;
+        bd = 1e9;
       for (const f of S.flies) {
         if (first.past ? !f.past || f.dead || f.held : !plain(f)) continue; // from one of a formation to the next
-        const d = Math.hypot(f.x - from.x, f.y - from.y);
-        if (d < bd) {
-          bd = d;
+        const d = Math.hypot(f.x - from.x, f.y - from.y),
+          e = d < S.U * 0.32 ? TE.paperToads.leg(f, taken, d) : 1e9; // the nearest, or the nearest one can see him go to
+        if (e < bd) {
+          bd = e;
           best = f;
         }
       }
@@ -1070,7 +1072,8 @@
   // The moment of the touch. It is counted here, and nowhere else; onto() hangs it on whatever tongue touched it.
   function touch(taken, onto, held) {
     const g = G(),
-      first = taken[0];
+      first = taken[0],
+      beat = TE.paperToads.beat(taken); // when his tongue gets to each of them, if one can see it go there
     let sum = 0,
       crit = false,
       still = false,
@@ -1094,12 +1097,13 @@
       onto(f, big ? 2 : res.crit ? 1 : 0);
       // each one it bounces on to is seen, and heard, a moment after the one before, so you can count them
       const { x, y } = f,
-        z = bang(f) * (many ? 0.5 : 1),
+        z = bang(f) * (many ? (beat ? 0.7 : 0.5) : 1),
+        wait = beat ? beat(taken.indexOf(f)) : many * 0.032,
         show = () => {
           hit(x, y, z, big || res.crit);
           if (!big) burst(x, y, 2, ['#e8fbf2', '#bfe9dc'], 0.7);
         };
-      many ? after(many * 0.032, show) : show();
+      wait ? after(wait, show) : show();
       many++;
       if (!big) {
         sum += res.n;
@@ -1120,7 +1124,7 @@
       if (!S.calm) S.stop = 0.06;
     }
     if (sum) tell(first, sum, { crit, still, streak, held });
-    if (many) TE.audio.sfx('lick', { streak: g.state.streak.n, more: many - 1, crit, still, pan: (first.x / S.W) * 1.2 - 0.6 });
+    if (many) TE.audio.sfx('lick', { streak: g.state.streak.n, more: many - 1, beat, crit, still, pan: (first.x / S.W) * 1.2 - 0.6 });
   }
   const mine = o => {
     for (const fn of hooks.number) fn(o);
@@ -1224,7 +1228,7 @@
       w.y = was.y;
       w.cx = (m.x + w.x) / 2;
       w.cy = (m.y + w.y) / 2;
-      w.on = was.load.map(f => ({ id: f.id, x: f.x, y: f.y, size: f.size, t: 0.05, seed: f.t, paid: true, lucky: f.lucky }));
+      w.on = was.load.map(f => ({ id: f.id, x: f.x, y: f.y, size: f.size, t: 0.05, seed: f.t, paid: true, lucky: f.lucky, at: TE.paperToads.left(was, f) }));
       if (w.on.length) w.first = 0;
     }
     return w;
@@ -3203,6 +3207,7 @@
     snap,
     drawBent,
     near,
+    behind,
     shoot,
     mouthOf,
     partOf,
