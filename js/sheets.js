@@ -319,6 +319,10 @@
     whole(c, t, n, -x, -y, z);
     return worn(put(key, { key, cv, x, y, of: t.in }), id, n, z * t.unit);
   }
+  // Is that lying there already, the way whoever is being painted just now wears it?
+  function there(id, px, frame, units) {
+    return !!drawer || pile.has(id + '#' + nth(T().things[id], frame) + '@' + px.toFixed(2) + (units || '') + looks());
+  }
   // A rare one is cut like all the others of its kind, and dressed after that (paper-kin.js).
   const looks = () => (TE.paperKin ? TE.paperKin.now() : '');
   function worn(s, id, n, u) {
@@ -428,7 +432,7 @@
     draw,
     cut,
     pile: { get, put, size: () => bytes }, // for the copies in another light
-    ...{ newDrawer, from, letGo },
+    ...{ newDrawer, from, letGo, there },
     puppet,
     shape,
     tint,
