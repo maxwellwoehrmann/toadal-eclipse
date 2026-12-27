@@ -191,16 +191,16 @@ const fresh = () => {
   ok(g.derived.sweep && g.derived.canCroak && g.derived.radius > 34, 'what your tongue has learned stays with you');
   ok(!g.upgradesOpen().some(u => u.keep && S.flags['k_' + u.id]), 'and is not sold to you twice');
 }
-// The space bar has to be learned, half way through a first life, and is not sold where there is none.
+// The space bar has to be learned, in the middle of the game, and is not sold where there is none.
 {
   const g = fresh(),
     S = g.state,
     u = X.UP.bar,
     open = () => g.upgradesOpen().includes(u);
-  S.flies = 1e6;
+  S.flies = 1e11;
   g.recalc();
   ok(!g.derived.bar && !open() && !g.buyUp('bar'), 'the space bar does nothing to begin with, and is not for sale yet');
-  ok(u.cost > 100 * X.UP.hold.cost && u.cost < X.UP.blink.cost, 'it comes long after sweeping, and before the first life is over');
+  ok(u.cost > 100 * X.UP.blink.cost && u.cost < 1e12, 'it comes long after sweeping, and long before the Moon');
   S.run.made = u.need[1];
   g.noKeys = true;
   ok(!open() && !g.buyUp('bar') && !g.goalCost({ k: 'up', id: 'bar', n: 1 }), 'it is not for sale to somebody with nothing but a screen');

@@ -369,8 +369,8 @@
       tier: 3,
       keys: 1, // no use to anybody without a keyboard (core.js, upOpen)
       name: 'Space programme',
-      need: ['made', 60 * K],
-      cost: 150 * K,
+      need: ['made', 6 * B],
+      cost: 15 * B, // about half an hour in: hammering on it is too easy for the first few lives
       fx: [p('bar', 1)],
       does: 'The space bar catches the nearest fly. Hold it and it goes on catching. You keep this for good.',
       keep: 1,
