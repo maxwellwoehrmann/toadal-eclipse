@@ -1136,9 +1136,6 @@
       c.save();
       if (low) {
         c.beginPath();
-        if (P.now.kind.mouth) c.arc(...P.now.kind.mouth(P.now.g), 0, 7);
-        c.clip();
-        c.beginPath();
         c.rect(0, 0, W, low);
         c.clip();
       }
@@ -1275,9 +1272,19 @@
         c.fill();
       });
     }
+    // From inside the drain one only sees as much of it as the end of the tunnel lets in.
+    const outside = fn => (c, ...a) => {
+      const { mouth } = P.now.kind;
+      if (!mouth) return fn(c, ...a);
+      c.save();
+      circle(c, ...mouth(P.now.g));
+      c.clip();
+      fn(c, ...a);
+      c.restore();
+    };
     return {
-      behind: go('behind', behind),
-      over: go('over', over),
+      behind: go('behind', outside(behind)),
+      over: go('over', outside(over)),
       veil: go('veil', veil),
       far: go('far', (c, W, H) => S.r < 0.02 || S.pipe || rain(c, W, H, 'far', S.r)),
       near: go('near', (c, W, H) => S.r < 0.02 || V.calm || V.slow || S.pipe || rain(c, W, H, 'near', S.r))
