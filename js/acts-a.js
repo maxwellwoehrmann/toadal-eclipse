@@ -492,6 +492,7 @@
       // whoever has a jaw opens it another way when it is after something (toads.js)
       if (q.strike && TE.toads.drawJaw) Object.assign(p, { strike: q.strike, aim: q.aimed, open: 0 });
       else p.open = Math.max(p.open, q.strike);
+      TE.paperActs1.gapes(q, p);
       const rx = q.size * 0.56 * Math.min(1, o.u * 2),
         ry = q.size * 0.055;
       if (o.deep && !o.wet) {

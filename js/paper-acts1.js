@@ -874,6 +874,72 @@
     return true;
   };
 
+  // The tongue of whoever has stepped out in front and is a giant (acts-a.js). In the pond nobody sees how a tongue begins, but in a mouth as wide as this
+  // one there would be a plank with a sawn end. It comes up from behind his lower lip; if the fly is lower than that, it hangs down from behind the upper one.
+  // While it is no longer than his mouth is high it is in his mouth, and that is half open.
+  const inside = g => g.k * Math.hypot(g.tx - g.m.x, g.ty - g.m.y) < g.q.size * 0.25;
+  P.gapes = (q, p) => {
+    const g = on() && V.tongues.find(g => g.q === q && !g.over);
+    if (g) (p.out = !inside(g)), (p.open = p.out ? 1 : 0.4);
+  };
+  P.strikes = (c, g) => {
+    const { q, k } = g,
+      A = on() && !q.hero && q.drawn && q.drawn.pose && fitOf(q.id),
+      H = A && A.heads && TE.toads.cutOut(q) && A.heads[q.drawn.pose.open > 0.06 ? clamp(Math.round(q.drawn.pose.open * 5), 1, 5) : 0];
+    if (!H) return false;
+    if (!H.rim || inside(g)) return true; // there is nothing to be seen
+    const { x, y, size, pose } = q.drawn,
+      z = (size * A.fit) / 100,
+      ux = z * (1 + (pose.squash || 0) * 0.1),
+      uy = z * (1 - (pose.squash || 0) * 0.16),
+      ex = (g.tx - x) / ux,
+      ey = (g.ty - y) / uy,
+      rx = A.mouth.root[0],
+      low = Math.max(...H.rim.map(p => p[1])),
+      high = Math.min(...H.roof.map(p => p[1])),
+      over = ey > H.rim[0][1],
+      w = Math.min((H.rim[H.rim.length - 1][0] - H.rim[0][0]) * 0.1, 9.5),
+      a = over ? [rx, high - 4] : [rx, low + 5],
+      b = over ? [rx + ex * 0.04, low - 2] : [rx + clamp(ex, -90, 90) * 0.05, lerp(high, low, 0.35)],
+      tx = lerp(b[0], ex, k),
+      ty = lerp(b[1], ey, k),
+      far = Math.hypot(tx - b[0], ty - b[1]),
+      big = 2000,
+      line = [
+        [a[0] * ux, a[1] * uy, over ? 1 : 1.9],
+        [b[0] * ux, b[1] * uy, 1.35],
+        [(b[0] + (tx - b[0]) * 0.15) * ux, (b[1] - (over ? -0.3 : 0.42) * far) * uy, tx * ux, ty * uy]
+      ],
+      lip = over ? H.roof : H.rim,
+      end = over ? big : -big,
+      dark = [
+        [0.66, 0.4],
+        [0.36, 0.82]
+      ];
+    c.save();
+    c.translate(x, y);
+    c.beginPath();
+    lip.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0] * ux, p[1] * uy));
+    c.lineTo(big, lip[lip.length - 1][1] * uy);
+    c.lineTo(big, end);
+    c.lineTo(-big, end);
+    c.lineTo(-big, lip[0][1] * uy);
+    c.closePath();
+    c.clip();
+    TE.tongue.strip(c, line, w * ux, V.PINK);
+    if (over)
+      for (const [to, v] of dark) {
+        // where it comes from it is dark, in two steps
+        c.beginPath();
+        c.rect(-big, -big, 2 * big, big + lerp(a[1], b[1], to) * uy);
+        c.clip();
+        TE.tongue.strip(c, line, w * ux, { ...V.PINK, mid: TE.draw.mix(V.PINK.mid, '#2e0c1c', v), edge: TE.draw.mix(V.PINK.edge, '#2e0c1c', v) });
+      }
+    c.restore();
+    for (const f of g.load) TE.flies.drawFly(c, f.id, x + tx * ux, y + ty * uy, f.size * (0.5 + 0.5 * Math.min(1, k * 1.8)), f.t + g.t, f.rot, undefined, '', f);
+    return true;
+  };
+
   /* ---------- the spadefoot ---------- */
   // Two banks of cloud, one from either side: three sheets of dark paper each, and no two of them alike. k: how far they have come in
   let banks = null;

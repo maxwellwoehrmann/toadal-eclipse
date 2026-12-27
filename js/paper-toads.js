@@ -1475,6 +1475,7 @@
   // A lick (drawTongue in scene.js). g: out, stuck there, and home again with whatever it has caught.
   P.tongue = function (c, g) {
     const { q } = g;
+    if (q.giga && TE.paperActs1.strikes(c, g)) return true; // he has stepped out in front, and is far too large for what follows
     if (!TE.toads.cutOut(q)) return false;
     if (g.over && q.hero) return true; // the long one has taken over a moment ago, and he only has the one
     const V = TE.scene,
