@@ -780,11 +780,12 @@
       { dpr, says } = TE.scene,
       a = (s._at = [m.e / dpr, m.f / dpr, w, h]);
     for (const o of says) {
-      if (o === s) return;
+      if (o === s) return false;
       const b = o._at;
       if (!b || Math.abs(a[0] - b[0]) > (a[2] + b[2]) / 2 - 10 || a[1] - h > b[1] - 6 || b[1] - b[3] > a[1] - 6) continue;
       o.dur = Math.min(o.dur, Math.max(READ, o.t) + 0.2);
-      s.t = Math.min(s.t, 0.001);
+      s.t = 0;
+      return true;
     }
   }
   // What somebody says. k: 0 to 1 while it comes and goes. It grows out of whoever says it; nobody can look through paper.
@@ -792,7 +793,7 @@
     if (!on) return false;
     const q = clamp(k),
       now = 0.8 + q * 0.2; // that is how large scene.js has made it already
-    turns(c, s, w, h);
+    if (turns(c, s, w, h)) return true;
     if (q > 0.02) {
       c.globalAlpha = 1;
       c.scale(q / now, q / now);
