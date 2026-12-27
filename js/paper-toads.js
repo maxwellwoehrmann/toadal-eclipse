@@ -34,9 +34,10 @@
   // shows up in the shop, and at the latest when he is to be painted.
   if (TE.sheets)
     TE.sheets.first(save => {
-      const { toads = {}, body = 'you' } = save || {}, // nobody has played yet
+      const { toads = {}, body = 'you', me, rares } = save || {}, // nobody has played yet
+        rare = me && Array.isArray(rares) && rares.find(r => r && r.u === me), // a rare common toad is nobody's body: there the save says 'you'
         own = Object.keys(toads).filter(id => toads[id] > 0);
-      return [largeSheet(body), 'cast', save && save.flags && save.flags.moonless && sheetOf('belly.moon'), ...['common', ...own].map(smallSheet)].filter(Boolean);
+      return [largeSheet((rare && rare.k) || body) || largeSheet(body), 'cast', save && save.flags && save.flags.moonless && sheetOf('belly.moon'), ...['common', ...own].map(smallSheet)].filter(Boolean);
     });
   // Then everybody else, in the order in which one can have them, and yourself as whoever you may be next.
   if (TE.sheets && TE.sheets.soon)
@@ -57,8 +58,13 @@
     }
   const want = (name, slot, fine) => name && TE.sheets.want(name, slot, fine);
   let body = '';
+  // The kind you are, as whichever rare one.
+  function yours() {
+    const name = TE.variants.me() || TE.scene.hero.id;
+    return (TE.toads.LOOKS[name] || {}).base || name;
+  }
   function bodyOf(id) {
-    if (id === body) return;
+    if (id === body || id !== yours()) return;
     body = id;
     want(largeSheet(id), 'body');
   }
@@ -881,7 +887,7 @@
     const who = pose.who,
       V = TE.scene,
       hero = who ? who.hero : z === 'hero';
-    if (hero && V && V.hero && V.hero.id === id) bodyOf(id);
+    if (hero && V && V.hero) bodyOf(id);
     let dots = dpr;
     if (!z) {
       const m = c.getTransform();
