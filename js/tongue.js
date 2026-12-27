@@ -514,6 +514,23 @@
       LINE.push([p.line[i][0], p.line[i][1], s]);
       s0 = s;
     }
+    // Hanging down it begins in the dark behind his upper lip, a good third of the way down, where one can see that there is some dark above it.
+    let deep = 0,
+      sill = 66;
+    if (p.over && on.roof && on.rim) {
+      const high = Math.min(...on.roof.map(q => q[1])),
+        low = Math.max(...on.rim.map(q => q[1])),
+        y = lerp(high, low, 0.36);
+      let i = 0;
+      while (i < LINE.length - 2 && LINE[i + 1][1] < y) i++;
+      if (LINE[i][1] < y) {
+        const [a, b] = [LINE[i], LINE[i + 1]],
+          t = clamp((y - a[1]) / (b[1] - a[1] || 1));
+        LINE.splice(0, i + 1, a.map((v, j) => lerp(v, b[j], t)));
+      }
+      deep = LINE[0][2];
+      sill = Math.max(deep + 8, (LINE.find(q => q[1] >= low - 3) || LINE[LINE.length - 1])[2]);
+    }
     const N = LINE.length - 1;
     if (N < 1) return;
     // how wide it is there: broad at the root, narrow beside the eyes if something hangs on it, and at the end as broad as it has to be
@@ -524,7 +541,7 @@
       reach = caught ? 36 : 74,
       pow = caught ? 1.6 : 2,
       rootWide = p.over
-        ? s => (s < 66 ? lerp(p.root * K, broad, s / 66) : waist + (broad - waist) * Math.exp(-Math.pow((s - 66) / 44, 1.5)))
+        ? s => (deep && s < sill ? lerp(0.5, 0.98, Math.pow((s - deep) / (sill - deep), 0.8)) * broad : s < 66 && !deep ? lerp(p.root * K, broad, s / 66) : waist + (broad - waist) * Math.exp(-Math.pow((s - 66) / 44, 1.5)))
         : s => waist + (p.root * K - waist) * Math.exp(-s / 26.5),
       wide = home
         ? s => (s < 16 ? lerp(80, 50, s / 16) : s < 24 ? lerp(50, 41, (s - 16) / 8) : lerp(41, 38, (s - 24) / 8)) * K
@@ -545,7 +562,7 @@
       kw = (caught && !home ? p.wide : W[N]) / 32,
       out = q => [E[0] - q[0] * kw * ny - q[1] * kw * f * nx, E[1] + q[0] * kw * nx - q[1] * kw * f * ny];
     // its two edges, from where they come out
-    const rim = (p.over ? on.roof : on.rim) || null,
+    const rim = (p.over ? !deep && on.roof : on.rim) || null,
       lip = rim && lipOf(p, rim, LINE, at, home),
       a0 = lip ? lip.out(f) : { j: 0 },
       b0 = lip ? lip.out(-f) : { j: 0 },
@@ -555,7 +572,7 @@
     for (let j = b0.j; j <= N; j++) B.push(at(j, -f));
     const sa = j => LINE[Math.min(N, Math.max(0, lip ? a0.j + j - 1 : j))][2],
       sb = j => LINE[Math.min(N, Math.max(0, lip ? b0.j + j - 1 : j))][2],
-      cut = lip ? lip.along(b0, a0) : [];
+      cut = lip ? lip.along(b0, a0) : deep ? arch(1) : [];
     // So close to his mouth a bare end does not hang out to the side any more, and on the way down it just hangs, or it has a heel and a toe like a
     // stocking. Nor does it hang in front of an eye.
     const plain = p.over || S < p.home + 38;
@@ -601,11 +618,20 @@
       c.restore();
     }
     // the sheet, and its cut edge towards the lamp
+    if (deep) {
+      // no light falls on the end that is in the dark
+      c.save();
+      c.beginPath();
+      c.rect(-999, LINE[0][1] + (sill - deep) * 0.6, 1998, 1998);
+      c.clip();
+    }
     fill(c, sheet, INK.edge, lx * 0.5, ly * 0.5);
+    if (deep) c.restore();
     fill(c, sheet, INK.sheet);
     for (const s of [1, -1]) plane(s);
     if (!p.over && !calm) crease(); // on the way down, or in his mouth with nothing on it, one would see both its ends, and then it is a slit
     if (p.over && lip) bent();
+    if (deep) dark();
     if (lip && !p.over && on.lip) {
       const [l, r] = a0.x < b0.x ? [a0, b0] : [b0, a0];
       on.lip(l.x - (l.sag.length ? 0 : lip.side < 0 ? 0.6 : 2), r.x + (r.sag.length ? 0 : lip.side > 0 ? 0.6 : 2));
@@ -710,6 +736,32 @@
       c.restore();
       const l = [[x0, lip.brim(x0)], ...rim.filter(q => q[0] > x0 && q[0] < x1), [x1, lip.brim(x1)]];
       fill(c, [...l.map(q => [q[0], q[1] - 0.5]), ...l.reverse().map(q => [q[0], q[1] + 1.1])], '#170d15');
+    }
+    // The upper end of one that hangs, from its one edge to the other: round, and it is in the dark.
+    function arch(k) {
+      const [x, y] = LINE[0],
+        w = W[0] / 2;
+      return Array.from({ length: 7 }, (_, i) => {
+        const a = ((i + 1) / 8) * Math.PI;
+        return [x - f * nor[0][0] * w * Math.cos(a), y - Math.sin(a) * w * 0.55 * k];
+      });
+    }
+    // In two steps, as everything is here. And it bends over his lower lip.
+    function dark() {
+      const low = sill - deep,
+        y0 = LINE[0][1],
+        to = (v, col) => {
+          const y = y0 + low * v;
+          fill(c, [[LINE[0][0] - 60, y0 - 40], [LINE[0][0] + 60, y0 - 40], [LINE[0][0] + 60, y - 3], [LINE[0][0] + 20, y + 1.4], [LINE[0][0], y + 2.6], [LINE[0][0] - 20, y + 1.4], [LINE[0][0] - 60, y - 3]], col);
+        };
+      c.save();
+      c.beginPath();
+      outline(c, sheet);
+      c.clip();
+      to(0.26, 'rgba(46,12,28,.62)');
+      to(0.62, 'rgba(58,14,32,.42)');
+      fill(c, [...on.rim.map(q => [q[0], q[1] + 3]), ...on.rim.slice().reverse().map(q => [q[0], q[1] + 9])], 'rgba(203,55,85,.4)');
+      c.restore();
     }
     // Where the fly lies the sheet has sunk in a little, and beside it the rim turns up towards the lamp.
     function pressed() {
