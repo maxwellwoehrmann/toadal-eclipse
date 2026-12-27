@@ -14,7 +14,8 @@
     { exp, sin, tanh, min, max, floor, PI } = Math;
 
   /* ---------- the samples ---------- */
-  let R = 44100; // how many numbers make a second here
+  let R = 44100, // how many numbers make a second here
+    full = 0; // and how many out there
   // Its own noise, so that the pond has all its luck to itself.
   const hissing = seed => () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
   // A saw without the edges that turn into gravel when it is played high.
@@ -38,10 +39,12 @@
   function filter() {
     const o = { low: 0, band: 0, high: 0 };
     let a = 0,
-      b = 0;
+      b = 0,
+      was = 0,
+      g = 0;
     return (x, f, q = 0.7) => {
-      const g = Math.tan((PI * min(f, R * 0.45)) / R),
-        k = 1 / q,
+      if (f !== was) g = Math.tan((PI * min((was = f), R * 0.45)) / R);
+      const k = 1 / q,
         high = (x - (g + k) * a - b) / (1 + g * (g + k)),
         band = g * high + a,
         low = g * band + b;
@@ -55,8 +58,16 @@
   }
   const fade = (t, secs, last) => min(1, max(0, (secs - t) / last));
   const metal = () => {
-    const all = [2050, 3070, 3690, 4120, 5430, 7970].map((f, i) => saw(f, i / 6));
-    return () => all.reduce((s, q) => s + (q() > 0 ? 1 : -1), 0) / 6;
+    const step = [2050, 3070, 3690, 4120, 5430, 7970].map(f => f / R),
+      at = step.map((_, i) => i / 6);
+    return () => {
+      let s = 0;
+      for (let i = 0; i < 6; i++) {
+        at[i] = (at[i] + step[i]) % 1;
+        s += at[i] < 0.5 ? 1 : -1;
+      }
+      return s / 6;
+    };
   };
   // Dragged along its back: tick, tick, tick, and there is a hollow in it, because it is a frog.
   const scrape = (secs, from, to) => () => {
@@ -83,7 +94,7 @@
       soft = filter();
     return t => soft(all.reduce((s, q) => s + q(), 0) / all.length, open(t), 0.9).low * shut(t);
   };
-  // name: [seconds, one ear or two, what it is at any moment]
+  // name: [seconds, one ear or two, what it is at any moment, and whether there is nothing high in it: then half as many numbers do]
   const D3 = A._hz(24),
     MAKE = {
       kick: [0.45, 1, () => {
@@ -100,7 +111,7 @@
           p += (TAU * (39 + 90 * exp(-t / 0.05))) / R;
           return tanh(1.7 * sin(p) * exp(-t / 0.5) * min(1, t / 0.001)) * fade(t, 1.7, 0.4);
         };
-      }],
+      }, true],
       snare: [0.24, 1, () => {
         const n = hissing(5),
           mid = filter(),
@@ -158,9 +169,9 @@
           p += (TAU * f * (1 + 0.5 * exp(-t / 0.011))) / R;
           return tanh(1.6 * (0.6 * sin(p) + 0.9 * soft(a(), 380 + 2100 * exp(-t / 0.08), 1.4).low)) * min(1, t / 0.003) * (t < 0.14 ? 1 : exp(-(t - 0.14) / 0.3)) * fade(t, 1.1, 0.1);
         };
-      }],
-      stab: [0.9, 2, chordy([-14, -6, 0, 7, 13], D3, t => 900 + 6200 * exp(-t / 0.13), t => min(1, t / 0.003) * exp(-t / 0.21) * fade(t, 0.9, 0.1))],
-      pad: [2.7, 2, chordy([-11, -4, 4, 10], D3, t => 1100 + 1300 * sin((PI * t) / 2.7), t => min(1, t / 0.16) * fade(t, 2.7, 0.5))],
+      }, true],
+      stab: [0.9, 2, chordy([-14, -6, 0, 7, 13], D3, t => 900 + 6200 * exp(-t / 0.13), t => min(1, t / 0.003) * exp(-t / 0.21) * fade(t, 0.9, 0.1)), true],
+      pad: [2.7, 2, chordy([-11, -4, 4, 10], D3, t => 1100 + 1300 * sin((PI * t) / 2.7), t => min(1, t / 0.16) * fade(t, 2.7, 0.5)), true],
       // It says wow, and if one listens closely there is a croak at the front of it.
       lead: [0.6, 1, () => {
         const f = A._hz(36),
@@ -175,7 +186,7 @@
             croak = 1 - 0.6 * exp(-t / 0.07) * ((t * 42) % 1 > 0.5 ? 1 : 0);
           return (m1(x, 460 + 780 * w, 4).band + 0.65 * m2(x, 1150 + 1500 * w, 6).band + 0.3 * soft(x, 1500).low) * croak * min(1, t / 0.007) * exp(-t / 0.26) * fade(t, 0.6, 0.1);
         };
-      }],
+      }, true],
       arp: [0.45, 1, () => {
         const f = A._hz(48);
         return t => sin(TAU * f * t + 1.7 * exp(-t / 0.06) * sin(TAU * 2 * f * t)) * exp(-t / 0.13) * min(1, t / 0.002) * fade(t, 0.45, 0.1);
@@ -206,8 +217,9 @@
     while (todo.length || now) {
       if (!now) {
         const [name, ear] = todo.shift(),
-          [secs, ears, how] = MAKE[name],
-          n = Math.ceil(secs * R),
+          [secs, ears, how, low] = MAKE[name];
+        R = low ? full / 2 : full;
+        const n = Math.ceil(secs * R),
           b = shelf[name] || (shelf[name] = A.ctx.createBuffer(ears, n, R));
         now = { x: b.getChannelData(ear), f: how(ear), i: 0, most: 0 };
       }
@@ -229,8 +241,8 @@
   }
   // Whether they are all there.
   function made() {
-    if (A.ctx.sampleRate !== R || !todo) {
-      R = A.ctx.sampleRate;
+    if (A.ctx.sampleRate !== full) {
+      full = A.ctx.sampleRate;
       shelf = {};
       now = null;
       todo = Object.keys(MAKE).flatMap(k => (MAKE[k][1] > 1 ? [[k, 0], [k, 1]] : [[k, 0]]));
@@ -243,11 +255,14 @@
     if (made()) return true;
     if (!working) {
       working = true;
+      let last = performance.now();
       const next = () => {
         if (!A.ctx || made()) working = false;
         else {
-          work(3);
-          setTimeout(next, 20);
+          // where everything takes long already, a quarter more of it is not seen either
+          work(min(25, max(4, (performance.now() - last) / 4)));
+          last = performance.now();
+          setTimeout(next, 12);
         }
       };
       next();
@@ -368,9 +383,10 @@
     from = 0;
   A.sauce = (bar, k, t, swing, base, hot) => {
     if (!A.state.saucy && !on) return null;
+    const all = ready();
     if (!k) {
       // it comes in at the top of a bar, and goes at the top of one
-      if (!on && ready()) {
+      if (!on && all) {
         on = true;
         from = bar;
       } else if (on && !A.state.saucy) {
@@ -378,7 +394,7 @@
         return null;
       }
     }
-    if (!on || !ready()) return null;
+    if (!on || !all) return null;
     desk();
     const B = A.BEAT,
       b = bar % 16,
