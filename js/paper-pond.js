@@ -1296,7 +1296,8 @@
     if (D.reach > her.reach * 1.0001) what = 1;
     her.taps = st.life.moonTaps;
     her.reach = Math.max(her.reach, D.reach);
-    for (const g of S.tongues) if (Math.hypot(g.x - x, g.y - y) < r * 2.1) what = 1;
+    // later on there is always a tongue about, and nobody can keep an eyebrow up for ever
+    if (S.t > her.until + 5) for (const g of S.tongues) if (Math.hypot(g.x - x, g.y - y) < r * 2.1) what = 1;
     if (what && S.t > her.until + 1.5) her.side = 'l';
     if (what) her.until = S.t + (S.calm ? 1.1 : 1.7);
     if (S.t < her.until - 9) her.until = -1;

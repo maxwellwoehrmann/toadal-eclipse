@@ -137,8 +137,9 @@
     }
     const tip = H * 0.4,
       cx = W / 2,
-      wave = y => Math.sin((y / H) * 7 + V.t * 5) * Un * 0.012;
-    TE.data.MARKS.forEach((m, k) => {
+      wave = y => Math.sin((y / H) * 7 + V.t * 5) * Un * 0.012,
+      mk = F.v.near || 0;
+    const things = () => TE.data.MARKS.forEach((m, k) => {
       if (m.id === 'moon' || m.id === 'eyebrow') return;
       const y = tip + (p - high(m.m)) * H * 5.2;
       if (y < -Un * 0.2 || y > H + Un * 0.2) return;
@@ -149,6 +150,7 @@
       }
       TE.props && TE.props.drawMark(c, m.id, cx + d * Un * 0.27, y, Un * 0.2, V.t);
     });
+    if (!mk) things(); // once she is there they go by in front of her
     const cut = (TE.paperEnd.on ? TE.paperEnd : TE.paperToads).rope(c, H, Un, tip, (y, k) => cx + wave(y) + k * Un * 0.016 * Math.sin((y / H) * 16 + k + V.t * 3)); // out of paper
     for (let k = cut ? 9 : -3; k <= 3; k++) {
       const w = Un * (k ? 0.012 : 0.034);
@@ -177,12 +179,12 @@
     oval(c, x + z * 0.3, tip - z * 0.35, z * 0.32, z * 0.26);
     c.fillStyle = '#ffd6de';
     c.fill();
-    const mk = F.v.near || 0;
     if (mk > 0) {
       const r = TE.paperEnd.size(Un, H),
         my = lerp(-r * 1.3, tip - r * 0.98, mk);
       halo(c, cx, my, r * 1.9, '#fff7d8', 0.34);
       drawMoon(c, cx, my, r);
+      things();
       const [ox, oy, lean] = TE.paperEnd.perch(r, H);
       V.drawBent(c, cx + r * ox, my + r * oy, Un * 0.085, V.t, lean, true);
       if (F.v.look > 0.1 && !TE.sheets.has('end.moon'))
