@@ -733,11 +733,16 @@
       far = p.size * (0.3 + 0.27 * String(p.text).length);
     return !!m && Math.abs(p.x - m[0]) < m[2] + far && p.y > m[1] - m[2] - p.size * 0.4 && p.y < m[1] + m[2] + p.size * 3;
   };
-  // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller. strip: across you, across her, and what your toads
-  // catch, which is written small and was lost among the flies by day.
+  // More than a word or two, and low over the pond: there are the evening clouds, a house and a forest behind it.
+  const line = (text, y) => TE.cut.ground && y > TE.cut.ground.hz - TE.cut.ground.W * 0.3 && /\S\s.{8}/.test(text);
+  // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller. strip: across you, across her, a whole line, and what your
+  // toads catch, which is written small and was lost among the flies by day. What you catch in a hurry is one number that grows and comes along, so it is asked again.
   function pop(c, p) {
     if (!on) return false;
-    if (p._strip === undefined) p._strip = onYou(p.x, p.y) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
+    if (p._for !== p.text) {
+      p._for = p.text;
+      if (!p._strip) p._strip = line(p.text, p.y) ? 1 : onYou(p.x, p.y) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
+    }
     const z = p.size * TE.cut.size(p.t / p.life);
     word(c, p.x + p.dx, p.y + p.dy, p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
     return true;
@@ -746,9 +751,8 @@
   function word(c, x, y, text, z, col, o) {
     if (typeof o !== 'object') o = o === 0 ? { lift: 0 } : {};
     if (o.lift === undefined && o.pale === undefined && o.strip === undefined) {
-      const g = TE.cut.ground,
-        line = g && y > g.hz - g.W * 0.3 && /\S\s.{8}/.test(text); // more than a word or two, and down there are the evening clouds, a house and a forest
-      if (line || y > low()) o = { ...o, strip: line || onYou(x, y) ? 2 : 0 };
+      const long = line(text, y);
+      if (long || y > low()) o = { ...o, strip: long ? 1 : onYou(x, y) ? 2 : 0 };
     }
     TE.cut.text(c, x, y, text, z, col, o);
   }
