@@ -1,5 +1,7 @@
 # The full game in paper
 
+**Done on 27 December.** What follows is how it was decided and shared out. How things are now: `HANDOFF.md` and `ENGINE.md`.
+
 Decided on 26 December. The owner plays the paper game (`workshop/toy/paper/game`) and wants every feature of the full game in it.
 
 **Changed on 27 December: nothing is hidden, there is no gate.** Everything that has not been cut by hand is shown as the converter makes it. How it is done and who does what: `ENGINE.md`.

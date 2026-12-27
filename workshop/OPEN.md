@@ -202,3 +202,18 @@ What I looked at: nine catches at 390x844 and nine at 1280x800, frame by frame a
 - **small** The first frame of every sideways catch has a second dark lobe hanging over the corner of his lip, and the cream edge of the lip ends there in a square stump. It looks like two tongues. Where: One frame each: 390x844 with flies at 40,640 and 350,640; 1280x800 with a fly at 1220,330. Picture, upper row: /tmp/claude-0/s/994539699558/scratchpad/toy/paper-eyes/r3/sheets/Z-side-first.png Fix: It comes from the shallow lip of the half-open mouth. For sideways catches, open the mouth fully in the first frame; from the second frame on it is clean.
 - **small** When he misses downwards, the tongue does not come from the floor of his mouth. It hangs from behind the upper lip like a towel, and one frame later it lies on the floor of the mouth, so its root jumps. Where: 390x844, a tap in the water under him at 195,800, frames 001 to 009 and then 010. Rare, because only a miss goes there. Picture: /tmp/claude-0/s/994539699558/scratchpad/toy/paper-eyes/r3/sheets/Z-below.png Fix: Let the tongue begin low in the dark of the mouth with its root in shadow, and roll over the lower lip from there, so that nothing pink touches the upper lip.
 - **small** On the phone a few things lie on top of each other that are apart in the picture. His finger stands on the striped frog's nose, where the picture has water between them. Now and then a fly sits in front of the Moon, and two flies hang in one clump. Where: 390x844 at rest: the finger all the time, a fly in front of the Moon 10% of the time, two flies overlapping by a fifth or more 11% of the time, for up to 1.6 s. Pictures, the approved one on the left: /tmp/claude-0/s/994539699558/scratchpad/toy/paper-eyes/r3/sheets/Z-striped.png; ten seconds of nothing: /tmp/claude-0/s/994539699558/scratchpad/toy/paper-eyes/r3/sheets/I-phone-2.png Fix: Move the striped frog and its leaf about 14 px to the left. Push flies off the Moon and off each other about twice as hard, and let the ones that fly past turn back before they reach her.
+
+## Part 4. The full game in paper, 27 December
+
+Weak, seen by whoever made it or played it through, none of it in the way of playing:
+
+- Nobody has tried it on a real telephone, in Safari or in Firefox, or with a finger. Everything was measured in Chromium that paints with the processor alone.
+- If the finger that pulls your tongue is on his eye, the tongue lies over that eye. The turning blades of the propeller hat are not cut out of a tongue behind them.
+- The large figures of the count stay bare over pale clouds at dawn. Two numbers that hang close together overlap with their slips.
+- The big gold splinters after a catch can lie across the toad's face for a moment.
+- The wide eyes of the first look round hardly show under a cap. The strings of spawn in the evening are mostly behind the toads, as in the old look.
+- The hill that opens its eyes sits half behind the reeds at the left edge.
+- If a game is opened between two hours and one sheet is late, the light can jump once.
+- With reduced motion the round picture of a landmark still fades like glass (`js/moments.js`).
+- Whoever swims in during the first four seconds after the page has opened is painted the old way for a few frames.
+- In the old look, at 1280 px, leaving flies hang in a column beside the Moon during the ending: they aim at the width the pond had before (`js/scene.js`). Mended in paper only.
