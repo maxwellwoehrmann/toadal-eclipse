@@ -17,7 +17,8 @@
     seen = () => S().life.seen || {},
     cap = t => t[0].toUpperCase() + t.slice(1),
     low = t => (/^Surinam/.test(t) ? t : t[0].toLowerCase() + t.slice(1)),
-    INK = '#10302b';
+    INK = '#10302b',
+    N = TE.paperRares; // whatever has been cut out of paper
 
   /* ---------- what it says ---------- */
   // Each begins with a name, in bold, or with NOT if there has not been one yet. All of it is ours, so it may be HTML.
@@ -159,6 +160,7 @@
     drawToad(c, name, W / 2, near ? H * 0.54 - (e.y * k) / 100 : id === 'surinam' ? H * 0.64 : H * 0.85, k, { look: { x: 0.15, y: -0.15 } }, 2);
   }
   function shape(c) {
+    if (N.shape(c.canvas)) return;
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-in';
@@ -169,6 +171,7 @@
   // Nobody has stuck anything in here yet.
   const blank = (cv, w, h) =>
     TE.ui.paint(cv, w, h, c => {
+      if (N.blank(c, w, h)) return;
       oval(c, w / 2, h / 2, 4.5, 4.5);
       c.fillStyle = 'rgba(94,122,106,.42)';
       c.fill();
@@ -180,6 +183,7 @@
       col = X.TIERS[t].col,
       r = 23;
     c.translate(SMALL / 2, SMALL / 2);
+    if (N.lily(c, t, on, r)) return;
     c.lineJoin = 'round';
     for (const [k, a0, tone] of [[1, 0, 0.16], [0.68, 0.5, 0]])
       for (let i = 0; i < n; i++) {
@@ -211,6 +215,7 @@
   }
   // What is in the blood. rarepage.js knows how to paint it properly, with a sign on it; without that it is a drop.
   function drop(c, id, x, y, r) {
+    if (N.drop(c, id, x, y, r)) return;
     c.beginPath();
     c.moveTo(x, y - r * 1.5);
     c.bezierCurveTo(x + r * 0.2, y - r * 1.1, x + r, y - r * 0.7, x + r, y);
@@ -233,6 +238,7 @@
     cv.dataset.act = id;
     cv.dataset.z = z;
     TE.ui.paint(cv, z, z, c => {
+      if (N.act(c, a, b, z / 2, z / 2, z / 2)) return;
       const r = z / 2 - 2;
       c.translate(z / 2, z / 2);
       oval(c, 0, 0, r, r);
@@ -250,6 +256,7 @@
   }
   // How rare the best of them was, as on the Rares page.
   function pips(c, t) {
+    if (N.pips(c, W / 2, H - 5.5, t)) return;
     for (let i = 0; i <= t; i++) {
       oval(c, W / 2 + (i - t / 2) * 8, H - 5.5, 3, 3);
       c.fillStyle = X.TIERS[t].col;
@@ -265,6 +272,7 @@
     if (!o || !o.icon) return;
     c.save();
     c.translate(W - 14, H - 14);
+    if (N.badge(c, { kind: id }, 12)) return c.restore();
     oval(c, 0, 0, 13, 13);
     c.fillStyle = '#fff6d6';
     c.fill();

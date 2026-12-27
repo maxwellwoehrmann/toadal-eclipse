@@ -364,7 +364,7 @@
       V = TE.scene,
       only = pose.only || '', // back: him alone. front: whatever lies on him. moon: what shines in him
       m = who && !only ? mind(who) : null,
-      px = snug(id, size * dots),
+      px = pose.cut || snug(id, size * dots), // cut: it is the size it is, and he has a drawer of his own
       u = px / 100,
       h = { id, px, u, z, A, grow: Math.round(clamp((pose.full || 0) / 5) * 8), warts: Math.min(pose.warts || 0, A.warts && A.warts.places ? A.warts.places.length : 0) },
       airs = who ? who.breath || 0 : 0,
@@ -1158,11 +1158,13 @@
   // She was a sticker on the pond. So whatever of her is under water is laid down before anybody else is, half clear, and it is never in front of a
   // neighbour; and her back, which is dry, comes when it is her turn. As soon as she leaves the water she is all one picture again.
   const FLAT = 0.76; // so much flatter than from straight above (kin-redeye-surinam-2.js)
-  const swims = (P.swims = q => has(q.id + '.W.rest') && !q.hero && !q.at && !q.away && !q.on && !q.up && !q.hidden && !(q.hop > 1) && !q.dropY && !q.home);
+  const floats = q => has(q.id + '.W.rest') && !q.hero && (!q.at || !!q.reigns || TE.scene.others.includes(q)) && !q.away && !q.on && !q.up && !q.hidden && !q.dropY && !q.home,
+    swims = (P.swims = q => floats(q) && !(q.hop > 1));
+  P.wet = id => has(id + '.W.rest'); // whoever stands for king does that in the water as well, and needs no leaf (court.js)
   P.under = function (c) {
     const V = TE.scene;
-    for (const q of V.toads) {
-      if (!swims(q) || !TE.sheets.ready(smallSheet(q.id))) continue;
+    for (const q of V.others.length ? [...V.toads, ...V.others] : V.toads) {
+      if (!floats(q) || !TE.sheets.ready(smallSheet(q.id))) continue;
       const long = q.size * T().casts[q.id].fit,
         x = q.x + (q.dx || 0),
         y = q.y + (q.dip || 0),
@@ -1173,6 +1175,7 @@
         m = c.getTransform(),
         k = V.calm ? 0.45 : (t * 0.19) % 1;
       if (!TE.paperPond.deep(q.x, q.y - long * 0.25)) TE.paperPond.hole(c, x, y - long * 0.2, long * 1.34, long * 0.62);
+      if (!swims(q)) continue; // she has leapt, and the hole is still there
       TE.paperPond.ring(c, x, y - long * 0.24, long * (0.62 + 0.5 * k), k, 0.8);
       c.save();
       c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1188,7 +1191,7 @@
     const A = T().casts[id],
       V = TE.scene,
       long = size * fit,
-      px = snug(id, long * dots),
+      px = pose.cut || snug(id, long * dots),
       u = px / 100,
       airs = who ? who.breath || 0 : 0,
       share = z && V.W ? clamp(x / V.W) : 1,
@@ -1229,7 +1232,7 @@
     if (pose.holds) glass(c, { id, px, u, z }, pose.holds);
     if (pose.hats && pose.hats.length) {
       const [hx, hy, turn = 0, k = 1] = A.hat;
-      wears(who && mind(who), hats(c, pose.hats, u, hx, wet ? hy * FLAT : hy, turn, k, pose, z, share));
+      wears(who && mind(who), hats(c, pose.hats, u, hx, wet ? hy * FLAT - 15 : hy, turn, k, pose, z, share)); // wet: further back, or it is in front of her eyes
     }
     c.restore();
     return true;
@@ -1850,5 +1853,8 @@
   P.mind = mind;
   P.want = want;
   Object.assign(P, { has, largeSheet, smallSheet, trace, fly, stand, TAU });
+  // Somebody very large, behind the pond: always the large cut, if there is one. px: dots for 100 of his units
+  P.large = (c, id, px, pose) => (has(id + '.L.body') ? big(c, id, 0, 0, px, pose, 1, '', null) : has(id + '.L.rest') && lies(c, id, 0, 0, px, pose, 1, '', null, '.L.', 1));
+  P.level = level;
   if (TE.paperKin) TE.paperKin.wrap(P); // from here on they all know the names of the rare ones
 })(typeof window !== 'undefined' ? window : globalThis);

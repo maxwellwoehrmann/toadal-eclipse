@@ -2166,7 +2166,7 @@ seed = dice;
   TE.scene = { join: none, stage: {}, puffUp: none, dpr: 1 };
   TE.audio = { SFX: {}, kit: {} };
   TE.answers = { THINGS: [], inOrder: none };
-  for (const f of [...files.slice(0, files.indexOf('light')), 'giants']) require(J(f + '.js')); // everybody who draws a toad
+  for (const f of [...files.slice(0, files.indexOf('light')), 'paper-giants', 'giants']) require(J(f + '.js')); // everybody who draws a toad
   const V = TE.scene,
     kinds = X.ABILITIES.map(q => q.id);
   for (const [W, H, hudW, hudH] of [[390, 380, 230, 62], [360, 300, 240, 62], [840, 800, 390, 93], [760, 414, 390, 93], [476, 390, 300, 62], [1400, 1100, 420, 93]]) {
@@ -2438,12 +2438,16 @@ seed = dice;
             ? t[k]
             : (...a) => {
                 if (a.some(v => typeof v === 'number' && !isFinite(v))) wrong.push(String(k));
-                return /Gradient/.test(k) ? { addColorStop() {} } : k === 'getImageData' ? { data: new Uint8Array(a[2] * a[3] * 4) } : { a: 1, b: 0 };
+                return /Gradient/.test(k) ? { addColorStop() {} } : /^(get|create)ImageData$/.test(k) ? { data: new Uint8Array(a[a.length - 2] * a[a.length - 1] * 4) } : { a: 1, b: 0, setTransform() {} };
               },
         set: (t, k, v) => ((t[k] = v), true)
       }
     );
   globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  globalThis.DOMMatrix = class {}; // the eggs that are cut out of paper ask for these two
+  globalThis.Path2D = function () {
+    return pen;
+  };
   for (const f of ['toads', 'variants', 'paper-nest', 'eggs']) require(J(f + '.js'));
   if (TE.sheets) TE.sheets.off = true; // there is no paper to be had in here
   const g = fresh(),
