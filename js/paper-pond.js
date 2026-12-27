@@ -786,6 +786,57 @@
     }
     return [x + tip, y - h * low, Math.atan(((off(1) - off(1 - 1 / n)) * n * tip) / h) * 0.9];
   }
+  // Where somebody sits behind one of them it is shorter, and thinner by as much, or there is none, so that one sees who it is. That is only worked out
+  // when nobody can be looking: when one comes to a pond, begins a life, or comes back to the page. Nothing grows or shrinks in front of anybody.
+  const SIZES = [1, 0.86, 0.72, 0.58, 0.46];
+  let trim = { key: '' },
+    away = 0;
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => document.hidden && away++);
+  function trimmed(R, W, H, u) {
+    const V = TE.scene,
+      night = V.only || V.egg, // the toads are not to be seen then
+      all = night ? [] : V.toads.filter(q => !q.on && !q.up),
+      key = [P.now.pond, W, H, away, TE.game.state.life.metas].join();
+    if (trim.k && (night || trim.key === key)) return trim.k;
+    trim.key = night ? '' : key;
+    const at = TE.toads.at,
+      faces = all.map(q => {
+        const half = at(q, 'half') * 0.62,
+          top = at(q, 'top').y;
+        return [q.x - half, q.x + half, top, lerp(top, q.y, 0.62)];
+      }),
+      web = V.hz * H * 0.7;
+    if (V.susanAt && TE.game.state.flags.susan) faces.push([V.U * 0.03, V.U * 0.12, web + V.U * 0.04, web + V.U * 0.13]); // what hangs lowest in her web
+    const tried = R.list.map(([side, kind, f, x, lean], i) => {
+      const rush = kind === 'rush',
+        full = (rush ? R.rushes[f] : R.blades[f]) * u,
+        X = side ? W - x * u : x * u,
+        // how much of the faces would be behind it
+        hides = k => {
+          let sum = 0;
+          for (let j = 2; j < 40; j++) {
+            const v = j / 40,
+              px = X + off(v) * lean * u * k,
+              py = H + 3 * u - v * full * k,
+              head = rush && v > 0.8 && v < 0.97,
+              w = (rush ? (head ? 10 : 2.4) : 7 * (1 - v) + 1.5) * u * k;
+            for (const [l, r, t, b] of faces)
+              if (py > t && py < b) sum += ((head ? 3 : 1) * Math.max(0, Math.min(r, px + w) - Math.max(l, px - w)) * full * k) / 40 / ((r - l) * (b - t));
+          }
+          return sum;
+        };
+      let best = 1,
+        least = 1e9;
+      for (const k of SIZES) {
+        const v = hides(k) * 5 + (1 - k) * 0.55;
+        if (v < least - 1e-6) (least = v), (best = k);
+      }
+      return { rush, best, least, may: rush || !(i % 3) };
+    });
+    // One with a head stays in any case, the one that hides the least: there is something in it for a tongue.
+    const stays = tried.filter(q => q.rush).sort((a, b) => a.least - b.least)[0];
+    return (trim.k = tried.map(q => (q.may && q.least > 0.5 && q !== stays ? 0 : q.best)));
+  }
   P.front = (c, W, H, s) => {
     const N = P.now;
     if (!N || !N.reeds || !TE.sheets.has('reed.blade@' + N.q.a)) return false;
@@ -796,18 +847,22 @@
       tall = Math.ceil(570 * z),
       stem = TE.backdrop.stem,
       sway = i => Math.sin(s.t * 0.8 + i * 1.3) * (s.calm ? 2 : 4.4) * u,
+      sizes = trimmed(R, W, H, u),
       lies = [[], []];
     R.list.forEach(([side, kind, f, x, lean], i) => {
       const rush = kind === 'rush',
-        h = (rush ? R.rushes[f] : R.blades[f]) * u,
-        X = side ? W - x * u : x * u,
-        q = stem(X, H + 3 * u, h, lean * u + sway(i), 0, 0, rush ? 'cattail' : '');
-      lies[side].push([rush, f, X, h, q.tip === undefined ? lean * u + sway(i) : q.tip, q.push || 0, q.bare || 0]);
+        m = sizes[i],
+        h = (rush ? R.rushes[f] : R.blades[f]) * u * m;
+      if (!m) return;
+      const X = side ? W - x * u : x * u,
+        tip = (lean * u + sway(i)) * m,
+        q = stem(X, H + 3 * u, h, tip, 0, 0, rush ? 'cattail' : '');
+      lies[side].push([rush, f, X, h, q.tip === undefined ? tip : q.tip, q.push || 0, q.bare || 0, m]);
     });
     const hour = N.q.a + (N.q.b ? N.q.b + Math.round(N.q.k * 12) : '');
     lies.forEach((list, side) => {
       const M = corners[side],
-        size = [z.toFixed(3), wide, tall, hour].join(),
+        size = [z.toFixed(3), wide, tall, hour, sizes].join(),
         // how far the one has moved that has moved most
         far = M.size !== size ? 99 : Math.max(...list.map((q, i) => Math.abs(q[4] + q[5] - M.list[i][4] - M.list[i][5]) * dpr + (q[6] !== M.list[i][6] ? 9 : 0))),
         pushed = list.some(q => q[5]);
@@ -818,16 +873,16 @@
           left = side ? W * dpr - wide : 0;
         k.setTransform(1, 0, 0, 1, 0, 0);
         k.clearRect(0, 0, wide, tall);
-        for (const [rush, f, X, h, tip, push, bare] of list) {
-          const q = bit(rush ? 'reed.bare' : 'reed.blade', f, z);
+        for (const [rush, f, X, h, tip, push, bare, m] of list) {
+          const q = bit(rush ? 'reed.bare' : 'reed.blade', f, z * m);
           if (!q) continue;
           const end = bend(k, q, X * dpr - left, tall + 3 * z, h * dpr, (tip + push) * dpr, push * dpr);
           if (!rush) continue;
           const n = R.heads.filter(v => v <= 1 - bare + 1e-6).length - 1, // it burst, and this is the next one
-            head = n >= 0 && bit('reed.head.' + (f + 1), n, z);
+            head = n >= 0 && bit('reed.head.' + (f + 1), n, z * m);
           if (!head) continue;
           k.save();
-          k.translate(end[0] + R.tips[f] * z, end[1]);
+          k.translate(end[0] + R.tips[f] * z * m, end[1]);
           k.rotate(end[2]);
           k.drawImage(head.cv, head.x, head.y);
           k.restore();
@@ -1271,34 +1326,55 @@
         );
       cvs.slice(0, Math.ceil(clamp(S.glow) * 3 - 0.02)).forEach(cv => c.drawImage(cv, 0, top, cv.width / d, cv.height / d));
     }
-    // Five flat bands, and no feet. They stop before they get to the trees. They come one after the other, and go like that as well.
+    // Five flat bands, and both ends of them are behind whatever stands on the far bank. They come one after the other, and go like that as well.
     function bow(c, N, W, U) {
       const since = 12 - S.after,
         R = Math.min(U * 0.62, N.hz * 0.94 + U * 0.1),
         w = U * 0.0165,
         x = W * 0.3,
-        y = N.hz + U * 0.1;
-      ['#a4543a', '#d2b067', '#87994f', '#4d8d86', '#6b5270'].forEach((col, i) => {
-        const k = clamp((since - i * 0.16) / 0.9) * clamp((S.after - (4 - i) * 0.16) / 0.9);
-        if (k <= 0) return;
-        const r = R - w * i,
-          low = [0.33, 0.35, 0.325, 0.345, 0.33][i] * U,
-          a = Math.asin(clamp(low / r)),
-          // on the left it stops above whatever stands there
-          free = v => {
-            const X = x + Math.cos(v) * r;
-            return X < 0 || y + Math.sin(v) * r < N.roof[Math.min(199, Math.floor((X / W) * 200))] * N.hz - U * 0.03;
-          };
-        let from = Math.PI + a;
-        while (from < Math.PI * 1.5 && !free(from)) from += 0.03;
-        const to = from + (Math.PI * 2 - a - from) * (k * k * (3 - 2 * k));
+        y = N.hz + U * 0.1,
+        far0 = Math.max(0, x - R),
+        d = N.dpr,
+        // one band, as much of it as there is by now
+        band = (p, i, k) => {
+          const r = R - w * i,
+            a = Math.asin(clamp((U * 0.09) / r)),
+            to = lerp(Math.PI + a, Math.PI * 2 - a, k * k * (3 - 2 * k));
+          for (let j = 0; j <= 40; j++) {
+            const v = lerp(Math.PI + a, to, j / 40);
+            p[j ? 'lineTo' : 'moveTo'](x + Math.cos(v) * r, y + Math.sin(v) * r);
+          }
+          for (let j = 40; j >= 0; j--) {
+            const v = lerp(Math.PI + a, to, j / 40);
+            p.lineTo(x + Math.cos(v) * (r - w * 1.01), y + Math.sin(v) * (r - w * 1.01));
+          }
+          p.closePath();
+        },
+        cv = keep('bow', N.key + night().toFixed(1), () => {
+          const cv = make((x + R - far0) * d, N.line * d),
+            q = cv.getContext('2d');
+          q.scale(d, d);
+          q.translate(-far0, 0);
+          ['#a4543a', '#d2b067', '#87994f', '#4d8d86', '#6b5270'].forEach((col, i) => {
+            q.beginPath();
+            band(q, i, 1);
+            q.fillStyle = mix(col, N.list.rings[1], 0.3 + 0.35 * night());
+            q.fill();
+          });
+          q.globalCompositeOperation = 'destination-out';
+          for (const p of far(N)) q.fill(p, 'evenodd');
+          return cv;
+        }),
+        k = [0, 1, 2, 3, 4].map(i => clamp((since - i * 0.16) / 0.9) * clamp((S.after - (4 - i) * 0.16) / 0.9));
+      if (k.every(v => v <= 0)) return;
+      c.save();
+      if (k.some(v => v < 1)) {
         c.beginPath();
-        for (let j = 0; j <= 26; j++) c.lineTo(x + Math.cos(lerp(from, to, j / 26)) * r, y + Math.sin(lerp(from, to, j / 26)) * r);
-        for (let j = 26; j >= 0; j--) c.lineTo(x + Math.cos(lerp(from, to, j / 26)) * (r - w), y + Math.sin(lerp(from, to, j / 26)) * (r - w));
-        c.closePath();
-        c.fillStyle = mix(col, N.list.rings[1], 0.3 + 0.35 * night());
-        c.fill();
-      });
+        k.forEach((v, i) => v > 0 && band(c, i, v));
+        c.clip();
+      }
+      c.drawImage(cv, far0, 0, cv.width / d, cv.height / d);
+      c.restore();
     }
     // From inside the drain one only sees as much of it as the end of the tunnel lets in.
     const outside = fn => (c, ...a) => {
@@ -1408,6 +1484,111 @@
       c.fill();
     });
     c.restore();
+    return true;
+  };
+
+  // The lamp on the porch: what falls on the willow, and what of it falls on the water. Two moths, each folded once.
+  P.porch = (c, x, y, U, lit) => {
+    if (!P.gleam(c, x, y, U * 0.105, Math.min(1, lit) * 0.56, '#f0cf7c', 1)) return false;
+    const V = TE.scene;
+    return P.gleam(c, x - U * 0.004 + Math.sin(V.t * 1.6) * 1.5, V.hz * V.H + U * 0.036, U * 0.05, Math.min(1, lit) * 0.42, '#f0cf7c', 0.34);
+  };
+  P.moths = (c, x, y, U) => {
+    if (!P.now) return false;
+    const V = TE.scene,
+      r = Math.max(2.4, U * 0.0072);
+    for (let i = 0; i < 2; i++) {
+      const a = V.t * (2.3 + i * 0.9) + i * 2.6,
+        up = 0.25 + 0.75 * Math.abs(Math.sin(V.t * 19 + i));
+      c.save();
+      c.translate(x + Math.cos(a) * U * (0.026 + 0.012 * Math.sin(V.t * 1.7 + i)), y + Math.sin(a * 1.3) * U * 0.022);
+      c.rotate(Math.sin(a) * 0.5);
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(0, r * 0.35);
+        c.lineTo(s * r * up, -r * 0.62);
+        c.lineTo(s * r * 1.15 * up, r * 0.1);
+        c.lineTo(s * r * 0.5 * up, r * 0.62);
+        c.closePath();
+        c.fillStyle = s < 0 ? '#cdbf9a' : '#f1e6c8';
+        c.fill();
+      }
+      c.restore();
+    }
+    return true;
+  };
+
+  // Everybody who was laid along with you, round your pad: a disc of tracing paper each, a dab of black paper in it that is going to be somebody, and
+  // between two that lie close a strip of the same jelly. all: [x, y, how large, which way round], the far ones first. front: only those in front.
+  P.spawn = (c, all, front) => {
+    if (!TE.sheets.any) return false;
+    const snip = (x, y, r, s, high = 0.95, n = 17) => {
+      c.beginPath();
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + s,
+          R = r * (1 + 0.03 * Math.sin(i * 2.4 + s * 5));
+        c.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R * high);
+      }
+      c.closePath();
+    };
+    c.fillStyle = 'rgba(150,196,184,.4)';
+    all.forEach(([x, y, z], i) => {
+      let to = null,
+        d = z * 4.2;
+      for (const q of all.slice(i + 1)) {
+        const l = Math.hypot(q[0] - x, q[1] - y);
+        if (l < d) (d = l), (to = q);
+      }
+      if (!to || y > 0 !== !!front || to[1] > 0 !== !!front) return;
+      const nx = (-(to[1] - y) / d) * z,
+        ny = ((to[0] - x) / d) * z,
+        [mx, my] = [(x + to[0]) / 2, (y + to[1]) / 2 + z * 0.2];
+      c.beginPath();
+      c.moveTo(x + nx * 0.62, y + ny * 0.62);
+      c.lineTo(mx + nx * 0.26, my + ny * 0.26);
+      c.lineTo(to[0] + nx * 0.62, to[1] + ny * 0.62);
+      c.lineTo(to[0] - nx * 0.62, to[1] - ny * 0.62);
+      c.lineTo(mx - nx * 0.3, my - ny * 0.3);
+      c.lineTo(x - nx * 0.62, y - ny * 0.62);
+      c.closePath();
+      c.fill();
+    });
+    for (const [x, y, z, a] of all) {
+      if (y > 0 !== !!front) continue;
+      const e = Math.max(0.8, z * 0.09);
+      snip(x - z * 0.16, y + z * 0.2, z, a);
+      c.fillStyle = 'rgba(3,20,26,.42)';
+      c.fill();
+      snip(x + e * 0.7, y - e * 0.8, z, a);
+      c.fillStyle = '#d6ebdf';
+      c.fill();
+      snip(x, y, z, a);
+      c.fillStyle = '#6fa39a';
+      c.fill();
+      // the plane that is turned to the lamp ends with a straight cut
+      c.save();
+      c.clip();
+      c.beginPath();
+      c.moveTo(x - z * 0.25, y - z * 1.2);
+      c.lineTo(x + z * 1.3, y - z * 1.2);
+      c.lineTo(x + z * 1.3, y + z * 0.7);
+      c.closePath();
+      c.fillStyle = 'rgba(214,235,223,.42)';
+      c.fill();
+      c.restore();
+      c.save();
+      c.translate(x - Math.cos(a) * z * 0.12, y);
+      c.rotate(a);
+      c.fillStyle = '#12201f';
+      c.beginPath();
+      const tail = [[0.05, 0.22], [0.36, 0.27], [0.55, 0.12], [0.58, -0.18], [0.47, -0.38], [0.43, -0.1], [0.34, 0.06], [0.14, 0.04]];
+      for (const [p, q] of tail) c.lineTo(p * z, q * z);
+      c.closePath();
+      c.fill();
+      snip(-z * 0.1, 0, z * 0.34, a, 0.84, 10);
+      c.fill();
+      c.restore();
+    }
     return true;
   };
 
@@ -1691,6 +1872,7 @@
       P.now = { pond: g.pond, q: lies, u: g.u, U: g.U, dpr: g.dpr, pads: g.kind.pads, reeds: g.kind.reeds, light: at(g.pond, lies, n => n.sheets[0]), line: g.line, hz: g.hz, key: g.key, kind: g.kind, roof: skyline(), g, place: g.place, list: listOf(g.pond, lies.b && lies.k > 0.5 ? lies.b : lies.a) };
       const cut = g.cut / g.h,
         same = g.W === W && g.H === H && g.hz === s.horizon * H;
+      P.now.fade = was ? k : 1;
       if (!was) k = 1; // while the next one is still being cut there is nothing to fade from, and the old one stays where it is
       if (was && k < 1) fit(c, was, g.line, W, H);
       if (k > 0) {
@@ -1862,9 +2044,19 @@
   }
   P.over = over;
 
-  // What has to be there before anybody sees the pond: the hour it is.
+  // What has to be there before anybody sees the pond: the hour it is. The clock went on while one was away, so somebody else is sent away for as long.
+  function hour(save) {
+    try {
+      const g = TE.createGame(save ? JSON.parse(JSON.stringify(save)) : null),
+        gap = save ? (Date.now() - save.last) / 1000 : 0;
+      if (gap > 8) g.away(gap);
+      return g.state.time;
+    } catch (e) {
+      return (save && save.time) || 0.42;
+    }
+  }
   TE.sheets.first(save => {
-    const q = TE.backdrop.lightAt('garden', save && save.time !== undefined ? save.time : 0.45),
+    const q = TE.backdrop.lightAt('garden', hour(save)),
       { a, b } = pairOf(q),
       pond = PONDS[save && save.pond] ? save.pond : 'garden';
     return [a, b].filter(Boolean).flatMap(h => PONDS[pond].sheets(h));

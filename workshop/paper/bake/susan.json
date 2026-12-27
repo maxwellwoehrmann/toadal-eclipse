@@ -1,0 +1,34 @@
+[
+{
+"id": "susan.back",
+"px": 62
+},
+{
+"id": "susan.head",
+"px": 52
+},
+{
+"id": "susan.pupil",
+"px": 9
+},
+{
+"id": "susan.lids",
+"px": 42.5
+},
+{
+"id": "susan.thigh",
+"px": 47.5
+},
+{
+"id": "susan.shin",
+"px": 48.75
+},
+{
+"id": "silk.wrap",
+"px": 84
+},
+{
+"id": "silk.wrap.small",
+"px": 33
+}
+]

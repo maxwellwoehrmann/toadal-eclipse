@@ -306,7 +306,7 @@
       z = U * 0.0011,
       r = U * 0.15 * (0.85 + 0.15 * on),
       g = glowStamp();
-    if (lit > 0.02) {
+    if (lit > 0.02 && !TE.paperPond.porch(c, x, y, U, lit)) {
       c.globalAlpha = Math.min(1, lit);
       c.drawImage(g, x - r, y - r, r * 2, r * 2);
       c.globalAlpha = Math.min(1, lit * 0.7);
@@ -316,7 +316,7 @@
     if (!TE.paperIcons.lamp(c, S().pond === 'garden', on > 0.5, x, y, z)) c.drawImage(lampStamp(on > 0.5, z), x - 30 * z, y - 20 * z, 60 * z, 130 * z);
     c.globalAlpha = 1;
     // the moths. He does it for them
-    if (t < 1 || L.night + L.dusk < 0.5) return;
+    if (t < 1 || L.night + L.dusk < 0.5 || TE.paperPond.moths(c, x, y, U)) return;
     c.fillStyle = '#f4ead0';
     for (let i = 0; i < 2; i++) {
       const a = V.t * (2.3 + i * 0.9) + i * 2.6;

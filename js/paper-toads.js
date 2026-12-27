@@ -975,6 +975,21 @@
     k.fillStyle = 'rgba(243,250,250,.85)';
     k.fill('evenodd');
     k.restore();
+    // when there is a lot in there already, there is a cut in it: thin, with one side of it in the light
+    if (much > 2)
+      for (const [d, col] of [
+        [0, 'rgba(70,118,138,.55)'],
+        [thick * 0.8, 'rgba(247,252,252,.9)']
+      ]) {
+        k.beginPath();
+        [[-0.62, -0.22], [-0.4, -0.36], [-0.47, -0.5], [-0.2, -0.72], [-0.44, -0.54], [-0.34, -0.36], [-0.58, -0.2]].forEach((v, i) => {
+          const [X, Y] = at([v[0] * (n === 1 ? -0.8 : 1), v[1]]);
+          k[i ? 'lineTo' : 'moveTo'](X + d, Y - d);
+        });
+        k.closePath();
+        k.fillStyle = col;
+        k.fill();
+      }
     return pile().put(key, { key, cv, x: -x, y: -y, of: smallSheet(q.id) });
   }
   // o: since it broke, back: how much of it there is again, fill: how much it has caught, x, y: where he is

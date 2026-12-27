@@ -53,9 +53,12 @@
   } // it can be reached; nothing happens until you decide
 
   function drawMoon(c, x, y, r) {
+    if (F.long && TE.paperEnd.moon(c, x, y, r, F.v.look > 0.66 && F.v.ride > 0 ? 2 : F.v.look > 0.15 ? 1 : 0)) return;
     c.drawImage(TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
+    TE.paperEnd.face(c, x, y, r);
   }
   function halo(c, x, y, r, col, k) {
+    if (TE.paperEnd.on) return; // light is sheets
     const q = c.createRadialGradient(x, y, r * 0.2, x, y, r);
     q.addColorStop(0, alpha(col, k));
     q.addColorStop(1, alpha(col, 0));
@@ -100,36 +103,38 @@
   const high = m => Math.log(m / 0.3) / Math.log(384400000 / 0.3);
   function ride(c, W, H, Un) {
     const p = F.v.p || 0,
-      a = F.v.ride;
-    let i = 0;
-    while (i < SKY.length - 2 && p > SKY[i + 1][0]) i++;
-    const q = clamp((p - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]), 0, 1);
-    c.globalAlpha = a;
-    const G = c.createLinearGradient(0, 0, 0, H);
-    G.addColorStop(0, mix(SKY[i][1], SKY[i + 1][1], q));
-    G.addColorStop(1, mix(SKY[i][2], SKY[i + 1][2], q));
-    c.fillStyle = G;
-    c.fillRect(0, 0, W, H);
-    const st = clamp((p - 0.46) * 6, 0, 1);
-    if (st) {
-      c.fillStyle = '#fffbe6';
-      for (const s of STARS) {
-        c.globalAlpha = a * st * (0.4 + s[2] * 0.3);
-        const y = ((s[1] + p * (1.4 + s[2] * 0.5)) % 1) * H;
-        c.fillRect(s[0] * W, y, s[2], s[2] * (1 + (F.v.speed || 0) * 14));
+      a = TE.paperEnd.on ? 1 : F.v.ride;
+    if (!TE.paperEnd.sky(c, W, H, Un, p, F.v)) {
+      let i = 0;
+      while (i < SKY.length - 2 && p > SKY[i + 1][0]) i++;
+      const q = clamp((p - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]), 0, 1);
+      c.globalAlpha = a;
+      const G = c.createLinearGradient(0, 0, 0, H);
+      G.addColorStop(0, mix(SKY[i][1], SKY[i + 1][1], q));
+      G.addColorStop(1, mix(SKY[i][2], SKY[i + 1][2], q));
+      c.fillStyle = G;
+      c.fillRect(0, 0, W, H);
+      const st = clamp((p - 0.46) * 6, 0, 1);
+      if (st) {
+        c.fillStyle = '#fffbe6';
+        for (const s of STARS) {
+          c.globalAlpha = a * st * (0.4 + s[2] * 0.3);
+          const y = ((s[1] + p * (1.4 + s[2] * 0.5)) % 1) * H;
+          c.fillRect(s[0] * W, y, s[2], s[2] * (1 + (F.v.speed || 0) * 14));
+        }
       }
+      c.globalAlpha = a;
+      if (p < 0.6)
+        for (let k = 0; k < 7; k++) {
+          const y = (((k * 0.37 + p * 9) % 1.3) - 0.15) * H,
+            x = ((k * 0.618) % 1) * W,
+            w = Un * (0.1 + (k % 3) * 0.06);
+          c.beginPath();
+          c.ellipse(x, y, w, w * 0.2, 0, 0, TAU);
+          c.fillStyle = `rgba(255,250,235,${0.28 * (1 - p / 0.6)})`;
+          c.fill();
+        }
     }
-    c.globalAlpha = a;
-    if (p < 0.6)
-      for (let k = 0; k < 7; k++) {
-        const y = (((k * 0.37 + p * 9) % 1.3) - 0.15) * H,
-          x = ((k * 0.618) % 1) * W,
-          w = Un * (0.1 + (k % 3) * 0.06);
-        c.beginPath();
-        c.ellipse(x, y, w, w * 0.2, 0, 0, TAU);
-        c.fillStyle = `rgba(255,250,235,${0.28 * (1 - p / 0.6)})`;
-        c.fill();
-      }
     const tip = H * 0.4,
       cx = W / 2,
       wave = y => Math.sin((y / H) * 7 + V.t * 5) * Un * 0.012;
@@ -174,12 +179,13 @@
     c.fill();
     const mk = F.v.near || 0;
     if (mk > 0) {
-      const r = Un * 0.36,
+      const r = TE.paperEnd.size(Un, H),
         my = lerp(-r * 1.3, tip - r * 0.98, mk);
       halo(c, cx, my, r * 1.9, '#fff7d8', 0.34);
       drawMoon(c, cx, my, r);
-      V.drawBent(c, cx - r * 0.5, my - r * 0.93, Un * 0.085, V.t, -0.35, true);
-      if (F.v.look > 0.1)
+      const [ox, oy, lean] = TE.paperEnd.perch(r, H);
+      V.drawBent(c, cx + r * ox, my + r * oy, Un * 0.085, V.t, lean, true);
+      if (F.v.look > 0.1 && !TE.sheets.has('end.moon'))
         for (const e of [-0.27, 0.14]) {
           const ex = cx + e * r,
             ey = my - r * 0.27,
@@ -220,6 +226,7 @@
   function eclipse(c, W, H, Un) {
     const k = F.v.ecl;
     if (!(k > 0)) return;
+    if (TE.paperEnd.eclipse(c, k, W, H, Un, S.body, S.worn, F.v.dark > 0 ? null : F.moonAt)) return void (F.v.title > 0 && TE.paperPage.ending(c, k * clamp(F.v.title, 0, 1), W, H, Un * 0.27, Un));
     c.globalAlpha = k;
     c.fillStyle = '#04141a';
     c.fillRect(0, 0, W, H);
@@ -268,6 +275,7 @@
       const open = clamp((F.v.eyes || 0) * (V.toads.length + 4) - i++, 0, 1);
       if (!open) continue;
       const { pupil, iris } = TE.toads.LOOKS[q.id].eye;
+      if (TE.paperEnd.eyes(c, whereOn(q, 'eyes', V.where(q)), pupil === 'none' ? '#8fd3c8' : iris, open)) continue;
       for (const { x, y, rx: r } of whereOn(q, 'eyes', V.where(q))) {
         oval(c, x, y, r, r * open * 0.8);
         c.fillStyle = pupil === 'none' ? '#8fd3c8' : iris;
@@ -288,6 +296,7 @@
   };
 
   function hooks() {
+    TE.paperEnd.start();
     V.overSky = null;
     V.overWater = c => {
       const k = F.v.pull;
@@ -311,13 +320,14 @@
         }
       }
       if (F.v.dark > 0) {
-        c.fillStyle = `rgba(3,17,22,${F.v.dark})`;
+        c.fillStyle = TE.paperEnd.on ? alpha(TE.paperEnd.black, F.v.dark) : `rgba(3,17,22,${F.v.dark})`;
         c.fillRect(-20, -20, W + 40, H + 40);
       }
+      const lit = F.v.hic > 0 && TE.paperEnd.hic(c, F.v.hic, Un, V.hero, V.mouthOf(V.hero), F.v.dark || 0);
       // your stomach, on top of the dark by as much as there is dark
       if (F.v.glow > 0 && F.v.dark > 0.02) TE.light.belly(c, V.hero, V.where(V.hero), F.v.glow * Math.min(1, F.v.dark * 1.05), 'bare');
       if (F.v.eyes > 0) eyes(c);
-      if (F.v.hic > 0) {
+      if (F.v.hic > 0 && !lit) {
         const m = V.mouthOf(V.hero);
         halo(c, m.x, m.y, Un * 0.5, '#fff3c4', F.v.hic * 0.8);
       }
@@ -327,10 +337,11 @@
           x = lerp(W * 1.06, W * 0.86, F.v.gold),
           hop = Math.abs(Math.sin(F.v.gold * Math.PI * 5)) * Un * 0.03 * (F.v.gold < 1 ? 1 : 0),
           y = V.waterY(0) - hop;
+        TE.paperEnd.golden(c, x, y, z);
         halo(c, x, y - z * 0.4, z * 2.2, '#ffb050', 0.4);
         TE.toads.drawToad(c, 'golden', x, y, z, { look: { x: -0.8, y: 0 }, blink: Math.sin(V.t * 0.8) > 0.98 ? 1 : 0 }, V.dpr, 'near', -1);
       }
-      if (F.v.ride > 0) ride(c, W, H, Un);
+      if (F.v.ride > 0) TE.paperEnd.slide(c, F.v.ride, W, H, Un, () => ride(c, W, H, Un));
       eclipse(c, W, H, Un);
     };
     V.onTap = (x, y) => {
@@ -586,6 +597,7 @@
       <h2>These parts are true</h2><p>A toad will hardly ever notice a fly that keeps still. Toads swallow with their eyes. Axolotls do not grow up. A spadefoot sleeps for most of the year and gets up for thunder.</p><p>The first animals to go to space and come back were flies. Flies went round the Moon before people did.</p><p>In January 2019 a spacecraft landed on the far side of the Moon with a small tin of living things, and in the tin were fly eggs. It was called Chang'e, after the goddess who flew to the Moon and became a toad.</p><p>In Thailand, in Vietnam and among the Cherokee, when the Moon goes dark, it is a frog. The Thais and the Cherokee live on opposite sides of the world, and both would come out with drums until it gave the Moon back.</p><p>The golden toad is gone.</p>
       <h2>Thank you for staying up</h2><p><button class="big">Keep going</button></p></div>`
       );
+    TE.paperEnd.stop(d);
     document.body.append(d);
     d.addEventListener('cancel', x => x.preventDefault());
     d.addEventListener('close', () => {
@@ -741,6 +753,7 @@
     delete S.flags.ending;
     F.fly = null;
     F.v = {};
+    TE.paperEnd.forget();
     V.overSky = V.overWater = V.over = V.onTap = V.lookAt = V.covered = null;
     away(false);
     V.noFlies = false;
