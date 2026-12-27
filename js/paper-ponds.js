@@ -1146,7 +1146,32 @@
       cut(c, [[-9, g.line - 9], [W + 9, g.line - 9], [W + 9, g.H + 9], [-9, g.H + 9]], mix(L.ice[0], L.ice[1], 0.3));
       cut(c, [[-9, g.line + D * 0.2], [W * 0.16, g.line + D * 0.17], [W * 0.38, g.line + D * 0.21], [W * 0.7, g.line + D * 0.15], [W + 9, g.line + D * 0.2], [W + 9, g.H + 9], [-9, g.H + 9]], mix(L.ice[0], L.ice[1], 0.8));
       cut(c, [[-9, g.line + D * 0.58], [W * 0.2, g.line + D * 0.62], [W * 0.46, g.line + D * 0.57], [W * 0.76, g.line + D * 0.63], [W + 9, g.line + D * 0.55], [W + 9, g.H + 9], [-9, g.H + 9]], mix(L.ice[1], L.ice[2], 0.4));
+      // the light from the hut is not part of the ice: somebody may turn it out
+      const T = TE.backdrop.touched,
+        was = T.hut;
+      T.hut = 0;
       standing('frozen', c, g, L);
+      T.hut = was;
+    },
+    extra(c, w, h, hz, u, L, t) {
+      const A = ART().frozen,
+        out = TE.backdrop.touched.hut === 0,
+        X = w * 0.69,
+        lit = L.dusk + L.night;
+      if (A.extra) A.extra(c, w, h, hz, u, L, t);
+      c.flush();
+      const real = c.c;
+      if (out) {
+        const z = u * 1.24;
+        real.fillStyle = `rgba(${rgb(mix(P.now.list.shadow[0], L.frame, 0.4)).join()},.86)`;
+        real.fillRect(X - 0.0055 * z, hz + u * 0.004 - 0.0615 * z, 0.045 * z, 0.037 * z);
+      } else if (lit > 0.1) {
+        real.beginPath();
+        for (const [a, b] of [[-0.007, 0.006], [0.049, 0.006], [0.085, 0.06], [-0.02, 0.06]]) real.lineTo(X + a * u, hz + b * u);
+        real.closePath();
+        real.fillStyle = `rgba(244,214,140,${0.3 * Math.min(1, lit)})`;
+        real.fill();
+      }
     },
     lies(c, g, L) {
       const d = 6 * g.u,
