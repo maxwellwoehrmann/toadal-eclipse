@@ -1,0 +1,11 @@
+{
+ "about": "The stage and the props of the sixteen plays (js/pairs.js). 100 units are one fly, (0, 0) of the sheet is where the two meet; how each of them lies is said at the head of things/pairs.js. They lie on a sheet of their own, so no light of the hour.",
+ "sheets": {
+  "props": "pairs",
+  "stage": "pairs-sheet"
+ },
+ "folds": {
+  "x": 1.5,
+  "y": 14
+ }
+}

@@ -1,0 +1,6 @@
+[
+ {"id":"fly.lord.arms","px":141.608,"as":"arms","arg":{"bare":1}},
+ {"id":"fly.lord.right","px":120.28,"as":"right","arg":{"bare":1}},
+ {"id":"fly.lord.left","px":119.04,"as":"left","arg":{"bare":1}},
+ {"id":"fly.lord.caught","px":152.024,"as":"caught","arg":{"bare":1}}
+]

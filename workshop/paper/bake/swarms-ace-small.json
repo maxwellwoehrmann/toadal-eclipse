@@ -1,0 +1,5 @@
+[
+ {"id":"fly.ace.far.right","px":39.72,"as":"right","arg":{"bare":1}},
+ {"id":"fly.ace.far.left","px":39.88,"as":"left","arg":{"bare":1}},
+ {"id":"fly.ace.far.caught","px":44.24,"as":"caught","arg":{"bare":1}}
+]

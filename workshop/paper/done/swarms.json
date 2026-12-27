@@ -1,0 +1,39 @@
+{
+ "key": "swarms",
+ "passed": false,
+ "state": "Handed in whole by the engine track of the flies, wired into the game and looked at there (js/paper-flies.js, js/paper-pairs.js). Nobody else has judged it, so it is not a pass.",
+ "files": [
+  "bake/swarms-ace-small.json",
+  "bake/swarms-ace.json",
+  "bake/swarms-tall.json",
+  "bake/swarms-wide.json",
+  "bake/swarms.json",
+  "bake/swarms-src/bakeall.sh",
+  "bake/swarms-src/lists.js",
+  "out/swarms-2.webp",
+  "out/swarms-3.webp",
+  "out/swarms-ace-1.webp",
+  "out/swarms-ace-2.webp",
+  "out/swarms-ace-small-2.webp",
+  "out/swarms-ace-small-3.webp",
+  "out/swarms-ace-small.json",
+  "out/swarms-ace.json",
+  "out/swarms-tall-1.webp",
+  "out/swarms-tall-2.webp",
+  "out/swarms-tall.json",
+  "out/swarms-wide-1.webp",
+  "out/swarms-wide-2.webp",
+  "out/swarms-wide.json",
+  "out/swarms.json",
+  "things/swarms.data.json",
+  "things/swarms.js",
+  "done/swarms.json"
+ ],
+ "proof": [
+  "proof/swarms-1.jpg"
+ ],
+ "kb": "swarms 58, wide columns 136, tall columns 231, the display team 137 KB, both densities each.",
+ "left_out": "What a midge looks like on the tongue is one heap in three pictures. The ribbons of the fly-past are painted by the engine: they are as long as they are old. No light of the hour on the columns: they only exist at one hour.",
+ "numbers": "swarms.data.json. A column is three sheets that are pushed up through a slit and slide past each other; 100 units are a fifth of U.",
+ "weak": "A column is thin paper, so whoever is behind it shines through. On a small screen the specks on it are a grain rather than midges."
+}

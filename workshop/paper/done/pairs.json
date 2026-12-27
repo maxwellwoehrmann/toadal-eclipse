@@ -1,0 +1,29 @@
+{
+ "key": "pairs",
+ "passed": false,
+ "state": "Handed in whole by the engine track of the flies, wired into the game and looked at there (js/paper-flies.js, js/paper-pairs.js). Nobody else has judged it, so it is not a pass.",
+ "files": [
+  "bake/pairs-sheet.json",
+  "bake/pairs.json",
+  "bake/pairs-src/bakeall.sh",
+  "bake/pairs-src/lists.js",
+  "bake/pairs-src/proof.js",
+  "out/pairs-1.webp",
+  "out/pairs-2.webp",
+  "out/pairs-sheet-1.webp",
+  "out/pairs-sheet-2.webp",
+  "out/pairs-sheet.json",
+  "out/pairs.json",
+  "things/pairs.data.json",
+  "things/pairs.js",
+  "done/pairs.json"
+ ],
+ "proof": [
+  "proof/pairs-1.jpg",
+  "proof/pairs-2.jpg"
+ ],
+ "kb": "pairs 181, the sheet 53 KB, both densities.",
+ "left_out": "The coins are the gold fly at a third of its size, the second house is the first one again, the crane is the left cut (never mirrored). Pairs one has not introduced yet are the two flies side by side, as before. Threads are painted by the engine. Silk and parcels belong to Susan (3.23) and are the old ones.",
+ "numbers": "100 units = one fly, (0, 0) of the sheet is where the two meet. Baked at 1.7 dots a unit. On a wide screen the engine takes density 2 of the two flies for these seconds (paper-pairs.js, fine).",
+ "weak": "In Butterfingers the gold flies cover the robber for a fifth of a second. The breath of the dragon is flat pieces, seen large they are fish tails. By title alone nobody has been tested: no stranger has seen the stills without their names."
+}

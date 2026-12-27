@@ -1,0 +1,13 @@
+[
+ {"id":"fly.space.far.arms","px":43.6,"as":"arms","arg":{"bare":1}},
+ {"id":"fly.space.far.right","px":32.6,"as":"right","arg":{"bare":1}},
+ {"id":"fly.space.far.left","px":36.68,"as":"left","arg":{"bare":1}},
+ {"id":"fly.space.far.up","px":39.32,"as":"up","arg":{"bare":1}},
+ {"id":"fly.space.far.back","px":41.44,"as":"back","arg":{"bare":1}},
+ {"id":"fly.space.far.sit","px":34.08,"as":"sit","arg":{"bare":1}},
+ {"id":"fly.space.far.sitl","px":34.56,"as":"sitl","arg":{"bare":1}},
+ {"id":"fly.space.far.dazed","px":42.24,"as":"dazed","arg":{"bare":1}},
+ {"id":"fly.space.far.dazedr","px":42.8,"as":"dazedr","arg":{"bare":1}},
+ {"id":"fly.space.far.caught","px":42.76,"as":"caught","arg":{"bare":1}},
+ {"id":"fly.space.far.hover","px":40,"as":"hover","arg":{"bare":1}}
+]

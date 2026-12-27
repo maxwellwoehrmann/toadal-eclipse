@@ -1,0 +1,6 @@
+[
+ {"id":"fly.bot.help","px":147.808,"as":"help","arg":{"bare":1}},
+ {"id":"fly.bot.off","px":147.808,"as":"off","arg":{"bare":1}},
+ {"id":"fly.bot.tube","px":124,"as":"tube","arg":{"bare":1}},
+ {"id":"fly.bot.hand","px":53.692,"as":"hand","arg":{"bare":1}}
+]

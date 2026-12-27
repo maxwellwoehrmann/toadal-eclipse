@@ -1,0 +1,6 @@
+[
+ {"id":"fly.stone.arms","px":129.332,"as":"arms","arg":{"bare":1}},
+ {"id":"fly.stone.right","px":133.424,"as":"right","arg":{"bare":1}},
+ {"id":"fly.stone.left","px":128.092,"as":"left","arg":{"bare":1}},
+ {"id":"fly.stone.caught","px":135.16,"as":"caught","arg":{"bare":1}}
+]

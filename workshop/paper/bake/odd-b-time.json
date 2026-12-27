@@ -1,0 +1,7 @@
+[
+ {"id":"fly.time.arms","px":150.784,"as":"arms","arg":{"bare":1}},
+ {"id":"fly.time.right","px":121.52,"as":"right","arg":{"bare":1}},
+ {"id":"fly.time.left","px":119.908,"as":"left","arg":{"bare":1}},
+ {"id":"fly.time.caught","px":155.496,"as":"caught","arg":{"bare":1}},
+ {"id":"fly.time.hand","px":15.872,"as":"hand","arg":{"bare":1}}
+]

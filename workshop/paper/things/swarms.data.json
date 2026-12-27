@@ -1,0 +1,56 @@
+{
+ "about": "What happens in the sky. The columns: 100 units are a fifth of the measure of the pond (U), (0, 0) is the middle of the foot; the sheets are laid down from the back (frame 0) to the front (2) and slide past each other. No light of the hour on any of it: this is the light of that hour.",
+ "who": [
+  "ace",
+  "midges"
+ ],
+ "also": {
+  "ace2": "ace"
+ },
+ "heights": {
+  "wide": 250,
+  "tall": 560
+ },
+ "sheets": {
+  "small": "swarms",
+  "wide": "swarms-wide",
+  "tall": "swarms-tall",
+  "ace": "swarms-ace",
+  "ace.small": "swarms-ace-small"
+ },
+ "midge": {
+  "frame": "tone * 10 + turn * 2 + wings",
+  "tones": 3,
+  "turns": 5,
+  "units": 20
+ },
+ "steps": {
+  "ace": {
+   "of": [
+    "right",
+    "left"
+   ],
+   "play": [
+    0
+   ],
+   "perSecond": 1
+  },
+  "frame": "look * 3 + beat"
+ },
+ "points": {
+  "ace": {
+   "right": {
+    "smoke": [
+     -40,
+     6
+    ]
+   },
+   "left": {
+    "smoke": [
+     40,
+     6
+    ]
+   }
+  }
+ }
+}

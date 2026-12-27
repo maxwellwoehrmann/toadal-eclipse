@@ -1,0 +1,6 @@
+[
+ {"id":"fly.dance.arms","px":148.304,"as":"arms","arg":{"bare":1}},
+ {"id":"fly.dance.right","px":122.76,"as":"right","arg":{"bare":1}},
+ {"id":"fly.dance.left","px":124.372,"as":"left","arg":{"bare":1}},
+ {"id":"fly.dance.caught","px":153.016,"as":"caught","arg":{"bare":1}}
+]

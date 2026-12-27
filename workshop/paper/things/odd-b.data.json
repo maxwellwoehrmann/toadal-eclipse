@@ -1,0 +1,516 @@
+{
+ "about": "Odd flies, second half. Units: 100 = from wing tip to wing tip = the argument size of drawFly; (0, 0) is the middle of the body in every pose and is where touch and the ring go; between the feet for sit and sitl. Angles in degrees, clockwise.",
+ "who": [
+  "bot",
+  "robber",
+  "soldier",
+  "dance",
+  "stone",
+  "time",
+  "lord",
+  "space",
+  "star"
+ ],
+ "types": {
+  "bot": "bot",
+  "robber": "robber",
+  "soldier": "soldier",
+  "dance": "dance",
+  "stone": "stone",
+  "time": "time",
+  "lord": "lord",
+  "space": "space",
+  "star": "star"
+ },
+ "sheets": {
+  "near": "odd-b-<who>",
+  "small": "odd-b-<who>-small",
+  "helper": "odd-b-helper",
+  "unit": {
+   "near": 1.24,
+   "small": 0.4,
+   "space": {
+    "near": 1,
+    "small": 0.4
+   },
+   "star": {
+    "near": 1,
+    "small": 0.4
+   }
+  },
+  "density": {
+   "near": [
+    1,
+    2
+   ],
+   "small": [
+    2,
+    3
+   ]
+  }
+ },
+ "poses": {
+  "all": "arms, right, left, caught",
+  "space": [
+   "arms",
+   "right",
+   "left",
+   "up",
+   "back",
+   "sit",
+   "sitl",
+   "dazed",
+   "dazedr",
+   "caught"
+  ],
+  "star": [
+   "arms",
+   "right",
+   "left",
+   "sit",
+   "sitl",
+   "dazed",
+   "dazedr",
+   "caught"
+  ]
+ },
+ "beats": {
+  "frames": [
+   0,
+   1,
+   2
+  ],
+  "names": [
+   "level",
+   "up",
+   "down"
+  ],
+  "play": [
+   0,
+   1,
+   0,
+   2
+  ],
+  "perSecond": 30
+ },
+ "steps": {
+  "bot": {
+   "of": [
+    "arms",
+    "right",
+    "left",
+    "help"
+   ],
+   "play": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "perSecond": 4
+  },
+  "dance": {
+   "of": [
+    "arms",
+    "right",
+    "left"
+   ],
+   "play": [
+    0,
+    1,
+    2
+   ],
+   "perSecond": 5
+  },
+  "frame": "step * 3 + beat"
+ },
+ "hands": {
+  "thing": "hand",
+  "frames": [
+   "the short one",
+   "the long one"
+  ],
+  "at": "hub",
+  "turn": "they go much too fast: the long one 7 radians a second, the short one a ninth of that; caught, they stand still"
+ },
+ "helper": {
+  "body": "help",
+  "empty": "off",
+  "tube": "three lengths, frame 0 the thickest, each 100 long from (0, 0) to the right: stretch them to a third of the way",
+  "hand": "over the end of the last one, fingers pointing on",
+  "from": "points.bot.help.arm"
+ },
+ "points": {
+  "bot": {
+   "arms": {
+    "eyeL": [
+     -10,
+     -13
+    ],
+    "eyeR": [
+     11,
+     -14.4
+    ],
+    "lamp": [
+     9,
+     -46
+    ],
+    "arm": [
+     0,
+     12
+    ],
+    "top": [
+     0,
+     -33
+    ]
+   },
+   "right": {
+    "lamp": [
+     -8,
+     -44
+    ],
+    "arm": [
+     4,
+     14
+    ],
+    "top": [
+     14,
+     -32
+    ]
+   },
+   "left": {
+    "lamp": [
+     1,
+     -46
+    ],
+    "arm": [
+     -4,
+     14
+    ],
+    "top": [
+     -18,
+     -31
+    ]
+   },
+   "caught": {
+    "lamp": [
+     16,
+     -57
+    ],
+    "arm": [
+     0,
+     14
+    ],
+    "top": [
+     3,
+     -52
+    ]
+   },
+   "help": {
+    "eyeL": [
+     -10,
+     -13
+    ],
+    "eyeR": [
+     11,
+     -14.4
+    ],
+    "lamp": [
+     9,
+     -46
+    ],
+    "arm": [
+     0,
+     12
+    ],
+    "top": [
+     0,
+     -33
+    ]
+   }
+  },
+  "robber": {},
+  "soldier": {
+   "arms": {
+    "handL": [
+     -10,
+     8
+    ],
+    "handR": [
+     9,
+     9.6
+    ],
+    "top": [
+     1.6,
+     -52
+    ]
+   },
+   "right": {
+    "handL": [
+     -4,
+     30
+    ],
+    "handR": [
+     23,
+     25
+    ],
+    "top": [
+     20,
+     -42
+    ]
+   },
+   "left": {
+    "handL": [
+     -31,
+     24
+    ],
+    "handR": [
+     7,
+     31
+    ],
+    "top": [
+     -20,
+     -38
+    ]
+   },
+   "caught": {
+    "handL": [
+     -42,
+     -13
+    ],
+    "handR": [
+     43,
+     -17
+    ],
+    "top": [
+     0,
+     -66
+    ]
+   }
+  },
+  "dance": {
+   "arms": {
+    "loop": [
+     0,
+     -33
+    ],
+    "end": [
+     0,
+     -58
+    ],
+    "top": [
+     0,
+     -34
+    ],
+    "hand": [
+     38,
+     -38
+    ]
+   },
+   "right": {
+    "loop": [
+     -6,
+     -31
+    ],
+    "end": [
+     -13,
+     -54
+    ],
+    "top": [
+     -6,
+     -31
+    ]
+   },
+   "left": {
+    "loop": [
+     7,
+     -30
+    ],
+    "end": [
+     15,
+     -52
+    ],
+    "top": [
+     7,
+     -30
+    ]
+   },
+   "caught": {
+    "loop": [
+     1,
+     -32
+    ],
+    "end": [
+     10,
+     -49
+    ],
+    "top": [
+     1,
+     -32
+    ]
+   }
+  },
+  "stone": {
+   "arms": {
+    "top": [
+     3,
+     -33.5
+    ]
+   },
+   "right": {
+    "top": [
+     3,
+     -30
+    ]
+   },
+   "left": {
+    "top": [
+     -5,
+     -30
+    ]
+   },
+   "caught": {
+    "top": [
+     3,
+     -33.5
+    ]
+   }
+  },
+  "time": {
+   "arms": {
+    "hub": [
+     0,
+     9
+    ],
+    "top": [
+     0.6,
+     -40
+    ]
+   },
+   "right": {
+    "hub": [
+     5,
+     9
+    ],
+    "top": [
+     -3,
+     -39
+    ]
+   },
+   "left": {
+    "hub": [
+     -3.7,
+     9.6
+    ],
+    "top": [
+     -3.4,
+     -38.9
+    ]
+   },
+   "caught": {
+    "hub": [
+     0,
+     11
+    ],
+    "top": [
+     6,
+     -42
+    ]
+   }
+  },
+  "lord": {
+   "arms": {
+    "eyeL": [
+     -11,
+     -19
+    ],
+    "eyeR": [
+     12.5,
+     -20.5
+    ],
+    "top": [
+     1.6,
+     -60
+    ]
+   },
+   "right": {
+    "eyeL": [
+     26,
+     -8
+    ],
+    "eyeR": [
+     32,
+     -8
+    ],
+    "top": [
+     24,
+     -46
+    ]
+   },
+   "left": {
+    "eyeL": [
+     -26,
+     -3
+    ],
+    "eyeR": [
+     -32,
+     -3
+    ],
+    "top": [
+     -23,
+     -42
+    ]
+   },
+   "caught": {
+    "eyeL": [
+     -13,
+     -20
+    ],
+    "eyeR": [
+     15,
+     -22
+    ],
+    "top": [
+     6,
+     -68
+    ]
+   }
+  },
+  "space": {},
+  "star": {
+   "arms": {
+    "top": [
+     2,
+     -34
+    ]
+   },
+   "right": {
+    "top": [
+     9,
+     -32
+    ]
+   },
+   "left": {
+    "top": [
+     -8,
+     -32
+    ]
+   },
+   "caught": {
+    "top": [
+     0,
+     -36
+    ]
+   }
+  }
+ },
+ "use": {
+  "fly.guide": "arms, beat 0, from the near sheet at 51 css px",
+  "fly.guide.unknown": "the same, only its shape (source-in), and no face",
+  "pill": "arms from the small sheet at 22 to 28 css px",
+  "web, susan": "caught (22, 57 css px)"
+ },
+ "wear": {
+  "odd": "gold is only on the crown of the lord"
+ }
+}
