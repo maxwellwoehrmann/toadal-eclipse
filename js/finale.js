@@ -149,7 +149,7 @@
       }
       TE.props && TE.props.drawMark(c, m.id, cx + d * Un * 0.27, y, Un * 0.2, V.t);
     });
-    const cut = TE.paperToads.rope(c, H, Un, tip, (y, k) => cx + wave(y) + k * Un * 0.016 * Math.sin((y / H) * 16 + k + V.t * 3)); // out of paper
+    const cut = (TE.paperEnd.on ? TE.paperEnd : TE.paperToads).rope(c, H, Un, tip, (y, k) => cx + wave(y) + k * Un * 0.016 * Math.sin((y / H) * 16 + k + V.t * 3)); // out of paper
     for (let k = cut ? 9 : -3; k <= 3; k++) {
       const w = Un * (k ? 0.012 : 0.034);
       c.beginPath();

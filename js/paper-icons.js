@@ -390,7 +390,7 @@
       frame = much && look.secs > 0.5 ? 2 : much;
     let use = long > 140 ? big : far;
     // while the large one is on its way the small one has to do
-    if (use === big && got(big, c, look ? undefined : 'card' + (TE.data.MARKS.findIndex(m => m.id === id) % 3)) < 2) use = far;
+    if (use === big && got(big, c, look ? undefined : 'card' + (TE.data.MARKS.findIndex(m => m.id === id) % (TE.finale && TE.finale.on ? 6 : 3))) < 2) use = far; // on the way up four are in sight at once
     const g = got(use, c);
     if (g < 2) return !!g;
     return S.draw(c, use, x, y, size, { units: 40, keep: look ? 0 : 1, frame: use === big ? frame : 0, ...(look || t ? {} : air(c, x)) });
