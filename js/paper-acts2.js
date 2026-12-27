@@ -897,7 +897,7 @@
   P.above = (m, k) => (above = { t: V.t, m, k });
   P.top = sky => {
     if (!on() || !above || Math.abs(V.t - above.t) > 0.1 || above.k < 0.4) return sky;
-    return above.m ? SKY[above.m][1] : both(sky, '#262a4c', above.k * 0.72);
+    return above.m ? SKY[above.m][above.m === 'gold' ? 2 : 1] : both(sky, '#262a4c', above.k * 0.72);
   };
   P.rim = (c, rgb, a, W, H, middle = 0) => {
     if (!on()) return false;
