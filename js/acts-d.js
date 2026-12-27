@@ -61,6 +61,7 @@
     const key = id + '.' + m + '.' + i;
     let p = made.get(key);
     if (p) return p;
+    if ((p = TE.paperActs2.pic(id, m, i))) return made.set(key, p) && p; // out of paper
     const q = PIC[id],
       [l, t, w, h] = q.box,
       k = Math.min(5, (q.at * V.U * V.dpr * 1.1) / 100),
@@ -74,7 +75,7 @@
     return p;
   }
   // The same picture in the light of the hour, for whatever is not a light itself.
-  const lit = (p, own = 0.35) => TE.light.lit('d.' + p.key, p.cv, 'near', 1, p.k, { tall: true, own, plain: 0.25 });
+  const lit = (p, own = 0.35) => p.paper ? TE.paperActs2.lit(p) : TE.light.lit('d.' + p.key, p.cv, 'near', 1, p.k, { tall: true, own, plain: 0.25 });
   // z: how large, x, y: where. turn: radians, and sx, sy squash it.
   function stamp(c, p, x, y, z, turn = 0, sx = 1, sy = 1, cv = p.cv) {
     const k = z / 100;

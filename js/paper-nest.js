@@ -1052,6 +1052,7 @@
     s.used = ++turn;
     return s;
   }
+  P.scissors = { Hand, ell, band, many, holed, canvas, css, tone, mix, hash, rng }; // for whoever else cuts while the game runs (paper-acts2.js)
   // The light of the hour lies on it as it does on everything else (light.js): a veil, and the grain stays.
   const lit = (s, z, side = 1, far = 0) => (z ? TE.light.lit(s.key, s.cv, z, side, 0, { paper: far }) : s.cv);
   const eggPart = (Q, part, dots, dpr, o) => {
