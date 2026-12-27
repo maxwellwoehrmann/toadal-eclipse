@@ -93,7 +93,28 @@
           return TE.loadText(t);
         } catch (e) {}
     }
-    return null;
+    return TE.sheets.any ? small(store.get(SMALL)) : null;
+  }
+  // The small paper game that stood at this address first kept its ponds under a name of its own, and for ever in the same evening: no rain, no odd flies, nobody at the
+  // door. Whoever has nothing here yet brings that one along, once, and everything that stood still starts again.
+  const SMALL = KEY + '-paper';
+  function small(text) {
+    try {
+      const s = TE.loadText(text),
+        f = TE.freshState(Date.now());
+      if (s.life.caught < 20) return null; // as good as new. The first evening is better from its beginning
+      for (const k of ['rain', 'nextSpecial', 'act', 'guestIn']) s[k] = f[k];
+      s.flags.small = 1;
+      return s;
+    } catch (e) {
+      return null;
+    }
+  }
+  // What he would have told you on the way is not told all at once now.
+  function moved() {
+    if (!S.flags.small) return;
+    delete S.flags.small;
+    for (const b of BEATS) if (b.when(S, D, g)) S.flags['b_' + b.id] = 1;
   }
   let turn = 0,
     dead = false;
@@ -139,11 +160,19 @@
           if (off) off();
           cloud.doc = doc;
           const gone = +store.get(KEY + '-gone') || 0;
-          if (!gone || !snap.exists || snap.data().at > gone) {
+          if (TE.sheets.any) cloud.small = db.doc('data/users/' + id + '/paper');
+          if (!gone || (!snap.exists && !cloud.small) || (snap.exists && snap.data().at > gone)) {
             store.del(KEY + '-gone');
-            return settle(parse(snap)); // nothing there, or another device has saved something since
+            if (snap.exists || !cloud.small) return settle(parse(snap)); // nothing there, or another device has saved something since
+            return cloud.small.get().then(
+              old => {
+                const s = old.exists && small(old.data().text);
+                settle(s ? { save: s, who: old.data().who } : null);
+              },
+              () => settle(null)
+            );
           }
-          doc.delete().then(
+          Promise.all([doc.delete(), cloud.small && cloud.small.delete()]).then(
             () => {
               store.del(KEY + '-gone');
               cloud.open = true;
@@ -224,11 +253,10 @@
   }
   function wipe() {
     dead = true;
-    for (const k of ['', '-b', '-c']) store.del(KEY + k);
+    for (const k of ['', '-b', '-c', '-paper']) store.del(KEY + k);
     if (!cloud.doc && cloud.asked) store.set(KEY + '-gone', Date.now()); // the account has not answered yet, so it is told next time
     if (cloud.doc)
-      cloud.doc
-        .delete()
+      Promise.all([cloud.doc.delete(), cloud.small && cloud.small.delete()])
         .catch(() => {})
         .finally(() => location.reload());
     else location.reload();
@@ -988,6 +1016,7 @@
     S = g.state;
     D = g.derived;
     root.TE.game = g;
+    moved();
     claim();
     V.init($('#scene'));
     U.init(g);
