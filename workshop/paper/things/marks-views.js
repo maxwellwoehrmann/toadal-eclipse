@@ -1,7 +1,8 @@
 /* MARKS-VIEWS: what is behind a landmark in the round glass (js/moments.js, js/views.js).
      view.<id>          one still picture, 200 units across, (0, 0) in the middle. Only the round middle of it is ever seen; the ring lies over its edge
      glass.rim          the ring, in the same units: its hole is 189 across, with the shadow it throws in
-   The pictures are the game's own (views.js), converted. Only the skies are cut here: they were one gradient, now they are three or four sheets, each torn off a bit further down. */
+   Eight of the ones on the ground are the game's own (views.js), converted: only their skies are cut here, which were one gradient and are three or four sheets now, each torn off
+   a bit further down. The others are cut in views-hand.js. */
 (function (root) {
 'use strict';
 const KIT = root.KIT, ids = 'daisy gnome cattail giraffe oak redwood eiffel cloud andes plane jump space80 space station moonwide earth geo round half sun pluto ly proxima galaxy andromeda edge'.split(' ');
@@ -25,7 +26,8 @@ function sheets(c, seed) {
     c.fillStyle = g;
   };
 }
-ids.forEach((id, n) => KIT.old('view.' + id, [-100, -100, 100, 100], (c, TE, load) => { if (!TE.views) load('views.js'); c.scale(100, 100); sheets(c, n + 1); TE.views.V[id].back(c); }, { unit: 1, warp: 0, paint: PAINT[id] }));
+const HAND = 'daisy giraffe oak eiffel jump space80 space station moonwide earth geo round half sun pluto ly proxima galaxy andromeda edge'.split(' ');
+ids.forEach((id, n) => HAND.includes(id) || KIT.old('view.' + id, [-100, -100, 100, 100], (c, TE, load) => { if (!TE.views) load('views.js'); c.scale(100, 100); sheets(c, n + 1); TE.views.V[id].back(c); }, { unit: 1, warp: 0, paint: PAINT[id] }));
 const { ell, ring } = root.PAPERKIT;
 KIT.thing('glass.rim', { box: [-112, -112, 112, 112], seed: 11 }, h => { h.flat(ring(ell(-1.6, 1.8, 99.4, 99.4, 0, 46), 9), '#06151b', { a: 0.5, raw: 1, cut: 0.3, tk: 0 }); h.piece(ring(ell(0, 0, 103, 103, 0, 44), 11.5), '#143a42', { raw: 1, cut: 0.16, v: 0.1, lift: 3 }); h.piece(ring(ell(0.4, -0.4, 101.6, 101.6, 0, 40), 8), '#efe2bf', { raw: 1, cut: 0.16, v: 0.1, lift: 1.6, tex: 'chalk' }); });
 })(typeof self !== 'undefined' ? self : globalThis);
