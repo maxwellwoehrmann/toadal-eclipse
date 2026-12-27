@@ -1,7 +1,7 @@
 {
  "key": "page",
  "passed": false,
- "state": "Second round wired in, on branch track-page (last commit 6a491cf), on top of ffefb37 of claude/wonderful-tesla-g16o6u. Looked at by the artist only. The first ten minutes were played from an empty save by a script at 390x844@2 and 1280x800, a picture every 15 seconds and at everything new. The first round: 320x568 to 1920x1080, all hours and rain, the ponds new, early6, mid8b, late and later, the opening, the egg and the whole ending.",
+ "state": "Third round (the last list for the page) on branch track-page, last commit a84d462, on top of a423480 of claude/wonderful-tesla-g16o6u. Looked at by the artist only. This round: the nine points of the list at 390x844, 360x740, 320x568, 740x360 and 1280x800; Stretch in all eight ponds by day, in the evening and at night; all 27 names of the ladder. The first ten minutes were played from an empty save by a script at 390x844@2 and 1280x800, a picture every 15 seconds and at everything new. The first round: 320x568 to 1920x1080, all hours and rain, the ponds new, early6, mid8b, late and later, the opening, the egg and the whole ending.",
  "files": [
   "page/page-build.js",
   "page/page-grain.webp",
@@ -23,10 +23,11 @@
   "proof/page-9-croak.jpg",
   "proof/page-10-put-away.jpg",
   "proof/page-11-captions.jpg",
-  "proof/page-12-first-ten-minutes.jpg"
+  "proof/page-12-first-ten-minutes.jpg",
+  "proof/page-13-last-list.jpg"
  ],
  "kb": "css/paper.css 159 KB, most of it papers as svg and the grain, all inside the file. It is loaded in the old look as well. node page/page-build.js <game folder> cuts the papers again and writes them between the marks 'baked' in css/paper.css.",
  "left_out": "The pictures on the dark cards belong to icons. The court (js/court.js) needed no line of its own.",
  "numbers": "Every hook for the old files is in TE.paperPage, at the end of js/paper-page.js, with a line on what it does.",
- "weak": "The narrator's strip hides more of the pond than bare letters did, most of all on a telephone. The large figures of the count stay bare at dawn, over pale clouds; only the small words beside and below them get a slip. Two numbers that hang close together overlap with their slips. page-12 shows the game as it was played: numbers across the Moon, the count at dawn and the first caption were mended afterwards. page-6 still shows the bank being squeezed, page-10 is how it goes now. The prints of Somebody under Callers can hardly be seen on the dark card. The ring of light round the menu button is partly behind the edge of the bank."
+ "weak": "The narrator's strip hides more of the pond than bare letters did, most of all on a telephone. The large figures of the count stay bare at dawn, over pale clouds; only the small words beside and below them get a slip. Two numbers that hang close together overlap with their slips; they only keep clear of the streak and of the count of spawn. The name of a newborn can lie across a bubble for a moment. The gene card rides over a half scrolled pool on the egg page, as it does in the old look. page-12 shows the game as it was played: numbers across the Moon, the count at dawn and the first caption were mended afterwards. page-6 still shows the bank being squeezed, page-10 is how it goes now. The prints of Somebody under Callers can hardly be seen on the dark card. The ring of light round the menu button is partly behind the edge of the bank."
 }
