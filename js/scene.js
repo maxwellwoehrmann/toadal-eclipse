@@ -86,6 +86,7 @@
     hudW: 0,
     hudH: 0,
     slips: null, // { w, h }: how far the slips with the weather go, below the count. Only if they are paper (ui.js)
+    tag: null, // [left, top, right, bottom]: how far you have got, beside the ruler. That one as well
     get clear() {
       return S.slips ? Math.max(S.hudH, S.slips.h) : S.hudH; // below this nobody is in the way
     },

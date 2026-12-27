@@ -757,10 +757,16 @@
   // a sum that waits next to it before it goes to be counted (moments.js): whatever is said in large letters can be read.
   function below(p) {
     const V = TE.scene,
-      { slips } = V,
+      { slips, tag } = V,
       half = p.size * (String(p.text).length * 0.27 + 0.4) + 6,
       top = slips && p.x - half < slips.w ? slips.h + p.size * 1.1 : 0;
     if (p.y < top) return top - p.y;
+    // nor behind how far you have got
+    if (tag && p.rank && p.x + half > tag[0] && p.x - half < tag[2] && p.y + p.size * 0.35 > tag[1] && p.y - p.size * 1.1 < tag[3]) {
+      const up = p.y + p.size * 0.35 - tag[1],
+        down = tag[3] - p.y + p.size * 1.1;
+      return up < down && p.y - up > Math.max(top, p.top) ? -up : down;
+    }
     if (p.rank > 1)
       for (const q of TE.moments.sums) {
         if (q.t > q.wait || Math.abs(p.x - q.x) > half + q.size * String(q.text).length * 0.27) continue;
@@ -791,14 +797,16 @@
   function aside(o, x, y, text, z) {
     if (!on) return y;
     const V = TE.scene,
-      half = String(text).length * z * 0.29,
-      list = [...V.pops.filter(p => p.rank && p.size > z * 0.5).map(p => [p.x + p.dx, p.y + p.dy - (p._up || 0), p.size, p.text]), ...TE.moments.sums.filter(q => q.t < q.wait).map(q => [q.x, q.y - V.U * q.up * 0.5, q.size, q.text])];
+      wide = (t, z) => String(t).length * z * 0.29,
+      box = (x, y, z, t) => [x, y - z * 0.36, wide(t, z), z * 0.48], // its middle, and how far it goes from there
+      list = [...V.pops.filter(p => p.rank && p.size > z * 0.5).map(p => box(p.x + p.dx, p.y + p.dy - (p._up || 0), p.size, p.text)), ...TE.moments.sums.filter(q => q.t < q.wait).map(q => box(q.x, q.y - V.U * q.up * 0.5, q.size, q.text))];
+    if (V.tag) list.push([(V.tag[0] + V.tag[2]) / 2, (V.tag[1] + V.tag[3]) / 2, (V.tag[2] - V.tag[0]) / 2, (V.tag[3] - V.tag[1]) / 2]);
     let to = 0;
     for (let i = 0; i < 3; i++)
-      for (const [X, Y, Z, T] of list) {
-        if (Math.abs(x - X) > half + String(T).length * Z * 0.29) continue;
-        const d = y + to - z * 0.36 - (Y - Z * 0.36),
-          need = (z + Z) * 0.48;
+      for (const [X, Y, w, h] of list) {
+        if (Math.abs(x - X) > wide(text, z) + w) continue;
+        const d = y + to - z * 0.36 - Y,
+          need = z * 0.48 + h;
         if (Math.abs(d) < need) to += (d < 0 && y + to - need - d > V.clear + z) || (o._aside < 0 && d <= 0) ? -need - d : need - d;
       }
     o._aside = o._aside === undefined ? to : o._aside + (to - o._aside) * 0.3;

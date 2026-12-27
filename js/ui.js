@@ -1706,6 +1706,9 @@
       TE.scene.hudH = low - z.top;
       const l = TE.paperPage.on ? [...$('#buffs').children].map(n => n.getBoundingClientRect()) : [];
       slips = l.length ? { w: Math.max(...l.map(r => r.right)) - z.left, h: Math.max(...l.map(r => r.bottom)) - z.top } : null;
+      const f = TE.paperPage.on && $('#climb .far'),
+        t = f && f.getBoundingClientRect();
+      TE.scene.tag = t && t.width && getComputedStyle(f).visibility === 'visible' ? [t.left - z.left, t.top - z.top, t.right - z.left, t.bottom - z.top] : null;
     }
     TE.scene.slips = innerWidth < 980 && /\b(acting|croaking|reaching)\b/.test($('#pond').className) ? null : slips; // on a narrow pond they step aside (style.css)
     flag($('#pond'), 'handful', !!TE.scene.carry || TE.scene.says.length > 0);
