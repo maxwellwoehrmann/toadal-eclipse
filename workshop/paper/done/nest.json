@@ -1,0 +1,27 @@
+{
+ "key": "nest",
+ "passed": false,
+ "state": "In the game (js/paper-nest.js, branch giga-nest). Cut by the game itself, so there are no sheets to load. The rare frogs in the pictures are still the old ones: they come from kin.",
+ "what": "Eggs of every kind, age, colour and marking, the nest, laying, warming, hatching, the introduction, the box in the pond and the page it is opened on.",
+ "files": [],
+ "proof": [
+  "proof/nest-1-eggs-by-kind.jpg",
+  "proof/nest-2-eggs-by-age.jpg",
+  "proof/nest-3-eggs-markings-skin-colours.jpg",
+  "proof/nest-4-eggs-blood.jpg",
+  "proof/nest-5-eggs-small.jpg",
+  "proof/nest-6-laying.jpg",
+  "proof/nest-6b-laying-phone.jpg",
+  "proof/nest-7-hatching.jpg",
+  "proof/nest-7b-hatching-phone.jpg",
+  "proof/nest-8-warming.jpg",
+  "proof/nest-9-introduced.jpg",
+  "proof/nest-9b-introduced-phone.jpg",
+  "proof/nest-10-box.jpg",
+  "proof/nest-11-box-phone.jpg",
+  "proof/nest-12-crates-in-the-pond.jpg",
+  "proof/nest-12b-crates-phone.jpg",
+  "proof/nest-13-every-pond.jpg"
+ ],
+ "kb": "no sheets, and 0 of 14 files"
+}
