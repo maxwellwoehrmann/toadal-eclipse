@@ -247,7 +247,7 @@
         near = Math.min(1, Math.hypot(bx - mx, by - my) / 90),
         flat = b.t < 0.08 ? Math.sin((b.t / 0.08) * Math.PI) * 0.35 : 0,
         s = b.size * (0.45 + 0.55 * near) * (j ? 0.82 : 1);
-      if (b.fly) TE.flies.drawFly(c, b.fly, bx, by, s, V.t + b.seed, 0);
+      if (b.fly) TE.flies.drawFly(c, b.fly, bx, by, s, V.t + b.seed, 0, undefined, '', 'caught');
       if (!b.art) continue;
       c.save();
       c.translate(bx, by);

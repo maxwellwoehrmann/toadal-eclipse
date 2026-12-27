@@ -845,7 +845,8 @@
     return s;
   }
 
-  function drawFly(c, id, x, y, size, t = 0, rot = 0, flap, mist) {
+  function drawFly(c, id, x, y, size, t = 0, rot = 0, flap, mist, o) {
+    if (TE.paperFlies.draw(c, id, x, y, size, t, rot, flap, mist, o)) return; // out of paper (paper-flies.js); o: whose picture it is
     const f = flap === undefined ? (Math.sin(t * 55) + 1) / 2 : flap;
     if (size < 1) return;
     if (TE.flies.dpr && CROWD.has(id)) {

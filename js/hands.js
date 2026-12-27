@@ -1337,7 +1337,7 @@
       const m = mouthIn(s.q);
       if (!m) continue;
       const k = ramp(s.t, 0.08);
-      TE.flies.drawFly(c, s.id, lerp(s.x, m[0], k), lerp(s.y, m[1], k), s.size * (1 - 0.6 * k), V.t, s.i);
+      TE.flies.drawFly(c, s.id, lerp(s.x, m[0], k), lerp(s.y, m[1], k), s.size * (1 - 0.6 * k), V.t, s.i, undefined, '', s);
     }
   });
 

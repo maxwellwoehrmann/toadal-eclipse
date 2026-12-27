@@ -130,6 +130,7 @@
       cy = Math.min(my, V.hudH + V.U * 0.1);
     f.x = lerp(lerp(C.from[0], cx, k), lerp(cx, x, k), k);
     f.y = lerp(lerp(C.from[1], cy, k), lerp(cy, y, k), k) + limp;
+    TE.paperFlies.hang(f, k, r);
   }
 
   /* ---------- how far you get ---------- */
@@ -295,6 +296,7 @@
     const [mx, my, r] = moon(),
       d = Math.hypot(f.x - mx, f.y - my),
       half = f.size * 0.75;
+    if (TE.paperFlies.crossing(c, f, [mx, my, r])) return;
     if (d < r + half && !V.moon.gone) {
       const cv = shape(Math.round(((Math.sin(f.t * 55) + 1) / 2) * (BEATS - 1))),
         w = ((cv.width / V.dpr) * f.size) / (V.U * WIDE);
