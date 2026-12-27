@@ -47,6 +47,8 @@
         rest = all.filter(id => !toads[id]);
       return [...rest.slice(0, 5).map(smallSheet), 'fx', 'faces-first', ...(life.metas ? all.map(largeSheet) : []), ...rest.map(smallSheet), 'faces-later'];
     });
+  // Nobody can be one of these, and so far nobody shows them large either.
+  if (TE.sheets && T()) for (const id of ['axolotl', 'golden']) TE.sheets.seldom(sheetOf(id + '.L.open'));
   // Whose eyes are close together, and as high as the top of his head, would have the brim of every hat in front of them. On him it lies on top of them.
   if (T())
     for (const A of Object.values(T().casts)) {
@@ -56,21 +58,27 @@
         gap = Math.min(-a[0] - a[2], b[0] - b[2]);
       if (gap > 0 && gap < 30 * k && A.hat[1] + 7 * k > (a[1] + b[1]) / 2) A.hat[1] = Math.round((a[1] - a[3] + b[1] - b[3]) / 2);
     }
-  const want = (name, slot, fine) => name && TE.sheets.want(name, slot, fine);
-  let body = '';
+  const want = (name, slot, need) => name && TE.sheets.want(name, slot, need);
+  let body = '',
+    had = 0; // and so many dots for one of his units
   // The kind you are, as whichever rare one.
   function yours() {
     const name = TE.variants.me() || TE.scene.hero.id;
     return (TE.toads.LOOKS[name] || {}).base || name;
   }
   function bodyOf(id) {
-    if (id === body || id !== yours()) return;
+    const V = TE.scene,
+      much = (V.hero.size * V.dpr) / 100; // as he sits there, and not as somebody makes him jump at the glass
+    if ((id === body && much <= had) || id !== yours()) return;
     body = id;
-    want(largeSheet(id), 'body');
+    had = much;
+    want(largeSheet(id), 'body', fineness(id, much) / 1.04); // for so little nobody is fetched and cut twice
   }
 
+  // How fine the sheet has to be for so many dots for one of his units, as the table counts it.
+  const fineness = (P.fineness = (id, much) => much / T().things[id + (T().things[id + '.L.body'] ? '.L.body' : '.L.rest')].unit);
   // Somebody who is shown larger than the small sheet can carry, on a card, in the box, on his way out of an egg, is cut from the large one as well, and
-  // from the finest of it if he is as large as that. It is only fetched when he is, so for a moment he is there out of the small one. There is room for
+  // from a finer one if he is as large as that. It is only fetched when he is, so for a moment he is there out of the small one. There is room for
   // three of them, and whoever has not been seen for a while makes room. A fourth has to wait: otherwise they would throw each other out in every frame.
   const lent = {}, // by slot: { name, at: when he was last seen }
     queue = new Map(); // whoever has to wait: his large sheet, and what he wants of it. A picture on a page is painted once, and then again when it comes
@@ -88,8 +96,7 @@
     }
     queue.delete(name);
     lent[slot] = { name, at: now };
-    const [a, b] = T().sheets[name].slice(-2);
-    want(name, slot, !!b && much > T().things[id + '.L.body' in T().things ? id + '.L.body' : id + '.L.rest'].unit * a[1] * 1.04);
+    want(name, slot, fineness(id, much));
   }
   function sweep() {
     const now = performance.now();
@@ -104,11 +111,11 @@
       }
     if (!Object.keys(lent).length) clock = root.clearInterval(clock) || 0;
   }
-  // Somebody is going to be shown like that in a moment (nest.js, box.js), with so many dots for 100 of his units. Has his sheet come?
+  // Somebody is going to be shown like that in a moment (nest.js, box.js), with so many dots for 100 of his units. Has his sheet come, as fine as he needs it?
   P.expect = (id, px) => {
     if (painted || !TE.sheets || !TE.sheets.any || !T().casts[id]) return true;
     lend(id, px / 100);
-    return TE.sheets.ready(largeSheet(id));
+    return TE.sheets.sharp(largeSheet(id), fineness(id, px / 100), 'page');
   };
 
   /* ---------- one picture, cut to size ---------- */
@@ -742,8 +749,8 @@
   }
   // Which picture of him: [thing, frame], for what he is doing. small: he is so far away that the few pieces of the small cut are better.
   const pair = [];
-  function figure(id, pose, who, m, small) {
-    const pre = id + '.P.',
+  function figure(id, pose, who, m, small, of = '.P.') {
+    const pre = id + of,
       V = TE.scene,
       set = (thing, frame) => {
         pair[0] = thing;
@@ -781,7 +788,8 @@
     if (puff > 0.1 && has(pre + 'puff', 'puff1')) return set(pre + 'puff', puff < 0.3 ? 'puff1' : puff < 0.55 ? 'puff2' : 'puff3');
     // how he sits: each of them in his own way, and to the front for a while after he has done something
     let how = 'rest';
-    if (pose.sits) how = idle(id)[pose.sits % idle(id).length];
+    if (of === '.L.') how = 'rest'; // that is all there is of them
+    else if (pose.sits) how = idle(id)[pose.sits % idle(id).length];
     else if (m && who.i && V.t - m.front > 1.6) how = idle(id)[who.i % idle(id).length];
     const thing = pre + how;
     if (how === 'asleep') return set(thing, 'rest');
@@ -832,14 +840,14 @@
     }
     return m.face;
   }
-  function small(c, id, x, y, size, pose, dots, z, who, fit) {
+  function small(c, id, x, y, size, pose, dots, z, who, fit, of) {
     const A = T().casts[id],
       V = TE.scene,
       m = who ? mind(who) : null,
       long = size * fit,
       thin = who && !pose.dangle && c.globalAlpha < 0.99 && has(id + '.clear') ? 1 - c.globalAlpha : 0; // it fades, and that has a picture of its own
     if (thin && m) m.front = V.t;
-    let [thing, frame] = figure(id, pose, who, m, !thin && tiny(id, long * dots));
+    let [thing, frame] = figure(id, pose, who, m, !thin && !of && tiny(id, long * dots), of);
     if (!has(thing, frame)) return false;
     const px = snug(id, long * dots);
     if (m && !thin && !pose.dangle) ({ thing, frame } = patient(m, thing, frame, px));
@@ -913,7 +921,7 @@
       dots = Math.hypot(m.a, m.b);
     }
     if (pose.part && TE.sheets.ready(smallSheet(id)) && part(c, id, x, y, size, pose.part, dots, z)) return true;
-    const most = [id + '.P.rest', id + '.far'].find(q => has(q));
+    const most = [id + '.P.rest', id + '.far'].find(q => T().things[q]); // even if it has not come yet: the large one may be here before it
     if (z && !who && TE.paperGiants && TE.paperGiants.stands(c, id, x, y, size, pose, dots, z)) return true; // a giant who has got up
     const much = most && !who ? (size * dots * (hero || pose.whole ? 1 : PAGE)) / 100 : 0, // dots for one of his units
       large = !!much && z !== 'far' && much > TE.sheets.grain(most) * (z && !hero ? 1.25 : 1.05);
@@ -921,6 +929,7 @@
     if (hero || large || !smallSheet(id) || (!z && most && size * dots > TE.sheets.grain(most) * 110)) {
       const k = hero || pose.whole ? size : size * PAGE;
       if (has(id + '.L.body')) return big(c, id, x, y, k, pose, dots, z, who);
+      if (has(id + '.L.open')) return small(c, id, x, y, k, pose, dots, z, who, 1, '.L.'); // nobody can be one of those, and they are not in pieces
       if (has(id + '.L.rest')) return lies(c, id, x, y, k, pose, dots, z, who, '.L.', 1);
     }
     const from = smallSheet(id);

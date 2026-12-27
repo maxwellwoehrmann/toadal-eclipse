@@ -60,7 +60,6 @@
      ankles         [[x, y, slide], [..]]  the pins of toeL and toeR, and how far they slide out when they turn up          last   [x, y] where the last of a fly looks out of the shut mouth
      down           ([x, y]) => [x, y]   where a place on a folded thigh is when it hangs, and nothing for places that stay. Only for the big ones, for their warts
      rests          { side: (h, o) => .., asleep: (h, o) => .. }   the drawings in which it only rests; they get the same o
-     sharp: 1       a third sheet for screens on which 100 units are more than 380 dots. Only for him: he alone is that large
      far, face      (h, o, to) => ..  cuts of their own for 50 px and for the face (44 px and less); they give back rim and roof too. Without them draw is asked with far: 1, for the face only from the jaw on
      lids, faces    more than the usual ones: ['rise'], { cross: { gaze: [[1, 0], [-1, 0]] } }          farwide   px of set F (50)          box   [left, top, right, bottom] if -140 .. 50 is not enough
 

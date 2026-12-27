@@ -12,6 +12,7 @@
               the first is only what is different, names: what the pictures are called, points: places on it, at: [[x, y, w, h, ax, ay], ..] for
               each of the two sheets, one for each picture. px, unit and points are css pixels, at is dots, and ax, ay is where its (0, 0) is }
               If something is on two sheets, id is the larger one, and the smaller one is called id@its sheet
+     fine     the file in sheets/ in which the same is said of the third sheet of the largest animals (FINE and finer). Only large sharp screens read it
      casts    what the game has to know of each animal
      data     everything else there is to know, by family
 
@@ -43,7 +44,15 @@ const mine = name => !families.length || families.some(k => name === k || name.s
   // what is there already, without whatever is being taken in again
   if (fs.existsSync(file)) require(file);
   const old = (globalThis.TE || {}).sheetTable || {},
-    T = { sheets: {}, things: {}, casts: {}, data: {} };
+    T = { sheets: {}, things: {}, casts: {}, data: {} },
+    F = { sheets: {}, at: {} }, // whatever is finer than FINE, for large sharp screens only
+    FINE = 3;
+  if (old.fine) {
+    const was = {};
+    new Function('TE', fs.readFileSync(path.join(folder, old.fine), 'utf8'))({ sheets: { finer: q => Object.assign(was, q) } });
+    for (const n in was.sheets) if (!mine(n)) F.sheets[n] = was.sheets[n];
+    for (const id in was.at) if (F.sheets[old.things[id].in]) F.at[id] = was.at[id];
+  }
   for (const n in old.sheets) if (!mine(n)) T.sheets[n] = old.sheets[n];
   for (const id in old.things) if (T.sheets[old.things[id].in]) T.things[id] = old.things[id];
   for (const id in old.casts) if (!families.length || !mine(old.casts[id].of)) T.casts[id] = old.casts[id];
@@ -56,13 +65,17 @@ const mine = name => !families.length || families.some(k => name === k || name.s
     fs.mkdirSync(folder, { recursive: true });
     const baked = json('out', name + '.json'),
       wanted = fs.existsSync(path.join(from, 'bake', name + '.json')) ? json('bake', name + '.json') : [];
-    T.sheets[name] = baked.densities.map(d => {
+    const rows = baked.densities.map(d => {
       const { file, w, h } = baked.sheets[d],
         dots = fs.readFileSync(path.join(from, 'out', file)),
         as = `${name}-${d}.${createHash('sha1').update(dots).digest('hex').slice(0, 6)}.webp`;
       fs.writeFileSync(path.join(folder, as), dots);
       return [as, d, w, h];
     });
+    const coarse = baked.densities.filter(d => d <= FINE),
+      finer = baked.densities.find(d => d > FINE);
+    T.sheets[name] = rows.slice(0, coarse.length);
+    if (finer) F.sheets[name] = rows[coarse.length];
     for (const [as, q] of Object.entries(baked.things)) {
       // It is called what it is called in the lists, unless the same thing has been baked twice, in two ways.
       const row = wanted.find(r => (r.as || r.id) === as) || { id: as },
@@ -75,8 +88,9 @@ const mine = name => !families.length || families.some(k => name === k || name.s
         ...((row.patch || (thing && thing.patch)) && q.at[baked.densities[0]].length > 1 ? { patch: 1 } : {}),
         ...(facts[row.id] ? { names: facts[row.id] } : {}),
         ...(q.points ? { points: q.points } : {}),
-        at: baked.densities.map(d => q.at[d])
+        at: coarse.map(d => q.at[d])
       };
+      if (finer) F.at[id] = q.at[finer]; // nobody who has a third one is on two sheets
       const [large, small] = T.things[id] && T.things[id].px > it.px ? [T.things[id], it] : [it, T.things[id]];
       T.things[id] = large;
       if (small) T.things[id + '@' + small.in] = small;
@@ -104,26 +118,31 @@ const mine = name => !families.length || families.some(k => name === k || name.s
     Object.entries(o)
       .map(([k, v]) => `\n    ${JSON.stringify(k)}: ${JSON.stringify(v)}`)
       .join(',') + (Object.keys(o).length ? '\n  ' : '');
+  if (Object.keys(F.sheets).length) {
+    const text = `/* Where everything lies on the finest sheets. Written by tools/sheets.js, read by js/sheets.js on large sharp screens. */\nTE.sheets.finer(${JSON.stringify(F)});\n`;
+    T.fine = `fine.${createHash('sha1').update(text).digest('hex').slice(0, 6)}.js`;
+    fs.writeFileSync(path.join(folder, T.fine), text);
+  }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(
     file,
     `/* Toadal Eclipse: where every picture lies on its sheet. Written by tools/sheets.js, which also says how to read it. */
 (typeof window !== 'undefined' ? window : globalThis).TE = Object.assign((typeof window !== 'undefined' ? window : globalThis).TE || {}, {
   sheetTable: {${Object.entries(T)
-    .map(([k, o]) => `\n  "${k}": {${rows(o)}}`)
+    .map(([k, o]) => `\n  "${k}": ${typeof o === 'string' ? JSON.stringify(o) : `{${rows(o)}}`}`)
     .join(',')}
   }
 });
 `
   );
   // nobody else needs what was there before
-  const used = new Set(Object.values(T.sheets).flatMap(q => q.map(s => s[0])));
-  if (fs.existsSync(folder)) for (const f of fs.readdirSync(folder)) if (f.endsWith('.webp') && !used.has(f)) fs.unlinkSync(path.join(folder, f));
-  const kb = i =>
-    Math.round(Object.values(T.sheets).reduce((a, q) => a + fs.statSync(path.join(folder, q[Math.min(i, q.length - 1)][0])).size, 0) / 1024);
+  const used = new Set([...Object.values(T.sheets).flatMap(q => q.map(s => s[0])), ...Object.values(F.sheets).map(s => s[0]), T.fine]);
+  if (fs.existsSync(folder)) for (const f of fs.readdirSync(folder)) if (/\.webp$|^fine\..*\.js$/.test(f) && !used.has(f)) fs.unlinkSync(path.join(folder, f));
+  const size = q => fs.statSync(path.join(folder, q[0])).size,
+    kb = i => Math.round(Object.values(T.sheets).reduce((a, q) => a + size(q[Math.min(i, q.length - 1)]), 0) / 1024);
   console.log(
     `${Object.keys(T.sheets).length} sheets, ${Object.keys(T.things).length} things, ${Object.keys(T.casts).length} animals. ` +
-      `${kb(0)} KB for a telephone, ${kb(1)} KB for a large sharp screen, and ${Math.round(fs.statSync(file).size / 1024)} KB of table`
+      `${kb(0)} KB for a telephone, ${kb(1)} KB for a large sharp screen and ${Math.round(Object.values(F.sheets).reduce((a, q) => a + size(q), 0) / 1024)} KB of finest ones for the largest, and ${Math.round(fs.statSync(file).size / 1024)} KB of table`
   );
   process.exit(0);
 })().catch(e => {
