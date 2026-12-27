@@ -103,6 +103,7 @@
   const art = new Map();
   let artKey = '';
   function stamp(id, x, y, z, box, fn, lit = 'hero') {
+    if (TE.paperNest.place(V.c, id, x, y, z)) return;
     const k = V.dpr + '|' + S.pond;
     if (k !== artKey) {
       artKey = k;
@@ -224,7 +225,7 @@
   // It has a light of its own, a small one by night, and more of it when it is ready.
   let halo = null;
   function glow(c, x, y, r, a) {
-    if (a <= 0.01) return;
+    if (a <= 0.01 || TE.paperNest.glow(c, x, y, r, a)) return;
     if (!halo) {
       halo = document.createElement('canvas');
       halo.width = halo.height = 96;
@@ -279,7 +280,7 @@
   }
   // Somebody is knocking, from the inside.
   function knocks(c, p, t) {
-    if (t > 0.5 || V.calm) return;
+    if (t > 0.5 || V.calm || TE.paperNest.knocks(c, p.x, p.y, p.z, t)) return;
     const k = eOut(ramp(t, 0, 0.32)),
       a = 1 - ramp(t, 0.2, 0.5);
     c.beginPath();
@@ -351,6 +352,18 @@
     const z = clamp(V.U * 0.036, 15, 26),
       y = on ? p.y - p.z * 0.3 - V.hero.size * (1.08 + tall / 100) : p.y - p.z * 1.12 - (q.i % 2 && [...eggs.values()].some(o => o.i === q.i - 1) ? z * 1.25 : 0), // two of them side by side do not say it on top of each other
       full = !e.left && R.full();
+    if (
+      TE.paperNest.label(c, p, y, z, a * V.seen, {
+        say: e.left ? clock(left(e)) : full ? 'No room' : 'Hatch',
+        ripe: !e.left,
+        full,
+        knock: V.t - (q.knockT || -9),
+        warm: q.done && V.t - q.done < 3,
+        saved: `−${+q.saved.toFixed(1)} s`,
+        since: V.t - q.savedAt
+      })
+    )
+      return;
     c.globalAlpha = a * V.seen;
     if (!e.left) {
       const beat = V.calm ? 0 : Math.max(0, 1 - (V.t - (q.knockT || -9)) / 0.4);
@@ -858,6 +871,7 @@
             r = p.z * 0.34 * (1 - soft(ramp(u, 0.6, 0.9)));
           return [lerp(x0, p.x + Math.cos(b) * r * a.d * -1, up), lerp(y0, top + Math.sin(b) * r * 0.5, up) + in_ * in_ * p.z * 1.45];
         };
+      if (TE.paperNest.mote(c, at, k, p.z * 0.095, id)) return;
       for (let n = 4; n >= 0; n--) {
         const u = k - n * 0.03;
         if (u <= 0) continue;
@@ -1028,7 +1042,7 @@
     TE.eggs.bed(c, e, p.x, p.y, p.z, true, how);
     // what is left of the jelly, still on its way out
     const r = ramp(t, H.pop, H.pop + 0.3);
-    if (r < 1) {
+    if (!TE.paperNest.rags(c, p, e, t - H.pop) && r < 1) {
       oval(c, p.x, p.y - p.z * 0.42, p.z * (0.46 + 0.5 * eOut(r)), p.z * (0.44 + 0.34 * eOut(r)));
       c.lineWidth = p.z * 0.1 * (1 - r);
       c.strokeStyle = alpha(P.lit, 0.95 * (1 - r));
