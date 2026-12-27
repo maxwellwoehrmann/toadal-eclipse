@@ -699,7 +699,15 @@
     kindly.roof = (q, n, g) => roofOf(seen(g).polys, g.W, g.hz, n);
     // What toads sit on: its own old one, cut out.
     kindly.pad = (c, x, y, r, n, L, dpr, k) => {
-      const pen = scissors(c, { u: r / 80, dpr, list: L, dye: col => mix(col, L.rings[1], k) });
+      const pen = scissors(c, {
+        u: r / 80,
+        dpr,
+        list: L,
+        dye: col => {
+          const [R, G, B] = rgb(col);
+          return mix(it.lid && G > R && G > B ? mix(col, ...it.lid) : col, L.rings[1], k);
+        }
+      });
       (it.leaf || art().pad)(pen, x, y, r, { notch: n }, L);
       pen.flush();
     };
@@ -717,7 +725,7 @@
         cv = make(w * d, h * d),
         c = cv.getContext('2d');
       c.setTransform(d, 0, 0, d, -X, -Y);
-      const pen = scissors(c, { u: g.u, dpr: d, list, only: 'solid' });
+      const pen = scissors(c, { u: g.u, dpr: d, list, only: 'solid', dye: it.dye });
       it.draw(pen, g, at(id, list, hour));
       pen.flush();
       return { cv, x: X, y: Y };
@@ -911,6 +919,7 @@
 
   /* ---------- the seventh hole ---------- */
   pond('golf', {
+    lid: ['#3f7d5a', 0.38], // or you would not see yourself on it
     paints: {
       dawn: { sky: ['#8fbcc8', '#c4dccb', '#f0e6c4'], far: '#a9cba6', mid: '#86b272', near: '#4c8450', water: ['#d9e4cc', '#74a9b4', '#33708c'], frame: '#1c4a3c' },
       noon: { sky: ['#6aaed0', '#a4d2da', '#dcece0'], far: '#a2cfa4', mid: '#82b866', near: '#4d8f4c', water: ['#c0e0de', '#5a9fbe', '#2a688e'], frame: '#17463a' },
@@ -1109,7 +1118,13 @@
       c.o.plain = false;
       if (c.o.seen) this.again.draw(c, g, L);
     },
+    lid: ['#3a7a5c', 0.4],
     again: {
+      // stone in the evening sun is the colour of plums, and not pink
+      dye(col) {
+        const [r, g, b] = rgb(col);
+        return r > g + 26 && b > g + 12 ? mix(mix(col, '#a08a8c', 0.35), '#7d6a92', 0.22) : col;
+      },
       boxes: g => [[g.W * 0.345 - g.U * 0.37, g.hz - g.U * 0.45, g.U * 0.85, g.U * 0.46]],
       draw(c, g, L) {
         c.save();
