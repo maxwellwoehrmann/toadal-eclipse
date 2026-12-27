@@ -859,6 +859,7 @@
     TE.data.BEYOND.forEach((m, i) => {
       if (!S.marks[m.id] || V.coming[m.id]) return;
       c.globalAlpha = (0.35 + 0.6 * n) * (0.85 + 0.15 * Math.sin(V.t * 1.3 + i * 2));
+      if (TE.paperIcons.star(c, STAR[i][0] * W, STAR[i][1] * H, U * (i ? 0.014 : 0.02), i)) return;
       TE.views.glint(
         c,
         STAR[i][0] * W,

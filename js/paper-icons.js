@@ -384,6 +384,32 @@
     if (g < 2) return !!g;
     return S.draw(c, use, x, y, size, { units: 40, keep: look ? 0 : 1, frame: use === big ? frame : 0 });
   }
+  // From behind: the picture of what he does about a tongue is of him turned round. Until it is there he looks at you a little longer.
+  P.gnome = c => {
+    if (!S.any || !T()['mark.gnome']) return false;
+    const there = got('mark.gnome', c) === 2,
+      id = there ? 'mark.gnome' : small('gnome');
+    return got(id, c) === 2 && S.draw(c, id, 0, 0, 40, { units: 40, frame: there ? 1 : 0 });
+  };
+  // What is out past the Moon: a snip of its own colour each, with five crooked points, and no beams.
+  const SNIPS = ['#efb137', '#d2a679', '#f1e3b4', '#d8694a', '#b9aed6', '#a9cdd8', '#fbf6e6'];
+  P.star = (c, x, y, r, i) => {
+    if (!S.any) return false;
+    const cut = (dx, dy) => {
+      c.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = i * 1.9 + (k * Math.PI) / 5 + 0.16 * Math.sin(k * 2.7 + i),
+          far = r * (k % 2 ? 0.5 : 0.92 + 0.14 * Math.sin(k * 1.9 + i * 3));
+        c[k ? 'lineTo' : 'moveTo'](x + dx + Math.cos(a) * far, y + dy + Math.sin(a) * far);
+      }
+      c.fill();
+    };
+    c.fillStyle = 'rgba(12,38,44,.6)';
+    cut(-r * 0.16, r * 0.2);
+    c.fillStyle = SNIPS[i % 7];
+    cut(0, 0);
+    return true;
+  };
   // Where your tongue has been it is wet: the paper is darker there, with a cut edge, and nothing shines. For moments.js.
   P.wet = (c, way, w, far) => {
     if (!S.any) return false;

@@ -313,6 +313,7 @@
     [[[-10.6, -4.4], [-5.4, -8.4], [-3.4, -17], [-0.6, -19.6], [1.8, -17], [5.4, -8.4], [10.6, -4.4], [0, -3]], '#d8403c', '#9f2b31']
   ];
   function gnomeBack(c) {
+    if (TE.paperIcons.gnome(c)) return;
     for (const [pts, col, dark] of GNOME) {
       const path = () => {
         c.beginPath();

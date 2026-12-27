@@ -578,7 +578,7 @@
       const [pic, high, w, hh] = stamp(h, q, at.size, z, side);
       c.drawImage(pic, -95, -high, w, hh);
       if (m.fly) wing(c, m.fly, 1);
-      if (m.glint > 0) {
+      if (m.glint > 0 && !TE.sheets.any) {
         const g = m.glint;
         c.beginPath();
         c.save();
