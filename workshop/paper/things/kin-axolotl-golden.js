@@ -3,7 +3,7 @@
    Axolotl, in the order in which one sees it:
      a wide pebble of a head, shell white, and behind its corners three feathers a side, brick and clay, like antlers. That is the one strong colour. No pink: that is for tongues and prices
      two small beads for eyes, well inside the face, without lids. It does not blink, the beads sink a little
-     a long low mouth, and its corners barely turn up. It is the only one in the game that smiles, and that never changes: when it sings a small round hole opens in the FRONT of the mouth, and the corners stay as they are
+     a long low mouth, and its corners hang a little. Nobody grins, and that never changes: when it sings a small round hole opens in the FRONT of the mouth, and the corners stay as they are
      it stands on four thin legs like the salamander it is, the body straight behind it, and a flat tail curls up on the right
    Golden toad: a plain small toad, smooth, and gold all over, belly and lids and fingers. No spots, no tricks. The only animal that may be gold */
 (function (root) {
@@ -12,7 +12,7 @@ const K = root.PAPERKIT, { ell, band, curve, lerp, hash, D } = K, { arm, sheet, 
 
 /* ================================================= axolotl ================================================= */
 { const S = '#ecdcc2', LIT = '#f7ecd6', DIM = '#d2b797', FIN = '#dfc7a4', G = '#c4703f', GL = '#dc9560', F = '#984a29', BEAD = '#2b2125', GLINT = '#b9c4c4', LINE = '#4b2a22', FRECK = '#c3a27d';
-const EYES = [[-21.6, -70.4, 4.5, 5.2, 0], [22.4, -71, 4.7, 5.4, 0]], SMILE = [[-29.6, -56.2], [-25, -54.2], [-13, -53.1], [1, -52.8], [15, -53.3], [26, -54.6], [30.4, -56.8]];
+const EYES = [[-21.6, -70.4, 4.5, 5.2, 0], [22.4, -71, 4.7, 5.4, 0]], MOUTH = [[-29.4, -51], [-24.6, -52.6], [-13, -53.9], [1, -54.2], [15, -53.9], [25.6, -52.8], [30.2, -51.4]];
 
 /* a gill: a smooth blade, clean along its upper, inner edge, with a comb of threads along its lower, outer one, cut in one sheet. line: from the head to the tip; side: which side the comb is on; lean: how far it is flicked back, degrees */
 function gill(h, line, side, v, o = {}) { const few = o.few, [ox, oy] = line[0], a = (o.lean || 0) * side * D, c = Math.cos(a), s = Math.sin(a), L = curve(line.map(([x, y], i) => { const k = i / (line.length - 1); return [ox + (x - ox) * lerp(1, c, k) - (y - oy) * s * k, oy + (y - oy) * lerp(1, c, k) + (x - ox) * s * k]; }), false, 1.4), n = L.length - 1, teeth = few ? 6 : 11, seed = Math.round(ox * 3 + oy), comb = [];
@@ -40,12 +40,12 @@ function hung(h) { const P = put(h, [[-25, -58], [-31, -36], [-31, -8], [-24, 16
 
 const HEAD = [[0, -93.4], [18, -92], [31.6, -86], [39.6, -76], [42, -64.6], [38.6, -53.6], [28, -46.8], [11, -43.8], [-9, -43.6], [-27, -46.6], [-37.6, -53], [-41, -64], [-38.8, -75.6], [-30.4, -86], [-16, -91.8]];
 // the hole in the front of the mouth. It is round, small, and in the middle, and everything else of the mouth stays as it was
-const hole = t => { const w = lerp(2.4, 10.4, t), d = lerp(1, 8, t), y = -52.4, x = 0.6, R = (from, to) => Array.from({ length: 13 }, (_, i) => { const a = lerp(from, to, i / 12) * D, c = Math.cos(a), s = Math.sin(a), q = v => Math.sign(v) * Math.pow(Math.abs(v), 0.86); return [x + w * q(c), y + d * q(s)]; }); return { rim: R(180, 0), roof: R(180, 360) }; };
+const hole = t => { const w = lerp(2.4, 10.4, t), d = lerp(1, 8, t), y = -53, x = 0.6, R = (from, to) => Array.from({ length: 13 }, (_, i) => { const a = lerp(from, to, i / 12) * D, c = Math.cos(a), s = Math.sin(a), q = v => Math.sign(v) * Math.pow(Math.abs(v), 0.86); return [x + w * q(c), y + d * q(s)]; }); return { rim: R(180, 0), roof: R(180, 360) }; };
 function head(h, o) { const t = o.open, few = o.far, [sl, sr] = o.sink, [fl, fr] = o.full, P = put(h, HEAD.map(([x, y]) => [x + (y > -66 ? (x < -20 ? -4 * fl : x > 20 ? 4 * fr : 0) : 0), y > -50 ? y + t * 5.4 : y]), S, 0.14, 2.8, { turn: 15, soft: 0.44 });
   h.on(P, () => { h.flat([[-70, -30], [-70, -110], [-30, -106], [-33, -80], [-31, -64], [-20, -54], [-6, -46], [0, -30]], S, { v: -0.2 }); h.flat([[16, -110], [28, -92], [36, -78], [37, -62], [31, -50], [36, -30], [70, -30], [70, -110]], LIT, { v: 0.05 }); if (!few) for (const [x, y, q, w] of [[-9, -87, 2.2, 1.7], [-1.6, -83.4, 1.5, 1.3], [7, -88, 1.7, 1.4], [13.6, -84.6, 1.3, 1.1], [-16, -82.6, 1.3, 1.2]]) h.dab(x, y, q, w, 0, FRECK, { v: 0, tk: 0, n: 7 });
-    h.flat([...SMILE, [44, -52], [44, -30], [-44, -30], [-44, -51]], S, { v: -0.36, tk: 0.5 }); });
+    h.flat([...MOUTH, [44, -47], [44, -30], [-44, -30], [-44, -46]], S, { v: -0.36, tk: 0.5 }); });
   if (!few) nose(h, [-11, -61, 1], [12, -61.4, -1], 0.7);
-  h.slit(SMILE, few ? 3 : 2, { col: LINE, w: q => Math.pow(Math.sin(Math.PI * q), 0.42) }); }
+  h.slit(MOUTH, few ? 3 : 2, { col: LINE, w: q => Math.pow(Math.sin(Math.PI * q), 0.42) }); }
 function sings(h, o) { const { rim, roof } = hole(o.open); h.hole([...rim, ...roof.slice(1, -1).reverse()], null, { col: C.throat, deep: 2.6, cut: 0, rim: DIM }); }
 /* a bead. It is taller than wide, and on the side of the nose it has a pale crescent. It cannot be shut: it goes in, and a dimple is left. Where it looks one sees by the bead itself, for it is all pupil */
 function bead(h, [x, y, rx, ry], i, lid, look, o) { const q = o.far ? 1.34 : 1, n = i ? -1 : 1, e = h.at(x, y, q, -6 * n), gone = lid < -0.5; e.flat(ell(0, 0.5, rx * 1.4, ry * 1.34, 0, 18), DIM, { v: i ? 0.12 : -0.1, cut: 0, tk: 0.2 });
@@ -59,7 +59,7 @@ const draw = (h, o, to) => { const eyes = EYES.map((e, i) => [e[0], e[1] - o.ope
 // the face for the ladder: without its feathers nobody would know it
 const face = (h, o) => { gills(h.at(0, -o.open * 3), o); return draw(h, { ...o, part: 1 }, n => n === 'head' || n === 'eyes' || n === 'inside'); };
 
-CAST.kind('axolotl', draw, { seed: 4021, wide: 215, fit: 0.75, box: [-140, -138, 140, 100], lid: 0.5, sings: {}, eyes: EYES, pupil: 'dot', mouth: { corners: [[-29.6, -56.2], [30.4, -56.8]], root: [0.6, -46] }, nose: [0.6, -61, 4], belly: [0, -32, 24, 11], hat: [0.4, -92, 0, 0.8], pad: 92, water: -62, warts: [[-30, -76, 2], [58, -56, 2.4], [8, -88, 1.8]], face });
+CAST.kind('axolotl', draw, { seed: 4021, wide: 215, fit: 0.75, box: [-140, -138, 140, 100], lid: 0.5, sings: {}, eyes: EYES, pupil: 'dot', mouth: { corners: [[-29.4, -51], [30.2, -51.4]], root: [0.6, -46] }, nose: [0.6, -61, 4], belly: [0, -32, 24, 11], hat: [0.4, -92, 0, 0.8], pad: 92, water: -62, warts: [[-30, -76, 2], [58, -56, 2.4], [8, -88, 1.8]], face });
 const pose = a => CAST.pose(a, CAST.KINDS.axolotl);
 // its voice: the feathers flick back, one after the other. Three whole pictures, first, second, third
 beside('axolotl', 'P', 'axolotl.wave', { one: { wave: [1, 0.4, 0] }, two: { wave: [0.1, 0.6, 1] } });
