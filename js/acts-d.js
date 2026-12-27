@@ -53,7 +53,8 @@
   // Everything there is to see is painted once, and stamped from then on: PIC below says what there is. Each is drawn as if it were 100 units
   // large, about (0, 0): its middle, or the ground for whatever stands on it. at: how large it usually is, as a share of the pond.
   // fn(c, B, i, m): B the colours, m whose, i which one of n.
-  const PIC = {},
+  const OUT = TE.paperActs2, // the same things out of paper: as soon as there is any, that is what is painted
+    PIC = {},
     made = new Map(),
     was = { U: 0, W: 0, H: 0, dpr: 0, pond: '' }; // for which pond, and how large
   const paper = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.ceil(w)), height: Math.max(1, Math.ceil(h)) });
@@ -61,7 +62,7 @@
     const key = id + '.' + m + '.' + i;
     let p = made.get(key);
     if (p) return p;
-    if ((p = TE.paperActs2.pic(id, m, i))) return made.set(key, p) && p; // out of paper
+    if ((p = OUT.pic(id, m, i))) return made.set(key, p) && p; // out of paper
     const q = PIC[id],
       [l, t, w, h] = q.box,
       k = Math.min(5, (q.at * V.U * V.dpr * 1.1) / 100),
@@ -75,7 +76,7 @@
     return p;
   }
   // The same picture in the light of the hour, for whatever is not a light itself.
-  const lit = (p, own = 0.35) => p.paper ? TE.paperActs2.lit(p) : TE.light.lit('d.' + p.key, p.cv, 'near', 1, p.k, { tall: true, own, plain: 0.25 });
+  const lit = (p, own = 0.35) => p.paper ? OUT.lit(p) : TE.light.lit('d.' + p.key, p.cv, 'near', 1, p.k, { tall: true, own, plain: 0.25 });
   // z: how large, x, y: where. turn: radians, and sx, sy squash it.
   function stamp(c, p, x, y, z, turn = 0, sx = 1, sy = 1, cv = p.cv) {
     const k = z / 100;
@@ -133,14 +134,14 @@
     return cv;
   };
   const shine = (c, rgb, x, y, rx, ry, a) => {
-    if (a < 0.01) return;
+    if (a < 0.01 || OUT.shine(c, rgb, x, y, rx, ry, a)) return;
     c.globalAlpha = Math.min(1, a);
     c.drawImage(glow(rgb), x - rx, y - ry, rx * 2, ry * 2);
     c.globalAlpha = 1;
   };
   // The edges of the picture in one colour, and in the middle only so much of it: 0 is nothing, 1 is as much as at the edges.
   const rim = (c, rgb, a, W, H, middle = 0) => {
-    if (a < 0.01) return;
+    if (a < 0.01 || OUT.rim(c, rgb, a, W, H, middle)) return;
     const key = 'rim.' + rgb + '.' + middle;
     let cv = made.get(key);
     if (!cv) {
@@ -615,7 +616,7 @@
     },
     front(c, W, H, U) {
       drawLoose(c, U, 1);
-      if (!dots.length) return;
+      if (!dots.length || OUT.snips(c, dots, U)) return;
       for (let k = 0; k < INKS.length; k++) {
         let some = false;
         for (const p of dots) {
@@ -1040,6 +1041,7 @@
     s.bolts.push({ t: 0, w: 1, a: 0, m: s.mod, life: 0.36, ...o, P, twigs });
   }
   function drawBolt(c, b, U) {
+    if (OUT.bolt(c, b, U)) return;
     const B = BLOOD[b.m],
       k = b.t / b.life,
       a = V.calm ? Math.sin(Math.min(1, k) * Math.PI) * 0.8 : b.t < 0.06 ? 1 : b.t < 0.085 ? 0.25 : k < 0.45 ? 1 : Math.max(0, (1 - k) / 0.55),
@@ -1083,6 +1085,7 @@
   }
   // Something catches the light: a star with four points.
   function glint(c, x, y, r, col) {
+    if (OUT.glint(c, x, y, r, col)) return;
     c.beginPath();
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4 - Math.PI / 2,
@@ -1095,6 +1098,7 @@
   }
   // And where it hits, for a moment, there is nothing to be seen but a star with a great many of them.
   function drawZap(c, b, U) {
+    if (OUT.zap(c, b, U)) return;
     const k = b.t / 0.17;
     if (k >= 1 || b.quiet) return;
     const B = BLOOD[b.m],
@@ -1164,7 +1168,7 @@
             p = pic('cloud', s.mod, q.i);
           c.globalAlpha = Math.min(1, k * 2) * s.roof;
           if (!still) stamp(c, p, x, y, z / 1.6, 0, 1, 1, lit(p, 0.5));
-          if (q.lit > 0.02) {
+          if (q.lit > 0.02 && !OUT.lightcloud(c, stamp, q, s.mod, x, y, z / 1.6, s.roof)) {
             c.globalCompositeOperation = 'lighter';
             c.globalAlpha = 0.75 * q.lit * s.roof;
             stamp(c, p, x, y, z / 1.6);
@@ -1181,7 +1185,7 @@
     },
     // each of them lights the pond, for a blink, and most of all where it is
     front(s, c, W, H, U) {
-      if (s.flash <= 0.01 || !s.at) return;
+      if (s.flash <= 0.01 || !s.at || OUT.flash(c, W, H, s.flash, s.B.glow)) return;
       c.globalCompositeOperation = 'lighter';
       shine(c, s.B.glow, s.at.x, s.at.y, U * 0.95, U * 0.95, (V.calm ? 0.24 : 0.52) * s.flash * s.flash);
       c.globalCompositeOperation = 'source-over';
@@ -1787,6 +1791,7 @@
   }
   const rime = thick =>
     sheet('rime' + thick, (c, W, H, U) => {
+      if (OUT.rime(c, W, H, U, thick)) return;
       const r = seeded(17),
         d = U * (thick ? 0.2 : 0.11);
       for (const [x0, y0, x1, y1] of [[0, 0, d, 0], [W, 0, W - d, 0], [0, 0, 0, d * 0.8], [0, H, 0, H - d]]) {
@@ -1813,7 +1818,7 @@
         c.stroke();
       }
       void r;
-    });
+    }, OUT.on ? 9 : 1.5);
   // Leaves hang in from above, and stand in the corners. thick: a good many more of them, and larger.
   PIC.big = {
     // the leaf of something that has been told not to grow any further
@@ -1964,17 +1969,19 @@
       y = p.y - q.size * (q.guest ? 0 : q.hero ? 1.45 : 1.35) - z * 0.2,
       e = pic('cloud', 'storm', 1);
     // three drops at a time
-    c.globalAlpha = 0.85 * k;
-    c.beginPath();
-    for (let i = 0; i < 4; i++) {
-      const d = (V.t * (V.calm ? 0.8 : 1.9) + i * 0.27) % 1;
-      c.moveTo(x + (i - 1.5) * z * 0.28, y + z * (0.12 + d * 0.62));
-      c.lineTo(x + (i - 1.5) * z * 0.28 - z * 0.02, y + z * (0.12 + d * 0.62) + z * 0.1);
+    if (!OUT.rain(c, x, y, z, V.t * (V.calm ? 0.8 : 1.9))) {
+      c.globalAlpha = 0.85 * k;
+      c.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const d = (V.t * (V.calm ? 0.8 : 1.9) + i * 0.27) % 1;
+        c.moveTo(x + (i - 1.5) * z * 0.28, y + z * (0.12 + d * 0.62));
+        c.lineTo(x + (i - 1.5) * z * 0.28 - z * 0.02, y + z * (0.12 + d * 0.62) + z * 0.1);
+      }
+      c.lineCap = 'round';
+      c.lineWidth = Math.max(1.6, U * 0.004);
+      c.strokeStyle = '#d4ecf8';
+      c.stroke();
     }
-    c.lineCap = 'round';
-    c.lineWidth = Math.max(1.6, U * 0.004);
-    c.strokeStyle = '#d4ecf8';
-    c.stroke();
     c.globalAlpha = k;
     stamp(c, e, x, y, z * 0.62 * (0.6 + 0.4 * k), 0, 1, 1, lit(e, 0.6));
     c.globalAlpha = 1;
@@ -2074,6 +2081,7 @@
       const a = moonAt(),
         R = V.moon.r * U,
         k = s.k * (0.12 + 0.88 * s.bright * s.bright) * (V.calm ? 1 : 0.93 + 0.07 * Math.sin(V.t * 1.3));
+      if (OUT.beams(c, a, R, k, W, H, U)) return;
       // three shafts of it, that get wider on their way down
       c.globalCompositeOperation = 'lighter';
       const beam = made.get('beam') || (made.set('beam', beamArt()), made.get('beam'));
@@ -2178,6 +2186,7 @@
     });
   }
   function coinLight(c, r, U) {
+    if (OUT.sunk(c, r, U)) return;
     const k = r.t / r.life,
       a = Math.min(1, r.t / 0.08) * (1 - k),
       z = U * r.z;
@@ -2424,6 +2433,7 @@
       for (const r of s.shocks) {
         const k = r.t / 0.4,
           R = U * (0.05 + 0.24 * eOut(k));
+        if (OUT.shock(c, r, U)) continue;
         c.beginPath();
         c.arc(r.x, r.y, R, 0, TAU);
         c.lineWidth = U * 0.02 * (1 - k);
@@ -2704,6 +2714,7 @@
       const q = V.hero,
         k = Math.min(1, (s.time - s.flare) * 3) * s.k,
         beat = V.calm ? 0.8 : 0.72 + 0.28 * Math.sin(V.t * 3.1);
+      if (OUT.belly(c, s.mod, q.x + q.dx, q.y + q.dip - q.hop - q.size * 0.3, q.size * 0.66, q.size * 0.54, (0.42 + 0.3 * s.hot) * beat * k)) return;
       c.globalCompositeOperation = 'lighter';
       shine(c, s.mod === 'frost' ? '110,180,255' : BLOOD[s.mod === 'moon' || s.mod === 'storm' ? 'ember' : s.mod].glow, q.x + q.dx, q.y + q.dip - q.hop - q.size * 0.3, q.size * 0.66, q.size * 0.54, (0.42 + 0.3 * s.hot) * beat * k);
       c.globalCompositeOperation = 'source-over';
@@ -2723,7 +2734,7 @@
     },
     // one number for each of them, and it grows
     front(s, c, W, H, U) {
-      if (s.mod === 'moon') {
+      if (s.mod === 'moon' && !OUT.on) {
         c.globalCompositeOperation = 'lighter';
         let n = 1;
         for (const r of rests) if (r.id === 'candle') n++;
@@ -2885,7 +2896,8 @@
         y = lerp(b.by.y, b.y, hop);
       c.quadraticCurveTo((b.by.x + x) / 2, (b.by.y + y) / 2 - U * 0.03, x, y);
       c.lineCap = 'round';
-      for (const [w, col] of [[0.016, HEAT[m][0]], [0.008, HEAT[m][1]], [0.003, HEAT[m][2]]]) {
+      if (OUT.on) c.globalAlpha = 1;
+      if (!OUT.trail(c, b.by.x, b.by.y, x, y, m, U, b.t)) for (const [w, col] of [[0.016, HEAT[m][0]], [0.008, HEAT[m][1]], [0.003, HEAT[m][2]]]) {
         c.lineWidth = U * w;
         c.strokeStyle = col;
         c.stroke();
@@ -3108,6 +3120,7 @@
         side = (d, q) => c.bezierCurveTo(x + d * w * 0.42 * q, y - h * 0.02, x + d * w * 0.16 * q + lean * 0.5, y - h * 0.42, x + d * w * 0.03 * q + lean, y - h),
         body = mix(L.water[1], '#5fb7b4', 0.4 - 0.2 * L.night),
         light = mix(body, '#e8fbf2', 0.42);
+      if (!OUT.tide(c, x, y, w, h, lean, k, L)) {
       c.globalAlpha = Math.min(1, k * 1.5);
       for (const [q, col] of [[1, mix(body, L.water[2], 0.35)], [0.84, body], [0.4, light]]) {
         c.beginPath();
@@ -3133,6 +3146,7 @@
       c.stroke();
       c.setLineDash([]);
       c.globalAlpha = 1;
+      }
       if ((s.drip = (s.drip || 0) - (s.eat || s.end ? 0 : 1)) < 0) {
         // and whatever has let go of the rest of it
         s.drip = V.calm ? 14 : 4;
@@ -3298,7 +3312,7 @@
             c.globalAlpha = 1;
           }
         }
-        if (m === 'frost') {
+        if (m === 'frost' && !OUT.hoop(c, b, r, back)) {
           c.beginPath();
           c.ellipse(b.x, b.y, r * 1.64, r * 0.4, -0.28, back ? Math.PI : 0, back ? TAU : Math.PI);
           for (const [w, col] of [[0.24, 'rgba(210,242,255,.34)'], [0.06, 'rgba(255,255,255,.7)']]) {
@@ -3313,7 +3327,7 @@
     const beat = V.calm ? 1 : 0.92 + 0.08 * Math.sin(V.t * 4);
     const far = r * (2.2 + 0.4 * s.hot);
     shine(c, s.B.glow, b.x, b.y, far, far, (0.46 + 0.1 * s.bright + 0.2 * s.hot) * beat);
-    if (s.grand) {
+    if (s.grand && !OUT.rays(c, b, r)) {
       // rays, as in the pictures
       c.beginPath();
       for (let i = 0; i < 12; i++) {
@@ -3386,6 +3400,7 @@
   };
   // For whoever is on nights. Neither of these is for sale.
   TE.toads.HATS.miner = c => {
+    if (OUT.hat(c, 'miner')) return;
     c.save();
     c.lineJoin = c.lineCap = 'round';
     c.lineWidth = 3;
@@ -3423,6 +3438,7 @@
   };
   TE.toads.HAT_TALL.miner = 28;
   TE.toads.HATS.mortar = c => {
+    if (OUT.hat(c, 'mortar')) return;
     c.save();
     c.lineJoin = c.lineCap = 'round';
     c.lineWidth = 3;
@@ -3550,7 +3566,7 @@
     },
     // the Sun is low, and comes in from the side
     middle(s, c, W, H) {
-      if (s.mod === 'moon') return;
+      if (s.mod === 'moon' || OUT.evening(c, W, H, V.U, s.mod === 'ember', s.k)) return;
       c.globalCompositeOperation = 'lighter';
       c.globalAlpha = s.k * (V.calm ? 0.9 : 0.86 + 0.14 * Math.sin(V.t * 0.8)) * (s.grand ? 1.1 : 1);
       c.drawImage(evening(s.mod === 'ember'), 0, 0, W, H);
@@ -3571,7 +3587,7 @@
         c.beginPath();
         c.moveTo(p.m.x, p.m.y);
         c.quadraticCurveTo(cx, cy, p.x, p.y);
-        for (const [w, col] of [[2.6, pale ? 'rgba(204,198,255,.38)' : 'rgba(255,190,50,.42)'], [1.1, pale ? 'rgba(246,243,255,.85)' : 'rgba(255,238,150,.9)']]) {
+        if (!OUT.gilt(c, p, cx, cy, k, U, pale)) for (const [w, col] of [[2.6, pale ? 'rgba(204,198,255,.38)' : 'rgba(255,190,50,.42)'], [1.1, pale ? 'rgba(246,243,255,.85)' : 'rgba(255,238,150,.9)']]) {
           c.lineWidth = Math.max(1, p.w * w * k * (p.faint ? 0.8 : 1));
           c.strokeStyle = col;
           c.globalAlpha = k * (p.faint ? 0.35 : 1);
@@ -3608,12 +3624,14 @@
         c.globalCompositeOperation = 'lighter';
         c.save();
         c.transform(1, 0, -0.45, 1, 0, 0);
-        const g = c.createLinearGradient(x, 0, x + U * 0.42, 0);
-        g.addColorStop(0, `rgba(${s.B.glow},0)`);
-        g.addColorStop(0.7, `rgba(${s.B.glow},.26)`);
-        g.addColorStop(1, `rgba(${s.B.glow},0)`);
-        c.fillStyle = g;
-        c.fillRect(x, -10, U * 0.42, H + 20);
+        if (!OUT.sweep(c, x, U, H, s.B.glow)) {
+          const g = c.createLinearGradient(x, 0, x + U * 0.42, 0);
+          g.addColorStop(0, `rgba(${s.B.glow},0)`);
+          g.addColorStop(0.7, `rgba(${s.B.glow},.26)`);
+          g.addColorStop(1, `rgba(${s.B.glow},0)`);
+          c.fillStyle = g;
+          c.fillRect(x, -10, U * 0.42, H + 20);
+        }
         c.restore();
         c.globalCompositeOperation = 'source-over';
       }
@@ -3655,6 +3673,7 @@
     if (!p.n || k <= 0) return;
     const z = U * 0.05,
       jump = V.calm ? 0 : Math.max(0, 1 - (V.t - p.hit) / 0.16);
+    if (OUT.pile(c, p, U, k, jump)) return;
     c.globalAlpha = Math.min(1, k * 1.5);
     oval(c, p.x, p.y + z * 0.1, z * 0.75, z * 0.26);
     c.fillStyle = 'rgba(8,40,52,.35)';
@@ -3860,6 +3879,7 @@
           { x, y, z } = g.p,
           r = z * 0.78,
           a = -Math.PI / 2 + eOut(Math.min(1, g.t / 1.1)) * TAU * (V.calm ? 1 : 2);
+        if (OUT.clock(c, x, y - z * 0.5, r, a, k)) continue;
         c.globalCompositeOperation = 'lighter';
         shine(c, BLOOD.moss.glow, x, y - z * 0.5, z, z, 0.55 * k);
         c.globalCompositeOperation = 'source-over';
@@ -3936,6 +3956,7 @@
     const y0 = V.waterY(0.5),
       top = H * 0.02,
       ribs = 7;
+    if (OUT.glass(c, W, H, U, k, y0)) return;
     c.save();
     c.globalAlpha = 0.85 * k;
     c.beginPath();

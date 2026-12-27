@@ -137,7 +137,7 @@
   PIC.cloud = {
     box: [-116, -78, 114, 54],
     at: 0.5,
-    fn(h, i, m) {
+    fn(h, i, m, sky = SKY[m]) {
       const r = n => hash(n + i * 31, 5),
         L = Array.from({ length: 7 }, (_, j) => {
           const u = (j + 0.5) / 7,
@@ -146,10 +146,9 @@
         }),
         low = Array.from({ length: 5 }, (_, j) => [lerp(-70, 70, j / 4) + r(j + 40) * 14 - 7, 15 + r(j + 50) * 7 - Math.abs(j - 2) * 4, 17 + r(j + 60) * 11]),
         sheet = (dx, dy, k, list = L) => many(...list.map(([x, y, z]) => ell(x + dx, y + dy, z * k, z * k * 0.94, 0, 15)));
-      h.piece(sheet(0, 0, 1, [...L, ...low]), SKY[m][2], { lift: 3, edge: 0.8, turn: 17 });
-      const mid = h.piece(sheet(5, -11, 0.86), SKY[m][1], { lift: 2.4, edge: 0.7, turn: 17 });
-      void mid;
-      h.piece(sheet(12, -20, 0.58, L.filter((_, j) => (j + i) % 3 !== 1)), SKY[m][0], { lift: 1.8, edge: 0.7, turn: 17 });
+      h.piece(sheet(0, 0, 1, [...L, ...low]), sky[2], { lift: 3, edge: 0.8, turn: 17 });
+      h.piece(sheet(5, -11, 0.86), sky[1], { lift: 2.4, edge: 0.7, turn: 17 });
+      h.piece(sheet(12, -20, 0.58, L.filter((_, j) => (j + i) % 3 !== 1)), sky[0], { lift: 1.8, edge: 0.7, turn: 17 });
     }
   };
   // A fly that was in the way. It is done to a turn, and is not sorry.
@@ -448,15 +447,22 @@
       }
       // one with holes in it, that somebody has paid extra for
       strip(h, [[0, 8], [2, -20], [0, -50]], [8, 7], G, { v: -0.2 });
-      const L = [[0, -28, 1], [-30, -20], [-46, -28, 1], [-52, -40, 1], [-74, -42], [-80, -58, 1], [-50, -66, 1], [-60, -74, 1], [-82, -76], [-86, -92, 1], [-53, -96, 1], [-62, -106, 1], [-78, -112], [-78, -128, 1], [-45, -122, 1], [-54, -136, 1], [-60, -146], [-50, -158, 1], [-20, -144, 1], [-18, -164], [0, -188, 1]],
-        R = L.slice(1, -1).reverse().map(([x, y, s], j) => [-x + (j % 3) - 1, y + (j % 4), ...(s ? [1] : [])]),
-        hole = (x, y, a) => ell(x, y, 4.6, 9, a, 9),
-        p = h.piece(holed([...L, ...R], hole(-24, -76, 34), hole(25, -78, -36), hole(-22, -108, 30), hole(24, -109, -34)), G, { lift: 3, edge: 0.9 });
+      // five fingers on either side: where one of them starts, how far it goes, and where it is on its way there
+      const half = d => {
+          const L = [];
+          for (const [y, x1, y1, w] of [[-40, 66, -34, 17], [-68, 86, -70, 17], [-98, 88, -106, 16], [-126, 74, -139, 15], [-152, 44, -166, 13]]) {
+            const x0 = 26 - (y < -140 ? 10 : 0);
+            L.push([d * x0, y + w * 0.62, 1], [d * lerp(x0, x1, 0.55), lerp(y, y1, 0.5) + w * 0.86], [d * x1 * 0.95, y1 + w * 0.5], [d * x1, y1 - w * 0.2, 1], [d * lerp(x0, x1, 0.6), lerp(y, y1, 0.8) - w * 0.62], [d * (x0 + 4), y - w * 0.5]);
+          }
+          return L;
+        },
+        R = half(1),
+        hole = (x, y, a) => ell(x, y, 4.2, 8.4, a, 9),
+        p = h.piece(holed([[0, -26, 1], ...R, [0, -190, 1], ...half(-1).reverse()], hole(-19, -84, 38), hole(20, -86, -38), hole(-18, -114, 34), hole(19, -115, -34)), G, { lift: 3, edge: 0.9 });
       h.on(p, () => {
-        h.flat([[0, -10, 1], [2, -100], [0, -195, 1], [-120, -195, 1], [-120, 0, 1]], G, { v: -0.4 });
-        h.flat([[14, -190], [52, -150], [60, -100], [70, -50], [110, -40], [110, -190]], G, { v: 0.34 });
-        for (const y of [-52, -82, -112]) for (const d of [-1, 1]) h.slit([[0, y + 6], [d * 28, y - 4], [d * 60, y - 16]], 2.4, G, d < 0 ? -0.75 : -0.35);
-        h.flat(band([[0, -26], [1, -110], [0, -180]], [4.4, 3.4, 1.4]), G, { v: 0.6 });
+        h.flat([[0, -10, 1], [2, -100], [0, -195, 1], [-120, -195, 1], [-120, 0, 1]], G, { v: -0.55 });
+        for (const [y, x, y1] of [[-46, 56, -37], [-74, 76, -73], [-104, 78, -109], [-132, 64, -142]]) for (const d of [-1, 1]) h.flat(band([[0, y + 7], [d * x * 0.5, lerp(y, y1, 0.5) + 2], [d * x, y1]], [3.4, 2.4, 0.8]), G, { v: d < 0 ? 0.1 : 0.75 });
+        h.flat(band([[0, -20], [1, -110], [0, -184]], [5, 3.8, 1.4]), G, { v: 0.8 });
       });
     }
   };
@@ -716,5 +722,678 @@
         h.flat([[-60, -4], [-43, 12], [-24, 34], [4, 49], [4, 70], [-60, 70]], '#0d2430', { a: 0.3, tk: 0 });
       });
     }
+  };
+
+  /* ---------- by hand, and every time anew ---------- */
+  // What is as large as the pond or never the same twice. A way is a line round something; lay() puts paper there, with its shadow to the lower left
+  // and its lit edge to the upper right, both of them as wide as e.
+  const way = (list, closed = true) => {
+      const p = new Path2D();
+      list.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+      if (closed) p.closePath();
+      return p;
+    },
+    ways = lists => {
+      const p = new Path2D();
+      for (const l of lists) p.addPath(way(l));
+      return p;
+    },
+    SHADE = 'rgba(6,18,24,.4)';
+  function lay(c, p, col, e = 1.2, o = {}) {
+    const at = (x, y, q) => {
+      c.translate(x, y);
+      c.fillStyle = q;
+      c.fill(p, o.rule || 'nonzero');
+      c.translate(-x, -y);
+    };
+    if (o.shade !== 0) at(-0.85 * e, e, o.shade || SHADE);
+    if (o.edge !== 0) at(0.42 * e, -0.46 * e, o.edge || both(col, '#fffbe8', 0.55));
+    c.fillStyle = col;
+    c.fill(p, o.rule || 'nonzero');
+  }
+  const thick = () => clamp(V.U * 0.0021, 0.9, 2),
+    // a strip along a line, w0 wide where it starts and w1 where it ends
+    along = (L, w0, w1) => {
+      const n = L.length - 1,
+        side = d =>
+          L.map((p, i) => {
+            const a = L[Math.max(0, i - 1)],
+              b = L[Math.min(n, i + 1)],
+              l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+              w = (lerp(w0, w1, i / n) * d) / 2 / l;
+            return [p[0] - (b[1] - a[1]) * w, p[1] + (b[0] - a[0]) * w];
+          });
+      return [...side(1), ...side(-1).reverse()];
+    },
+    bow = (x0, y0, cx, cy, x1, y1, n = 10, from = 0, to = 1) =>
+      Array.from({ length: n + 1 }, (_, i) => {
+        const u = lerp(from, to, i / n),
+          v = 1 - u;
+        return [v * v * x0 + 2 * u * v * cx + u * u * x1, v * v * y0 + 2 * u * v * cy + u * u * y1];
+      }),
+    // four times a second it is somewhere else, and in between it stays where it is
+    beat = (n, v = 4) => (V.calm ? 0 : Math.floor(V.t * v) % n),
+    rgbs = new Map(),
+    paint = rgb => rgbs.get(rgb) || (rgbs.set(rgb, both(hex(rgb.split(',').map(Number)), '#e8d5a0', 0.18)), rgbs.get(rgb));
+
+  // A light: three flat discs on each other. How strong it is says how large they are.
+  const DISC = [0, 1, 2].map(j =>
+    way(
+      Array.from({ length: 21 }, (_, i) => {
+        const a = (i / 21) * TAU + j,
+          r = [1, 0.7, 0.42][j] * (0.965 + 0.07 * hash(i, 60 + j));
+        return [Math.cos(a) * r, Math.sin(a) * r];
+      })
+    )
+  );
+  P.shine = (c, rgb, x, y, rx, ry, a) => {
+    if (!on()) return false;
+    const k = (0.5 + 0.38 * Math.sqrt(clamp(a))) * 0.92;
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    c.translate(x, y);
+    c.scale(rx * k, ry * k);
+    c.fillStyle = paint(rgb);
+    for (let j = 0; j < 3; j++) {
+      c.globalAlpha = [0.17, 0.21, 0.26][j] * (0.55 + 0.45 * clamp(a * 2));
+      c.fill(DISC[j]);
+    }
+    c.restore();
+    return true;
+  };
+  // Something catches the light. Two of its four points are turned away from it
+  const STAR = way(star(0, 0, 1, 0.26)),
+    HALF = way([[0, -1], [0, 0], [0.18, 0.18], [0, 1], [-0.18, 0.18], [-1, 0], [-0.18, -0.18]]);
+  P.glint = (c, x, y, r, col) => {
+    if (!on()) return false;
+    if (r < 0.8) return true;
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    c.translate(x, y);
+    c.scale(r, r);
+    c.translate(-0.09, 0.11);
+    c.fillStyle = 'rgba(6,18,24,.34)';
+    c.fill(STAR);
+    c.translate(0.09, -0.11);
+    c.fillStyle = col;
+    c.fill(STAR);
+    if (r > 4) {
+      c.fillStyle = 'rgba(120,96,60,.2)';
+      c.fill(HALF);
+    }
+    c.restore();
+    return true;
+  };
+  // Snippets, all of one colour at once.
+  const SNIPS = ['#fbf5e4', '#f0c94f', '#e07c30', '#b9c8e4', '#dceaea', '#e9c65a', '#c3d488', '#d3cbe6', '#c2402a', '#8d969c'];
+  P.snips = (c, list, U) => {
+    if (!on()) return false;
+    for (let k = 0; k < SNIPS.length; k++) {
+      let some = false;
+      for (const p of list) {
+        if (p.c !== k) continue;
+        if (!some) c.beginPath();
+        some = true;
+        const r = U * p.r * 1.35 * (1 - 0.75 * Math.pow(p.t / p.life, 2)) + 0.3,
+          a = (p.r * 9e3 + Math.floor(p.t * 9) * 0.8) % TAU,
+          s = Math.sin(a) * r,
+          o = Math.cos(a) * r;
+        c.moveTo(p.x + o, p.y + s);
+        c.lineTo(p.x - s * 0.62, p.y + o * 0.62);
+        c.lineTo(p.x - o * 0.9, p.y - s * 0.7);
+        c.lineTo(p.x + s * 0.7, p.y - o * 0.6);
+        c.closePath();
+      }
+      if (!some) continue;
+      c.fillStyle = SNIPS[k];
+      c.fill();
+    }
+    return true;
+  };
+
+  /* ---------- the edges of the pond ---------- */
+  // Sheets with a hole in the middle, and they are pushed in from outside. What the edge of the hole looks like says what it is: fire stands at the bottom,
+  // gold paper has been cut with the pinking shears, moss has got leaves. Only the night is tracing paper, and there is more of it.
+  const edges = new Map();
+  function edge(kind, W, H, U, j, frame) {
+    const key = [kind, W, H, j, frame].join();
+    let p = edges.get(key);
+    if (p) return p;
+    if (edges.size > 40) edges.clear();
+    const deep = U * { fire: [0.11, 0.076, 0.044], night: [0.15, 0.1, 0.05], rays: [0.034, 0.018, 0], leaves: [0.056, 0.034, 0] }[kind][j],
+      r = n => hash(n + frame * 97, 70 + j),
+      L = [],
+      wide = { fire: 0.075, night: 0.21, rays: 0.036, leaves: 0.068 }[kind] * U * (1 - j * 0.1),
+      f = kind === 'fire',
+      // once round: where, which way it goes there, how far that side comes in
+      sides = [[0, H, 1, 0, W, 0, -1, 1], [W, H, 0, -1, H, -1, 0, f ? 0.4 : 1], [W, 0, -1, 0, W, 0, 1, f ? -4 : 1], [0, 0, 0, 1, H, 1, 0, f ? 0.4 : 1]];
+    let m = 0;
+    for (const [x, y, dx, dy, l, nx, ny, k] of sides) {
+      const n = Math.max(3, Math.round(l / wide)),
+        at = (u, d) => [x + dx * l * u + nx * d * deep * k, y + dy * l * u + ny * d * deep * k];
+      for (let i = 0; i < n; i++, m++) {
+        const u = i / n,
+          v = (i + 1) / n;
+        if (f) {
+          // a lick of it, that leans to one side
+          const a = lerp(u, v, 0.3 + 0.5 * r(m + 500)),
+            q = (0.55 + 0.9 * r(m)) * (kind === 'fire' && dy ? 1 - 0.8 * (dy > 0 ? 1 - u : u) : 1);
+          L.push(at(u, 0.28), at(lerp(u, v, 0.14), 0.4 + q * 0.2), at(lerp(u, a, 0.62), 0.3 + q * 0.62), at(a, 0.35 + q), at(lerp(a, v, 0.3), 0.3 + q * 0.52), at(lerp(a, v, 0.7), 0.3 + q * 0.2));
+        } else if (kind === 'rays') L.push(at(u, 0.5), at(lerp(u, v, 0.5), 1));
+        else if (kind === 'leaves') L.push(at(u, 0.35), at(lerp(u, v, 0.12), 0.8), at(lerp(u, v, 0.4), 1.05), at(lerp(u, v, 0.8 + 0.1 * r(m)), 1.25 + 0.35 * r(m + 50)), at(lerp(u, v, 0.86), 0.8));
+        else for (let q = 0; q < 9; q++) L.push(at(lerp(u, v, q / 9), 0.55 + (0.45 + 0.25 * r(m)) * Math.sin((q / 9) * Math.PI)));
+      }
+    }
+    p = way(L);
+    p.rect(-W, -H, 3 * W, 3 * H);
+    edges.set(key, p);
+    return p;
+  }
+  const RIM = { '255,112,30': 'fire', '255,72,24': 'fire', '14,18,64': 'night', '255,190,50': 'rays', '110,190,60': 'leaves' },
+    RIMS = { fire: ['#c8472a', '#e8883a', '#f6d68a'], night: ['#1c2650', '#172045', '#131a3a'], rays: ['#c8902c', GOLD], leaves: ['#5b8f3a', '#86a94a'] };
+  P.rim = (c, rgb, a, W, H, middle = 0) => {
+    if (!on()) return false;
+    const kind = RIM[rgb] || 'rays',
+      night = kind === 'night',
+      k = clamp(a / { fire: 0.16, night: 0.4, rays: 0.24, leaves: 0.26 }[kind]),
+      far = V.U * (kind === 'fire' ? 0.2 : 0.13);
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    if (middle) {
+      c.globalAlpha = a * middle * (night ? 1 : 0.6);
+      c.fillStyle = RIMS[kind][0];
+      c.fillRect(-10, -10, W + 20, H + 20);
+      c.globalAlpha = 1;
+    }
+    RIMS[kind].forEach((col, j) => {
+      const q = 1 - soft(clamp(k * 1.3 - j * 0.15)),
+        f = kind === 'fire' ? (beat(3, 5) + j) % 3 : 0;
+      c.save();
+      c.translate(W / 2, H / 2 + (kind === 'fire' ? far * q : 0));
+      c.scale(1 + (2 * far * q) / W, 1 + (kind === 'fire' ? 0 : (2 * far * q) / H));
+      c.translate(-W / 2, -H / 2);
+      const p = edge(kind, W, H, V.U, j, f);
+      if (night) {
+        c.globalAlpha = 0.24;
+        c.fillStyle = col;
+        c.fill(p, 'evenodd');
+      } else lay(c, p, col, thick() * 1.2, { rule: 'evenodd' });
+      c.restore();
+    });
+    c.restore();
+    return true;
+  };
+  // Each of them lights the pond, for a blink.
+  P.flash = (c, W, H, k, rgb) => {
+    if (!on()) return false;
+    c.globalAlpha = V.calm ? 0.06 : k > 0.5 ? 0.2 : 0.09;
+    c.fillStyle = both(paint(rgb), LILY, 0.6);
+    c.fillRect(-10, -10, W + 20, H + 20);
+    c.globalAlpha = 1;
+    return true;
+  };
+  // A warm light in your stomach, for as long as it lasts: it shines through, so there is not much left of it but the middle.
+  P.belly = (c, m, x, y, rx, ry, k) => {
+    if (!on()) return false;
+    const q = 0.8 + 0.2 * clamp(k * 1.4);
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    c.translate(x, y);
+    HEAT[m].forEach((col, j) => {
+      c.save();
+      c.scale(rx * q * [0.95, 0.68, 0.4][j], ry * q * [0.95, 0.68, 0.4][j]);
+      c.globalAlpha = clamp(k * 4) * [0.3, 0.4, 0.6][j];
+      c.fillStyle = col;
+      c.fill(DISC[j]);
+      c.restore();
+    });
+    c.restore();
+    return true;
+  };
+  // Ice on a window is white paper that somebody has folded a few times and been at with the scissors. It is as large as the pond, and there is nothing
+  // in the middle of it.
+  P.rime = (c, W, H, U, much) => {
+    if (!on()) return false;
+    const e = U * (much ? 0.3 : 0.18),
+      h = new Hand(c, U * 0.1, 21),
+      at = [];
+    // where along the edge, which way is in, and how far one may go there
+    const go = (x, y, dx, dy, l, a) => {
+      const n = Math.max(3, Math.round(l / (U * 0.115)));
+      for (let i = 0; i <= n; i++) at.push([x + (dx * l * i) / n, y + (dy * l * i) / n, a, i === 0 || i === n ? 1 : i & 1 ? 0.66 : 0.4]);
+    };
+    go(0, 0, 1, 0, W, 90);
+    go(W, 0, 0, 1, H, 180);
+    go(W, H, -1, 0, W, 270);
+    go(0, H, 0, -1, H, 0);
+    // six arms, and each of them has got arms: the half of it that is in the picture
+    const flake = (x, y, r, turn, col, v, lift) => {
+      const arms = [];
+      for (let i = 0; i < 6; i++) {
+        const a = turn * RAD + (i / 6) * TAU,
+          p = (d, s) => [x + Math.cos(a) * d - Math.sin(a) * s, y + Math.sin(a) * d + Math.cos(a) * s];
+        arms.push([p(0, -r * 0.075), p(r * 0.94, -r * 0.05), p(r, 0), p(r * 0.94, r * 0.05), p(0, r * 0.075)].map(q => [...q, 1]));
+        for (const [d, l] of [[0.42, 0.34], [0.68, 0.22]])
+          arms.push([p(r * (d - 0.05), 0), p(r * (d + l * 0.75), -r * l), p(r * (d + l * 0.75 + 0.07), -r * l * 0.8), p(r * (d + 0.09), 0), p(r * (d + l * 0.75 + 0.07), r * l * 0.8), p(r * (d + l * 0.75), r * l)].map(q => [...q, 1]));
+      }
+      arms.push(ell(x, y, r * 0.3, r * 0.3, turn, 6).map(q => [...q, 1]));
+      h.piece(many(...arms), col, { v, lift, edge: 0.8, cut: 0, tex: 'chalk' });
+    };
+    // first a strip of it all the way round, with points
+    for (const [d, col, v] of [[0.36, '#a9cdd8', 0], [0.2, '#dbe9ea', 0.2]]) {
+      const L = [];
+      at.forEach(([x, y, a, k], i) => {
+        const q = at[(i + 1) % at.length],
+          s = Math.sin(a * RAD),
+          o = Math.cos(a * RAD),
+          l = e * d * (0.7 + 0.6 * k);
+        if (q[2] !== a) return void L.push([x + (o - s) * l * 0.8, y + (s + o) * l * 0.8, 1]);
+        const mx = (x + q[0]) / 2,
+          my = (y + q[1]) / 2,
+          b = 0.75 + 0.5 * hash(i, 31 + d * 100);
+        L.push([x + o * l * 0.55, y + s * l * 0.55, 1], [mx + o * l * b * 1.25, my + s * l * b * 1.25, 1]);
+      });
+      h.piece(holed([[-90, -90, 1], [W + 90, -90, 1], [W + 90, H + 90, 1], [-90, H + 90, 1]], L), col, { v, lift: 2.2, edge: 1, cut: 0, tex: 'chalk' });
+    }
+    at.forEach(([x, y, a, k], i) => {
+      if (k === 1 && i % 2 === 0 && at[(i + 1) % at.length][2] !== a) return; // the corner has got one already
+      if (!much && k < 0.6 && hash(i, 41) < 0.4) return;
+      flake(x, y, e * k * (0.8 + 0.18 * hash(i, 42)) * (k === 1 ? 1 : 0.95), a + 30 * hash(i, 43), i % 3 ? '#f1f5ec' : '#cfe3e8', 0.1, k === 1 ? 3 : 2.2);
+    });
+    return true;
+  };
+
+  /* ---------- storm ---------- */
+  // A cloud with a light in it, for a blink.
+  PIC.lightcloud = { box: PIC.cloud.box, at: 0.5, fn: (h, i, m) => PIC.cloud.fn(h, i, m, [LILY, BLOOD[m][0], BLOOD[m][1]]) };
+  P.lightcloud = (c, stamp, q, m, x, y, z, a) => {
+    if (!on()) return false;
+    if (q.lit < 0.3) return true;
+    c.globalAlpha = a;
+    stamp(c, P.keep('lightcloud', m, q.i), x, y, z);
+    return true;
+  };
+  const kept = new Map();
+  let size = '';
+  P.keep = (id, m, i = 0) => {
+    const now = [V.U, V.dpr].join();
+    if (now !== size) kept.clear();
+    size = now;
+    const key = id + m + i;
+    if (!kept.has(key)) kept.set(key, P.pic(id, m, i));
+    return kept.get(key);
+  };
+  // Lightning is a strip that somebody has cut in a hurry. It is there, it is thinner, and it is in pieces.
+  P.bolt = (c, b, U) => {
+    if (!on()) return false;
+    const [lit, col, dark] = BLOOD[b.m],
+      k = b.t / b.life,
+      e = thick(),
+      w = U * 0.021 * b.w,
+      thin = V.calm ? (k < 1 ? 0.6 : 0) : b.t < 0.06 ? 1 : b.t < 0.085 ? 0 : k < 0.5 ? 0.85 : k < 0.74 ? 0.5 : k < 1 ? 0.24 : 0;
+    if (thin) {
+      const lay2 = (q, col, o) => lay(c, ways([along(b.P, w * 1.3 * q * thin, w * 0.4 * q * thin), ...b.twigs.map(t => along(t, w * 0.62 * q * thin, w * 0.12 * thin))]), col, e, o);
+      lay2(1.25, b.m === 'storm' ? '#e8c65c' : col, { edge: dark, shade: 'rgba(6,18,24,.5)' });
+      lay2(0.55, b.m === 'moon' || b.m === 'frost' || b.m === 'storm' ? '#fdf8e6' : both(lit, '#fffbe8', 0.5), { shade: 0, edge: 0 });
+    }
+    // in the light of the Moon it stays for a while, as a thread
+    if (b.m === 'moon' && b.t > 0.2 && b.t < 1.5) {
+      const n = b.P.length - 1,
+        whole = 1 - 0.8 * ramp(b.t, 0.6, 1.5);
+      lay(c, ways(b.P.slice(1).map((p, i) => along([b.P[i], [lerp(b.P[i][0], p[0], whole), lerp(b.P[i][1], p[1], whole)]], Math.max(1.4, U * 0.004), Math.max(1.4, U * 0.004)))), lit, e * 0.6);
+      for (let i = 1; i < n; i += 2) P.glint(c, b.P[i][0], b.P[i][1], U * 0.018 * whole, '#fdf8e6');
+    }
+    return true;
+  };
+  P.zap = (c, b, U) => {
+    if (!on()) return false;
+    const k = b.t / 0.17;
+    if (k >= 1 || b.quiet) return true;
+    const [lit, col] = BLOOD[b.m],
+      [x, y] = b.P[b.P.length - 1],
+      R = U * 0.072 * b.w * (k < 0.33 ? 0.8 : k < 0.7 ? 1.1 : 0.7);
+    for (const [r, q] of [[1, b.m === 'storm' ? '#e8c65c' : col], [0.66, lit], [0.36, '#fdf8e6']])
+      lay(c, way(round(18, (a, i) => { const d = R * r * (i & 1 ? 0.5 : 0.86 + 0.24 * Math.sin(i * 5.3 + b.a)); return [x + Math.cos(a + b.a) * d, y + Math.sin(a + b.a) * d]; })), q, thick());
+    return true;
+  };
+  // The cloud that has not finished: three drops at a time.
+  P.rain = (c, x, y, z, t) => {
+    if (!on()) return false;
+    const L = [];
+    for (let i = 0; i < 4; i++) {
+      const d = (Math.floor(t * 9 + i * 2.4) % 9) / 9,
+        a = x + (i - 1.5) * z * 0.28 - d * z * 0.05,
+        b = y + z * (0.14 + d * 0.66),
+        r = z * 0.03;
+      L.push([[a + r * 0.4, b - r * 3], [a + r, b], [a, b + r], [a - r, b]]);
+    }
+    lay(c, ways(L), '#bfdbe2', 1);
+    return true;
+  };
+
+  /* ---------- frost ---------- */
+  // The others feel it: a hoop, cut thinner until it comes apart.
+  P.shock = (c, r, U) => {
+    if (!on()) return false;
+    const k = r.t / 0.4,
+      R = U * (0.05 + 0.24 * (1 - Math.pow(1 - k, 3))),
+      w = U * 0.02 * (1 - k * 0.8),
+      parts = k < 0.45 ? 1 : k < 0.75 ? 3 : 5,
+      L = [];
+    for (let i = 0; i < parts; i++) {
+      const a0 = (i / parts) * TAU + r.x,
+        a1 = a0 + (TAU / parts) * (parts > 1 ? 0.72 : 1),
+        n = Math.ceil(34 / parts);
+      L.push(along(Array.from({ length: n + 1 }, (_, j) => [r.x + Math.cos(lerp(a0, a1, j / n)) * R, r.y + Math.sin(lerp(a0, a1, j / n)) * R]), w, w));
+    }
+    lay(c, ways(L), '#e4eeec', thick());
+    return true;
+  };
+
+  /* ---------- moon ---------- */
+  // Three shafts of light, and each of them is two long strips with one edge that somebody has cut without a ruler.
+  P.beams = (c, a, R, k, W, H, U) => {
+    if (!on()) return false;
+    if (k < 0.03) return true;
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    [[0.36, 0.36, 1], [0.12, 0.22, 0.8], [0.62, 0.2, 0.8]].forEach(([to, wide, b], j) => {
+      const x = to * W - a.x,
+        y = H * 0.94 - a.y,
+        l = Math.hypot(x, y) * Math.min(1, 0.4 + k * 1.2);
+      c.save();
+      c.translate(a.x, a.y);
+      c.rotate(Math.atan2(y, x) - Math.PI / 2);
+      for (const q of [1, 0.6]) {
+        const w = wide * W * q * 0.5;
+        c.globalAlpha = (0.05 + 0.07 * clamp(k)) * b;
+        c.fillStyle = q === 1 ? '#c9c4e6' : '#efe9f0';
+        c.beginPath();
+        c.moveTo(-w * 0.3, R * 0.7);
+        for (let i = 1; i <= 4; i++) c.lineTo(-w * (0.3 + 0.7 * (i / 4)) * (0.95 + 0.1 * hash(i, j + 3)), lerp(R * 0.7, l, i / 4));
+        c.lineTo(-w * 0.35, l * (1.015 + 0.02 * hash(j, 8)));
+        c.lineTo(w * 0.4, l * 0.985);
+        for (let i = 4; i; i--) c.lineTo(w * (0.3 + 0.7 * (i / 4)) * (0.95 + 0.1 * hash(i, j + 13)), lerp(R * 0.7, l, i / 4));
+        c.lineTo(w * 0.3, R * 0.7);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    });
+    c.restore();
+    return true;
+  };
+  // The water stands up to have a look: three sheets of it, and slivers on their way up.
+  P.tide = (c, x, y, w, h, lean, k, L) => {
+    if (!on()) return false;
+    const body = both(L.water[1], '#4f9f9c', 0.45 - 0.2 * L.night),
+      e = thick(),
+      side = q => {
+        const up = [];
+        for (let i = 0; i <= 9; i++) {
+          const u = i / 9,
+            v = 1 - u,
+            b = [w * q, w * 0.42 * q, w * 0.16 * q, w * 0.035 * q],
+            g = [0, h * 0.02, h * 0.42, h];
+          up.push([v * v * v * b[0] + 3 * v * v * u * b[1] + 3 * v * u * u * b[2] + u * u * u * b[3], v * v * v * g[0] + 3 * v * v * u * g[1] + 3 * v * u * u * g[2] + u * u * u * g[3]]);
+        }
+        return up;
+      };
+    [[1, both(body, L.water[2], 0.45)], [0.76, body], [0.36, both(body, '#dcefe6', 0.4)]].forEach(([q, col], j) => {
+      const s = side(q),
+        low = Array.from({ length: 9 }, (_, i) => [x + w * q * Math.cos((i / 8) * Math.PI), y + w * q * 0.12 * Math.sin((i / 8) * Math.PI)]);
+      lay(c, way([...s.map(([a, b]) => [x - a + lean * (b / h), y - b]), ...s.slice().reverse().map(([a, b]) => [x + a + lean * (b / h), y - b]), ...low]), col, e, { shade: j ? SHADE : 0 });
+    });
+    const step = V.calm ? 0 : (Math.floor(V.t * 6) % 6) / 6,
+      up = [];
+    for (const q of [-0.92, -0.66, -0.2, 0.24, 0.6, 0.88]) {
+      const s = side(Math.abs(q)),
+        d = Math.sign(q);
+      for (let i = 0; i < 3; i++) {
+        const u = (i + step + Math.abs(q)) / 3 % 1,
+          j = clamp(Math.floor(u * 8), 0, 8),
+          [a, b] = s[j],
+          [a1, b1] = s[Math.min(9, j + 1)],
+          p = [x + d * a + lean * (b / h), y - b],
+          r = [lerp(p[0], x + d * a1 + lean * (b1 / h), 0.7), lerp(p[1], y - b1, 0.7)];
+        up.push(along([p, [(p[0] + r[0]) / 2, (p[1] + r[1]) / 2], r], V.U * 0.008, V.U * 0.002));
+      }
+    }
+    c.fillStyle = both(body, '#eef6ea', 0.62);
+    c.fill(ways(up));
+    return true;
+  };
+  // What goes round it: a hoop, half of it behind.
+  P.hoop = (c, b, r, back) => {
+    if (!on()) return false;
+    const arc = (R, w) => {
+      const n = 22,
+        q = Array.from({ length: n + 1 }, (_, i) => {
+          const a = (back ? Math.PI : 0) + (i / n) * Math.PI,
+            u = Math.cos(a) * r * R,
+            v = Math.sin(a) * r * R * 0.24;
+          return [b.x + u * 0.96 + v * 0.28, b.y + v * 0.96 - u * 0.28];
+        });
+      return way(along(q, r * w, r * w));
+    };
+    lay(c, arc(1.64, 0.22), '#9cc7d4', thick());
+    lay(c, arc(1.68, 0.08), '#eef4ec', thick() * 0.7);
+    return true;
+  };
+  // Rays, as in the pictures: none of them in your face. They turn when they feel like it.
+  P.rays = (c, b, r) => {
+    if (!on()) return false;
+    const turn = V.calm ? 0 : Math.floor(b.spin * 1.4) * 0.09,
+      cut = (l0, l1, w) =>
+        ways(
+          Array.from({ length: 12 }, (_, i) => {
+            const a = (i / 12) * TAU + turn,
+              l = r * lerp(i & 1 ? l0 : l1, 1.2, ramp(Math.sin(a), 0.1, 0.8)),
+              p = (d, s) => [b.x + Math.cos(a + s) * d, b.y + Math.sin(a + s) * d];
+            return l > r * 1.4 && [p(r * 1.14, -w), p(l, 0), p(r * 1.14, w)];
+          }).filter(Boolean)
+        );
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    lay(c, cut(1.75, 2.15, 0.15), '#cfc5e2', thick());
+    lay(c, cut(1.5, 1.8, 0.075), '#f3ecee', thick() * 0.6, { shade: 0 });
+    c.restore();
+    return true;
+  };
+
+  /* ---------- ember ---------- */
+  // How a spark got from one to the next: a strip, and it burns up from behind.
+  P.trail = (c, x0, y0, x1, y1, m, U, t) => {
+    if (!on()) return false;
+    const from = ramp(t, 0.05, 0.14) * 0.9;
+    HEAT[m].forEach((col, j) => lay(c, way(along(bow(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2 - U * 0.03, x1, y1, 8, from), U * [0.004, 0.002, 0][j], U * [0.018, 0.011, 0.005][j])), col, thick() * 0.8, { shade: j ? 0 : SHADE, edge: 0 }));
+    return true;
+  };
+
+  /* ---------- gold ---------- */
+  // Low sun, whatever time it is. Half of it is behind the trees; five long strips of light, and what is left of it on the water.
+  P.evening = (c, W, H, U, red, k) => {
+    if (!on()) return false;
+    const y0 = V.hz * H,
+      col = red ? ['#d9622c', '#ea8a3c', '#f3b566'] : ['#dfa236', '#efc05a', '#f7dc97'],
+      x = lerp(-0.25, 0.055, soft(clamp(k * 1.2))) * W,
+      y = y0 - U * 0.075;
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 5; i++) {
+      const a = -0.02 - i * 0.135,
+        w = 0.03 + (i % 2) * 0.026,
+        l = W * 1.25 * clamp(k * 1.4 - i * 0.08);
+      if (l < 9) continue;
+      c.globalAlpha = 0.17;
+      c.fillStyle = col[i % 2 ? 2 : 1];
+      c.fill(way([[x, y], [x + Math.cos(a - w) * l, y + Math.sin(a - w) * l], [x + Math.cos(a) * l * 1.03, y + Math.sin(a) * l * 1.03], [x + Math.cos(a + w) * l, y + Math.sin(a + w) * l]]));
+      c.fill(way([[x, y], [x + Math.cos(a - w * 0.4) * l, y + Math.sin(a - w * 0.4) * l], [x + Math.cos(a + w * 0.3) * l * 0.98, y + Math.sin(a + w * 0.3) * l * 0.98]]));
+    }
+    // what lies on the water is slivers, longer the nearer they are
+    c.globalAlpha = 0.5 * clamp(k * 1.5);
+    const L = [];
+    for (let i = 0; i < 9; i++) {
+      const v = (i + 0.5) / 9,
+        a = x + U * (0.02 + 0.3 * v + 0.14 * (hash(i, 90) - 0.5)) + (beat(2, 1.6) === i % 2 ? U * 0.006 : 0),
+        b = V.waterY(v * 0.8),
+        l = U * (0.05 + 0.13 * hash(i, 91)) * (0.6 + v);
+      L.push([[a - l, b], [a, b - U * 0.0035 * (1 + v)], [a + l, b], [a, b + U * 0.0035 * (1 + v)]]);
+    }
+    c.fillStyle = col[2];
+    c.fill(ways(L));
+    c.restore();
+    return true;
+  };
+  // Every tongue leaves a strip of it behind.
+  P.gilt = (c, p, cx, cy, k, U, pale) => {
+    if (!on()) return false;
+    const w = p.w * (p.faint ? 0.7 : 1),
+      from = (1 - k) * 0.85,
+      e = thick() * 0.8,
+      cut = z => way(along(bow(p.m.x, p.m.y, cx, cy, p.x, p.y, 12, from), w * z * 0.3, w * z * (0.4 + 0.6 * k)));
+    lay(c, cut(1.5), pale ? '#a79bd0' : '#d9992e', e, { shade: p.faint ? 0 : SHADE });
+    if (!p.faint) lay(c, cut(0.7), pale ? '#ece6f0' : '#f4d684', e, { shade: 0, edge: 0 });
+    return true;
+  };
+  // The light arrives as a strip that goes over everything once.
+  P.sweep = (c, x, U, H, col) => {
+    if (!on()) return false;
+    c.globalCompositeOperation = 'source-over';
+    c.fillStyle = paint(col);
+    for (const [a, b, o] of [[0, 0.42, 0.12], [0.12, 0.36, 0.13], [0.22, 0.31, 0.16]]) {
+      c.globalAlpha = o;
+      c.fillRect(x + U * a, -10, U * (b - a), H + 20);
+    }
+    c.globalAlpha = 1;
+    return true;
+  };
+  // Where one of them has gone in: a hole in the water with an edge of light, and it closes.
+  P.sunk = (c, r, U) => {
+    if (!on()) return false;
+    const k = r.t / r.life,
+      z = U * r.z,
+      L = (w, h) => way(round(11, (a, i) => [r.x + Math.cos(a) * w * (0.94 + 0.1 * hash(i, 77)), r.y + Math.sin(a) * h * (0.94 + 0.1 * hash(i, 78))]));
+    const [lit, col] = BLOOD[r.m],
+      w = 1 - k * k;
+    c.globalAlpha = 0.5;
+    c.fillStyle = col;
+    c.fill(L(z * (0.7 + 0.5 * k) * w, z * (0.24 + 0.16 * k) * w));
+    c.globalAlpha = 1;
+    c.fillStyle = lit;
+    c.fill(L(z * 0.48 * w, z * 0.17 * w));
+    P.glint(c, r.x, r.y - z * 0.12, z * 0.62 * (1 - k), '#fdf8e6');
+    return true;
+  };
+  // Some of it is put by. There is ice on it, so that nobody spends it.
+  P.pile = (c, p, U, k, jump) => {
+    if (!on()) return false;
+    const z = U * 0.05,
+      e = thick(),
+      slab = (x, y, w, h) => way(round(13, (a, i) => [x + Math.cos(a) * w * (0.97 + 0.05 * hash(i, 5)), y + Math.sin(a) * h]));
+    c.globalAlpha = 1;
+    c.fillStyle = 'rgba(6,18,24,.34)';
+    c.fill(slab(p.x - z * 0.14, p.y + z * 0.14, z * 0.66, z * 0.24));
+    const n = Math.ceil(p.n * clamp(k * 1.6)); // one after the other
+    for (let i = 0; i < n; i++) {
+      const y = p.y - i * U * 0.0088 - (i === p.n - 1 ? jump * U * 0.008 : 0),
+        x = p.x + Math.sin(i * 2.7) * U * 0.0026;
+      c.fillStyle = '#9a7a2c';
+      c.fill(slab(x, y + U * 0.0058, z * 0.52, z * 0.2));
+      lay(c, slab(x, y, z * 0.52, z * 0.2), i & 1 ? '#e6cf86' : '#efe0ac', e * 0.7, { shade: 0 });
+    }
+    if (n) P.glint(c, p.x - z * 0.2, p.y - (n - 1) * U * 0.0088, U * 0.016 * (0.6 + 0.4 * Math.sin(V.t * 3 + p.x)), '#fdf8e6');
+    return true;
+  };
+
+  /* ---------- moss ---------- */
+  // Round an egg the time goes by, quickly: a clock without a face.
+  P.clock = (c, x, y, r, a, k) => {
+    if (!on()) return false;
+    const from = -Math.PI / 2,
+      full = Math.max(0.02, (((a - from) % TAU) + TAU) % TAU),
+      e = thick(),
+      arc = (R, to, n) => Array.from({ length: n + 1 }, (_, i) => [x + Math.cos(from + (to * i) / n) * R, y + Math.sin(from + (to * i) / n) * R]);
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    const R = r * (0.8 + 0.2 * k);
+    c.globalAlpha = 0.34;
+    c.fillStyle = '#cfe0a4';
+    c.fill(way([[x, y], ...arc(R * 1.04, a - from >= TAU ? full : Math.min(full, a - from), 20)]));
+    c.globalAlpha = 1;
+    lay(c, ways(Array.from({ length: 12 }, (_, i) => { const q = (i / 12) * TAU, d = i % 3 ? 0.12 : 0.22; return along([[x + Math.cos(q) * R, y + Math.sin(q) * R], [x + Math.cos(q) * R * (1 + d), y + Math.sin(q) * R * (1 + d)]], r * 0.09, r * 0.09); })), '#efe9c8', e);
+    lay(c, way(along([[x - Math.cos(a) * R * 0.14, y - Math.sin(a) * R * 0.14], [x + Math.cos(a) * R * 1.02, y + Math.sin(a) * R * 1.02]], r * 0.12, r * 0.03)), '#41692f', e);
+    c.restore();
+    return true;
+  };
+  // It has been put under glass: tracing paper, and the ribs are strips.
+  P.glass = (c, W, H, U, k, y0) => {
+    if (!on()) return false;
+    const top = H * 0.02,
+      n = 7,
+      T = lerp(y0, top, k), // it is put up from the ground
+      side = (x0, x1, m = 14) =>
+        Array.from({ length: m + 1 }, (_, i) => {
+          const u = i / m,
+            v = 1 - u,
+            hY = y0 - (y0 - T) * 0.86;
+          return [v * v * v * x0 + 3 * v * v * u * x0 + 3 * v * u * u * lerp(x0, x1, 0.45) + u * u * u * x1, v * v * v * y0 + 3 * v * v * u * hY + 3 * v * u * u * T + u * u * u * T];
+        }),
+      rib = i => {
+        const u = i / n;
+        return side(lerp(-0.02, 1.02, u) * W, W * (0.5 + (u - 0.5) * 0.09));
+      },
+      R = Array.from({ length: n + 1 }, (_, i) => rib(i)),
+      e = thick();
+    c.save();
+    // every second pane is a little lighter, and two of them have been wiped
+    for (let i = 0; i < n; i++) {
+      c.globalAlpha = [0.12, 0.2][i % 2];
+      c.fillStyle = i % 2 ? '#f3e8c4' : '#dfe8d0';
+      c.fill(way([...R[i], ...R[i + 1].slice().reverse()]));
+    }
+    c.globalAlpha = 0.2;
+    c.fillStyle = '#fbf5e4';
+    for (const [x, w] of [[0.15, 0.05], [0.23, 0.02], [0.71, 0.06]]) c.fill(way([[W * x, y0], [W * (x + w), y0 - U * 0.01], [W * (x + w + 0.11), lerp(y0, H * 0.14, k)], [W * (x + 0.12), lerp(y0, H * 0.12, k)]]));
+    c.globalAlpha = 1;
+    const w = Math.max(2, U * 0.0085),
+      bars = [0.36, 0.68].map(v => {
+        const j = Math.round(v * 14);
+        return along(R.map(r => r[Math.min(13, j)]), w * 0.8, w * 0.8);
+      });
+    lay(c, ways([...R.map(r => along(r, w * 1.15, w * 0.6)), ...bars]), '#efe6c8', e, { shade: 'rgba(6,18,24,.45)' });
+    c.restore();
+    return true;
+  };
+
+  /* ---------- hats ---------- */
+  // For a mine in the moonlight, and for somebody who has just finished school. (0, 0) is where it sits, and 100 is as large as whoever wears it.
+  const HAT = {
+    miner(h) {
+      const b = h.piece([[-31, 3, 1], [-28, -13], [-14, -25], [3, -27], [19, -22], [29, -11], [31, 3, 1]], GOLD, { lift: 1.6 });
+      shade(h, b, [[-40, -30], [-15, -20], [-12, 6], [-40, 8]], GOLD);
+      h.piece([[-6, -26], [5, -27], [4, -12], [5, 2, 1], [-5, 2, 1], [-5, -12]], '#f1cc6c', { lift: 0.8 });
+      h.piece([[-37, 0], [-30, -3], [30, -3], [37, 1], [33, 6], [-32, 6]], '#c98a26', { lift: 1.2 });
+      h.piece(ell(3, -11, 10, 9.6, 0, 11), '#5a3b2e', { lift: 1.4 });
+      h.piece(ell(3, -11, 7, 6.6, 0, 10), '#fbf5e4', { lift: 0.6 });
+    },
+    mortar(h) {
+      const b = h.piece([[-20, 4], [-20, -14, 1], [20, -14, 1], [20, 4], [0, 8]], '#2f3a63', { lift: 1.4 });
+      shade(h, b, [[-30, -20], [-4, -14], [-5, 12], [-30, 12]], '#2f3a63', -0.5);
+      h.piece([[-41, -15, 1], [-1, -28, 1], [41, -17, 1], [2, -4, 1]], '#44528a', { lift: 2.2, edge: 1 });
+      h.piece(band([[1, -16], [18, -14], [29, -10], [30, 4]], 3.4), GOLD, { lift: 0.8 });
+      h.piece([[27, 2, 1], [33, 2, 1], [35, 15, 1], [25, 15, 1]], GOLD, { lift: 1 });
+    }
+  };
+  P.hat = (c, id) => {
+    if (!on()) return false;
+    const m = c.getTransform(),
+      k = Math.hypot(m.a, m.b),
+      step = Math.pow(1.19, Math.ceil(Math.log(Math.max(0.2, k)) / Math.log(1.19) - 0.05)),
+      key = 'hat.' + id + step.toFixed(3) + '@' + V.dpr;
+    if (!kept.has(key)) kept.set(key, cut(key, -46, -36, 92, 58, step, HAT[id], 5));
+    const p = kept.get(key);
+    c.drawImage(p.cv, p.l, p.t, p.w, p.h);
+    return true;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
