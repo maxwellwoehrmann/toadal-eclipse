@@ -564,7 +564,7 @@ html.paper .tick input:checked { background: var(--p-hook) 60% 20%/26px 27px no-
 
 /* ---------- somebody is introduced (js/nest.js) ---------- */
 /* its picture stands out over the top of the sheet, so the sheet does not scroll, and what is written on it does */
-html.paper dialog.born { overflow: visible; padding: 0; }
+html.paper dialog.born { overflow: visible; padding: 0; border-top-left-radius: 28px; }
 html.paper .born .up { margin-top: -62px; }
 html.paper .born .up canvas { margin-left: -176px; }
 /* how rare it is: a scrap of coloured paper, stuck on. The shadow is a scrap of its own, because a clipped one has none */
