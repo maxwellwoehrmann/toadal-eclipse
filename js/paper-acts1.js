@@ -1587,7 +1587,8 @@
       [1, LEAP].map(k => c => {
         S.want('acts1-large');
         if (!S.has('acts1.leaf')) return false;
-        const s = S.cut('acts1.leaf', leaf(Math.min(V.U * 0.175, V.H * 0.2) * k) * V.dpr, giant('cane').x < V.hero.x ? 1 : 0, 100);
+        const side = giant('cane').x < V.hero.x ? 1 : 0,
+          s = S.cut('acts1.leaf', leaf(Math.min(V.U * 0.175, V.H * 0.2) * k) * V.dpr, side, 100);
         if (s) c.drawImage(s.cv, 0, 0);
       })
   });
