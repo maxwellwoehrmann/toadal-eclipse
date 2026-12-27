@@ -1033,6 +1033,7 @@
   // corners of the pond, but worked out in such a way that in a full one, on a telephone and on a large screen, everybody can be seen, and so can you.
   // A kind that is not in here stays where it was.
   const PLACES = {
+    common: [[0.392, -0.02], [0.616, -0.02], [0.84, -0.02], [0.728, -0.02], [0.285, -0.02]], // the last one used to be behind your hat, and it looked as if that had a tongue
     peeper: [[0.217, 0.168], [0.268, 0.21], [0.118, 0.18], [0.148, 0.383], [0.182, 0.137]],
     redeye: [[0.722, 0.138], [0.915, 0.234], [0.953, 0.157], [0.799, 0.208]],
     bullfrog: [[0.92, 0.507], [0.952, 0.657], [0.904, 0.8]],
