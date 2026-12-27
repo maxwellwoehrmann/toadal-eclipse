@@ -944,6 +944,7 @@
         c.strokeStyle = col;
         c.stroke();
       }
+    if (k > 0.35) TE.paperFx.rises(c, q);
     const up = k < 0.6; // it looks where it is going, and then where it is coming down
     body(c, q, q.x, y, s, {
       look: { x: 0, y: up ? -0.6 : 0.5 },

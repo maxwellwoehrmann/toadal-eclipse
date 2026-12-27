@@ -311,10 +311,21 @@
     c.fill(S.shade);
     c.restore();
   }
+  // One that rises behind somebody is painted before they are. That is asked just before, every time, or nobody is there.
+  let standing = [],
+    hidden = null,
+    since = -9;
+  P.rises = (c, q) => {
+    if (!standing.length || !on()) return;
+    hidden = o => o.y < q.y - q.size * 0.1 && Math.abs(o.x - q.x) < q.size * 0.5;
+    since = now();
+    for (const o of standing) if (hidden(o)) crown(c, o, (now() - o.t) / o.life, o.life > 0.3);
+  };
   // Everything that is in the air over the water. drops, crowns, jet: as in water.js. bits: what a clod of ice or mud is of
   P.water = function (c, U, drops, crowns, jet) {
     if (!on()) return false;
-    for (const q of crowns) crown(c, q, (now() - q.t) / q.life, q.life > 0.3);
+    standing = crowns;
+    for (const q of crowns) if (since !== now() || !hidden(q)) crown(c, q, (now() - q.t) / q.life, q.life > 0.3);
     if (jet && jet.h > U * 0.014) {
       const h = jet.h / (U * 0.17),
         n = h < 0.27 ? 0 : h < 0.48 ? 1 : 2,

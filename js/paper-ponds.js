@@ -670,6 +670,18 @@
       pen.flush();
       c.restore();
     };
+    if (it.rim)
+      kindly.round = (c, g, list, hour) => {
+        const L = at(id, list, hour);
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, g.W, g.line);
+        c.clip();
+        const pen = scissors(c, { u: g.u, dpr: g.dpr, list: L });
+        it.rim(pen, g, L, hour);
+        pen.flush();
+        c.restore();
+      };
     // The same pen for what lies below the line.
     for (const name of ['bed', 'lies'])
       if (it[name])
@@ -740,11 +752,12 @@
       own = PONDS[id];
     return (c, W, H, s, L) => {
       if (name === 'extra' && own.tall) {
-        const m = c.getTransform();
+        const m = c.getTransform(),
+          { put } = P.now; // while the pond changes its size the shore is not where it was cut for
         c.save();
         c.globalAlpha *= P.now.fade; // on the way from one pond to another it comes and goes with the rest
-        c.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f));
-        for (const q of P.now.g.now.slice(6)) c.drawImage(q.cv, q.x, q.y);
+        if (!put) c.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f));
+        for (const q of P.now.g.now.slice(6)) put ? put(q) : c.drawImage(q.cv, q.x, q.y);
         c.restore();
       }
       const paint = c => {
@@ -813,15 +826,18 @@
     return [x, g.line, Math.hypot(mx - x, g.line - my) + g.U * 0.135];
   };
   function barrel(c, g, L) {
-    const [x, y, R] = mouth(g),
-      r = seeded(23),
-      u = g.u,
+    const r = courses(c, mouth(g), g.W, L);
+    ladder(c, g, L, r);
+  }
+  // W: how much of it there is to be seen, from one side to the other.
+  function courses(c, [x, y, R], W, L) {
+    const r = seeded(23),
       N = 21,
       brick = k => mix('#8f5a48', L.frame, k),
       rings = [1.075, 1.2, 1.36, 1.56, 1.82, 2.16, 2.6],
       p = (a, q) => [x + Math.cos(a) * R * q, y + Math.sin(a) * R * q];
     c.beginPath();
-    c.rect(-9, -9, g.W + 18, y + 9);
+    c.rect(-9, -9, W + 18, y + 9);
     c.moveTo(x + R * 1.03, y);
     c.arc(x, y, R * 1.03, 0, Math.PI * 2, true);
     c.fillStyle = brick(0.9);
@@ -837,7 +853,7 @@
           lit = clamp(0.5 - Math.cos(mid) * 0.32 - i * 0.13 + (r() - 0.5) * 0.12, 0.04, 0.62),
           [q0, q1] = [rings[i], rings[i + 1] - 0.022 * (1 + i * 0.4)],
           pts = [p(a + j1(), q0 + j1()), p(mid, q0), p(b + j1(), q0 + j1()), p(b + j1(), q1 + j1()), p(mid, q1), p(a + j1(), q1 + j1())];
-        if (pts.every(([X, Y]) => X < -9 || X > g.W + 9 || Y < -9)) continue;
+        if (pts.every(([X, Y]) => X < -9 || X > W + 9 || Y < -9)) continue;
         cut(c, pts, brick(1 - lit));
       }
     }
@@ -849,22 +865,90 @@
         lit = 0.42 - Math.cos((a + b) / 2) * 0.2 + (r() - 0.5) * 0.08;
       cut(c, [p(a, 0.995), p(b, 0.995), p(b, 1.062 + r() * 0.012), p(a, 1.062 + r() * 0.012)], mix('#b9b4a6', L.frame, 1 - lit));
     }
-    // the way out, for anybody with hands
-    const X = g.W * 0.055,
+    return r;
+  }
+  // the way out, for anybody with hands
+  function ladder(c, g, L, r) {
+    const u = g.u,
+      y = g.line,
+      X = g.W * 0.055,
       z = g.U * 0.036,
       iron = mix('#8b989a', L.frame, 0.42);
     for (let v = g.hz - g.U * 0.02; v > 0; v -= g.U * 0.052) rod(c, [[X - z, v], [X + z, v + (r() - 0.5) * 2 * u]], g.U * 0.0095, iron);
     for (const d of [-1, 1]) rod(c, [[X + d * z, -9], [X + d * z, y]], g.U * 0.0125, mix(iron, '#c8ccc4', 0.12));
   }
+  // While the pond changes its size the mouth is another one in every frame. It is walled once, and then that picture is as large as the mouth is, from
+  // its middle on the waterline. What stands in it, the ladder and the trolley, is as large as the shore.
+  // g.moving: the pond it is on its way to, or if nobody knows that the one it was.
+  let wall = null;
+  function walled(c, g, L, hour) {
+    const [x, y, R] = mouth(g),
+      key = [hour, g.dpr, L.frame].join(),
+      wide = q => x <= q.x * q.k && g.W - x <= (q.w - q.x) * q.k && y <= q.y * q.k && y <= (q.rungs.h * g.U) / q.U;
+    if (wall) wall.k = R / wall.R;
+    if (!wall || wall.key !== key || wall.k > 1.2 || !wide(wall)) {
+      const to = g.moving,
+        [, Y, Q] = mouth(to),
+        // it may well get smaller, if nobody knows where it is going, or if it has done so before
+        spare = (wall && wall.key === key) || (Math.abs(Q / R - 1) < 0.03 && Math.abs(to.W / g.W - 1) < 0.03) ? 1.5 : 1.03,
+        R0 = Math.max(R, Math.min(Q, R * 1.7)),
+        more = (now, then) => Math.max((now / R) * spare, (then / Q) * 1.03) * R0,
+        W = more(g.W, to.W),
+        H = more(y, Y),
+        { U, u } = g,
+        long = Math.max(y * spare, Y * 1.03),
+        deep = y - g.hz,
+        // fn paints it on a piece of its own, w by h
+        piece = (w, h, fn) => {
+          const cv = make(Math.ceil(w * g.dpr), Math.ceil(h * g.dpr)),
+            q = cv.getContext('2d');
+          q.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+          const pen = scissors(q, { u, dpr: g.dpr, list: L });
+          fn(pen);
+          pen.flush();
+          return { cv, w: cv.width / g.dpr, h: cv.height / g.dpr };
+        };
+      let r = null;
+      wall = {
+        ...piece(W, H, pen => (r = courses(pen, [W * 0.54, H, R0], W, L))),
+        key,
+        R: R0,
+        k: R / R0,
+        x: W * 0.54,
+        y: H,
+        U,
+        rungs: piece(U * 0.12, long, pen => ladder(pen, { u, U, W: (U * 0.06) / 0.055, hz: long - deep, line: long }, L, r)),
+        stands: piece(U * 0.6, U * 0.5, pen => ART().drain.stands(pen, U * 1.5, U, U * 0.438, U, L))
+      };
+    }
+    const { k, rungs, stands } = wall,
+      z = g.U / wall.U,
+      dot = v => (z === 1 ? Math.round(v * g.dpr) / g.dpr : v),
+      lay = (q, x, y) => c.c.drawImage(q.cv, dot(x), dot(y), q.w * z, q.h * z);
+    // there are no bricks in the mouth itself, so it is laid round that: above, to the left, to the right
+    const side = Math.max(x, g.W - x),
+      [a, b] = side < R * 0.9 ? [side + 9, Math.sqrt(R * R - side * side)] : [R * 0.7, R * 0.7],
+      dots = v => Math.round(v * g.dpr) / g.dpr,
+      top = dots(Math.max(0, y - b + 4)),
+      end = Math.ceil(y * g.dpr) / g.dpr;
+    for (const [X, Y, w, h] of [[0, 0, g.W, top], [0, top, dots(x - a), end - top], [dots(x + a), top, g.W - dots(x + a), end - top]])
+      if (w > 0 && h > 0) c.c.drawImage(wall.cv, ((X - x) / k + wall.x) * g.dpr, ((Y - y) / k + wall.y) * g.dpr, (w / k) * g.dpr, (h / k) * g.dpr, X, Y, w, h);
+    lay(rungs, g.W * 0.055 - g.U * 0.06, y - rungs.h * z);
+    lay(stands, g.W * 0.2 - g.U * 0.3, g.hz + g.U * 0.062 - stands.h * z);
+  }
   pond('drain', {
     mouth,
+    hold: 0.54, // the middle of the mouth, and of what the water makes of it
+    still: () => (wall = null),
     paints: {
       night: { sky: ['#0b1428', '#1b2c4a', '#3d4c62'], far: '#33456a', mid: '#1f2d4c', near: '#141d33', water: ['#5e6f86', '#1f3350', '#0b1426'], frame: '#0a0f1c' },
       dusk: { sky: ['#1a2344', '#4a4766', '#b98768'], far: '#5d5a76', mid: '#38395a', near: '#23253f', water: ['#b98a6e', '#484a6c', '#14182f'], frame: '#0d1120' },
       dawn: { sky: ['#26375a', '#5d6c86', '#cfa58c'], far: '#7d7d92', mid: '#454f70', near: '#2a3350', water: ['#c39a86', '#465a7c', '#141d38'], frame: '#0d1222' },
       noon: { sky: ['#2c4a70', '#547c9c', '#a9b9bb'], far: '#6d88a0', mid: '#3c5270', near: '#24334e', water: ['#93a9b2', '#34587a', '#101f3a'], frame: '#0c1424' }
     },
-    shore(c, g, L) {
+    // How wide it is goes by the Moon, so it does not belong to the shore, and is laid round it.
+    rim(c, g, L, hour) {
+      if (g.moving) return walled(c, g, L, hour);
       barrel(c, g, L);
       ART().drain.stands(c, g.W, g.H, g.hz, g.U, L);
     },
@@ -1112,6 +1196,8 @@
       return [...up, ...low];
     };
   pond('forest', {
+    high: 0.42, // it hangs down from above
+    hold: 0.43, // the waterfall
     paints: {
       dawn: { sky: ['#8fb39c', '#cdd6ae', '#f0dfb2'], far: '#b0c79c', mid: '#5f9474', near: '#235c48', water: ['#dfdcae', '#5c977a', '#17493c'], frame: '#0d3429' },
       noon: { sky: ['#4f9479', '#93bf84', '#dfe2a4'], far: '#79b07c', mid: '#2f7a58', near: '#114a38', water: ['#b4d79c', '#2f7b5e', '#0a3a2f'], frame: '#082b22' },
@@ -1151,12 +1237,13 @@
       const g = P.now.g,
         p = g.spray || (g.spray = spray(g, -0.07, 0.066, 0.034, 3)),
         [dx, dy] = [Math.sin(t * 0.5) * 3.4 * g.u, Math.sin(t * 0.83) * 1.3 * g.u];
-      cut(c, p.map(([x, y]) => [x + dx, y + dy]), foam(P.now.list, 0.1));
+      cut(c, p.map(q => (P.now.at ? P.now.at(q) : q)).map(([x, y]) => [x + dx, y + dy]), foam(P.now.list, 0.1));
     }
   });
 
   /* ---------- the moat ---------- */
   pond('moat', {
+    hold: 0.345, // the castle, or its flags would come off
     paints: {
       dawn: { sky: ['#8f93b6', '#cdb7bd', '#efd8b6'], far: '#c0a9b4', mid: '#8b80a4', near: '#565078', water: ['#e6cbb6', '#8f8fb4', '#454a78'], frame: '#29264a' },
       noon: { sky: ['#88a9cc', '#b9cbda', '#e4e0dc'], far: '#c6c2d2', mid: '#8f90b4', near: '#5a6490', water: ['#d4dbe2', '#7f96be', '#3e5284'], frame: '#26305a' },
@@ -1200,6 +1287,8 @@
   /* ---------- the frozen lake ---------- */
   const holeAt = (g, k, dy = 0) => ART().frozen.open.map(p => [(0.5 + (p[0] - 0.5) * k) * g.W, g.hz + (0.28 + (p[1] - 0.28) * k) * (g.H - g.hz) + dy]);
   pond('frozen', {
+    hold: 0.69, // the hut
+    high: 0.42, // the lights in the sky
     paints: {
       dawn: { sky: ['#8fb0c8', '#c3ced4', '#efdcc8'], far: '#c0cdd4', mid: '#8aa6b8', near: '#5c7d96', water: ['#efe6dc', '#b9cdd6', '#86a5b8'], frame: '#2f5068' },
       noon: { sky: ['#7fb2cc', '#b4d3dc', '#e4ece6'], far: '#bcd3da', mid: '#82a9bc', near: '#4f8098', water: ['#eef0ea', '#bdd6dc', '#8db5c4'], frame: '#275670' },
@@ -1269,6 +1358,7 @@
 
   /* ---------- the mountain ---------- */
   pond('tarn', {
+    high: 0.02, // a rope
     paints: {
       dawn: { sky: ['#355f8c', '#86a9bd', '#efd4b4'], far: '#aeb4bf', mid: '#7f879c', near: '#4d5669', water: ['#e6cdb4', '#4f86a0', '#1b4260'], frame: '#252f42' },
       noon: { sky: ['#2b6196', '#6fa8c6', '#d3e6e4'], far: '#aec2cd', mid: '#7a8da2', near: '#4a586c', water: ['#c2dfe0', '#3f84a6', '#173e60'], frame: '#212d40' },

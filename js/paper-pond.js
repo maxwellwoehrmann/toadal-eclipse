@@ -104,6 +104,7 @@
     return p;
   }
   // One large sheet: a hard shadow to the lower left, a lit edge to the upper right, the paper. path(p, dx, dy) puts its outline into p.
+  // thin: for one that is laid anew in every frame, only as much of all that as is seen. under(p) puts what lies on top of it into p, a little smaller.
   function sheet(c, path, col, o) {
     const { u, list, dpr } = o,
       d = (o.lift === undefined ? 3 : o.lift) * u,
@@ -111,22 +112,25 @@
       out = v => {
         const p = new Path2D();
         path(p, LAMP[0] * v, LAMP[1] * v);
+        if (v && o.thin) p.addPath(whole);
         return p;
       },
-      whole = out(0);
+      whole = out(0),
+      rule = o.thin ? 'evenodd' : 'nonzero';
     if (d) {
       c.save();
       c.globalAlpha *= list.shadow[1];
       c.fillStyle = list.shadow[0];
-      c.fill(out(-d));
+      c.fill(out(-d), rule);
       c.restore();
     }
     if (e) {
       c.fillStyle = edgeOf(col, list.glow, o.shine || 0.2);
-      c.fill(out(e));
+      c.fill(out(e), rule);
     }
     c.fillStyle = paint(c, col, o.kind || 'roll', o.tk === undefined ? 0.5 : o.tk, u, dpr);
-    c.fill(whole);
+    if (o.under) o.under(whole);
+    c.fill(whole, rule);
     return whole;
   }
 
@@ -160,17 +164,23 @@
   const stamp = (c, id, x, y, k, o) => TE.sheets.draw(c, id, x, y, k, { units: 1, ...o });
   // The paper of the sky, and behind her the four sheets of light. The two inner ones belong to her and are as large as she is. The outer ones go
   // down behind the hills, or they would be bags hanging in the air.
-  function skyPaper(c, g, list, moon) {
+  // part: only so many of its sheets, from one to another. For cutting its papers in good time, a few in each frame.
+  function skyPaper(c, g, list, moon, part) {
     const q = g.place,
-      { rings, reach } = D('garden'),
-      o = { u: q.u, list, dpr: g.dpr };
+      { reach } = D('garden'),
+      rings = part ? D('garden').rings.slice(...part) : D('garden').rings,
+      o = { u: q.u, list, dpr: g.dpr, thin: g.thin };
     c.fillStyle = paint(c, list.rings[0], 'roll', 0.5, q.u, g.dpr);
-    c.fillRect(0, 0, g.W, q.water + 2);
-    if (!moon || moon.gone) return;
+    if (!moon || moon.gone) return c.fillRect(0, 0, g.W, q.water + 2);
     const near = moon.r / 84,
-      far = Math.max(near, (q.hz - moon.y) / reach);
-    for (const r of rings)
-      sheet(c, (p, dx, dy) => trace(p, r.line, moon.x + dx, moon.y + dy, r.group === 'far' ? far : near), list.rings[r.paint], { ...o, lift: r.lift, edge: r.edge, shine: r.shine });
+      far = Math.max(near, (q.hz - moon.y) / reach),
+      ring = (p, r, dx = 0, dy = 0, k = 1) => trace(p, r.line, moon.x + dx, moon.y + dy, (r.group === 'far' ? far : near) * k),
+      under = i => (g.thin && rings[i] ? p => ring(p, rings[i], 0, 0, rings[i].group === 'far' ? 0.996 : 0.985) : null),
+      all = new Path2D();
+    all.rect(0, 0, g.W, q.water + 2);
+    if (g.thin) under(0)(all);
+    c.fill(all, 'evenodd');
+    rings.forEach((r, i) => sheet(c, (p, dx, dy) => ring(p, r, dx, dy), list.rings[r.paint], { ...o, under: under(i + 1), lift: r.lift, edge: r.edge, shine: r.shine }));
   }
   function gardenLand(c, g, list, hour) {
     const q = g.place,
@@ -311,7 +321,7 @@
     if (g.sets[h]) return g.sets[h];
     const list = listOf(g.pond, h),
       tall = g.kind.tall ? g.kind.tall.boxes(g) : [], // what stands in front of the clouds
-      S = (g.sets[h] = { h, pics: [], left: 6 + tall.length }),
+      S = (g.sets[h] = { h, pics: [], left: 6 + tall.length + (g.kind.loose ? 0 : 1) }),
       done = (i, q) => {
         S.pics[i] = q;
         S.left--;
@@ -323,19 +333,41 @@
         c.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
         c.imageSmoothingQuality = 'high';
         skyPaper(c, g, list, g.moon);
+        // The shore is cut out first, and then laid on the sky: when the pond changes its size it has to stand there without this one.
+        const top = g.kind.loose ? 0 : Math.max(0, Math.floor((Math.min(...g.kind.roof(g.place, 200, g)) * g.hz - 9 * g.u) * g.dpr)),
+          shore = make(g.w, g.cut + Math.ceil(0.035 * g.U * g.dpr) - top),
+          q = shore.getContext('2d'),
+          stands = () => {
+            S.shore = { cv: shore, x: 0, y: top };
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            c.drawImage(shore, 0, top);
+            c.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+          };
+        q.setTransform(g.dpr, 0, 0, g.dpr, 0, -top);
+        q.imageSmoothingQuality = 'high';
         if (!g.kind.loose) {
-          g.kind.land(c, g, list, h);
-          return done(0, { cv, x: 0, y: 0 });
+          g.tasks.unshift([
+            S,
+            () => {
+              g.kind.land(q, g, list, h);
+              stands();
+              done(0, { cv, x: 0, y: 0 });
+            }
+          ]);
+          return S.left--;
         }
         // a place with a hundred pieces is cut in as many frames as it takes
-        const slow = P.later(c);
-        g.kind.land(slow, g, list, h);
-        if (g.kind.bed) g.kind.bed(slow, g, list, h); // there is more ground than water here
+        const far = P.later(q),
+          near = P.later(c);
+        g.kind.land(far, g, list, h);
+        if (g.kind.round) g.kind.round(near, g, list, h);
+        if (g.kind.bed) g.kind.bed(near, g, list, h); // there is more ground than water here
+        const todo = [...far.todo.map(f => () => f(q)), stands, ...near.todo.map(f => () => f(c))];
         let i = 0;
         const some = () => {
           const t0 = root.performance.now();
-          while (i < slow.todo.length) {
-            slow.todo[i++](c);
+          while (i < todo.length) {
+            todo[i++]();
             if (i % 8 === 0 && root.performance.now() - t0 > 5) return g.tasks.unshift([S, some]);
           }
           done(0, { cv, x: 0, y: 0 });
@@ -464,6 +496,40 @@
       else if (!worst) g.fresh = true;
     }
     g.now = A.map((a, i) => g.mid[i] || a);
+  }
+
+  // The shore as it is just now, without a sky: between two hours it is mixed of both, and the lamps are lit.
+  function shoreOf(g, q) {
+    const A = g.sets[q.a] && g.sets[q.a].shore,
+      B = q.b && ready(g, q.b) ? g.sets[q.b].shore : null,
+      k = B ? Math.round(q.k * 24) / 24 : 0,
+      key = [q.a, q.b, k, g.lit].join();
+    if (!A) return null;
+    if (g.shoreIs === key) return g.shore;
+    g.shoreIs = key;
+    if (!k && !g.kind.lamps) return (g.shore = A);
+    const mid = (g.shore = blend(null, A, B || A, k));
+    if (g.kind.lamps) {
+      const c = mid.cv.getContext('2d');
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      c.setTransform(g.dpr, 0, 0, g.dpr, 0, -mid.y);
+      c.imageSmoothingQuality = 'high';
+      g.kind.lamps(c, g, q);
+    }
+    return mid;
+  }
+  // The papers of the sky at this moment.
+  let sheer = ['', null];
+  function skyList(pond, q) {
+    const A = listOf(pond, q.a),
+      B = q.b && listOf(pond, q.b),
+      k = B ? Math.round(q.k * 24) / 24 : 0,
+      key = [pond, q.a, q.b, k].join();
+    if (!k) return A;
+    if (sheer[0] !== key)
+      sheer = [key, { rings: A.rings.map((v, i) => mix(v, B.rings[i], k)), shadow: [mix(A.shadow[0], B.shadow[0], k), lerp(A.shadow[1], B.shadow[1], k)], glow: mix(A.glow, B.glow, k) }];
+    return sheer[1];
   }
 
   /* ---------- the water ---------- */
@@ -920,9 +986,14 @@
     }
     if (Math.abs((s.rain || 0) - wet.now) > 0.002) Object.assign(wet, { now: s.rain || 0, till: s.t + 0.5 });
     const night = V.only || V.egg, // the toads are not to be seen then
-      key = [P.now.pond, W, H, away, TE.game.state.life.metas, !!V.lane].join(), // the lane: once it is there everybody has moved up
+      key = [P.now.pond, away, TE.game.state.life.metas, !!V.lane].join(), // the lane: once it is there everybody has moved up
+      size = W + 'x' + H,
       fresh = !plan.row || (!night && plan.key !== key);
-    if (fresh || (!night && !plan.was && s.t > plan.next && busy(s))) {
+    // while the pond changes its size they stay as large as they were, and when it has come to rest that is looked at again
+    if (plan.size !== size) Object.assign(plan, { size, still: s.t, ask: true });
+    const rest = plan.ask && (s.t - plan.still > 0.25 || s.t < plan.still);
+    if (fresh || (!night && !plan.was && (rest || (s.t > plan.next && !plan.ask && busy(s))))) {
+      plan.ask = false;
       plan.next = s.t + 4;
       const list = (asked = []);
       TE.backdrop.deaf(() => paint(blind));
@@ -1887,6 +1958,8 @@
       settled = ['', 0],
       lap = 0, // when the last frame was, and how long it took
       gap = 16,
+      slide = null, // { a, to }: a slide of the page, and where it ends
+      view = null, // the pond as it has to be now: g itself, or only its measures, while there is none cut for them
       on = false,
       roofs = null;
     const usable = s => TE.sheets.any && PONDS[s.pond] && TE.sheetTable.data.water && !s.old;
@@ -1894,17 +1967,170 @@
     function travel(time, ms = 0) {
       hour = time;
       old.travel(time, ms);
-      if (last) trip = { secs: ms / 1000, from: null, to: null, t: 0 };
+      if (trip && trip.from && was && !was.melt && g) was = photo(); // on the way already: it goes on from here, and not from where that one began
+      if (last) trip = { secs: ms / 1000, from: null, to: null, t: 0, ...(P.now ? { pond: P.now.pond, q: P.now.q, list: P.now.list } : {}) };
     }
-    // A picture of the pond as it is on the screen just now.
+    // A picture of the pond as it is on the screen just now. seen: how much of g there was in the last frame, and the rest was still the one before.
+    let seen = 1,
+      wool = ''; // what the clouds are dyed with
     function photo() {
-      const [cv, c] = solid(g.w, g.h);
-      if (was && trip && trip.k < 1) {
+      const [cv, c] = solid(g.w, g.h),
+        other = was && seen < 1 && (was.other || was.g.pond !== g.pond); // there is another pond in it as well
+      if (was && seen < 1) {
+        if (was.g.W !== g.W || was.g.H !== g.H) {
+          view = g;
+          c.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+          apart(c, g.W, g.H, seen);
+          return { ...kept(cv), other };
+        }
         c.drawImage(was.cv, 0, 0, g.w, g.h);
-        c.globalAlpha = trip.k;
+        c.globalAlpha = seen;
       }
       c.drawImage(g.cv, 0, 0);
-      return { cv, hz: g.cut / g.h };
+      return { ...kept(cv), other };
+    }
+    // cv: how it looked. The rest is for laying it out at another size.
+    const kept = cv => ({ cv, hz: g.cut / g.h, g, hour: (g.shown && g.shown.a) || 'night', shore: g.shown && shoreOf(g, g.shown), list: g.sky || (g.shown && skyList(g.pond, g.shown)) });
+
+    /* While the pond changes its size nothing that has a shape is pulled out of it. The sky is laid anew in every frame, with her light round her.
+       The shore stands on the waterline, at its own scale. Only the water, which has no shape, is as deep as there is room for. */
+    // What a new pond needs for its first picture, one thing in each frame. Is there still something left?
+    function warm(g, s, q) {
+      const list = (g.sky = g.sky || skyList(g.pond, q)),
+        n = D('garden').rings.length,
+        m = n >> 1;
+      g.warm = g.warm || [() => skyPaper(blank, g, list, g.moon, [0, m]), () => skyPaper(blank, g, list, g.moon, [m, n]), () => (shoreOf(g, q), lay(g, s, q))];
+      const next = g.warm.shift();
+      if (next) next();
+      return !!next;
+    }
+    const blank = make(8, 8).getContext('2d');
+    const measures = (W, H, s) => {
+      const U = Math.min(W, H * 1.15),
+        hz = s.horizon * H,
+        line = hz + D('garden').place.water * U;
+      return {
+        W,
+        H,
+        U,
+        hz,
+        line,
+        u: g.u,
+        dpr: g.dpr,
+        key: g.key,
+        moon: { x: s.moon.x * W, y: s.moon.y * H, r: s.moon.r * U, gone: !!s.moon.gone || !!s.moon.up },
+        place: { u: g.place.u, hz, water: line },
+        thin: true
+      };
+    };
+    // How a pond lies in this one: everything s times as large, and never so small that it does not reach both sides. x: where its left end is, y: how
+    // far up or down it goes. Whatever is painted anew in every frame in one place of it (hold) stays where it is.
+    function lies(g) {
+      const s = Math.max(view.U / g.U, view.W / g.W),
+        d = g.dpr;
+      return { s, x: ((g.kind.hold || 0) * Math.round((view.W - g.W * s) * d)) / d, y: Math.round(view.line * d) / d - (g.cut / d) * s };
+    }
+    // A picture that belongs to a pond, in its place. What hangs from above (high: so much of the sky) still does: it is only longer.
+    function stand(c, g, pic) {
+      const { s, x, y } = lies(g),
+        d = g.dpr,
+        { width: w, height: h } = pic.cv,
+        X = x + (pic.x / d) * s,
+        Y = y + (pic.y / d) * s,
+        mid = Math.round(g.cut * (g.kind.high || 0)) - pic.y;
+      if (!(y > 0 && mid > 0)) return c.drawImage(pic.cv, X, Y, (w / d) * s, (h / d) * s);
+      const at = y + ((mid + pic.y) / d) * s,
+        top = (at * pic.y) / (mid + pic.y);
+      c.drawImage(pic.cv, 0, 0, w, mid, X, top, (w / d) * s, at - top);
+      c.drawImage(pic.cv, 0, mid, w, h - mid, X, at, (w / d) * s, ((h - mid) / d) * s);
+    }
+    // k: how much of the new one there is by now, if there was another one before.
+    function apart(c, W, H, k) {
+      const a = c.globalAlpha,
+        A = was && was.shore && k < 1 ? was : null,
+        B = { ...kept(g.cv), list: (g.sky = g.sky || skyList(g.pond, g.shown || { a: 'night' })) }, // as long as it moves it is the same sky, or there would be new papers to cut
+        foot = Math.round(view.line * g.dpr) / g.dpr,
+        each = (fn, first, then) => {
+          if (A) {
+            c.globalAlpha = a * first;
+            if (first > 0) fn(A);
+          }
+          c.globalAlpha = a * (A ? then : 1);
+          fn(B);
+          c.globalAlpha = a;
+        };
+      if (!A || A.list === B.list) skyPaper(c, view, B.list, view.moon);
+      else each(q => skyPaper(c, view, q.list, view.moon), 1, k);
+      // first the new shore comes, and then the old one goes, or the sky would be seen through both
+      each(
+        q => {
+          if (q.shore) stand(c, q.g, q.shore);
+          if (!q.g.kind.round) return;
+          if (A && A.g.pond === g.pond && A.hour === B.hour) {
+            // the same one, and it does not come or go
+            if (q === A) return;
+            c.globalAlpha = a;
+          }
+          q.g.kind.round(c, { ...view, u: q.g.u, moving: next || q.g }, listOf(q.g.pond, q.hour), q.hour);
+        },
+        Math.min(1, 2 - 2 * k),
+        Math.min(1, 2 * k)
+      );
+      each(q => (q.g.kind.bed ? floor : flood)(c, q, foot, W, H), 1, k);
+    }
+    // Water. If there is enough of it one only sees less of it, and it lies as it is to lie in the end. If there is not it is stretched.
+    function flood(c, { cv, g }, y, W, H) {
+      const d = g.dpr,
+        w = Math.max(W, g.W),
+        x = g.kind.mouth ? lies(g).x : view.moon.x - g.moon.x; // the light lies under the Moon
+      c.drawImage(cv, 0, g.cut, g.w, g.h - g.cut, Math.round(clamp(x, W - w, 0) * d) / d, y, w, Math.max(H - y, (g.h - g.cut) / d));
+    }
+    // Ice and mud are not water, and keep their scale as well. What is missing at the bottom is the lower half of it once more, turned over so that it joins.
+    function floor(c, { cv, g }, y, W, H) {
+      const { s, x } = lies(g),
+        z = s / g.dpr,
+        h = g.h - g.cut,
+        half = h >> 1;
+      c.drawImage(cv, 0, g.cut, g.w, h, x, y, g.w * z, h * z);
+      y += h * z;
+      for (let up = true; y < H; up = !up, y += half * z - 1 / g.dpr) {
+        c.save();
+        c.translate(x, y - 1 / g.dpr + (up ? half * z : 0));
+        c.scale(1, up ? -1 : 1);
+        c.drawImage(cv, 0, g.h - half, g.w, half, 0, 0, g.w * z, half * z);
+        c.restore();
+      }
+    }
+    function fits(g, s, W, H) {
+      const { x, y, r, gone } = g.moon,
+        by = (a, b) => Math.abs(a - b) < 0.6;
+      return g.pond === s.pond && g.dpr === s.dpr && by(g.W, W) && by(g.H, H) && by(g.hz, s.horizon * H) && by(x, s.moon.x * W) && by(y, s.moon.y * H) && by(r, s.moon.r * Math.min(W, H * 1.15)) && gone === (!!s.moon.gone || !!s.moon.up);
+    }
+    // Where the size is going. The page slides by a transition, and that can be asked how it ends: once for each.
+    function bound(s) {
+      const e = document.getElementById('game'),
+        a = e && e.getAnimations && e.getAnimations().find(a => /^grid-template/.test(a.transitionProperty || '') && a.playState === 'running');
+      if (!a) return null;
+      if (!slide || slide.a !== a) {
+        const t = a.currentTime;
+        let r;
+        try {
+          a.currentTime = a.effect.getComputedTiming().endTime - 0.001;
+          r = TE.scene.cv.getBoundingClientRect();
+        } finally {
+          a.currentTime = t;
+        }
+        slide = { a, W: r.width, H: r.height };
+      }
+      const { W, H } = slide;
+      if (W < 2 || H < 2) return null;
+      // the same sums as in scene.js. If they were other ones the pond would only be cut once more, at the end
+      return {
+        W,
+        H,
+        horizon: H / W > 1.25 ? 0.6 : 0.55,
+        moon: { ...s.moon, x: lerp(0.64, 0.79, clamp((W - 430) / 140, 0, 1)), y: clamp(0.115 + (0.1 * Math.min(W, H * 1.15)) / H, 0.17, 0.25) }
+      };
     }
     // One picture laid over all of the pond, though it was made for another size: the sky as high as the sky is, and the water as deep as the water.
     function fit(c, pic, hz, W, H) {
@@ -1929,26 +2155,37 @@
         goal = TE.backdrop.lightAt(s.pond, time),
         q = pairOf(goal);
       // what is wanted now, and the hour after this one
-      const to = s.loose ? { ...s, ...s.loose.to, W: s.loose.to.width, H: s.loose.to.height } : { ...s, W, H },
+      const real = keyOf(s, W, H);
+      // a slide does not end on the last dot (scene.js leaves off half a one before): what has been cut for that place is good enough for this one
+      for (const q of [g, next])
+        if (q && q.key !== real && fits(q, s, W, H)) Object.assign(q, { W, H, hz: s.horizon * H, key: real });
+      const ends = s.loose || !on || (g && g.key === real) ? null : bound(s),
+        to = s.loose ? { ...s, ...s.loose.to, W: s.loose.to.width, H: s.loose.to.height } : { ...s, W, H, ...ends },
         key = keyOf(to, to.W, to.H);
       fetch(s.pond, q.a);
       if (q.b) fetch(s.pond, q.b);
       if ((!g || g.key !== key) && (!next || next.key !== key)) {
         if (settled[0] !== key) settled = [key, s.t];
         // while somebody is pulling at the window it is another size in every frame, and none of them is worth cutting
-        if (!g || g.pond !== s.pond || s.loose || s.t - settled[1] > 0.09 || s.t < settled[1]) next = pondOf(to, to.W, to.H);
+        if (!g || g.pond !== s.pond || s.loose || ends || s.t - settled[1] > 0.09 || s.t < settled[1]) (next = pondOf(to, to.W, to.H)), (next.just = true);
       }
       if (next && next.key !== key && g && g.key === key) next = null;
       if (next) {
         setOf(next, q.a);
         if (q.b && q.k > 0.02) setOf(next, q.b);
-        work(next, g ? Math.max(2, Math.round(gap / 16)) : 9999, Math.max(6, gap / 5)); // where frames are slow there are few of them, and somebody is waiting
-        if (g ? whole(next, q) : ready(next, q.a)) {
+        const n = next.tasks.length;
+        // where frames are slow there are few of them, and somebody is waiting. The first one has enough to do as it is
+        if (!g || !next.just) work(next, g ? Math.max(2, Math.round(gap / 16)) : 9999, Math.max(6, gap / 5));
+        next.just = false;
+        if (g ? n === next.tasks.length && whole(next, q) && !warm(next, s, q) : ready(next, q.a)) {
           if (g && on && g.pond !== next.pond && !trip) travel(hour, 450);
-          if (trip && on && !was && g) was = photo();
+          if (on && g && !(trip && was && !was.melt)) {
+            was = was && seen < 1 ? photo() : kept(g.cv);
+            if (!trip) was.melt = s.t + 1e-9;
+          }
           g = next;
           next = null;
-          g.fresh = true;
+          g.fresh = g.just = true;
           roofs = null;
         }
       }
@@ -1974,15 +2211,18 @@
             delete g.sets[h];
             g.tasks = g.tasks.filter(([S]) => S.h !== h);
           }
-        work(g, trip || !ready(g, q.a) ? 3 : 1);
+        // it has only just been laid, and that is enough for one frame. And with another one on the way there is nothing worth cutting for this one
+        if (!next && (!g.just || !ready(g, q.a))) work(g, trip || !ready(g, q.a) ? 3 : 1);
+        g.just = false;
       }
       // where the light is going, and how it gets there
       const can = g.pond === s.pond && ready(g, q.a) && !next;
       if (trip && !trip.from && can && whole(g, q)) {
-        if (!was && g.shown) was = photo();
+        if ((!was || was.melt) && g.shown) was = photo();
         trip.from = trip.now = L || goal;
         trip.t = s.t;
         trip.step = 0;
+        trip.wool = wool;
         g.shown = null;
       }
       let k = 1;
@@ -2002,32 +2242,56 @@
           k = 1;
         }
       }
+      if (was && was.melt) {
+        const v = s.t < was.melt - 1 ? 1 : clamp((s.t - was.melt) / 0.45);
+        k = v * v * (3 - 2 * v);
+        if (v >= 1) was = null;
+      }
       if (!trip) L = !L || JSON.stringify(goal) !== JSON.stringify(L) ? goal : L;
       if (can && !(trip && !trip.from)) g.shown = q;
       if (g.shown && ready(g, g.shown.a)) lay(g, s, g.shown);
       budget = 3;
-      const lies = g.shown || q;
-      P.now = { pond: g.pond, q: lies, u: g.u, U: g.U, dpr: g.dpr, pads: g.kind.pads, reeds: g.kind.reeds, light: at(g.pond, lies, n => n.sheets[0]), line: g.line, hz: g.hz, key: g.key, kind: g.kind, roof: skyline(), g, place: g.place, list: listOf(g.pond, lies.b && lies.k > 0.5 ? lies.b : lies.a) };
-      const cut = g.cut / g.h,
-        same = g.W === W && g.H === H && g.hz === s.horizon * H;
-      P.now.fade = was ? k : 1;
+      const now = hourOf(g.shown || q, k);
+      P.now = { pond: g.pond, q: now, u: g.u, U: g.U, dpr: g.dpr, pads: g.kind.pads, reeds: g.kind.reeds, light: at(g.pond, now, n => n.sheets[0]), line: g.line, hz: g.hz, key: g.key, kind: g.kind, roof: skyline(), g, place: g.place, list: trip && trip.list && was && !was.melt && k < 0.5 ? trip.list : listOf(g.pond, now.b && now.k > 0.5 ? now.b : now.a) };
+      const same = g.W === W && g.H === H && g.hz === s.horizon * H;
+      view = same ? g : measures(W, H, s);
+      P.now.fade = was && !was.melt && (was.other || was.g.pond !== g.pond) ? k : 1;
       if (!was) k = 1; // while the next one is still being cut there is nothing to fade from, and the old one stays where it is
-      if (was && k < 1) fit(c, was, g.line, W, H);
-      if (k > 0) {
-        c.globalAlpha = k;
-        if (same) c.drawImage(g.cv, 0, 0, g.w / g.dpr, g.h / g.dpr);
-        else fit(c, { cv: g.cv, hz: cut }, s.horizon * H + (g.line - g.hz) * (H / g.H), W, H);
-        c.globalAlpha = 1;
+      seen = k;
+      if (same && (!was || (was.g.W === W && was.g.H === H))) {
+        g.sky = null;
+        if (g.kind.still) g.kind.still();
+        if (was && k < 1) fit(c, was, g.line, W, H);
+        if (k > 0) {
+          c.globalAlpha = k;
+          c.drawImage(g.cv, 0, 0, g.w / g.dpr, g.h / g.dpr);
+          c.globalAlpha = 1;
+        }
+      } else apart(c, W, H, k);
+      if (!same) {
+        const { s: z, x, y } = lies(g),
+          { house } = g.place;
+        P.now.put = q => stand(c, g, q);
+        P.now.at = ([X, Y]) => [x + X * z, y + Y * z];
+        if (house) P.now.place = { ...g.place, house: { x: x + house.x * z, y: y + house.y * z, u: house.u * z } };
       }
       stars(c, W, H, s);
+    }
+
+    // What stands in the pond goes along with it: on the way from one hour to another it is as far as the sky is. k: how far.
+    const near = p => (p.b && p.k > 0.5 ? p.b : p.a);
+    function hourOf(q, k) {
+      if (!trip || !trip.q || !was || was.melt || trip.pond !== g.pond) return q;
+      return !trip.from ? trip.q : near(trip.q) === near(q) ? q : { a: near(trip.q), b: near(q), k };
     }
 
     // Snips of paper. As it gets dark there are more of them, and none of them is paler than the others.
     function stars(c, W, H, s) {
       const dark = Math.min(1, (L.night + (s.moon.gone ? L.dusk * 0.4 : 0)) * (s.moon.gone ? 1.5 : 1));
       if (dark < 0.02) return;
-      const roof = skyline(),
-        hole = g.kind.mouth && g.kind.mouth(g),
+      const roof = roofAt(),
+        { kind } = was && seen < 0.5 ? was.g : g,
+        hole = kind.mouth && kind.mouth(view),
         hz = s.horizon * H,
         S = D('garden').stars,
         cuts = S.flat || (S.flat = S.shapes.flat()),
@@ -2039,7 +2303,7 @@
         if (q[4] > s.t) continue; // that one has been knocked down
         const y = q[1] * hz * (i < 90 ? 0.8 : 0.6);
         if (hole && Math.hypot(q[0] * W - hole[0], y - hole[1]) > hole[2] - 3) continue;
-        if (y > roof[Math.min(199, Math.floor(q[0] * 200))] * hz - 2) continue; // it is behind a tree
+        if (y > roof(q[0] * W) - 2) continue; // it is behind a tree
         const size = S.sizes[i % 9 === 4 ? 2 : i % 3 === 1 ? 1 : 0],
           r = (size * u * (s.moon.gone && i % 23 === 0 ? 1.5 : 1) * (1 + 0.16 * Math.sin(s.t * 1.7 + q[3]))) / 100,
           cut = cuts[i % cuts.length],
@@ -2057,6 +2321,12 @@
       c.fill();
     }
     const skyline = () => roofs || (roofs = g.kind.roof(g.place, 200, g));
+    // How far down the sky goes at x, as the shore stands just now.
+    function roofAt() {
+      const all = skyline(),
+        { s, x, y } = view === g ? { s: 1, x: 0, y: 0 } : lies(g);
+      return X => y + all[clamp(Math.floor(((X - x) / s / g.W) * 200), 0, 199)] * g.hz * s;
+    }
 
     // Whatever stands in front of her is cut out of her paper. If nothing reaches so high there is no need to.
     let paper = null,
@@ -2065,25 +2335,23 @@
     function hang(c, W, H, s, fn) {
       if (!on || s.loose || s.moon.gone || (s.moon.up && !s.moon.up.far)) return on ? fn(c) : old.hang(c, W, H, s, fn);
       const d = s.dpr,
-        r = s.moon.r * g.U * 1.7,
+        r = s.moon.r * view.U * 1.7,
         x = Math.floor((s.moon.x * W - r) * d),
         y = Math.floor((s.moon.y * H - r) * d),
         z = Math.ceil(r * 2 * d),
-        key = [g.key, x, y, z].join();
+        at = view === g ? { s: 1, x: 0, y: 0 } : lies(g),
+        key = [g.key, x, y, z, at.s, at.x, at.y].join();
       if (key !== frontOf) {
         frontOf = key;
-        const roof = skyline(),
-          low = (y + z) / d / (s.horizon * H),
-          from = clamp(Math.floor((x / d / W) * 200), 0, 199),
-          to = clamp(Math.ceil(((x + z) / d / W) * 200), 0, 199);
+        const roof = roofAt();
         let free = true;
-        for (let i = from; i <= to; i++) if (roof[i] < low) free = false;
+        for (let i = 0; i <= 200; i++) if (roof((x + (z * i) / 200) / d) < (y + z) / d) free = false;
         front = free ? null : make(z, z);
         if (front) {
           paper = paper || make(1, 1);
           paper.width = paper.height = z;
           const f = front.getContext('2d');
-          f.setTransform(d, 0, 0, d, -x, -y);
+          f.setTransform(d * at.s, 0, 0, d * at.s, at.x * d - x, at.y * d - y);
           for (const p of g.kind.far(g.place, g)) f.fill(p, 'evenodd');
         }
       }
@@ -2104,9 +2372,9 @@
     const lift = [0, 0, 0, 0];
     let lifted = -9;
     function above(i, W, H, s) {
-      if (s.moon.gone || s.moon.up) return 0;
+      if (s.moon.gone || s.moon.up || !view) return 0;
       const [, y, cw] = old.cloudAt(i, W, H, s),
-        r = s.moon.r * g.U,
+        r = s.moon.r * view.U,
         eyes = s.moon.y * H - r * 0.42,
         chin = s.moon.y * H + r * 0.32;
       return y - cw * 0.36 < chin ? Math.max(0, y + cw * 0.1 - eyes) : 0;
@@ -2122,7 +2390,7 @@
       return [x, on ? y - lift[i] : y, cw];
     }
     // Four clouds, torn, in the paint of the hour. They move by whole dots.
-    const wool = [];
+    const torn = [];
     function sky(c, W, H, s) {
       if (!on) return old.sky(c, W, H, s);
       const G = D('garden').clouds,
@@ -2131,12 +2399,18 @@
         k = Math.round(q.k * 8) / 8,
         wet = hex(rgb(G.rain).map(v => lerp(255, v, rain))),
         woolly = h => listOf(g.pond, h).cloud || G.paint[h],
-        col = q.b ? mix(woolly(q.a), woolly(q.b), k) : woolly(q.a),
+        goal = q.b ? mix(woolly(q.a), woolly(q.b), k) : woolly(q.a),
+        // on the way from one hour to another they go along with the sky, and until it sets out they wait like the rest
+        col = !trip || !wool ? goal : trip.from ? mix(trip.wool || goal, goal, Math.round(trip.k * 8) / 8) : wool,
         dye = hex(rgb(col).map((v, i) => (v * rgb(wet)[i]) / 255));
       let one = true;
-      const hole = g.kind.mouth && g.kind.mouth(g),
+      const { kind } = was && seen < 0.5 ? was.g : g,
+        hole = kind.mouth && kind.mouth(view),
         here = c === TE.scene.c;
-      if (here) rise(W, H, s);
+      if (here) {
+        rise(W, H, s);
+        wool = col;
+      }
       if (hole) {
         // there is only as much sky as the end of the tunnel lets in
         c.save();
@@ -2153,14 +2427,14 @@
           c.save();
           c.globalAlpha = G.shadow.a * Math.min(1, L.noon * 1.5);
           c.fillStyle = G.shadow.paint;
-          c.fill(trace(new Path2D(), G.shadow.line, x, g.line + (H - g.line) * 0.28, (g.U * 0.36) / 200));
+          c.fill(trace(new Path2D(), G.shadow.line, x, view.line + (H - view.line) * 0.28, (view.U * 0.36) / 200));
           c.restore();
         }
         if (x + cw < 0 || x - cw > W) return;
-        let w = wool[i];
+        let w = torn[i];
         if (!w || (w.key !== key && (one || w.size !== size))) {
           const cut = TE.sheets.cut('cloud.' + (i + 1), size * 2, 0, 200);
-          w = wool[i] = { key, size, x: cut.x, y: cut.y, cv: TE.sheets.tint(cut.cv, dye) };
+          w = torn[i] = { key, size, x: cut.x, y: cut.y, cv: TE.sheets.tint(cut.cv, dye) };
           one = false;
         }
         c.save();
@@ -2181,14 +2455,20 @@
     function moon(c, W, H, s) {
       if (!on) return old.moon(c, W, H, s);
       if (s.moon.gone || s.moon.up) return;
-      P.disc(c, s.moon.x * W, s.moon.y * H, s.moon.r * g.U, s.dpr, { how: s.moon.how, red: s.moon.how && s.moon.how.red, full: s.moon.full }) || old.moon(c, W, H, s);
+      P.disc(c, s.moon.x * W, s.moon.y * H, s.moon.r * view.U, s.dpr, { how: s.moon.how, red: s.moon.how && s.moon.how.red, full: s.moon.full }) || old.moon(c, W, H, s);
     }
     function glints(c, W, H, s) {
       if (!on) return old.glints(c, W, H, s); // the road lies on the water already
-      if (TE.scene && TE.scene.moon === s.moon) rock(c, TE.scene, W, H, g.U);
+      if (TE.scene && TE.scene.moon === s.moon) rock(c, TE.scene, W, H, view.U);
     }
     // What moves in the other places, and what stands at the front of them.
-    const lively = name => (c, w, h, s) => (on && s.pond === g.pond && g.kind.loose ? P.lively(name, s.pond)(c, w, h, s, L) : old[name](c, w, h, s));
+    const lively = name => (c, w, h, s) => {
+      if (on && s.pond !== g.pond) {
+        if (name === 'swim') return;
+        s = { ...s, pond: g.pond }; // the next one is still being cut
+      }
+      return on && g.kind.loose ? P.lively(name, g.pond)(c, w, h, s, L) : old[name](c, w, h, s);
+    };
     return Object.assign({}, old, {
       extra: lively('extra'),
       swim: lively('swim'),
