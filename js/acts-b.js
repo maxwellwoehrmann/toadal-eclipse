@@ -3255,11 +3255,12 @@
   });
   V.join('flies', (c, W, H, U) => {
     drawKids(c, W, H, U);
-    drawCane(c, W, H, U);
+    if (!TE.paperActs1.late(on.cane)) drawCane(c, W, H, U);
     drawBeam(c, W, H, U);
     drawDrizzle(c, W, H, U);
   });
   V.join('front', (c, W, H, U) => {
+    if (TE.paperActs1.late(on.cane)) drawCane(c, W, H, U);
     drawGone(c, W, H, U);
     drawBolt(c, W, H, U);
   });

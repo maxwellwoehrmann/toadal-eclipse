@@ -790,6 +790,8 @@
     const near = Math.round(f / 3) * 3;
     return S.draw(c, 'acts1.leaf', 0, 0, near, { units: 100, keep: 1, frame: m < 0 ? 1 : 0 });
   };
+  // Supper is over, and everybody may put his tongue out again. Whoever sits behind the leaf does not do it in front of the leaf.
+  P.late = s => on() && !!s && !!s.end;
   // What the light lies on: a slice of yellow paper. In the gap there is nothing for it to lie on, so it falls on whoever is sitting behind it.
   // from: where it begins, wide: how far it goes, m: -1 if all of it is the other way round, hot: it has just been taken
   P.slice = (c, r, from, wide, m, gap, hot) => {
@@ -829,10 +831,16 @@
     if (u <= 0 || u >= 1 || !A || !A.mouth || !TE.toads.cutOut(q) || pose.open > 0.06 || q.strike > 0.05 || q.busy > 0) return true;
     const k = (foot.size * A.fit) / 100,
       [[lx, ly], [rx, ry]] = A.mouth.corners,
-      low = (A.last ? A.last[1] : (ly + ry) / 2 + 3) - (ly + ry) / 2, // how far the middle of it hangs lower than its ends
+      roof = A.heads && A.heads[1] && A.heads[1].roof, // where his upper lip is, dot by dot: that is the line one sees when it is shut
       p = lerp(-0.62, 0.62, soft(u)),
       wide = (rx - lx) / 2,
-      lip = v => (ly + ry) / 2 + low * (1 - v * v) + 1.2,
+      lip = v => {
+        const at = (lx + rx) / 2 + v * wide,
+          i = roof ? roof.findIndex(p => p[0] > at) : 0;
+        if (i < 1) return (ly + ry) / 2 - 3.6 * (1 - v * v) + 0.9;
+        const [[ax, ay], [bx, by]] = [roof[i - 1], roof[i]];
+        return lerp(ay, by, (at - ax) / (bx - ax || 1)) + 0.9;
+      },
       up = Math.min(1, Math.min(u, 1 - u) * 6),
       sq = pose.squash || 0,
       x = (lx + rx) / 2 + p * wide,
