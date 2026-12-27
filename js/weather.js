@@ -288,11 +288,22 @@
       g.addColorStop(1, `rgba(255,226,158,${0.34 * S.glow * (1 - 0.65 * L.night)})`);
       c.fillStyle = g;
       c.fillRect(0, hz - U * 0.42, W, U * 0.42 + 3);
-      if (!S.snow) bow(c, W, H, U, hz);
     }
-    if (!B) return;
-    // Two frames up and a fifth of a second down, and only behind things, so for a moment the trees are cut out of paper.
-    const k = (B.t < 0.033 ? 0.6 + (B.t / 0.033) * 0.4 : B.t < 0.22 ? 1 - (B.t - 0.033) / 0.187 : 0) * B.k;
+    const k = B ? flare(B) : 0;
+    if (k <= 0) return;
+    c.fillStyle = `rgba(233,246,248,${0.8 * k})`;
+    c.fillRect(0, 0, W, hz + 3);
+    c.fillStyle = `rgba(233,246,248,${0.4 * k})`;
+    c.fillRect(0, hz + 3, W, H - hz);
+  }
+  // Two frames up and a fifth of a second down, and only behind things, so for a moment the trees are cut out of paper.
+  const flare = B => (B.t < 0.033 ? 0.6 + (B.t / 0.033) * 0.4 : B.t < 0.22 ? 1 - (B.t - 0.033) / 0.187 : 0) * B.k;
+  // The Moon is further away than any weather: this comes after her. The far bank stays in front of it.
+  function before(c, W, H, U) {
+    const hz = V.hz * H,
+      B = S.bolt;
+    if (S.after > 0 && !S.snow) bow(c, W, H, U, hz);
+    const k = B ? flare(B) : 0;
     if (k <= 0) return;
     if (!B.art) {
       B.art = V.bg.shapes(W, H, V.env);
@@ -302,10 +313,6 @@
       s.fillStyle = alpha(mix(V.bg.light().near, '#0d2a33', 0.7), 0.8);
       s.fillRect(0, 0, B.art.width, B.art.height);
     }
-    c.fillStyle = `rgba(233,246,248,${0.8 * k})`;
-    c.fillRect(0, 0, W, hz + 3);
-    c.fillStyle = `rgba(233,246,248,${0.4 * k})`;
-    c.fillRect(0, hz + 3, W, H - hz);
     if (B.k > 0.8) {
       c.globalAlpha = Math.min(1, k * 1.6);
       zig(c, B.pts, U * 0.016, 'rgba(176,226,240,.7)');
@@ -423,5 +430,5 @@
   V.join('step', step);
   V.join('water', c => landed(c, false));
   V.join('middle', c => landed(c, true));
-  TE.weather = Object.assign(S, TE.paperPond.weather(S, V, { behind, over, veil, far, near }));
+  TE.weather = Object.assign(S, TE.paperPond.weather(S, V, { behind, before, over, veil, far, near }));
 })(typeof window !== 'undefined' ? window : globalThis);
