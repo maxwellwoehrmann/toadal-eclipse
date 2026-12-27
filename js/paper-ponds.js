@@ -186,7 +186,7 @@
       const p = own ? a : this.p;
       let [col, much] = this.paper(this.fs);
       if (o.dye) col = o.dye(col);
-      if (c.globalAlpha * much < 0.05) return;
+      if (c.globalAlpha * much < 0.05 || (o.only && (o.only === 'solid') !== c.globalAlpha * much > 0.9)) return;
       if (o.seen) return much * c.globalAlpha > 0.85 && !this.deep && !own && o.seen(p, this.pm, this.ops);
       const B = this.box,
         d = o.dpr,
@@ -274,7 +274,7 @@
       const o = this.o,
         c = this.c;
       let [col, much] = this.paper(ss);
-      if (o.seen || much < 0.05) return;
+      if (o.seen || much < 0.05 || (o.only && (o.only === 'solid') === c.getLineDash().length > 0)) return;
       if (o.dye) col = o.dye(col);
       const z = this.zoom,
         w = (c.lineWidth * z) / o.dpr;
@@ -388,7 +388,7 @@
     }
     drawImage(...a) {
       this.flush();
-      if (!this.o.seen && !this.o.bare) this.c.drawImage(...a);
+      if (!this.o.seen && !this.o.bare && !this.o.plain) this.c.drawImage(...a);
     }
     fillText(t, x, y) {
       this.flush();
@@ -652,11 +652,44 @@
     PONDS[id] = kindly;
   }
   const live = (c, L) => scissors(c, { u: P.now.u, dpr: P.now.dpr, list: L, live: true });
+  // What is so tall that the clouds go by behind it. It is cut once, and laid over them in every frame.
+  const tall = new Map();
+  function again(c, it, L) {
+    const N = P.now,
+      d = N.dpr,
+      step = N.q.a + (N.q.b ? N.q.b + Math.round(N.q.k * 8) : '');
+    it.boxes(N.g).forEach(([x, y, w, h], i) => {
+      const key = N.pond + i + (N.g.W < 300 ? 's' : ''),
+        what = [N.g.key, step, L.near, L.mid].join();
+      let q = tall.get(key);
+      if (!q || q.what !== what) {
+        q = q || {};
+        q.what = what;
+        q.x = Math.floor(x * d);
+        q.y = Math.floor(y * d);
+        const cv = (q.cv = make(w * d, h * d)),
+          k = cv.getContext('2d');
+        k.setTransform(d, 0, 0, d, -q.x, -q.y);
+        const pen = scissors(k, { u: N.u, dpr: d, list: N.list, only: 'solid' });
+        it.draw(pen, N.g, L);
+        pen.flush();
+        tall.set(key, q);
+      }
+      const m = c.getTransform();
+      c.save();
+      c.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f));
+      c.drawImage(q.cv, q.x, q.y);
+      c.restore();
+    });
+  }
+  // Over there they put things in front of the stars again when it is night. Here no star has ever been in front of them.
+  const day = L => ({ ...L, night: 0, dusk: L.dusk + L.night / 0.3 });
   // Whatever moves there, and what stands at the front.
   P.lively = (name, id) => {
     const A = ART()[id],
       own = PONDS[id];
     return (c, W, H, s, L) => {
+      if (name === 'extra' && own.again) again(c, own.again, L);
       const pen = live(c, P.now.list),
         U = Math.min(W, H * 1.15);
       pen.save();
@@ -837,6 +870,7 @@
       dusk: { sky: ['#4c6690', '#a98f98', '#e6bb84'], far: '#98a06c', mid: '#6f8c4e', near: '#3b6147', water: ['#e2b98e', '#66779a', '#2b3f66'], frame: '#142e36' },
       night: { sky: ['#122340', '#274a66', '#5a8896'], far: '#3f6a74', mid: '#2b5a58', near: '#1a4246', water: ['#76a0aa', '#24506a', '#0e2540'], frame: '#0a1c2a' }
     },
+    extra: (c, w, h, hz, u, L, t) => ART().golf.extra(c, w, h, hz, u, day(L), t),
     // timber, because a pond ought to have straight sides
     shore(c, g, L) {
       const wood = mix(mix('#a07650', L.near, 0.12), L.frame, L.night * 0.5 + L.dusk * 0.2),
@@ -890,9 +924,10 @@
     paints: {
       dawn: { sky: ['#8c93a8', '#d3ab9a', '#f0dab0'], far: '#cda592', mid: '#b07a62', near: '#c39a6c', water: ['#ecd3a8', '#92aa9e', '#47706e'], frame: '#4a2f34' },
       noon: { sky: ['#9cc0be', '#d3d6b8', '#f0e2b6'], far: '#dcb08c', mid: '#b9714e', near: '#d3a468', water: ['#e6dcb4', '#86ac9f', '#41736f'], frame: '#543230' },
-      dusk: { sky: ['#4e4666', '#a9645a', '#e0a062'], far: '#96606a', mid: '#7c4650', near: '#a5684c', water: ['#e0a070', '#7a6878', '#36385a'], frame: '#33203a' },
+      dusk: { sky: ['#4a4664', '#8d6a6c', '#dba56c'], far: '#9c6c68', mid: '#7f4c4a', near: '#a27050', water: ['#dba878', '#7a6c7a', '#36385a'], frame: '#33203a' },
       night: { sky: ['#1a1a38', '#34325a', '#66608c'], far: '#4e4a78', mid: '#3a345c', near: '#4b416a', water: ['#8a82ae', '#343c68', '#14183a'], frame: '#17122c' }
     },
+    extra: (c, w, h, hz, u, L, t) => ART().desert.extra(c, w, h, hz, u, day(L), t),
     pool: (p, g) => smooth(p, shoreAt(g, -0.006)),
     // Dried mud, plate beside plate, and in it where the water was last week, yesterday, and this morning.
     bed(c, g, L) {
@@ -983,7 +1018,19 @@
       dusk: { sky: ['#35604f', '#8f8f5c', '#e0b574'], far: '#8d9468', mid: '#4d6c4e', near: '#1d4638', water: ['#dcb87c', '#527657', '#123a31'], frame: '#0a271f' },
       night: { sky: ['#0b2823', '#1b4a3c', '#3d765c'], far: '#2f6450', mid: '#1c4b3e', near: '#0f322a', water: ['#5b9478', '#1f5243', '#0a2822'], frame: '#061a16' }
     },
-    shore: (c, g, L) => standing('forest', c, g, L)
+    shore: (c, g, L) => standing('forest', c, g, L),
+    again: {
+      boxes: g => [
+        [0, 0, g.W * 0.15 + g.U * 0.22, g.hz],
+        [g.W * 0.968 - g.U * 0.12, 0, g.W * 0.032 + g.U * 0.12, g.hz]
+      ],
+      draw: (c, g, L) => ART().forest.extra(c, g.W, g.H, g.hz, g.U, L, 0)
+    },
+    extra(c, w, h, hz, u, L, t) {
+      c.o.only = 'loose';
+      ART().forest.extra(c, w, h, hz, u, L, t);
+      c.flush();
+    }
   });
 
   /* ---------- the moat ---------- */
@@ -994,7 +1041,32 @@
       dusk: { sky: ['#3a3a66', '#7d5c80', '#d6967e'], far: '#a5788a', mid: '#6d5480', near: '#3f3460', water: ['#d9a086', '#75608e', '#2c2a54'], frame: '#1e1a3c' },
       night: { sky: ['#14173a', '#2a2f5c', '#57598a'], far: '#454a78', mid: '#2e315c', near: '#1e2044', water: ['#7c80ac', '#2b3464', '#101634'], frame: '#0d0f2a' }
     },
-    shore: (c, g, L) => standing('moat', c, g, L)
+    shore: (c, g, L) => standing('moat', c, g, L),
+    // The castle is a picture of its own, and so are the flags on it: those wave.
+    draw(c, g, L) {
+      const A = ART().moat;
+      if (!c.o.seen) A.extra(scissors(blind, { u: 1, dpr: 1, list: L, seen() {} }), g.W, g.H, g.hz, g.U, L, 0);
+      c.o.plain = true;
+      A.far(c, g.W, g.hz, g.U, L);
+      c.flush();
+      c.o.plain = false;
+      if (c.o.seen) this.again.draw(c, g, L);
+    },
+    again: {
+      boxes: g => [[g.W * 0.345 - g.U * 0.37, g.hz - g.U * 0.45, g.U * 0.85, g.U * 0.46]],
+      draw(c, g, L) {
+        c.save();
+        c.translate(g.W * 0.345, g.hz);
+        c.scale(g.U, g.U);
+        TE._b.castle(c, L);
+        c.restore();
+      }
+    },
+    extra(c, w, h, hz, u, L, t) {
+      c.o.plain = true;
+      ART().moat.extra(c, w, h, hz, u, L, t);
+      c.flush();
+    }
   });
 
   /* ---------- the frozen lake ---------- */
