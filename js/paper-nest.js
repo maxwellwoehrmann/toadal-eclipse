@@ -1590,4 +1590,64 @@
     }
     return true;
   };
+
+  /* ---------- somebody is introduced ---------- */
+  // How rare somebody is, as a colour of paper
+  const RARE = { unusual: '#a5c270', rare: '#7fb0cd', very: '#ab93c6', legendary: '#efb137', impossible: '#e0803f', unheard: '#efe3b2' };
+  // The evening sun behind it. The rarer it is, the more there is cut around the edge
+  function sun(h, t) {
+    const col = RARE[TE.data.TIERS[t].id],
+      R = 104,
+      n = 9 + t * 5,
+      disc = (r, k, s) => Array.from({ length: k }, (_, i) => {
+        const a = ((i + (hash(i, s) - 0.5) * 0.3) / k) * TAU;
+        return [Math.cos(a) * r, Math.min(74, Math.sin(a) * r * 0.98)]; // the leaf is in front of the rest
+      });
+    if (t)
+      for (let i = 0; i < n; i++) {
+        const a = ((i + (hash(i, 3) - 0.5) * 0.25) / n) * TAU - 1.6,
+          out = R + (i % 2 ? 11 : 19) + t * 1.6,
+          w = (0.36 / n) * TAU,
+          at = (b, r) => [Math.cos(b) * r, Math.sin(b) * r];
+        if (Math.sin(a) > 0.5) continue;
+        h.piece([at(a - w, R - 8), at(a + w, R - 8), [...at(a + (hash(i, 9) - 0.5) * 0.04, out), 1]], mix(col, CREAM, i % 2 ? 0.28 : 0.06), { cut: 0, lift: 2.4, v: Math.cos(a + 0.8) * 0.2, tex: 'sponge', tk: 0.6 });
+      }
+    h.piece(disc(R, 26, 5), mix(col, CREAM, 0.42), { lift: 3, tex: 'sponge', tk: 0.8, v: -0.06 });
+    h.piece(disc(R * 0.78, 22, 8), mix(col, CREAM, 0.66), { lift: 2.2, tex: 'chalk', tk: 0.8 });
+  }
+  // The picture on the card, all but whoever sits in it. k: how much of it is there already
+  P.card = function (c, o) {
+    if (!P.on) return false;
+    const dpr = Math.hypot(c.getTransform().a, c.getTransform().b) || 1,
+      { w, y, k, t } = o,
+      s = cut('sun' + o.tier, [-140, -140, 280, 280], dpr, 1, h => sun(h, o.tier));
+    c.save();
+    c.globalAlpha = 1;
+    c.translate(w / 2, y - 84);
+    const z = V0(k);
+    c.scale(z, z);
+    c.drawImage(s.cv, -140, -140, 280, 280);
+    c.restore();
+    TE.paperPond.pad(c, w / 2, y + 1, 124 * (0.8 + 0.2 * k), { notch: -0.5 });
+    const h = new Hand(c, 100, 5);
+    o.els.forEach((id, i) => {
+      for (let n = 0; n < 4; n++) {
+        const a = t * (0.3 + i * 0.08) + (n / 4) * TAU + i * 0.75;
+        sign(h, id, w / 2 + Math.cos(a) * 150, y - 88 + Math.sin(a) * 76 + Math.sin(t * 1.3 + n) * 5, (5.4 + ((n * 7 + i * 3) % 4) * 0.8) * z, Math.sin(t * 0.8 + n * 2 + i) * 16);
+      }
+    });
+    return true;
+  };
+  const V0 = k => 0.5 + 0.5 * eOut(k);
+  // drops: { x, y, z, t }, gone after 0.8 s
+  P.drops = function (c, drops) {
+    if (!P.on) return false;
+    const h = new Hand(c, 100, 9);
+    for (const q of drops) {
+      const z = q.z * 1.25 * (1 - soft(ramp(q.t, 0.5, 0.8))),
+        a = Math.atan2(q.vy, q.vx) / RAD + 90;
+      if (z > 0.5) h.at(q.x, q.y, z, a, { seed: 3 }).piece([[0, -1.7, 1], [0.8, 0.1], [0.5, 0.9], [-0.5, 0.9], [-0.8, 0.1]], '#9ecdc8', { cut: 0, tk: 0, lift: 1.2, edge: 0.6 });
+    }
+    return true;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

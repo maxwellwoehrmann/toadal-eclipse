@@ -562,6 +562,20 @@ html.paper input[type='range']:focus-visible::-moz-range-thumb { outline: 3px so
 html.paper .tick input { -webkit-appearance: none; appearance: none; margin: 0; background: var(--p-square) 50%/30px 31px no-repeat; }
 html.paper .tick input:checked { background: var(--p-hook) 60% 20%/26px 27px no-repeat, var(--p-square) 50%/30px 31px no-repeat; }
 
+/* ---------- somebody is introduced (js/nest.js) ---------- */
+/* its picture stands out over the top of the sheet, so the sheet does not scroll, and what is written on it does */
+html.paper dialog.born { overflow: visible; padding: 0; }
+html.paper .born .up { margin-top: -62px; }
+html.paper .born .up canvas { margin-left: -176px; }
+/* how rare it is: a scrap of coloured paper, stuck on. The shadow is a scrap of its own, because a clipped one has none */
+html.paper :is(.born, .newcomer) .tier { position: relative; isolation: isolate; border-radius: 0; background: none; color: #14313a; }
+html.paper :is(.born, .newcomer) .tier::before, html.paper :is(.born, .newcomer) .tier::after { content: ''; position: absolute; inset: 0; z-index: -1; clip-path: polygon(1% 9%, 34% 2%, 98.5% 6%, 100% 52%, 98% 95%, 52% 100%, 2% 93%, 0 48%); background: var(--p-grain) 0 0/80px 80px, var(--t, var(--c)); box-shadow: inset -2px 2px 0 rgba(255, 250, 225, 0.45); }
+html.paper :is(.born, .newcomer) .tier::before { z-index: -2; translate: -2px 3px; background: rgba(6, 18, 24, 0.5); box-shadow: none; }
+html.paper .born .can { border: 0 solid transparent; border-radius: 0; background: none; border-image: var(--p-straw-2) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; --soft: #27434a; }
+html.paper .born .ask { background: linear-gradient(transparent, #e9dcb2 10px); }
+html.paper :is(.born, .newcomer) .ask .leafy { border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: #fbf3d8; border-image: var(--p-green) 7 12 10 12 fill / 9px 16px 13px 16px / 2px 2px 5px 4px stretch; }
+html.paper .born .ask .leafy:active { translate: -1px 2px; box-shadow: none; }
+
 /* ---------- the end ---------- */
 html.paper dialog.roll { background: var(--p-grain) 0 0/80px 80px, #0c1c20; color: #efdfae; }
 html.paper dialog.roll cite { color: #c0dba2; }

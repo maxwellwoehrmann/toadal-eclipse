@@ -1292,19 +1292,21 @@
       if (!up) {
         // the evening, a lily pad, and what is in its blood, going round
         const k = ramp(performance.now() - me.at, 0, 350);
-        c.globalAlpha = k;
-        halfLight(c, w / 2, y - 76, 150, X.TIERS[P.t].col);
-        TE.backdrop.padFor(S.pond)(c, w / 2, y + 1, 124 * (0.8 + 0.2 * k), { notch: -0.5 });
-        els.forEach((id, i) => {
-          for (let n = 0; n < 5; n++) {
-            const a = me.t * (0.3 + i * 0.08) + (n / 5) * TAU + i * 0.6,
-              s = 2.4 + ((n * 7 + i * 3) % 4) * 0.7;
-            oval(c, w / 2 + Math.cos(a) * 146, y - 88 + Math.sin(a) * 74 + Math.sin(me.t * 1.3 + n) * 5, s, s);
-            c.fillStyle = X.ELEMENT[id].col;
-            c.fill();
-          }
-        });
-        c.globalAlpha = 1;
+        if (!TE.paperNest.card(c, { w, y, k, t: me.t, tier: P.t, els })) {
+          c.globalAlpha = k;
+          halfLight(c, w / 2, y - 76, 150, X.TIERS[P.t].col);
+          TE.backdrop.padFor(S.pond)(c, w / 2, y + 1, 124 * (0.8 + 0.2 * k), { notch: -0.5 });
+          els.forEach((id, i) => {
+            for (let n = 0; n < 5; n++) {
+              const a = me.t * (0.3 + i * 0.08) + (n / 5) * TAU + i * 0.6,
+                s = 2.4 + ((n * 7 + i * 3) % 4) * 0.7;
+              oval(c, w / 2 + Math.cos(a) * 146, y - 88 + Math.sin(a) * 74 + Math.sin(me.t * 1.3 + n) * 5, s, s);
+              c.fillStyle = X.ELEMENT[id].col;
+              c.fill();
+            }
+          });
+          c.globalAlpha = 1;
+        }
       }
       const breath = Math.sin(me.t * 1.9) * 0.05;
       const pose = {
@@ -1314,9 +1316,11 @@
         puff: Math.sin(me.puff * Math.PI) * 0.9,
         dangle: up ? 1 : 0,
         awake: up,
+        whole: 1, // in paper a picture on a page is a little smaller otherwise
         t: me.t
       };
       drawToad(c, me.id, w / 2 - (box.x * z) / 100, y - ((box.y + box.h / 2 - 5) * z) / 100, z, pose, 2);
+      if (TE.paperNest.drops(c, me.drops)) return;
       for (const q of me.drops) {
         c.globalAlpha = 1 - q.t / 0.8;
         oval(c, q.x, q.y, q.z, q.z);
