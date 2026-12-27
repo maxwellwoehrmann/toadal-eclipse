@@ -2175,6 +2175,7 @@
   const parcelAt = () => {
     const h = S.hero,
       edge = whereOn(h, 'leaf').rx;
+    if (TE.sheets.any) return TE.paperIcons.foot(h, edge);
     return [S.others.length ? h.x + edge - h.size * 0.44 : h.x - edge + h.size * 0.66, h.y + h.size * 0.25, h.size * 0.36];
   };
   // One of the small ones who climb out of the Surinam toad, on its way to wherever they go.
