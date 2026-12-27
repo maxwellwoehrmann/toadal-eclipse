@@ -184,12 +184,12 @@ html.paper #voice.off { translate: -50% calc(100% + 34px); opacity: 0; transitio
 html.paper #pond:has(#btnCroak.on) #voice { width: max-content; max-width: min(calc(100% - 184px), 560px); }
 html.paper #pond.court:has(#btnCroak.on) #voice { width: max-content; max-width: min(calc(100% - 184px), 760px); }
 html.paper #pond.court #voice { bottom: 3px; }
-/* What he says at the end of everything is written on the sky */
-html.paper #game.hushed #pond #voice.grand { width: min(92%, 560px); max-width: none; padding: 0; background: none; border-image: none; transition: opacity 0.5s; }
+html.paper #voice:empty { visibility: hidden; } /* the ending takes the words out of his mouth, and then there is no strip either */
 /* In the opening his strip lies above your head, where the water is pale and the trees are dark. There is nothing there it could go down behind, so it is folded up */
 html.paper #game:is([data-stage='0'], [data-stage='1']) #voice { width: max-content; max-width: min(92%, 640px); padding: 7px 17px 9px; left: 50%; }
-html.paper #game:is([data-stage='0'], [data-stage='1']) #voice.off { translate: -50% 0; scale: 1 0; transition: scale 0.16s, opacity 0s 0.16s; }
-html.paper #game.hushed #pond #voice.grand.off { translate: -50% 0; }
+html.paper #game:is([data-stage='0'], [data-stage='1']) #voice.off, html.paper #game.hushed #pond #voice.grand.off { translate: -50% 0; scale: 1 0; transition: scale 0.16s, opacity 0s 0.16s; }
+/* What he says at the end of everything is what he said at the beginning, so it is on the same strip: there are hats behind it by then */
+html.paper #game.hushed #pond #voice.grand { padding: 9px 22px 11px; max-width: min(92%, 640px); }
 
 /* ---------- the ladder ---------- */
 /* A thin strip with holes punched in it, three across and six apart, like the ones that go on to the rim of the Moon (page/hud-canvas.js) */
@@ -386,6 +386,7 @@ html.paper .seg button:last-child[aria-pressed='true'] { border-image-source: va
 
 /* ---------- Stretch: a slit in the paper, and your tongue lies in it ---------- */
 html.paper .lick .rail { border: 0 solid transparent; border-radius: 0; background: none; border-image: var(--p-slit) 6 14 9 14 fill / 6px 14px 9px 14px / 2px 2px 5px 4px stretch; }
+html.paper .lick canvas { translate: 0 -4px; border-image-outset: 2px; } /* its card is larger than the bare sight was, and there is a line of text right below */
 html.paper .lick .tip { border-radius: 2px 10px 9px 1px/2px 9px 10px 1px; background: linear-gradient(#ff5c7c 0 11px, #e0486a 11px); box-shadow: -1.5px 2px 0 rgba(6, 18, 24, 0.45); }
 html.paper .lick .tip::after { right: 9px; left: 5px; top: 8px; width: auto; height: 1.6px; border-radius: 0; background: #c93a5e; }
 
