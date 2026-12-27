@@ -19,7 +19,8 @@
     told = [];
   let off = false,
     dots = 0,
-    asked = 0;
+    asked = 0,
+    waits = 0; // so many times somebody has asked for one that was not there yet
   // How many dots there are across the pond, at most. That is decided once, by the screen and not by the window, because a window can be made
   // larger at any moment.
   const across = () => dots || (dots = Math.min(root.screen.width, root.screen.height * 1.15) * Math.min(root.devicePixelRatio || 1, 2));
@@ -33,6 +34,8 @@
     const q = kept[name] || { pic: null, tries: 0, slot },
       fresh = !kept[name];
     q.turn = ++asked;
+    if (slot) q.slot = slot; // it may have been there before anybody knew what for
+    if (!q.pic) waits++;
     kept[name] = q;
     if (fresh) bring(name, q);
     else clear(slot);
@@ -100,7 +103,9 @@
   // Is this the edition out of paper? Without a table there is nothing here but the old drawings, and nothing below is ever used.
   const any = () => !off && Object.keys(T().sheets).length > 0;
   const ready = name => !off && !!kept[name] && !!kept[name].pic,
-    has = id => !off && !!T().things[id] && ready(T().things[id].in);
+    has = id => !off && !!T().things[id] && ready(T().things[id].in),
+    // so many dots there are of it for one of its units. If it is laid down any larger than that it gets blurred
+    grain = id => T().things[id].unit * which(T().sheets[T().things[id].in])[1];
 
   /* ---------- laying them down ---------- */
   // Which picture of a thing: a number, or the name the artist has given it. There is always one: the first, if nothing is called that
@@ -309,9 +314,13 @@
   TE.sheets = {
     want,
     has,
+    grain,
     ready,
     get any() {
       return any();
+    },
+    get waits() {
+      return waits;
     },
     on,
     first,

@@ -366,6 +366,7 @@
     const P = bye.peek && bye.peek[0] === q && bye.t > bye.peek[1] ? bye.t - bye.peek[1] : 0,
       lid = P ? 1 - 0.62 * ramp(P, 0, 0.1) * (1 - ramp(P, 0.3, 0.4)) : lidOf(q);
     if (lid > 0.99 || q.gone || q.hidden) return;
+    if (TE.paperToads.eyes(c, q, V.where(q), q.hero ? bye.look : q.look, lid, k, !!P)) return;
     const base = LOOKS[q.id],
       E = base.eye,
       dim = f => mix(base[f], DARK, 0.86),
@@ -545,6 +546,7 @@
     c.globalAlpha = 1;
   }
   const lamp = (c, x, y, w, h, a) => {
+    if (TE.paperPond.gleam(c, x, y, w * 0.36, clamp(a, 0, 1) * 0.55, '#eaf4c4', h / w)) return;
     if (!glow) glow = spot(128, 128, [[0, '#faffe2'], [0.3, 'rgba(236,250,206,.5)'], [0.62, 'rgba(212,242,196,.15)'], [1, 'rgba(204,240,196,0)']]);
     c.globalAlpha = clamp(a, 0, 1);
     c.drawImage(glow, x - w / 2, y - h / 2, w, h);
@@ -953,7 +955,7 @@
     c.save();
     c.translate(x, y);
     c.scale(s, s);
-    TE.toads.drawToad(c, q.id, 0, 0, q.size, { hats: q.hats, warts: q.warts, t: V.t, look: { x: 0, y: 0 }, ...pose }, V.dpr, 'hero', V.sideOf(q));
+    TE.toads.drawToad(c, q.id, 0, 0, q.size, { hats: q.hats, warts: q.warts, t: V.t, look: { x: 0, y: 0 }, who: q, ...pose }, V.dpr, 'hero', V.sideOf(q));
     c.restore();
   }
 

@@ -1105,7 +1105,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     { get: (t, k) => (k in t ? t[k] : /Gradient/.test(k) ? () => ({ addColorStop() {} }) : () => ({ a: 1 })), set: (t, k, v) => ((t[k] = v), true) }
   );
   globalThis.document = { createElement: () => ({ getContext: () => pen }) };
-  for (const f of ['art', 'backdrop', 'ponds-a', 'ponds-b']) require(J(f + '.js'));
+  for (const f of ['art', 'sheet-table', 'sheets', 'paper-pond', 'paper-ponds', 'backdrop', 'ponds-a', 'ponds-b']) require(J(f + '.js'));
   const B = TE.backdrop,
     paint = (pond, stems, t = 3) => B.create().front(pen, 700, 700, { pond, t, stems });
   for (const p of X.PONDS) {

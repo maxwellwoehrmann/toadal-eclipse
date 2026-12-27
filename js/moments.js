@@ -251,7 +251,7 @@
     c.beginPath();
     c.arc(0, 0, 1, 0, TAU);
     c.clip();
-    L.view.back(c);
+    if (!TE.paperIcons.behind(c, L.mark.id)) L.view.back(c);
     // near the ground it has the light of the hour
     if (L.mark.m < 12000 && TE.light.night !== undefined) {
       c.globalCompositeOperation = 'multiply';
@@ -424,7 +424,7 @@
     // what it has caught in the meantime goes the same way home
     for (const b of L.down) {
       const [x, y] = brow(k * (1 - b.t / BROW.down)).pop();
-      TE.flies.drawFly(c, b.id, x, y, b.size * 0.6, V.t, 0);
+      TE.flies.drawFly(c, b.id, x, y, b.size * 0.6, V.t, 0, undefined, '', b);
     }
   }
   // Something that has just been hit: a wobble that dies away. An exact curve, so a slow frame cannot make it explode.
@@ -535,7 +535,7 @@
     if (P.length < 2) return;
     const n = P.length,
       ink = (V.ink && V.ink(V.hero)) || PINK; // it is not always pink (powers.js)
-    if (TE.toads.cutOut(V.hero)) return TE.tongue.strip(c, P, w, ink);
+    if (TE.toads.cutOut(V.hero)) return TE.paperToads.path(c, w, P, ink);
     w *= ink.k;
     for (const [k, col] of [
       [0.875, ink.edge],
@@ -586,7 +586,7 @@
     c.clearRect(0, 0, cv.width, cv.height);
     c.translate(cv.width / 2, cv.height / 2);
     TE.props.drawMark(c, L.mark.id, 0, 0, z, 0, { much: secs ? 1 : 0, secs });
-    if (L.view.dark) halo(L, c);
+    if (L.view.dark && !TE.sheets.any) halo(L, c);
     if (!far) return;
     // from now on it is wet down one side
     const P = through(
@@ -598,6 +598,7 @@
           j = Math.min(15, Math.floor(at));
         return [lerp(P[j][0], P[j + 1][0], at - j), lerp(P[j][1], P[j + 1][1], at - j)];
       });
+    if (TE.paperIcons.wet(c, way, z * 0.16, far)) return;
     c.globalCompositeOperation = 'source-atop';
     line(c, way, z * 0.16, 'rgba(24,104,134,.2)');
     const off = (d, i0, i1) => way.slice(i0, i1).map((p, i) => [p[0] + d * z + Math.sin((i + i0) * 1.7) * z * 0.005, p[1]]);
@@ -655,7 +656,8 @@
       c.drawImage(L.back, -r, -r, r * 2, r * 2);
       if (!shut) inside(c, L, t, r);
       c.restore();
-      for (const [w, col] of [
+      const cut = TE.paperIcons.rim(c, x, y, r * k);
+      for (const [w, col] of cut ? [] : [
         [r * 0.125, '#0d3a35'],
         [r * 0.066, '#fff6d6']
       ]) {
@@ -667,7 +669,7 @@
       }
       // a glint, because it is glass
       c.lineCap = 'round';
-      for (const [a, b, w, o] of [
+      for (const [a, b, w, o] of cut ? [] : [
         [3.45, 4.2, 0.045, 0.62],
         [4.36, 4.46, 0.045, 0.62],
         [0.55, 1.05, 0.026, 0.3]
@@ -776,6 +778,7 @@
     const p = (t - T.hit) / 0.17;
     if (p > 0 && p < 1) {
       const m = part(L, L.touch).pop();
+      if (TE.paperIcons.slap(c, m[0] * r, m[1] * r, r * 0.24, p)) return;
       c.beginPath();
       for (let i = 0; i < 9; i++) {
         const a = i * 0.698 + 0.4,
@@ -856,6 +859,7 @@
     TE.data.BEYOND.forEach((m, i) => {
       if (!S.marks[m.id] || V.coming[m.id]) return;
       c.globalAlpha = (0.35 + 0.6 * n) * (0.85 + 0.15 * Math.sin(V.t * 1.3 + i * 2));
+      if (TE.paperIcons.star(c, STAR[i][0] * W, STAR[i][1] * H, U * (i ? 0.014 : 0.02), i)) return;
       TE.views.glint(
         c,
         STAR[i][0] * W,
@@ -1037,7 +1041,7 @@
       x = lerp(s.x, x1, e) - ((x1 - s.x) / far) * back,
       y = lerp(s.y - up, y1, e) - ((y1 - s.y) / far) * back - Math.sin(p * Math.PI) * U * 0.035,
       z = s.t < 0.1 ? 0.6 + (s.t / 0.1) * 0.55 : s.t < 0.2 ? 1.15 - (s.t - 0.1) * 1.5 : 1;
-    V.text(c, x, y, s.text, s.size * z * lerp(1, 0.42, e), s.col);
+    V.text(c, x, y, s.text, s.size * z * lerp(1, 0.42, e), s.col, undefined, 0, TE.paperPage.once(s, x, y, s.size, s.col));
   }
 
   /* ---------- hooks ---------- */

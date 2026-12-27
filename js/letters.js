@@ -100,6 +100,7 @@
   function stamp(cv) {
     TE.ui.paint(cv, 56, 66, c => {
       const S = TE.game.state;
+      if (TE.paperPage.stamp(c, S.body)) return;
       c.fillStyle = '#fffdf4';
       c.fillRect(4, 4, 48, 58);
       for (let i = 0; i <= 8; i++)

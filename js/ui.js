@@ -53,6 +53,7 @@
     }
   }
   function paint(cv, w, h, fn) {
+    if (TE.paperIcons.paint(cv, w, h, fn)) return;
     const d = Math.min(2, root.devicePixelRatio || 1);
     if (cv.width !== w * d || cv.height !== h * d) {
       cv.width = w * d;
@@ -60,11 +61,18 @@
       cv.style.width = w + 'px';
       cv.style.height = h + 'px';
     }
-    const c = cv.getContext('2d');
+    const c = cv.getContext('2d'),
+      waits = TE.sheets.waits;
     c.setTransform(d, 0, 0, d, 0, 0);
     c.clearRect(0, 0, w, h);
     fn(c, w, h);
+    cv.again = TE.sheets.waits > waits && (() => paint(cv, w, h, fn)); // there was something in it that is still on its way (sheets.js)
   }
+  let anew = 0;
+  TE.sheets.on(() => {
+    clearTimeout(anew);
+    anew = setTimeout(() => document.querySelectorAll('canvas').forEach(cv => cv.again && cv.again()), 60);
+  });
   // A 40-unit drawing, scaled to fill a square canvas.
   const icon = (cv, size, fn) =>
     paint(cv, size, size, c => {
@@ -77,25 +85,30 @@
   const FIT = { goliath: 0.74, bullfrog: 0.82, cane: 0.86, flying: 0.78, surinam: 0.9, axolotl: 0.82, clawed: 0.8, purple: 0.86 };
   function face(cv, id, w, h, pose = {}) {
     paint(cv, w, h, c => {
-      const k = h * 0.74 * (FIT[id] || 1),
-        y = id === 'surinam' ? h * 0.62 : id === 'flying' ? h * 0.74 : h * 0.84;
+      if (TE.paperIcons.face(c, id, w, h, pose)) return;
+      const k = Math.min(h * 0.74 * (FIT[id] || 1), TE.paperToads.widest(id, w)),
+        y = id === 'surinam' ? h * TE.paperToads.lying(0.62) : id === 'flying' ? h * 0.74 : h * 0.84;
       TE.backdrop.pad(c, w / 2, h * 0.86, w * 0.46, null, { notch: -0.5 });
       drawToad(c, id, w / 2, y, k, { look: { x: 0.2, y: -0.2 }, ...pose }, 2);
     });
   }
   // Somebody or something you have not met yet: only the shape of it, dark on a light bank and pale on a dark one.
   const darkBank = () => {
+    if (TE.paperPage.on) return true; // they lie on dark cards
     const t = document.documentElement.dataset.theme;
     return CSS.supports('color', 'light-dark(red, red)') && (t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
   };
   const shadow = cv => {
     const c = cv.getContext('2d');
+    TE.paperIcons.thin(cv, shadow);
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-in';
     c.fillStyle = darkBank() ? 'rgba(206,228,200,.6)' : 'rgba(20,60,52,.55)';
     c.fillRect(0, 0, cv.width, cv.height);
     c.restore();
+    const { again } = cv;
+    if (again) cv.again = () => (again(), shadow(cv));
   };
   const odd = (cv, size, id, t = 0.3) =>
     paint(cv, size, size, c => drawFly(c, id, size / 2, size * 0.5, size * (id === 'dragon' ? 0.62 : 0.8), t, 0, 0.4));
@@ -104,11 +117,12 @@
       const f = I().UPS && I().UPS[u.id];
       if (f) return icon(cv, size, f);
       paint(cv, size, size, c => {
+        if (TE.paperIcons.ticket(c, size, u)) return;
         drawToad(
           c,
           X.TOAD[u.who] ? u.who : 'you',
           size / 2,
-          u.who === 'surinam' ? size * 0.64 : size * 0.8,
+          u.who === 'surinam' ? size * TE.paperToads.lying(0.64) : size * 0.8,
           size * 0.66 * (FIT[u.who] || 1),
           { look: { x: 0, y: -0.3 } },
           2
@@ -847,6 +861,7 @@
         for (const f of q.from || []) {
           const o = X.GENE[f];
           if (!vis.includes(o)) continue;
+          if (TE.paperPage.strand(c, px(o), py(o), px(q), py(q), cell * (has(f) && has(q.id) ? 0.34 : 0.2), !!has(f))) continue;
           c.beginPath();
           c.moveTo(px(o), py(o));
           c.lineTo(px(q), py(q));
@@ -971,6 +986,7 @@
   const thumbs = {};
   function pondView(cv, id, w, h) {
     paint(cv, w, h, c => {
+      if (TE.paperPond.small(c, id, w, h)) return;
       const key = id + w;
       if (!thumbs[key]) {
         const t = document.createElement('canvas');
@@ -1157,14 +1173,15 @@
     paint(cv, Math.round(w), h, c => {
       TE.backdrop.pad(c, w / 2, h - 26, w * 0.46, null, { notch: -0.5 });
       const id = S.body,
-        size = 104 * (FIT[id] || 1) * (id === 'you' ? 1 : 0.95),
+        size = 104 * (FIT[id] || 1) * (id === 'you' ? 1 : 0.95) * TE.paperToads.room(id),
         pose = {
           look: { x: Math.sin(t * 0.7) * 0.5, y: -0.2 },
           blink: Math.sin(t * 1.3) > 0.985 ? 1 : 0,
           squash: Math.sin(t * 1.9) * 0.05,
           hats: S.worn,
           warts: D.warts,
-          t
+          t,
+          whole: true
         };
       TE.answers.portrait(c, cv, id, w / 2, h - 24, size, pose); // it minds being poked, too
     });
@@ -1314,9 +1331,10 @@
       s.addColorStop(1, sp ? '#2d6a72' : '#f6e8b8');
       c.fillStyle = s;
       c.fillRect(0, 0, 150, 128);
+      TE.paperPage.sky(c, 150, 128, sp);
       if (TE.props && TE.props.MARKS[id]) TE.props.drawMark(c, id, 72, 70, 92, 0.3);
       if (id === 'nose') {
-        drawToad(c, S.body, 75, 176, 150 * (FIT[S.body] || 1), { look: { x: 0, y: 0.5 }, hats: S.worn }, 2);
+        if (!TE.paperToads.card(c, S.body, 78, 73, S.worn)) drawToad(c, S.body, 75, 176, 150 * (FIT[S.body] || 1), { look: { x: 0, y: 0.5 }, hats: S.worn }, 2);
         TE.scene.drawBent(c, 78, 73, 30, 0.2, 0, true);
       } else TE.scene.drawBent(c, 92, 28, 28, 0.2, 0.1, true); // on a phone there is only room for the middle of the picture
     });
@@ -1528,6 +1546,7 @@
     if ($('#unit')._t !== u) {
       loose = true;
       set($('#unit'), u);
+      TE.paperPage.unit($('#unit'), u);
     }
     if (loose) fit();
     const r = rank(n);
@@ -1656,6 +1675,7 @@
       if (cb._q !== q || (r === 1 && tick % 4 === 0)) {
         cb._q = q;
         paint(cb.firstChild, 72, 72, c => {
+          if (TE.paperPage.croak(c, r, S.body)) return;
           c.translate(36, 36);
           c.beginPath();
           c.arc(0, 0, 34, 0, 7);

@@ -276,7 +276,7 @@
     }
     const n = M.now;
     if (!n) return;
-    if (n.fly && n.fly.hat && !n.fly.dead) {
+    if (n.fly && n.fly.hat && !n.fly.dead && !TE.paperFlies.hatted()) {
       const f = n.fly,
         k = (f.size * f.grow) / 78;
       c.save();
@@ -306,6 +306,7 @@
     c.lineWidth = Math.max(2.5, U * 0.005);
     c.strokeStyle = '#2f7d4a';
     c.stroke();
+    TE.paperPage.dial(c, x, y, R + 1, Math.max(3, R * 0.16), clamp(n.left / n.b.secs, 0, 1), { pale: 1 });
     if (n.need > 1) V.text(c, x, y + R * 0.36, n.need - n.got, R * 1.1, '#173f38', 0);
     else TE.flies.drawFly(c, 'fly', x, y, R * 1.5, 0.1, 0, 0.1);
     c.globalAlpha = 1;

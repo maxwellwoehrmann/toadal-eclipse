@@ -536,7 +536,7 @@
       c.translate(95, high);
       HATS[h.id](c, V.t, h.m.o);
     }
-    const pic = TE.light.lit('play' + key, s.cv, z, side, k, { fresh: s.n, tall: true });
+    const pic = TE.light.lit('play' + key, s.cv, z, side, k, { fresh: s.n, tall: true, paper: TE.sheets.any ? 1 : undefined });
     return [pic, high, s.cv.width / k, s.cv.height / k];
   }
   function drawHats(c, q, pose, at, z) {
@@ -578,7 +578,7 @@
       const [pic, high, w, hh] = stamp(h, q, at.size, z, side);
       c.drawImage(pic, -95, -high, w, hh);
       if (m.fly) wing(c, m.fly, 1);
-      if (m.glint > 0) {
+      if (m.glint > 0 && !TE.sheets.any) {
         const g = m.glint;
         c.beginPath();
         c.save();
@@ -619,11 +619,13 @@
   }
   // The dark inside of a hat, seen from below.
   function inside(c) {
+    if (TE.paperIcons.inside(c)) return;
     oval(c, 0, 3, 24, 5);
     c.fillStyle = '#0d1a1c';
     c.fill();
   }
   function wing(c, t, front) {
+    if (TE.paperIcons.wing(c, t, front)) return;
     const a = Math.sin(t * 34) * 0.85;
     c.save();
     c.translate(-14, -26);
@@ -659,6 +661,7 @@
     c.translate(x, y);
     c.scale((dx >= 0 ? 1 : -1) * z, z);
     const wag = Math.sin(swim.t * 22) * 0.35;
+    if (TE.paperIcons.fish(c, wag)) return void c.restore();
     c.lineWidth = 2.6;
     c.lineJoin = 'round';
     c.strokeStyle = '#7a3a05';

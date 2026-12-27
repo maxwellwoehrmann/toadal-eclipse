@@ -116,6 +116,7 @@
     if (!S.flags.sky) return;
     const p = F.now || phase();
     M.art = paint(p);
+    M.how = { e: p.e, red: p.red, side: (p.e < 180 ? 1 : -1) * (south ? -1 : 1) };
     M.lit = p.red ? 0.4 : 0.2 + 0.8 * p.lit;
     if (busy || S.flags.egg || here < 25 || document.querySelector('dialog') || (TE.guests && TE.guests.now)) return;
     if (S.flags.moonless) {
@@ -159,7 +160,7 @@
         x,
         V0(H) + (i % 3) * U * 0.012 - h * z * 0.55,
         z,
-        { look: { x: 0.7, y: -0.3 }, squash: h > 0.1 ? -0.2 : 0.2 },
+        { look: { x: 0.7, y: -0.3 }, squash: h > 0.1 ? -0.2 : 0.2, part: ['walkers', (i % 2) * 2 + (h > 0.1 ? 1 : 0)] },
         TE.scene.dpr,
         'far',
         x < TE.scene.moon.x * W ? 1 : -1

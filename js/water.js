@@ -74,6 +74,7 @@
     if (L === lamp) return C;
     lamp = L;
     const snow = mix(mix('#ffffff', '#fdeeee', L.dusk), '#b4d0e8', L.night);
+    if (TE.paperPond.now) return (C = TE.paperPond.wet(L, mix, snow));
     return (C = {
       drop: mix('#bfe9dc', L.water[0], 0.12),
       shine: '#f6fffb',
@@ -232,6 +233,7 @@
       return Math.abs(q.x - d.x) < whereOn(q, 'neck');
     });
   function drawDrops(c, W, H, U) {
+    if (TE.paperFx.water(c, U, drops, crowns, jet)) return;
     const k = colours();
     for (const q of crowns) {
       // for a moment the water itself stands up in a ring
@@ -642,6 +644,7 @@
     const w = clamp(U / 740, 0.62, 1.2),
       here = F.on && F.inn && F.mine && hypot(F.x - F.mx, F.y - F.my) > 2 && !F.cut,
       pts = here ? [...wake, { x: F.x, y: F.y, t: V.t, v: wake[wake.length - 1].v }] : wake;
+    if (TE.paperFx.wake(c, pts, w, U, OPEN, size)) return;
     c.beginPath();
     for (let i = 0; i < pts.length;) {
       let n = i + 1;
@@ -833,7 +836,7 @@
           c.closePath();
           c.fill();
         };
-      if (r < 1) continue;
+      if (r < 1 || TE.paperFx.hole(c, h.x, h.y, h.r, ice, r / h.r, t > 1)) continue;
       c.lineJoin = 'round';
       c.fillStyle = ice ? k.snow : k.earth;
       edge(U * 0.006, 0);
@@ -953,7 +956,7 @@
     drawSome(c, U, under.length ? tads.filter(q => !under.includes(q)) : tads, 0.88 * left);
   }
   function drawSome(c, U, list, see) {
-    if (!list.length) return;
+    if (!list.length || TE.paperPond.tadpoles(c, list, see)) return;
     const z0 = U * 0.0088,
       flat = 0.62,
       at = (q, x, y) => {
@@ -1210,7 +1213,7 @@
     seeds = seeds.filter(s => V.t - s.t < s.life);
   }
   function drawSeeds(c, W, H, U) {
-    if (!seeds.length) return;
+    if (!seeds.length || TE.paperFx.seeds(c, seeds, U)) return;
     c.lineCap = 'round';
     for (let b = 0; b < 3; b++) {
       const list = seeds.filter(s => Math.min(2, Math.floor(clamp((V.t - s.t) / s.life - 0.4, 0, 1) * 5)) === b);
@@ -1513,7 +1516,8 @@
     drawScars(c, W, H, U);
     drawHoles(c, W, H, U);
     drawWake(c, W, H, U);
-    if (dots.length) {
+    if (TE.paperFx.dots(c, dots, drops)) return void drawTads(c, W, H, U);
+    if (dots.length && !TE.paperPond.rings(c, dots, V.t)) {
       for (let b = 0; b < 3; b++) {
         c.beginPath();
         for (const d of dots) {

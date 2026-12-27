@@ -548,7 +548,7 @@
       beside = room(H * 0.04),
       clear = W / 2 - beside * 3.3 > V.hudW + 12, // next to the counter, if the pond is wide enough for that
       top = clear ? H * 0.04 : V.hudH + 4;
-    return { z: clear ? beside : room(top), x: W / 2, y: Math.max(top + (clear ? beside : room(top)) * 0.8, H * 0.2) };
+    return TE.paperPage.beside({ z: clear ? beside : room(top), x: W / 2, y: Math.max(top + (clear ? beside : room(top)) * 0.8, H * 0.2) });
   }
   // two: the parts arrive in pairs, and not all at once
   function word(parts, first, two) {
@@ -557,6 +557,7 @@
       probe = V.c;
     probe.save();
     probe.font = `${z}px ${FONT}`;
+    if (TE.paperPage.on) probe.letterSpacing = TE.cut.wide(z) * z + 'px';
     const wide = probe.measureText(parts.join('')).width;
     let before = '';
     const list = parts.map((p, i) => {
@@ -569,6 +570,7 @@
           cv.height = Math.ceil(z * 1.6 * d);
           const c = cv.getContext('2d');
           c.scale(d, d);
+          if (TE.paperPage.part(c, text, z, edge, two ? i > 1 : i === 2, [layout().x, layout().y + (two ? z * 1.17 : 0), wide])) return cv;
           c.font = `${z}px ${FONT}`;
           c.lineJoin = 'round';
           c.lineWidth = z * 0.27;
@@ -603,6 +605,7 @@
         c.translate(x + mid + (p.x - mid) * s, y + (u * u * 0.13 - k * 0.1) * word.z);
         c.rotate(u * 0.07);
         c.scale(s * (1 + k * 0.14), s * (1 + k * 0.14));
+        TE.paperPage.leave(c, fade);
         c.drawImage(p[kind], -p.w / 2, -p.h * 0.52, p.w, p.h);
         c.restore();
       });
@@ -614,7 +617,7 @@
       z = one.z,
       t = C.t - OUT,
       fade = C.full < 0 ? 1 : clamp(1 - (C.t - C.full - HOLD + 0.24) / 0.2, 0, 1);
-    C.sumAt = [x, y + z * 2.5, z * 1.14];
+    C.sumAt = [x, y + z * (TE.paperPage.on ? 2.66 : 2.5), z * 1.14];
     if (fade <= 0) return;
     drawWord(c, one, x, y, t, fade);
     drawWord(c, two, x, y + z * 1.17, t, fade);
@@ -635,7 +638,7 @@
       y = lerp(y, n.top - b.top + n.height * 0.8, e) - Math.sin(go * Math.PI) * V.U * 0.03;
       z *= lerp(1, 0.45, e);
     }
-    V.text(c, x, y, '+' + TE.fmt(Math.max(1, Math.floor(C.n * C.shown))), z, GOLD);
+    V.text(c, x, y, '+' + TE.fmt(Math.max(1, Math.floor(C.n * C.shown))), z, GOLD, undefined, 0, TE.paperPage.once(C, x, y, z, GOLD));
   }
 
   /* ---------- what an odd fly does to you ---------- */
@@ -903,7 +906,7 @@
           y = lerp(y0, r.y, k),
           w = V.U * 0.011;
         // three lengths of tube, one inside the other
-        for (const [thick, col, cap] of [
+        if (!TE.paperFlies.reach(c, x0, y0, x, y, w)) for (const [thick, col, cap] of [
           [1.8, STEEL[0], 'round'],
           [1, STEEL[1], 'butt']
         ])
@@ -917,6 +920,7 @@
             c.stroke();
           }
         if (r.hit && r.look) TE.flies.drawFly(c, r.look, x, y, r.z * (0.5 + 0.5 * k), 0, 0, 0.1);
+        if (TE.paperFlies.hand(c, x0, y0, x, y, w)) continue;
         oval(c, x, y, w * 1.25, w * 1.25);
         c.fillStyle = STEEL[2];
         c.fill();
@@ -928,6 +932,7 @@
     if (wreck) body(c, wreck.x, wreck.y, wreck.size, wreck.a, true);
   }
   function body(c, x, y, size, a, dark) {
+    if (TE.paperFlies.helper(c, x, y, size, a, dark)) return;
     const k = size / 40;
     TE.flies.drawFly(c, 'bot', x, y, size, dark ? 0 : V.t, a, dark ? 0.2 : undefined);
     c.save();
@@ -1380,13 +1385,14 @@
     const k = dim();
     c.fillStyle = `rgba(6,44,50,${0.34 * k})`;
     c.fillRect(-20, -20, W + 40, H + 40);
+    if (TE.paperFlies.on) return;
     const late = rush.secs - rush.t < 1 && !V.calm ? 0.65 + 0.35 * Math.sin(V.t * 26) : 1;
     for (const f of V.flies)
       if (f.daze > 0 && !f.dead) shine(c, '255,226,122', f.x, f.y, f.size * 1.5, f.size * 1.5, 0.85 * late * Math.min(1, f.daze * 5));
   }
   // They are seeing double. So are you.
   function drawDouble(c, W, H, U) {
-    if (!rush) return;
+    if (!rush || TE.paperFlies.on) return;
     let some = false;
     for (const f of V.flies) {
       if (!(f.daze > 0) || f.dead) continue;
@@ -1445,7 +1451,7 @@
       R = Math.max(24, U * 0.046) * (0.7 + 0.3 * gone) * (1 + 0.13 * kick + 0.2 * thump),
       w = Math.max(4, R * 0.17);
     V.disc = { x, y, r: R + w, t: V.t }; // numbers keep out of its way
-    if (soon) shine(c, '255,226,122', x, y, R * 1.9, R * 1.9, 0.45 + 0.4 * thump);
+    if (soon && !TE.paperPage.on) shine(c, '255,226,122', x, y, R * 1.9, R * 1.9, 0.45 + 0.4 * thump);
     c.beginPath();
     c.arc(x, y, R + w * 0.8, 0, TAU);
     c.fillStyle = 'rgba(13,58,53,.8)';
@@ -1462,6 +1468,7 @@
       c.strokeStyle = soon ? GOLD : MINT;
       c.stroke();
     }
+    TE.paperPage.dial(c, x, y, R + w * 0.8, w, full, { ink: soon ? GOLD : MINT, behind: soon && GOLD });
     const text = n > 99999 ? TE.fmt(n) : String(n),
       z = R * 0.8 * Math.min(1, 3.1 / text.length);
     const worth = times < 1.05 ? '' : '×' + times.toFixed(1); // it is not worth mentioning yet

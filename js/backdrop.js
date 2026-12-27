@@ -68,7 +68,7 @@
   const touched = { still: 0, lamps: [], clouds: [] };
   const ORDER = ['dawn', 'noon', 'dusk', 'night'];
   function lightAt(pond, time) {
-    const set = (ART[pond] || ART.garden).light,
+    const set = TE.paperPond.paints(pond) || (ART[pond] || ART.garden).light,
       p = (((time % 1) + 1) % 1) * 4,
       i = Math.floor(p) % 4;
     let k = p - Math.floor(p);
@@ -220,6 +220,7 @@
     return tip;
   }
   function pad(c, x, y, r, L, o = {}) {
+    if (TE.paperPond.pad(c, x, y, r, o)) return;
     const ry = r * 0.34,
       notch = o.notch === undefined ? -0.5 : o.notch;
     c.beginPath();
@@ -282,6 +283,7 @@
   // The Moon. The old story sees a toad in its grey seas, so there is one, if you look.
   let moonArt = null;
   function moonSprite() {
+    if (TE.paperPond.moonSprite()) return TE.paperPond.moonSprite();
     if (moonArt) return moonArt;
     const S = 512,
       cv = document.createElement('canvas');
@@ -838,6 +840,7 @@
       stems = null;
     }
     function plants(c, w, h, s) {
+      if (TE.paperPond.front(c, w, h, s)) return;
       const A = ART[s.pond];
       if (A && A.front) return A.front(c, w, h, Math.min(w, h * 1.15), L, s.t);
       const u = Math.min(w, h * 1.15),
@@ -876,7 +879,7 @@
     function swim(c, w, h, s) {
       ART[s.pond].swim(c, w, h, s.horizon * h, Math.min(w, h * 1.15), L, s.t);
     }
-    return { back, moon, hang, sky, glints, front, shade, extra, swims, swim, shapes, travel, light: () => L, stars, clouds, cloudAt };
+    return TE.paperPond.over({ back, moon, hang, sky, glints, front, shade, extra, swims, swim, shapes, travel, light: () => L, stars, clouds, cloudAt });
   }
 
   // Is there water at this place, across the pond and down it (0 to 1)? Most ponds are nothing else. The ones where the water does not

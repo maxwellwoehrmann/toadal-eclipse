@@ -336,7 +336,7 @@
         const a = e.falling ? 1 : 1 - ramp(t, 1.05, 1.5),
           p = whereOn(q, 'meal');
         c.globalAlpha = a;
-        if (a > 0) drawFly(c, 'fly', p.x, p.y + q.dropY - q.hop, q.size * 0.42, 1, 0.25, 0.1);
+        if (a > 0 && !TE.paperToads.lunch(c, q)) drawFly(c, 'fly', p.x, p.y + q.dropY - q.hop, q.size * 0.42, 1, 0.25, 0.1);
         c.globalAlpha = 1;
       }
     },
@@ -1044,6 +1044,7 @@
       P.lean = -0.4 * Math.min(1, k * 4);
       if (k < 0.12) P.squash = -1.1;
     }
+    P.part = t >= SLAP && t < OFF ? ['slap', P.blink ? 'down' : P.look.x < 0 ? 'left' : 'right'] : ['glide', P.open > 0.3 ? 'leftopen' : 'left'];
     drawToad(c, 'flying', px, py, z, P, V.dpr, 'hero', px < V.moon.x * W ? 1 : -1);
   }
 
@@ -1228,7 +1229,7 @@
         [x, y] = room(s.at[0], s.at[1] - z * 0.5, z * 0.75 * s.word.length, z, !s.small);
       if (t < 0) continue; // but the others are out of the way by the time it comes
       c.globalAlpha = Math.min(1, t / (V.calm ? 0.2 : 0.05)) * (1 - ramp(t, 1.25, 1.5));
-      V.text(c, x, y + z * 0.3 * (k - 1), s.word, z * k, '#ffe27a');
+      V.text(c, x, y + z * 0.3 * (k - 1), s.word, z * k, '#ffe27a', undefined, 0, { keep: s });
       if (!s.rung && !s.small && !V.calm) V.smack(x, y - z * 0.34, z * 0.62, true);
       s.rung = true;
     }
@@ -1240,7 +1241,7 @@
       w.y = w.y === undefined ? y : lerp(y, w.y, Math.exp((w.seen - V.t) * 22)); // it moves over, but it does not jump
       w.seen = V.t;
       c.globalAlpha = 1 - ramp(w.t, LINGER - 0.25, LINGER);
-      V.text(c, x, w.y, text, z * k, '#d6f7c0');
+      V.text(c, x, w.y, text, z * k, '#d6f7c0', undefined, 0, { keep: w });
     }
     for (const { q, t, not } of names) {
       const p = V.where(q),

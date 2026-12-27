@@ -352,7 +352,7 @@
   }
   // at: where your feet are. k: how brightly. bare: it is too dark to see any of you, so it is only the Moon.
   function belly(c, q, at, k = 1, bare = '') {
-    if (k <= 0) return;
+    if (k <= 0 || TE.paperToads.belly(c, q, at, k, bare)) return;
     const V = TE.scene,
       custom = TE.toads.LOOKS[q.id].custom,
       S = whereOn(q, 'stomach', at, 0, q.lean || 0),
@@ -375,6 +375,7 @@
   }
   // And what of it falls on the water.
   function pool(c, q, U, k = 1) {
+    if (TE.paperPond.gleam(c, q.x, q.y - q.size * 0.06, U * 0.5, 0.45 * k, '#ffae48')) return;
     c.globalCompositeOperation = 'screen';
     c.globalAlpha = 0.6 * k;
     c.drawImage(glow('water'), q.x - U * 0.55, q.y - q.size * 0.06 - U * 0.27, U * 1.1, U * 0.54);

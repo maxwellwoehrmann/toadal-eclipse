@@ -30,6 +30,13 @@
   const HERE = { root: [-4, -14], left: -53, right: 53.6, lips: -66.2, eyes: -94.2, gap: -2.2 },
     LIFT = 7.9, // so far up do the eyes go when the mouth is open
     faces = new Map();
+  // The middle between his eyes. Somebody who has turned half away has both of them on one side of his mouth, and then there is air on the
+  // other side: it is the middle of his mouth that counts.
+  const middle = ([e1, e2], l, r) => {
+    const mid = (l + r) / 2,
+      gap = (e1[0] + e1[2] + e2[0] - e2[2]) / 2;
+    return Math.abs(gap - mid) < (r - l) * 0.3 ? gap : mid;
+  };
   function face(id) {
     const q = TE.sheetTable.casts[id];
     let f = faces.get(q);
@@ -42,11 +49,12 @@
         right: r[0],
         lips: (l[1] + r[1]) / 2,
         eyes: (e1[1] + e2[1]) / 2,
-        gap: (e1[0] + e1[2] + e2[0] - e2[2]) / 2
+        gap: middle(q.eyes, l[0], r[0])
       },
       same = ['left', 'right', 'lips', 'eyes', 'gap'].every(k => Math.abs(T[k] - HERE[k]) < 0.01) && far(T.root, HERE.root) < 0.01,
       between = (v, a, b, A, B) => A + ((v - a) * (B - A)) / (b - a),
       X = x => (x < HERE.gap ? between(x, HERE.left, HERE.gap, T.left, T.gap) : between(x, HERE.gap, HERE.right, T.gap, T.right)),
+      k = same ? 1 : Math.min(1, (q.mouth.wide || (r[0] - l[0]) * 0.75) / 80),
       Y = y =>
         y > HERE.lips
           ? between(y, HERE.root[1], HERE.lips, T.root[1], T.lips)
@@ -55,7 +63,8 @@
             : y - HERE.eyes + T.eyes;
     f = {
       at: same ? p => p : ([x, y]) => [X(x), Y(y)],
-      corner: r[0] - 12.6, // from here outwards a broad tongue hangs over the lip, instead of coming out from behind it
+      k, // how broad his tongue is, compared with the one that all of this was cut for
+      corner: r[0] - 12.6 * k, // from here outwards a broad tongue hangs over the lip, instead of coming out from behind it
       // is this in front of one of his eyes?
       eye: (x, y) => q.eyes.some(([ex, ey, rx, ry]) => Math.pow((x - ex) / (rx + 3.9), 2) + Math.pow((y - ey + LIFT) / (ry + 4.95), 2) < 1)
     };
@@ -508,15 +517,17 @@
     const N = LINE.length - 1;
     if (N < 1) return;
     // how wide it is there: broad at the root, narrow beside the eyes if something hangs on it, and at the end as broad as it has to be
-    const waist = caught ? lerp(25, 16.4, smooth(S / 170)) : lerp(28, 21, smooth((S - 70) / 260)),
-      end = caught ? p.wide : 29,
+    const { k: K } = p.his,
+      waist = (caught ? lerp(25, 16.4, smooth(S / 170)) : lerp(28, 21, smooth((S - 70) / 260))) * lerp(1, K, 0.55),
+      end = caught ? p.wide : 29 * lerp(1, K, 0.5),
+      broad = 45 * K,
       reach = caught ? 36 : 74,
       pow = caught ? 1.6 : 2,
       rootWide = p.over
-        ? s => (s < 66 ? lerp(p.root, 45, s / 66) : waist + (45 - waist) * Math.exp(-Math.pow((s - 66) / 44, 1.5)))
-        : s => waist + (p.root - waist) * Math.exp(-s / 26.5),
+        ? s => (s < 66 ? lerp(p.root * K, broad, s / 66) : waist + (broad - waist) * Math.exp(-Math.pow((s - 66) / 44, 1.5)))
+        : s => waist + (p.root * K - waist) * Math.exp(-s / 26.5),
       wide = home
-        ? s => (s < 16 ? lerp(80, 50, s / 16) : s < 24 ? lerp(50, 41, (s - 16) / 8) : lerp(41, 38, (s - 24) / 8))
+        ? s => (s < 16 ? lerp(80, 50, s / 16) : s < 24 ? lerp(50, 41, (s - 16) / 8) : lerp(41, 38, (s - 24) / 8)) * K
         : s => rootWide(s) + Math.max(0, (end - waist) * Math.exp(-Math.pow((S - s) / reach, pow))) * (p.over ? smooth((s - 40) / 50) : 1),
       W = LINE.map(q => wide(q[2])),
       nor = LINE.map((_, j) => {
@@ -805,5 +816,5 @@
     fill(c, [...edges[dark], ...(dark ? cap.slice(4).reverse() : cap.slice(0, 5)), ...L.reverse()], INK.deep);
   }
 
-  TE.tongue = { path, short, bend, draw, resting, strip, grain };
+  TE.tongue = { path, short, bend, draw, resting, strip, grain, paperOf };
 })(typeof window !== 'undefined' ? window : globalThis);

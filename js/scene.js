@@ -29,6 +29,7 @@
     axolotl: [[0.777, 0.991], [0.878, 1.03], [0.711, 1.03]],
     purple: [[0.242, 0.761]]
   };
+  TE.paperToads.sit(SEATS);
   // Where the things you have licked are kept, in the order of data.js: [across, row]. The toads on the log sit in front of them, so
   // the ones on the far bank are arranged like people in a photograph: in the gaps, and behind, a little higher up. Whatever flies
   // hangs in the air over the cows, [across, 2, how high], and moves about a little. The giraffe and the Eiffel Tower have the right-hand end,
@@ -732,7 +733,7 @@
         c.moveTo(...line[0]);
         for (const p of line.slice(1)) p.length > 2 ? c.quadraticCurveTo(...p) : c.lineTo(...p);
       };
-    if (TE.toads.cutOut(q)) return TE.tongue.strip(c, line, w, ink);
+    if (TE.toads.cutOut(q)) return TE.paperToads.path(c, w, line, ink, q);
     w *= ink.k;
     c.lineCap = c.lineJoin = 'round';
     path();
@@ -770,6 +771,7 @@
     c.fill();
   }
   function drawTongue(c, g) {
+    if (TE.paperToads.tongue(c, g)) return;
     const m = g.m,
       dx = g.x - m.x,
       dy = g.y - m.y,
@@ -782,7 +784,7 @@
     for (const b of g.riders) {
       const u = 1 - clamp(b.t / 0.17, 0, 1),
         v = 1 - u;
-      drawFly(c, b.id, v * v * m.x + 2 * v * u * cx + u * u * g.x, v * v * m.y + 2 * v * u * cy + u * u * g.y, b.size * (0.6 + 0.4 * u), S.t + b.seed, 0);
+      drawFly(c, b.id, v * v * m.x + 2 * v * u * cx + u * u * g.x, v * v * m.y + 2 * v * u * cy + u * u * g.y, b.size * (0.6 + 0.4 * u), S.t + b.seed, 0, undefined, '', b);
     }
     if (!g.load.length) return;
     // squashed flat by the landing, pulled long by the journey, and smaller as it goes in
@@ -800,7 +802,7 @@
         c.fill();
       }
       if (!g.q.hero) {
-        drawFly(c, f.id, x, y, z, f.t + g.t, f.rot);
+        drawFly(c, f.id, x, y, z, f.t + g.t, f.rot, undefined, '', f);
         continue;
       }
       c.save();
@@ -808,7 +810,7 @@
       c.rotate(a);
       c.scale(1 + far - flat, 1 - far * 0.55 + flat);
       c.rotate(f.rot - a);
-      drawFly(c, f.id, 0, 0, z, f.t + g.t);
+      drawFly(c, f.id, 0, 0, z, f.t + g.t, 0, undefined, '', f);
       if (f.silk) silk(c, 0, 0, z * 0.5);
       c.restore();
       // the end of the tongue is flat against it at first, and then it is wrapped round it
@@ -850,6 +852,7 @@
   const flash = s => (s.star && !S.calm ? FLASH : 0), // how long the star is there. Not in Calm, where it would only be something that flashes
     lasts = s => flash(s) + (s.big ? 0.26 : s.star ? 0.17 : 0.13);
   function drawSmack(c, s) {
+    if (TE.paperFx.smack(c, s, flash(s), lasts(s) - flash(s))) return;
     if (s.t < flash(s)) {
       c.save();
       c.translate(s.x, s.y);
@@ -1440,14 +1443,14 @@
   }
   function drawLong(c) {
     const w = S.whip;
-    if (!w) return;
+    if (!w || TE.paperToads.long(c, w)) return;
     tonguePath(c, S.U * 0.0145 * clamp(S.hero.size / (S.U * 0.23), 0.8, 1.2) * (w.fat || 1), [[w.m.x, w.m.y], [w.cx, w.cy, w.x, w.y]]);
     if (w.tip) w.tip(c, w);
     for (let i = w.on.length - 1; i >= 0; i--) {
       const b = w.on[i],
         [x, y] = onTongue(w, b, i),
         shy = Math.hypot(x - w.m.x, y - w.m.y) < S.hero.size * 0.12 ? 0.7 : 1;
-      drawFly(c, b.id, x, y, b.size * 0.9 * shy, S.t + b.seed, Math.sin(i * 1.7) * 0.9, 0.15 + 0.2 * Math.sin(S.t * 30 + i));
+      drawFly(c, b.id, x, y, b.size * 0.9 * shy, S.t + b.seed, Math.sin(i * 1.7) * 0.9, 0.15 + 0.2 * Math.sin(S.t * 30 + i), '', b);
     }
   }
   // The circle that counts as touching yourself. Inside it, a press is a poke, a tickle or a stroke. Dragged out of it, it is your tongue.
@@ -1594,6 +1597,10 @@
         y = cy + p[1] * U + Math.sin(S.t * 1.5 + at.indexOf(p)) * U * 0.003,
         r = U * 0.03;
       S.webAt.push({ x, y, r, i });
+      if (TE.paperFlies.web(c, w.type, x, y, r, Math.sin(S.t * 5 + i) * 0.12)) {
+        silk(c, x, y, r);
+        continue;
+      }
       c.beginPath();
       c.arc(x, y, r * 1.35, 0, TAU);
       c.fillStyle = 'rgba(255,240,170,.22)';
@@ -1656,7 +1663,7 @@
 
   // Once your tongue is as long as it is wide, the Moon notices. Then it starts trying things.
   function moonFace(c, W, H, U) {
-    if (S.moon.gone || S.moon.up) return;
+    if (S.moon.gone || S.moon.up || TE.paperPond.face(c, S, W, H, U)) return;
     const D = G().derived,
       act = S.moon.act,
       u = Math.min(W, H * 1.15),
@@ -2175,6 +2182,7 @@
   const parcelAt = () => {
     const h = S.hero,
       edge = whereOn(h, 'leaf').rx;
+    if (TE.sheets.any) return TE.paperIcons.foot(h, edge);
     return [S.others.length ? h.x + edge - h.size * 0.44 : h.x - edge + h.size * 0.66, h.y + h.size * 0.25, h.size * 0.36];
   };
   // One of the small ones who climb out of the Surinam toad, on its way to wherever they go.
@@ -2186,7 +2194,7 @@
       b.x + b.dx * k,
       b.y - Math.abs(Math.sin(k * Math.PI * 2)) * S.U * 0.07 * (1 - k),
       b.s * (k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 1),
-      {},
+      { part: ['baby', (b.dx < 0 ? 2 : 0) + (Math.abs(Math.sin(k * Math.PI * 2)) > 0.25 ? 1 : 0)] },
       S.dpr,
       'near',
       sideOf(b)
@@ -2208,6 +2216,7 @@
     const t = S.t - (S.nudged === undefined ? -9 : S.nudged),
       now = S.parcel === 'now' && !S.calm ? Math.max(0, Math.sin(S.t * 1.9)) ** 6 * Math.sin(S.t * 31) * 0.09 : 0,
       fuss = t < 0.5 ? Math.sin(t * 34) * 0.16 * (1 - t * 2) : now; // it has been touched
+    if (TE.paperIcons.parcel(c, ...parcelAt(), 0.05 + Math.sin(S.t * 1.7) * 0.012 + fuss)) return;
     thing(c, 'parcel', ...parcelAt(), [-0.65, -1.15, 1.5, 1.45], parcel, { z: 'hero', rot: 0.05 + Math.sin(S.t * 1.7) * 0.012 + fuss });
   }
   function parcel(c, z) {
@@ -2304,6 +2313,7 @@
     things.clear();
   }
   function padStamp(c, x, y, r, notch, z = 'near', side = 1, now) {
+    if (TE.paperPond.pad(c, x, y, r, { notch, z, now, k: S.padK })) return;
     forget();
     const R = Math.max(4, Math.ceil(r / 4) * 4), // a few sizes, so that nobody needs a new one for being a little smaller
       key = R + ':' + notch.toFixed(2);
@@ -2363,8 +2373,8 @@
   // The lily pad somebody sits on, and the flower at the edge of yours.
   const leafOf = q => whereOn(q, q.hero ? 'leaf' : 'pad'),
     lotusAt = () => {
-      const { x, rx } = leafOf(S.hero);
-      return [x + rx - S.hero.size * 0.02, S.hero.y + S.hero.size * 0.02];
+      const { x, y, rx } = leafOf(S.hero);
+      return [x + rx + S.hero.size * (TE.paperPond.now ? 0.17 : -0.02), y + S.hero.size * 0.05];
     };
   function leaf(c, q, dip = 0) {
     const { x, y, rx } = leafOf(q),
@@ -2405,7 +2415,7 @@
         m = mix(L.sky[2], L.glow, 0.35);
       k.setTransform(1, 0, 0, 1, 0, 0);
       k.globalCompositeOperation = 'source-atop';
-      k.fillStyle = alpha(tone, much);
+      k.fillStyle = alpha(tone, TE.paperPond.now ? 0 : much);
       k.fillRect(0, 0, w, h);
       if (L.shade > 0.01) {
         k.fillStyle = alpha('#04222f', L.shade * 0.7);
@@ -2415,6 +2425,7 @@
       k.setTransform(S.dpr, 0, 0, S.dpr, 0, -top * S.dpr);
       golden(k, W, H, U);
       k.setTransform(1, 0, 0, 1, 0, 0);
+      if (TE.paperPond.now) return void c.drawImage(bank.cv, 0, top, bank.cv.width / S.dpr, tall);
       const g = k.createLinearGradient(0, y - z * 0.15, 0, y + z * 0.05);
       g.addColorStop(0, alpha(m, 0));
       g.addColorStop(0.72, alpha(m, 0.3 - 0.1 * L.night));
@@ -2460,7 +2471,7 @@
   }
   function mud(c, q, up, sleepy) {
     const h = q.heap === undefined ? 1 : q.heap; // how much of it there is, while there is not very much yet
-    if (h <= 0) return;
+    if (h <= 0 || TE.paperToads.mud(c, q, up, sleepy, put)) return;
     const z = whereOn(q, 'bulk');
     c.save();
     c.beginPath();
@@ -2502,6 +2513,7 @@
       y = at.y + q.dropY - q.hop,
       n = TE.light.night;
     if (since > FROST.hold && back <= 0) return;
+    if (TE.paperToads.ice(c, q, { since, back: since > FROST.hold ? back : 1, fill, x, y })) return;
     c.save();
     if (q.lean) c.transform(1, 0, -q.lean, 1, q.lean * y, 0);
     if (back < 1 && since > FROST.hold) {
@@ -2613,11 +2625,12 @@
         ][i];
         const p = way('cow', i),
           x = k[0] * W + p.x,
+          far = TE.paperPond.now ? 0.55 : 1, // out of paper they stand by the house, and are no higher than its door
           y = hz + U * 0.012 + p.y,
           play = S.play['cow' + i];
         if (p.gone) continue;
-        I.drawCow(c, x, y, U * k[1], S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p);
-        S.cowAt.push([x, y, U * k[1]]);
+        I.drawCow(c, x, y, U * k[1] * far, S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p);
+        S.cowAt.push([x, y, U * k[1] * far]);
       }
     if (!S.cowAt.length) S.cowSeat = null;
     else
@@ -2684,7 +2697,7 @@
       c.globalAlpha = Math.min(1, (0.2 + 0.16 * n) * lamp);
       c.drawImage(TE.light.glow('water'), x - z * 1.5 * lamp, y - z * (0.4 + 1.5 * lamp), z * 3 * lamp, z * 3 * lamp);
       c.globalAlpha = 1;
-      drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0 }, S.dpr, 'near', sideOf({ x }));
+      drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0, sits: i }, S.dpr, 'near', sideOf({ x }));
     }
   }
   function draw() {
@@ -2724,6 +2737,7 @@
     const hidden = S.covered && S.covered(); // the ending paints over all of this, so do not paint it
     if (!hidden) {
       TE.light.set(B.light(), lit, S.air.rain, S.air.after);
+      TE.paperPage.ground(B.light(), S);
       B.back(c, W, H, env);
       R.behind(c, W, H, U);
       B.hang(c, W, H, env, k => {
@@ -2749,6 +2763,7 @@
       for (const r of S.rings)
         if (r.t > 0) {
           const k = r.t / 1.1;
+          if (TE.paperFx.ring(c, r.x, r.y, r.r * (0.5 + k * 1.5), k, Math.floor(r.x) & 1) || TE.paperPond.ring(c, r.x, r.y, r.r * (0.5 + k * 1.5), k)) continue;
           c.beginPath();
           c.ellipse(r.x, r.y, r.r * (0.5 + k * 1.5), r.r * (0.5 + k * 1.5) * 0.32, 0, 0, TAU);
           c.strokeStyle = `rgba(236,255,240,${(1 - k) * 0.6})`;
@@ -2758,6 +2773,7 @@
         deepAt = q => (q.away && q.away.v !== undefined ? q.away.v : q.v),
         all = S.only ? [S.hero] : [...S.toads.filter(q => !q.on && !q.up), ...S.others, S.hero, ...among()].sort((a, b) => deepAt(a) - deepAt(b));
       paint('water', c);
+      TE.paperFx.behind(c, S, flash);
       if (S.egg) {
         padStamp(c, S.hero.x, S.hero.y, leafOf(S.hero).rx, -0.5);
         S.drawEgg(c, U);
@@ -2792,13 +2808,13 @@
           c.beginPath();
           c.ellipse(q.x, q.y + z * 0.02, z * 0.8, z * 0.15, 0, 0, TAU);
           c.fillStyle = 'rgba(3,40,42,.35)';
-          c.fill();
+          TE.paperPond.shadow(c, q.x, q.y + z * 0.02, z * 1.7) || c.fill();
         } else leaf(c, q, q.dip);
         if (q.hero && st.pond === 'garden') {
           const open = Math.round(10 * (1 - 0.62 * B.light().night) * (S.lotus === undefined ? 1 : S.lotus)) / 10; // it shuts at night, and when it is touched
           c.globalAlpha = S.seen;
           const [x, y] = lotusAt();
-          thing(c, 'lotus' + open, x, y, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), {
+          TE.paperPond.lotus(c, x, y, q.size * 0.3, open) || thing(c, 'lotus' + open, x, y, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), {
             z: 'hero',
             own: 0.7,
             plain: 0.7
@@ -2841,12 +2857,14 @@
           c.rotate(L.turn);
           c.translate(-mid.x, -mid.y);
         }
-        drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
+        drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0, part: ['glide', (q.d < 0 ? 'left' : 'right') + (q.open > 0.3 ? 'open' : '')] }, S.dpr, 'near', sideOf(q));
         if (L) c.restore();
       }
       const mist = B.light().sky[1];
+      TE.paperFlies.ahead();
       for (const f of S.flies.length > 1 ? [...S.flies].sort((a, b) => (a.deep || 0) - (b.deep || 0)) : S.flies)
         if (!f.special) {
+          if (TE.paperFlies.air(c, f, mist)) continue;
           if (f.still) {
             c.beginPath();
             c.arc(f.x, f.y, f.size * 0.72, 0, TAU);
@@ -2863,6 +2881,7 @@
       paint('flies', c);
       for (const p of S.puffs)
         if (p.t > 0) {
+          if (TE.paperFx.puff(c, p)) continue;
           const k = p.t / p.life;
           oval(c, p.x, p.y, p.r * (0.7 + k * 1.5), p.r * (0.7 + k * 1.3));
           c.fillStyle = `rgba(${p.col || '222,246,206'},${0.5 * (1 - k)})`;
@@ -2873,6 +2892,7 @@
       drawLong(c);
       for (const f of S.flies)
         if (f.special) {
+          if (TE.paperFlies.odd(c, f, U)) continue;
           const r = f.size * (0.95 + Math.sin(S.t * 4) * 0.06);
           c.beginPath();
           c.arc(f.x, f.y, r, 0, TAU);
@@ -2898,6 +2918,7 @@
           if (f.ate >= 1) pop1(c, f.x, f.y + r + U * 0.036, TE.fmt(f.ate * 3), U * 0.03, '#ffe27a');
         }
       for (const b of S.bits) {
+        if (TE.paperFx.bit(c, b)) continue;
         c.globalAlpha = 1 - b.t / b.life;
         c.fillStyle = b.col;
         c.save();
@@ -2916,6 +2937,7 @@
     }
     if (S.over) S.over(c, W, H, U);
     for (const p of S.pops) {
+      if (TE.paperPage.pop(c, p)) continue;
       const k = p.t / p.life,
         z = p.size * (k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : 1.1 - Math.min(0.1, (k - 0.12) * 0.5));
       c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
@@ -2942,7 +2964,8 @@
     }
     c.restore();
   }
-  function pop1(c, x, y, text, z, col, edge = 0.24, weight = 0) {
+  function pop1(c, x, y, text, z, col, edge = 0.24, weight = 0, keep) {
+    if (TE.paperPage.on) return TE.paperPage.word(c, x, y, text, z, col, keep || edge);
     c.font = weight ? `${weight} ${z}px "Baloo 2",sans-serif` : `${z}px "Bagel Fat One","Baloo 2",sans-serif`;
     c.textAlign = 'center';
     if (edge) {
@@ -2975,6 +2998,7 @@
     c.globalAlpha = Math.max(0, k);
     c.translate(x, y);
     c.scale(0.8 + k * 0.2, 0.8 + k * 0.2);
+    if (TE.paperPage.bubble(c, s, w, h, z, tail, k)) return c.restore();
     c.beginPath();
     c.roundRect(-w / 2, -h, w, h, z * 0.8);
     c.fillStyle = '#fff8df';
@@ -2996,6 +3020,7 @@
   }
   // The one with the bent wing.
   function drawBent(c, x, y, size, t, rot = 0, still) {
+    if (TE.paperFlies.bent(c, x, y, size, t, rot, still)) return;
     const f = still ? 0.05 : (Math.sin(t * 55) + 1) / 2,
       k = size / 40;
     drawFly(c, 'fly', x, y, size, t, rot, f);

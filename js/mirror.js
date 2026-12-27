@@ -71,8 +71,9 @@
     for (const q of [...V.toads, V.hero].sort((a, b) => a.v - b.v)) {
       if (q.gone || q.away || (V.NO_PAD[q.id] && !q.hero) || q.up || q.on || q.home || (q.hero && V.noHero)) continue;
       const z = M.zone(q),
-        L = TE.toads.LOOKS[q.id],
-        full = L.custom ? 0 : q.full,
+        L = TE.toads.LOOKS[q.id];
+      if (TE.paperToads.mirrored(k, q, z, z0, q.y - hz + q.hop - q.dropY)) continue;
+      const full = L.custom ? 0 : q.full,
         B = TE.toads.bodySprite(q.id, q.size * V.dpr, full),
         f = (q.size / 100) * z0;
       k.setTransform(f, 0, 0, -f * 0.8, q.x * z0, (q.y - hz + q.hop - q.dropY) * z0);

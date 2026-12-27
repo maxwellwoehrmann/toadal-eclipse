@@ -144,7 +144,8 @@
       }
       TE.props && TE.props.drawMark(c, m.id, cx + d * Un * 0.27, y, Un * 0.2, V.t);
     });
-    for (let k = -3; k <= 3; k++) {
+    const cut = TE.paperToads.rope(c, H, Un, tip, (y, k) => cx + wave(y) + k * Un * 0.016 * Math.sin((y / H) * 16 + k + V.t * 3)); // out of paper
+    for (let k = cut ? 9 : -3; k <= 3; k++) {
       const w = Un * (k ? 0.012 : 0.034);
       c.beginPath();
       for (let y = H + 20; y > tip + Math.abs(k) * Un * 0.05; y -= 14) {
@@ -161,7 +162,7 @@
       c.stroke();
     }
     const x = cx + wave(tip),
-      z = Un * 0.034;
+      z = cut ? 0 : Un * 0.034;
     oval(c, x, tip, z * 1.3, z * 1.3);
     c.fillStyle = '#a82a4c';
     c.fill();
@@ -200,20 +201,21 @@
     if (shape) return shape;
     const z = 520,
       half = whereOn(S.body, 'bulk') / 100,
+      up = Math.max(1.45, TE.paperToads.high(S.body, S.worn)), // how much room there is over the ground
       x = z * half,
-      y = z * 1.45,
+      y = z * up,
       cv = document.createElement('canvas');
     cv.width = x * 2;
-    cv.height = z * 1.7;
+    cv.height = z * 1.7 + (up - 1.45) * z;
     const c = cv.getContext('2d');
-    TE.toads.drawToad(c, S.body, x, y, z, { hats: S.worn, warts: g.derived.warts, look: { x: 0, y: -1 } }, 1);
-    if (S.worn.length) {
+    TE.toads.drawToad(c, S.body, x, y, z, { hats: S.worn, warts: g.derived.warts, look: { x: 0, y: -1 }, whole: true }, 1);
+    if (S.worn.length && !TE.toads.cutOut(S.body)) {
       c.fillRect(x - z * 0.16, whereOn(S.body, 'head', { x, y, size: z }, 18).y, z * 0.32, z * 0.2); // or there would be a gap
     }
     c.globalCompositeOperation = 'source-in';
     c.fillStyle = '#04141a';
-    c.fillRect(0, 0, x * 2, z * 1.7);
-    return (shape = { cv, half });
+    c.fillRect(0, 0, x * 2, cv.height);
+    return (shape = { cv, half, up });
   }
   function eclipse(c, W, H, Un) {
     const k = F.v.ecl;
@@ -241,12 +243,12 @@
     c.restore();
     drawMoon(c, x, y, r);
     const z = r * 1.52,
-      { cv, half } = silhouette();
-    c.drawImage(cv, x - z * half, y + r * 1.0 - z * 1.45, z * 2 * half, z * 1.7);
+      { cv, half, up } = silhouette();
+    c.drawImage(cv, x - z * half, y + r * 1.0 - z * up, z * 2 * half, z * 1.7 + (up - 1.45) * z);
     c.fillStyle = '#04141a';
     c.fillRect(0, y + r * 0.93, W, H);
     const e = clamp(F.v.title || 0, 0, 1);
-    if (e > 0) {
+    if (e > 0 && !TE.paperPage.ending(c, k * e, W, H, r, Un)) {
       c.globalAlpha = k * e;
       c.textAlign = 'center';
       c.fillStyle = '#fff6d6';

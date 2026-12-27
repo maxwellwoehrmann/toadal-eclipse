@@ -815,6 +815,7 @@
     }
   };
 
+  TE.paperFlies.dress(FLIES);
   // The ordinary ones come in crowds, so each is painted once per wing position and stamped after that. Other files can add to them.
   const CROWD = new Set(['fly', 'fly1', 'fly2', 'fly3', 'fly4', 'fly5', 'fly6', 'fly7', 'fly8', 'space', 'gold']),
     stamps = new Map(),
@@ -845,7 +846,8 @@
     return s;
   }
 
-  function drawFly(c, id, x, y, size, t = 0, rot = 0, flap, mist) {
+  function drawFly(c, id, x, y, size, t = 0, rot = 0, flap, mist, o) {
+    if (TE.paperFlies.draw(c, id, x, y, size, t, rot, flap, mist, o)) return; // out of paper (paper-flies.js); o: whose picture it is
     const f = flap === undefined ? (Math.sin(t * 55) + 1) / 2 : flap;
     if (size < 1) return;
     if (TE.flies.dpr && CROWD.has(id)) {
