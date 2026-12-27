@@ -457,8 +457,9 @@
   // Under somebody small.
   P.golden = (c, x, y, z) => P.on && TE.paperPond.gleam(c, x, y - z * 0.06, z * 1.1, 1, '#e2a93c', L().golden.flat);
   // At the end of what there is to read there is a full stop.
-  P.stop = d => {
-    if (!P.on || !S.has('end.moon')) return;
+  P.stop = (d, tries = 0) => {
+    if (!P.on) return;
+    if (!S.has('end.moon')) return void (tries < 40 && setTimeout(() => P.stop(d, tries + 1), 250)); // whoever comes back in the middle of them is there before her
     const last = [...d.querySelectorAll('p')].filter(p => !p.querySelector('button')).pop(),
       cv = make(56 * V.dpr, 56 * V.dpr),
       c = cv.getContext('2d');
