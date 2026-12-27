@@ -1059,6 +1059,7 @@
   const veil = (col, k) => (P.over = { col, k: Math.round(k * 3) / 3, at: V.t });
   let seen = {},
     bare = null; // what it would be like without
+  P.over = null;
   P.under = light => {
     const { col, k, at } = P.over;
     if (V.t - at > 0.12 || V.t < at) P.over = null;
