@@ -140,6 +140,7 @@
   const DROP = ['up2', 'up', 'top', 'down', 'down2'],
     fall = v => DROP[v > 0.26 ? 0 : v > 0.08 ? 1 : v > -0.08 ? 2 : v > -0.26 ? 3 : 4];
   function snippet(c, b) {
+    if (P.own && P.own(c, b)) return; // mud (paper-acts2.js)
     if (!b.of) {
       b.of = data().burst[b.col] || 'cream';
       b.at = Math.floor(Math.random() * 8);
@@ -161,6 +162,7 @@
   // A cloud, then strips of it, then slivers. What comes out of your mouth goes up between your eyes first, small and in one piece: torn in front
   // of your lips it would be a moustache.
   const OF = { '222,246,206': 'mint', '232,251,242': 'white', '244,252,240': 'white', '244,234,206': 'white', '236,244,240': 'cream' };
+  P.PUFFS = OF;
   P.puff = function (c, p) {
     if (!on()) return false;
     const V = TE.scene;

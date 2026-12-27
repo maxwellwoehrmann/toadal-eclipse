@@ -706,18 +706,22 @@
   // Once a frame, before anything is painted: what the pond is made of just now (letters look for the paper that can be read on it).
   let dark = null,
     water = null,
-    slip = null;
+    slip = null,
+    snow = false;
   function ground(light, S) {
     if (!on || !light || !light.sky) return;
     const { W, H, moon } = S,
       wet = Math.round(((S.air && S.air.rain) || 0) * 4) / 4;
     if (wet) light = soaked(light, wet);
     TE.cut.ground = { light, W, H, hz: S.hz * H, moon: moon.gone ? null : [moon.x * W, moon.y * H, moon.r * Math.min(W, H * 1.15)] };
-    const a = TE.cut.ink(light.sky[0]),
+    const top = TE.paperActs2 ? TE.paperActs2.top(light.sky[0]) : light.sky[0], // or whatever has come over it
+      a = TE.cut.ink(top),
       b = TE.cut.ink(light.water[2]),
-      m = TE.cut.between(light.sky[0]);
+      m = TE.cut.between(top);
     if (a !== dark) doc.getElementById('hud').classList.toggle('ink', (dark = a));
     if (m !== slip) doc.getElementById('hud').classList.toggle('slip', (slip = m));
+    const f = !!TE.paperActs2 && TE.paperActs2.snowed();
+    if (f !== snow) doc.getElementById('hud').classList.toggle('snow', (snow = f));
     if (b !== water) doc.getElementById('btnStretch').classList.toggle('ink', (water = b));
   }
   const low = () => TE.cut.ground && TE.cut.ground.hz - TE.cut.ground.W * 0.12; // from here down there are hills, cows and toads behind a line

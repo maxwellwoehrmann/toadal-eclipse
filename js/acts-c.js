@@ -26,7 +26,8 @@
     GOLD = '#ffe27a',
     SHADE = '#04262c',
     MUD = ['#4b3a2a', '#6a5340', '#34271c'];
-  const G = () => TE.game,
+  const OUT = TE.paperActs2, // the same things out of paper: as soon as there is any, that is what is painted
+    G = () => TE.game,
     canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.ceil(w)), height: Math.max(1, Math.ceil(h)) }),
     pan = x => clamp((x / V.W) * 1.4 - 0.7, -0.8, 0.8),
     bank = () => V.hz * V.H, // where the water starts
@@ -167,13 +168,17 @@
   // Somebody who is up and about: like drawToad(), and in black and white if it is only a copy. on: the size it is painted in. A new size means
   // painting all of it again, and it is large, so while it grows or shrinks it is always the same picture.
   function put(c, name, x, y, z, P, zone, on = z, side = V.sideOf({ x })) {
-    if (LOOKS[name].from) bleach(name, on * V.dpr);
+    const paper = LOOKS[name].from && OUT.on;
+    if (LOOKS[name].from && !paper) bleach(name, on * V.dpr);
     c.save();
     c.translate(x, y);
     c.scale(z / on, z / on);
+    if (paper && OUT.copy(c, c => drawToad(c, name.slice(5), 0, 0, on, P, V.dpr, zone, side))) return c.restore();
     drawToad(c, name, 0, 0, on, LOOKS[name].from ? { ...P, tongue: '#aab6b0' } : P, V.dpr, zone, side);
     c.restore();
   }
+  // It stands in front of somebody, as far down as low.
+  const hides = (c, low, name, x, y, z, ...a) => OUT.inFront(c, [x - z * 1.5, y - z * 1.8, x + z * 1.5, low], c => put(c, name, x, y, z, ...a));
   // The pictures there will be of it (mouth shut, mouth open, in the light of wherever it is going to be), to be painted before it moves.
   // where: [zone, side of the Moon], several of them.
   const nowhere = canvas(1, 1).getContext('2d');
@@ -258,6 +263,7 @@
     for (let i = spouts.length; i--; ) if (spouts[i].t >= spouts[i].life) spouts.splice(i, 1);
   }
   function curtain(c, s, front) {
+    if (OUT.curtain(c, s, front, tints()[s.of])) return;
     const p = s.t / s.life,
       up = Math.sin(Math.pow(p, 0.5) * Math.PI) * s.h * (front ? 0.72 : 1),
       R = s.r * (0.8 + 0.42 * eOut(p)),
@@ -315,6 +321,7 @@
       c.clip();
       draw();
       c.restore();
+      if (OUT.wet(c, x, y, w)) return;
       c.beginPath();
       c.ellipse(x, y, w * 1.02, w * 0.15, 0, -0.2, Math.PI + 0.2);
       c.lineWidth = Math.max(1.4, z * 0.02);
@@ -670,6 +677,7 @@
           c.scale(k * (1 + flap), k * (1 - flap - 0.08 * Math.abs(o.turn)));
           c.scale(1 / big, 1 / big);
           put(c, name, 0, on * 0.44, on, P, 'near', on, V.sideOf(o));
+          hides(c, on * 0.7, name, 0, on * 0.44, on, P, 'near', on, V.sideOf(o));
           c.scale(big, big);
           tally(c, 0, z * 0.33);
           c.restore();
@@ -717,13 +725,14 @@
       c.lineCap = 'round';
       for (const [dx, dy, w] of TIPS)
         for (let g = 0; g < 2; g++) {
-          c.beginPath();
-          for (let i = Math.floor((n * g) / 2); i < Math.min(n, Math.floor((n * (g + 1)) / 2) + 1); i++) {
-            const [x, y, a] = o.wake[i],
-              s = Math.sin(a) * z * k,
+          const line = o.wake.slice(Math.floor((n * g) / 2), Math.floor((n * (g + 1)) / 2) + 1).map(([x, y, a]) => {
+            const s = Math.sin(a) * z * k,
               q = Math.cos(a) * z * k;
-            c.lineTo(x + dx * q - dy * s, y + dx * s + dy * q);
-          }
+            return [x + dx * q - dy * s, y + dx * s + dy * q];
+          });
+          if (OUT.streak(c, line, U * 0.0042 * w * (0.7 + g * 0.5), fast)) continue;
+          c.beginPath();
+          for (const p of line) c.lineTo(...p);
           c.lineWidth = Math.max(1, U * 0.0042 * w * (0.5 + g * 0.5));
           c.strokeStyle = `rgba(246,255,250,${0.5 * fast * (g ? 1 : 0.45)})`;
           c.stroke();
@@ -755,6 +764,7 @@
       if (there) curtain(c, o.sheet, false);
       if (t.copy) c.globalAlpha = 1 - ramp(u, 0.75, 1); // it was never really here
       put(c, name, x, y, lerp(on, at.z, go), P, zone, on);
+      if (!u) hides(c, y + z * 0.2, name, x, y, on, P, zone, on);
       if (!u) tally(c, x, y - z * 0.12 * big);
       c.globalAlpha = 1;
       if (there) curtain(c, o.sheet, true);
@@ -784,6 +794,7 @@
       ...[[3.8, 0.06, 0.2, 0.1, 0], [4.9, -0.22, 0.34, 0.16, 1], [5.6, 0.18, 0.13, 0.07, 0]]
     ];
   function stone(c, x, y, r, a, tip, grey, zone = 'near') {
+    if (OUT.stone(c, x, y, r, a, tip, grey)) return;
     const H = V.bg.light(),
       L = h => mix(TE.light.col(grey ? wash(h) : h, zone), h, 0.4 * H.night), // at night it would be gone otherwise
       wide = 1 + 0.05 * Math.sin(a * 2);
@@ -1137,6 +1148,7 @@
         R = lerp(U * 0.19, r * 1.25, soft(k)),
         a = ramp(k, 0, 0.25),
         w = Math.max(1.8, U * 0.0052) * (now ? 1.5 : 1);
+      if (OUT.cue(c, X[o.n], y, R, w, now, k)) return;
       for (const [more, col] of [
         [w * 1.6, `rgba(13,58,53,${0.55 * a})`],
         [0, now ? `rgba(255,226,122,${a})` : `rgba(255,246,214,${0.85 * a})`]
@@ -1185,6 +1197,7 @@
         const there = spouts.includes(o.sheet);
         if (there) curtain(c, o.sheet, false);
         wading(c, x, V.waterY(sv), z, deep + under, () => put(c, name, x, V.waterY(sv) + (deep + under) * z, z, P, zone));
+        hides(c, V.waterY(sv), name, x, V.waterY(sv) + (deep + under) * z, z, P, zone);
         if (there) curtain(c, o.sheet, true);
       }
       c.globalAlpha = 1;
@@ -1207,6 +1220,7 @@
   // one of them on the screen.
   const papers = new Map();
   function print(c, id, fn, px, box) {
+    if (OUT.print(c, id, px)) return;
     const k = Math.max(0.2, Math.ceil(px * V.dpr * 8) / 8),
       key = 'c.' + id + '@' + k;
     let cv = papers.get(key);
@@ -1579,6 +1593,7 @@
       c.lineCap = c.lineJoin = 'round';
       c.globalAlpha = a;
       const n = Math.floor(tail / (U * 0.03));
+      if (OUT.mole(c, x, y, a > 0 ? w : 0, h, Math.ceil(n * a), k * L > L1 ? d : Math.sign(from - at.x), U, G().state.pond, h => TE.light.col(h, 'mid'))) return void (c.globalAlpha = 1);
       if (n > 0) {
         const b = k * L > L1 ? d : Math.sign(from - at.x);
         c.beginPath();
@@ -1639,9 +1654,10 @@
       c.rotate(0.05 * turn * Math.sin(T * 17));
       c.scale(sx, sy);
       print(c, ...art[q.i], s, LUMP);
+      OUT.inFront(c, [-70 * s, -102 * s, 70 * s, 20 * s], c => print(c, ...art[q.i], s, LUMP));
       if (hit) {
         const n = Math.ceil(hit * CRACK.length);
-        for (const [w, col] of [[5.4, '#20150d'], [2, '#ffe9b0']]) {
+        if (!OUT.crack(c, CRACK, n, s)) for (const [w, col] of [[5.4, '#20150d'], [2, '#ffe9b0']]) {
           c.beginPath();
           for (let i = 0; i < n; i++) c.lineTo(CRACK[i][0] * s, CRACK[i][1] * s);
           c.lineWidth = w * s;
@@ -1661,7 +1677,8 @@
         const a = Math.min(1, O / 0.08) * (1 - ramp(O, 0.5, 1.3));
         c.globalAlpha = a * (V.calm ? 0.35 : 0.6);
         const r = 150 * s * (0.6 + 0.4 * k);
-        c.drawImage(TE.light.glow(), q.x - r, y - 60 * s - r, r * 2, r * 2);
+        c.globalAlpha = OUT.on ? 1 : c.globalAlpha;
+        if (!OUT.burst(c, q.x, y - 60 * s, r, a)) c.drawImage(TE.light.glow(), q.x - r, y - 60 * s - r, r * 2, r * 2);
         c.globalAlpha = 1;
       }
       const inside = () => (c.save(), (c.globalAlpha = q.quiet ? 0.82 : 1), SHOWN[q.kind](c, q, O, y), c.restore(), (c.globalAlpha = 1));
@@ -1685,7 +1702,7 @@
         c.clip();
         print(c, ...art[q.i], s, LUMP);
         c.lineJoin = 'round';
-        for (const [w, col] of [[17, MUD[2]], [6, '#23170d']]) {
+        if (!OUT.torn(c, CRACK, s, d, h => TE.light.col(h, 'near'))) for (const [w, col] of [[17, MUD[2]], [6, '#23170d']]) {
           edge();
           c.lineWidth = w * s;
           c.strokeStyle = TE.light.col(col, 'near');
@@ -1717,7 +1734,9 @@
       if (t.copy) c.globalAlpha = 0.96;
       put(c, name, q.x, y + z * (1.02 - 0.66 * k), z, P, 'mid');
       c.restore();
+      hides(c, y, name, q.x, y + z * (1.02 - 0.66 * k), z, P, 'mid');
       for (const [w, col] of [[0.5, MUD[0]], [0.36, MUD[1]]]) {
+        if (OUT.hole(c, q.x, y + z * (w > 0.4 ? 0 : -0.012), z * w * Math.min(1, k * 1.6), z * w * 0.2 * Math.min(1, k * 1.6), TE.light.col(w > 0.4 ? '#5a4330' : '#7a5b40', 'mid'))) continue;
         oval(c, q.x, y + z * (w > 0.4 ? 0 : -0.012), z * w * Math.min(1, k * 1.6), z * w * 0.2 * Math.min(1, k * 1.6));
         c.fillStyle = TE.light.col(col, 'mid');
         c.fill();
@@ -1840,6 +1859,7 @@
     c.translate(x, y);
     c.scale(k, k);
     c.lineJoin = c.lineCap = 'round';
+    if (OUT.worm(c, P, bow, h => TE.light.col(h, 'near'))) return c.restore();
     body(3.6);
     c.fillStyle = ink;
     c.fill('nonzero');
@@ -1919,7 +1939,7 @@
           c.save();
           c.globalCompositeOperation = 'lighter';
           c.globalAlpha = (V.calm ? 0.22 : 0.62) * a;
-          c.drawImage(beam(), x - w / 2, 0, w, H);
+          if (!OUT.scan(c, x, w, H, a)) c.drawImage(beam(), x - w / 2, 0, w, H);
           c.restore();
         },
         middle: c => o.line.forEach(q => q.a > 0 && ghost(c, q))
@@ -1942,6 +1962,7 @@
       c.translate(at.x, at.y - hop);
       c.scale(s, s);
       c.lineCap = c.lineJoin = 'round';
+      if (OUT.arm(c, S, [E[0] + 4 * side, E[1] + 3], W, up, 0.5 + 0.5 * k, wag * 0.012, L, s)) return c.restore();
       const limb = (w, col) => {
         c.beginPath();
         c.moveTo(...S);
@@ -2018,6 +2039,7 @@
         k = (Math.max(60, h.size * 0.8) * V.dpr) / 100,
         [me, cv] = [0, 0].map(() => canvas(240 * k, (170 + tall) * k)),
         P = { look: { x: 0, y: -0.7 }, open, strike: open, aim: 0, out: !!open, hats: h.hats, warts: h.warts, t: V.t };
+      if (OUT.on) return OUT.snap(h, tall, P);
       drawToad(me.getContext('2d'), TE.variants.of(h), 120 * k, (130 + tall) * k, 100 * k, P, 1, 'hero', 1);
       const c = cv.getContext('2d');
       c.drawImage(me, 0, 0);
@@ -2035,6 +2057,7 @@
       return { cv, tall };
     }
     function ghost(c, q) {
+      if (OUT.ghost(c, q, o.face)) return;
       const { cv, tall } = o.face[q.open],
         k = (q.size / 100) * (0.94 + 0.06 * Math.min(1, q.t / 0.08));
       c.globalAlpha = 0.94 * q.a;
