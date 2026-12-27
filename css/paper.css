@@ -157,6 +157,10 @@ html.paper #pond, html.paper .back { --in: linear-gradient(#17383f, #17383f) 50%
 html.paper #buffs li, html.paper #voice, html.paper .stop b, html.paper .far, html.paper #btnStretch.on, html.paper .back { border: 0 solid transparent; border-radius: 0; }
 html.paper #buffs li { --in: linear-gradient(#1c4550, #1c4550) 50%/calc(100% - 8px) calc(100% - 8px) no-repeat; background: var(--in); border-image: var(--p-hud-pill-1) 16 28 28 32 fill / 8px 14px 14px 16px / 2px 2px 6px 4px stretch; }
 html.paper #buffs li:nth-child(even) { border-image-source: var(--p-hud-pill-2); }
+/* At dawn and in the rain (js/paper-page.js, between) the small words of the count lie on a slip as well. It takes no room: nothing below it moves */
+html.paper #hud.slip #rate { width: fit-content; }
+html.paper #hud.slip #rate:not(:empty), html.paper #hud.slip #unit { border: 0 solid transparent; --in: linear-gradient(#1c4550, #1c4550) 50%/calc(100% - 8px) calc(100% - 10px) no-repeat; background: var(--in); border-image: var(--p-hud-pill-2) 16 28 28 32 fill / 8px 14px 14px 16px / 1px 9px 4px 10px stretch; }
+html.paper #hud.slip #unit { border-image-source: var(--p-hud-pill-1); }
 
 /* ---------- the two buttons ---------- */
 /* Two nibbled leaves. The picture says whether there is any sound, so whatever js/main.js puts into them is only for whoever cannot see it */
@@ -231,6 +235,22 @@ html.paper .back { rotate: 1deg; padding: 16px 20px 17px; background: linear-gra
 html.paper .back span b { color: #a32049; }
 
 @media (prefers-reduced-motion: reduce) { html.paper #voice.off { opacity: 0; } }
+/* Nobody can look through paper. When somebody comes down to the water the buttons step back towards the edge they hang on, as far as they can still be pressed whole, and at the end of everything they leave by it */
+html.paper :is(#hud, #corner, #climb, #btnCroak, #btnStretch, .post) { transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0s; }
+html.paper #game.shy :is(#corner, #climb, #btnCroak, #btnStretch, .post) { opacity: 1; transition: transform 0.7s cubic-bezier(0.4, 0, 0.3, 1); }
+html.paper #game.shy #corner { transform: translateY(-8px); }
+html.paper #game.shy #climb { transform: translateX(6px); }
+html.paper #game.shy #btnCroak { transform: translate(-10px, 10px); }
+html.paper #game.shy #btnStretch { transform: translateX(6px); }
+html.paper #game.shy .post { transform: translateX(-10px); }
+html.paper #game.hushed :is(#hud, #corner, #climb, #btnCroak, #btnStretch, .post) { opacity: 0; transition: transform 1.4s cubic-bezier(0.5, 0, 0.8, 0.5), opacity 0s 1.4s; }
+html.paper #game.hushed :is(#hud, #corner) { transform: translateY(-190px); }
+html.paper #game.hushed #climb { transform: translateX(330px); }
+html.paper #game.hushed :is(#btnCroak, .post) { transform: translate(-130px, 40px); }
+html.paper #game.hushed #btnStretch { transform: translateY(190px); }
+/* The bank goes out as wide, or as high, as it was: --shut-w, --shut-h (js/paper-page.js). What it has growing on its edge goes last */
+html.paper #game.hushed #bank { width: var(--shut-w, auto); height: var(--shut-h, auto); }
+html.paper #game.hushed #bank::before, html.paper #game.hushed #bank::after { opacity: 1; transform: translate(var(--shut-x, 0), var(--shut-y, 0)); transition: transform 0.9s cubic-bezier(0.4, 0, 0.6, 1) 1.7s; }
 
 /* ============================================================
    THE PAGE

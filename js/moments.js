@@ -629,6 +629,7 @@
     drawUp(c, W, H, U);
     const L = M.now;
     if (!L || L.t < T.open) return;
+    if (L.t >= T.fall) TE.paperPage.told(c, 1, L.t - T.gone + 0.04, L, L.y + L.r * 1.08, sentence, width);
     if (L.t >= T.fall) return drawFall(c, U, true);
     const t = L.t,
       r = L.r,
@@ -692,6 +693,7 @@
       c.restore();
     }
     // what it is, and how far away
+    if (TE.paperPage.told(c, t - T.hit, t - T.gone + 0.04, L, L.y + r * 1.08, sentence, width)) return c.restore();
     const told = clamp((t - T.hit) / 0.12, 0, 1) * (1 - clamp((t - T.gone + 0.04) / 0.1, 0, 1));
     if (told > 0) {
       const z = clamp(U * 0.056, 20, 46),

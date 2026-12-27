@@ -279,9 +279,11 @@
       w = free ? 0 : c.measureText(words).width,
       x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
     let n = papers(c, x0, w, x, y, words, z, name, o);
-    // a line among cows and toads, by day: there neither paper can be read, so it gets a strip of its own (0: if it needs one, 2: at any hour, 1: whatever it is)
+    // a line among cows and toads, by day: there neither paper can be read, so it gets a strip of its own (0: if it needs one, 2: at any hour, 3: across her, unless it is day, 1: whatever it is)
     const strip =
-      o.strip === 1 || (o.strip !== undefined && z < (/gold|#ffe27a/.test(name) ? 30 : o.strip === 2 ? 110 : 62) && (o.strip === 2 || n !== 0 || faint < 3));
+      o.strip === 1 ||
+      (o.strip === 3 && z < 110 && (faint >= 3 || Array.isArray(n))) ||
+      (o.strip !== undefined && o.strip !== 3 && z < (/gold|#ffe27a/.test(name) ? 30 : o.strip === 2 ? 110 : 62) && (o.strip === 2 || n !== 0 || faint < 3));
     if (strip) n = 0;
     if (see < 0.996 && !o.only) {
       const long = c.measureText(words).width,
@@ -478,7 +480,9 @@
     c.restore();
   }
 
-  TE.cut = { text, width, size, title, beside, grain, other, pale, ink, behind, lift, rim, wide, INK, SHADE, FONT, paper: null, ground: null };
+  // Too pale for the straw of the small line under the count (4.5 to 1), and not pale enough for ink: at dawn, when the clouds are ahead of the sky, and in the rain
+  const between = paint => !ink(paint) && bright(paint) > bright('#34596a');
+  TE.cut = { text, width, size, title, beside, grain, other, pale, ink, between, behind, lift, rim, wide, INK, SHADE, FONT, paper: null, ground: null };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Toadal Eclipse: what stands on the water and is painted, not laid by the page: speech bubbles, and the rest of the ladder up to the Moon. Cut from paper, without a single picture to load.
@@ -701,7 +705,8 @@
   }
   // Once a frame, before anything is painted: what the pond is made of just now (letters look for the paper that can be read on it).
   let dark = null,
-    water = null;
+    water = null,
+    slip = null;
   function ground(light, S) {
     if (!on || !light || !light.sky) return;
     const { W, H, moon } = S,
@@ -709,8 +714,10 @@
     if (wet) light = soaked(light, wet);
     TE.cut.ground = { light, W, H, hz: S.hz * H, moon: moon.gone ? null : [moon.x * W, moon.y * H, moon.r * Math.min(W, H * 1.15)] };
     const a = TE.cut.ink(light.sky[0]),
-      b = TE.cut.ink(light.water[2]);
+      b = TE.cut.ink(light.water[2]),
+      m = TE.cut.between(light.sky[0]);
     if (a !== dark) doc.getElementById('hud').classList.toggle('ink', (dark = a));
+    if (m !== slip) doc.getElementById('hud').classList.toggle('slip', (slip = m));
     if (b !== water) doc.getElementById('btnStretch').classList.toggle('ink', (water = b));
   }
   const low = () => TE.cut.ground && TE.cut.ground.hz - TE.cut.ground.W * 0.12; // from here down there are hills, cows and toads behind a line
@@ -720,17 +727,33 @@
       h = V.hero;
     return !!h && Math.abs(x - h.x) < h.size * 0.95 && y < h.y + h.size * 0.3 && y > V.topOf(h).y - h.size * 0.4; // with the first of your hats
   };
-  // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller.
+  // The Moon is cream as well, and in front of her there are dark clouds: once the sky is dark no letter of either paper can be read all the way across her.
+  const onHer = p => {
+    const m = TE.cut.ground && TE.cut.ground.moon,
+      far = p.size * (0.3 + 0.27 * String(p.text).length);
+    return !!m && Math.abs(p.x - m[0]) < m[2] + far && p.y > m[1] - m[2] - p.size * 0.4 && p.y < m[1] + m[2] + p.size * 3;
+  };
+  // More than a word or two, and low over the pond: there are the evening clouds, a house and a forest behind it.
+  const line = (text, y) => TE.cut.ground && y > TE.cut.ground.hz - TE.cut.ground.W * 0.3 && /\S\s.{8}/.test(text);
+  // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller. strip: across you, across her, a whole line, and what your
+  // toads catch, which is written small and was lost among the flies by day. What you catch in a hurry is one number that grows and comes along, so it is asked again.
   function pop(c, p) {
     if (!on) return false;
-    if (p._you === undefined) p._you = onYou(p.x, p.y);
-    word(c, p.x + p.dx, p.y + p.dy, p.text, p.size * TE.cut.size(p.t / p.life), p.col, p._you ? { keep: p, strip: 2 } : { keep: p });
+    if (p._for !== p.text) {
+      p._for = p.text;
+      if (!p._strip) p._strip = line(p.text, p.y) ? 1 : onYou(p.x, p.y) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
+    }
+    const z = p.size * TE.cut.size(p.t / p.life);
+    word(c, p.x + p.dx, p.y + p.dy, p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
     return true;
   }
   // Every other line that somebody writes on the pond (scene.js, V.text). edge 0: it lies on a badge, and there it needs neither a shadow nor a strip.
   function word(c, x, y, text, z, col, o) {
     if (typeof o !== 'object') o = o === 0 ? { lift: 0 } : {};
-    if (o.lift === undefined && o.pale === undefined && o.strip === undefined && y > low()) o = { ...o, strip: onYou(x, y) ? 2 : 0 };
+    if (o.lift === undefined && o.pale === undefined && o.strip === undefined) {
+      const long = line(text, y);
+      if (long || y > low()) o = { ...o, strip: long ? 1 : onYou(x, y) ? 2 : 0 };
+    }
     TE.cut.text(c, x, y, text, z, col, o);
   }
   // What somebody says. k: 0 to 1 while it comes and goes. It grows out of whoever says it; nobody can look through paper.
@@ -746,9 +769,16 @@
     return true;
   }
   // The strip with the holes, from the top of the ladder to the rim of the Moon.
+  let shutAt = 0; // in the ending everything is put away, and since when. Less than 0: since when it has been coming back
   function strip(c, x0, y0, x1, y1) {
     if (!on) return false;
+    const t = shutAt ? clamp((root.performance.now() - Math.abs(shutAt)) / (shutAt > 0 ? 1400 : 500)) : 1,
+      out = shutAt > 0 ? t * t : 1 - t;
+    if (out === 1 && shutAt) return true;
+    c.save();
+    if (out && shutAt) c.translate(out * 330, out * -40); // with the ladder
     TE.hudpaper.rope(c, x0, y0, x0 + (x1 - x0) * 0.3, Math.min(y0, y1) - Math.abs(x1 - x0) * 0.2, x1, y1);
+    c.restore();
     return true;
   }
   // The Moon sits on the i of the title. Later on somebody has eaten her.
@@ -796,8 +826,14 @@
     round(ready ? 28.5 : 27, 7).forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x - 1.6, y + 1.9));
     c.closePath();
     c.fill('evenodd');
-    if (f) f(c, ready ? 0.82 + Math.sin(root.performance.now() / 260) * 0.18 : r * 0.5, 0);
-    else TE.toads.drawToad(c, id, 0, 26, 44, { puff: ready ? 1 : 0 }, 2);
+    const full = ready ? 0.82 + Math.sin(root.performance.now() / 260) * 0.18 : r * 0.5;
+    const frame = full > 0.6 ? 3 : full > 0.34 ? 2 : full > 0.14 ? 1 : 0;
+    c.save();
+    c.translate(0, [7, 6, 2, 0][frame]); // with nothing in his throat he sits lower
+    const drawn = TE.paperIcons.lay(c, 'page.croak', { frame });
+    c.restore();
+    if (!drawn && f) f(c, full, 0);
+    else if (!drawn) TE.toads.drawToad(c, id, 0, 26, 44, { puff: ready ? 1 : 0 }, 2);
     c.restore();
     if (!ready) {
       hoop(c, 31.8, 4.4, 1, 'rgba(6,18,24,.45)');
@@ -820,6 +856,52 @@
       pale: TE.cut.pale(TE.cut.ground, x, y, z, 'cream', long),
       only: edge ? 'shade' : 'face'
     });
+    return true;
+  }
+  // What it is that you have licked, and how far away. It is unfolded, and at the end it is torn in two and both halves drop. t: since it came, gone: since it went.
+  // Where it stands and how large it is is said in moments.js (drawGlass), and here once more, in the same words.
+  const RIP = 0.3;
+  function told(c, t, gone, L, top, sentence, width) {
+    if (!on) return false;
+    const { W, H, U } = TE.scene;
+    if (t <= 0 || gone >= RIP) return true;
+    const z = clamp(U * 0.056, 20, 46),
+      ty = top + z * 0.7,
+      room = W - (W > 640 ? 26 : ty + z * 1.4 > H - 100 ? 190 : 100),
+      words = sentence(c, L.mark.name, z, room),
+      s = Math.min(1, ...words.map(q => room / width(c, q, z))),
+      mid = ty + ((words.length - 1) * z * s) / 2,
+      open = clamp(t / 0.13),
+      write = () => {
+        words.forEach((q, i) => word(c, L.x, ty + i * z * s, q, z * s, '#fff6d6', { strip: 2 })); // your tongue may be behind it
+        word(c, L.x, ty + (words.length - 1) * z * s + z * 0.76, TE.dist(L.mark.m), z * 0.62, '#fff6d6', { strip: 2 });
+      };
+    c.globalAlpha = 1;
+    if (gone <= 0 || TE.scene.calm) {
+      if (gone > 0.06) return true;
+      c.translate(0, mid);
+      c.scale(1, TE.scene.calm ? 1 : open < 0.7 ? 0.1 + open * 1.4 : 1.08 - (open - 0.7) * 0.27);
+      c.translate(0, -mid);
+      write();
+      return true;
+    }
+    const k = gone / RIP,
+      far = W + 40;
+    for (const d of [-1, 1]) {
+      c.save();
+      // down it goes, and round, and further and further apart
+      c.translate(L.x + d * z * (0.2 + 3.4 * k), mid + z * (7 * k * k - 0.9 * k));
+      c.rotate(d * (0.05 + 0.75 * k * k));
+      c.scale(1 - 0.5 * k * k, 1 - 0.75 * k * k);
+      c.translate(-L.x, -mid);
+      c.beginPath();
+      c.moveTo(L.x + d * far, mid - z * 4);
+      [-4, -0.9, -0.45, 0.05, 0.4, 0.95, 1.4, 4].forEach((v, i) => c.lineTo(L.x + z * (i % 2 ? 0.13 : -0.12) + z * 0.2 * v * 0.4, mid + z * v));
+      c.lineTo(L.x + d * far, mid + z * 4);
+      c.clip();
+      write();
+      c.restore();
+    }
     return true;
   }
   // What flies off to the count stays of the paper it began with.
@@ -855,6 +937,19 @@
         if (b.height / s > z * 1.8) v.style.width = Math.ceil(b.width / s + 1 + parseFloat(k.paddingLeft) + parseFloat(k.paddingRight)) + 'px';
       };
     new root.MutationObserver(snug).observe(v, { childList: true });
+    // At the start of the ending the bank is put away. Its place in the grid gets narrower and narrower (style.css), but it is a board and stays as wide as it was.
+    const game = doc.getElementById('game'),
+      bank = doc.getElementById('bank');
+    let away = false;
+    new root.MutationObserver(() => {
+      if (away === (away = game.classList.contains('hushed'))) return;
+      shutAt = root.performance.now() * (away ? 1 : -1);
+      const w = bank.offsetWidth,
+        h = bank.offsetHeight,
+        side = w < game.offsetWidth;
+      for (const [k, v] of Object.entries({ w, h, x: side ? 78 : 0, y: side ? 0 : 26 }))
+        away && w && h ? game.style.setProperty('--shut-' + k, v + 'px') : game.style.removeProperty('--shut-' + k);
+    }).observe(game, { attributes: true, attributeFilter: ['class'] });
     root.addEventListener('resize', snug);
     if (doc.fonts) doc.fonts.ready.then(snug);
   }
@@ -1020,6 +1115,7 @@
     beside,
     part,
     once,
+    told,
     leave,
     unit,
     strand,
