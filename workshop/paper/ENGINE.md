@@ -6,7 +6,7 @@
 - `node workshop/paper/edition.js <folder> [game folder]` puts the edition together: the game, everything baked in `workshop/paper/out`, `<html class="paper">`. `PAPER=<folder>` takes the paper from somewhere else.
 - `node workshop/paper/shot.js <folder> <out-> 1280x800 [wait] late 'later:hour(.85);tab("genes")'` takes pictures of it, no server needed. Read its head.
 - `node workshop/paper/cost.js old=<folder> new=<folder> [size] [ponds] [rounds]`: is it slower than today's game?
-- `js/sheets.js`: `TE.sheets.any` (is this the edition), `want`, `has`, `draw`, `cut`, `puppet`, `shape`, `tint`, `first(name or fn(save))` for what must be there before the first picture. PLAN.md 4.1 to 4.7 says what goes where in which old file.
+- `js/sheets.js`: `TE.sheets.any` (is this the edition), `want`, `has`, `draw`, `cut`, `puppet`, `shape`, `tint`, `first(name or fn(save))` for what must be there before the first picture, `soon(fn(save))` for what comes next (once the pond is open all sheets are fetched quietly, one after the other, and stay pressed), `coming(name)`: it has been asked for and will be here any moment, so paint nothing instead of the old drawing. PLAN.md 4.1 to 4.7 says what goes where in which old file.
 - One new file for each: `js/paper-toads.js`, `-flies`, `-pond`, `-icons`, `-page`, and `css/paper.css`, already in index.html.
 
 ## The rules

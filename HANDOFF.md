@@ -27,7 +27,7 @@ Work was taken up again on 26 December, on `claude/wonderful-tesla-g16o6u`.
 - These pages and the one below were made by the session that works on this branch, in the owner's account. None touches the live game or its ponds.
 - **The full game in paper is there** (the owner's wish of 26 December). Everything the game draws has been cut: 17 kinds, 8 ponds, all flies, callers, hats, landmarks with the views behind them, genes, the shop, the ending, the evening between two lives. It is the same code and the same rules as the old look; with an empty `js/sheet-table.js` the same files are the old look dot for dot.
   - Put together: `node workshop/paper/edition.js <folder>`, then `node workshop/paper/online.js <folder> <folder2>` for claude.ai (a page there may hold 512 files; that joins the scripts).
-  - Online, private: https://claude.ai/artifact/Jbmp8v9QekACu9dPxKSxWQ
+  - Online, private, complete since 27 December (commit `f23555d`): https://claude.ai/artifact/Jbmp8v9QekACu9dPxKSxWQ . A pond from another page comes over through the box in Settings.
   - The small paper game stays at its own address, **which the owner has made public**. The full one can take its place there as soon as the owner says so: it takes the ponds over by itself (`small()` in `js/main.js`, tests in `workshop/proto/ponds/h.js`).
   - How it is built and what to keep to: `workshop/paper/ENGINE.md`. What is weak: `workshop/OPEN.md`, part 4.
 - **The engine for paper**: `js/sheets.js` and one new file per family, `js/paper-*.js`. In the old files there is one line where a thing is painted.

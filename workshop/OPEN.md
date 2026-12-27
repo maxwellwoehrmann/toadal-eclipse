@@ -215,5 +215,6 @@ Weak, seen by whoever made it or played it through, none of it in the way of pla
 - The hill that opens its eyes sits half behind the reeds at the left edge.
 - If a game is opened between two hours and one sheet is late, the light can jump once.
 - With reduced motion the round picture of a landmark still fades like glass (`js/moments.js`).
-- Whoever swims in during the first four seconds after the page has opened is painted the old way for a few frames.
+- On a slow line a sheet that has been asked for can still be on its way: then a toad or a fly is missing for a moment (four seconds at most, after that he is painted the old way). Before 27 December he flashed up in the old look. The tiny fly at the end of the climb in the shop still does, for a few frames.
+- While the pond changes its height: two ice holes show through each other for half a second at a hatching, the garden's reeds come all at once, and the rain does not follow.
 - In the old look, at 1280 px, leaving flies hang in a column beside the Moon during the ending: they aim at the width the pond had before (`js/scene.js`). Mended in paper only.
