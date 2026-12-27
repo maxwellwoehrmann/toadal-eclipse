@@ -16,13 +16,15 @@ function page(W,opt={}){
   const ls={getItem:k=>{if(W.blocked)throw Error('SecurityError');return W.disk.has(k)?W.disk.get(k):null},setItem:(k,v)=>{if(W.blocked)throw Error('SecurityError');W.disk.set(k,String(v));for(const q of W.pages||[])if(q!==P0&&q.open)q.fire('storage',{key:k,newValue:String(v)})},removeItem:k=>{if(W.blocked)throw Error('SecurityError');W.disk.delete(k)}};
   const c={console,Date:D2,Math,JSON,Promise,performance:{now:()=>P},document:doc,localStorage:ls,location:{reload(){if(!P0.reloaded){P0.reloaded=true;W.reloads++}}},addEventListener:on,removeEventListener(){},matchMedia:()=>({matches:false}),innerWidth:1000,requestAnimationFrame:f=>{raf=f},setTimeout:(f,ms)=>{(P0.timers=P0.timers||[]).push(f);return 1},clearTimeout(){},navigator:{},btoa,atob,escape,unescape,encodeURIComponent,decodeURIComponent,TextEncoder,TextDecoder,isNaN,isFinite,parseInt,parseFloat,structuredClone};
   if(!W.closedTab)c.name=W.name||'';c.window=c;c.globalThis=c;P0.keepName=()=>{W.name=c.name};
-  if(W.cloud){const snap=()=>({exists:!!W.row.v,data:()=>W.row.v,metadata:{fromCache:false,hasPendingWrites:false}});
-    c.claude={use:async n=>n==='user'?{id:async()=>'u1'}:{doc:()=>({onSnapshot(f){real(()=>f(snap()),1);return()=>{}},get:async()=>snap(),set:async v=>{W.writes++;W.row.v=v},delete:async()=>{W.deletes++;W.row.v=null}})}};}
+  if(W.cloud){const at=row=>{const snap=()=>({exists:!!row.v,data:()=>row.v,metadata:{fromCache:false,hasPendingWrites:false}});
+      return{onSnapshot(f){real(()=>f(snap()),1);return()=>{}},get:async()=>snap(),set:async v=>{W.writes++;row.v=v},delete:async()=>{W.deletes++;row.v=null}}};
+    W.small=W.small||{v:null}; // the pond of the small paper game, kept under its own name
+    c.claude={use:async n=>n==='user'?{id:async()=>'u1'}:{doc:path=>at(/paper$/.test(path)?W.small:W.row)}};}
   if(W.useHot){c.claude=c.claude||{use:async()=>null};c.claude.hot={ready:f=>f(opt.hot||{}),snapshot:f=>{P0.snap=f}}}
   vm.createContext(c);
   for(const f of ['format','data','text','core'])vm.runInContext(fs.readFileSync(J+f+'.js','utf8'),c,{filename:f});
   const TE=c.TE;for(const n of ['audio','ui','scene','page','moments','chase','deliveries','arrivals','prizes','pairs','court','guests','letters','sky','lives','finale','icons'])TE[n]=stub(n);
-  TE.audio.vol={};TE.lives.on=false;TE.finale.on=false;TE.guests.now=null;TE.scene.toads=[];TE.scene.flies=[];TE.page.fetching=()=>false;TE.scene.calm=false;TE.scene.after=()=>{};TE.scene.taken=()=>false;TE.guests.left=()=>'';TE.court.news=()=>'';
+  TE.sheets={any:!!W.paper,on:false,start(save,go){go()}};TE.audio.vol={};TE.lives.on=false;TE.finale.on=false;TE.guests.now=null;TE.scene.toads=[];TE.scene.flies=[];TE.page.fetching=()=>false;TE.scene.calm=false;TE.scene.after=()=>{};TE.scene.taken=()=>false;TE.guests.left=()=>'';TE.court.news=()=>'';
   TE.ui.voice=(t)=>{said.push(t);return true};TE.ui.sayAway=r=>{P0.away=r};TE.ui.esc=t=>t;TE.ui.sheet=(h,yes,f)=>{sheets.push({h,yes,f});return stub('d')};TE.ui.spoke=()=>0;TE.deliveries.coming=()=>false;TE.scene.oops=e=>{P0.oops=(P0.oops||[]);P0.oops.push(e)};
   W.pages=W.pages||[];W.pages.push(P0);P0.fire=fire;
   let M=fs.readFileSync(J+'main.js','utf8');for(const [a,b] of module.exports.patch||[]){if(M.split(a).length!==2)throw Error('patch: '+a);M=M.replace(a,()=>b)}

@@ -223,7 +223,7 @@
     for (const q of M.on) {
       if (!q.mood || q.mood.kind !== 'nap') continue;
       const [x, y, r] = bubble(q);
-      if (r < 0.8) continue;
+      if (r < 0.8 || TE.paperFx.blown(c, x, y, r)) continue;
       oval(c, x, y, r, r);
       c.fillStyle = 'rgba(196,234,240,.72)';
       c.fill();

@@ -199,7 +199,7 @@
       log = q.id === 'log',
       z = V.U * (log ? 0.068 : 0.118),
       w = log ? 2.7 : 1.3,
-      h = 1.2,
+      h = TE.paperCourt.room(1.2),
       k = canvas[q.id] || (canvas[q.id] = { cv: document.createElement('canvas'), at: -9 });
     if (V.t - k.at > 0.08 || V.t < k.at || k.z !== z || k.dpr !== V.dpr) {
       Object.assign(k, { at: V.t, z, dpr: V.dpr });

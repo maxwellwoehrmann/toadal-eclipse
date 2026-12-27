@@ -241,14 +241,47 @@
   const minds = new WeakMap();
   function mind(who) {
     let m = minds.get(who);
-    if (!m) minds.set(who, (m = { open: 0, at: 0, lid: ['', ''], out: -9, front: -9, n: 0 }));
+    if (!m || (m.of && m.of !== who.id)) minds.set(who, (m = { of: who.id, open: 0, at: 0, lid: ['', ''], out: -9, front: -9, n: 0 })); // in another body he has another mouth
     return m;
   }
-  // Is his tongue out? Then the lower jaw hangs in a point, cut round a tongue; otherwise it is a heavy jaw, and the tongue lies in it.
-  function outOf(who) {
-    const V = TE.scene;
-    if (who.hero && (V.whip || V.lent)) return true;
-    return V.tongues.some(g => g.q === who && !g.over);
+  // A tongue that is no longer than his mouth is high is in his mouth: it is not painted, and his jaw is not the one that hangs in a point, cut round
+  // a tongue. With only a stub of pink in it that one is a roar of laughter. Everybody asks here, for the jaw as well as for the tongue.
+  const gapes = new WeakMap();
+  function gape(who) {
+    const A = T().casts[who.id],
+      H = A && A.heads && A.heads[5];
+    if (!A) return 0;
+    let h = gapes.get(A);
+    if (h === undefined) {
+      const y = H && H.rim ? H.rim.map(p => p[1]) : [0];
+      gapes.set(A, (h = H && H.rim ? Math.max(...y) - Math.min(...H.roof.map(p => p[1])) : 24));
+    }
+    return (h * who.size) / 100;
+  }
+  // How far out the end of this one is, 1 is as far as his mouth is high: a lick, or the long one. Whatever is closer than that is reached all the same.
+  function stub(g) {
+    const m = g.m,
+      e = g.from && g.t < g.out ? 1 : g.k, // it goes from one fly to the next, and not by way of his mouth
+      far = Math.hypot(g.tx - m.x, g.ty - m.y);
+    return (far * e) / Math.max(1, Math.min(gape(g.q), far * 0.6));
+  }
+  function stubby(w) {
+    const back = w.home >= 0 && w.from,
+      far = back ? Math.hypot(w.from[0] - w.m.x, w.from[1] - w.m.y) * (1 - Math.pow(clamp(w.home / (w.back || 0.17)), 2)) : Math.hypot(w.x - w.m.x, w.y - w.m.y);
+    return far / Math.max(1, gape(TE.scene.hero) * 0.8);
+  }
+  // { out: his tongue is out, part: it is on its way through his mouth just now, 1 to 0, or -1 }
+  const JAW = { out: false, part: -1 };
+  function jaw(who, m) {
+    const V = TE.scene,
+      own = m.out === m.n++;
+    let far = -1;
+    for (const g of V.tongues) if (g.q === who && !g.over) far = Math.max(far, stub(g));
+    if (who.hero && V.whip) far = Math.max(far, stubby(V.whip));
+    if (m.in === m.n - 1 && !own) far = Math.max(far, 0.5);
+    JAW.out = own || far >= 1;
+    JAW.part = !JAW.out && far >= 0 ? far : -1;
+    return JAW;
   }
 
   // look, lids and all that, from the words of drawToad.
@@ -288,15 +321,16 @@
     }
     return F;
   }
-  // How far his mouth is open just now, and what he shows of the inside of it. It opens at once, and it shuts by two fifths a frame, with whatever
-  // he has caught still to be seen in it.
+  // How far his mouth is open just now. It opens at once. When his tongue is home it is half open for a moment, and then it is shut, whatever the
+  // game may think: open and empty he would be shouting at what he has just eaten.
+  const SHUT = 0.35;
   function mouthOf(pose, who, m, A) {
     let open = pose.open || 0;
     if (!A.sac && !pose.gulp) open = Math.max(open, 0); // his throat fills with his chest
     if (!m) return { open, out: !!pose.out };
     const V = TE.scene,
       dt = clamp(V.t - m.at, 0, 0.1),
-      out = outOf(who) || m.out === m.n++;
+      { out, part } = jaw(who, m);
     if (V.t < m.at) m.open = 0;
     m.at = V.t;
     if (out) {
@@ -305,12 +339,11 @@
       m.home = 0;
     } else {
       if (m.was) m.home = V.t;
-      const slow = m.home && V.t - m.home < 0.2 ? Math.max(0, m.open - 24 * dt) : 0;
-      m.open = Math.max(open, slow);
-      if (m.open < 0.06) m.load = null;
+      if (part >= 0) m.open = 0.2 + 0.3 * part;
+      else m.open = m.home && V.t - m.home < SHUT ? Math.max(0, Math.min(m.open, 0.5) - 15 * dt) : open;
     }
     m.was = out;
-    return { open: m.open, out, load: !out && m.load };
+    return { open: m.open, out };
   }
 
   function big(c, id, x, y, size, pose, dots, z, who) {
@@ -387,8 +420,7 @@
       put('sac', 'sac' + (n + 1));
     }
     // the mouth
-    const ink = pose.tongue && lv && !J.out, // something hot has been on it, and his tongue shows that
-      funnel = lv && (J.out || J.load || ink), // cut round a tongue. Without one in it that would be a broad laugh
+    const funnel = lv && J.out, // cut round a tongue. Without one in it that would be a broad laugh
       heavy = lv && !funnel && piece(h, 'mouth', 'm' + lv);
     if (heavy) lay(heavy, 0, nod);
     else put('jaw', full ? 'cheeks' : 'jaw' + lv, 0, nod);
@@ -396,13 +428,6 @@
       const l = m && m.from < 0,
         kind = (m && m.last) || 'blue';
       put('last', kind + (l ? 'L' : ''), l ? -4 - A.last[0] : A.last[0], A.last[1] - (lv ? 6 : 0) - (1 - pose.wings) * 26 + nod);
-    }
-    if (funnel && (J.load || ink)) {
-      c.save();
-      c.translate(0, Math.round(nod * u));
-      c.clip(trace(id + 'mouth' + lv + px, [...H.rim, ...H.roof.slice().reverse()], u));
-      home(c, h, J.load, pose, lv, m, ink);
-      c.restore();
     }
     if (lv && !heavy) put('shade', 's' + lv, 0, nod);
     // the head, and the eyes in it
@@ -596,21 +621,6 @@
     TE.tongue.strip(c, [[x * u, (y - 9) * u, 1.2], [x * u, (y + 13 * felt.tip - w) * u, 1.05]], w * u, { ...TE.scene.PINK, k: 1 });
     c.restore();
   }
-  // What is still in his mouth while it shuts: his tongue is back, with the last of what it caught on it, or it has been burnt.
-  function home(c, h, load, pose, lv, m, ink) {
-    const { A, u } = h,
-      root = A.mouth.root,
-      low = l => A.heads[l].rim.reduce((a, q) => Math.max(a, q[1]), -999),
-      p = TE.tongue.resting({ x: 0, y: 0 }, 100 * u, m && m.from < 0 ? -1 : 1, low(lv) - low(5), h.id);
-    TE.tongue.draw(c, p, 1, {
-      home: 1,
-      rim: A.heads[lv].rim,
-      roof: A.heads[lv].roof,
-      ...(ink ? { ink: TE.tongue.paperOf({ mid: pose.tongue, edge: TE.draw.mix(pose.tongue, '#5a0f1c', 0.45) }) } : {}),
-      ...(load ? { size: 1, fly: fly(load) } : {})
-    });
-    return root;
-  }
   // Whatever has been caught lies flat on the tongue. f: { id, size, .. }, as the game keeps it.
   const fly =
     (f, t = 0) =>
@@ -671,23 +681,32 @@
         pair[1] = frame;
         return pair;
       },
-      out = who ? outOf(who) || m.out === m.n++ : !!pose.out,
+      j = who && jaw(who, m),
+      out = who ? j.out : !!pose.out,
       hangs = pose.dangle || (who && who.dropY < -2),
       gulp = pose.gulp || 0,
       puff = pose.puff || 0,
       blink = Math.max(pose.wink ? Math.min(...pose.wink) : pose.blink || 0, gulp > 0.3 ? 1 : 0),
       l = pose.look || { x: 0, y: 0 };
     let open = pose.open || 0;
+    if (who) {
+      // his tongue is just leaving, or just home: then his mouth is half open and no more, and after that it is shut
+      if (m.was && !out) m.home = V.t;
+      m.was = out;
+      if (j.part >= 0) open = 0.4;
+      else if (!out && m.home && V.t - m.home < SHUT) open = V.t - m.home < 0.03 ? 0.3 : 0;
+    }
     if (puff > 0.3 && !has(pre + 'puff', 'puff1')) open = Math.max(open, 0.5);
     const busy = out || hangs || open > 0.06 || gulp > 0.1 || puff > 0.1 || (pose.hats && pose.hats.length) || pose.awake || pose.wide > 0.3 || (who && (who.hop > 1 || who.at || who.away || who.show || who.on));
     if (m && busy) m.front = V.t;
+    // Whatever else he is doing: a tongue comes out of an open mouth, and there is one picture that has it.
+    if (out && has(pre + 'open', 'lick')) return set(pre + 'open', 'lick');
     if (who) {
       const own = moment(id, pose, who, m, blink, small);
       if (own) return set(own[0], own[1]);
     }
     if (hangs && small && has(id + '.far', 'hanging')) return set(id + '.far', 'hanging');
     if (hangs && has(pre + 'hang', 'hang1')) return set(pre + 'hang', Math.sin((pose.t || 0) * 7) < 0 ? 'hang1' : 'hang2');
-    if (out && has(pre + 'open', 'lick')) return set(pre + 'open', 'lick');
     if (open > (has(pre + 'open') ? 0.6 : 0.3) && small && has(id + '.far', 'open')) return set(id + '.far', 'open');
     if (open > 0.06 && has(pre + 'open', 'half')) return set(pre + 'open', open > 0.6 ? 'all' : 'half');
     if (puff > 0.1 && has(pre + 'puff', 'puff1')) return set(pre + 'puff', puff < 0.3 ? 'puff1' : puff < 0.55 ? 'puff2' : 'puff3');
@@ -705,6 +724,22 @@
   }
   // Somebody a few dots across is made of fewer pieces. But that cut is for so many dots, and larger than that it would be blurred.
   const tiny = (id, px) => has(id + '.far') && (px < TE.sheets.grain(id + '.far') * 110 || !has(id + '.P.rest'));
+  // One picture, on his own dots. up: so many of them his upper part has gone up with a breath.
+  function lay(c, { cv, x, y, up }) {
+    if (!up) return void c.drawImage(cv, x, y);
+    const h = Math.round(cv.height * 0.62);
+    c.drawImage(cv, 0, h - up, cv.width, cv.height - h + up, x, y + h - up, cv.width, cv.height - h + up);
+    c.drawImage(cv, 0, 0, cv.width, h, x, y - up, cv.width, h);
+  }
+  // Who has been painted just now, from the back to the front: a tongue has to know who sits in front of the mouth it comes out of.
+  const row = [];
+  function sits(c, m, it) {
+    const V = TE.scene;
+    if (c !== V.c) return;
+    if (row.t !== V.t || row.length > 300) row.length = 0;
+    row.t = V.t;
+    m.no = row.push(it);
+  }
   function small(c, id, x, y, size, pose, dots, z, who, fit) {
     const A = T().casts[id],
       V = TE.scene,
@@ -726,6 +761,7 @@
     c.setTransform(...at.M);
     // He breathes by a dot: his upper part goes up, and the row it stood on is laid down twice. Nothing gets blurred by that.
     const up = !who || !at.plain || frame === 'lick' || pose.dangle || V.calm ? 0 : Math.round(clamp((airs / 0.055 + 1) / 2) * Math.max(1, u * 0.9));
+    const it = { q: who, M: at.M, cv, x: s.x, y: s.y, up, clear: !!thin || c.globalAlpha < 0.95 }; // clear: one sees through him
     if (thin && thing === id + '.P.rest') {
       // what is left of it: an outline, two eyes and its lunch
       const f = Math.min(1, thin / 0.62),
@@ -734,11 +770,8 @@
       c.drawImage(cv, s.x, s.y);
       c.globalAlpha = Math.min(1, f * 1.6);
       c.drawImage(lit(g.key, g.cv, z, share), g.x, g.y);
-    } else if (up) {
-      const h = Math.round(cv.height * 0.62);
-      c.drawImage(cv, 0, h - up, cv.width, cv.height - h + up, s.x, s.y + h - up, cv.width, cv.height - h + up);
-      c.drawImage(cv, 0, 0, cv.width, h, s.x, s.y - up, cv.width, h);
-    } else c.drawImage(cv, s.x, s.y);
+    } else lay(c, it);
+    if (m) sits(c, m, it);
     if (pose.glow > 0.02) {
       const a = c.globalAlpha;
       c.globalCompositeOperation = 'lighter';
@@ -1106,10 +1139,12 @@
       way = shut ? 'shut' : Math.abs(e.x) > 0.5 && Math.abs(e.x) > Math.abs(e.y) * 0.8 ? (e.x < 0 ? 'left' : 'right') : e.y < -0.5 ? 'up' : e.y > 0.6 ? 'down' : 'rest',
       put = (thing, frame, dx = 0, dy = 0, k = 1) => {
         if (!has(thing, frame)) return;
-        const s = TE.sheets.cut(thing, px * k, frame, 100);
-        c.drawImage(lit(s.key, s.cv, z, share), Math.round(dx * u) + s.x, Math.round(dy * u) + s.y);
+        const s = TE.sheets.cut(thing, px * k, frame, 100),
+          cv = lit(s.key, s.cv, z, share);
+        c.drawImage(cv, Math.round(dx * u) + s.x, Math.round(dy * u) + s.y);
+        if (who && !dx) sits(c, mind(who), { q: who, M: at.M, cv, x: s.x, y: s.y, up: 0, clear: c.globalAlpha < 0.95 });
       };
-    if (who) Object.assign(mind(who), { id, u, lv: 0, A, nod: 0, z, M: at.M, plain: at.plain, seen: V.t });
+    if (who) Object.assign(mind(who), { id, u, lv: 0, H: A.heads && A.heads[0], A, nod: 0, z, M: at.M, plain: at.plain, seen: V.t });
     c.save();
     c.setTransform(...at.M);
     if (far) put(id + '.far', kick ? 'folded' : shut ? 'shut' : 'rest');
@@ -1163,6 +1198,36 @@
     const m = minds.get(q);
     return m && TE.scene.t - m.seen < HOLD && m.H && m.H.rim && m.A.mouth ? m : null;
   };
+  // Somebody whose mouth is only a line, and who was never meant to put anything out of it (the Surinam toad). But whoever plays as her licks what is
+  // new on the way to the Moon. Then the line opens a little, as wide as the tongue needs it, and that is where it comes from.
+  const slits = new WeakMap();
+  function slit(A) {
+    let H = slits.get(A);
+    if (!H) {
+      const [l, r] = A.mouth.corners,
+        [rx, ry] = A.mouth.root,
+        mid = (l[0] + r[0]) / 2,
+        line = Array.from({ length: 25 }, (_, i) => {
+          const x = lerp(l[0], r[0], i / 24),
+            e = 1 - Math.pow((x - mid) / (r[0] - mid || 1), 2),
+            wide = Math.pow(clamp(1 - Math.pow((x - rx) / ((r[0] - l[0]) * 0.2), 2)), 0.6);
+          return [x, lerp(lerp(l[1], r[1], i / 24), ry, e), wide];
+        });
+      slits.set(A, (H = { rim: line.map(([x, y, e]) => [x, y + 2.6 * e]), roof: line.map(([x, y, e]) => [x, y - 5 * e]), slit: ry - 5, sill: ry + 2.6 }));
+    }
+    return H;
+  }
+  const closed = q => {
+    const m = minds.get(q);
+    return m && TE.scene.t - m.seen < HOLD && m.M && m.A.mouth && m.A.mouth.corners && !(m.H && m.H.rim) ? m : null;
+  };
+  // It is in his mouth, on its way out or on its way down. What it has caught goes in after it.
+  function goesIn(c, m, loads, x, y, k) {
+    const V = TE.scene;
+    if (loads[0]) TE.flies.drawFly(c, loads[0].id, x, y, loads[0].size * (0.12 + 0.4 * clamp(k)), 0, 0, undefined, '', loads[0]);
+    if (loads[0]) m.last = coatOf(loads[0]);
+    return true;
+  }
   // so far along a path: [x, y], in units
   function along(p, s) {
     let i = 1;
@@ -1221,8 +1286,12 @@
     const { q } = g;
     if (!TE.toads.cutOut(q)) return false;
     const V = TE.scene,
-      m = ready(q);
-    if (!m) return false;
+      m = ready(q),
+      n = m || closed(q);
+    if (!n) return false;
+    const far = stub(g);
+    if (far < 1) return goesIn(c, n, g.hit ? g.load : [], lerp(g.m.x, g.tx, g.k), lerp(g.m.y, g.ty, g.k), far);
+    if (!m) return slim(c, q, n, g.tx, g.ty, g.k, g.w, V.ink && V.ink(q), g);
     const load = g.hit ? g.load[0] : null,
       { M } = m,
       dot = (V.dpr * 100) / 100,
@@ -1253,13 +1322,14 @@
     // the others that came along with the first, one behind the other, and those that were on it before
     g.load.slice(1).forEach((f, i) => flies.push([f, len - (i + 1) * Math.min(26, (len * 0.7) / g.load.length), f.size * dot * (0.6 + 0.4 * g.k), (i % 2 ? 1 : -1) * 5 * m.u]));
     for (const b of g.riders) if (b.t > 0) flies.push([b, len * (1 - clamp(b.t / 0.17)), b.size * dot * (1 - 0.5 * clamp(b.t / 0.17))]);
-    tongue(c, q, m, M, path, k, load, {
-      ink: V.ink && V.ink(q),
-      lag: load ? 0 : g.t < g.out ? 1 : 0.5,
-      size: lerp(1, Math.min(1, 0.45 / path.fk), Math.pow(gone, 0.8)),
-      flies
-    });
-    m.load = load;
+    behind(c, q, m, m.A.mouth.root[0] * m.u, (Math.max(...m.H.rim.map(p => p[1])) - (path.over ? 6 : 0)) * m.u + lift, (c, M) =>
+      tongue(c, q, m, M, path, k, load, {
+        ink: V.ink && V.ink(q),
+        lag: load ? 0 : g.t < g.out ? 1 : 0.5,
+        size: lerp(1, Math.min(1, 0.45 / path.fk), Math.pow(gone, 0.8)),
+        flies
+      })
+    );
     if (load) m.last = coatOf(load);
     return true;
   };
@@ -1272,10 +1342,74 @@
       list = V.tongues.filter(g => !g.over && !g.q.hero).map(g => g.q);
     return list.length <= FEW || list.sort((a, b) => b.v - a.v).indexOf(q) < FEW;
   }
+  // Tongues are laid down when everybody has been painted. If somebody sits in front of this mouth, the tongue comes up from behind him, and not out of
+  // his forehead: what he looks like is cut out of it. paint(c, M) lays it down; rx, ry: where it begins, in the dots of q.
+  let loose = null;
+  function behind(c, q, m, rx, ry, paint) {
+    const hit = [],
+      [a, b, cx, d, e, f] = m.M,
+      x0 = a * rx + cx * ry + e,
+      y0 = b * rx + d * ry + f;
+    let l = 1e9,
+      t = 1e9,
+      r = 0,
+      z = 0;
+    if (!q.hero && m.no && row[m.no - 1] && row[m.no - 1].q === q)
+      for (let i = m.no; i < row.length; i++) {
+        const o = row[i],
+          k = Math.hypot(o.M[0], o.M[1]),
+          x = o.M[4] + o.x * k,
+          y = o.M[5] + (o.y - o.up) * k,
+          w = o.cv.width * k,
+          h = (o.cv.height + o.up) * k;
+        if (o.q === q || o.clear || x0 < x || x0 > x + w || y0 < y || y0 > y + h) continue;
+        hit.push(o);
+        l = Math.min(l, x);
+        t = Math.min(t, y);
+        r = Math.max(r, x + w);
+        z = Math.max(z, y + h);
+      }
+    if (!hit.length) return paint(c, m.M);
+    l = Math.max(0, Math.floor(l) - 4);
+    t = Math.max(0, Math.floor(t) - 4);
+    const w = Math.min(c.canvas.width, Math.ceil(r) + 4) - l,
+      h = Math.min(c.canvas.height, Math.ceil(z) + 4) - t;
+    if (!(w > 0 && h > 0)) return paint(c, m.M);
+    // where he is not, as always
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.beginPath();
+    c.rect(0, 0, c.canvas.width, c.canvas.height);
+    c.rect(l, t, w, h);
+    c.clip('evenodd');
+    paint(c, m.M);
+    c.restore();
+    // and where he is, on a sheet of its own
+    if (!loose) loose = document.createElement('canvas').getContext('2d');
+    const s = loose;
+    if (s.canvas.width < w) s.canvas.width = w;
+    if (s.canvas.height < h) s.canvas.height = h;
+    const off = ([a, b, c, d, e, f]) => [a, b, c, d, e - l, f - t];
+    s.setTransform(1, 0, 0, 1, 0, 0);
+    s.clearRect(0, 0, w, h);
+    paint(s, off(m.M));
+    s.save();
+    s.globalCompositeOperation = 'destination-out';
+    for (const o of hit) {
+      s.setTransform(...off(o.M));
+      lay(s, o);
+    }
+    s.restore();
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(s.canvas, 0, 0, w, h, l, t, w, h);
+    c.restore();
+  }
   // x, y: where it is going, on this canvas. w: half as wide as it is, in pixels.
   function slim(c, q, m, x, y, k, w, ink, g) {
-    const { M, u, H, A } = m,
+    const { M, u, A } = m,
       V = TE.scene,
+      H = m.H && m.H.rim ? m.H : slit(A),
       [X, Y] = into(c, M, x, y),
       rx = A.mouth.root[0],
       low = Math.max(...H.rim.map(p => p[1])),
@@ -1284,37 +1418,67 @@
       ex = X / u,
       ey = Y / u,
       over = ey > H.rim[0][1] && Math.abs(ex) < 140,
-      a = over ? [rx, lerp(high, low, 0.4)] : [rx, low + 4],
-      b = over ? [rx + ex * 0.05, low - 2] : [rx + ex * 0.02, lerp(high, low, 0.35)],
+      a = over ? [rx, H.slit ? H.slit + 1.8 : lerp(high, low, 0.36)] : [rx, low + 4],
+      b = over ? [rx + ex * 0.05, H.slit ? H.sill : low - 2] : [rx + ex * 0.02, lerp(high, low, 0.35)],
       d = Math.hypot(ex - b[0], ey - b[1]),
       tx = lerp(b[0], ex, k),
       ty = lerp(b[1], ey, k),
+      cx = b[0] + (tx - b[0]) * 0.15,
+      cy = b[1] - (over ? -0.3 : 0.42) * d * k,
       big = 900;
-    c.save();
-    c.setTransform(...M);
-    if (!over) {
+    if (H.slit) w = Math.min(w, (10 * u) / (1.7 * V.dpr)); // never wider than the place it comes out of
+    // it comes up from behind the lower lip, or down from behind the upper one
+    const lips = c => {
+      const L = over ? H.roof : H.rim,
+        end = (over ? big : -big) * u;
       c.beginPath();
-      H.rim.forEach((p, i) => (i ? c.lineTo(p[0] * u, p[1] * u) : c.moveTo(p[0] * u, p[1] * u)));
-      c.lineTo(big * u, H.rim[n][1] * u);
-      c.lineTo(big * u, -big * u);
-      c.lineTo(-big * u, -big * u);
-      c.lineTo(-big * u, H.rim[0][1] * u);
+      L.forEach((p, i) => (i ? c.lineTo(p[0] * u, p[1] * u) : c.moveTo(p[0] * u, p[1] * u)));
+      c.lineTo(big * u, L[n][1] * u);
+      c.lineTo(big * u, end);
+      c.lineTo(-big * u, end);
+      c.lineTo(-big * u, L[0][1] * u);
       c.closePath();
       c.clip();
+    };
+    behind(c, q, m, (a[0] + b[0]) * 0.5 * u, (over ? (a[1] + b[1]) * 0.5 : low) * u, (c, M) => {
+      c.save();
+      c.setTransform(...M);
+      if (H.slit) {
+        c.fillStyle = '#170d15';
+        c.fill(trace(m.id + 'slit' + u, [...H.rim, ...H.roof.slice().reverse()], u));
+      }
+      if (!over || H.slit) lips(c);
+      TE.tongue.strip(
+        c,
+        [
+          [a[0] * u, a[1] * u, over ? 0.9 : H.slit ? 1.7 : 2.1],
+          [b[0] * u, b[1] * u, 1.35],
+          [cx * u, cy * u, tx * u, ty * u]
+        ],
+        w * V.dpr,
+        ink || V.PINK
+      );
+      if (over) {
+        // where it comes from it is dark
+        const z = w * V.dpr * 1.5;
+        c.fillStyle = 'rgba(46,12,28,.55)';
+        c.fillRect(a[0] * u - z, a[1] * u - 1, 2 * z, (b[1] - a[1]) * u * (H.slit ? 0.8 : 0.55) + 1);
+      }
+      c.restore();
+    });
+    if (g && (g.load || g.riders)) {
+      c.save();
+      c.setTransform(...M);
+      if (!over) lips(c);
+      // the first one at the end of it. On yours the others hang one behind the other, on everybody else's nobody can count them
+      const hang = (f, v, z) => {
+        const e = 1 - v;
+        TE.flies.drawFly(c, f.id, (e * e * b[0] + 2 * v * e * cx + v * v * tx) * u, (e * e * b[1] + 2 * v * e * cy + v * v * ty) * u, f.size * V.dpr * z, 0, 0, undefined, '', f);
+      };
+      if (g.load) g.load.forEach((f, i) => hang(f, q.hero ? 1 - Math.min(0.8, i * Math.min(0.12, 0.8 / g.load.length)) : 1, 0.5 + 0.5 * Math.min(1, k * 1.8)));
+      if (g.riders && q.hero) for (const f of g.riders) if (f.t > 0) hang(f, 1 - clamp(f.t / 0.17), 1 - 0.5 * clamp(f.t / 0.17));
+      c.restore();
     }
-    TE.tongue.strip(
-      c,
-      [
-        [a[0] * u, a[1] * u, 2.1],
-        [b[0] * u, b[1] * u, 1.35],
-        [(b[0] + (tx - b[0]) * 0.15) * u, (b[1] - (over ? -0.3 : 0.42) * d * k) * u, tx * u, ty * u]
-      ],
-      w * V.dpr,
-      ink || V.PINK
-    );
-    if (g && g.load.length)
-      for (const f of g.load) TE.flies.drawFly(c, f.id, tx * u, ty * u, f.size * V.dpr * (0.5 + 0.5 * Math.min(1, k * 1.8)), 0, 0, undefined, '', f);
-    c.restore();
     return true;
   }
 
@@ -1323,8 +1487,21 @@
     const V = TE.scene,
       q = V.hero;
     if (!w || !TE.toads.cutOut(q)) return false;
-    const m = ready(q);
-    if (!m) return false;
+    const m = ready(q),
+      n = m || closed(q);
+    if (!n) return false;
+    const far = stubby(w);
+    if (far < 1) {
+      goesIn(c, n, w.home >= 0 ? w.on : [], w.m.x, w.m.y, far);
+      if (w.tip) w.tip(c, w);
+      return true;
+    }
+    if (!m) {
+      const home = w.home >= 0 && w.from;
+      slim(c, q, n, home ? w.from[0] : w.x, home ? w.from[1] : w.y, home ? 1 - Math.pow(clamp(w.home / (w.back || 0.17)), 2) : 1, V.U * 0.0145 * clamp(q.size / (V.U * 0.23), 0.8, 1.2) * (w.fat || 1), V.ink && V.ink(q), { load: w.on });
+      if (w.tip) w.tip(c, w);
+      return true;
+    }
     const back = w.home >= 0 && w.from,
       [x, y] = into(c, m.M, back ? w.from[0] : w.x, back ? w.from[1] : w.y),
       lift = Math.round(m.nod * m.u),
@@ -1363,7 +1540,6 @@
       flies.push([b, len - i * gap - 10, b.size * 0.8 * V.dpr * near, Math.sin(i * 2.4) * V.U * 0.011 * V.dpr, Math.cos(i * 2.4) * V.U * 0.009 * V.dpr]);
     }
     tongue(c, q, m, m.M, p, k, load, { ink: V.ink && V.ink(q), lag: 0.35, size: back ? lerp(1, Math.min(1, 0.45 / p.fk), Math.pow(1 - k, 0.8)) : 1, flies });
-    m.load = load;
     if (load) m.last = coatOf(load);
     if (w.tip) w.tip(c, w);
     return true;
@@ -1372,19 +1548,21 @@
   // A tongue on its way to anything else: over his own face, across the page, to the Moon. line: as in scene.js. Only where it ends matters.
   P.path = function (c, w, line, ink, q = TE.scene.hero) {
     const V = TE.scene,
-      m = ready(q),
+      m = ready(q) || closed(q),
       p0 = m && V.mouthOf(q),
       [ex, ey] = line[line.length - 1].slice(line[line.length - 1].length > 3 ? 2 : 0),
       own = c === V.c;
     if (!m || (own && Math.hypot(line[0][0] - p0.x, line[0][1] - p0.y) > 0.12 * q.size + 2)) return TE.tongue.strip(c, line, w, ink);
+    // shorter than half his mouth it is still in it, and before it can come out his mouth has to be open: that is the next picture
+    if (Math.hypot(ex - line[0][0], ey - line[0][1]) < gape(q) * 0.45) return (m.in = m.n), true;
     m.out = m.n; // so his mouth stays open in the next picture as well
-    if (!q.hero) return slim(c, q, m, ex, ey, 1, w, ink);
+    if (m.H && m.H.rim && !m.was) return true;
+    if (!q.hero || !(m.H && m.H.rim)) return slim(c, q, m, ex, ey, 1, w, ink);
     const M = space(c, q, m, own ? null : line[0]),
       [x, y] = into(c, M, ex, ey),
       lift = Math.round(m.nod * m.u),
       p = TE.tongue.path({ x: 0, y: 0 }, { x, y: y - lift }, 100 * m.u, { id: m.id, bare: true, f: m.f });
     tongue(c, q, m, M, p, 1, null, { ink, lag: 0.25 });
-    m.load = null;
     return true;
   };
 

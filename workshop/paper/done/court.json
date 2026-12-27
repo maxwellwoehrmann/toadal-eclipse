@@ -1,0 +1,18 @@
+{
+ "key": "court",
+ "passed": false,
+ "state": "Drawn, baked and in the game (js/paper-court.js, branch track-court). Weak: the hill sits at the left edge, half behind the reeds.",
+ "what": "Round whoever comes: the water round a swimmer's neck, what is under it, a hill that opens its eyes, mud that swells.",
+ "files": [
+  "things/court.js",
+  "bake/court.json",
+  "out/court-1.webp",
+  "out/court-2.webp",
+  "out/court.json"
+ ],
+ "proof": [
+  "proof/court-1-coming-and-going.jpg",
+  "proof/court-2-arrivals.jpg"
+ ],
+ "kb": "31 KB with one dot a px, 57 with two"
+}

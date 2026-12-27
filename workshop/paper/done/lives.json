@@ -1,0 +1,22 @@
+{
+ "key": "lives",
+ "passed": false,
+ "state": "Drawn, baked and in the game (js/paper-lives.js, branch track-court). Weak: the end of the swimmer's tail is a little blunt, the wide eyes of the first look are hardly seen under a cap.",
+ "what": "Between two lives: the egg in front and behind, three cracks, the sleeper in it, the skin in rags, the swimmer. The dark, the eyes, the light and the strings of spawn are cut by the engine.",
+ "files": [
+  "things/lives.js",
+  "bake/lives.json",
+  "out/lives-1.webp",
+  "out/lives-2.webp",
+  "out/lives.json"
+ ],
+ "proof": [
+  "proof/lives-1-evening-to-morning.jpg",
+  "proof/lives-2-fourteen-eggs.jpg",
+  "proof/lives-3-fourteen-swimmers.jpg",
+  "proof/lives-4-telephone.jpg",
+  "proof/lives-5-egg-large.jpg",
+  "proof/lives-6-night-flash.jpg"
+ ],
+ "kb": "80 KB with one dot a px, 147 with two"
+}
