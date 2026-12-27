@@ -1383,6 +1383,27 @@
     return true;
   };
 
+  // Light, on the water or in the air: three flat sheets of it, one on the other, cut by hand. No glow has ever been cut out of paper.
+  P.gleam = (c, x, y, r, k, col, high = 0.42) => {
+    if (!P.now) return false;
+    c.save();
+    c.fillStyle = col;
+    [1, 0.72, 0.46].forEach((q, j) => {
+      const n = 26;
+      c.globalAlpha = Math.min(1, k * [0.26, 0.34, 0.42][j]);
+      c.beginPath();
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2,
+          R = r * q * (1 + 0.028 * Math.sin(i * 5.1 + j * 2.3));
+        c.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R * high);
+      }
+      c.closePath();
+      c.fill();
+    });
+    c.restore();
+    return true;
+  };
+
   /* ---------- what answers ---------- */
   // Touch goes by what one sees. answers.js asks here where it is.
   // The house as it knows it: the chimney is 0.29 to the right of x and 1.1 above y.

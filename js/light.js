@@ -375,6 +375,7 @@
   }
   // And what of it falls on the water.
   function pool(c, q, U, k = 1) {
+    if (TE.paperPond.gleam(c, q.x, q.y - q.size * 0.06, U * 0.5, 0.45 * k, '#ffae48')) return;
     c.globalCompositeOperation = 'screen';
     c.globalAlpha = 0.6 * k;
     c.drawImage(glow('water'), q.x - U * 0.55, q.y - q.size * 0.06 - U * 0.27, U * 1.1, U * 0.54);
