@@ -279,9 +279,11 @@
       w = free ? 0 : c.measureText(words).width,
       x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
     let n = papers(c, x0, w, x, y, words, z, name, o);
-    // a line among cows and toads, by day: there neither paper can be read, so it gets a strip of its own (0: if it needs one, 2: at any hour, 1: whatever it is)
+    // a line among cows and toads, by day: there neither paper can be read, so it gets a strip of its own (0: if it needs one, 2: at any hour, 3: across her, unless it is day, 1: whatever it is)
     const strip =
-      o.strip === 1 || (o.strip !== undefined && z < (/gold|#ffe27a/.test(name) ? 30 : o.strip === 2 ? 110 : 62) && (o.strip === 2 || n !== 0 || faint < 3));
+      o.strip === 1 ||
+      (o.strip === 3 && z < 110 && (faint >= 3 || Array.isArray(n))) ||
+      (o.strip !== undefined && o.strip !== 3 && z < (/gold|#ffe27a/.test(name) ? 30 : o.strip === 2 ? 110 : 62) && (o.strip === 2 || n !== 0 || faint < 3));
     if (strip) n = 0;
     if (see < 0.996 && !o.only) {
       const long = c.measureText(words).width,
@@ -720,23 +722,17 @@
       h = V.hero;
     return !!h && Math.abs(x - h.x) < h.size * 0.95 && y < h.y + h.size * 0.3 && y > V.topOf(h).y - h.size * 0.4; // with the first of your hats
   };
-  // The Moon is cream as well, and in front of her there are dark clouds: at night, and in the rain, no letter of either paper can be read all the way across her.
+  // The Moon is cream as well, and in front of her there are dark clouds: once the sky is dark no letter of either paper can be read all the way across her.
   const onHer = p => {
     const m = TE.cut.ground && TE.cut.ground.moon,
       far = p.size * (0.3 + 0.27 * String(p.text).length);
-    return (
-      !!m &&
-      ((TE.scene.bg.light().night || 0) > 0.25 || TE.scene.air.rain > 0.3) &&
-      Math.abs(p.x - m[0]) < m[2] + far &&
-      p.y > m[1] - m[2] - p.size * 0.4 &&
-      p.y < m[1] + m[2] + p.size * 3
-    );
+    return !!m && Math.abs(p.x - m[0]) < m[2] + far && p.y > m[1] - m[2] - p.size * 0.4 && p.y < m[1] + m[2] + p.size * 3;
   };
   // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller. strip: across you, across her, and what your toads
   // catch, which is written small and was lost among the flies by day.
   function pop(c, p) {
     if (!on) return false;
-    if (p._strip === undefined) p._strip = onYou(p.x, p.y) || onHer(p) ? 2 : p.size < 24 ? 0 : null;
+    if (p._strip === undefined) p._strip = onYou(p.x, p.y) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
     const z = p.size * TE.cut.size(p.t / p.life);
     word(c, p.x + p.dx, p.y + p.dy, p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
     return true;
@@ -744,7 +740,11 @@
   // Every other line that somebody writes on the pond (scene.js, V.text). edge 0: it lies on a badge, and there it needs neither a shadow nor a strip.
   function word(c, x, y, text, z, col, o) {
     if (typeof o !== 'object') o = o === 0 ? { lift: 0 } : {};
-    if (o.lift === undefined && o.pale === undefined && o.strip === undefined && y > low()) o = { ...o, strip: onYou(x, y) ? 2 : 0 };
+    if (o.lift === undefined && o.pale === undefined && o.strip === undefined) {
+      const g = TE.cut.ground,
+        line = g && y > g.hz - g.W * 0.3 && /\S\s.{8}/.test(text); // more than a word or two, and down there are the evening clouds, a house and a forest
+      if (line || y > low()) o = { ...o, strip: line || onYou(x, y) ? 2 : 0 };
+    }
     TE.cut.text(c, x, y, text, z, col, o);
   }
   // What somebody says. k: 0 to 1 while it comes and goes. It grows out of whoever says it; nobody can look through paper.
@@ -864,8 +864,8 @@
       mid = ty + ((words.length - 1) * z * s) / 2,
       open = clamp(t / 0.13),
       write = () => {
-        words.forEach((q, i) => word(c, L.x, ty + i * z * s, q, z * s, '#fff6d6'));
-        word(c, L.x, ty + (words.length - 1) * z * s + z * 0.76, TE.dist(L.mark.m), z * 0.62, '#fff6d6');
+        words.forEach((q, i) => word(c, L.x, ty + i * z * s, q, z * s, '#fff6d6', { strip: 2 })); // your tongue may be behind it
+        word(c, L.x, ty + (words.length - 1) * z * s + z * 0.76, TE.dist(L.mark.m), z * 0.62, '#fff6d6', { strip: 2 });
       };
     c.globalAlpha = 1;
     if (gone <= 0 || TE.scene.calm) {
