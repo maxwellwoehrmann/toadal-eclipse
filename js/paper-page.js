@@ -480,7 +480,9 @@
     c.restore();
   }
 
-  TE.cut = { text, width, size, title, beside, grain, other, pale, ink, behind, lift, rim, wide, INK, SHADE, FONT, paper: null, ground: null };
+  // Too pale for the straw of the small line under the count (4.5 to 1), and not pale enough for ink: at dawn, when the clouds are ahead of the sky, and in the rain
+  const between = paint => !ink(paint) && bright(paint) > bright('#34596a');
+  TE.cut = { text, width, size, title, beside, grain, other, pale, ink, between, behind, lift, rim, wide, INK, SHADE, FONT, paper: null, ground: null };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Toadal Eclipse: what stands on the water and is painted, not laid by the page: speech bubbles, and the rest of the ladder up to the Moon. Cut from paper, without a single picture to load.
@@ -703,7 +705,8 @@
   }
   // Once a frame, before anything is painted: what the pond is made of just now (letters look for the paper that can be read on it).
   let dark = null,
-    water = null;
+    water = null,
+    slip = null;
   function ground(light, S) {
     if (!on || !light || !light.sky) return;
     const { W, H, moon } = S,
@@ -711,8 +714,10 @@
     if (wet) light = soaked(light, wet);
     TE.cut.ground = { light, W, H, hz: S.hz * H, moon: moon.gone ? null : [moon.x * W, moon.y * H, moon.r * Math.min(W, H * 1.15)] };
     const a = TE.cut.ink(light.sky[0]),
-      b = TE.cut.ink(light.water[2]);
+      b = TE.cut.ink(light.water[2]),
+      m = TE.cut.between(light.sky[0]);
     if (a !== dark) doc.getElementById('hud').classList.toggle('ink', (dark = a));
+    if (m !== slip) doc.getElementById('hud').classList.toggle('slip', (slip = m));
     if (b !== water) doc.getElementById('btnStretch').classList.toggle('ink', (water = b));
   }
   const low = () => TE.cut.ground && TE.cut.ground.hz - TE.cut.ground.W * 0.12; // from here down there are hills, cows and toads behind a line
