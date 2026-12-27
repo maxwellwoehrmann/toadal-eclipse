@@ -2040,9 +2040,19 @@
   }
   P.over = over;
 
-  // What has to be there before anybody sees the pond: the hour it is.
+  // What has to be there before anybody sees the pond: the hour it is. The clock went on while one was away, so somebody else is sent away for as long.
+  function hour(save) {
+    try {
+      const g = TE.createGame(save ? JSON.parse(JSON.stringify(save)) : null),
+        gap = save ? (Date.now() - save.last) / 1000 : 0;
+      if (gap > 8) g.away(gap);
+      return g.state.time;
+    } catch (e) {
+      return (save && save.time) || 0.42;
+    }
+  }
   TE.sheets.first(save => {
-    const q = TE.backdrop.lightAt('garden', save && save.time !== undefined ? save.time : 0.45),
+    const q = TE.backdrop.lightAt('garden', hour(save)),
       { a, b } = pairOf(q),
       pond = PONDS[save && save.pond] ? save.pond : 'garden';
     return [a, b].filter(Boolean).flatMap(h => PONDS[pond].sheets(h));
