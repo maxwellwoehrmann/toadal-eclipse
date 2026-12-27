@@ -786,6 +786,51 @@
     }
     return [x + tip, y - h * low, Math.atan(((off(1) - off(1 - 1 / n)) * n * tip) / h) * 0.9];
   }
+  // Where somebody sits behind one of them it is shorter, and thinner by as much, or there is none, so that one sees who it is. That is only worked out
+  // when nobody can be looking: when one comes to a pond, or comes back to the page. Nothing grows or shrinks in front of anybody.
+  const SIZES = [1, 0.86, 0.72, 0.58, 0.46];
+  let trim = { key: '' },
+    away = 0;
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => document.hidden && away++);
+  function trimmed(R, W, H, u, s) {
+    const V = TE.scene,
+      all = V.only || V.egg ? [] : V.toads.filter(q => !q.on && !q.up),
+      key = [P.now.pond, W, H, away].join();
+    if (trim.key === key && (trim.n === all.length || s.t - trim.at > 1.6)) return trim.k;
+    if (trim.key !== key) trim = { key, at: s.t };
+    trim.n = all.length;
+    const at = TE.toads.at,
+      faces = all.map(q => {
+        const half = at(q, 'half') * 0.62,
+          top = at(q, 'top').y;
+        return [q.x - half, q.x + half, top, lerp(top, q.y, 0.62)];
+      });
+    return (trim.k = R.list.map(([side, kind, f, x, lean], i) => {
+      const rush = kind === 'rush',
+        full = (rush ? R.rushes[f] : R.blades[f]) * u,
+        X = side ? W - x * u : x * u,
+        // how much of the faces would be behind it
+        hides = k => {
+          let sum = 0;
+          for (let j = 2; j < 40; j++) {
+            const v = j / 40,
+              px = X + off(v) * lean * u * k,
+              py = H + 3 * u - v * full * k,
+              w = (rush ? (v > 0.8 && v < 0.97 ? 10 : 2.4) : 7 * (1 - v) + 1.5) * u * k;
+            for (const [l, r, t, b] of faces)
+              if (py > t && py < b) sum += (Math.max(0, Math.min(r, px + w) - Math.max(l, px - w)) * full * k) / 40 / ((r - l) * (b - t));
+          }
+          return sum;
+        };
+      let best = 1,
+        least = 1e9;
+      for (const k of rush || i % 3 ? SIZES : [...SIZES, 0]) {
+        const v = hides(k) * 5 + (k ? (1 - k) * 0.55 : 0.5);
+        if (v < least - 1e-6) (least = v), (best = k);
+      }
+      return best;
+    }));
+  }
   P.front = (c, W, H, s) => {
     const N = P.now;
     if (!N || !N.reeds || !TE.sheets.has('reed.blade@' + N.q.a)) return false;
@@ -796,18 +841,22 @@
       tall = Math.ceil(570 * z),
       stem = TE.backdrop.stem,
       sway = i => Math.sin(s.t * 0.8 + i * 1.3) * (s.calm ? 2 : 4.4) * u,
+      sizes = trimmed(R, W, H, u, s),
       lies = [[], []];
     R.list.forEach(([side, kind, f, x, lean], i) => {
       const rush = kind === 'rush',
-        h = (rush ? R.rushes[f] : R.blades[f]) * u,
-        X = side ? W - x * u : x * u,
-        q = stem(X, H + 3 * u, h, lean * u + sway(i), 0, 0, rush ? 'cattail' : '');
-      lies[side].push([rush, f, X, h, q.tip === undefined ? lean * u + sway(i) : q.tip, q.push || 0, q.bare || 0]);
+        m = sizes[i],
+        h = (rush ? R.rushes[f] : R.blades[f]) * u * m;
+      if (!m) return;
+      const X = side ? W - x * u : x * u,
+        tip = (lean * u + sway(i)) * m,
+        q = stem(X, H + 3 * u, h, tip, 0, 0, rush ? 'cattail' : '');
+      lies[side].push([rush, f, X, h, q.tip === undefined ? tip : q.tip, q.push || 0, q.bare || 0, m]);
     });
     const hour = N.q.a + (N.q.b ? N.q.b + Math.round(N.q.k * 12) : '');
     lies.forEach((list, side) => {
       const M = corners[side],
-        size = [z.toFixed(3), wide, tall, hour].join(),
+        size = [z.toFixed(3), wide, tall, hour, sizes].join(),
         // how far the one has moved that has moved most
         far = M.size !== size ? 99 : Math.max(...list.map((q, i) => Math.abs(q[4] + q[5] - M.list[i][4] - M.list[i][5]) * dpr + (q[6] !== M.list[i][6] ? 9 : 0))),
         pushed = list.some(q => q[5]);
@@ -818,16 +867,16 @@
           left = side ? W * dpr - wide : 0;
         k.setTransform(1, 0, 0, 1, 0, 0);
         k.clearRect(0, 0, wide, tall);
-        for (const [rush, f, X, h, tip, push, bare] of list) {
-          const q = bit(rush ? 'reed.bare' : 'reed.blade', f, z);
+        for (const [rush, f, X, h, tip, push, bare, m] of list) {
+          const q = bit(rush ? 'reed.bare' : 'reed.blade', f, z * m);
           if (!q) continue;
           const end = bend(k, q, X * dpr - left, tall + 3 * z, h * dpr, (tip + push) * dpr, push * dpr);
           if (!rush) continue;
           const n = R.heads.filter(v => v <= 1 - bare + 1e-6).length - 1, // it burst, and this is the next one
-            head = n >= 0 && bit('reed.head.' + (f + 1), n, z);
+            head = n >= 0 && bit('reed.head.' + (f + 1), n, z * m);
           if (!head) continue;
           k.save();
-          k.translate(end[0] + R.tips[f] * z, end[1]);
+          k.translate(end[0] + R.tips[f] * z * m, end[1]);
           k.rotate(end[2]);
           k.drawImage(head.cv, head.x, head.y);
           k.restore();
