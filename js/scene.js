@@ -2064,6 +2064,7 @@
           if (f.x < -40 || f.x > S.W + 40 || f.y < -40) f.dead = true;
         }
       }
+    if (S.noFlies) TE.paperEnd.shoo();
     if (S.noFlies) for (const f of S.flies) if (f.leaving && (f.x < -40 || f.x > S.W + 40 || f.y < -40)) f.dead = true;
     shuffleUp(dt);
     for (const q of S.toads) stepToad(q, dt);

@@ -208,7 +208,7 @@
       w = Math.ceil(U * 0.2 * dpr),
       left = Math.round(V.W * dpr / 2 - w / 2),
       top = Math.floor((tip - U * 0.05) * dpr),
-      h = Math.ceil(H * dpr) - top,
+      h = Math.ceil((H + U * 0.12) * dpr) - top, // as far down as the torn edge of the sheet that it comes down on
       n = Math.floor(V.t * 24);
     if (!plait || plait.cv.width !== w || plait.cv.height !== h) plait = { cv: make(w, h), n: -1 };
     if (plait.n !== n) {
@@ -217,10 +217,14 @@
       z.setTransform(1, 0, 0, 1, 0, 0);
       z.clearRect(0, 0, w, h);
       z.setTransform(dpr, 0, 0, dpr, -left, -top);
-      if (!TE.paperToads.rope(z, H, U, tip, at)) return false;
+      if (!TE.paperToads.rope(z, H + U * 0.12, U, tip, at)) return false;
     }
     c.drawImage(plait.cv, left / dpr, top / dpr, w / dpr, h / dpr);
     return true;
+  };
+  // The page has gone and the pond is wider than it was, so the way out is further off than whoever is on his way there thinks.
+  P.shoo = () => {
+    if (P.on) for (const f of V.flies) if (f.leaving && f.wx > 0) f.wx = V.W + 80;
   };
   // It all comes down from above, on one sheet, and goes up again. k: how much of it is there
   P.slide = (c, k, W, H, U, paint) => {
