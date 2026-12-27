@@ -36,7 +36,7 @@
     TE.sheets.first(save => {
       const { toads = {}, body = 'you' } = save || {}, // nobody has played yet
         own = Object.keys(toads).filter(id => toads[id] > 0);
-      return [largeSheet(body), 'cast', ...['common', ...own].map(smallSheet)].filter(Boolean);
+      return [largeSheet(body), 'cast', save && save.flags && save.flags.moonless && sheetOf('belly.moon'), ...['common', ...own].map(smallSheet)].filter(Boolean);
     });
   const want = (name, slot) => name && TE.sheets.want(name, slot);
   let body = '';
@@ -363,6 +363,7 @@
       if (aloft) put('hung', 'hung', 0, 0, 0, true, 0, side);
       else put('body', lv ? 'sag' + lv : airOf(A, breath, puff), 0, 0, 0, true);
     }
+    if (who && who.hero && (V.moon.gone || (TE.finale && TE.finale.on))) want(sheetOf('belly.moon')); // she is on her way
     if (m) Object.assign(m, { id, u, lv, H, A, nod, z, M: at.M, plain: at.plain, seen: V.t, pose, size, dots });
     c.save();
     c.setTransform(...at.M);
@@ -378,7 +379,7 @@
     }
     // the mouth
     const ink = pose.tongue && lv && !J.out, // something hot has been on it, and his tongue shows that
-      funnel = lv && (J.out || J.load || ink || (pose.felt && pose.felt.act === 'tickle')),
+      funnel = lv && (J.out || J.load || ink), // cut round a tongue. Without one in it that would be a broad laugh
       heavy = lv && !funnel && piece(h, 'mouth', 'm' + lv);
     if (heavy) lay(heavy, 0, nod);
     else put('jaw', full ? 'cheeks' : 'jaw' + lv, 0, nod);
@@ -484,16 +485,59 @@
   }
   // The Moon inside him, between his stomach and his hands. The hour has no hold on her: she is the light. Round her lies as much of him as she
   // lights up, and that is cut anew when his stomach grows. She is touched, and has one lid half up.
+  // Where she lies in him. Somebody measured that before most of them had been cut, so it only counts if it is still in his belly.
+  function placeOf(h, places) {
+    let p = seats.get(h.A);
+    if (p) return p;
+    const [x, y, rx, ry] = h.A.belly;
+    p = places[h.id];
+    if (!p || (p.from !== 'cut' && Math.hypot((p.at[0] - x) / rx, (p.at[1] - y) / ry) > 0.6)) {
+      const r = clamp(Math.min(rx * 0.72, ry * 1.25), 13, 26),
+        up = Math.min(y, y + ry - r - 1);
+      p = { at: [x, up], hung: [x, up + 24], r };
+    }
+    seats.set(h.A, p);
+    return p;
+  }
+  const seats = new Map();
+  // What shines through his skin round about her: two sheets that let the light through, if nobody has cut any for him.
+  function shine(h, aloft, p, touched) {
+    const part = aloft ? 'hung' : 'body',
+      key = 'shine' + [h.id, part, +touched, h.px.toFixed(2)],
+      old = pile().get(key);
+    if (old) return old;
+    const s = TE.sheets.cut(h.id + '.L.' + part, h.px, 0, 100),
+      [x, y] = aloft ? p.hung : p.at,
+      cv = canvas(s.cv.width, s.cv.height),
+      k = cv.getContext('2d');
+    [
+      [2.25, 0.2],
+      [1.55, touched ? 0.62 : 0.46]
+    ].forEach(([far, much], j) => {
+      k.beginPath();
+      for (let i = 0; i < 13; i++) {
+        const a = ((i + j * 0.4) / 13) * TAU,
+          r = p.r * far * (1 + 0.05 * Math.sin(i * 2.4 + j * 2));
+        k[i ? 'lineTo' : 'moveTo']((x + Math.cos(a) * r) * h.u - s.x, (y + Math.sin(a) * r) * h.u - s.y);
+      }
+      k.closePath();
+      k.fillStyle = `rgba(243,214,138,${much})`;
+      k.fill();
+    });
+    k.globalCompositeOperation = 'destination-in';
+    k.drawImage(s.cv, 0, 0);
+    return pile().put(key, { key, cv, x: s.x, y: s.y, of: s.of });
+  }
   function moon(c, h, aloft, breath) {
     const { u } = h,
       Q = T().data.light && T().data.light.belly;
     if (!Q || !TE.sheets.has('belly.moon')) return;
     const V = TE.scene,
-      p = Q.places[h.id] || Q.places.you,
+      p = placeOf(h, Q.places),
       at = aloft ? p.hung : p.at,
       touched = V.t - (V.pressed || -9) < 0.26,
       glow = TE.sheets.cut('belly.glow' + (h.id === 'you' ? '' : '.' + h.id), h.px, aloft ? 4 : touched ? 2 : breath > 0.6 ? 1 : 0, 100), // there may be none for this one yet
-      G = glow && h.grow ? wider(h, glow) : glow;
+      G = glow ? (h.grow ? wider(h, glow) : glow) : shine(h, aloft, p, touched);
     if (G) c.drawImage(G.cv, G.x, G.y);
     const s = TE.sheets.cut('belly.moon', p.r * u, touched ? 1 : 0, 100);
     c.drawImage(s.cv, Math.round(at[0] * u * (1 + ((GROW * h.grow) / 8) * swell(at[1]))) + s.x, Math.round(at[1] * u) + s.y);
