@@ -175,7 +175,6 @@
     }
     fill(a, b) {
       const own = a && typeof a === 'object' && !Array.isArray(a),
-        p = own ? a : this.p,
         rule = own ? b : a,
         o = this.o,
         c = this.c;
@@ -183,7 +182,8 @@
       this.wait = null; // that was an outline
       this.done = true;
       if (this.fs && this.fs.kind === 'round') return this.glow(this.fs);
-      if (this.fs && this.fs.kind === 'line' && this.isVeil) return this.mist(this.fs);
+      if (!own && this.ops.length > 15 && this.ops.every(([op, a], i) => (i % 2 ? op === 'arc' && a[4] - a[3] > 6 : op === 'moveTo'))) this.tear();
+      const p = own ? a : this.p;
       let [col, much] = this.paper(this.fs);
       if (o.dye) col = o.dye(col);
       if (c.globalAlpha * much < 0.05) return;
@@ -289,6 +289,47 @@
       }
       c.stroke(p);
       c.restore();
+    }
+    // A row of balls was a cloud, or a wood. Out of paper it is one long strip, torn along the top and the bottom of the balls.
+    tear() {
+      const u = this.o.u,
+        r = seeded(this.ops.length * 13 + 5),
+        balls = this.ops.filter((_, i) => i % 2).map(([, a]) => a).sort((a, b) => a[0] - b[0]),
+        gap = 30 * u,
+        rows = [[]];
+      for (const q of balls) {
+        const row = rows[rows.length - 1],
+          last = row[row.length - 1];
+        if (last && q[0] - q[2] > last[0] + last[2] + gap) rows.push([q]);
+        else row.push(q);
+      }
+      this.p = new Path2D();
+      this.ops = [];
+      for (const row of rows) {
+        const up = [],
+          low = [];
+        row.forEach(([x, y, R], i) => {
+          if (i % 2 && row.length > 6) return; // fewer, and longer
+          const flat = 0.62 + r() * 0.5;
+          up.push([x - R * 0.9, y - R * 0.12 + (r() - 0.5) * R * 0.3], [x + (r() - 0.5) * R * 0.4, y - R * flat]);
+          low.push([x, y + R * (0.7 + r() * 0.35)]);
+        });
+        const a = row[0],
+          b = row[row.length - 1],
+          rough = pts => pts.flatMap(([x, y], i) => {
+              const n = pts[i + 1];
+              if (!n) return [[x, y]];
+              const m = Math.max(1, Math.round(Math.abs(n[0] - x) / (5 * u)));
+              return Array.from({ length: m }, (_, j) => {
+                const t = j / m,
+                  k = t * t * (3 - 2 * t);
+                return [lerp(x, n[0], t), lerp(y, n[1], k) + (j ? (r() - 0.5) * 1.5 * u : 0)];
+              });
+            }),
+          all = [...rough([[a[0] - a[2] * 1.3, a[1] + a[2] * 0.3], ...up, [b[0] + b[2] * 1.4, b[1] + b[2] * 0.35]]), ...rough(low.reverse())];
+        all.forEach(([x, y], i) => this.add(i ? 'lineTo' : 'moveTo', [x, y]));
+        this.add('closePath', []);
+      }
     }
     // Mist, which was nothing at the top and thick at the bottom, is a torn sheet, and another in front of it.
     mist(g) {
@@ -686,7 +727,8 @@
       p = (a, q) => [x + Math.cos(a) * R * q, y + Math.sin(a) * R * q];
     c.beginPath();
     c.rect(-9, -9, g.W + 18, y + 9);
-    c.arc(x, y, R * 1.03, 0, 7, true);
+    c.moveTo(x + R * 1.03, y);
+    c.arc(x, y, R * 1.03, 0, Math.PI * 2, true);
     c.fillStyle = brick(0.9);
     c.fill('evenodd');
     // from the outside inwards, and each course lies on the one before
@@ -1008,6 +1050,99 @@
       dusk: { sky: ['#1f2f58', '#5f6a92', '#dfa27c'], far: '#978a9c', mid: '#666480', near: '#3e4258', water: ['#dfa684', '#4a658a', '#152a4a'], frame: '#1b2036' },
       night: { sky: ['#0a1428', '#16304a', '#3a6078'], far: '#3c566e', mid: '#283d56', near: '#192a40', water: ['#6690a4', '#1f4660', '#0c1e30'], frame: '#0a1220' }
     },
-    shore: (c, g, L) => standing('tarn', c, g, L)
+    shore: (c, g, L) => standing('tarn', c, g, L),
+    // Strips of cloud, torn, coming over the edge to have a look at the water.
+    extra(c, w, h, hz, u, L, t) {
+      const real = c.c;
+      for (let i = 0; i < 4; i++) {
+        const k = ((i * 0.31 + t * (0.006 + i * 0.0014)) % 1.3) - 0.15,
+          x = k * w,
+          y = hz + (h - hz) * (0.1 + i * 0.13),
+          R = u * (0.12 + i * 0.03),
+          r = seeded(i * 31 + 7),
+          n = 22,
+          up = Array.from({ length: n + 1 }, (_, j) => {
+            const a = (j / n) * 2 - 1;
+            return [x + a * R, y - Math.sqrt(Math.max(0, 1 - a * a)) * R * (0.07 + 0.05 * Math.sin(a * 5 + i * 2)) - r() * R * 0.012];
+          }),
+          low = Array.from({ length: 12 }, (_, j) => {
+            const a = 1 - (j / 11) * 2;
+            return [x + a * R * 0.96, y + Math.sqrt(Math.max(0, 1 - a * a)) * R * 0.045 + r() * R * 0.012];
+          });
+        for (const [dx, dy, col] of [
+          [-3 * P.now.u, 3 * P.now.u, `rgba(${rgb(P.now.list.shadow[0]).join()},.22)`],
+          [0, 0, mix(P.now.list.rings[4], P.now.list.sheets[0], 0.35)]
+        ]) {
+          real.beginPath();
+          for (const [a, b] of [...up, ...low]) real.lineTo(a + dx, b + dy);
+          real.closePath();
+          real.fillStyle = col;
+          real.fill();
+        }
+      }
+    }
   });
+
+  /* ---------- the egg page ---------- */
+  // A small picture of every place, with you in it. They are made of the same paper, one in each frame, when somebody has come to look.
+  const shots = new Map(),
+    waiting = [];
+  P.small = (c, id, w, h) => {
+    if (!TE.sheets.any || !PONDS[id]) return false;
+    const key = [id, w, h].join(),
+      had = shots.get(key);
+    if (had) {
+      c.drawImage(had, 0, 0, w, h);
+      return true;
+    }
+    const hour = { garden: 'dusk', drain: 'night' }[id] || 'noon';
+    PONDS[id].sheets(hour).forEach(n => TE.sheets.want(n, id === 'garden' && n.endsWith('-dusk') ? 'pond-' + n.replace('-dusk', '') + 0 : undefined));
+    if (!waiting.length) root.requestAnimationFrame(develop);
+    waiting.push({ id, w, h, key, hour, cv: c.canvas, tries: 0 });
+    c.fillStyle = PONDS[id].hours()[hour].rings[2];
+    c.fillRect(0, 0, w, h);
+    return true;
+  };
+  function develop() {
+    const q = waiting.shift();
+    if (!q) return;
+    if (!shots.has(q.key) && !PONDS[q.id].sheets(q.hour).every(TE.sheets.ready)) {
+      if (q.cv.isConnected && ++q.tries < 900) waiting.push(q);
+    } else if (q.cv.isConnected) {
+      const pic = shots.get(q.key) || photograph(q);
+      shots.set(q.key, pic);
+      const c = q.cv.getContext('2d');
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.drawImage(pic, 0, 0, q.cv.width, q.cv.height);
+      c.restore();
+    }
+    if (waiting.length) root.requestAnimationFrame(develop);
+  }
+  function photograph({ id, w, h, hour }) {
+    const cv = make(w * 2, h * 2),
+      c = cv.getContext('2d'),
+      B = TE.backdrop.create(),
+      was = P.now,
+      s = {
+        pond: id,
+        time: { dusk: 0.5, night: 0.77, noon: 0.3 }[hour],
+        horizon: 0.6,
+        moon: { x: TE.scene.moon.x, y: 0.24, r: 0.1 }, // where it hangs outside as well
+        t: 3,
+        dpr: 2,
+        rain: 0,
+        calm: false
+      };
+    c.scale(2, 2);
+    try {
+      for (const f of ['back', 'moon', 'sky', 'glints', 'extra']) B[f](c, w, h, s);
+      P.pad(c, w * 0.42, h * 0.84, h * 0.2, { notch: -0.5, z: 'hero' });
+      TE.toads.drawToad(c, 'you', w * 0.42, h * 0.85, h * 0.32, {}, 2);
+      B.front(c, w, h, s);
+    } finally {
+      P.now = was;
+    }
+    return cv;
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

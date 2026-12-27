@@ -971,6 +971,7 @@
   const thumbs = {};
   function pondView(cv, id, w, h) {
     paint(cv, w, h, c => {
+      if (TE.paperPond.small(c, id, w, h)) return;
       const key = id + w;
       if (!thumbs[key]) {
         const t = document.createElement('canvas');
