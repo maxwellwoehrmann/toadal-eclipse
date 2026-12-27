@@ -455,7 +455,7 @@
     return true;
   };
   // Under somebody small.
-  P.golden = (c, x, y, z) => P.on && TE.paperPond.gleam(c, x, y - z * 0.06, z * 1.1, 1, '#neara93c', L().golden.flat);
+  P.golden = (c, x, y, z) => P.on && TE.paperPond.gleam(c, x, y - z * 0.06, z * 1.1, 1, '#e2a93c', L().golden.flat);
   // At the end of what there is to read there is a full stop.
   P.stop = d => {
     if (!P.on || !S.has('end.moon')) return;
