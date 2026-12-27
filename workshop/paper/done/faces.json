@@ -1,7 +1,7 @@
 {
  "key": "faces",
  "passed": false,
- "state": "The artist has seen all of it on contact sheets and in the running game. Nobody else has looked at it.",
+ "state": "Second round: nobody laughs, and the weakest have been cut again (proof/icons-5-second.jpg).",
  "what": "A face for every kind with a <kind>.head, 17 of 17. Run \"node bake/icons-bake.js faces\" after somebody changes a head.",
  "files": [
   "things/faces.js",
@@ -13,7 +13,8 @@
   "out/faces-later.json"
  ],
  "proof": [
-  "proof/faces-1.jpg"
+  "proof/faces-1.jpg",
+  "proof/icons-5-second.jpg"
  ],
  "kb": "69 KB, one density"
 }

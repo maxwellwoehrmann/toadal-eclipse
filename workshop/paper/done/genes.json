@@ -1,7 +1,7 @@
 {
  "key": "genes",
  "passed": false,
- "state": "The artist has seen all of it on contact sheets and in the running game. Nobody else has looked at it.",
+ "state": "Second round: nobody laughs, and the weakest have been cut again (proof/icons-5-second.jpg).",
  "what": "All 36.",
  "files": [
   "things/genes.js",
@@ -10,7 +10,8 @@
   "out/genes.json"
  ],
  "proof": [
-  "proof/genes-1.jpg"
+  "proof/genes-1.jpg",
+  "proof/icons-5-second.jpg"
  ],
  "kb": "105 KB, one density"
 }

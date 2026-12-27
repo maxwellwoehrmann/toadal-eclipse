@@ -5,5 +5,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), KIT = root.KIT, me = KIT.busy;
 for (const f of fs.readdirSync(__dirname).filter(f => /^kin-.*\.js$/.test(f)).sort()) { try { KIT.busy = f; require('./' + f); } catch (e) { /* whoever reads the folder reports it */ } } KIT.busy = me;
-for (const id of Object.keys(KIT.THINGS)) if (/^[a-z]+\.head$/.test(id) && !/^(hud|reed)\./.test(id)) { const T = KIT.THINGS[id]; KIT.thing('face.' + id.slice(0, -5), { like: id, seed: T.seed || 21 }, (h, o) => T.draw(h, { ...T.arg, ...o })); }
+// the purple frog has turned half away, so his face is long and his eyes are small. He is taken from his coarser cut: eyes and knob are half as large again (and js/paper-icons.js lets the back of his head run off the card)
+const FEW = { 'purple.head': { far: 1 } };
+for (const id of Object.keys(KIT.THINGS)) if (/^[a-z]+\.head$/.test(id) && !/^(hud|reed)\./.test(id)) { const T = KIT.THINGS[id]; KIT.thing('face.' + id.slice(0, -5), { like: id, seed: T.seed || 21 }, (h, o) => T.draw(h, { ...T.arg, ...(FEW[id] || {}), ...o })); }
 })(typeof self !== 'undefined' ? self : globalThis);

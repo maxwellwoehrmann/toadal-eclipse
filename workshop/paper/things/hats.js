@@ -87,6 +87,10 @@ hat('propeller.blur', { box: [-34, -13, 34, 13] }, h => { h.flat(ell(0, 0, 31, 8
 hat('bowl', { box: [-66, -40, 66, 72] }, h => { const o = [[-30, 66], [-52, 50], [-63, 24], [-60, -6], [-44, -28], [-18, -37], [14, -37.4], [42, -29], [60, -6], [64, 22], [53, 50], [31, 66], [0, 70]];
   h.flat(o, '#bfe0dc', { a: 0.16, tk: 0 }); const p = h.path(h.outline(o, { cut: 0 })); h.on(p, () => { h.flat([[24, -44], [44, -20], [54, 10], [48, 44], [60, 60], [80, 30], [80, -44]], LILY, { a: 0.2, tk: 0 }); h.piece(band([[-20, -40], [-22, -28], [-15, -18]], [3, 5, 1]), '#5d8a3a', { v: 0, lift: 0.8 }); h.piece(band([[-13, -40], [-12, -26], [-4, -21]], [3, 5, 1]), '#7fa648', { v: 0.1, lift: 0.8 }); });
   h.piece(ring(o, 3.4), '#dfeee6', { v: 0.1, lift: 1.4, raw: 1, turn: 12, soft: 0.42, a: 0.92 }); h.piece([[-34, 62], [0, 66], [34, 62], [36, 68], [0, 72.4], [-36, 68]], '#dfeee6', { v: 0.15, lift: 1.6 }); });
+// on a card nobody swims, so the two of them are in the picture
+hat('bowl.full', { box: [-66, -40, 66, 72] }, h => { KIT.THINGS['hat.bowl'].draw(h, {}); for (const [x, y, k, t, f] of [[-14, 10, 2.7, 6, 0], [20, 40, 2.1, -8, 1]]) KIT.THINGS['hat.bowl.fish'].draw(h.at(x, y, k, t, { flip: f }), {}); });
+// the fly herself, for the card: the same as on his head, but in five pieces instead of fifteen, sitting still and as large as the other hats
+hat('fly.card', { box: [-42, -66, 38, 6] }, h => { const T = KIT.THINGS['fly.mite1'], b = KIT.box('fly.mite1'), k = 62 / (b[3] - b[1]); T.draw(h.at(-2, 1 - b[3] * k, k, 0, { seed: 8, flip: 1 }), { high: 1.4, coat: root.FLYCOAT.BLUE }); });
 hat('bowl.fish', { box: [-10, -8, 12, 8], frames: [{}, { flick: 1 }] }, (h, o) => { const f = o.flick ? 3 : 0; h.piece([[-3, 0, 1], [-11, -6 + f, 1], [-9, 0 + f * 0.5], [-10.6, 6 + f * 0.4, 1]], '#d9782f', { v: 0, lift: 0.8 }); const b = h.piece([[-4, 0], [0, -5], [7, -4.4], [11.4, 0.4], [6, 4.6], [0, 4.4]], '#d9782f', { v: 0.2, lift: 1 }); P.bead(h, 7.4, -0.8, 1.1, { on: LILY }); });
 
 // horse flies: everybody gets one. Turquoise and cream, the peak to the front

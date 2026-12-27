@@ -21,9 +21,22 @@ I.put = (h, id, x, y, wide, turn = 0, o = {}) => { const T = KIT.of(id), b = o.b
 I.bug = (h, x, y, wide, turn = 0, name = 'mite0', o = {}) => { const T = KIT.THINGS['fly.' + name], b = KIT.box('fly.' + name); T.draw(h.at(x, y, wide / (b[2] - b[0]), turn, { seed: o.seed || T.seed || 8, flip: o.flip, beat: o.beat || 0 }), { high: 1.4, ...(o.coat ? { coat: root.FLYCOAT[o.coat] } : {}), ...(o.arg || {}) }); };
 const WHO = { you: 'you.head' };
 I.who = kind => WHO[kind] || kind + '.head';
+/* With his mouth open he is the small face of the cast (cast.you.js: face): the upper lip a flat bar, straight sides, a flat bottom. The mouth of kit/cut/you.js is a funnel, and without a tongue as wide as the whole of it a funnel laughs.
+   Lids: never shut over an open mouth. o.lid: [left, right], 0.34 bored, 0.2 low. (x, y) is the middle of the face, as in I.head, and paths and widths are in units of the picture */
+const TALL = 1.24, tall = y => -64 + (y + 64) * TALL;
+const gape = (h, x, y, wide, o) => {
+  const T = KIT.of('you.head'), mx = 3, my = -74, k = wide / 131, c = Math.cos((o.turn || 0) * D), s = Math.sin((o.turn || 0) * D), to = ([u, v, w]) => { const X = (u - x) / k, Y = (v - y) / k, r = [X * c + Y * s + mx, -X * s + Y * c + my]; if (w) r.push(1); return r; };
+  const q = h.at(x, y, k, o.turn || 0, { seed: 21 }).at(-mx, -my, 1, 0, { seed: 21 }), M = T.draw(q, { ...T.arg, open: o.open || 0, eyes: o.shut ? 'shut' : 'low', ...(o.gaze ? { gaze: o.gaze } : {}), ...(o.sink ? { sink: o.sink } : {}), ...(o.lid ? { lid: o.lid } : {}) });
+  if (o.tongue) {
+    const rim = M.rim && M.rim.map(([a, b, w]) => (w ? [a, tall(b), 1] : [a, tall(b)])), shut = !(o.open > 0.02);
+    root.TONGUE.draw(q, { rim: shut || o.tongue.over ? undefined : K.curve ? K.curve(rim, false, 2) : rim, rise: 3, low: 1, ...o.tongue, path: o.tongue.path.map(to), width: o.tongue.width.map(w => w / k) });
+  }
+  return { k, q, M };
+};
 // (x, y): the middle of the resting face. The jaw drops from there when he opens his mouth, and nothing else moves
 I.head = (h, x, y, wide, o = {}) => { const kind = o.who || 'you', id = I.who(kind);
   if (kind !== 'you') { const b = KIT.box(id), k = wide / (b[2] - b[0]), mx = (b[0] + b[2]) / 2, my = (b[1] + b[3]) / 2, T = KIT.of(id), q = h.at(x, y, k, o.turn || 0, { seed: T.seed || 21 }).at(-mx, -my, 1, 0, { seed: T.seed || 21 }); T.draw(q, { ...T.arg, ...(o.shut ? { eyes: 'shut' } : {}), ...(o.gaze ? { gaze: o.gaze } : {}), ...(o.eyes ? { eyes: o.eyes } : {}), ...(o.open ? { open: o.open } : {}), ...(o.arg || {}) }); return { k, mx, my }; }
+  if (o.open > 0.02 || o.now) return gape(h, x, y, wide, o);
   const mx = 1, my = -80, k = wide / 128, q = h.at(x, y, k, o.turn || 0, { seed: 21 }).at(-mx, -my, 1, 0, { seed: 21 }), a = { open: o.open || 0, eyes: o.eyes || 'flat', sunk: o.shut ? 1 : 0, ...(o.arg || {}) }, c = Math.cos((o.turn || 0) * D), s = Math.sin((o.turn || 0) * D), to = ([u, v, w]) => { const X = (u - x) / k, Y = (v - y) / k, r = [X * c + Y * s + mx, -X * s + Y * c + my]; if (w) r.push(1); return r; };
   const M = root.YOU.draw(q, { ...a, part: ['jaw', 'lip', 'head', 'eyes', 'slit', 'shade'] });
   if (o.tongue) { root.TONGUE.draw(q, { rim: a.open > 0.02 && !o.tongue.over ? M.rim : undefined, rise: 3, low: 1, ...o.tongue, path: o.tongue.path.map(to), width: o.tongue.width.map(w => w / k) }); if (a.open > 0.02 && !o.tongue.over) { const [X, Y] = to(o.tongue.path[0]), w = o.tongue.width[0] / k * 0.7; q.on(q.path([[X - w, Y - 60], [X + w, Y - 60], [X + w, Y + 60], [X - w, Y + 60]].map(p => q.T(p))), () => root.YOU.draw(q.at(0, 0, 1, 0, { seed: 21 }), { ...a, part: ['lip'] })); } }

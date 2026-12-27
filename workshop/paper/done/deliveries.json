@@ -1,7 +1,7 @@
 {
  "key": "deliveries",
  "passed": false,
- "state": "The artist has seen all of it on contact sheets and in the running game. Nobody else has looked at it.",
+ "state": "Second round: nobody laughs, and the weakest have been cut again (proof/icons-5-second.jpg).",
  "what": "Four cows, King Log, King Stork, crown, lamp, sandwich.",
  "files": [
   "things/deliveries.js",
@@ -29,7 +29,8 @@
  "proof": [
   "proof/deliveries-1.jpg",
   "proof/deliveries-2-arriving.jpg",
-  "proof/deliveries-3-parcel.jpg"
+  "proof/deliveries-3-parcel.jpg",
+  "proof/icons-5-second.jpg"
  ],
  "kb": "76 KB with one dot a px, 145 with two"
 }

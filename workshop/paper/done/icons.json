@@ -1,7 +1,7 @@
 {
  "key": "icons",
  "passed": false,
- "state": "The artist has seen all of it on contact sheets and in the running game. Nobody else has looked at it.",
+ "state": "Second round: nobody laughs, and the weakest have been cut again (proof/icons-5-second.jpg).",
  "what": "31 single improvements, 9 signs, the croak button with four pictures of the throat, the parcel. The 84 improvements of a kind are its face with one to six holes punched in the card, by the game.",
  "files": [
   "things/icons-0.js",
@@ -30,7 +30,8 @@
   "proof/icons-2.jpg",
   "proof/icons-3-shop.jpg",
   "proof/icons-4-phone.jpg",
-  "proof/icons-5-phone.jpg"
+  "proof/icons-5-phone.jpg",
+  "proof/icons-5-second.jpg"
  ],
  "kb": "1 KB with one dot a px, 134 with two"
 }

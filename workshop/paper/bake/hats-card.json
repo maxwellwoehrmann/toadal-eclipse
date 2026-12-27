@@ -15,9 +15,9 @@
  {"id":"hat.pot","px":67.68,"frames":[{}]},
  {"id":"hat.top","px":67.68,"frames":[{}]},
  {"id":"hat.propeller","px":67.68,"frames":[{}]},
- {"id":"hat.bowl","px":60.72,"frames":[{}]},
+ {"id":"hat.bowl.full","px":60.72,"frames":[{}]},
  {"id":"hat.jockey","px":60.48,"frames":[{}]},
  {"id":"hat.souwester","px":69.12,"frames":[{}]},
- {"id":"hat.fly","px":39.15,"frames":[{}]},
+ {"id":"hat.fly.card","px":57.6,"frames":[{}]},
  {"id":"hat.propeller.blades","px":48.96,"frames":[{"turn":1}]}
 ]

@@ -1,7 +1,7 @@
 {
  "key": "marks",
  "passed": false,
- "state": "The artist has seen all of it on contact sheets and in the running game. Nobody else has looked at it.",
+ "state": "Second round: nobody laughs, and the weakest have been cut again (proof/icons-5-second.jpg).",
  "what": "28 landmarks small and large, with what they do about a tongue; 26 backs for the round glass, and its rim.",
  "files": [
   "things/marks-views.js",
@@ -264,7 +264,8 @@
  "proof": [
   "proof/marks-1.jpg",
   "proof/marks-2.jpg",
-  "proof/marks-3-glass.jpg"
+  "proof/marks-3-glass.jpg",
+  "proof/icons-5-second.jpg"
  ],
  "kb": "461 KB with one dot a px, 1664 with two"
 }

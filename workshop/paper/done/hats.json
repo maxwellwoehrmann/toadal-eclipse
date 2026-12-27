@@ -1,7 +1,7 @@
 {
  "key": "hats",
  "passed": false,
- "state": "The artist has seen all of it on contact sheets and in the running game. Nobody else has looked at it.",
+ "state": "Second round: nobody laughs, and the weakest have been cut again (proof/icons-5-second.jpg).",
  "what": "19 hats and what moves on them. hat.fly is the drawing of whoever cuts flies; it is only baked here.",
  "files": [
   "things/hats.js",
@@ -92,7 +92,8 @@
  "proof": [
   "proof/hats-1.jpg",
   "proof/hats-2-playing.jpg",
-  "proof/hats-3-pile.jpg"
+  "proof/hats-3-pile.jpg",
+  "proof/icons-5-second.jpg"
  ],
  "kb": "366 KB, one density"
 }
