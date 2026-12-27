@@ -275,10 +275,12 @@
       }
     }
   };
+  // The other places are in paper-ponds.js, and cut with the same scissors.
+  P.kit = { PONDS, LAMP, lerp, clamp, make, solid, rgb, hex, edgeOf, paint, sheet, trace, D, stamp, place };
   // Two hours are kept at a time, so that the next can come while this one is there: morning and evening share a place, and so do noon and night.
   const slotOf = (name, h) => 'pond-' + name.replace('-' + h, '') + (ORDER.indexOf(h) % 2);
   const here = (pond, h) => PONDS[pond].sheets(h).every(TE.sheets.ready);
-  const fetch = (pond, h) => PONDS[pond].sheets(h).forEach(n => TE.sheets.want(n, n.endsWith('-' + h) ? slotOf(n, h) : undefined));
+  const fetch = (pond, h) => PONDS[pond].sheets(h).forEach(n => TE.sheets.want(n, n.endsWith('-' + h) && !PONDS[pond].loose ? slotOf(n, h) : undefined));
 
   /* ---------- one pond, at one size ---------- */
   const STEPS = 48; // so many between two hours
@@ -343,7 +345,36 @@
     c.imageSmoothingQuality = 'high';
     c.setTransform(g.wide, 0, 0, g.down, side + g.side * g.dpr, -top);
     stamp(c, id, 0, 0, z, { frame: i });
+    if (g.kind.dye) dip(cv, c, listOf(g.pond, h), i, g);
     return { cv, x: -side, y: top };
+  }
+  // The same sheet out of another paper: its outline is kept, and nothing else of it. The edge catches the lamp again.
+  function dip(cv, c, list, i, g) {
+    const w = cv.width,
+      h = cv.height,
+      e = Math.max(1, Math.round(0.9 * g.u * g.dpr)),
+      only = make(w, h),
+      o = only.getContext('2d'),
+      col = list.sheets[i];
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    // what is half there is a shadow, and it is cast anew
+    c.globalCompositeOperation = 'destination-in';
+    for (let n = 0; n < 2; n++) c.drawImage(cv, 0, 0);
+    o.drawImage(cv, 0, 0);
+    o.globalCompositeOperation = 'source-in';
+    o.fillStyle = paint(o, col, 'roll', 0.62, g.u, 1);
+    o.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = edgeOf(col, list.glow, 0.3);
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-atop';
+    c.drawImage(only, i ? -e : 0, i ? e : 0);
+    if (!i) return;
+    c.globalCompositeOperation = 'destination-over';
+    o.globalCompositeOperation = 'source-in';
+    o.fillStyle = `rgba(${rgb(list.shadow[0]).join()},${list.shadow[1] * 0.8})`;
+    o.fillRect(0, 0, w, h);
+    c.drawImage(only, -2 * e, -e);
   }
   function work(g, n) {
     while (n-- > 0 && g.tasks.length) {
@@ -602,6 +633,7 @@
   /* ---------- pads, and the flower ---------- */
   // r: half its width. o: { z: how far away (light.js), notch: which one of the three, now: { k, a }: it is coming up, or going over }
   P.pad = (c, x, y, r, o = {}) => {
+    if (P.now && P.now.kind.pad) return !cutting && other(c, x, y, r, o);
     if (!green()) return false;
     const W = D('water').pads,
       m = c.getTransform(),
@@ -633,6 +665,37 @@
     put(c, q, x, y, dpr, s);
     return true;
   };
+  // What there is to sit on in the other places. Each is cut once for every size and hour.
+  let cutting = false; // some of them are leaves like any other, and ask for one
+  function other(c, x, y, r, o) {
+    const m = c.getTransform(),
+      dpr = Math.hypot(m.a, m.b) || 1,
+      { now } = o,
+      R = Math.max(2, Math.round((r * dpr) / 2) * 2),
+      s = (o.k === undefined ? 1 : o.k) * (now ? now.k : 1),
+      n = o.notch === undefined ? -0.5 : Math.round(o.notch * 20) / 20,
+      q = P.now.q,
+      half = q.b && q.k > 0.5 ? q.b : q.a,
+      key = 'pad' + P.now.pond + n + '#' + R,
+      had = bits.get(key);
+    if (s < 0.03) return true;
+    let pic = had && had.pic;
+    if (!had || (had.at !== half && budget > 0)) {
+      if (had) budget--;
+      const w = Math.ceil(R * 2.6),
+        h = Math.ceil(R * 1.5),
+        cv = make(w, h);
+      cv.getContext('2d').translate(w / 2, h * 0.52);
+      cutting = true;
+      P.now.kind.pad(cv.getContext('2d'), 0, 0, R, n, listOf(P.now.pond, half), 1, { dawn: 0.12, noon: 0, dusk: 0.3, night: 0.5 }[half]);
+      cutting = false;
+      pic = { cv, x: -Math.round(w / 2), y: -Math.round(h * 0.52) };
+      if (bits.size > 260) bits.clear();
+      bits.set(key, { at: half, pic });
+    }
+    put(c, pic, x, y, dpr, s, now ? now.a : 0);
+    return true;
+  }
   // Under somebody who sits in the water, or on the bank: one flat sheet of dark, to the lower left.
   P.shadow = (c, x, y, wide, much = 0.42) => {
     if (!P.now) return false;
@@ -1115,7 +1178,7 @@
       for (const p of far(N)) c.fill(p, 'evenodd');
       c.restore();
     }
-    const far = N => keep('far', N.key, () => N.kind.far(N.place, N));
+    const far = N => keep('far', N.key, () => N.kind.far(N.place, N.g));
     // Torn along a zigzag: wide at the top, and nothing at the end of it.
     function cutBolt(line, w, seed) {
       const r = seeded(seed),
@@ -1298,7 +1361,7 @@
     return X > -42 && X < 38 && Y > -52 && Y < 5 ? { win: X < -14 ? 0 : 1 } : null;
   };
   const pen = document.createElement('canvas').getContext('2d');
-  P.tree = (x, y) => P.now.kind.far(P.now.place, P.now).slice(0, -2).some(p => pen.isPointInPath(p, x, y, 'evenodd'));
+  P.tree = (x, y) => P.now.kind.far(P.now.place, P.now.g).slice(0, -2).some(p => pen.isPointInPath(p, x, y, 'evenodd'));
   // Somebody looks out of the window that has just been lit again. k: how far they have come up.
   P.look = (c, i, k) => {
     if (!P.now || !TE.sheets.has('garden.face')) return false;
@@ -1556,7 +1619,7 @@
       if (g.shown && ready(g, g.shown.a)) lay(g, s, g.shown);
       budget = 3;
       const lies = g.shown || q;
-      P.now = { pond: g.pond, q: lies, u: g.u, U: g.U, dpr: g.dpr, pads: g.kind.pads, reeds: g.kind.reeds, light: at(g.pond, lies, n => n.sheets[0]), line: g.line, hz: g.hz, key: g.key, kind: g.kind, roof: skyline(), place: g.place, list: listOf(g.pond, lies.b && lies.k > 0.5 ? lies.b : lies.a) };
+      P.now = { pond: g.pond, q: lies, u: g.u, U: g.U, dpr: g.dpr, pads: g.kind.pads, reeds: g.kind.reeds, light: at(g.pond, lies, n => n.sheets[0]), line: g.line, hz: g.hz, key: g.key, kind: g.kind, roof: skyline(), g, place: g.place, list: listOf(g.pond, lies.b && lies.k > 0.5 ? lies.b : lies.a) };
       const cut = g.cut / g.h,
         same = g.W === W && g.H === H && g.hz === s.horizon * H;
       if (was && k < 1) fit(c, was, g.line, W, H);
@@ -1601,7 +1664,7 @@
       c.fillStyle = S.paint;
       c.fill();
     }
-    const skyline = () => roofs || (roofs = g.kind.roof(g.place, 200));
+    const skyline = () => roofs || (roofs = g.kind.roof(g.place, 200, g));
 
     // Whatever stands in front of her is cut out of her paper. If nothing reaches so high there is no need to.
     let paper = null,
@@ -1629,7 +1692,7 @@
           paper.width = paper.height = z;
           const f = front.getContext('2d');
           f.setTransform(d, 0, 0, d, -x, -y);
-          for (const p of g.kind.far(g.place)) f.fill(p, 'evenodd');
+          for (const p of g.kind.far(g.place, g)) f.fill(p, 'evenodd');
         }
       }
       if (!front) return fn(c);
@@ -1699,7 +1762,12 @@
       if (!on) return old.glints(c, W, H, s); // the road lies on the water already
       if (TE.scene && TE.scene.moon === s.moon) rock(c, TE.scene, W, H, g.U);
     }
+    // What moves in the other places, and what stands at the front of them.
+    const lively = name => (c, w, h, s) => (on && s.pond === g.pond && g.kind.loose ? P.lively(name, s.pond)(c, w, h, s, L) : old[name](c, w, h, s));
     return Object.assign({}, old, {
+      extra: lively('extra'),
+      swim: lively('swim'),
+      front: lively('front'),
       back,
       moon,
       hang,
