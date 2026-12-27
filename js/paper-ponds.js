@@ -187,6 +187,7 @@
       let [col, much] = this.paper(this.fs);
       if (o.dye) col = o.dye(col);
       if (c.globalAlpha * much < 0.05 || (o.only && (o.only === 'solid') !== c.globalAlpha * much > 0.9)) return;
+      if (o.instead && o.instead(much * c.globalAlpha)) return;
       if (o.seen) return much * c.globalAlpha > 0.85 && !this.deep && !own && o.seen(p, this.pm, this.ops);
       const B = this.box,
         d = o.dpr,
@@ -340,8 +341,8 @@
         c = this.c;
       if (o.seen || o.live || g.stops[0][1].includes && read(g.stops[0][1])[1] > read(g.stops[g.stops.length - 1][1])[1]) return;
       for (const [from, much] of [
-        [0.42, 0.5],
-        [0.68, 0.85]
+        [0.42, o.firm || 0.5],
+        [0.68, o.firm || 0.85]
       ]) {
         const up = [],
           n = Math.ceil(w / (9 * o.u));
@@ -352,7 +353,7 @@
         }
         for (const [dy, fill, a] of [
           [1.6 * o.u, `rgb(${rgb(o.list.shadow[0]).join()})`, 0.16],
-          [0, col, much]
+          [0, o.firm ? mix(col, o.list.far, from < 0.5 ? 0.62 : 0.4) : col, much]
         ]) {
           c.save();
           c.globalAlpha *= a;
@@ -741,6 +742,7 @@
       if (name === 'extra' && own.tall) {
         const m = c.getTransform();
         c.save();
+        c.globalAlpha *= P.now.fade; // on the way from one pond to another it comes and goes with the rest
         c.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f));
         for (const q of P.now.g.now.slice(6)) c.drawImage(q.cv, q.x, q.y);
         c.restore();
@@ -748,6 +750,7 @@
       const pen = live(c, P.now.list),
         U = Math.min(W, H * 1.15);
       pen.save();
+      c.globalAlpha *= P.now.fade;
       if (own[name]) own[name](pen, W, H, s.horizon * H, U, L, s.t, s);
       else if (!A[name]) null;
       else if (name === 'front') A.front(pen, W, H, U, L, s.t);
@@ -922,11 +925,22 @@
     lid: ['#3f7d5a', 0.38], // or you would not see yourself on it
     paints: {
       dawn: { sky: ['#8fbcc8', '#c4dccb', '#f0e6c4'], far: '#a9cba6', mid: '#86b272', near: '#4c8450', water: ['#d9e4cc', '#74a9b4', '#33708c'], frame: '#1c4a3c' },
-      noon: { sky: ['#6aaed0', '#a4d2da', '#dcece0'], far: '#a2cfa4', mid: '#82b866', near: '#4d8f4c', water: ['#c0e0de', '#5a9fbe', '#2a688e'], frame: '#17463a' },
+      noon: { sky: ['#6aaed0', '#a4d2da', '#dcece0'], far: '#a5c9a6', mid: '#82ab72', near: '#4f8558', water: ['#c0e0de', '#5a9fbe', '#2a688e'], frame: '#17463a' },
       dusk: { sky: ['#4c6690', '#a98f98', '#e6bb84'], far: '#98a06c', mid: '#6f8c4e', near: '#3b6147', water: ['#e2b98e', '#66779a', '#2b3f66'], frame: '#142e36' },
       night: { sky: ['#122340', '#274a66', '#5a8896'], far: '#3f6a74', mid: '#2b5a58', near: '#1a4246', water: ['#76a0aa', '#24506a', '#0e2540'], frame: '#0a1c2a' }
     },
     extra: (c, w, h, hz, u, L, t) => ART().golf.extra(c, w, h, hz, u, day(L), t),
+    // It has been mown, and one may see that, but it is not the first thing one sees.
+    draw(c, g, L) {
+      const lawn = mix(L.mid, L.far, 0.42);
+      c.o.dye = col => {
+        const [r, G, b] = rgb(col);
+        return G > r + 6 && G > b + 6 ? mix(col, lawn, 0.5) : col;
+      };
+      ART().golf.far(c, g.W, g.hz, g.U, L);
+      c.flush();
+      c.o.dye = null;
+    },
     // timber, because a pond ought to have straight sides
     shore(c, g, L) {
       const wood = mix(mix('#a07650', L.near, 0.12), L.frame, L.night * 0.5 + L.dusk * 0.2),
@@ -1077,14 +1091,46 @@
   });
 
   /* ---------- the rainforest ---------- */
+  const foam = (L, k) => mix(mix(L.glow, '#f4f3e2', 0.5), L.far, k),
+    // a torn sheet at the foot of the waterfall: from and to beside it, and how high it stands
+    spray = (g, from, to, high, seed) => {
+      const r = seeded(seed * 31),
+        X = g.W * 0.43,
+        Y = g.hz - g.U * 0.03,
+        n = Math.round(((to - from) * g.U) / (4.6 * g.u)),
+        up = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n,
+          hump = Math.pow(Math.sin(Math.PI * t), 0.55) * (0.72 + 0.28 * Math.sin(t * 17 + seed) * Math.sin(t * 7.3 + seed * 2));
+        up.push([X + (from + (to - from) * t) * g.U, Y - high * g.U * hump + (r() - 0.5) * 2.6 * g.u]);
+      }
+      const low = up.filter((_, i) => i % 2).reverse().map(([x]) => [x, Y + (r() - 0.3) * 2.4 * g.u]);
+      return [...up, ...low];
+    };
   pond('forest', {
     paints: {
       dawn: { sky: ['#8fb39c', '#cdd6ae', '#f0dfb2'], far: '#b0c79c', mid: '#5f9474', near: '#235c48', water: ['#dfdcae', '#5c977a', '#17493c'], frame: '#0d3429' },
-      noon: { sky: ['#84bd9c', '#bcdcaa', '#e9ecbe'], far: '#a4cda0', mid: '#4f9672', near: '#1c6149', water: ['#cbe4b8', '#4b9676', '#124c3d'], frame: '#0d382c' },
+      noon: { sky: ['#4f9479', '#93bf84', '#dfe2a4'], far: '#79b07c', mid: '#2f7a58', near: '#114a38', water: ['#b4d79c', '#2f7b5e', '#0a3a2f'], frame: '#082b22' },
       dusk: { sky: ['#35604f', '#8f8f5c', '#e0b574'], far: '#8d9468', mid: '#4d6c4e', near: '#1d4638', water: ['#dcb87c', '#527657', '#123a31'], frame: '#0a271f' },
       night: { sky: ['#0b2823', '#1b4a3c', '#3d765c'], far: '#2f6450', mid: '#1c4b3e', near: '#0f322a', water: ['#5b9478', '#1f5243', '#0a2822'], frame: '#061a16' }
     },
     shore: (c, g, L) => standing('forest', c, g, L),
+    // Where the water comes down it used to be balls of haze. It is two sheets, torn, that lie behind the bushes; a third one is in front, and moves.
+    draw(c, g, L) {
+      let laid = false;
+      c.o.firm = 0.94;
+      c.o.instead = much => {
+        if (Math.abs(much - 0.4) > 0.004) return false;
+        if (!laid && (laid = true) && !c.o.seen) {
+          cut(c, spray(g, -0.17, 0.2, 0.082, 5), foam(L, 0.5));
+          cut(c, spray(g, -0.115, 0.125, 0.056, 8), foam(L, 0.26));
+        }
+        return true;
+      };
+      ART().forest.far(c, g.W, g.hz, g.U, L);
+      c.flush();
+      c.o.instead = null;
+    },
     again: {
       boxes: g => [
         [0, 0, g.W * 0.15 + g.U * 0.22, g.hz],
@@ -1094,8 +1140,14 @@
     },
     extra(c, w, h, hz, u, L, t) {
       c.o.only = 'loose';
+      c.o.instead = much => much < 0.35;
       ART().forest.extra(c, w, h, hz, u, L, t);
       c.flush();
+      c.o.only = c.o.instead = null;
+      const g = P.now.g,
+        p = g.spray || (g.spray = spray(g, -0.07, 0.066, 0.034, 3)),
+        [dx, dy] = [Math.sin(t * 0.5) * 3.4 * g.u, Math.sin(t * 0.83) * 1.3 * g.u];
+      cut(c, p.map(([x, y]) => [x + dx, y + dy]), foam(P.now.list, 0.1));
     }
   });
 

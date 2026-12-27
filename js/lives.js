@@ -499,6 +499,7 @@
       const c = cv.getContext('2d');
       c.scale(V.dpr, V.dpr);
       c.translate(w / 2, h / 2);
+      if (TE.paperPond.spawn(c, all, front)) return;
       for (const [x, y, z, a] of all) {
         if (y > 0 !== !!front) continue;
         oval(c, x, y + z * 0.55, z * 1.05, z * 0.4);

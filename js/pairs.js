@@ -90,6 +90,7 @@
     return [u * u * ax + 2 * u * k * cx + k * k * bx, u * u * ay + 2 * u * k * cy + k * k * by];
   };
   function strand(c, U, pts) {
+    if (TE.paperSusan.strand(c, U, pts)) return;
     c.beginPath();
     for (const [ax, ay, cx, cy, bx, by] of pts) {
       c.moveTo(ax, ay);
@@ -128,6 +129,7 @@
       c.globalAlpha = fade;
       strand(c, U, [[t.ax, t.ay, lerp(t.ax, cx, k), lerp(t.ay, cy, k), bx, by]]);
       // a little dew on it
+      if (TE.paperSusan.dew(c, U, q => bend(t.ax, t.ay, cx, cy, t.bx, t.by, q), k, t.t, V.calm)) { c.globalAlpha = 1; continue; }
       c.beginPath();
       for (const q of [0.24, 0.43, 0.6, 0.81])
         if (q < k) {
@@ -291,6 +293,7 @@
   }
   // Something odd with so much silk round it: four turns, and then it is a parcel.
   function bundle(c, id, x, y, r, w, rot) {
+    if (TE.paperSusan.bundle(c, id, x, y, r, w, rot)) return;
     c.save();
     c.translate(x, y);
     c.rotate(rot);
