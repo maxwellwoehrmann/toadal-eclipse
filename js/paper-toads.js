@@ -1157,11 +1157,12 @@
   // She was a sticker on the pond. So whatever of her is under water is laid down before anybody else is, half clear, and it is never in front of a
   // neighbour; and her back, which is dry, comes when it is her turn. As soon as she leaves the water she is all one picture again.
   const FLAT = 0.76; // so much flatter than from straight above (kin-redeye-surinam-2.js)
-  const floats = q => has(q.id + '.W.rest') && !q.hero && (!q.at || !!q.reigns) && !q.away && !q.on && !q.up && !q.hidden && !q.dropY && !q.home,
+  const floats = q => has(q.id + '.W.rest') && !q.hero && (!q.at || !!q.reigns || TE.scene.others.includes(q)) && !q.away && !q.on && !q.up && !q.hidden && !q.dropY && !q.home,
     swims = (P.swims = q => floats(q) && !(q.hop > 1));
+  P.wet = id => has(id + '.W.rest'); // whoever stands for king does that in the water as well, and needs no leaf (court.js)
   P.under = function (c) {
     const V = TE.scene;
-    for (const q of V.toads) {
+    for (const q of V.others.length ? [...V.toads, ...V.others] : V.toads) {
       if (!floats(q) || !TE.sheets.ready(smallSheet(q.id))) continue;
       const long = q.size * T().casts[q.id].fit,
         x = q.x + (q.dx || 0),
@@ -1230,7 +1231,7 @@
     if (pose.holds) glass(c, { id, px, u, z }, pose.holds);
     if (pose.hats && pose.hats.length) {
       const [hx, hy, turn = 0, k = 1] = A.hat;
-      wears(who && mind(who), hats(c, pose.hats, u, hx, wet ? hy * FLAT : hy, turn, k, pose, z, share));
+      wears(who && mind(who), hats(c, pose.hats, u, hx, wet ? hy * FLAT - 15 : hy, turn, k, pose, z, share)); // wet: further back, or it is in front of her eyes
     }
     c.restore();
     return true;
