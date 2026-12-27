@@ -1,0 +1,7 @@
+[
+ {"id":"hog.body","as":"hog.body","px":325.8},
+ {"id":"hog.head","as":"hog.head","px":157.8},
+ {"id":"hog.paw","px":51.6},
+ {"id":"hog.body","as":"hog.body.away","flip":1,"px":325.8},
+ {"id":"hog.head","as":"hog.head.away","flip":1,"px":157.8}
+]

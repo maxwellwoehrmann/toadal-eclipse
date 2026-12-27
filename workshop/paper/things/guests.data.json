@@ -1,0 +1,54 @@
+{
+ "frames": {
+  "fox.head": [
+   "ahead",
+   "left2",
+   "left",
+   "right",
+   "right2",
+   "half",
+   "shut"
+  ],
+  "fox.tongue": [
+   "in",
+   "out",
+   "down",
+   "long"
+  ],
+  "heron.head": [
+   "ahead",
+   "left2",
+   "left",
+   "right",
+   "right2",
+   "shut"
+  ],
+  "duckling.body": [
+   "one",
+   "two"
+  ],
+  "duckling.head": [
+   "one",
+   "two",
+   "front",
+   "back",
+   "blink"
+  ],
+  "hog.head": [
+   "open",
+   "shut"
+  ],
+  "hog.paw": [
+   "one",
+   "two"
+  ],
+  "heron.shank": [
+   "wet",
+   "toes"
+  ],
+  "heron.shank.far": [
+   "wet",
+   "toes"
+  ]
+ }
+}
