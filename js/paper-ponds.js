@@ -174,7 +174,7 @@
       c.restore();
     }
     fill(a, b) {
-      const own = a && typeof a === 'object',
+      const own = a && typeof a === 'object' && !Array.isArray(a),
         p = own ? a : this.p,
         rule = own ? b : a,
         o = this.o,
@@ -183,6 +183,7 @@
       this.wait = null; // that was an outline
       this.done = true;
       if (this.fs && this.fs.kind === 'round') return this.glow(this.fs);
+      if (this.fs && this.fs.kind === 'line' && this.isVeil) return this.mist(this.fs);
       let [col, much] = this.paper(this.fs);
       if (o.dye) col = o.dye(col);
       if (c.globalAlpha * much < 0.05) return;
@@ -289,7 +290,52 @@
       c.stroke(p);
       c.restore();
     }
+    // Mist, which was nothing at the top and thick at the bottom, is a torn sheet, and another in front of it.
+    mist(g) {
+      const [x, y, w, h] = this.isVeil,
+        o = this.o,
+        [col] = read(g.stops[g.stops.length - 1][1]),
+        r = seeded(Math.round(w + h)),
+        c = this.c;
+      if (o.seen || o.live || g.stops[0][1].includes && read(g.stops[0][1])[1] > read(g.stops[g.stops.length - 1][1])[1]) return;
+      for (const [from, much] of [
+        [0.42, 0.5],
+        [0.68, 0.85]
+      ]) {
+        const up = [],
+          n = Math.ceil(w / (9 * o.u));
+        let v = 0;
+        for (let i = 0; i <= n; i++) {
+          if (i % 6 === 0) v = r();
+          up.push([x + (i / n) * w, y + h * (from + 0.16 * Math.sin(i * 0.23 + from * 9) * v + 0.1 * (r() - 0.5) * 0.5)]);
+        }
+        for (const [dy, fill, a] of [
+          [1.6 * o.u, `rgb(${rgb(o.list.shadow[0]).join()})`, 0.16],
+          [0, col, much]
+        ]) {
+          c.save();
+          c.globalAlpha *= a;
+          c.beginPath();
+          c.moveTo(x - 9, y + h);
+          for (const p of up) c.lineTo(p[0], p[1] - dy);
+          c.lineTo(x + w + 9, y + h);
+          c.closePath();
+          c.fillStyle = fill;
+          c.fill();
+          c.restore();
+        }
+      }
+    }
     fillRect(x, y, w, h) {
+      if (this.o.bare) return; // only what stands there, and not what it stands on
+      const v = this.fs;
+      if (v && v.kind === 'line' && Math.min(...v.stops.map(q => read(q[1])[1])) < 0.05) {
+        this.flush();
+        this.isVeil = [x, y, w, h];
+        this.mist(v);
+        this.isVeil = null;
+        return;
+      }
       this.beginPath();
       this.add('rect', [x, y, w, h]);
       this.fill();
@@ -301,7 +347,7 @@
     }
     drawImage(...a) {
       this.flush();
-      if (!this.o.seen) this.c.drawImage(...a);
+      if (!this.o.seen && !this.o.bare) this.c.drawImage(...a);
     }
     fillText(t, x, y) {
       this.flush();
@@ -473,7 +519,8 @@
             grass: mix(near, b.glow, 0.2),
             sheets: [water[0], mix(water[0], water[1], 0.55), water[1], mix(water[1], water[2], 0.5), water[2]],
             reed: frame,
-            reedlit: mix(frame, near, 0.5)
+            reedlit: mix(frame, near, 0.5),
+            cloud: { dawn: mix(sky[2], '#f4eedb', 0.55), noon: '#f7f5ec', dusk: mix(mix(sky[0], sky[1], 0.4), '#f0dcc0', 0.16), night: mix(mix(sky[0], sky[1], 0.7), '#c9d6d2', 0.14) }[h]
           };
         return [h, { ...list, ...(own.more ? own.more(list, h) : {}), ...((own.lists || {})[h] || {}) }];
       })
@@ -527,6 +574,20 @@
       pen.flush();
       c.restore();
     };
+    // The same pen for what lies below the line.
+    for (const name of ['bed', 'lies'])
+      if (it[name])
+        kindly[name] = (c, g, list, hour, slid) => {
+          const L = at(id, list, hour);
+          c.save();
+          c.beginPath();
+          c.rect(0, g.line, g.W, g.H);
+          c.clip();
+          const pen = scissors(c, { u: g.u, dpr: g.dpr, list: L, live: name === 'lies' });
+          it[name](pen, g, L, hour, slid);
+          pen.flush();
+          c.restore();
+        };
     const seen = g => {
       const key = [g.key, TE.scene && TE.scene.moon.x].join();
       if (g.seenAt !== key) {
@@ -568,5 +629,385 @@
     };
   };
 
-  for (const id of ['drain', 'golf', 'desert', 'forest', 'moat', 'frozen', 'tarn']) pond(id, {});
+  /* ================= what is cut anew ================= */
+  // Straight cuts, or [x, y] as shares: a piece of paper with these corners.
+  const cut = (c, pts, col) => {
+    c.beginPath();
+    pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+    c.closePath();
+    c.fillStyle = col;
+    c.fill();
+  };
+  const bent = (c, pts, col) => {
+    c.beginPath();
+    smooth(c, pts);
+    c.fillStyle = col;
+    c.fill();
+  };
+  // Round, as somebody with scissors does it: in so many cuts.
+  const round = (c, x, y, rx, ry, col, n = 13, seed = 3) => {
+    const r = seeded(seed);
+    cut(
+      c,
+      Array.from({ length: n }, (_, i) => {
+        const a = ((i + (r() - 0.5) * 0.3) / n) * Math.PI * 2;
+        return [x + Math.cos(a) * rx * (0.97 + r() * 0.05), y + Math.sin(a) * ry * (0.97 + r() * 0.05)];
+      }),
+      col
+    );
+  };
+  const rod = (c, pts, w, col) => {
+    c.lineCap = c.lineJoin = 'round';
+    line(c, pts, w, col);
+  };
+  // What the old picture of the water had standing in it, without the water.
+  const standing = (id, c, g, L) => {
+    c.flush();
+    c.o.bare = true;
+    ART()[id].water(c, g.W, g.H, g.hz, g.U, L);
+    c.flush();
+    c.o.bare = false;
+  };
+
+  /* ---------- the storm drain ---------- */
+  // A round mouth, and the water makes it whole. The town is lit, and nobody there has ever looked this way.
+  const mouth = g => {
+    const x = g.W * 0.54,
+      [mx, my] = g.moon.gone ? [g.W * TE.scene.moon.x, g.H * TE.scene.moon.y] : [g.moon.x, g.moon.y];
+    return [x, g.line, Math.hypot(mx - x, g.line - my) + g.U * 0.135];
+  };
+  function barrel(c, g, L) {
+    const [x, y, R] = mouth(g),
+      r = seeded(23),
+      u = g.u,
+      N = 21,
+      brick = k => mix('#8f5a48', L.frame, k),
+      rings = [1.075, 1.2, 1.36, 1.56, 1.82, 2.16, 2.6],
+      p = (a, q) => [x + Math.cos(a) * R * q, y + Math.sin(a) * R * q];
+    c.beginPath();
+    c.rect(-9, -9, g.W + 18, y + 9);
+    c.arc(x, y, R * 1.03, 0, 7, true);
+    c.fillStyle = brick(0.9);
+    c.fill('evenodd');
+    // from the outside inwards, and each course lies on the one before
+    for (let i = rings.length - 2; i >= 0; i--) {
+      for (let j = 0; j < N; j++) {
+        const a = Math.PI + ((j + (i % 2) * 0.5) / N) * Math.PI * 1.02,
+          b = a + (Math.PI / N) * 0.93,
+          mid = (a + b) / 2,
+          j1 = () => (r() - 0.5) * 0.02,
+          // the light comes in from the right, so there is more of it on the left
+          lit = clamp(0.5 - Math.cos(mid) * 0.32 - i * 0.13 + (r() - 0.5) * 0.12, 0.04, 0.62),
+          [q0, q1] = [rings[i], rings[i + 1] - 0.022 * (1 + i * 0.4)],
+          pts = [p(a + j1(), q0 + j1()), p(mid, q0), p(b + j1(), q0 + j1()), p(b + j1(), q1 + j1()), p(mid, q1), p(a + j1(), q1 + j1())];
+        if (pts.every(([X, Y]) => X < -9 || X > g.W + 9 || Y < -9)) continue;
+        cut(c, pts, brick(1 - lit));
+      }
+    }
+    // a course of pale stone round the end of it
+    const M = 26;
+    for (let j = 0; j < M; j++) {
+      const a = Math.PI + (j / M) * Math.PI,
+        b = a + (Math.PI / M) * 0.96,
+        lit = 0.42 - Math.cos((a + b) / 2) * 0.2 + (r() - 0.5) * 0.08;
+      cut(c, [p(a, 0.995), p(b, 0.995), p(b, 1.062 + r() * 0.012), p(a, 1.062 + r() * 0.012)], mix('#b9b4a6', L.frame, 1 - lit));
+    }
+    // the way out, for anybody with hands
+    const X = g.W * 0.055,
+      z = g.U * 0.036,
+      iron = mix('#8b989a', L.frame, 0.42);
+    for (let v = g.hz - g.U * 0.02; v > 0; v -= g.U * 0.052) rod(c, [[X - z, v], [X + z, v + (r() - 0.5) * 2 * u]], g.U * 0.0095, iron);
+    for (const d of [-1, 1]) rod(c, [[X + d * z, -9], [X + d * z, y]], g.U * 0.0125, mix(iron, '#c8ccc4', 0.12));
+  }
+  pond('drain', {
+    mouth,
+    paints: {
+      night: { sky: ['#0b1428', '#1b2c4a', '#3d4c62'], far: '#33456a', mid: '#1f2d4c', near: '#141d33', water: ['#5e6f86', '#1f3350', '#0b1426'], frame: '#0a0f1c' },
+      dusk: { sky: ['#1a2344', '#4a4766', '#b98768'], far: '#5d5a76', mid: '#38395a', near: '#23253f', water: ['#b98a6e', '#484a6c', '#14182f'], frame: '#0d1120' },
+      dawn: { sky: ['#26375a', '#5d6c86', '#cfa58c'], far: '#7d7d92', mid: '#454f70', near: '#2a3350', water: ['#c39a86', '#465a7c', '#141d38'], frame: '#0d1222' },
+      noon: { sky: ['#2c4a70', '#547c9c', '#a9b9bb'], far: '#6d88a0', mid: '#3c5270', near: '#24334e', water: ['#93a9b2', '#34587a', '#101f3a'], frame: '#0c1424' }
+    },
+    shore(c, g, L) {
+      barrel(c, g, L);
+      ART().drain.stands(c, g.W, g.H, g.hz, g.U, L);
+    },
+    // The barrel again, upside down and in slivers, and what is left of the lamps.
+    lies(c, g, L, hour, slid) {
+      const k = g.dpr,
+        key = hour + g.key;
+      if (!g.arch || g.archOf !== key) {
+        g.archOf = key;
+        g.arch = make(g.w, g.cut);
+        const q = g.arch.getContext('2d');
+        q.setTransform(k, 0, 0, k, 0, 0);
+        const pen = scissors(q, { u: g.u, dpr: k, list: L });
+        barrel(pen, g, L);
+        pen.flush();
+        q.setTransform(1, 0, 0, 1, 0, 0);
+        q.globalCompositeOperation = 'source-atop';
+        q.globalAlpha = 0.42;
+        q.fillStyle = L.sheets[4];
+        q.fillRect(0, 0, g.w, g.cut);
+      }
+      const real = c.c,
+        u = g.u * k;
+      real.save();
+      real.setTransform(1, 0, 0, -1, 0, g.cut * 2);
+      for (let y = 0, i = 0; y < Math.min(g.h - g.cut, g.cut - 4); i++) {
+        const h = Math.max(2, Math.round((5 + y / u / 14) * u)),
+          p = y / (g.h - g.cut),
+          [sx] = slid(undefined, y / u),
+          x = Math.round(((i % 2 ? 1 : -1) * (1.5 + p * 7) + sx * 0.5 + Math.sin(i * 2.7) * p * 6) * u),
+          from = g.cut - y - h;
+        if (from < 0) break;
+        real.drawImage(g.arch, 0, from, g.w, h, x, from, g.w, h);
+        y += h;
+      }
+      real.restore();
+      const r = seeded(8);
+      for (const p of [0.21, 0.335, 0.46, 0.585, 0.71, 0.9])
+        for (let i = 0; i < 5; i++) {
+          const x = p * g.W + (22 / 1000) * g.U + (r() - 0.5) * 9 * g.u + slid(0)[0] * g.u,
+            y = g.line + (5 + i * 9 + r() * 3) * g.u,
+            w = (13 - i * 1.6 + r() * 5) * g.u;
+          cut(c, [[x - w, y], [x, y - 1.4 * g.u], [x + w, y], [x, y + 1.2 * g.u]], mix('#d9a441', L.sheets[1], 0.12 + i * 0.13));
+        }
+      ART().drain.stands(c, g.W, g.H, g.hz, g.U, L);
+    },
+    extra(c, w, h, hz, u, L, t) {
+      const n = Math.floor(t / 3.4),
+        a = t - n * 3.4,
+        q = seeded(n * 71 + 9),
+        x = w * (0.16 + q() * 0.7),
+        y = hz + (h - hz) * (0.12 + q() * 0.8),
+        f = a * a * 4,
+        z = (a - 0.5) / 1.2;
+      if (z < 0) cut(c, [[x, y * f - u * 0.018], [x + u * 0.003, y * f - u * 0.004], [x, y * f], [x - u * 0.003, y * f - u * 0.004]], mix(L.water[0], '#f4f3e2', 0.6));
+      else if (z < 1) P.ring(c.c, x, y, u * (0.008 + z * 0.05), z, 1);
+    }
+  });
+
+  /* ---------- the seventh hole ---------- */
+  pond('golf', {
+    paints: {
+      dawn: { sky: ['#8fbcc8', '#c4dccb', '#f0e6c4'], far: '#a9cba6', mid: '#86b272', near: '#4c8450', water: ['#d9e4cc', '#74a9b4', '#33708c'], frame: '#1c4a3c' },
+      noon: { sky: ['#6aaed0', '#a4d2da', '#dcece0'], far: '#a2cfa4', mid: '#82b866', near: '#4d8f4c', water: ['#c0e0de', '#5a9fbe', '#2a688e'], frame: '#17463a' },
+      dusk: { sky: ['#4c6690', '#a98f98', '#e6bb84'], far: '#98a06c', mid: '#6f8c4e', near: '#3b6147', water: ['#e2b98e', '#66779a', '#2b3f66'], frame: '#142e36' },
+      night: { sky: ['#122340', '#274a66', '#5a8896'], far: '#3f6a74', mid: '#2b5a58', near: '#1a4246', water: ['#76a0aa', '#24506a', '#0e2540'], frame: '#0a1c2a' }
+    },
+    // timber, because a pond ought to have straight sides
+    shore(c, g, L) {
+      const wood = mix(mix('#a07650', L.near, 0.12), L.frame, L.night * 0.5 + L.dusk * 0.2),
+        w = 27 * g.u,
+        r = seeded(5);
+      for (let x = -w * 0.3; x < g.W; x += w) {
+        const y = g.line - (13 + r() * 1.6) * g.u;
+        cut(c, [[x + g.u, y], [x + w - g.u, y + (r() - 0.5) * 2 * g.u], [x + w - g.u, g.line + 9], [x + g.u, g.line + 9]], mix(wood, r() > 0.5 ? '#d0a878' : L.frame, 0.1 * r()));
+      }
+      cut(c, [[-9, g.line - 17 * g.u], [g.W + 9, g.line - 16.4 * g.u], [g.W + 9, g.line - 11 * g.u], [-9, g.line - 11.4 * g.u]], mix(wood, L.glow, 0.24));
+    },
+    // The shallows, with other people's afternoons lying in them.
+    lies(c, g, L, hour, slid) {
+      for (const [x, y, wet] of [
+        [0.29, 0.84, 0.3],
+        [0.335, 0.9, 0.36],
+        [0.245, 0.79, 0.42],
+        [0.52, 0.1, 0.24],
+        [0.485, 0.16, 0.36],
+        [0.7, 0.86, 0.32],
+        [0.745, 0.8, 0.4],
+        [0.12, 0.3, 0.36],
+        [0.88, 0.33, 0.36]
+      ]) {
+        const z = g.U * (0.009 + y * 0.009),
+          X = x * g.W,
+          Y = g.line + (g.H - g.line) * y,
+          paper = q => mix(mix(q, L.frame, L.night * 0.4), L.water[1], wet);
+        round(c, X, Y, z, z, paper('#b8c6c8'), 11);
+        c.save();
+        c.beginPath();
+        c.arc(X, Y, z * 0.97, 0, 7);
+        c.clip();
+        round(c, X + z * 0.24, Y - z * 0.24, z, z, paper('#f4f1e4'), 11);
+        for (const [a, b] of [[-0.3, -0.3], [0.3, -0.42], [0.05, 0.1], [0.5, 0.1], [-0.4, 0.28]]) round(c, X + a * z, Y + b * z, z * 0.12, z * 0.1, paper('#b8c6c8'), 6);
+        c.restore();
+        // the water goes over the lower third of it
+        const d = slid(undefined, 200 * y)[0] * 0.3 * g.u;
+        cut(c, [[X - z * 1.9 + d, Y + z * 0.5], [X + d, Y + z * 0.3], [X + z * 2 + d, Y + z * 0.46], [X + z * 0.4 + d, Y + z * 1.1], [X - z * 0.8 + d, Y + z * 1.1]], L.sheets[y > 0.6 ? 4 : y > 0.25 ? 2 : 1]);
+      }
+    }
+  });
+
+  /* ---------- the desert ---------- */
+  const shoreAt = (g, k) =>
+    ART().desert.open.map(p => {
+      const a = Math.atan2((p[1] - 0.5) * 1.2, p[0] - 0.5);
+      return [p[0] * g.W + Math.cos(a) * k * g.U, g.hz + p[1] * (g.H - g.hz) + 0.012 * g.U + Math.sin(a) * k * g.U * 0.36];
+    });
+  pond('desert', {
+    paints: {
+      dawn: { sky: ['#8c93a8', '#d3ab9a', '#f0dab0'], far: '#cda592', mid: '#b07a62', near: '#c39a6c', water: ['#ecd3a8', '#92aa9e', '#47706e'], frame: '#4a2f34' },
+      noon: { sky: ['#9cc0be', '#d3d6b8', '#f0e2b6'], far: '#dcb08c', mid: '#b9714e', near: '#d3a468', water: ['#e6dcb4', '#86ac9f', '#41736f'], frame: '#543230' },
+      dusk: { sky: ['#4e4666', '#a9645a', '#e0a062'], far: '#96606a', mid: '#7c4650', near: '#a5684c', water: ['#e0a070', '#7a6878', '#36385a'], frame: '#33203a' },
+      night: { sky: ['#1a1a38', '#34325a', '#66608c'], far: '#4e4a78', mid: '#3a345c', near: '#4b416a', water: ['#8a82ae', '#343c68', '#14183a'], frame: '#17122c' }
+    },
+    pool: (p, g) => smooth(p, shoreAt(g, -0.006)),
+    // Dried mud, plate beside plate, and in it where the water was last week, yesterday, and this morning.
+    bed(c, g, L) {
+      const plate = mix(L.near, L.mid, 0.12),
+        gap = mix(L.mid, L.frame, 0.62),
+        r = seeded(6),
+        u = g.u;
+      cut(c, [[-9, g.line - 9], [g.W + 9, g.line - 9], [g.W + 9, g.H + 9], [-9, g.H + 9]], gap);
+      let y = g.line - 7 * u,
+        h = 13 * u,
+        had = null;
+      while (y < g.H) {
+        const w = h * 3.1,
+          n = Math.ceil(g.W / w) + 2,
+          top = had || Array.from({ length: n + 1 }, (_, i) => [(i - 0.6 + (r() - 0.5) * 0.34) * w, y + (r() - 0.5) * h * 0.2]),
+          H2 = h * 1.3,
+          m = Math.ceil(g.W / (H2 * 3.1)) + 2,
+          low = Array.from({ length: m + 1 }, (_, i) => [(i - 0.6 + (r() - 0.5) * 0.34) * H2 * 3.1, y + h + (r() - 0.5) * h * 0.24]);
+        // from each corner above to the one below that is nearest
+        const foot = top.map(p => low.reduce((a, b) => (Math.abs(b[0] - p[0]) < Math.abs(a[0] - p[0]) ? b : a)));
+        for (let i = 0; i < top.length - 1; i++) {
+          const [a, b] = [top[i], top[i + 1]],
+            [d, e] = [foot[i], foot[i + 1]],
+            wide = (b[0] - a[0]) * 0.5;
+          // in every other gap the cut runs at a slant, or they would be tiles
+          const D1 = [lerp(a[0], d[0], 0.4) + (r() - 0.5) * wide * 0.3, y + h],
+            E1 = [lerp(b[0], e[0], 0.4) + (r() - 0.5) * wide * 0.3, y + h],
+            mid = [(D1[0] + E1[0]) / 2 + (r() - 0.5) * wide * 0.5, y + h * (1.05 + r() * 0.14)],
+            cx = (a[0] + b[0]) / 2,
+            cy = y + h / 2,
+            s = clamp(1 - (1.5 * u + h * 0.035) / (wide * 0.9), 0.8, 0.97),
+            sy = clamp(1 - (1.2 * u + h * 0.06) / (h * 0.5), 0.6, 0.95);
+          cut(c, [a, [cx, a[1] + (r() - 0.5) * h * 0.16], b, E1, mid, D1].map(q => [cx + (q[0] - cx) * s, cy + (q[1] - cy) * sy]), mix(plate, r() > 0.4 ? L.glow : L.mid, 0.05 + r() * 0.16));
+        }
+        y += h;
+        h = H2;
+      }
+      for (const [k, a] of [
+        [0.105, 0.13],
+        [0.066, 0.18],
+        [0.03, 0.34]
+      ])
+        bent(c, shoreAt(g, k), `rgba(${rgb(mix(gap, L.sheets[4], 0.3)).join()},${a})`);
+      bent(c, shoreAt(g, 0.006), mix(gap, L.frame, 0.2)); // the wet edge
+    },
+    // the edge of the mud is higher than the water, and throws a shadow on it
+    lies(c, g, L) {
+      const d = 5 * g.u,
+        real = c.c,
+        p = new Path2D();
+      p.rect(-99, -99, g.W + 198, g.H + 198);
+      p.addPath(g.pool, new DOMMatrix([1, 0, 0, 1, -d * 0.7, d * 0.75]));
+      real.fillStyle = `rgba(${rgb(L.shadow[0]).join()},${L.shadow[1] * 0.75})`;
+      real.fill(p, 'evenodd');
+    },
+    // It was a cow. Then it was a cowboy.
+    shore(c, g, L) {
+      const dim = (q, k = 0.5) => mix(q, L.frame, L.night * k + L.dusk * k * 0.35),
+        ink = mix('#3a2a28', L.frame, 0.5);
+      c.save();
+      c.translate(g.W * 0.8, g.hz - g.U * 0.016);
+      c.rotate(-0.06);
+      c.scale(g.U * 0.0021, g.U * 0.0021);
+      const bone = dim('#efe6cc', 0.35),
+        shade = dim('#cdb99a', 0.38);
+      for (const d of [-1, 1]) cut(c, [[d * 7, -19], [d * 18, -20], [d * 26, -24], [d * 31, -34], [d * 32, -24], [d * 27, -15], [d * 18, -12], [d * 8, -11]], d > 0 ? bone : shade);
+      cut(c, [[-12, -19], [0, -21], [12, -19], [14, -9], [9, 0], [7, 9], [9, 16], [4, 21], [-4, 21], [-9, 16], [-7, 9], [-9, 0], [-14, -9]], bone);
+      cut(c, [[-12, -19], [-6, -20], [-6, -6], [-3, 4], [-4, 21], [-9, 16], [-7, 9], [-9, 0], [-14, -9]], shade);
+      for (const d of [-1, 1]) {
+        cut(c, [[d * 4, -10], [d * 9, -12], [d * 11, -7], [d * 6, -4]], ink);
+        cut(c, [[d * 1.4, 12], [d * 4, 13], [d * 3, 18], [d * 1.6, 17]], ink);
+      }
+      c.translate(0, -16);
+      c.rotate(0.12);
+      const felt = dim('#96603f');
+      cut(c, [[-13, -2], [-14, -14], [-11, -22], [-5, -23], [0, -19], [5, -23], [11, -22], [14, -14], [13, -2]], felt);
+      cut(c, [[-13.4, -9], [0, -5.5], [13.4, -9], [13, -3], [-13, -3]], dim('#c2574a'));
+      cut(c, [[-26, -9], [-15, -4], [0, -3], [15, -4], [26, -9], [22, 0], [10, 4], [-10, 4], [-22, 0]], mix(felt, '#f0d9b0', 0.12));
+      c.restore();
+    }
+  });
+
+  /* ---------- the rainforest ---------- */
+  pond('forest', {
+    paints: {
+      dawn: { sky: ['#8fb39c', '#cdd6ae', '#f0dfb2'], far: '#b0c79c', mid: '#5f9474', near: '#235c48', water: ['#dfdcae', '#5c977a', '#17493c'], frame: '#0d3429' },
+      noon: { sky: ['#84bd9c', '#bcdcaa', '#e9ecbe'], far: '#a4cda0', mid: '#4f9672', near: '#1c6149', water: ['#cbe4b8', '#4b9676', '#124c3d'], frame: '#0d382c' },
+      dusk: { sky: ['#35604f', '#8f8f5c', '#e0b574'], far: '#8d9468', mid: '#4d6c4e', near: '#1d4638', water: ['#dcb87c', '#527657', '#123a31'], frame: '#0a271f' },
+      night: { sky: ['#0b2823', '#1b4a3c', '#3d765c'], far: '#2f6450', mid: '#1c4b3e', near: '#0f322a', water: ['#5b9478', '#1f5243', '#0a2822'], frame: '#061a16' }
+    },
+    shore: (c, g, L) => standing('forest', c, g, L)
+  });
+
+  /* ---------- the moat ---------- */
+  pond('moat', {
+    paints: {
+      dawn: { sky: ['#8f93b6', '#cdb7bd', '#efd8b6'], far: '#c0a9b4', mid: '#8b80a4', near: '#565078', water: ['#e6cbb6', '#8f8fb4', '#454a78'], frame: '#29264a' },
+      noon: { sky: ['#88a9cc', '#b9cbda', '#e4e0dc'], far: '#c6c2d2', mid: '#8f90b4', near: '#5a6490', water: ['#d4dbe2', '#7f96be', '#3e5284'], frame: '#26305a' },
+      dusk: { sky: ['#3a3a66', '#7d5c80', '#d6967e'], far: '#a5788a', mid: '#6d5480', near: '#3f3460', water: ['#d9a086', '#75608e', '#2c2a54'], frame: '#1e1a3c' },
+      night: { sky: ['#14173a', '#2a2f5c', '#57598a'], far: '#454a78', mid: '#2e315c', near: '#1e2044', water: ['#7c80ac', '#2b3464', '#101634'], frame: '#0d0f2a' }
+    },
+    shore: (c, g, L) => standing('moat', c, g, L)
+  });
+
+  /* ---------- the frozen lake ---------- */
+  const holeAt = (g, k, dy = 0) => ART().frozen.open.map(p => [(0.5 + (p[0] - 0.5) * k) * g.W, g.hz + (0.28 + (p[1] - 0.28) * k) * (g.H - g.hz) + dy]);
+  pond('frozen', {
+    paints: {
+      dawn: { sky: ['#8fb0c8', '#c3ced4', '#efdcc8'], far: '#c0cdd4', mid: '#8aa6b8', near: '#5c7d96', water: ['#efe6dc', '#b9cdd6', '#86a5b8'], frame: '#2f5068' },
+      noon: { sky: ['#7fb2cc', '#b4d3dc', '#e4ece6'], far: '#bcd3da', mid: '#82a9bc', near: '#4f8098', water: ['#eef0ea', '#bdd6dc', '#8db5c4'], frame: '#275670' },
+      dusk: { sky: ['#4a5f86', '#8f8ca8', '#e0b79c'], far: '#9c9fbc', mid: '#6c7a9c', near: '#465a80', water: ['#ecd0c0', '#a3abc4', '#6b7fa6'], frame: '#283a5c' },
+      night: { sky: ['#0c1a2e', '#17334a', '#355c70'], far: '#3d5f7a', mid: '#294b66', near: '#1a364e', water: ['#7597aa', '#3a5c78', '#1c3a54'], frame: '#0b1a2c' },
+      // the lake is ice. What moves is in the hole
+      more: L => ({ ice: L.water, bank: mix(L.sheets[0], L.far, 0.18), sheets: ['#6f9db0', '#4d8096', '#336a82', '#28576f', '#1e485e'].map(v => mix(mix(v, L.water[2], 0.2), L.frame, L.rings[0] < '#3' ? 0.5 : 0.08)) })
+    },
+    pool: (p, g) => smooth(p, holeAt(g, 0.95, g.U * 0.012)),
+    bed(c, g, L) {
+      const D = g.H - g.line,
+        u = g.u,
+        W = g.W;
+      // three sheets of ice, each over the edge of the last
+      cut(c, [[-9, g.line - 9], [W + 9, g.line - 9], [W + 9, g.H + 9], [-9, g.H + 9]], mix(L.ice[0], L.ice[1], 0.3));
+      cut(c, [[-9, g.line + D * 0.2], [W * 0.16, g.line + D * 0.17], [W * 0.38, g.line + D * 0.21], [W * 0.7, g.line + D * 0.15], [W + 9, g.line + D * 0.2], [W + 9, g.H + 9], [-9, g.H + 9]], mix(L.ice[0], L.ice[1], 0.8));
+      cut(c, [[-9, g.line + D * 0.58], [W * 0.2, g.line + D * 0.62], [W * 0.46, g.line + D * 0.57], [W * 0.76, g.line + D * 0.63], [W + 9, g.line + D * 0.55], [W + 9, g.H + 9], [-9, g.H + 9]], mix(L.ice[1], L.ice[2], 0.4));
+      standing('frozen', c, g, L);
+    },
+    lies(c, g, L) {
+      const d = 6 * g.u,
+        real = c.c,
+        p = new Path2D(),
+        D = g.H - g.hz;
+      p.rect(-99, -99, g.W + 198, g.H + 198);
+      p.addPath(g.pool, new DOMMatrix([1, 0, 0, 1, -d * 0.7, d * 0.75]));
+      real.fillStyle = `rgba(${rgb(L.shadow[0]).join()},${L.shadow[1] * 0.75})`;
+      real.fill(p, 'evenodd');
+      const snow = mix('#eef2ee', L.sheets[3], L.night * 0.35);
+      for (const [x, y, k] of [
+        [0.375, 0.25, 0.02],
+        [0.65, 0.25, 0.026],
+        [0.6, 0.35, 0.015]
+      ])
+        for (const [dy, col] of [
+          [0.006, mix(L.ice[2], L.sheets[1], 0.4)],
+          [0, snow]
+        ])
+          cut(c, [[-1, 0.1], [-0.5, -0.4], [0.2, -0.46], [0.7, -0.3], [1, 0.1], [0.3, 0.5], [-0.4, 0.42]].map(q => [x * g.W + q[0] * k * g.U, g.hz + y * D + q[1] * k * g.U * 0.6 + dy * g.U]), col);
+    }
+  });
+
+  /* ---------- the mountain ---------- */
+  pond('tarn', {
+    paints: {
+      dawn: { sky: ['#355f8c', '#86a9bd', '#efd4b4'], far: '#aeb4bf', mid: '#7f879c', near: '#4d5669', water: ['#e6cdb4', '#4f86a0', '#1b4260'], frame: '#252f42' },
+      noon: { sky: ['#2b6196', '#6fa8c6', '#d3e6e4'], far: '#aec2cd', mid: '#7a8da2', near: '#4a586c', water: ['#c2dfe0', '#3f84a6', '#173e60'], frame: '#212d40' },
+      dusk: { sky: ['#1f2f58', '#5f6a92', '#dfa27c'], far: '#978a9c', mid: '#666480', near: '#3e4258', water: ['#dfa684', '#4a658a', '#152a4a'], frame: '#1b2036' },
+      night: { sky: ['#0a1428', '#16304a', '#3a6078'], far: '#3c566e', mid: '#283d56', near: '#192a40', water: ['#6690a4', '#1f4660', '#0c1e30'], frame: '#0a1220' }
+    },
+    shore: (c, g, L) => standing('tarn', c, g, L)
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -317,11 +317,12 @@
     g.tasks.push([
       S,
       () => {
-        const [cv, c] = solid(g.w, g.cut + Math.ceil(0.035 * g.U * g.dpr));
+        const [cv, c] = solid(g.w, g.kind.bed ? g.h : g.cut + Math.ceil(0.035 * g.U * g.dpr));
         c.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
         c.imageSmoothingQuality = 'high';
         skyPaper(c, g, list, g.moon);
         g.kind.land(c, g, list, h);
+        if (g.kind.bed) g.kind.bed(c, g, list, h); // there is more ground than water here
         done(0, { cv, x: 0, y: 0 });
       }
     ]);
@@ -527,6 +528,15 @@
     c.beginPath();
     c.rect(0, g.cut, g.w, g.h - g.cut);
     c.clip();
+    if (g.kind.pool) {
+      if (!g.pool) {
+        g.pool = new Path2D();
+        g.kind.pool(g.pool, g);
+        g.dots = new Path2D();
+        g.dots.addPath(g.pool, new DOMMatrix([g.dpr, 0, 0, g.dpr, 0, 0]));
+      }
+      c.clip(g.dots);
+    }
     for (let i = 0; i < 5; i++) {
       const p = g.now[i + 1],
         [x, y] = slid(i, s.calm);
@@ -540,6 +550,7 @@
     }
     c.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
     shine(c, g, s, q);
+    if (g.kind.lies) g.kind.lies(c, g, listOf(g.pond, q.b && q.k > 0.5 ? q.b : q.a), q.b && q.k > 0.5 ? q.b : q.a, (i, y) => slid(i === undefined ? sheetAt(y) : i, s.calm));
     c.restore();
   }
   function lay(g, s, q) {
@@ -1125,8 +1136,10 @@
       c.save();
       if (low) {
         c.beginPath();
-        if (P.now.kind.outside) P.now.kind.outside(c, P.now);
-        else c.rect(0, 0, W, low);
+        if (P.now.kind.mouth) c.arc(...P.now.kind.mouth(P.now.g), 0, 7);
+        c.clip();
+        c.beginPath();
+        c.rect(0, 0, W, low);
         c.clip();
       }
       c.translate((((x % Q.T) + Q.T) % Q.T) - Q.T, (d % Q.T) - Q.T);
@@ -1637,6 +1650,7 @@
       const dark = Math.min(1, (L.night + (s.moon.gone ? L.dusk * 0.4 : 0)) * (s.moon.gone ? 1.5 : 1));
       if (dark < 0.02) return;
       const roof = skyline(),
+        hole = g.kind.mouth && g.kind.mouth(g),
         hz = s.horizon * H,
         S = D('garden').stars,
         cuts = S.flat || (S.flat = S.shapes.flat()),
@@ -1647,6 +1661,7 @@
         const q = old.stars[i];
         if (q[4] > s.t) continue; // that one has been knocked down
         const y = q[1] * hz * (i < 90 ? 0.8 : 0.6);
+        if (hole && Math.hypot(q[0] * W - hole[0], y - hole[1]) > hole[2] - 3) continue;
         if (y > roof[Math.min(199, Math.floor(q[0] * 200))] * hz - 2) continue; // it is behind a tree
         const size = S.sizes[i % 9 === 4 ? 2 : i % 3 === 1 ? 1 : 0],
           r = (size * u * (s.moon.gone && i % 23 === 0 ? 1.5 : 1) * (1 + 0.16 * Math.sin(s.t * 1.7 + q[3]))) / 100,
@@ -1717,9 +1732,17 @@
         q = g.shown || { a: 'night', k: 0 },
         k = Math.round(q.k * 8) / 8,
         wet = hex(rgb(G.rain).map(v => lerp(255, v, rain))),
-        col = q.b ? mix(G.paint[q.a], G.paint[q.b], k) : G.paint[q.a],
+        woolly = h => listOf(g.pond, h).cloud || G.paint[h],
+        col = q.b ? mix(woolly(q.a), woolly(q.b), k) : woolly(q.a),
         dye = hex(rgb(col).map((v, i) => (v * rgb(wet)[i]) / 255));
       let one = true;
+      const hole = g.kind.mouth && g.kind.mouth(g);
+      if (hole) {
+        // there is only as much sky as the end of the tunnel lets in
+        c.save();
+        circle(c, ...hole);
+        c.clip();
+      }
       old.clouds.forEach((n, i) => {
         const [x, y, cw] = old.cloudAt(i, W, H, s),
           flat = TE.backdrop.touched.clouds[i],
@@ -1752,6 +1775,7 @@
         }
         c.restore();
       });
+      if (hole) c.restore();
     }
     function moon(c, W, H, s) {
       if (!on) return old.moon(c, W, H, s);
