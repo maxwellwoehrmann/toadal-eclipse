@@ -1,7 +1,7 @@
 # Boxes, breeding and giga frogs, cut out of paper
 
-The owner, 27 December: "Add the giga frogs and breeding to the paper version". The code of `giga-test` is merged into branch `giga-paper` and works
-in the paper game, but everything it draws itself is still in the old look: outlines, gradients, glossy. This is the plan for cutting it.
+The owner, 27 December: "Add the giga frogs and breeding to the paper version". **Done and public since 27 December** (commit `3899891`). This was the plan
+for cutting it, and what is there now is written under each part. The branches `giga-*` are all merged.
 
 ## Rules
 - The look: `PAPER.md`, and `workshop/art/paper/screen.png` is the measure. The engine: `ENGINE.md`. Flat cut paper, a hard shadow to the lower left, a
@@ -12,7 +12,7 @@ in the paper game, but everything it draws itself is still in the old look: outl
 - Never slower than the old look of the same scene (`cost.js`). Nothing may read pixels back (`getImageData`): the game also runs from a folder, and there a
   picture out of a file cannot be read. Whoever still does (`rarepage.js` frame) gets another way.
 - Sheets: fetched when needed, first come first drawn: `want`, `soon` (all sheets are fetched quietly once the pond is open), `coming` (paint nothing, not
-  the old drawing). **An online page holds 512 files and 454 are taken.** Each part below has a budget of files; one sheet is two files. Put many small things on one sheet.
+  the old drawing). **An online page holds 512 files and 471 are taken.** Each part below has a budget of files; one sheet is two files. Put many small things on one sheet.
 - Mouths: look at every one, shut, open, in between, and at every tongue: it comes out of the mouth. The owner has complained about mouths five times.
 - One file per part, `js/paper-<part>.js`, and one line in the old file where a thing is painted (`if (TE.paperNest.egg(c, ...)) return;`).
 - Ponds to test with: `g-the-giants`, `g-two-to-breed`, `g-five-hundred`, `g-eighth-life`, `g-twentieth-life` in `workshop/kit/saves` (shot.js takes them by name).
@@ -37,3 +37,9 @@ in the paper game, but everything it draws itself is still in the old look: outl
 - `P.strikes` and `P.gapes`: the giant that steps out in front (acts-a.js) is painted by nobody else, so its tongue and the mouth round it are here.
 - `P.eats`: a mouth stays open for as long as a string of flies is on its way into it (paper-toads.js asks for that).
 - Film strips: `proof/acts1-*.jpg`, each with the giants of giga-kin.
+
+## What it costs
+Processor time of a frame, public version before it against this one (`cost.js`): level in ponds that have no giants. With every giant in the pond it is cheaper than the old look
+(33.5 against 38.4 ms at 390x844@2). Two things had made it dearer: `TE.sheets.any` counted all sheets every time it was asked, and three boxes were 16 large pictures and twelve
+large sheets one can see through (`whole` and `glows` in paper-nest.js: with its lid shut a box is one picture). For the first seconds after loading, the pond with every giant is about a tenth dearer
+than the old look at 1280x800.

@@ -218,3 +218,13 @@ Weak, seen by whoever made it or played it through, none of it in the way of pla
 - On a slow line a sheet that has been asked for can still be on its way: then a toad or a fly is missing for a moment (four seconds at most, after that he is painted the old way). Before 27 December he flashed up in the old look. The tiny fly at the end of the climb in the shop still does, for a few frames.
 - While the pond changes its height: two ice holes show through each other for half a second at a hatching, the garden's reeds come all at once, and the rain does not follow.
 - In the old look, at 1280 px, leaving flies hang in a column beside the Moon during the ending: they aim at the width the pond had before (`js/scene.js`). Mended in paper only.
+
+Boxes, breeding and giga frogs, on the page since the evening of 27 December:
+
+- With every giant in the pond, the first seconds after loading are about a tenth dearer than in the old look at 1280 px. Afterwards it is cheaper.
+- The first time an ability is seen, one picture can take 100 to 240 ms, because its pieces are cut at that moment. The old look has the same.
+- On a phone the card that explains an ability covers part of what it does, and the late ponds are crowded.
+- The frog in the opened box is a little soft on a large sharp screen (1280x800 at two dots a pixel). The axolotl and the golden toad have no large sheet.
+- A tongue from behind the short wall of water, or behind half a lump of mud, starts in front of it.
+- "Jungle" (moss with moss) may cost up to a tenth more on a desktop; the rounds disagree.
+- Nobody has watched all 36 abilities of the hatched frogs from start to end on a phone; they were looked at in strips. Nobody has listened to the new sounds.
