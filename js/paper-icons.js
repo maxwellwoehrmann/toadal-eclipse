@@ -66,6 +66,52 @@
     return [-ax * k, -ay * k, (w - ax) * k, (h - ay) * k];
   }
 
+  /* ---------- cut to the size it is shown at ---------- */
+  // Some cards are smaller on a telephone, or once there are many of them, than the pictures on them were painted. The browser would make them
+  // smaller, and then no dot of paper is one dot of the screen any more. So each is looked at once it lies on the page, and painted again if it
+  // has to be: x is how many dots there are for a unit of what is painted there, 0 if it was right to begin with.
+  const shown = new WeakMap(),
+    ruler = S && root.ResizeObserver && new root.ResizeObserver(list => list.forEach(q => measure(q.target)));
+  P.paint = (cv, w, h, fn) => {
+    if (!S.any || !ruler) return false;
+    let q = shown.get(cv);
+    if (!q) {
+      shown.set(cv, (q = { w, h, x: 0 }));
+      ruler.observe(cv);
+    }
+    if (q.w !== w || q.h !== h) q.x = 0;
+    Object.assign(q, { w, h, fn, post: null });
+    if (!q.x) return false;
+    fresh(cv, q);
+    return true;
+  };
+  function measure(cv) {
+    const q = shown.get(cv);
+    if (!q || !cv.isConnected || !cv.clientWidth || cv.parentNode.classList.contains('stop')) return; // the ladder paints a fly over its own
+    const css = root.getComputedStyle(cv),
+      n = k => parseFloat(css[k]) || 0,
+      a = (cv.clientWidth - n('paddingLeft') - n('paddingRight')) / q.w,
+      b = (cv.clientHeight - n('paddingTop') - n('paddingBottom')) / q.h,
+      x = (css.objectFit === 'cover' ? Math.max(a, b) : Math.min(a, b)) * Math.min(3, root.devicePixelRatio || 1);
+    if (!(x > 0) || Math.abs(q.w * (q.x || cv.width / q.w) - q.w * x) < 1.5) return;
+    q.x = x;
+    q.a = css.objectFit === 'cover' ? 1 : a / Math.min(a, b);
+    q.b = css.objectFit === 'cover' ? 1 : b / Math.min(a, b);
+    const { post } = q;
+    fresh(cv, q);
+    if (post) post(cv);
+  }
+  function fresh(cv, q) {
+    const { w, h, x, fn } = q,
+      { waits } = S;
+    cv.width = Math.round(w * x * q.a);
+    cv.height = Math.round(h * x * q.b);
+    const c = cv.getContext('2d');
+    c.setTransform(x, 0, 0, x, (cv.width - w * x) / 2, (cv.height - h * x) / 2);
+    fn(c, w, h);
+    cv.again = S.waits > waits && (() => fresh(cv, q));
+  }
+
   /* ---------- everybody who is asked to look here first ---------- */
   function over(set, id, fn) {
     const old = set && set[id];
@@ -106,7 +152,8 @@
       up.stork ? 'king.stork' : '',
       up.light ? 'lamp.post' : '',
       up.sandwich ? 'sandwich' : '',
-      ...marks.map(small)
+      // and the next few on the ladder
+      ...(marks.length ? TE.data.MARKS.filter((m, i, all) => s.marks[m.id] || all.slice(Math.max(0, i - 3), i).some(q => s.marks[q.id])).map(m => small(m.id)) : [])
     ].filter(id => T()[id]);
   };
   if (S)
@@ -179,7 +226,9 @@
       step = Math.min(size * 0.15, (size * 0.9) / Math.max(1, n)),
       y = size * 0.9,
       xs = Array.from({ length: n }, (_, i) => size / 2 + (i - (n - 1) / 2) * step),
-      holes = xs.map(x => `radial-gradient(circle at ${x.toFixed(1)}px ${y.toFixed(1)}px, #0000 ${(r - 0.3).toFixed(2)}px, #000 ${(r + 0.3).toFixed(2)}px)`).join(),
+      // in shares of the picture, because some of the cards are smaller than they were painted
+      pc = v => ((v / size) * 100).toFixed(2) + '%',
+      holes = xs.map(x => `radial-gradient(${pc(r)} ${pc(r)} at ${pc(x)} ${pc(y)}, #0000 94%, #000 106%)`).join(),
       css = c.canvas.style;
     css.maskImage = css.webkitMaskImage = holes;
     css.maskClip = 'no-clip'; // the edge of the card is further out than the canvas
@@ -195,8 +244,9 @@
     return true;
   };
   // Only the shape of somebody: first his shadow has to go, or he would be larger than he is.
-  P.thin = cv => {
+  P.thin = (cv, shadow) => {
     if (!S.any) return;
+    if (shown.has(cv)) shown.get(cv).post = shadow;
     const c = cv.getContext('2d');
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);

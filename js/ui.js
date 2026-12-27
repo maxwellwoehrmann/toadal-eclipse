@@ -53,6 +53,7 @@
     }
   }
   function paint(cv, w, h, fn) {
+    if (TE.paperIcons.paint(cv, w, h, fn)) return;
     const d = Math.min(2, root.devicePixelRatio || 1);
     if (cv.width !== w * d || cv.height !== h * d) {
       cv.width = w * d;
@@ -91,7 +92,7 @@
   };
   const shadow = cv => {
     const c = cv.getContext('2d');
-    TE.paperIcons.thin(cv);
+    TE.paperIcons.thin(cv, shadow);
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-in';
