@@ -950,6 +950,7 @@
       S.flies = 0;
       S.toads = {};
       S.free = {};
+      S.young = 0;
       S.up = {};
       S.buffs = {};
       S.specials = [];
@@ -1078,6 +1079,7 @@
           w = Math.floor(a);
         S.acc.born = a - w;
         if (w) {
+          S.young = (S.young || 0) + w;
           S.free.common = (S.free.common || 0) + w; // late in a life there are some in every picture. It is all worked out again in a moment anyway
           S.run.births += w;
           S.life.births += w;

@@ -1468,7 +1468,7 @@ seed = dice;
       for (let t = 0; t < secs; t += dt) g.tick(dt);
     };
     for (const [own, lv] of [[20, 0], [200, 0], [260, 1]]) {
-      const stop = Math.min(own * X.CALL[2], X.NEED * 2 ** lv);
+      const stop = Math.min(own * X.CALL[2], X.NEED * X.MORE ** lv);
       const g = pond({ toads: { bullfrog: own }, ...(lv ? { giga: { bullfrog: { n: 1000, m: 500, o: 200, k: 6, lv } } } : {}) }),
         R = g.rares,
         r = rare(g, 4, 'bullfrog');
@@ -1536,13 +1536,13 @@ seed = dice;
     const casts = S.life.casts;
     for (let i = 0; i < 40; i++) g.tick(1);
     ok(S.life.casts === casts, 'unless you have told them not to');
-    for (const k of ['common', 'redeye']) S.free[k] = X.NEED * 2;
-    ok(R.merge('common') && ((S.free.common = X.NEED * 2), R.merge('common')) && R.merge('redeye'), 'two giga frogs');
+    for (const k of ['common', 'redeye']) S.free[k] = X.NEED * X.MORE;
+    ok(R.merge('common') && ((S.free.common = X.NEED * X.MORE), R.merge('common')) && R.merge('redeye'), 'two giga frogs');
     const big = D.toad.common.giga;
     g.gain(1e30);
     g.recalc();
     g.metamorphose();
-    ok(Object.keys(S.giga).join() === 'common' && S.giga.common.lv === 1 && D.toad.common.giga < big && R.need('common') === Math.round(X.NEED * 1.6), 'the one that has been one for longest comes with you, and has shrunk');
+    ok(Object.keys(S.giga).join() === 'common' && S.giga.common.lv === 1 && D.toad.common.giga < big && R.need('common') === Math.round(X.NEED * X.MORE * 0.8), 'the one that has been one for longest comes with you, and has shrunk');
     g.refund();
     ok(D.leadSlots === 2 && S.lead.length === 2 && R.led().length === 2, 'there is a place for your first giga frog');
     S.life.gigas = 0;
@@ -1577,7 +1577,7 @@ seed = dice;
           before = { it: its(), one: D.toad[kind].total - D.toad[kind].giga, all: D.income, births: D.births, clones: D.clones, help: D.goliath, ice: D.iceRate, total: D.total, rule: D.toad[kind].rule, others: KINDS.filter(k => k !== kind).map(k => D.toad[k].total) },
           m = R.mass(kind),
           need = R.need(kind);
-        ok(need === X.NEED * 2 ** lv && m >= need, `${kind}: number ${lv + 1} takes ${need}`);
+        ok(need === X.NEED * X.MORE ** lv && m >= need, `${kind}: number ${lv + 1} takes ${need}`);
         ok(R.merge(kind), `${kind}: ${m} become one`);
         const say = `${kind}, ${own} and ${free}${copies ? ' and copies' : ''}, number ${lv + 1}: `;
         ok(its() > before.it * (1 + 1e-9) || (!before.it && !its()), `${say}it catches ${its()}, and they caught ${before.it}`);
@@ -1592,7 +1592,7 @@ seed = dice;
         ok(g.toadCost(kind) === Math.ceil(X.TOAD[kind].cost), say + 'the price starts again');
         g.buyToad(kind, 200);
         ok(D.income >= poor * (1 - 1e-9), say + 'and nobody is sorry that there are more of them');
-        S.free[kind] = X.NEED * 2 * 2 ** lv;
+        S.free[kind] = X.NEED * X.MORE ** (lv + 1);
         g.recalc();
       }
       ok(!sane(g), kind + ': ' + sane(g));
@@ -1620,7 +1620,7 @@ seed = dice;
     ok(S.rares.length === 2 && S.eggs.length === 1 && S.box.have === 3 && S.lead[0] === a.u, 'the rare ones, the egg and the boxes stay, also the one that was still on its way');
     ok(!Object.keys(S.giga).length && !Object.keys(S.cool).length && !R.abilities().some(q => q.from === 'giga') && R.abilities().every(q => !q.left), 'giga frogs were made of toads, and toads do not');
     g.hatch('you', 'garden', a.u);
-    ok(S.me === a.u && !S.lead.length && S.body === 'you' && g.derived.x('croak.power') === 1.5, 'you may be one of them, and a rare common toad is a toad');
+    ok(S.me === a.u && !S.lead.length && S.body === 'you' && near(g.derived.x('croak.power'), X.KNACK.loud.fx(2)[0][2]), 'you may be one of them, and a rare common toad is a toad');
     ok(R.abilities().length === 1 && R.settle(R.cast('rare.' + a.u)) && !R.release(a.u) && !R.lead(a.u), 'you can do what it can do, and cannot let yourself go');
     S.body = 'goliath';
     g.hatch('', '', a.u);
@@ -1727,6 +1727,11 @@ seed = dice;
     const old = JSON.parse(JSON.stringify(g.state));
     for (const k of ['rares', 'lead', 'me', 'eggs', 'box', 'giga', 'cool', 'due']) delete old[k];
     delete old.run.pace;
+    old.life.metas = X.FROM - 1;
+    const early = TE.createGame(JSON.parse(JSON.stringify(old)), 0);
+    for (let i = 0; i < 400; i++) early.tick(0.25);
+    ok(!early.state.box.on, 'nobody loses a box before there have been two lives');
+    old.life.metas = X.FROM;
     const o = TE.createGame(old, 0);
     for (let i = 0; i < 400; i++) o.tick(0.25);
     ok(!sane(o) && o.state.box.on === 1 && o.rares.abilities().length === 0, 'an older pond finds a box like any other');
@@ -1983,8 +1988,8 @@ seed = dice;
     ok(!S.cool['rare.' + fresh.u] && !sane(g), 'and not longer');
     S.life.hatched = S.life.gigas = 1;
     g.recalc();
-    for (const [k, i] of [['peeper', 0], ['redeye', 1]]) R.lead(rare(g, 5, k, { n: { quick: 5, strong: 5 } }).u, i);
-    S.me = rare(g, 5, 'dart', { n: { quick: 5 } }).u;
+    for (const [k, i] of [['peeper', 0], ['redeye', 1]]) R.lead(rare(g, 5, k, { n: { quick: 20, strong: 5 } }).u, i);
+    S.me = rare(g, 5, 'dart', { n: { quick: 20 } }).u;
     g.recalc();
     ok(D.x('power.speed') > 5 && near(R.abilities().find(q => q.key === 'giga.goliath').secs, X.ABILITY.goliath.cool / 4), 'but there is an end to how quick anybody can be');
   }

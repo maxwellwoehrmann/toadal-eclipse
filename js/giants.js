@@ -1443,12 +1443,25 @@
   /* ---------- enough of them ---------- */
   // They cannot keep still, and they keep looking at each other. For a while there is a sign as well. It does not stay, because there is no hurry:
   // tap any of them, and it is back.
+  // A giga frog that is ready has a sign as well, if you tap it: what it can do. It does it once you have tapped the sign. It sits right behind the
+  // flies, and nobody wants to wake it every time a fly gets away.
   let sign = null;
   function offer(id, secs = 9) {
     if (!R().ready().includes(id) || V.only) return false;
     sign = { kind: id, t: 0, secs, x: 0, y: 0, w: 0, h: 0 };
     return true;
   }
+  function ask(id, secs = 5) {
+    const q = canDo(id);
+    if (!q || V.only) return false;
+    if (sign && sign.can && sign.kind === id) sign.t = Math.min(sign.t, 0.3); // it is up already, and stays a little longer
+    else sign = { kind: id, can: q.name, t: 0, secs, x: 0, y: 0, w: 0, h: 0 };
+    return true;
+  }
+  const canDo = id => R().abilities().find(q => q.key === 'giga.' + id && !(q.left > 0));
+  // Was that meant for whoever is behind the flies? Not if there is one close by that it could have been meant for, or if you are in the middle of catching them.
+  let last = -9; // when you last had one
+  const meant = (x, y, r) => V.t - last > 0.7 && !V.flies.some(f => !(f.dead || f.held || f.leaving) && Math.hypot(f.x - x, f.y - y) < r * 1.7 + (f.size || 0) * 0.5);
   function restless(q, dt) {
     if (V.calm || q.shed !== undefined || !wanting.includes(q.id)) return;
     if ((q.itch = (q.itch === undefined ? rnd(0, 1) : q.itch) - dt) > 0) return;
@@ -1479,14 +1492,15 @@
     const z = clamp(U * 0.036, 15, 25),
       k = Math.min(1, sign.t / 0.22) * Math.min(1, (sign.secs - sign.t) / 0.25),
       bob = V.calm ? 0 : Math.sin(V.t * 3.2) * z * 0.12,
-      n = TE.fmt(R().need(sign.kind)),
-      text = S().giga[sign.kind] ? 'Climb on' : 'Become one';
+      n = sign.can ? '' : TE.fmt(R().need(sign.kind)),
+      text = sign.can || (S().giga[sign.kind] ? 'Climb on' : 'Become one');
     if (k <= 0) return;
     c.save();
     c.font = `${z}px "Bagel Fat One","Baloo 2",sans-serif`;
     const a = c.measureText(n).width,
       b = c.measureText(text).width,
-      w = a + b + z * 2.1,
+      gap = n ? z * 0.55 : 0,
+      w = a + b + z * 1.5 + gap,
       h = z * 1.9;
     let [x, y] = signAt();
     x = clamp(x, w / 2 + 8, W - w / 2 - (V.lane ? 46 : 8));
@@ -1504,22 +1518,23 @@
     c.lineWidth = z * 0.34;
     c.strokeStyle = INK;
     c.stroke();
-    c.fillStyle = GOLD;
+    c.fillStyle = sign.can ? '#fff6dc' : GOLD;
     c.fill();
     c.textAlign = 'left';
     c.fillStyle = '#7a5b00';
     c.fillText(n, -w / 2 + z * 0.75, -h / 2 + z * 0.35);
     c.fillStyle = '#173f38';
-    c.fillText(text, -w / 2 + a + z * 1.3, -h / 2 + z * 0.35);
+    c.fillText(text, -w / 2 + a + z * 0.75 + gap, -h / 2 + z * 0.35);
     c.restore();
   }
-  // A tap on the sign, or on one of them while the sign is up, and that is that. A fly under your finger is still a fly.
+  // A tap on the sign, and that is that. A fly under your finger is still a fly.
   const onSign = (x, y) => sign && sign.w && Math.abs(x - sign.x) < sign.w / 2 + 10 && Math.abs(y - sign.y) < sign.h / 2 + 12;
   V.join(
     'touch',
     (x, y, r, how) => {
       if (how !== 'tap' || V.near(x, y, r).length) return false;
-      if (onSign(x, y)) return unite(sign.kind);
+      if (onSign(x, y) && sign.t > 0.15) return sign.can ? press(sign.kind) : unite(sign.kind);
+      if (!meant(x, y, r)) return false;
       // If somebody has just eaten a fly near your finger you get one as well (ghosts, in scene.js), and late in the evening that is nearly always.
       // Whoever has something to offer would never be reached, so then it has to have been right under the finger.
       const q = hitAt(x, y);
@@ -1531,7 +1546,7 @@
   );
   V.join('toad', q => {
     if (q.hero || !wanting.includes(q.id)) return false;
-    if (sign && sign.kind === q.id && sign.t > 0.3) return unite(q.id);
+    if (sign && !sign.can && sign.kind === q.id && sign.t > 0.3) return unite(q.id);
     offer(q.id, 7);
     return false; // and it answers as well
   });
@@ -1539,9 +1554,14 @@
     sign = null;
     return R().merge(id);
   }
+  function press(id) {
+    sign = null;
+    R().cast('giga.' + id);
+    return true; // and if it could not, it was still the sign that you meant
+  }
 
   /* ---------- a tap on the horizon ---------- */
-  // On a giga frog: it does what it can do, if it is ready, and otherwise it only looks at you. On a hill: they all hop, and say how many there are.
+  // On a giga frog: it asks whether it should, if it is ready, and otherwise it only looks at you. On a hill: they all hop, and say how many there are.
   function hitAt(x, y) {
     for (let i = inLine.length - 1; i >= 0; i--) {
       const q = inLine[i];
@@ -1565,13 +1585,13 @@
       const co = q.co;
       if (q.giga) {
         watch(q, x, y, shy ? 1.2 : 2.4);
-        if (shy || R().cast('giga.' + q.id)) return;
+        if (shy || !meant(x, y, V.radius || 40)) return;
+        if (ask(q.id)) return void A.sfx('ribbit', { id: q.id, pan: pan(q.x), v: 0.5 });
         q.nextBlink = 0.5;
       }
       if (!co || !co.at.length) return;
       if (shy) return hurrah(co);
       if (q.giga && !co.ready) return;
-      if (co.ready && sign && sign.kind === q.id) return void unite(q.id);
       hurrah(co);
       A.sfx('ribbit', { id: q.id, pan: pan(q.x), v: 0.6 });
       if (co.ready) return void offer(q.id, 7);
@@ -2309,7 +2329,7 @@
         q.rare = V.gliders.some(o => o.rare) ? null : leaderOf('flying');
         q.size *= (q.rare ? 1.16 : 1) * (adult.flying ? 1.1 : 1);
       }
-    if (sign && ((sign.t += dt) > sign.secs || !wanting.includes(sign.kind))) sign = null;
+    if (sign && ((sign.t += dt) > sign.secs || !(sign.can ? canDo(sign.kind) : wanting.includes(sign.kind)))) sign = null;
     stepBirds(dt);
     if (great.length) stepGreat(dt);
     if (pulled.length) stepPulled(dt);
@@ -2425,6 +2445,12 @@
     n.innerHTML = html;
     return n;
   };
+  // The copies that clawed frogs count as are not anybody, and the young who have climbed out of a Surinam toad are too young. So there are fewer
+  // here than next to the name, and it says why.
+  const without = id => {
+    const who = [R().babies(id) && 'the young', G().derived.clones && id !== 'clawed' && 'the copies'].filter(Boolean);
+    return who.length ? ', without ' + who.join(' and ') : '';
+  };
   function row(n, id) {
     if (id === 'axolotl' || !BUILD[id]) return;
     const r = R(),
@@ -2454,8 +2480,7 @@
         w = (k * 100).toFixed(1) + '%',
         more = r.calls(id);
       if (bar._w !== w) bar.firstChild.style.setProperty('--w', (bar._w = w));
-      // the copies that clawed frogs count as are not anybody, so there are fewer here than next to the name
-      set(bar.lastChild, k >= 1 ? 'That is enough of them.' : `${TE.fmt(have)} of ${TE.fmt(need)}` + (more >= 1 ? `, ${Math.round(more)} more a minute` : G().derived.clones ? ', without the copies' : ''));
+      set(bar.lastChild, k >= 1 ? 'That is enough of them.' : `${TE.fmt(have)} of ${TE.fmt(need)}` + (more >= 1 ? `, ${Math.round(more)} more a minute` : without(id)));
       bar.classList.toggle('full', k >= 1);
     }
     let b = n.nextSibling && n.nextSibling.className === 'merge' ? n.nextSibling : null;
@@ -2479,7 +2504,7 @@
       b.children[1].textContent = g ? 'Climb on' : 'Become one';
     }
     const does = id === 'surinam' ? 'carries' : 'catches'; // she does not catch anything, but there are a good many people on her back
-    set(b.lastChild, `All ${TE.fmt(have)}. ${g ? `It gets larger and ${does} more` : `One giga frog ${does} twice what they do`}, and their price starts again.`);
+    set(b.lastChild, `All ${TE.fmt(have)}. ${g ? `It gets larger and ${does} more` : `One giga frog ${does} half as much again`}, and their price starts again.`);
   }
   // A great many small ones, and a large one.
   function together(cv, id) {

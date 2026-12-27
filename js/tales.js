@@ -33,7 +33,7 @@
     odd: 'It has something that neither of its parents has. They are looking at each other.',
     army: (n, k) => `There are ${n} ${k}. They have been talking. They would like to become one.`,
     armies: 'Several kinds have had the same idea at the same time. They would each like to become one.',
-    twice: 'It catches twice what all of them did together. A new one costs what the very first one did.',
+    twice: 'It catches half as much again as all of them did together. A new one costs what the very first one did.',
     climb: 'The others have climbed on. It is larger than it was.',
     auto: 'That went off by itself. You were just about to.',
     me: 'There has only ever been one of you. That used to be a figure of speech.',

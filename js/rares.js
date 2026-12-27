@@ -20,33 +20,33 @@
   // lead: how much better its kind is with it in charge. call: how fast others turn up to join it. power: how strong its ability is.
   // weight and grow: the odds in the box. Every doubling of what you pour in multiplies the weight by grow.
   X.TIERS = [
-    { id: 'unusual', name: 'Unusual', lead: 1.2, call: 1, power: 1, knacks: 1, col: '#a9dc7c', weight: 1000, grow: 1 },
-    { id: 'rare', name: 'Rare', lead: 1.3, call: 1.25, power: 1.2, knacks: 1, col: '#7fc4ee', weight: 250, grow: 1.35 },
-    { id: 'very', name: 'Very rare', lead: 1.45, call: 1.6, power: 1.5, knacks: 2, col: '#c3a2f2', weight: 50, grow: 1.7 },
-    { id: 'legendary', name: 'Legendary', lead: 1.7, call: 2, power: 2, knacks: 2, col: '#ffd35a', weight: 8, grow: 2.1 },
-    { id: 'impossible', name: 'Impossible', lead: 2, call: 2.6, power: 2.6, knacks: 3, col: '#ff9d5c', weight: 0.6, grow: 2.5 },
-    { id: 'unheard', name: 'Unheard of', lead: 2.5, call: 3.4, power: 3.4, knacks: 3, col: '#fff6d6', weight: 0, grow: 1 } // only ever out of an egg
+    { id: 'unusual', name: 'Unusual', lead: 1.06, call: 1, power: 1, knacks: 1, col: '#a9dc7c', weight: 1000, grow: 1 },
+    { id: 'rare', name: 'Rare', lead: 1.08, call: 1.1, power: 1.1, knacks: 1, col: '#7fc4ee', weight: 250, grow: 1.35 },
+    { id: 'very', name: 'Very rare', lead: 1.12, call: 1.25, power: 1.25, knacks: 2, col: '#c3a2f2', weight: 50, grow: 1.7 },
+    { id: 'legendary', name: 'Legendary', lead: 1.18, call: 1.45, power: 1.5, knacks: 2, col: '#ffd35a', weight: 8, grow: 2.1 },
+    { id: 'impossible', name: 'Impossible', lead: 1.25, call: 1.7, power: 1.8, knacks: 3, col: '#ff9d5c', weight: 0.6, grow: 2.5 },
+    { id: 'unheard', name: 'Unheard of', lead: 1.35, call: 2, power: 2.2, knacks: 3, col: '#fff6d6', weight: 0, grow: 1 } // only ever out of an egg
   ];
 
   /* ---------- what is in its blood ---------- */
   // One out of a box has one of these. One out of an egg has two, one from each parent, and the two of them together make an ability:
   // the first says what happens (verb), the second how (mod). does: what it is good for just by being there.
   X.ELEMENTS = [
-    { id: 'storm', name: 'Storm', col: '#6f8fd8', does: 'In the rain all your toads catch 20% more.', when: 'rain', fx: [x('pond', 1.2)] },
-    { id: 'frost', name: 'Frost', col: '#9fdcf0', does: 'The pond catches 30% more than usual while you are away.', fx: [p('off.rate', 0.3)] },
-    { id: 'ember', name: 'Ember', col: '#f08a4b', does: 'Your own catches are worth 30% more.', fx: [x('hand', 1.3)] },
-    { id: 'moon', name: 'Moon', col: '#cfc6f5', does: 'At night all your toads catch 20% more.', when: 'night', fx: [x('pond', 1.2)] },
-    { id: 'gold', name: 'Gold', col: '#f2c84b', does: 'Odd flies pay 30% more.', fx: [x('special.power', 1.3)] },
-    { id: 'moss', name: 'Moss', col: '#7fae4a', does: 'Recruits turn up 30% faster.', fx: [x('call.speed', 1.3)] }
+    { id: 'storm', name: 'Storm', col: '#6f8fd8', does: 'In the rain all your toads catch 6% more.', when: 'rain', fx: [x('pond', 1.06)] },
+    { id: 'frost', name: 'Frost', col: '#9fdcf0', does: 'The pond catches 20% more than usual while you are away.', fx: [p('off.rate', 0.2)] },
+    { id: 'ember', name: 'Ember', col: '#f08a4b', does: 'Your own catches are worth 6% more.', fx: [x('hand', 1.06)] },
+    { id: 'moon', name: 'Moon', col: '#cfc6f5', does: 'At night all your toads catch 6% more.', when: 'night', fx: [x('pond', 1.06)] },
+    { id: 'gold', name: 'Gold', col: '#f2c84b', does: 'Odd flies pay 12% more.', fx: [x('special.power', 1.12)] },
+    { id: 'moss', name: 'Moss', col: '#7fae4a', does: 'Recruits turn up 20% faster.', fx: [x('call.speed', 1.2)] }
   ];
   // What the first one does. secs: what it pays, in seconds of what the pond makes. time: how long it goes on.
   X.VERBS = {
-    storm: { does: 'Lightning strikes eight flies, one after another.', secs: 40, time: 5 },
-    frost: { does: 'Every fly stops where it is for 8 seconds, and your own catches are worth 3× as much.', secs: 8, time: 8, buff: 'chill' },
-    ember: { does: 'For 10 seconds your own catches are worth twice as much, and each of them sets fire to the flies next to it.', secs: 10, time: 10, buff: 'blaze' },
-    moon: { does: 'Every fly in the sky is pulled into one large ball. You eat the ball.', secs: 40, time: 5 },
-    gold: { does: 'For 12 seconds everything anybody catches pays double.', secs: 5, time: 12, buff: 'gilt' },
-    moss: { does: 'Ten recruits or more for everybody in charge, and a minute or more off every egg.', secs: 10, time: 3, recruits: 10, older: 60 }
+    storm: { does: 'Lightning strikes eight flies, one after another.', secs: 14, time: 5 },
+    frost: { does: 'Every fly stops where it is for 8 seconds, and your own catches are worth 3× as much.', secs: 5, time: 8, buff: 'chill' },
+    ember: { does: 'For 10 seconds your own catches are worth twice as much, and each of them sets fire to the flies next to it.', secs: 4, time: 10, buff: 'blaze' },
+    moon: { does: 'Every fly in the sky is pulled into one large ball. You eat the ball.', secs: 14, time: 5 },
+    gold: { does: 'For 12 seconds everything anybody catches pays double.', secs: 6, time: 12, buff: 'gilt' },
+    moss: { does: 'Ten recruits or more for everybody in charge, and a minute or more off every egg.', secs: 4, time: 3, recruits: 10, older: 60 }
   };
   // What the second one adds.
   X.MODS = {
@@ -54,7 +54,7 @@
     frost: { does: 'It lasts 50% longer and pays 40% more.', longer: 1.5, more: 1.4 },
     ember: { does: 'The longer your streak, the more it pays, up to twice as much.', streak: 1 },
     moon: { does: 'It pays twice as much at night.', night: 2 },
-    gold: { does: 'It also pays a minute of flies.', secs: 60 },
+    gold: { does: 'It also pays twenty seconds of flies.', secs: 20 },
     moss: { does: 'It also brings eight recruits or more for everybody in charge.', recruits: 8 }
   };
   // The name of every two of them. The first is the verb.
@@ -124,29 +124,29 @@
   const more = (id, name, key, per, say, o = {}) => ({ id, name, fx: l => [x(key, 1 + per * l)], does: l => say(pc(per * l)), ...o }),
     plus = (id, name, key, per, say, o = {}) => ({ id, name, fx: l => [p(key, per * l)], does: l => say(per * l), ...o });
   X.KNACKS = [
-    more('loud', 'Loud', 'croak.power', 0.25, v => `The Big Croak catches ${v} more.`),
-    more('quick', 'Quick', 'power.speed', 0.12, v => `Abilities are ready ${v} more often.`),
-    more('strong', 'Strong', 'power.power', 0.12, v => `Abilities pay ${v} more.`),
-    more('smelly', 'Smelly', 'special.rate', 0.1, v => `Odd flies come by ${v} more often.`),
+    more('loud', 'Loud', 'croak.power', 0.2, v => `The Big Croak catches ${v} more.`),
+    more('quick', 'Quick', 'power.speed', 0.08, v => `Abilities are ready ${v} more often.`),
+    more('strong', 'Strong', 'power.power', 0.1, v => `Abilities pay ${v} more.`),
+    more('smelly', 'Smelly', 'special.rate', 0.06, v => `Odd flies come by ${v} more often.`),
     more('polite', 'Polite', 'special.stay', 0.2, v => `Odd flies stay ${v} longer.`),
-    more('sticky', 'Sticky', 'hand', 0.12, v => `Your own catches are worth ${v} more.`),
-    more('early', 'Early riser', 'pond', 0.08, v => `By day all your toads catch ${v} more.`, { when: 'day' }),
-    more('late', 'Night owl', 'pond', 0.1, v => `At night all your toads catch ${v} more.`, { when: 'night' }),
-    more('damp', 'Damp', 'rain.rate', 0.2, v => `It rains ${v} more often.`),
-    { id: 'thrifty', name: 'Thrifty', fx: l => [x('cost.toad', Math.pow(0.95, l))], does: l => `Toads cost ${pc(1 - Math.pow(0.95, l))} less.` },
-    { id: 'bendy', name: 'Bendy', fx: l => [x('cost.stretch', Math.pow(0.94, l))], does: l => `Stretches cost ${pc(1 - Math.pow(0.94, l))} less.` },
+    more('sticky', 'Sticky', 'hand', 0.05, v => `Your own catches are worth ${v} more.`),
+    more('early', 'Early riser', 'pond', 0.05, v => `By day all your toads catch ${v} more.`, { when: 'day' }),
+    more('late', 'Night owl', 'pond', 0.05, v => `At night all your toads catch ${v} more.`, { when: 'night' }),
+    more('damp', 'Damp', 'rain.rate', 0.12, v => `It rains ${v} more often.`),
+    { id: 'thrifty', name: 'Thrifty', fx: l => [x('cost.toad', Math.pow(0.98, l))], does: l => `Toads cost ${pc(1 - Math.pow(0.98, l))} less.` },
+    { id: 'bendy', name: 'Bendy', fx: l => [x('cost.stretch', Math.pow(0.98, l))], does: l => `Stretches cost ${pc(1 - Math.pow(0.98, l))} less.` },
     more('nosy', 'Nosy', 'box.rate', 0.12, v => `Boxes float by ${v} more often.`),
     plus('lucky', 'Lucky', 'box.luck', 0.4, v => `Boxes are as lucky as if you had poured in ${pc(Math.pow(2, v) - 1)} more.`),
     more('broody', 'Broody', 'egg.speed', 0.15, v => `Eggs are ready ${v} faster.`),
     more('bossy', 'Bossy', 'call.speed', 0.15, v => `Recruits turn up ${v} faster.`),
-    more('calm', 'Calm', 'pond', 0.1, v => `Once you have touched nothing for ten seconds, all your toads catch ${v} more.`, { when: 'quiet' }),
+    more('calm', 'Calm', 'pond', 0.05, v => `Once you have touched nothing for ten seconds, all your toads catch ${v} more.`, { when: 'quiet' }),
     plus('sleepy', 'Sleepy', 'off.rate', 0.12, v => `The pond catches ${pc(v)} more than usual while you are away.`),
-    plus('sharp', 'Sharp', 'crit', 0.015, v => `${+(v * 100).toFixed(1)}% more of your catches count five times.`),
-    plus('steady', 'Steady', 'streak.cap', 15, v => `Your streaks build ${v} longer.`),
-    more('motherly', 'Motherly', 'spawn', 0.02, v => `You lay ${v} more spawn.`),
-    more('generous', 'Generous', 'lead.power', 0.05, v => `Whoever is in charge makes their kind catch ${v} more.`),
-    more('proud', 'Proud', 'giga.power', 0.15, v => `Giga frogs catch ${v} more.`),
-    plus('hungry', 'Hungry', 'reflex', 0.5, v => `Your tongue catches ${v} more flies a second by itself.`),
+    plus('sharp', 'Sharp', 'crit', 0.005, v => `${+(v * 100).toFixed(1)}% more of your catches count five times.`),
+    plus('steady', 'Steady', 'streak.cap', 5, v => `Your streaks build ${v} longer.`),
+    more('motherly', 'Motherly', 'spawn', 0.01, v => `You lay ${v} more spawn.`),
+    more('generous', 'Generous', 'lead.power', 0.02, v => `Whoever is in charge makes their kind catch ${v} more.`),
+    more('proud', 'Proud', 'giga.power', 0.1, v => `Giga frogs catch ${v} more.`),
+    plus('hungry', 'Hungry', 'reflex', 0.2, v => `Your tongue catches ${v} more flies a second by itself.`),
     plus('greasy', 'Approximate', 'radius', 3, v => `You can tap ${pc(v / 34)} further from a fly and still catch it.`) // 34: how far it is without any help (core.js)
   ];
 
@@ -156,37 +156,38 @@
   // cool: how long it rests. secs: what it pays, in seconds of what the pond makes. time: how long it goes on.
   // aside: what is said about it, once, after the first time.
   X.NEED = 500;
-  X.CALL = [3, 0.035, 5]; // recruits a minute: so many, and so many more for each one there is; and how many there can be for each one you have bought
-  X.WORTH = 2; // how much better one giga frog is than everybody who went into it
+  X.MORE = 5; // and how many times as many for the next one of the same kind
+  X.CALL = [2, 0.015, 2]; // recruits a minute: so many, and so many more for each one there is; and how many there can be for each one you have bought
+  X.WORTH = 1.5; // how much better one giga frog is than everybody who went into it
   X.GROWN = 100; // when they are grown up, and start doing small tricks of their own accord
   X.ABILITIES = [
-    { id: 'common', name: 'All together', does: 'Every toad in the pond strikes at once. Nothing in the sky is left.', cool: 170, secs: 25, time: 3, best: 'streak',
+    { id: 'common', name: 'All together', does: 'Every toad in the pond strikes at once. Nothing in the sky is left.', cool: 170, secs: 9, time: 3, best: 'streak',
       aside: 'It was very quiet afterwards. Somebody said pardon.' },
-    { id: 'peeper', name: 'Sing-along', does: 'They sing it again. Tap on the beat, and it pays more.', cool: 220, secs: 45, time: 7, best: 'night',
+    { id: 'peeper', name: 'Sing-along', does: 'They sing it again. Tap on the beat, and it pays more.', cool: 220, secs: 16, time: 7, best: 'night',
       aside: 'Nobody could remember the second verse. There is no second verse.' },
-    { id: 'redeye', name: 'The stare', does: 'Every fly stops where it is for 8 seconds, and your own catches are worth 4× as much.', cool: 200, secs: 8, time: 8, buff: 'stare', best: 'night',
+    { id: 'redeye', name: 'The stare', does: 'Every fly stops where it is for 8 seconds, and your own catches are worth 4× as much.', cool: 200, secs: 5, time: 8, buff: 'stare', best: 'night',
       aside: 'It did not blink. It has a spare eyelid for that.' },
-    { id: 'bullfrog', name: 'Say aah', does: 'It breathes in, and you push the flies its way.', cool: 210, secs: 38, time: 6, best: 'odd',
+    { id: 'bullfrog', name: 'Say aah', does: 'It breathes in, and you push the flies its way.', cool: 210, secs: 14, time: 6, best: 'odd',
       aside: 'It also got one of the reeds. It says that it meant to.' },
-    { id: 'dart', name: 'Contagious', does: 'For 10 seconds every fly you catch takes its neighbours with it.', cool: 200, secs: 10, time: 10, buff: 'catching', best: 'day',
+    { id: 'dart', name: 'Contagious', does: 'For 10 seconds every fly you catch takes its neighbours with it.', cool: 200, secs: 4, time: 10, buff: 'catching', best: 'day',
       aside: 'It is going round.' },
-    { id: 'surinam', name: 'Full term', does: 'Forty common toads or more at once, and twelve recruits or more for everybody in charge.', cool: 240, secs: 15, time: 4, recruits: 12, born: 40, best: 'rain',
+    { id: 'surinam', name: 'Full term', does: 'Forty common toads or more at once, and twelve recruits or more for everybody in charge.', cool: 240, secs: 5, time: 4, recruits: 12, born: 40, best: 'rain',
       aside: 'She says that she feels a good deal lighter.' },
-    { id: 'wood', name: 'Ice age', does: 'The pond freezes over. The more cracks you make before it thaws, the more flies there are.', cool: 230, secs: 50, time: 6, best: 'ice',
+    { id: 'wood', name: 'Ice age', does: 'The pond freezes over. The more cracks you make before it thaws, the more flies there are.', cool: 230, secs: 18, time: 6, best: 'ice',
       aside: 'The last one took a hundred thousand years. Nobody had a hammer.' },
-    { id: 'cane', name: 'Double or quits', does: 'The pile of flies grows and grows, until somebody eats it. Tap to take it in time.', cool: 220, secs: 40, time: 9, best: 'day',
+    { id: 'cane', name: 'Double or quits', does: 'The pile of flies grows and grows, until somebody eats it. Tap to take it in time.', cool: 220, secs: 14, time: 9, best: 'day',
       aside: 'There is always somebody who says one more.' },
-    { id: 'spadefoot', name: 'Call the storm', does: 'It rains. If it is raining already, you say where the lightning goes.', cool: 240, secs: 40, time: 6, best: 'rain',
+    { id: 'spadefoot', name: 'Call the storm', does: 'It rains. If it is raining already, you say where the lightning goes.', cool: 240, secs: 14, time: 6, best: 'rain',
       aside: 'The storm was only calling back.' },
-    { id: 'glass', name: 'Hold your breath', does: 'Touch nothing. It pays more for every second, up to fifteen.', cool: 240, secs: 55, time: 15, best: 'quiet',
+    { id: 'glass', name: 'Hold your breath', does: 'Touch nothing. It pays more for every second, up to fifteen.', cool: 240, secs: 20, time: 15, best: 'quiet',
       aside: 'You can breathe through your skin. It does not count.' },
-    { id: 'flying', name: 'The long way down', does: 'It jumps, and you steer. Whatever it touches is caught.', cool: 210, secs: 45, time: 7, best: 'day',
+    { id: 'flying', name: 'The long way down', does: 'It jumps, and you steer. Whatever it touches is caught.', cool: 210, secs: 16, time: 7, best: 'day',
       aside: 'It has not said how it is going to get back up.' },
-    { id: 'purple', name: 'Digging', does: 'It brings up three lumps of mud, with something in each. You may have one.', cool: 260, secs: 45, time: 12, best: 'night',
+    { id: 'purple', name: 'Digging', does: 'It brings up three lumps of mud, with something in each. You may have one.', cool: 260, secs: 16, time: 12, best: 'night',
       aside: 'It would like the other two back.' },
-    { id: 'goliath', name: 'Skimming', does: 'It throws a stone across the water. Tap as it lands to make it skip again.', cool: 220, secs: 50, time: 9, best: 'dry',
+    { id: 'goliath', name: 'Skimming', does: 'It throws a stone across the water. Tap as it lands to make it skip again.', cool: 220, secs: 18, time: 9, best: 'dry',
       aside: 'There is a frog on the other side who would like it to stop.' },
-    { id: 'clawed', name: 'Same again', does: 'It does whatever ability was used last, all over again.', cool: 200, secs: 20, time: 3, best: 'after',
+    { id: 'clawed', name: 'Same again', does: 'It does whatever ability was used last, all over again.', cool: 200, secs: 7, time: 3, best: 'after',
       aside: 'You have seen this one.' }
   ];
   // When something is twice as good, in words.
@@ -450,6 +451,7 @@
   };
 
   /* ---------- the rules ---------- */
+  X.FROM = 2; // how many lives somebody has to have behind them before the first box comes along
   X.LOST = 360; // how often somebody loses a box, in seconds, on average
   X.VETERAN = 0.2; // how much better somebody is at being in charge for every giga frog they have seen through, up to five
   X.EGG = { cost: [60, 30], secs: [200, 80], rest: 240 }; // in seconds of flies, and in seconds: so many, and so many more for each step up
@@ -537,14 +539,15 @@
     const of = u => S.rares.find(r => r.u === u) || null,
       led = () => S.lead.slice(0, D.leadSlots).map(of).filter(Boolean), // if there are fewer places than there were, whoever came last has none
       active = () => [...led(), ...(S.me ? [of(S.me)] : [])].filter(Boolean),
-      mass = id => bought(id) + (S.free[id] || 0), // how many there are of a kind, without the copies
-      need = id => Math.round(X.NEED * Math.pow(2, S.giga[id] ? S.giga[id].lv : 0) * x('giga.need')), // twice as many every time
+      babies = id => (id === 'common' ? Math.min(S.young || 0, S.free.common || 0) : 0), // those who have climbed out of somebody's back. They are a week old
+      mass = id => bought(id) + (S.free[id] || 0) - babies(id), // how many there are of a kind, without the copies, and without the young
+      need = id => Math.round(X.NEED * Math.pow(X.MORE, S.giga[id] ? S.giga[id].lv : 0) * x('giga.need')), // several times as many every time
       full = () => S.rares.length >= ROOM;
 
     /* ---------- in charge ---------- */
     // What there is to add up. first: what is always true. then: what depends on the hour and the weather, once those are known.
     const strength = id => (id === 'surinam' ? 'birth.rate' : 'toad.' + id),
-      leads = r => X.TIERS[r.t].lead * (1 + X.VETERAN * Math.min(5, r.v || 0));
+      leads = r => 1 + (X.TIERS[r.t].lead - 1) * (1 + X.VETERAN * Math.min(5, r.v || 0)); // it is what they do for their kind that gets better, and not the kind
     function first() {
       D.leadSlots = 1 + (S.life.hatched ? 1 : 0) + (S.life.gigas ? 1 : 0) + add('lead.slots'); // one more for your first egg, and one for your first giga frog
       D.nests = 1 + add('nests');
@@ -662,8 +665,8 @@
     }
 
     /* ---------- one out of five hundred ---------- */
-    // It is worth twice what they were all worth together, and what they had learned it keeps. Their price starts again from the bottom,
-    // and the next time it takes twice as many.
+    // It is worth half as much again as they were all worth together, and what they had learned it keeps. Their price starts again from the
+    // bottom, and the next time it takes five times as many.
     // n: how many it is worth. m: how many went in, and o: how many of those you had bought. k: how often they had doubled. lv: how many times.
     function merge(id) {
       const n = mass(id);
@@ -674,7 +677,7 @@
         best = Math.max(k, was.k);
       S.giga[id] = { n: was.n * Math.pow(2, was.k - best) + X.WORTH * n * Math.pow(2, k - best), m: was.m + n, o: was.o + own, k: best, lv: was.lv + 1 };
       S.toads[id] = 0;
-      S.free[id] = 0;
+      S.free[id] = babies(id); // they are left where they are, and may join in when they are asked
       S.run.ready = { ...S.run.ready, [id]: 0 };
       S.run.joined = { ...S.run.joined, [id]: 0 }; // and a king may bring as many along as before
       S.life.gigas = (S.life.gigas || 0) + 1;
@@ -767,6 +770,7 @@
       if (r.born) {
         const n = Math.round(Math.max(r.born, (D.births || 0) * 60) * t.power);
         S.free.common = (S.free.common || 0) + n;
+        S.young = (S.young || 0) + n;
         t.born = n;
         touch();
       }
@@ -774,7 +778,7 @@
       if (r.older) for (const e of S.eggs) older(e, r.older * t.power);
       if (q.row.id === 'spadefoot' && !D.raining && x('never.rain') === 1) {
         rain(40 * x('rain.len'));
-        t.secs = 15;
+        t.secs = 5;
       }
       if (q.row.id === 'cane') t.pot = 0.3; // what is in the pile so far, as a share of what there could be
       if (q.row.id === 'purple') t.lumps = mix([{ what: 'flies', k: 1.4 }, { what: 'odd', k: 0.6 }, { what: S.box.have < D.boxRoom && Math.random() < 0.35 ? 'box' : 'worm', k: 0.5 }]);
@@ -1087,7 +1091,7 @@
       dt = beat;
       beat = 0;
       S.run.pace += (D.income * off - S.run.pace) * (1 - Math.exp(-dt / LATELY));
-      if (!B.on && (S.life.metas || S.run.made >= 2e5)) {
+      if (!B.on && S.life.metas >= X.FROM) {
         B.on = 1; // somebody has lost one
         B.next = 30;
       }
@@ -1113,7 +1117,7 @@
           had = S.free[id] || 0;
         S.acc['call.' + id] = a - w;
         if (!w) continue;
-        S.free[id] = Math.min(had + w, Math.max(had, enough(id) - bought(id)));
+        S.free[id] = Math.min(had + w, Math.max(had, enough(id) - bought(id) + babies(id)));
         if (loud && S.free[id] > had) emit('recruit', { kind: id, n: S.free[id] - had, by: (led().find(r => r.k === id) || led().find(r => r.w === id)).u });
       }
       const told = (S.run.ready = S.run.ready || {}),
@@ -1167,7 +1171,7 @@
     if (!S.life.seen) S.rares.forEach(note);
     return {
       first, then, tick, meta, wake,
-      of, led, active, mass, need, ready, calls, now, leads, strength, full, room: ROOM,
+      of, led, active, mass, babies, need, ready, calls, now, leads, strength, full, room: ROOM,
       lead, unlead, merge, recruit,
       abilities, cast, settle, worth, dare, dig, open,
       minute, least, luck, patience, odds, keepBox, fetchBox, openBox,
@@ -1262,6 +1266,8 @@
     S.toads = table(S.toads);
     S.free = table(S.free);
     for (const t of [S.toads, S.free]) for (const k in t) t[k] = whole(t[k], 0, LOTS);
+    // In a pond from before anybody kept count, all of them were born there.
+    S.young = Math.min(S.free.common || 0, S.young === undefined ? S.run.births || 0 : whole(S.young, 0, LOTS));
     for (const k of ['boxes', 'hatched', 'laid', 'gigas', 'casts', 'freed', 'tier']) if (has(S.life, k)) S.life[k] = whole(S.life[k], 0, LOTS);
     for (const k of ['giga', 'grown', 'seen']) if (has(S.life, k)) S.life[k] = table(S.life[k]);
     S.run.pace = num(S.run.pace, 0, LOTS);
