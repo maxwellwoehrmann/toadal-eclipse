@@ -203,7 +203,7 @@ const fresh = () => {
   ok(u.cost > 100 * X.UP.hold.cost && u.cost < X.UP.blink.cost, 'it comes long after sweeping, and before the first life is over');
   S.run.made = u.need[1];
   g.noKeys = true;
-  ok(!open() && !g.buyUp('bar') && !g.saveFor('up', 'bar', 1), 'it is not for sale to somebody with nothing but a screen');
+  ok(!open() && !g.buyUp('bar') && !g.goalCost({ k: 'up', id: 'bar', n: 1 }), 'it is not for sale to somebody with nothing but a screen');
   g.noKeys = false;
   ok(open() && g.buyUp('bar') && g.derived.bar && !open(), 'and it is as soon as there is a keyboard');
   S.up = {};
