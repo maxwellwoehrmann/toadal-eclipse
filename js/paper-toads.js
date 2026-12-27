@@ -699,13 +699,14 @@
     if (puff > 0.3 && !has(pre + 'puff', 'puff1')) open = Math.max(open, 0.5);
     const busy = out || hangs || open > 0.06 || gulp > 0.1 || puff > 0.1 || (pose.hats && pose.hats.length) || pose.awake || pose.wide > 0.3 || (who && (who.hop > 1 || who.at || who.away || who.show || who.on));
     if (m && busy) m.front = V.t;
+    // Whatever else he is doing: a tongue comes out of an open mouth, and there is one picture that has it.
+    if (out && has(pre + 'open', 'lick')) return set(pre + 'open', 'lick');
     if (who) {
       const own = moment(id, pose, who, m, blink, small);
       if (own) return set(own[0], own[1]);
     }
     if (hangs && small && has(id + '.far', 'hanging')) return set(id + '.far', 'hanging');
     if (hangs && has(pre + 'hang', 'hang1')) return set(pre + 'hang', Math.sin((pose.t || 0) * 7) < 0 ? 'hang1' : 'hang2');
-    if (out && has(pre + 'open', 'lick')) return set(pre + 'open', 'lick');
     if (open > (has(pre + 'open') ? 0.6 : 0.3) && small && has(id + '.far', 'open')) return set(id + '.far', 'open');
     if (open > 0.06 && has(pre + 'open', 'half')) return set(pre + 'open', open > 0.6 ? 'all' : 'half');
     if (puff > 0.1 && has(pre + 'puff', 'puff1')) return set(pre + 'puff', puff < 0.3 ? 'puff1' : puff < 0.55 ? 'puff2' : 'puff3');
@@ -723,6 +724,22 @@
   }
   // Somebody a few dots across is made of fewer pieces. But that cut is for so many dots, and larger than that it would be blurred.
   const tiny = (id, px) => has(id + '.far') && (px < TE.sheets.grain(id + '.far') * 110 || !has(id + '.P.rest'));
+  // One picture, on his own dots. up: so many of them his upper part has gone up with a breath.
+  function lay(c, { cv, x, y, up }) {
+    if (!up) return void c.drawImage(cv, x, y);
+    const h = Math.round(cv.height * 0.62);
+    c.drawImage(cv, 0, h - up, cv.width, cv.height - h + up, x, y + h - up, cv.width, cv.height - h + up);
+    c.drawImage(cv, 0, 0, cv.width, h, x, y - up, cv.width, h);
+  }
+  // Who has been painted just now, from the back to the front: a tongue has to know who sits in front of the mouth it comes out of.
+  const row = [];
+  function sits(c, m, it) {
+    const V = TE.scene;
+    if (c !== V.c) return;
+    if (row.t !== V.t || row.length > 300) row.length = 0;
+    row.t = V.t;
+    m.no = row.push(it);
+  }
   function small(c, id, x, y, size, pose, dots, z, who, fit) {
     const A = T().casts[id],
       V = TE.scene,
@@ -744,6 +761,7 @@
     c.setTransform(...at.M);
     // He breathes by a dot: his upper part goes up, and the row it stood on is laid down twice. Nothing gets blurred by that.
     const up = !who || !at.plain || frame === 'lick' || pose.dangle || V.calm ? 0 : Math.round(clamp((airs / 0.055 + 1) / 2) * Math.max(1, u * 0.9));
+    const it = { q: who, M: at.M, cv, x: s.x, y: s.y, up, clear: !!thin || c.globalAlpha < 0.95 }; // clear: one sees through him
     if (thin && thing === id + '.P.rest') {
       // what is left of it: an outline, two eyes and its lunch
       const f = Math.min(1, thin / 0.62),
@@ -752,11 +770,8 @@
       c.drawImage(cv, s.x, s.y);
       c.globalAlpha = Math.min(1, f * 1.6);
       c.drawImage(lit(g.key, g.cv, z, share), g.x, g.y);
-    } else if (up) {
-      const h = Math.round(cv.height * 0.62);
-      c.drawImage(cv, 0, h - up, cv.width, cv.height - h + up, s.x, s.y + h - up, cv.width, cv.height - h + up);
-      c.drawImage(cv, 0, 0, cv.width, h, s.x, s.y - up, cv.width, h);
-    } else c.drawImage(cv, s.x, s.y);
+    } else lay(c, it);
+    if (m) sits(c, m, it);
     if (pose.glow > 0.02) {
       const a = c.globalAlpha;
       c.globalCompositeOperation = 'lighter';
@@ -1109,8 +1124,10 @@
       way = shut ? 'shut' : Math.abs(e.x) > 0.5 && Math.abs(e.x) > Math.abs(e.y) * 0.8 ? (e.x < 0 ? 'left' : 'right') : e.y < -0.5 ? 'up' : e.y > 0.6 ? 'down' : 'rest',
       put = (thing, frame, dx = 0, dy = 0, k = 1) => {
         if (!has(thing, frame)) return;
-        const s = TE.sheets.cut(thing, px * k, frame, 100);
-        c.drawImage(lit(s.key, s.cv, z, share), Math.round(dx * u) + s.x, Math.round(dy * u) + s.y);
+        const s = TE.sheets.cut(thing, px * k, frame, 100),
+          cv = lit(s.key, s.cv, z, share);
+        c.drawImage(cv, Math.round(dx * u) + s.x, Math.round(dy * u) + s.y);
+        if (who && !dx) sits(c, mind(who), { q: who, M: at.M, cv, x: s.x, y: s.y, up: 0, clear: c.globalAlpha < 0.95 });
       };
     if (who) Object.assign(mind(who), { id, u, lv: 0, H: A.heads && A.heads[0], A, nod: 0, z, M: at.M, plain: at.plain, seen: V.t });
     c.save();
@@ -1290,12 +1307,14 @@
     // the others that came along with the first, one behind the other, and those that were on it before
     g.load.slice(1).forEach((f, i) => flies.push([f, len - (i + 1) * Math.min(26, (len * 0.7) / g.load.length), f.size * dot * (0.6 + 0.4 * g.k), (i % 2 ? 1 : -1) * 5 * m.u]));
     for (const b of g.riders) if (b.t > 0) flies.push([b, len * (1 - clamp(b.t / 0.17)), b.size * dot * (1 - 0.5 * clamp(b.t / 0.17))]);
-    tongue(c, q, m, M, path, k, load, {
-      ink: V.ink && V.ink(q),
-      lag: load ? 0 : g.t < g.out ? 1 : 0.5,
-      size: lerp(1, Math.min(1, 0.45 / path.fk), Math.pow(gone, 0.8)),
-      flies
-    });
+    behind(c, q, m, m.A.mouth.root[0] * m.u, (Math.max(...m.H.rim.map(p => p[1])) - (path.over ? 6 : 0)) * m.u + lift, (c, M) =>
+      tongue(c, q, m, M, path, k, load, {
+        ink: V.ink && V.ink(q),
+        lag: load ? 0 : g.t < g.out ? 1 : 0.5,
+        size: lerp(1, Math.min(1, 0.45 / path.fk), Math.pow(gone, 0.8)),
+        flies
+      })
+    );
     if (load) m.last = coatOf(load);
     return true;
   };
@@ -1307,6 +1326,69 @@
     const V = TE.scene,
       list = V.tongues.filter(g => !g.over && !g.q.hero).map(g => g.q);
     return list.length <= FEW || list.sort((a, b) => b.v - a.v).indexOf(q) < FEW;
+  }
+  // Tongues are laid down when everybody has been painted. If somebody sits in front of this mouth, the tongue comes up from behind him, and not out of
+  // his forehead: what he looks like is cut out of it. paint(c, M) lays it down; rx, ry: where it begins, in the dots of q.
+  let loose = null;
+  function behind(c, q, m, rx, ry, paint) {
+    const hit = [],
+      [a, b, cx, d, e, f] = m.M,
+      x0 = a * rx + cx * ry + e,
+      y0 = b * rx + d * ry + f;
+    let l = 1e9,
+      t = 1e9,
+      r = 0,
+      z = 0;
+    if (!q.hero && m.no && row[m.no - 1] && row[m.no - 1].q === q)
+      for (let i = m.no; i < row.length; i++) {
+        const o = row[i],
+          k = Math.hypot(o.M[0], o.M[1]),
+          x = o.M[4] + o.x * k,
+          y = o.M[5] + (o.y - o.up) * k,
+          w = o.cv.width * k,
+          h = (o.cv.height + o.up) * k;
+        if (o.q === q || o.clear || x0 < x || x0 > x + w || y0 < y || y0 > y + h) continue;
+        hit.push(o);
+        l = Math.min(l, x);
+        t = Math.min(t, y);
+        r = Math.max(r, x + w);
+        z = Math.max(z, y + h);
+      }
+    if (!hit.length) return paint(c, m.M);
+    l = Math.max(0, Math.floor(l) - 4);
+    t = Math.max(0, Math.floor(t) - 4);
+    const w = Math.min(c.canvas.width, Math.ceil(r) + 4) - l,
+      h = Math.min(c.canvas.height, Math.ceil(z) + 4) - t;
+    if (!(w > 0 && h > 0)) return paint(c, m.M);
+    // where he is not, as always
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.beginPath();
+    c.rect(0, 0, c.canvas.width, c.canvas.height);
+    c.rect(l, t, w, h);
+    c.clip('evenodd');
+    paint(c, m.M);
+    c.restore();
+    // and where he is, on a sheet of its own
+    if (!loose) loose = document.createElement('canvas').getContext('2d');
+    const s = loose;
+    if (s.canvas.width < w) s.canvas.width = w;
+    if (s.canvas.height < h) s.canvas.height = h;
+    const off = ([a, b, c, d, e, f]) => [a, b, c, d, e - l, f - t];
+    s.setTransform(1, 0, 0, 1, 0, 0);
+    s.clearRect(0, 0, w, h);
+    paint(s, off(m.M));
+    s.save();
+    s.globalCompositeOperation = 'destination-out';
+    for (const o of hit) {
+      s.setTransform(...off(o.M));
+      lay(s, o);
+    }
+    s.restore();
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(s.canvas, 0, 0, w, h, l, t, w, h);
+    c.restore();
   }
   // x, y: where it is going, on this canvas. w: half as wide as it is, in pixels.
   function slim(c, q, m, x, y, k, w, ink, g) {
@@ -1329,17 +1411,10 @@
       cx = b[0] + (tx - b[0]) * 0.15,
       cy = b[1] - (over ? -0.3 : 0.42) * d * k,
       big = 900;
-    c.save();
-    c.setTransform(...M);
-    if (H.slit) {
-      c.fillStyle = '#170d15';
-      c.fill(trace(m.id + 'slit' + u, [...H.rim, ...H.roof.slice().reverse()], u));
-    }
-    if (!over || H.slit) {
-      // it comes up from behind the lower lip, or down from behind the upper one
+    // it comes up from behind the lower lip, or down from behind the upper one
+    const lips = c => {
       const L = over ? H.roof : H.rim,
         end = (over ? big : -big) * u;
-      c.save();
       c.beginPath();
       L.forEach((p, i) => (i ? c.lineTo(p[0] * u, p[1] * u) : c.moveTo(p[0] * u, p[1] * u)));
       c.lineTo(big * u, L[n][1] * u);
@@ -1348,33 +1423,46 @@
       c.lineTo(-big * u, L[0][1] * u);
       c.closePath();
       c.clip();
-    }
-    TE.tongue.strip(
-      c,
-      [
-        [a[0] * u, a[1] * u, over ? 0.9 : H.slit ? 1.7 : 2.1],
-        [b[0] * u, b[1] * u, 1.35],
-        [cx * u, cy * u, tx * u, ty * u]
-      ],
-      w * V.dpr,
-      ink || V.PINK
-    );
-    if (over) {
-      // where it comes from it is dark
-      const z = w * V.dpr * 1.5;
-      c.fillStyle = 'rgba(46,12,28,.55)';
-      c.fillRect(a[0] * u - z, a[1] * u - 1, 2 * z, (b[1] - a[1]) * u * (H.slit ? 0.8 : 0.55) + 1);
-    }
-    if (over && H.slit) c.restore();
-    // the first one at the end of it. On yours the others hang one behind the other, on everybody else's nobody can count them
-    const hang = (f, v, z) => {
-      const e = 1 - v;
-      TE.flies.drawFly(c, f.id, (e * e * b[0] + 2 * v * e * cx + v * v * tx) * u, (e * e * b[1] + 2 * v * e * cy + v * v * ty) * u, f.size * V.dpr * z, 0, 0, undefined, '', f);
     };
-    if (g && g.load) g.load.forEach((f, i) => hang(f, q.hero ? 1 - Math.min(0.8, i * Math.min(0.12, 0.8 / g.load.length)) : 1, 0.5 + 0.5 * Math.min(1, k * 1.8)));
-    if (g && g.riders && q.hero) for (const f of g.riders) if (f.t > 0) hang(f, 1 - clamp(f.t / 0.17), 1 - 0.5 * clamp(f.t / 0.17));
-    if (!over) c.restore();
-    c.restore();
+    behind(c, q, m, (a[0] + b[0]) * 0.5 * u, (over ? (a[1] + b[1]) * 0.5 : low) * u, (c, M) => {
+      c.save();
+      c.setTransform(...M);
+      if (H.slit) {
+        c.fillStyle = '#170d15';
+        c.fill(trace(m.id + 'slit' + u, [...H.rim, ...H.roof.slice().reverse()], u));
+      }
+      if (!over || H.slit) lips(c);
+      TE.tongue.strip(
+        c,
+        [
+          [a[0] * u, a[1] * u, over ? 0.9 : H.slit ? 1.7 : 2.1],
+          [b[0] * u, b[1] * u, 1.35],
+          [cx * u, cy * u, tx * u, ty * u]
+        ],
+        w * V.dpr,
+        ink || V.PINK
+      );
+      if (over) {
+        // where it comes from it is dark
+        const z = w * V.dpr * 1.5;
+        c.fillStyle = 'rgba(46,12,28,.55)';
+        c.fillRect(a[0] * u - z, a[1] * u - 1, 2 * z, (b[1] - a[1]) * u * (H.slit ? 0.8 : 0.55) + 1);
+      }
+      c.restore();
+    });
+    if (g && (g.load || g.riders)) {
+      c.save();
+      c.setTransform(...M);
+      if (!over) lips(c);
+      // the first one at the end of it. On yours the others hang one behind the other, on everybody else's nobody can count them
+      const hang = (f, v, z) => {
+        const e = 1 - v;
+        TE.flies.drawFly(c, f.id, (e * e * b[0] + 2 * v * e * cx + v * v * tx) * u, (e * e * b[1] + 2 * v * e * cy + v * v * ty) * u, f.size * V.dpr * z, 0, 0, undefined, '', f);
+      };
+      if (g.load) g.load.forEach((f, i) => hang(f, q.hero ? 1 - Math.min(0.8, i * Math.min(0.12, 0.8 / g.load.length)) : 1, 0.5 + 0.5 * Math.min(1, k * 1.8)));
+      if (g.riders && q.hero) for (const f of g.riders) if (f.t > 0) hang(f, 1 - clamp(f.t / 0.17), 1 - 0.5 * clamp(f.t / 0.17));
+      c.restore();
+    }
     return true;
   }
 

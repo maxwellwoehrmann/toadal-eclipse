@@ -2689,13 +2689,14 @@
       n = TE.light.night,
       F = TE.finale;
     // the first one has not arrived until the ending says so
-    for (let i = Math.min(s.golden, 34) - 1; i >= (F && F.on && F.long ? 1 : 0); i--) {
-      const x = W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885),
-        y = waterY(i ? -0.05 + (i % 4) * 0.035 : -0.02) - H * 0.012,
-        z = U * (i ? 0.058 : 0.08),
+    const from = F && F.on && F.long ? 1 : 0,
+      seat = i => [W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885), waterY(i ? -0.05 + (i % 4) * 0.035 : -0.02) - H * 0.012, U * (i ? 0.058 : 0.08)],
+      laid = TE.paperFx.pools(c, from, Math.min(s.golden, 34), seat, i => S.play['golden' + i]);
+    for (let i = Math.min(s.golden, 34) - 1; i >= from; i--) {
+      const [x, y, z] = seat(i),
         lamp = S.play['golden' + i] ? 1 + S.play['golden' + i].glow : 1;
-      c.globalAlpha = Math.min(1, (0.2 + 0.16 * n) * lamp);
-      c.drawImage(TE.light.glow('water'), x - z * 1.5 * lamp, y - z * (0.4 + 1.5 * lamp), z * 3 * lamp, z * 3 * lamp);
+      if (!laid) c.globalAlpha = Math.min(1, (0.2 + 0.16 * n) * lamp);
+      if (!laid) c.drawImage(TE.light.glow('water'), x - z * 1.5 * lamp, y - z * (0.4 + 1.5 * lamp), z * 3 * lamp, z * 3 * lamp);
       c.globalAlpha = 1;
       drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0, sits: i }, S.dpr, 'near', sideOf({ x }));
     }
