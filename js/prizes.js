@@ -66,6 +66,7 @@
     c.save();
     c.globalAlpha = clamp(t / 0.03, 0, 1) * clamp((0.52 - t) / 0.12, 0, 1);
     c.translate(o.x, p.y + (o.y - p.y) * (1 - 0.25 * q.sq));
+    if (TE.paperIcons.heart(c, z)) return void c.restore();
     // seen through the skin
     oval(c, 0, 0, z * 1.75, z * 1.6);
     c.fillStyle = `rgba(255,214,150,${0.3 + 0.35 * k})`;

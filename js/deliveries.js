@@ -151,6 +151,7 @@
       x = V.W * KING + L.x + 14 * s,
       y = lerp(-U * 0.05, V.waterY(0) - 56 * s, k * k);
     distant(c, x, y, U * 0.06, g => {
+      if (TE.paperIcons.crown(g, x, y, s, k)) return;
       g.translate(x, y);
       g.rotate(-0.1 + (1 - k) * 0.5);
       g.scale(s * 0.88, s * 0.88);
@@ -196,6 +197,7 @@
   }
   const FEATHERS = [[-6, 4], [8, -8], [34, -13], [66, -8], [86, 4], [70, 9], [52, 14], [28, 16], [6, 13]];
   function wing(g, x, y, k, turn, col) {
+    if (TE.paperIcons.pinion(g, x, y, k, turn, col !== '#fdfaf0')) return;
     const edge = () => {
       g.beginPath();
       smooth(g, FEATHERS);
@@ -311,7 +313,7 @@
       c.drawImage(g, x - U * 0.035 + Math.sin(V.t * 1.6) * 1.5, V.hz * V.H, U * 0.07, U * 0.2);
     }
     c.globalAlpha = ramp(t, LEAD, LEAD + 0.25);
-    c.drawImage(lampStamp(on > 0.5, z), x - 30 * z, y - 20 * z, 60 * z, 130 * z);
+    if (!TE.paperIcons.lamp(c, S().pond === 'garden', on > 0.5, x, y, z)) c.drawImage(lampStamp(on > 0.5, z), x - 30 * z, y - 20 * z, 60 * z, 130 * z);
     c.globalAlpha = 1;
     // the moths. He does it for them
     if (t < 1 || L.night + L.dusk < 0.5) return;
