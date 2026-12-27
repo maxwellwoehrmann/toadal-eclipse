@@ -720,19 +720,25 @@
       h = V.hero;
     return !!h && Math.abs(x - h.x) < h.size * 0.95 && y < h.y + h.size * 0.3 && y > V.topOf(h).y - h.size * 0.4; // with the first of your hats
   };
-  // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller.
+  // The Moon is cream as well, and in front of her there are dark clouds: at night, and in the rain, no letter of either paper can be read all the way across her.
+  const onHer = p => {
+    const m = TE.cut.ground && TE.cut.ground.moon,
+      far = p.size * (0.3 + 0.27 * String(p.text).length);
+    return (
+      !!m &&
+      ((TE.scene.bg.light().night || 0) > 0.25 || TE.scene.air.rain > 0.3) &&
+      Math.abs(p.x - m[0]) < m[2] + far &&
+      p.y > m[1] - m[2] - p.size * 0.4 &&
+      p.y < m[1] + m[2] + p.size * 3
+    );
+  };
+  // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller. strip: across you, across her, and what your toads
+  // catch, which is written small and was lost among the flies by day.
   function pop(c, p) {
     if (!on) return false;
-    if (p._you === undefined) p._you = onYou(p.x, p.y);
-    word(
-      c,
-      p.x + p.dx,
-      p.y + p.dy,
-      p.text,
-      p.size * TE.cut.size(p.t / p.life),
-      p.col,
-      p._you ? { keep: p, strip: 2 } : p.size < 24 ? { keep: p, strip: 0 } : { keep: p }
-    ); // what your toads catch is written small, and by day it was lost among the flies
+    if (p._strip === undefined) p._strip = onYou(p.x, p.y) || onHer(p) ? 2 : p.size < 24 ? 0 : null;
+    const z = p.size * TE.cut.size(p.t / p.life);
+    word(c, p.x + p.dx, p.y + p.dy, p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
     return true;
   }
   // Every other line that somebody writes on the pond (scene.js, V.text). edge 0: it lies on a badge, and there it needs neither a shadow nor a strip.
