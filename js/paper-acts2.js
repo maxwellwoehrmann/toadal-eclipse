@@ -1413,4 +1413,389 @@
     c.drawImage(p.cv, p.l, p.t, p.w, p.h);
     return true;
   };
+
+  /* ---------- what the giants do ---------- */
+  // Bits and puffs keep the colour whoever throws them has given them: mud is mud, and breath is not sand.
+  const SOIL = ['#4b3a2a', '#6a5340', '#34271c'];
+  if (TE.paperFx) {
+    TE.paperFx.own = (c, b) => {
+      const i = SOIL.indexOf(b.col);
+      if (i < 0) return false;
+      const r = b.s * (b.life - b.t < 0.1 ? 0.8 : 1.35),
+        a = Math.floor(b.t * b.spin * 1.6 + b.s * 40) * 0.9;
+      lay(c, way(round(5, (q, j) => [b.x + Math.cos(q + a) * r * (j % 2 ? 1 : 0.76), b.y + Math.sin(q + a) * r * (j % 2 ? 0.7 : 0.9)])), ['#5a4330', '#7a5b40', '#3f2e21'][i], thick() * 0.7);
+      return true;
+    };
+    for (const [of, l] of Object.entries({ white: ['232,249,255', '236,232,255', '240,252,255', '246,242,238', '238,240,236', '240,236,230', '244,238,232'], cream: ['255,248,214', '255,238,222', '255,244,226'], mint: ['214,232,176'] })) for (const q of l) TE.paperFx.PUFFS[q] = of;
+  }
+
+  /* ---------- water that stands up ---------- */
+  // Two sheets, one behind whoever is in it and one in front, cut into points. At the end there are only the points.
+  P.curtain = (c, s, front, of) => {
+    if (!on()) return false;
+    const p = s.t / s.life,
+      n = s.n + (front ? 1 : 0),
+      up = Math.sin(Math.pow(p, 0.5) * Math.PI) * s.h * (front ? 0.72 : 1),
+      R = s.r * (0.8 + 0.42 * (1 - Math.pow(1 - p, 3))),
+      at = (a, k) => [s.x - Math.cos(a) * R * (1 + 0.24 * k), s.y + (front ? 1 : -1) * Math.sin(a) * R * 0.3 - up * k],
+      apart = p > 0.62,
+      e = thick();
+    if (up < 1 || p > 0.97) return true;
+    const w = Math.PI / n,
+      points = (tall, slim) =>
+        Array.from({ length: n }, (_, i) => {
+          const a = w * (i + 0.5 + 0.16 * Math.sin(i * 3.1 + s.seed)),
+            k = tall * (0.6 + 0.4 * Math.sin(i * 2.4 + s.seed + (front ? 2 : 0))) * (0.62 + 0.38 * Math.sin(a)),
+            g = w * 0.42 * slim;
+          return { a, k, g };
+        }),
+      sheet = (tall, slim) => {
+        if (apart) return ways(points(tall, slim * (1.7 - p)).filter((_, i) => p < 0.85 || i % 2).map(({ a, k, g }) => [at(a - g * 0.7, k * 0.42), at(a - g * 0.3, k * 0.86), at(a + g * 0.1, k), at(a + g * 0.5, k * 0.8), at(a + g * 0.6, k * 0.4), at(a, k * 0.24)]));
+        const L = [at(0, 0)];
+        points(tall, slim).forEach(({ a, k, g }, i) => {
+          L.push(at(a - g, k * 0.45), at(a - g * 0.45, k * 0.9), at(a + g * 0.12, k), at(a + g * 0.6, k * 0.82), at(a + g, k * 0.42));
+          if (i < n - 1) L.push(at(w * (i + 1), tall * 0.17 * (1 - p)));
+        });
+        L.push(at(Math.PI, 0));
+        for (let i = 1; i < 6; i++) L.push(at(Math.PI * (1 - i / 6), -0.05));
+        return way(L);
+      },
+      [light, dark] = of,
+      ground = both(dark, '#2f6a6d', s.of === 'water' ? 0.3 : 0);
+    if (!front) {
+      lay(c, sheet(1, 1.1), ground, e);
+      return true;
+    }
+    lay(c, sheet(1, 1), both(light, dark, 0.45), e);
+    lay(c, sheet(0.62, 0.62), light, e * 0.7);
+    return true;
+  };
+  // Where somebody goes into the water there is a sliver of light on it, round the front of them.
+  P.wet = (c, x, y, w) => {
+    if (!on()) return false;
+    const L = Array.from({ length: 13 }, (_, i) => {
+      const a = -0.2 + (i / 12) * (Math.PI + 0.4);
+      return [x + Math.cos(a) * w * 1.02, y + Math.sin(a) * w * 0.15];
+    });
+    const n = L.length - 1,
+      z = Math.max(2, w * 0.034),
+      side = d => L.map(([a, b], i) => [a, b + d * z * Math.sin((i / n) * Math.PI) * (0.8 + 0.4 * hash(i, 3))]);
+    lay(c, way([...side(0.5), ...side(-0.5).reverse()]), '#d6e8d6', thick() * 0.7, { edge: 0 });
+    return true;
+  };
+
+  /* ---------- the flying frog ---------- */
+  // The air, coming off the ends of it: strips, pointed at both ends.
+  P.streak = (c, L, w, fast) => {
+    if (!on()) return false;
+    if (L.length < 3) return true;
+    const n = L.length - 1,
+      side = d =>
+        L.map((p, i) => {
+          const a = L[Math.max(0, i - 1)],
+            b = L[Math.min(n, i + 1)],
+            l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+            z = (d * w * (0.5 + fast) * Math.sin(((i + 0.4) / (n + 0.8)) * Math.PI)) / l;
+          return [p[0] - (b[1] - a[1]) * z, p[1] + (b[0] - a[0]) * z];
+        });
+    lay(c, way([...side(1), ...side(-1).reverse()]), '#e8f0e2', thick() * 0.7, { edge: 0 });
+    return true;
+  };
+
+  /* ---------- the goliath frog ---------- */
+  // A stone, flat enough, in eight steps of going round once. 100 is how wide it is.
+  const GROWS = [[0.3, -13, 24, 11, 1], [1.5, 7, 12, 6, 0], [2.7, -7, 18, 9, 1], [3.8, 5, 13, 7, 0], [4.9, -14, 20, 10, 1], [5.6, 11, 10, 5, 0]];
+  const flint = (h, i, grey) => {
+    const G = grey ? '#9aa39e' : '#7d8a86',
+      p = h.piece([[-50, 2], [-45, -11], [-26, -21], [1, -25], [27, -20], [46, -9], [50, 4], [41, 15], [20, 21], [-5, 23], [-30, 19], [-45, 12]], G, { lift: 2.2, edge: 1, v: -0.25 });
+    h.on(p, () => {
+      h.piece([[-56, -16], [-40, -8], [-10, -4], [20, -6], [44, -5], [60, -14], [40, -40], [-40, -40]], G, { v: 0.35, lift: 0.8, edge: 0.4 });
+      for (const [b, y, w, l, moss] of GROWS) {
+        const a = (i / 8) * TAU + b,
+          f = Math.cos(a);
+        if (f > 0.1) h.piece(ell(Math.sin(a) * 47, y, w * f + 2, l, 0, 9), moss ? (grey ? '#b9c1b8' : '#7e9b45') : G, { lift: 0.8, edge: 0.4, v: moss ? 0 : -0.6 });
+      }
+    });
+  };
+  P.stone = (c, x, y, r, a, tip, grey) => {
+    if (!on()) return false;
+    const i = ((Math.floor((a / TAU) * 8) % 8) + 8) % 8,
+      k = Math.ceil(((r * 2 * V.dpr) / 100) * 16) / 16,
+      key = `stone${i}${grey ? 'g' : ''}@${k}.${V.dpr}`;
+    if (!kept.has(key)) kept.set(key, cut(key, -58, -34, 114, 66, k, h => flint(h, i, grey), 9));
+    const p = kept.get(key),
+      z = (r * 2) / 100;
+    c.save();
+    c.translate(x, y);
+    c.rotate(tip);
+    c.drawImage(P.lit(p), p.l * z, p.t * z, p.w * z, p.h * z);
+    c.restore();
+    return true;
+  };
+  // The hoop that closes in on the place where it is going to land. When it has shut, that is the moment.
+  P.cue = (c, x, y, R, w, now, k) => {
+    if (!on()) return false;
+    const parts = 4,
+      gap = now ? 0 : 0.3 * (1 - k) + 0.06,
+      e = thick(),
+      ways4 = (d, z) =>
+        ways(
+          Array.from({ length: parts }, (_, i) => {
+            const a0 = (i / parts) * TAU + gap,
+              a1 = ((i + 1) / parts) * TAU - gap,
+              L = (q, b) => Array.from({ length: 10 }, (_, j) => { const a = lerp(a0, a1, (b ? 9 - j : j) / 9); return [x + Math.cos(a) * (R + q), y + Math.sin(a) * (R + q) * 0.34]; });
+            return [...L(d + z / 2), ...L(d - z / 2, true)];
+          })
+        );
+    lay(c, ways4(0, w * 2.2), now ? GOLD : '#efe6c4', e, { shade: 'rgba(6,18,24,.5)' });
+    return true;
+  };
+
+  /* ---------- the purple frog ---------- */
+  // A lump of mud, about a hundred across, with whatever was growing on it still growing on it, and a number cut out of paper: by somebody who has only got
+  // the one finger, and scissors.
+  const TURF = { frozen: ['#cddde0', '#eef4ee', '#b2ccd4'], desert: ['#c0a057', '#d9bf7c', '#a08345'], other: ['#6f9a3d', '#8db04c', '#4f7c36'] },
+    DIGIT = {
+      1: h => [band([[-9, -20], [3, -31], [2, 2]], [6, 9, 10])],
+      2: h => [band([[-12, -21], [-6, -31], [5, -32], [12, -23], [6, -12], [-10, -1]], [7, 9, 9, 10, 9, 8]), [[-14, -6, 1], [14, -7, 1], [14, 3, 1], [-14, 4, 1]]],
+      3: h => [band([[-12, -29], [1, -33], [11, -25], [5, -17], [-3, -16]], [7, 9, 10, 9, 7]), band([[-3, -16], [9, -14], [13, -5], [3, 3], [-13, -1]], [7, 9, 10, 9, 7])]
+    };
+  function sod(h, n, sign, turf) {
+    const f = n === 2 ? -1 : 1,
+      r = i => hash(i + n * 40, 17),
+      E = '#6f5138',
+      X = l => l.map(([x, y, s]) => [x * f, y, ...(s ? [1] : [])]);
+    // roots, that had been going somewhere
+    for (const [x, y, d] of [[-52, -20, -1], [51, -27, 1], [-30, 8, -1], [27, 9, 1]]) strip(h, [[x * f, y], [(x + d * 8) * f, y + 5], [(x + d * 9) * f, y + 13 + r(x + 60) * 4]], [4, 3, 1.4], '#b08a5c', { lift: 1 });
+    const p = h.piece(X([[-49, -56], [-20, -62], [16, -62], [48, -55], [56, -34], [54, -8], [41, 8], [13, 13], [-18, 12], [-43, 7], [-56, -10], [-57, -36]]), E, { lift: 3, edge: 0.8, turn: 20 });
+    h.on(p, () => {
+      h.flat(X([[-70, -26], [-34, -20], [-20, 2], [20, 4], [60, -8], [70, 30], [-70, 30]]), E, { v: -0.45 });
+      h.flat(X([[-70, -38], [-30, -44], [10, -39], [70, -47], [70, -80], [-70, -80]]), E, { v: -0.6 }); // damp, just under the grass
+      for (const [x, y, z, v] of [[41, -15, 6.4, 0], [-42, -26, 5.4, 0.2], [-37, 1, 4.6, -0.2]]) h.piece(ell(x * f, y, z, z * 0.8, 0, 9), '#a4a897', { lift: 1, v });
+      for (let i = 0; i < 5; i++) h.dab((r(i) - 0.5) * 92, -34 + r(i + 9) * 40, 3.4, 2.6, 0, E, { v: 0.5 });
+    });
+    // the grass: blades, and in front of them the edge of it, hanging over the sides a little
+    for (let i = 0; i < 9; i++) {
+      const x = -46 + i * 11.6;
+      leaf(h, x, -54, x + (r(i + 30) - 0.5) * 17, -76 - r(i + 50) * 15, 4.2, turf[i % 3 === 1 ? 1 : i % 2 ? 0 : 2], { bare: 1, lift: 0.9, v: i < 3 ? -0.2 : 0 });
+    }
+    const g = h.piece(X([[-58, -44, 1], [-53, -61], [-22, -70], [15, -69], [50, -61], [59, -42, 1], [47, -47], [36, -38, 1], [24, -49], [10, -41, 1], [-4, -50], [-18, -39, 1], [-31, -49], [-44, -36, 1]]), turf[0], { lift: 2, edge: 0.8 });
+    h.on(g, () => {
+      h.flat([[-70, -50], [-20, -52], [20, -50], [70, -54], [70, -30], [-70, -30]], turf[0], { v: -0.35 });
+      h.flat([[-6, -80], [44, -66], [62, -48], [70, -80]], turf[1], { v: 0.2 });
+    });
+    if (sign) for (const l of DIGIT[sign](h)) h.piece(l, '#e6d3a4', { lift: 1.4, edge: 0.7, v: 0.1 });
+  }
+  P.print = (c, id, px) => {
+    const m = on() && /^lump(\d)(\d?)(frozen|desert|other)$/.exec(id);
+    if (!m) return false;
+    const k = Math.max(0.2, Math.ceil(px * V.dpr * 8 - 0.01) / 8),
+      key = id + '@' + k;
+    if (!kept.has(key)) kept.set(key, cut(key, -70, -102, 140, 126, k, h => sod(h, +m[1], m[2], TURF[m[3]]), +m[1]));
+    const p = kept.get(key);
+    c.drawImage(P.lit(p), p.l * px, p.t * px, p.w * px, p.h * px);
+    return true;
+  };
+  // The swelling, with its grass still on, and the cracks it leaves behind. n: how many cracks, b: which way they lie
+  P.mole = (c, x, y, w, h, n, b, U, turf, light) => {
+    if (!on()) return false;
+    const e = thick(),
+      col = TURF[turf] || TURF.other,
+      L = q => light(q);
+    if (n > 1) {
+      const line = Array.from({ length: n + 1 }, (_, i) => [x - b * i * U * 0.03, y + (i % 2 ? -1 : 1) * U * 0.0045]);
+      lay(c, way(along(line, U * 0.019, U * 0.007)), L('#8a6a49'), e, { shade: 0 });
+      c.fillStyle = L('#2c2018');
+      c.fill(way(along(line, U * 0.011, U * 0.003)));
+    }
+    if (w > 1) {
+      const at = l => l.map(([p, q]) => [x + p * w, y + q * h]);
+      lay(c, way(at([[-1.15, 0.08], [-0.86, -0.14], [-0.6, -0.42], [-0.4, -0.84], [-0.12, -1.04], [0.2, -1.02], [0.44, -0.78], [0.66, -0.36], [0.88, -0.12], [1.15, 0.08], [0.5, 0.17], [-0.5, 0.17]])), L('#7a5b40'), e);
+      for (let i = -3; i < 4; i++) {
+        const u = x + i * w * 0.16,
+          v = y - h * (0.93 - Math.abs(i) * 0.1),
+          t = U * (0.019 + ((i * 7) & 3) * 0.0035),
+          d = i * U * 0.004;
+        lay(c, way([[u - U * 0.005, v], [u + d * 0.5 - U * 0.003, v - t * 0.6], [u + d, v - t], [u + d * 0.4 + U * 0.004, v - t * 0.5], [u + U * 0.005, v]]), L(col[i & 1 ? 1 : 2]), e * 0.7);
+      }
+      lay(c, way(at([[-0.62, -0.36], [-0.42, -0.84], [-0.12, -1.06], [0.2, -1.04], [0.46, -0.78], [0.64, -0.38], [0.44, -0.5], [0.3, -0.34], [0.1, -0.52], [-0.1, -0.36], [-0.3, -0.54], [-0.44, -0.36]])), L(col[0]), e * 0.8);
+    }
+    return true;
+  };
+  // It cracks: a slit, and a torn edge of the paper on both sides of it.
+  P.crack = (c, L, n, s) => {
+    if (!on()) return false;
+    if (n < 2) return true;
+    const l = L.slice(0, n).map(([x, y]) => [x * s, y * s]);
+    lay(c, way(along(l, 8 * s, 5 * s)), '#d9c096', thick() * 0.6, { edge: 0 });
+    c.fillStyle = INK;
+    c.fill(way(along(l, 4.4 * s, 1.4 * s)));
+    return true;
+  };
+  // And where it has come apart one sees how thick it was. d: which half
+  P.torn = (c, L, s, d, light) => {
+    if (!on()) return false;
+    const l = L.map(([x, y]) => [x * s, y * s]),
+      far = w => [...l, ...l.slice().reverse().map(([x, y], i) => [x + d * w * s * (0.8 + 0.4 * hash(i, 7)), y])];
+    c.fillStyle = light('#4a3526');
+    c.fill(way(far(11)));
+    c.fillStyle = light('#d9c096');
+    c.fill(way(far(3.4)));
+    return true;
+  };
+  // What was in it is worth looking at: a paper sun, for a moment. It is cut smaller when it goes.
+  P.burst = (c, x, y, r, a) => {
+    if (!on()) return false;
+    const k = 0.55 + 0.45 * Math.sqrt(clamp(a)),
+      e = thick();
+    if (a < 0.04) return true;
+    const ring = (n, R, q) => way(round(n * 2, (g, i) => [x + Math.cos(g + 0.2) * R * (i & 1 ? q : 1), y + Math.sin(g + 0.2) * R * (i & 1 ? q : 1)]));
+    lay(c, ring(13, r * 0.8 * k, 0.74), '#e2b65a', e);
+    lay(c, ring(11, r * 0.54 * k, 0.8), '#f4dfa4', e);
+    return true;
+  };
+  P.hole = (c, x, y, rx, ry, col) => {
+    if (!on()) return false;
+    if (rx < 2) return true;
+    lay(c, way(round(17, (a, i) => [x + Math.cos(a) * rx * (0.96 + 0.08 * hash(i, 21)), y + Math.sin(a) * ry * (0.94 + 0.12 * hash(i, 22))])), col, thick(), { shade: 0 });
+    return true;
+  };
+  // It has been asleep in there. It had no idea. L: the middle of it, from the ground up, u: how sorry it is, light: the light of the hour
+  P.worm = (c, L, u, light) => {
+    if (!on()) return false;
+    const S = light('#b06d4b'),
+      n = L.length - 1,
+      [x, y] = L[n],
+      e = 1.3;
+    lay(c, way([...along(L, 22, 16)]), S, e);
+    c.fillStyle = light('#8a5038');
+    c.fill(way([...L.map(([a, b], i) => [a - 11 + i * 0.3, b]), ...L.slice().reverse().map(([a, b]) => [a - 3.4, b])]));
+    // it is a grown worm
+    lay(c, way(along(L.slice(3, 6), 25, 24)), light('#d6a078'), e);
+    for (const i of [1, 2, 7, 8]) {
+      c.fillStyle = light('#7c4631');
+      c.fill(way([[L[i][0] - 8, L[i][1] - 1], [L[i][0], L[i][1] + 2.4], [L[i][0] + 8, L[i][1] - 1], [L[i][0], L[i][1] + 0.6]]));
+    }
+    lay(c, way(round(13, a => [x + Math.cos(a) * 9.6, y + Math.sin(a) * 9.2])), S, e);
+    const ex = x + u * 3,
+      ey = y + u * 4,
+      dot = (a, b, r, col) => {
+        c.fillStyle = col;
+        c.fill(way(round(8, q => [a + Math.cos(q) * r, b + Math.sin(q) * r * 1.15])));
+      };
+    // two small eyes, and lids that have gone up in the middle
+    for (const d of [-1, 1]) {
+      dot(ex + d * 4.5, ey - 0.6, 3.2, light('#efe3c8'));
+      dot(ex + d * 4.2 + u, ey + 0.4 + u, 1.9, INK);
+      c.fillStyle = light('#8a5038');
+      c.fill(way([[ex + d * 9, ey - 2.4], [ex + d * 8.6, ey - 5.6], [ex + d * 1.6, ey - 7.4], [ex + d * 1.4, ey - 4.6]]));
+    }
+    c.fillStyle = INK;
+    c.fill(way([[ex - 3.4, ey + 7], [ex, ey + 5.4], [ex + 3.4, ey + 7], [ex, ey + 6.6]]));
+    return true;
+  };
+
+  /* ---------- the clawed frog ---------- */
+  // Her arm, and four long fingers, and what she is called after. S, E, W: shoulder, elbow, wrist. up: which way the hand points, open: how far it is
+  P.arm = (c, S, E, W, up, open, wag, L, s) => {
+    if (!on()) return false;
+    const e = clamp(1 / s, 0.6, 1.6) * thick() * 0.8,
+      limb = bow(S[0], S[1], E[0], E[1], W[0], W[1], 9),
+      F = [-0.8, -0.27, 0.25, 0.76].map((b, i) => {
+        const k = up + (b + wag * i) * open,
+          n = [19, 24, 24, 19][i];
+        return [Math.cos(k), Math.sin(k), n];
+      }),
+      [x, y] = W,
+      dark = both(L.skin, L.ink, 0.35);
+    // the nails are behind the tips of them
+    c.fillStyle = L.ink;
+    for (const [a, b, n] of F) c.fill(way([[x + a * (n - 2) - b * 3, y + b * (n - 2) + a * 3], [x + a * (n + 8), y + b * (n + 8)], [x + a * (n - 2) + b * 3, y + b * (n - 2) - a * 3]]));
+    F.forEach(([a, b, n], i) => lay(c, way(along([[x, y], [x + a * n * 0.6, y + b * n * 0.6], [x + a * n, y + b * n]], 8, 5.4)), i < 2 ? dark : L.skin, e));
+    lay(c, way(along(limb, 17, 10.5)), L.skin, e);
+    c.fillStyle = dark;
+    const n = limb.length,
+      edge = along(limb, 17, 10.5),
+      [one, two] = [edge.slice(0, n).reverse(), edge.slice(n)];
+    c.fill(way([...limb, ...(one[n >> 1][0] < two[n >> 1][0] ? one : two)])); // the side that is turned away from the lamp
+    lay(c, way(round(9, a => [x + Math.cos(a) * 7, y + Math.sin(a) * 7])), L.skin, e * 0.7, { shade: 0 });
+    return true;
+  };
+  // What goes over, as under the lid of a photocopier: three strips of light, and the one in front has got a hard edge.
+  P.scan = (c, x, w, H, a) => {
+    if (!on()) return false;
+    c.globalCompositeOperation = 'source-over';
+    const k = V.calm ? 0.5 : 1;
+    for (const [l, r, o, col] of [[-0.5, 0.3, 0.13, '#dbeadb'], [-0.24, 0.3, 0.2, '#e6f0de'], [0.06, 0.28, 0.5, '#f6f5e2']]) {
+      c.globalAlpha = o * k;
+      c.fillStyle = col;
+      c.fill(way([[x + l * w * a, -9], [x + r * w * a, -9], [x + r * w * a + w * 0.03, H * 0.4], [x + r * w * a - w * 0.01, H + 9], [x + l * w * a, H + 9], [x + l * w * a - w * 0.03, H * 0.6]]));
+    }
+    c.globalAlpha = 1;
+    return true;
+  };
+  // Somebody she has copied: cut from the same sheets, and then there was not much ink left. What has been cut once is only bleached once.
+  const plain = new WeakMap(),
+    lit = TE.light.lit;
+  let inkless = false;
+  function bleached(cv) {
+    let b = plain.get(cv);
+    if (b) return b;
+    b = canvas(cv.width, cv.height);
+    const c = b.getContext('2d'),
+      { width: w, height: h } = b;
+    c.drawImage(cv, 0, 0);
+    c.globalCompositeOperation = 'color';
+    c.globalAlpha = 0.94;
+    c.fillStyle = '#93a39c';
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 0.18;
+    c.fillStyle = '#f1efe2';
+    c.fillRect(0, 0, w, h);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'destination-in';
+    c.drawImage(cv, 0, 0);
+    plain.set(cv, b);
+    return b;
+  }
+  TE.light.lit = (key, cv, z, side, u, o) => (inkless && o && o.paper !== undefined ? lit(key + '~', bleached(cv), z, side, u, o) : lit(key, cv, z, side, u, o));
+  P.copy = (c, paint) => {
+    if (!on()) return false;
+    inkless = true;
+    try {
+      paint(c);
+    } finally {
+      inkless = false;
+    }
+    return true;
+  };
+  // You, as she sees you: with your mouth shut, and with your tongue out. h: you, tall: how high your hats are, P: as for drawToad
+  P.snap = (h, tall, pose) => {
+    const long = Math.ceil(h.size * V.dpr),
+      k = long / 100,
+      cv = canvas(250 * k, (172 + tall) * k),
+      [x, y] = [Math.round(125 * k), Math.round((132 + tall) * k)];
+    TE.toads.drawToad(cv.getContext('2d'), TE.variants.of(h), x, y, long, pose, 1, 'hero', 1);
+    return { cv: bleached(cv), x, y, long, open: !!pose.open };
+  };
+  // One of the twenty. It stands up on its hinge, puts out its tongue, and is folded down again.
+  P.ghost = (c, q, face) => {
+    if (!on()) return false;
+    const out = TE.paperToads.licks(q),
+      f = face[out ? 1 : 0],
+      { t } = q,
+      up = t < 0.04 ? 0.45 : t < 0.08 ? 0.84 : t < 0.46 || out ? 1 : t < 0.52 ? 0.78 : t < 0.58 ? 0.46 : 0.18,
+      m = c.getTransform(),
+      k = (q.size * m.a) / f.long,
+      M = [k, 0, 0, k * up, Math.round(m.e + q.x * m.a), Math.round(m.f + q.y * m.d)],
+      u = q.size / 100;
+    lay(c, way(round(15, a => [q.x - 3 * u + Math.cos(a) * 64 * u, q.y + 3 * u + Math.sin(a) * 10 * u])), 'rgba(6,30,36,.42)', 0, { shade: 0, edge: 0 });
+    c.save();
+    c.setTransform(...M);
+    c.drawImage(f.cv, -f.x, -f.y);
+    c.restore();
+    TE.paperToads.twin(c, q, f, M);
+    return true;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

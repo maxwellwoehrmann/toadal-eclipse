@@ -1478,7 +1478,7 @@
   // A lick (drawTongue in scene.js). g: out, stuck there, and home again with whatever it has caught.
   P.tongue = function (c, g) {
     const { q } = g;
-    if (!TE.toads.cutOut(q)) return false;
+    if (!TE.toads.cutOut(q.twin || q)) return false;
     if (g.over && q.hero) return true; // the long one has taken over a moment ago, and he only has the one
     const V = TE.scene,
       m = ready(q),
@@ -1856,5 +1856,20 @@
   // Somebody very large, behind the pond: always the large cut, if there is one. px: dots for 100 of his units
   P.large = (c, id, px, pose) => (has(id + '.L.body') ? big(c, id, 0, 0, px, pose, 1, '', null) : has(id + '.L.rest') && lies(c, id, 0, 0, px, pose, 1, '', null, '.L.', 1));
   P.level = level;
+  // Somebody who has been painted once and is laid down many times over (the twenty of paper-acts2.js). M: where he lies this time, f: { cv, x, y: where
+  // his feet are on it, long: how many dots are a hundred units, open }. He has a mouth like anybody else, and a tongue that comes out of it.
+  P.twin = (c, q, f, M) => {
+    const A = T().casts[q.id];
+    if (!A || !A.heads) return;
+    const m = mind(q),
+      lv = f.open ? level(1) : 0;
+    Object.assign(m, { id: q.id, u: f.long / 100, lv, H: A.heads[lv], A, nod: -0.27, z: '', M, plain: false, seen: TE.scene.t });
+    sits(c, m, { q, M, cv: f.cv, x: -f.x, y: -f.y, up: 0, clear: false });
+    const [x, y] = A.mouth.root.map(v => v * m.u),
+      { dpr } = TE.scene;
+    q.twin = q.id;
+    q.curl = { x: (M[0] * x + M[4]) / dpr, y: (M[3] * y + M[5]) / dpr }; // where that begins (mouthOf in scene.js)
+  };
+  P.licks = q => TE.scene.tongues.some(g => g.q === q && !g.over && stub(g) >= 1);
   if (TE.paperKin) TE.paperKin.wrap(P); // from here on they all know the names of the rare ones
 })(typeof window !== 'undefined' ? window : globalThis);
