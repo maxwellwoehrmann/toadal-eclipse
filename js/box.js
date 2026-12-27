@@ -2360,8 +2360,8 @@
     },
     boxlid(d, t, o) {
       const v = o.v || 1;
-      wood(d, t, 560, 0.075 * v);
-      wood(d, t + 0.09, 470, 0.04 * v);
+      wood(d, t, 560, 0.16 * v);
+      wood(d, t + 0.09, 470, 0.09 * v);
     },
     boxtug(d, t) {
       wood(d, t, 230, 0.34);

@@ -327,12 +327,14 @@
     const fast = live ? clamp((spin.v - 2.8) / 3.4) : 0,
       n = live ? Math.floor(((spin.a % 0.5) / 0.5) * 12) : 1,
       put = (id, frame, alpha) => {
-        const px = 100 * dots(c),
+        // whoever wears it breathes, and they are not cut anew for every breath
+        const px = live ? Math.ceil(25 * dots(c)) * 4 : 100 * dots(c),
           q = S.cut(id, px, frame, 100),
-          cv = q && L ? inAir(q, L) : q && q.cv;
+          cv = q && L ? inAir(q, L) : q && q.cv,
+          k = 100 / px;
         if (!cv) return;
         c.globalAlpha = alpha;
-        c.drawImage(cv, q.x / dots(c), q.y / dots(c), cv.width / dots(c), cv.height / dots(c));
+        c.drawImage(cv, q.x * k, q.y * k, cv.width * k, cv.height * k);
         c.globalAlpha = 1;
       };
     c.save();

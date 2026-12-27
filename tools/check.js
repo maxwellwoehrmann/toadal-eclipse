@@ -262,6 +262,24 @@ const fresh = () => {
   ok(!g.wish('giga') && X.ABILITIES.every(q => g.rares.merge(q.id)) && Object.keys(S.giga).length === X.ABILITIES.length, 'and then each of them can become one');
   ok(g.wish('giga') && X.ABILITIES.every(q => g.rares.mass(q.id) === X.NEED * X.MORE), 'and the next one takes as many as it always does');
 }
+// One name brings a drum machine. It plays under the song, and the song itself knows nothing about it.
+{
+  const read = f => fs.readFileSync(J(f), 'utf8'),
+    song = read('audio.js'),
+    beat = read('saucy.js'),
+    names = read('names.js'),
+    order = [...fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').matchAll(/src="js\/([\w-]+)\.js"/g)].map(m => m[1]);
+  ok(/makeitsaucy: '/.test(names) && /saucy: TE\.names\.saucy\(S\.name\)/.test(read('band.js')), 'there is a name for it, and it lasts as long as you are called that');
+  ok(order.indexOf('saucy') > order.indexOf('audio'), 'there is a song before there is anything under it');
+  ok(/sauce: null/.test(song) && /\(A\.sauce && A\.sauce\([^)]*\)\) \|\| bus\.choir/.test(song), 'without it the frogs sing where they have always sung');
+  ok(/if \(!A\.state\.saucy && !on\) return null;/.test(beat), 'and whoever is called something else hears nothing of it');
+  ok(!/Math\.random|fetch\(|XMLHttp|new Audio\(/.test(beat), 'it takes no luck away from the pond, and fetches nothing');
+  const bars = [...beat.match(/BARS = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  ok(bars.length === 16 && bars[15] === '-', 'sixteen bars, and nobody plays in the last of them');
+  for (const l of bars) ok(l === '-' || (/^[kdchogpbswlavfr*]+$/.test(l) && new Set(l).size === l.length), 'a bar with somebody in it twice, or somebody unknown: ' + l);
+  const ways = [...beat.matchAll(/^ {6}([kdchogp]): '([^']+)'/gm)];
+  ok(ways.length === 14 && ways.every(m => m[2].length === 16), 'every bar of the drums has sixteen steps');
+}
 {
   const g = fresh();
   for (const q of X.SPECIALS) {

@@ -23,7 +23,8 @@
     onCroak: null, // (who, when): one loud note, so that a throat can go with it
     onStamp: null, // (when, how hard)
     onHop: null, // (when)
-    onDrop: null // (what, pan, when): something has fallen in the water
+    onDrop: null, // (what, pan, when): something has fallen in the water
+    sauce: null // (saucy.js): what goes on under the song while state.saucy, and where the frogs sing into then. Without it there is only the song
   };
   let bus = {},
     noiseBuf = null,
@@ -217,6 +218,7 @@
     set(bus.master, all);
     set(bus.sfx, A.vol.sfx);
     set(bus.chorus, A.vol.chorus);
+    if (bus.beat) set(bus.beatVol, A.vol.chorus);
     set(bus.air, A.vol.air);
     set(bus.farSend, A.vol.air);
     set(bus.inside, all * A.vol.sfx * 0.6);
@@ -239,6 +241,7 @@
     g.setTargetAtTime(to, t, 0.12);
     g.setTargetAtTime(1, t + secs, 0.17);
   }
+  const singing = () => (bus.beat ? [bus.choir, bus.beat] : [bus.choir]);
   // The others make room for a moment. Of two at once, the one that asks for more is the one that counts.
   let low = { to: 1, till: 0 };
   function duck(to, secs, down = 0.04, up = 0.35) {
@@ -247,10 +250,11 @@
       still = t < low.till;
     if (still && low.to < to && low.till >= t + secs) return;
     low = { to: still ? Math.min(to, low.to) : to, till: Math.max(low.till, t + secs) };
-    const g = bus.choir.gain;
-    g.cancelScheduledValues(t);
-    g.setTargetAtTime(low.to, t, down / 3);
-    g.setTargetAtTime(1, low.till, up / 3);
+    for (const { gain: g } of singing()) {
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(low.to, t, down / 3);
+      g.setTargetAtTime(1, low.till, up / 3);
+    }
   }
 
   /* ---------- building blocks ---------- */
@@ -611,6 +615,7 @@
     const hot = quiet || s.hush > 0.3 ? 0 : Math.min(groove, s.heat);
     if (hot) feet(k, bar, t, swing, hot);
     if (quiet) return;
+    const choir = (A.sauce && A.sauce(bar, k, t, swing, base, hot)) || bus.choir;
     const all = Object.keys(PARTS).filter(id => s.counts[id] > 0),
       own = all.filter(id => !PARTS[id].apart),
       thin = 1 / Math.sqrt(1 + own.length * 0.22);
@@ -636,7 +641,7 @@
         semi = Q.bass ? bass(base, d) : degree(d) + (k < 8 && !(d % 5) ? base : 0),
         gently = (1 - s.hush) * (s.egg ? 0.3 : 1),
         v = (loud ? 1 : 0.5) * (mine > 1 ? 1.4 : 1) * (crowd ? 0.85 : 1) * thin * Math.sqrt(even(id)) * rnd(0.9, 1.1) * gently,
-        say = (pan, late, n, k) => VOICES[id](out(bus.choir, pan, t), z + late, n, v * k);
+        say = (pan, late, n, k) => VOICES[id](out(choir, pan, t), z + late, n, v * k);
       if (v > 0.02) {
         say(Q.pan, rnd(0, 0.008), semi, 1);
         // Fifty of a kind have a second singer, a little late and a third higher. A hundred have one who is not quite in tune.
@@ -690,8 +695,10 @@
     if (!running() || rest.to < t + secs) return;
     rest.to = t + secs;
     low = { to: 1, till: 0 };
-    bus.choir.gain.cancelScheduledValues(t);
-    bus.choir.gain.setTargetAtTime(1, Math.max(t, rest.to - 0.06), 0.01);
+    for (const { gain: g } of singing()) {
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(1, Math.max(t, rest.to - 0.06), 0.01);
+    }
   }
   // The first of a kind gets a bar to itself, once everybody has turned round. x is loud, o is soft, and the notes come in order.
   const SOLO = {
