@@ -794,7 +794,7 @@ html.paper #strip.calm .abil { transition: none; }
 html.paper :is(.abil, .self).away { opacity: 0; pointer-events: none; }
 html.paper .abil.forward .say, html.paper #strip.telling:is(.band, .side) :is(.edge-l, .edge-r) { opacity: 0; }
 /* the card of how long you were gone waits until whatever goes on is over */
-html.paper .back { transition: opacity 0.3s; }
+html.paper .back { transition: opacity 0.3s, scale 0.4s; }
 html.paper :is(#pond.acting > .back, #pond.acting ~ .back) { opacity: 0; }
 /* on a narrow pond the name of what is next is as wide as those slips leave room for */
 @media (max-width: 639px) { html.paper #hud:has(#buffs > li:nth-child(2)) ~ #climb .stop b { max-width: 150px !important; } } /* paper-page.js has told each of them how wide it may be at most */
