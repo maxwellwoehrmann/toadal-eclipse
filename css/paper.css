@@ -184,9 +184,12 @@ html.paper #voice.off { translate: -50% calc(100% + 34px); opacity: 0; transitio
 html.paper #pond:has(#btnCroak.on) #voice { width: max-content; max-width: min(calc(100% - 184px), 560px); }
 html.paper #pond.court:has(#btnCroak.on) #voice { width: max-content; max-width: min(calc(100% - 184px), 760px); }
 html.paper #pond.court #voice { bottom: 3px; }
-/* What he says in the opening, and at the end of everything, is written on the sky */
-html.paper #game[data-stage='0'] #voice, html.paper #game[data-stage='1'] #voice, html.paper #game.hushed #pond #voice.grand { width: min(92%, 560px); max-width: none; padding: 0; background: none; border-image: none; transition: opacity 0.5s; }
-html.paper #game[data-stage='0'] #voice.off, html.paper #game[data-stage='1'] #voice.off, html.paper #game.hushed #pond #voice.grand.off { translate: -50% 0; }
+/* What he says at the end of everything is written on the sky */
+html.paper #game.hushed #pond #voice.grand { width: min(92%, 560px); max-width: none; padding: 0; background: none; border-image: none; transition: opacity 0.5s; }
+/* In the opening his strip lies above your head, where the water is pale and the trees are dark. There is nothing there it could go down behind, so it is folded up */
+html.paper #game:is([data-stage='0'], [data-stage='1']) #voice { width: max-content; max-width: min(92%, 640px); padding: 7px 17px 9px; left: 50%; }
+html.paper #game:is([data-stage='0'], [data-stage='1']) #voice.off { translate: -50% 0; scale: 1 0; transition: scale 0.16s, opacity 0s 0.16s; }
+html.paper #game.hushed #pond #voice.grand.off { translate: -50% 0; }
 
 /* ---------- the ladder ---------- */
 /* A thin strip with holes punched in it, three across and six apart, like the ones that go on to the rim of the Moon (page/hud-canvas.js) */
@@ -206,7 +209,6 @@ html.paper .far { font-size: 15px; padding: 2px 8px 3px; border-image-source: va
 @media (max-width: 639px) {
   html.paper #voice { left: calc(50% - 8px); max-width: calc(100% - 188px); padding: 5px 6px 6px; font-size: 16px; line-height: 1.1; letter-spacing: 0; }
   html.paper #pond:has(#btnCroak.on) #voice, html.paper #pond.court:has(#btnCroak.on) #voice { max-width: calc(100% - 188px); }
-  html.paper #game[data-stage='0'] #voice, html.paper #game[data-stage='1'] #voice { max-width: none; padding: 0; }
   html.paper #btnStretch.on { --in: linear-gradient(#1c4550, #1c4550) 50%/calc(100% - 8px) calc(100% - 8px) no-repeat; padding: 5px 4px 4px; bottom: 10px; background: var(--in); border-image: var(--p-hud-pill-1) 16 28 28 32 fill / 8px 14px 14px 16px / 2px 2px 6px 4px stretch; }
   html.paper #btnStretch > b { font-size: 18px; text-shadow: none; color: var(--cut-cream); }
   html.paper #btnStretch small { font: 700 12.5px/1 var(--text); -webkit-text-stroke: 0; color: var(--cut-cream); }
