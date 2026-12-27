@@ -283,7 +283,7 @@
   function lay(k) {
     const Z = strings,
       top = head(),
-      key = [V.W, V.H, V.dpr, TE.game.state.pond, which()].join();
+      key = [V.W, V.H, V.dpr, TE.game.state.pond, which(), TE.paperLives.on].join();
     if (!Z.cv) Z.cv = document.createElement('canvas');
     if (Z.key !== key || k < Z.done) {
       Z.key = key;
@@ -300,7 +300,7 @@
     for (const list of Z.beads) {
       const a = Math.floor(Z.done * list.length),
         b = Math.min(list.length, Math.ceil(k * list.length));
-      if (b - a < 1 || b < 2) continue;
+      if (b - a < 1 || b < 2 || TE.paperLives.string(c, list, a, b)) continue;
       // the inside starts a little further back than the outside, so that no joins can be seen
       for (const [back, w, col] of [
         [1, 1, '#f0faf4'],
@@ -331,7 +331,7 @@
   // was painted, it is stretched with the pond.
   function drawStrings(c, W, H, a) {
     const Z = strings;
-    if (!Z.cv || a <= 0) return;
+    if (!Z.cv || a <= 0 || TE.paperLives.strings(c, Z, W, H, a)) return;
     const N = 24,
       A = V.calm ? 0.3 : 1,
       edge = (h, top) => i => (i ? h * V.hz + 3 + h * (1 - V.hz) * Math.pow(i / N, 1.5) : top),
@@ -365,8 +365,8 @@
   function eyes(c, q, k) {
     const P = bye.peek && bye.peek[0] === q && bye.t > bye.peek[1] ? bye.t - bye.peek[1] : 0,
       lid = P ? 1 - 0.62 * ramp(P, 0, 0.1) * (1 - ramp(P, 0.3, 0.4)) : lidOf(q);
-    if (lid > 0.99 || q.gone || q.hidden) return;
-    if (TE.paperToads.eyes(c, q, V.where(q), q.hero ? bye.look : q.look, lid, k, !!P)) return;
+    if ((lid > 0.99 && !TE.paperLives.on) || q.gone || q.hidden) return;
+    if (TE.paperLives.eyes(c, q, q.hero ? bye.look : q.look, lid, k, !!P)) return;
     const base = LOOKS[q.id],
       E = base.eye,
       dim = f => mix(base[f], DARK, 0.86),
@@ -399,7 +399,7 @@
     const B = bye;
     if (!B || B.done) return;
     const k = ramp(B.t, ...B.gloom);
-    if (k > 0) {
+    if (k > 0 && !TE.paperLives.dark(c, W, H, k)) {
       c.fillStyle = alpha(DARK, k);
       c.fillRect(-20, -20, W + 40, H + 40);
     }
@@ -568,7 +568,7 @@
     // on the pad, and round the egg
     const g = lit(e);
     c.globalCompositeOperation = 'lighter';
-    if (!out || out.t < 0.6) {
+    if ((!out || out.t < 0.6) && !TE.paperLives.shine(c, U, e, out)) {
       const o = out ? ramp(out.t, JELLY, 0.6) : 0;
       lamp(c, x, V.leafOf(q).y, U * (0.62 + o * 0.8), U * (0.25 + o * 0.4), g * 0.6 * (1 - o));
       lamp(c, x, y, r * (6 + o * 6), r * (6 + o * 6), g * 0.86 * (1 - o));
@@ -590,6 +590,7 @@
   }
   // Clear, with somebody in it who keeps turning over.
   function jelly(c, e, r) {
+    if (TE.paperLives.jelly(c, e, r)) return;
     const K = LOOKS[V.eggKind] || LOOKS.you,
       w = Math.sin(V.t * 34) * e.wob * (V.calm ? 0.03 : 0.12),
       k = 1 + Math.sin(V.t * 1.7) * 0.02 + e.wob * (V.calm ? 0.01 : 0.06),
@@ -648,7 +649,7 @@
   // Everything is dark but the egg, and then less of it is.
   function wake(c, W, H, U) {
     const e = V.egg;
-    if (!e || e.t >= WAKE) return;
+    if (!e || e.t >= WAKE || TE.paperLives.wake(c, W, H, V.hero.x, V.hero.y - U * 0.1, e.t)) return;
     const q = V.hero,
       x = q.x,
       y = q.y - U * 0.1,
@@ -667,6 +668,7 @@
   let sun = null,
     after = 0; // how much of it is left once you have landed
   function morning(c, W, H, U) {
+    if (TE.paperLives.morning(c, W, H, V.egg, after, !noSun())) return;
     const k = V.egg ? V.egg.warm : after;
     if (k <= 0.01) return;
     if (!sun) sun = spot(256, 128, [0.85, 0.42, 0.12, 0].map((a, i) => [i / 3, `rgba(255,${[214, 190, 170, 170][i]},${i ? 120 : 140},${a})`]));
@@ -896,6 +898,7 @@
   function swim(c, U, near) {
     const [x, y, a, k, deep] = lap(U);
     if (deep > -0.12 !== near) return;
+    if (TE.paperLives.swim(c, V.hero.id, x, y, U, a, k, deep)) return;
     const K = TE.light.look(V.hero.id, 'hero');
     oval(c, x, y + U * 0.018, U * 0.052, U * 0.016);
     c.fillStyle = 'rgba(3,36,40,.28)';
@@ -913,7 +916,7 @@
     }
     if (t < LAP) {
       // the skin of it, still going outwards
-      const o = clamp((t - JELLY) / 0.2, 0, 1);
+      const o = TE.paperLives.skin(c, q.x, q.y, U, t - JELLY) ? 1 : clamp((t - JELLY) / 0.2, 0, 1);
       if (o < 1) {
         oval(c, q.x, q.y - U * 0.08, U * (0.16 + 0.12 * eOut(o)), U * (0.08 + 0.1 * eOut(o)));
         c.lineWidth = U * 0.012 * (1 - o);
@@ -928,7 +931,7 @@
       z = q.size * s,
       tail = 1 - k / 0.75,
       K = TE.light.look(q.id, 'hero');
-    if (tail > 0)
+    if (tail > 0 && !TE.paperLives.tail(c, q, y, z, tail))
       for (const [w, col] of [
         [z * 0.22, K.ink],
         [z * 0.14, K.dark]
@@ -1041,7 +1044,7 @@
       drawStrings(c, W, H, 0.33 * ramp(e.t, 0, 0.6) * (out ? 1 - ramp(out.t, 0, 1.1) : 1));
     }
     c.globalCompositeOperation = 'lighter';
-    lamp(c, q.x, q.y, U * 1.35, U * 0.46, lit(e) * 0.95 * (out ? 1 - ramp(out.t, 0.1, 0.8) : 1));
+    if (!TE.paperLives.pool(c, U, e, out)) lamp(c, q.x, q.y, U * 1.35, U * 0.46, lit(e) * 0.95 * (out ? 1 - ramp(out.t, 0.1, 0.8) : 1));
     c.globalCompositeOperation = 'source-over';
     float(c, U, 0);
     if (out && !V.calm && out.t >= JELLY && out.t < LAP) swim(c, U, false);

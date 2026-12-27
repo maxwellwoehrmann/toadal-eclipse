@@ -1,0 +1,17 @@
+[
+  {"id": "egg.back", "px": 325.0},
+  {"id": "egg.front", "px": 331.2},
+  {"id": "egg.cracks", "px": 331.2},
+  {"id": "sleeper.body", "px": 159.4},
+  {"id": "sleeper.mark", "px": 159.4},
+  {"id": "sleeper.iris", "px": 159.4},
+  {"id": "sleeper.eyes", "px": 159.4},
+  {"id": "sleeper.legs", "px": 103.1},
+  {"id": "hatch.skin", "px": 750.0},
+  {"id": "swimmer.body", "px": 187.5},
+  {"id": "swimmer.mark", "px": 187.5},
+  {"id": "swimmer.iris", "px": 187.5},
+  {"id": "swimmer.eyes", "px": 187.5},
+  {"id": "swimmer.hind", "px": 108.9},
+  {"id": "swimmer.fore", "px": 99.8}
+]

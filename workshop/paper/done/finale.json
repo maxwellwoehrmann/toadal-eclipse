@@ -1,0 +1,20 @@
+{
+ "key": "finale",
+ "passed": false,
+ "state": "Baked and in the game.",
+ "what": "The Moon close up, four pictures: asleep, one look, wide awake, without a face. Sky, light, eclipse, hiccup and eyes are cut live by js/paper-end.js after the recipe of things/light-2.js.",
+ "files": [
+  "things/finale.js",
+  "bake/finale.json",
+  "out/finale-1.6.webp",
+  "out/finale-1.webp",
+  "out/finale.json"
+ ],
+ "proof": [
+  "proof/finale-1.jpg",
+  "proof/finale-2-phone.jpg",
+  "proof/finale-3-again.jpg",
+  "proof/finale-4-bodies.jpg"
+ ],
+ "kb": "67 KB with one dot a px, 61 with more"
+}

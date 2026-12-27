@@ -445,7 +445,40 @@
   P.behind = (c, id) => {
     const g = S.any ? got('view.' + id, c) : 0;
     if (g === 2) S.draw(c, 'view.' + id, 0, 0, 200 / 100, { units: 200 });
-    return g === 2;
+    else if (g) {
+      c.fillStyle = TE.views.V[id].dark ? '#122230' : '#a9cfc9'; // plain paper, until it is there
+      c.fillRect(-1.1, -1.1, 2.2, 2.2);
+    }
+    return g > 0;
+  };
+  // The glass throws its own shadow, to the lower left, like everything else.
+  P.under = () => S.any && S.has('glass.rim');
+  // What still comes off the thing when your tongue has let go of it: crooked snips. Off the Sun it goes up.  s: how long ago
+  P.drips = (c, x, y, r, s, hot) => {
+    if (!S.any || !TE.paperPowers.on) return false;
+    const { pieces, pick } = TE.paperPowers,
+      left = 1 - s / 0.7;
+    [0, 1].forEach(k =>
+      pieces(
+        c,
+        (dx, dy) => {
+          for (let i = k; i < 7; i += 2) {
+            const a = -2.7 + i * 0.36,
+              d = (0.34 + (i % 3) * 0.16) * s,
+              px = (x + 0.04 + Math.cos(a) * d) * r + dx,
+              py = (y + 0.1 + Math.sin(a) * d + (hot ? -0.5 : 1.5) * s * s) * r + dy,
+              z = r * (hot ? 0.05 : 0.036) * Math.min(1, left * 2.2) * (0.8 + 0.5 * pick(i)),
+              b = pick(i + 9) * 6 + (hot ? Math.floor(s * 9) : 0),
+              long = hot ? 1 : 1.5;
+            for (let j = 0; j < 5; j++) c[j ? 'lineTo' : 'moveTo'](px + Math.cos(b + j * 1.257) * z * (j & 1 ? 0.7 : 1), py + Math.sin(b + j * 1.257) * z * long * (j & 1 ? 0.8 : 1));
+            c.closePath();
+          }
+        },
+        hot ? ['#f1d88f', '#e8883c'][k] : ['#e3efe2', '#a9d3cd'][k],
+        { e: 0.8 }
+      )
+    );
+    return true;
   };
   P.rim = (c, x, y, r) => S.any && got('glass.rim', c) === 2 && S.draw(c, 'glass.rim', x, y, r, { units: 100 });
   P.slap = (c, x, y, r, p) => S.any && !!TE.paperFx && !!TE.paperFx.smack && TE.paperFx.smack(c, { x, y, r, t: p, a: 0.3 }, 0, 1);

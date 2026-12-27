@@ -1,0 +1,18 @@
+{
+ "key": "powers",
+ "passed": false,
+ "state": "Baked and in the game.",
+ "what": "A pat of butter (two of them) and the Moon as a mirror ball. Everything else of the odd flies, the croak, the burp and a throw is cut live by js/paper-powers.js.",
+ "files": [
+  "things/powers.js",
+  "bake/powers.json",
+  "out/powers-1.webp",
+  "out/powers-2.webp",
+  "out/powers.json"
+ ],
+ "proof": [
+  "proof/powers-1.jpg",
+  "proof/powers-2-phone.jpg"
+ ],
+ "kb": "56 KB with one dot a px, 109 with more"
+}
