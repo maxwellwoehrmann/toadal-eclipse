@@ -1454,7 +1454,7 @@
       k = 1 - Math.exp(-7 * Math.max(0, V.t - hung.t));
     hung = { t: V.t, x: hung.x + (dx - hung.x) * k, y: hung.y + (dy - hung.y) * k };
     const x = q.x - q.size * hung.x,
-      y = TE.paperRares.above(q.y - q.size * hung.y, Math.max(24, U * 0.046) * 1.17);
+      y = TE.paperRares.above(x, q.y - q.size * hung.y, Math.max(24, U * 0.046) * 1.17);
     if (n !== badge.n) badge = { n, at: V.t };
     const kick = Math.max(0, 1 - (V.t - badge.at) / 0.14),
       thump = V.calm ? 0 : Math.max(0, 1 - (V.t - beatAt) / 0.2),

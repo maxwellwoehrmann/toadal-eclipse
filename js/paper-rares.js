@@ -399,20 +399,31 @@
     if (asleep) piece(c, round(r, 4), 'rgba(12,34,40,.4)', '', 0);
     return true;
   };
-  // The row is on the water, and what is said to you is above it. How well you are doing in a streak is told above both: y is where that wants to be, r how large it is.
+  // The row is on the water, and what is said to you is above it. How well you are doing in a streak is told above both, and above whatever somebody says just
+  // there (paper-page.js knows how much room that takes: s._at). x, y is where that wants to be, r how large it is, and what comes back is how high up it goes.
   let floor = 0,
-    floorOf = '';
-  P.above = (y, r) => {
+    floorOf = '',
+    raised = 0,
+    then = 0;
+  P.above = (x, y, r) => {
     if (!on) return y;
-    const G = document.getElementById('game');
-    if (!G || G.dataset.strip !== 'water') return y;
-    const tall = G.style.getPropertyValue('--strip'),
-      key = [tall, root.innerWidth, root.innerHeight].join();
-    if (key !== floorOf) {
-      floorOf = key;
-      floor = TE.scene.H - parseFloat(tall) - 30 - parseFloat(getComputedStyle(document.getElementById('voice')).fontSize) * 2.4 - 20;
+    const V = TE.scene,
+      G = document.getElementById('game');
+    if (G && G.dataset.strip === 'water') {
+      const tall = G.style.getPropertyValue('--strip'),
+        key = [tall, root.innerWidth, root.innerHeight].join();
+      if (key !== floorOf) {
+        floorOf = key;
+        floor = V.H - parseFloat(tall) - 30 - parseFloat(getComputedStyle(document.getElementById('voice')).fontSize) * 2.4 - 20;
+      }
+      y = Math.min(y, floor - r);
     }
-    return Math.min(y, floor - r);
+    let to = y;
+    for (const { _at: a } of V.says) if (a && Math.abs(x - a[0]) < a[2] / 2 + r && y + r > a[1] - a[3] - 4 && y - r < a[1] + 6) to = Math.min(to, a[1] - a[3] - r - 7);
+    if (to < V.H * 0.3) to = y; // that is where the flies are
+    raised += (y - to - raised) * (1 - Math.exp(-14 * clamp(V.t - then, 0, 0.1)));
+    then = V.t;
+    return y - raised;
   };
   // On a page: the picture, and what makes it a little different.
   P.act = (c, p, q, x, y, r) => {
