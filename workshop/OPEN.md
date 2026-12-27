@@ -228,3 +228,6 @@ Boxes, breeding and giga frogs, on the page since the evening of 27 December:
 - A tongue from behind the short wall of water, or behind half a lump of mud, starts in front of it.
 - "Jungle" (moss with moss) may cost up to a tenth more on a desktop; the rounds disagree.
 - Nobody has watched all 36 abilities of the hatched frogs from start to end on a phone; they were looked at in strips. Nobody has listened to the new sounds.
+- When a giant crouches it is blurry for a frame or two, until its large sheet has been cut.
+- "All together" (the giant common toad) goes dark with one flat tint that fades in, not in sheets of paper. The gold line "39 at once" is partly covered by the slips with the weather at 1280x800.
+- The abilities have been looked at in the usual pond. The other seven ponds: only the glass frog's, in the garden. In calm mode not the dart frog's and the spadefoot's.
