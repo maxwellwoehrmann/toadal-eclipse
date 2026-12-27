@@ -410,7 +410,7 @@
     o.back = () => (o.d = -1);
     G.away[kind] = true;
     out_.push(o);
-    if (!deep) A.sfx('leap');
+    if (!deep) A.sfx('a.leap');
     walk(o, 0);
     return o;
   }
@@ -948,7 +948,7 @@
       beatIn = 0,
       seen = 0;
     A.hold(t.time + 0.2);
-    A.sfx('surface');
+    A.sfx('a.surface');
     const time = () => S().buffs.stare || 0;
     s.step = dt => {
       const left = time(),
@@ -982,14 +982,14 @@
       }
       if ((beatIn -= dt) < 0 && left > 0.5) {
         beatIn = left < 3 ? 0.55 : 1.1;
-        A.sfx('hush', { k: left < 3 ? 1 : 0.6 });
+        A.sfx('a.hush', { k: left < 3 ? 1 : 0.6 });
       }
       return left <= 0 && s.time > 0.3;
     };
     s.end = cut => {
       for (const f of V.flies) if (f.hung || f.see) letGo(f);
       A.resume();
-      if (!cut) A.sfx('blink');
+      if (!cut) A.sfx('a.blink');
       solo.back();
       TE.game.recalc(); // what it is worth goes by an ordinary second, and not by one in which everything was worth four times as much
       done(0.5);
@@ -1933,7 +1933,7 @@
       if (o.last) [0, 2, 4].forEach((g, i) => hit(d, t + 0.03 + i * 0.05, { f: at(10 + g) * 2, a: 2, d: 500, l: 0.07 }));
     },
     // Something very large leaves the ground.
-    leap(d, t) {
+    'a.leap'(d, t) {
       grit(d, t, { f: 220, f1: 900, q: 0.8, a: 120, d: 160, l: 0.3 });
       hit(d, t, { f: [[0, 60], [160, 130]], a: 20, d: 200, l: 0.3 });
     },
@@ -1944,7 +1944,7 @@
       grit(d, t + 0.05, { f: 2600, f1: 1100, q: 0.7, a: 30, d: 320, l: 0.2 });
     },
     // Something very large comes up, and would rather not be heard.
-    surface(d, t) {
+    'a.surface'(d, t) {
       grit(d, t, { f: 300, f1: 1300, q: 0.9, a: 260, d: 240, l: 0.38 });
       for (let i = 0; i < 4; i++) hit(d, t + 0.1 + i * 0.07, { f: [[0, 300 + i * 70], [30, 620 + i * 120]], a: 3, d: 60, l: 0.1 });
     },
@@ -1968,10 +1968,10 @@
       hit(d, t, { f: f * 2.76, a: 1, d: 50, l: 0.04 });
     },
     // The only other thing there is to hear.
-    hush(d, t, o) {
+    'a.hush'(d, t, o) {
       for (const [a, v] of [[0, 1], [0.19, 0.7]]) hit(d, t + a, { f: [[0, 82], [70, 50]], a: 6, d: 170, l: 0.34 * v * (o.k || 1) });
     },
-    blink(d, t) {
+    'a.blink'(d, t) {
       grit(d, t, { f: 260, f1: 2400, q: 0.8, a: 160, d: 90, l: 0.22 });
       hit(d, t, { f: [[0, at(5) * 0.7], [90, at(5)]], a: 20, d: 260, l: 0.1 });
     },

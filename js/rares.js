@@ -20,12 +20,12 @@
   // lead: how much better its kind is with it in charge. call: how fast others turn up to join it. power: how strong its ability is.
   // weight and grow: the odds in the box. Every doubling of what you pour in multiplies the weight by grow.
   X.TIERS = [
-    { id: 'unusual', name: 'Unusual', lead: 1.06, call: 1, power: 1, knacks: 1, col: '#a9dc7c', weight: 1000, grow: 1 },
-    { id: 'rare', name: 'Rare', lead: 1.08, call: 1.1, power: 1.1, knacks: 1, col: '#7fc4ee', weight: 250, grow: 1.35 },
-    { id: 'very', name: 'Very rare', lead: 1.12, call: 1.25, power: 1.25, knacks: 2, col: '#c3a2f2', weight: 50, grow: 1.7 },
-    { id: 'legendary', name: 'Legendary', lead: 1.18, call: 1.45, power: 1.5, knacks: 2, col: '#ffd35a', weight: 8, grow: 2.1 },
-    { id: 'impossible', name: 'Impossible', lead: 1.25, call: 1.7, power: 1.8, knacks: 3, col: '#ff9d5c', weight: 0.6, grow: 2.5 },
-    { id: 'unheard', name: 'Unheard of', lead: 1.35, call: 2, power: 2.2, knacks: 3, col: '#fff6d6', weight: 0, grow: 1 } // only ever out of an egg
+    { id: 'unusual', name: 'Unusual', lead: 1.05, call: 1, power: 1, knacks: 1, col: '#a9dc7c', weight: 1000, grow: 1 },
+    { id: 'rare', name: 'Rare', lead: 1.06, call: 1.1, power: 1.1, knacks: 1, col: '#7fc4ee', weight: 250, grow: 1.35 },
+    { id: 'very', name: 'Very rare', lead: 1.09, call: 1.25, power: 1.25, knacks: 2, col: '#c3a2f2', weight: 50, grow: 1.7 },
+    { id: 'legendary', name: 'Legendary', lead: 1.14, call: 1.45, power: 1.5, knacks: 2, col: '#ffd35a', weight: 8, grow: 2.1 },
+    { id: 'impossible', name: 'Impossible', lead: 1.2, call: 1.7, power: 1.8, knacks: 3, col: '#ff9d5c', weight: 0.6, grow: 2.5 },
+    { id: 'unheard', name: 'Unheard of', lead: 1.27, call: 2, power: 2.2, knacks: 3, col: '#fff6d6', weight: 0, grow: 1 } // only ever out of an egg
   ];
 
   /* ---------- what is in its blood ---------- */
@@ -161,33 +161,33 @@
   X.WORTH = 1.5; // how much better one giga frog is than everybody who went into it
   X.GROWN = 100; // when they are grown up, and start doing small tricks of their own accord
   X.ABILITIES = [
-    { id: 'common', name: 'All together', does: 'Every toad in the pond strikes at once. Nothing in the sky is left.', cool: 170, secs: 9, time: 3, best: 'streak',
+    { id: 'common', name: 'All together', does: 'Every toad in the pond strikes at once. Nothing in the sky is left.', cool: 220, secs: 9, time: 3, best: 'streak',
       aside: 'It was very quiet afterwards. Somebody said pardon.' },
-    { id: 'peeper', name: 'Sing-along', does: 'They sing it again. Tap on the beat, and it pays more.', cool: 220, secs: 16, time: 7, best: 'night',
+    { id: 'peeper', name: 'Sing-along', does: 'They sing it again. Tap on the beat, and it pays more.', cool: 290, secs: 16, time: 7, best: 'night',
       aside: 'Nobody could remember the second verse. There is no second verse.' },
-    { id: 'redeye', name: 'The stare', does: 'Every fly stops where it is for 8 seconds, and your own catches are worth 4× as much.', cool: 200, secs: 5, time: 8, buff: 'stare', best: 'night',
+    { id: 'redeye', name: 'The stare', does: 'Every fly stops where it is for 8 seconds, and your own catches are worth 4× as much.', cool: 260, secs: 5, time: 8, buff: 'stare', best: 'night',
       aside: 'It did not blink. It has a spare eyelid for that.' },
-    { id: 'bullfrog', name: 'Say aah', does: 'It breathes in, and you push the flies its way.', cool: 210, secs: 14, time: 6, best: 'odd',
+    { id: 'bullfrog', name: 'Say aah', does: 'It breathes in, and you push the flies its way.', cool: 270, secs: 14, time: 6, best: 'odd',
       aside: 'It also got one of the reeds. It says that it meant to.' },
-    { id: 'dart', name: 'Contagious', does: 'For 10 seconds every fly you catch takes its neighbours with it.', cool: 200, secs: 4, time: 10, buff: 'catching', best: 'day',
+    { id: 'dart', name: 'Contagious', does: 'For 10 seconds every fly you catch takes its neighbours with it.', cool: 260, secs: 4, time: 10, buff: 'catching', best: 'day',
       aside: 'It is going round.' },
-    { id: 'surinam', name: 'Full term', does: 'Forty common toads or more at once, and twelve recruits or more for everybody in charge.', cool: 240, secs: 5, time: 4, recruits: 12, born: 40, best: 'rain',
+    { id: 'surinam', name: 'Full term', does: 'Forty common toads or more at once, and twelve recruits or more for everybody in charge.', cool: 310, secs: 5, time: 4, recruits: 12, born: 40, best: 'rain',
       aside: 'She says that she feels a good deal lighter.' },
-    { id: 'wood', name: 'Ice age', does: 'The pond freezes over. The more cracks you make before it thaws, the more flies there are.', cool: 230, secs: 18, time: 6, best: 'ice',
+    { id: 'wood', name: 'Ice age', does: 'The pond freezes over. The more cracks you make before it thaws, the more flies there are.', cool: 300, secs: 18, time: 6, best: 'ice',
       aside: 'The last one took a hundred thousand years. Nobody had a hammer.' },
-    { id: 'cane', name: 'Double or quits', does: 'The pile of flies grows and grows, until somebody eats it. Tap to take it in time.', cool: 220, secs: 14, time: 9, best: 'day',
+    { id: 'cane', name: 'Double or quits', does: 'The pile of flies grows and grows, until somebody eats it. Tap to take it in time.', cool: 290, secs: 14, time: 9, best: 'day',
       aside: 'There is always somebody who says one more.' },
-    { id: 'spadefoot', name: 'Call the storm', does: 'It rains. If it is raining already, you say where the lightning goes.', cool: 240, secs: 14, time: 6, best: 'rain',
+    { id: 'spadefoot', name: 'Call the storm', does: 'It rains. If it is raining already, you say where the lightning goes.', cool: 310, secs: 14, time: 6, best: 'rain',
       aside: 'The storm was only calling back.' },
-    { id: 'glass', name: 'Hold your breath', does: 'Touch nothing. It pays more for every second, up to fifteen.', cool: 240, secs: 20, time: 15, best: 'quiet',
+    { id: 'glass', name: 'Hold your breath', does: 'Touch nothing. It pays more for every second, up to fifteen.', cool: 310, secs: 20, time: 15, best: 'quiet',
       aside: 'You can breathe through your skin. It does not count.' },
-    { id: 'flying', name: 'The long way down', does: 'It jumps, and you steer. Whatever it touches is caught.', cool: 210, secs: 16, time: 7, best: 'day',
+    { id: 'flying', name: 'The long way down', does: 'It jumps, and you steer. Whatever it touches is caught.', cool: 270, secs: 16, time: 7, best: 'day',
       aside: 'It has not said how it is going to get back up.' },
-    { id: 'purple', name: 'Digging', does: 'It brings up three lumps of mud, with something in each. You may have one.', cool: 260, secs: 16, time: 12, best: 'night',
+    { id: 'purple', name: 'Digging', does: 'It brings up three lumps of mud, with something in each. You may have one.', cool: 340, secs: 16, time: 12, best: 'night',
       aside: 'It would like the other two back.' },
-    { id: 'goliath', name: 'Skimming', does: 'It throws a stone across the water. Tap as it lands to make it skip again.', cool: 220, secs: 18, time: 9, best: 'dry',
+    { id: 'goliath', name: 'Skimming', does: 'It throws a stone across the water. Tap as it lands to make it skip again.', cool: 290, secs: 18, time: 9, best: 'dry',
       aside: 'There is a frog on the other side who would like it to stop.' },
-    { id: 'clawed', name: 'Same again', does: 'It does whatever ability was used last, all over again.', cool: 200, secs: 7, time: 3, best: 'after',
+    { id: 'clawed', name: 'Same again', does: 'It does whatever ability was used last, all over again.', cool: 260, secs: 7, time: 3, best: 'after',
       aside: 'You have seen this one.' }
   ];
   // When something is twice as good, in words.
@@ -642,7 +642,7 @@
       S.life.peak = peak;
       return now > 0 && then > 0 ? (on ? now / then : then / now) - 1 : 0;
     }
-    // How many recruits turn up a minute, for one kind. They stop when there are enough for a giga frog, or at five for every one you have bought.
+    // How many recruits turn up a minute, for one kind. They stop when there are enough for a giga frog, or at two for every one you have bought.
     const enough = id => Math.min(need(id), bought(id) * X.CALL[2]),
       kindsLed = () => new Set(led().flatMap(r => (r.w ? [r.k, r.w] : [r.k])));
     function calls(id) {

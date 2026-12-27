@@ -282,6 +282,7 @@
   }
   const path = (param, t, list, unit = 1) =>
     list.forEach(([at, hz], i) => {
+      hz = Math.min(hz, 18000); // nobody can hear more than that, and some machines cannot play it
       if (i) param.exponentialRampToValueAtTime(Math.max(1, hz), t + at * unit);
       else param.setValueAtTime(hz, t + at * unit);
     });
@@ -330,7 +331,7 @@
   // Something struck: all there at once, and then it dies away. f: hertz, or a path [[ms, hz], ...]. a, h, d: ms to come, to stay and to go.
   // l: level. type: the wave. lp, q: a lowpass, if it should be duller.
   function hit(dest, t, o) {
-    if (!(o.l > 0.0004)) return null;
+    if (!(o.l > 0.0004) || o.f > 18000) return null; // an overtone that nobody can hear
     const c = A.ctx,
       s = c.createOscillator(),
       g = c.createGain(),
