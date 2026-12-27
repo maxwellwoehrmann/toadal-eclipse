@@ -278,6 +278,7 @@
       n = TE.light.night > 0.5 ? 1 : 0,
       far = corner(x, y, W, H),
       R = o.k > 0.97 ? 0 : far * o.k;
+    veil(n ? '#150c12' : '#4c1a18', o.k);
     c.save();
     if (R) {
       c.beginPath();
@@ -307,7 +308,7 @@
     c.restore();
     const hung = V.flies.filter(f => f.hung && !f.dead);
     if (hung.length) pools(c, hung.map((f, i) => [f.x, f.y, f.size * 0.62, i]), 'rgba(250,214,160,.62)');
-    if (o.q.rung !== V.frame) eyes(c, [o.q], o.open, o.late); // it is one of those in the pond, or it is you
+    if (o.q.rung !== V.t) eyes(c, [o.q], o.open, o.late); // it is one of those in the pond, or it is you
     return true;
   };
   // Two rings of red paper round each eye, as if it had opened them that much further.
@@ -331,7 +332,7 @@
   // The one that has come forward is a long way behind you, and its rings are too.
   P.rung = (c, q, open) => {
     if (!on()) return;
-    q.rung = V.frame;
+    q.rung = V.t;
     eyes(c, [q], open, (TE.game.state.buffs.stare || 0) < 2 && !V.calm);
   };
   // What a few ordinary ones can do: the same, but only over there. k: 0 to 1
@@ -1047,6 +1048,20 @@
   };
 
   /* ---------- the glass frog ---------- */
+  // Whoever writes across the sky wants to know what it is like up there just now (paper-page.js): the hour alone does not say so while it is like this.
+  // In three steps, and from the light as it was. col: what hangs there, k: how much of it, 0 to 1
+  const veil = (col, k) => (P.over = { col, k: Math.round(k * 3) / 3, at: V.t });
+  let seen = {},
+    bare = null; // what it would be like without
+  P.under = light => {
+    const { col, k, at } = P.over;
+    if (V.t - at > 0.12 || V.t < at) P.over = null;
+    bare = light;
+    if (!P.over || !k) return light;
+    const key = [col, k, light.sky, light.water].join();
+    if (seen.key !== key) seen = { key, light: { ...light, sky: light.sky.map(c => TE.draw.mix(c, col, k * 0.86)), water: light.water.map(c => TE.draw.mix(c, col, k * 0.8)) } };
+    return seen.light;
+  };
   // What is behind it all: the night, and a great deal of water. Three sheets of it, and the holes in them get smaller, with you in the middle.
   P.deep = (c, s, U) => {
     if (!on()) return false;
@@ -1054,6 +1069,7 @@
       [x, y] = s.C,
       hz = V.hz * H,
       out = (1 - s.on) * U * 1.2; // they come in from outside, and go out again
+    veil('#0a1928', s.on * ramp(s.R, U * 1.45, U * 1.05));
     for (const [col, top, tall] of [
       ['rgba(6,18,34,.5)', -20, hz + 20],
       ['rgba(5,29,42,.5)', hz, H - hz + 20]
@@ -1277,8 +1293,12 @@
     return true;
   };
   // One piece for each second, laid round the sum. n: how many there are, t: how many it has been, a: 0 to 1
-  P.clock = (c, x, y, R, r, n, t, whole, a) => {
+  P.clock = (c, x, y, R, r, n, t, whole, a, there) => {
     if (!on()) return false;
+    // there: has the night got here yet? Until it has, both this and the sum in it are cut out of dark paper by day, or nobody could read them.
+    const G = TE.cut.ground,
+      day = there < 0.2 && !!bare && TE.cut.ink(bare.sky[1]);
+    if (G && bare && P.over) G.light = there < 0.2 ? bare : seen.light || bare;
     const w = Math.max(3, r * 0.062) * a,
       gap = 0.06,
       put = (from, to) => (dx, dy) => {
@@ -1293,11 +1313,11 @@
     if (t < n) {
       c.beginPath();
       put(Math.floor(clamp(t, 0, n)), n)(0, 0);
-      c.fillStyle = '#2a5561';
+      c.fillStyle = day ? '#8db7ba' : '#2a5561';
       c.fill();
     }
     const some = Math.min(n, t);
-    if (some > 0.04) pieces(c, put(0, some), whole ? GOLD : '#d7e8e6', { e: 0.8 });
+    if (some > 0.04) pieces(c, put(0, some), whole ? GOLD : day ? '#1c4450' : '#d7e8e6', day ? { edge: '#5d8a90', e: 0.8 } : { e: 0.8 });
     return true;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

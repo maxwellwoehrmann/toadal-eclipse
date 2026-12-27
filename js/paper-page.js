@@ -712,6 +712,7 @@
     const { W, H, moon } = S,
       wet = Math.round(((S.air && S.air.rain) || 0) * 4) / 4;
     if (wet) light = soaked(light, wet);
+    if (TE.paperActs1.over) light = TE.paperActs1.under(light); // a giant has hung something over all of it
     TE.cut.ground = { light, W, H, hz: S.hz * H, moon: moon.gone ? null : [moon.x * W, moon.y * H, moon.r * Math.min(W, H * 1.15)] };
     const a = TE.cut.ink(light.sky[0]),
       b = TE.cut.ink(light.water[2]),

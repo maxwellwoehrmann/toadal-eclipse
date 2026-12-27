@@ -2828,7 +2828,7 @@
     }
     if (a <= 0.01) return;
     c.lineCap = 'round';
-    for (const [w, fill] of TE.paperActs1.clock(c, x, y, R, r, T, s.t, s.full, a) ? [] : [
+    for (const [w, fill] of TE.paperActs1.clock(c, x, y, R, r, T, s.t, s.full, a, clear(s, x, y)) ? [] : [
       [0.052, 0],
       [0.052, 1]
     ]) {
