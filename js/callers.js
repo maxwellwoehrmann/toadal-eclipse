@@ -1410,6 +1410,7 @@
   /* ---------- what they leave, and how they look in the field guide ---------- */
   const MUD = 'rgba(74,58,40,.82)';
   function print(c, w) {
+    if (TE.paperGuests.print(c, w)) return;
     // in a 64 by 64 box
     const m = (x, y, r, k, fn) => {
         c.save();
@@ -1583,6 +1584,7 @@
         });
   }
   function portrait(c, w) {
+    if (TE.paperGuests.portrait(c, w)) return;
     const at = (x, y, k, fn) => {
       c.save();
       c.translate(x, y);

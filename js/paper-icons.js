@@ -56,6 +56,7 @@
     if (g < 2) return !!g;
     return S.draw(c, id, o.x || 0, o.y || 0, 100 * (o.size || 1), { units: 100, keep: 1, ...o });
   }
+  P.lay = lay; // for the Guide (paper-guests.js)
   const sheetOf = id => (T()[id] || {}).in,
     want = id => T()[id] && S.want(T()[id].in);
   // How much room a picture takes up round its middle, in its own units, with its shadow.

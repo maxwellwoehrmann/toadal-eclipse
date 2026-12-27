@@ -373,6 +373,7 @@
           ey = py - 13 * k;
         n.x = ex;
         n.y = ey;
+        if (TE.paperGuests.fox(c, U, n, t, px, py, k)) return;
         if (n.in < 0.01) return;
         const q = V.ptr,
           near = n.wary || n.f;
@@ -418,6 +419,7 @@
         n.y = hy;
         n.fx = x;
         n.fy = y;
+        if (TE.paperGuests.heron(c, W, U, n, t, x, y, k)) return;
         if (n.in < 0.01) return;
         for (const d of [0, 27]) wet(c, x + d * k, y - (d ? 4 : 0) * k, U * 0.035, t + d);
         c.save();
@@ -459,6 +461,7 @@
         for (let i = 4; i >= 0; i--) {
           const x = i === 4 ? n.last : n.at + (i ? U * (0.1 + i * 0.125) : 0);
           if (x < -U * 0.2 || x > W + U * 0.2) continue;
+          if (TE.paperGuests.duck(c, x, y + (i % 2) * U * 0.006, n, t, i, k)) continue;
           c.save();
           c.translate(x, y + (i % 2) * U * 0.006);
           c.scale(k, k);
@@ -494,6 +497,7 @@
         const rest = a > 0.97 && b === 0 && !n.f;
         n.fx = x;
         n.fy = y - U * 0.03;
+        if (TE.paperGuests.hedgehog(c, x, y, n, t, rest, rest ? !n.wary && t % 4 < 2.4 && t > 9.4 : t % 3.7 < 0.12, k)) return;
         c.save();
         c.translate(x, y);
         c.scale(n.f ? -k : k, k);
@@ -527,6 +531,7 @@
         if (n.in > 0.5) eyes(V.W * 0.345, -V.H * 0.3);
       },
       back(c, W, H, U, n, t) {
+        if (TE.paperGuests.legs(c, W, H, U, n, t)) return;
         if (!(n.in > 0.005)) return;
         const k = U * 0.00168;
         c.save();
