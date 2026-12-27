@@ -643,10 +643,12 @@
     c.save();
     if (V.calm) c.globalAlpha = Math.min(1, grow * 1.3) * (1 - shut);
     if (k > 0.03) {
-      c.beginPath();
-      c.arc(x, y + r * 0.05, r * k * 1.075, 0, TAU);
-      c.fillStyle = 'rgba(6,34,36,.32)';
-      c.fill();
+      if (!TE.paperIcons.under()) {
+        c.beginPath();
+        c.arc(x, y + r * 0.05, r * k * 1.075, 0, TAU);
+        c.fillStyle = 'rgba(6,34,36,.32)';
+        c.fill();
+      }
       c.save();
       c.translate(x, y);
       c.scale(k, k);
@@ -800,6 +802,7 @@
     if (s > 0 && s < 0.7 && !v.still) {
       const m = L.pts[L.pts.length - 1],
         hot = L.mark.id === 'sun';
+      if (TE.paperIcons.drips(c, m[0], m[1], r, s, hot)) return;
       for (let i = 0; i < 7; i++) {
         const a = -2.7 + i * 0.36,
           d = (0.34 + (i % 3) * 0.16) * s;

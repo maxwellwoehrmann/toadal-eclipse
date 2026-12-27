@@ -265,8 +265,9 @@
       const p = r.t / r.life,
         R = U * lerp(r.from, r.to, eOut(p)),
         z = Math.min(R, U * r.w * (r.in ? 0.3 + 0.7 * p : 1 - p * 0.75)),
-        a = r.a * (r.in ? Math.min(1, p * 2) : Math.min(1, (1 - p) * 1.6)) * (V.calm ? 0.5 : 1),
-        band = (o, i, col) => {
+        a = r.a * (r.in ? Math.min(1, p * 2) : Math.min(1, (1 - p) * 1.6)) * (V.calm ? 0.5 : 1);
+      if (TE.paperPowers.ring(c, r, R, z, p, U)) continue;
+      const band = (o, i, col) => {
           c.beginPath();
           c.ellipse(r.x, r.y, o, o * FLAT, 0, 0, TAU);
           c.ellipse(r.x, r.y, Math.max(0, i), Math.max(0, i) * FLAT, 0, 0, TAU);
@@ -975,6 +976,7 @@
   /* ---------- painting them ---------- */
   // Horseshoes, going from left to right.
   function drawPrints(c, W, H, U) {
+    if (TE.paperPowers.prints(c, prints, U)) return;
     for (const e of prints) {
       const k = e.t / 1.1,
         r = U * 0.019 * (1 + k * 0.35);
@@ -1023,12 +1025,13 @@
   function under(c, q, at) {
     const p = live.butter;
     if (!p || (V.NO_PAD[q.id] && !q.hero) || !here(q) || q.on) return;
+    if (TE.paperPowers.butter(c, q, at.x, at.y + q.dip, whereOn(q, 'pad').rx, p)) return;
     const r = whereOn(q, 'pad').rx * Math.min(1, p.t * 1.6) * (0.72 + 0.2 * Math.min(1, p.t / 8)) * Math.min(1, p.left * 2);
     c.drawImage(pat(), at.x - r, at.y + q.dip - r * 0.3, r * 2, r * 0.8);
   }
   // Two or more at once, and the evening leans in to have a look.
   function drawWarmth(c, W, H) {
-    if (warmth < 0.01) return;
+    if (warmth < 0.01 || TE.paperPowers.on) return; // light is not poured over paper
     c.globalAlpha = warmth * (V.calm ? 1 : 0.88 + 0.12 * Math.cos((A.beat() / 4) * TAU));
     c.drawImage(
       art('warm', 96, 96, (k, w) => {
@@ -1055,6 +1058,7 @@
       y = V.moon.y * H,
       r = V.moon.r * u,
       a = Math.min(1, p.t * 2) * Math.min(1, p.left);
+    if (TE.paperPowers.ball(c, x, y, r, V)) return;
     c.save();
     c.translate(x, y);
     c.rotate(-0.12);
@@ -1090,7 +1094,7 @@
   // And what it throws about the place.
   function drawLights(c, W, H, U) {
     const p = live.dance;
-    if (!p) return;
+    if (!p || TE.paperPowers.lights(c, W, H, U, V.t * (V.calm ? 0.02 : 0.085) * W)) return;
     const w = Math.round(W / 2),
       h = Math.round(H / 2),
       sheet = art('spots' + w + 'x' + h, w, h, k => {
@@ -1128,11 +1132,13 @@
     if (!p) return;
     const beat = V.calm ? 0.8 : 0.62 + 0.38 * Math.sin(V.t * 2.7) * (p.left < 3 ? Math.sign(Math.sin(V.t * 17)) : 1),
       { x, y, rx, ry } = whereOn(q, 'heat');
+    if (TE.paperPowers.heat(c, x + q.dx, y + q.dip - q.hop, rx, ry, beat)) return;
     c.globalCompositeOperation = 'lighter';
     shine(c, '255,150,40', x + q.dx, y + q.dip - q.hop, rx, ry, 0.52 * beat * Math.min(1, p.t * 3));
     c.globalCompositeOperation = 'source-over';
   }
   function drawEmbers(c, W, H, U) {
+    if (TE.paperPowers.embers(c, embers, U)) return;
     for (const k of [0, 1]) {
       let some = false;
       c.beginPath();
@@ -1159,6 +1165,7 @@
   }
   // behind: how much of the far side cannot be seen, because you are sitting in front of it
   function fuse(c, x, y, rx, ry, o, w, a0 = -Math.PI / 2, behind = 0) {
+    if (TE.paperPowers.fuse(c, x, y, rx, ry, o, w, a0, behind)) return;
     const k = clamp(o.k, 0, 1),
       a1 = a0 + TAU * k,
       far = a0 + Math.PI;
@@ -1345,6 +1352,7 @@
         R = smokeR(s),
         r = U * (0.02 + 0.026 * s.k) * (0.7 + p * 1.3),
         a = (1 - p) * Math.min(1, s.t / 0.09) * (V.calm ? 0.5 : 0.8);
+      if (TE.paperPowers.smoke(c, s, R, r, p)) continue;
       for (const [d, col] of [
         [r * 0.16, `rgba(13,58,53,${a * 0.42})`],
         [0, `rgba(222,246,206,${a})`]
@@ -1516,7 +1524,7 @@
   const shades = {};
   const dark = id => shades[id] || (shades[id] = 1.25 - hexToRgb(TE.toads.LOOKS[id].skin).reduce((a, v) => a + v, 0) / 765);
   function pose(q, p) {
-    if (q.lit > 0) p.glow = q.lit * (C && C.self ? 0.25 : 0.46) * dark(q.id);
+    if (q.lit > 0 && !TE.paperPowers.on) p.glow = q.lit * (C && C.self ? 0.25 : 0.46) * dark(q.id);
     if (q.awake > V.t) p.awake = true;
     if (C && !C.self) {
       if (C.hear.has(q)) {
