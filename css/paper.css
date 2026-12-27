@@ -107,7 +107,8 @@ html.paper {
   --p-tier-3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M3.2 4L38.5 5L101 5.8L102.3 79.2L100.8 122.7L70.4 123.7L2.9 122.6L3.1 67.2z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.2 1.7L40.4 2.7L102.9 3.5L104.2 76.9L102.7 120.4L72.3 121.4L4.8 120.3L5 64.9z' fill='%23f8dcaa'/%3E%3Cpath d='M4.6 2.3L39.9 3.3L102.3 4.1L103.6 77.5L102.1 121L71.7 122L4.3 120.9L4.4 65.5z' fill='%23efb137'/%3E%3C/svg%3E");
   --p-tier-4: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M4.7 5.2L70.5 5.2L102 5.4L102.5 49.7L100.9 123.6L44 123.7L2.8 123.1L3.4 57z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M6.6 2.9L72.4 2.9L103.9 3.1L104.4 47.4L102.8 121.3L45.9 121.4L4.7 120.8L5.3 54.7z' fill='%23f8d2b0'/%3E%3Cpath d='M6.1 3.5L71.8 3.5L103.4 3.7L103.9 48L102.3 121.9L45.3 122L4.2 121.4L4.7 55.3z' fill='%23e7975a'/%3E%3C/svg%3E");
   --p-tier-5: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M3.2 3.9L64.6 4.3L102.2 4.1L101.9 74.5L100.9 123L39.4 123.7L3.7 123.4L2.9 74.3z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.4 1.2L66.8 1.7L104.4 1.5L104.1 71.9L103.1 120.4L41.6 121.1L5.9 120.8L5.1 71.7z' fill='%23efdfae'/%3E%3Cpath d='M4.5 2.1L66 2.6L103.5 2.4L103.3 72.8L102.3 121.3L40.7 122L5.1 121.7L4.2 72.6z' fill='%23122c33'/%3E%3C/svg%3E");
-  --p-chosen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M3.6 5.3L50.2 3.5L101.6 4.2L102.7 68.4L101 122.9L50.5 123L4 122.9L3.4 49.8z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.4 3.1L52 1.4L103.4 2.1L104.4 66.2L102.8 120.8L52.2 120.8L5.8 120.8L5.2 47.7z' fill='%23ffb3c2'/%3E%3Cpath d='M4.8 3.7L51.4 2L102.8 2.7L103.9 66.8L102.2 121.4L51.7 121.4L5.2 121.4L4.6 48.3z' fill='%23ff5c7c'/%3E%3C/svg%3E");
+  --p-chosen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M3.6 5.3L50.2 3.5L101.6 4.2L102.7 68.4L101 122.9L50.5 123L4 122.9L3.4 49.8z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.4 3.1L52 1.4L103.4 2.1L104.4 66.2L102.8 120.8L52.2 120.8L5.8 120.8L5.2 47.7z' fill='%234d7d7c'/%3E%3Cpath d='M4.8 3.7L51.4 2L102.8 2.7L103.9 66.8L102.2 121.4L51.7 121.4L5.2 121.4L4.6 48.3z' fill='%2317383f'/%3E%3C/svg%3E");
+  --p-chosen-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M3.6 5.3L50.2 3.5L101.6 4.2L102.7 68.4L101 122.9L50.5 123L4 122.9L3.4 49.8z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.4 3.1L52 1.4L103.4 2.1L104.4 66.2L102.8 120.8L52.2 120.8L5.8 120.8L5.2 47.7z' fill='%23ffb3c2'/%3E%3Cpath d='M4.8 3.7L51.4 2L102.8 2.7L103.9 66.8L102.2 121.4L51.7 121.4L5.2 121.4L4.6 48.3z' fill='%23ff5c7c'/%3E%3C/svg%3E");
   --p-go: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116' height='47' viewBox='0 0 116 47'%3E%3Cpath d='M4.9 7.3L39.2 6.1L111.1 7.8L111.9 45.2L37.3 45.6L4.8 45.3z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.8 6.1L40.1 5L112 6.7L112.8 44.1L38.2 44.4L5.7 44.2z' fill='%231a4427'/%3E%3Cpath d='M6.3 2.6L40.5 1.5L112.5 3.2L113.3 40.5L38.7 40.9L6.2 40.6z' fill='%238fc09a'/%3E%3Cpath d='M5.8 3.1L40.1 2L112 3.7L112.8 41.1L38.2 41.4L5.7 41.2z' fill='%23397a49'/%3E%3C/svg%3E");
   --p-go-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116' height='47' viewBox='0 0 116 47'%3E%3Cpath d='M5.2 3.8L39.5 2.7L111.5 4.4L112.3 41.7L37.7 42.1L5.2 41.8z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M6.1 2.8L40.4 1.6L112.4 3.3L113.2 40.7L38.5 41.1L6.1 40.8z' fill='%237fb08a'/%3E%3Cpath d='M5.8 3.1L40.1 2L112 3.7L112.8 41.1L38.2 41.4L5.7 41.2z' fill='%23316b40'/%3E%3C/svg%3E");
   --p-large: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='206' height='53' viewBox='0 0 206 53'%3E%3Cpath d='M3.4 6.3L71.4 6.3L202.2 6.5L201.5 52.3L65.7 52.3L4.4 52.1z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M4.5 5L72.4 5L203.2 5.1L202.5 50.9L66.7 51L5.5 50.8z' fill='%23a8761b'/%3E%3Cpath d='M5 1.4L73 1.4L203.8 1.5L203.1 47.3L67.3 47.4L6 47.2z' fill='%23f8dcaa'/%3E%3Cpath d='M4.5 2L72.4 2L203.2 2.1L202.5 47.9L66.7 48L5.5 47.8z' fill='%23efb137'/%3E%3C/svg%3E");
@@ -593,7 +594,7 @@ html.paper .somebody canvas { border: 0 solid transparent; border-image: var(--p
 html.paper .somebody:nth-child(4n + 2) canvas { border-image-source: var(--p-card-2); }
 html.paper .somebody:nth-child(4n + 3) canvas { border-image-source: var(--p-card-3); }
 html.paper .somebody:nth-child(4n) canvas { border-image-source: var(--p-card-4); }
-html.paper .somebody b { margin-top: 5px; }
+html.paper .somebody b { margin: 5px -5px 0; }
 html.paper .somebody .pips { background: radial-gradient(circle at 3.5px 2.5px, currentColor 2.1px, transparent 2.6px) 0 0/7px 5px; }
 html.paper .somebody .tag { right: -4px; top: -6px; padding: 4px 8px 5px; border: 0 solid transparent; border-radius: 0; background: none; color: #efdfae; border-image: var(--p-plate-1) 12 16 15 16 fill / 8px 11px 10px 11px / 1px 1px 3px 2px stretch; }
 html.paper .somebody[aria-pressed='true'] { border-image: none; background: none; box-shadow: none; color: var(--on-paper); }
@@ -618,7 +619,7 @@ html.paper #rLead .plate { bottom: 9%; padding: 4px 11px 5px; border: 0 solid tr
 /* a free one can be given away, and says so on a slip of straw. One that is not open yet lies on the dark bank */
 html.paper #rLead .free > button:not(:disabled) ~ b { padding: 8px 15px 9px; margin: 12px 0 5px; border: 0 solid transparent; font: 400 16px/1.1 var(--fat); border-image: var(--p-straw-1) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
 html.paper #rLead .free > button:not(:disabled) ~ b:active { translate: -1px 2px; }
-html.paper #rLead .locked:nth-child(n) { --ink: #efdfae; --soft: #dfd1a0; align-items: center; min-height: 62px; grid-template: auto / 72px minmax(0, 1fr); padding: 4px 12px 7px 14px; border-image: var(--p-plate-1) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
+html.paper #rLead .locked:nth-child(n) { --ink: #efdfae; --soft: #dfd1a0; align-items: center; align-content: center; min-height: 62px; grid-template: auto / 72px minmax(0, 1fr); padding: 4px 12px 7px 14px; border-image: var(--p-plate-1) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
 html.paper #rLead .locked:nth-child(odd) { border-image-source: var(--p-plate-3); }
 html.paper #rLead .locked::before { clip-path: none; inset: 3px; }
 html.paper #rLead .place.locked > .pic:first-child { grid-area: 1 / 1; aspect-ratio: 132 / 60; }
@@ -627,9 +628,14 @@ html.paper #rLead .locked > .does { font-size: 14.5px; }
 
 /* the boxes and the nest */
 html.paper #rNest .pips { background: #102b31; }
+html.paper #rNest .empty > canvas + p { align-self: end; padding-bottom: 5px; }
 html.paper #rNest .pips i { background: #c0dba2; }
 
+html.paper #rBox .waits { display: flex; flex-wrap: wrap; }
+html.paper #rBox .waits p { flex: 1 1 8em; }
+
 /* what one of them can do, line by line */
+html.paper .panel .talents i { background-image: var(--p-knob); color: #14313a; }
 html.paper .talents i { width: 26px; height: 26px; border-radius: 0; background: var(--p-level) 0 0/100% 100% no-repeat; color: #efdfae; line-height: 26px; }
 html.paper .talents .act { border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: #14313a; --soft: #27434a; --ink: #14313a; border-image: var(--p-straw-2) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
 html.paper .talents .act:nth-child(even) { border-image-source: var(--p-straw-3); }
@@ -656,7 +662,9 @@ html.paper .couple .odds { gap: 6px; border-radius: 0; overflow: visible; }
 html.paper .couple .odds span { padding: 7px 5px 9px; border: 0 solid transparent; background: none; color: var(--on-paper); border-image: var(--paper) 12 14 16 14 fill / 10px 12px 13px 12px / 2px 2px 4px 3px stretch; }
 html.paper .couple .guess { border: 0 solid transparent; border-radius: 0; background: none; --soft: #efdfae; border-image: var(--p-tray) 12 24 15 24 fill / 12px 20px 15px 20px / 2px 2px 5px 4px stretch; }
 html.paper .couple .thrift { border: 0 solid transparent; border-radius: 0; background: none; color: #14313a; border-image: var(--p-save) 7 12 10 12 fill / 7px 12px 10px 12px / 2px 2px 5px 4px stretch; }
-html.paper #p-egg .picks .somebody { background: none; padding: 7px 7px 8px; }
+html.paper #p-egg .picks .somebody[aria-pressed='true']::before { border-image-source: var(--p-chosen-2); }
+html.paper :is(.couple .tub button, .onecard .pic):focus-visible { outline-offset: -13px; }
+html.paper #p-egg .picks .somebody { background: none; border-image: none; padding: 7px 7px 8px; }
 html.paper #p-egg .picks .somebody[aria-pressed='true'] { background: none; box-shadow: none; }
 
 /* ---------- the rare ones and the giga frogs, in the Guide ---------- */

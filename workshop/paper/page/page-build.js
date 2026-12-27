@@ -133,7 +133,7 @@ P['butter'] = svg(100, 44, fill('M-2 -4H102V6C102 14 100 27 97 30C94 32 92 26 91
 /* ---------- the rare ones and the giga frogs ---------- */
 // How rare somebody is: the paper of the card. Whoever nobody has ever heard of has a dark one with a cream edge
 [['#a9c97c', '#dcecc0', 101], ['#93c1d6', '#d3e8f0', 113], ['#b9a8dc', '#e2d9f2', 127], [GOLD, '#f8dcaa', 131], ['#e7975a', '#f8d2b0', 149], ['#122c33', '#efdfae', 151]].forEach(([col, hair, s], i) => (P['tier-' + i] = sheet(100, 120, col, hair, s, { out: 2.2, lift: 1.8, hair: i > 4 ? 1.2 : 0.8 })));
-P['chosen'] = sheet(100, 120, PINK, '#ffb3c2', 157, { out: 2, lift: 1.6 });
+P['chosen'] = sheet(100, 120, '#17383f', '#4d7d7c', 157, { out: 2, lift: 1.6 }); P['chosen-2'] = sheet(100, 120, PINK, '#ffb3c2', 157, { out: 2, lift: 1.6 });
 // Nothing is paid for it, so it is green, and stands on an edge like whatever can be pressed
 P['go'] = sheet(110, 40, '#397a49', '#8fc09a', 163, { out: 2.2, low: 3, under: '#1a4427', lift: 1.2, hair: 0.7 }); P['go-down'] = sheet(110, 40, '#316b40', '#7fb08a', 163, { out: 2.2, lift: 0.7, hair: 0.5 });
 P['large'] = sheet(200, 46, GOLD, '#f8dcaa', 167, { out: 2, low: 3, under: '#a8761b', lift: 1.4 }); P['large-down'] = sheet(200, 46, '#e3a42c', '#f8dcaa', 167, { out: 2, lift: 0.7 });

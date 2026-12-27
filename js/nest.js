@@ -354,8 +354,7 @@
     c.globalAlpha = a * V.seen;
     if (!e.left) {
       const beat = V.calm ? 0 : Math.max(0, 1 - (V.t - (q.knockT || -9)) / 0.4);
-      if (!TE.paperRares.tag(c, p.x, y, [[full ? 'No room' : 'Hatch']], z * (1 + 0.12 * beat), { gold: !full }))
-        V.text(c, p.x, y, full ? 'No room' : 'Hatch', z * 1.16 * (1 + 0.12 * beat), full ? '#fff6d6' : '#ffe27a');
+      V.text(c, p.x, y, full ? 'No room' : 'Hatch', z * 1.16 * (1 + 0.12 * beat), full ? '#fff6d6' : '#ffe27a');
     } else {
       const top = Math.max(z * 2, y),
         t = V.t - q.savedAt;

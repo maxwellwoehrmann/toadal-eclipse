@@ -37,6 +37,7 @@
     return on && T().casts && T().casts[(L && L.base) || name];
   };
   P.frame = name => {
+    if (TE.paperKin) return null; // he measures them himself, with their horns on
     const q = castOf(name);
     return q ? { x: 0, w: q.half * 2, h: q.low - q.top[1], foot: q.low } : null;
   };
@@ -94,6 +95,32 @@
     path(-Math.min(3, k * 0.16), Math.min(4, k * 0.2), true);
     c.fillStyle = 'rgba(6,18,24,.4)';
     c.fill('evenodd');
+    c.restore();
+    return true;
+  };
+  // And where it would be one of them, it is the hole that somebody has been cut out of. y is where they would sit, and r how large.
+  const holes = new Map();
+  P.nobody = (c, x, y, r) => {
+    if (!on) return false;
+    const d = Math.min(3, root.devicePixelRatio || 1),
+      s = Math.ceil(r * 2.6 * d);
+    let cv = holes.get(s);
+    if (!cv) {
+      const { waits } = TE.sheets,
+        q = P.features('common'),
+        m = castOf('common'),
+        k = (r * 0.86) / m.half;
+      cv = document.createElement('canvas');
+      cv.width = cv.height = s;
+      const b = cv.getContext('2d');
+      b.scale(d, d);
+      if (q) TE.toads.drawToad(b, 'common', r * 1.3, r * 2.2 - m.low * k, k * 100, {}, d);
+      P.shape(cv, '#1d4a50');
+      if (TE.sheets.waits === waits) holes.set(s, cv);
+    }
+    c.save();
+    c.globalAlpha *= 0.5;
+    c.drawImage(cv, x - r * 1.3, y - r * 2.2, s / d, s / d);
     c.restore();
     return true;
   };
@@ -168,7 +195,8 @@
       SNIPS.forEach(([x, y], i) => TE.paperIcons.star(c, x * w, y * h, 3 + (i % 3), i));
       P.moon(c, w / 2, h * 0.45, h * 0.38);
     }
-    const hill = [[-6, h * 0.62], [w * 0.1, h * 0.5], [w * 0.26, h * 0.44], [w * 0.4, h * 0.52], [w * 0.55, h * 0.58], [w * 0.7, h * 0.47], [w * 0.86, h * 0.42], [w + 6, h * 0.52], [w + 6, h + 8], [-6, h + 8]];
+    const far = v => h * 0.6 - v * Math.min(h, w * 0.42),
+      hill = [[-6, far(0)], [w * 0.1, far(0.1)], [w * 0.26, far(0.16)], [w * 0.4, far(0.08)], [w * 0.55, far(0.02)], [w * 0.7, far(0.13)], [w * 0.86, far(0.18)], [w + 6, far(0.08)], [w + 6, h + 8], [-6, h + 8]];
     piece(c, hill, tone('#4c7f78', 0.42), night ? '#2f646c' : mix(col, '#fbf4dc', 0.4), 0, 0.8);
     [0.66, 0.77, 0.9].forEach((y, i) => piece(c, wavy(w, h, h * y, i * 1.7 + 1, 2.2), tone('#1f4c56', 0.34 + i * 0.15), night ? '#33666c' : mix(col, '#e2eed4', 0.35 - i * 0.05), i ? 2 : 0, 0.8));
     if (TE.sheets.waits === waits) kept.set(key, cv); // the Moon may still be on her way
@@ -178,13 +206,14 @@
   const REEDS = [[0.02, 0.62, 6, 8], [0.07, 0.86, 9, 9], [0.125, 0.48, 14, 8], [0.88, 0.54, -13, 8], [0.935, 0.8, -8, 9], [0.985, 0.6, -5, 8]];
   P.scene = (c, w, h, tr, t, who, o = {}) => {
     if (!on) return false;
-    const calm = TE.scene.calm;
+    const calm = TE.scene.calm,
+      tallest = (w * 0.62) / h; // in a narrow picture they would be poles
     c.drawImage(ground(w, h, tr, !!o.bare), 0, 0, w, h);
     const reed = (x, tall, lean, wide, k) => {
       const x0 = w * x,
         to = x0 + lean + (calm ? 0 : Math.sin(t * 0.9 + x * 9) * 1.6),
-        y1 = h * (1 - tall),
-        ym = h * (1 - tall * 0.52),
+        y1 = h * (1 - Math.min(tall, tall * tallest)),
+        ym = (h + y1) / 2 - h * 0.01,
         a = wide / 2;
       c.fillStyle = '#10292f';
       c.beginPath();
@@ -369,6 +398,21 @@
     if (asleep) piece(c, round(r, 4), 'rgba(12,34,40,.4)', '', 0);
     return true;
   };
+  // The row is on the water, and what is said to you is above it. How well you are doing in a streak is told above both: y is where that wants to be, r how large it is.
+  let floor = 0,
+    floorOf = '';
+  P.above = (y, r) => {
+    if (!on) return y;
+    const G = document.getElementById('game');
+    if (!G || G.dataset.strip !== 'water') return y;
+    const tall = G.style.getPropertyValue('--strip'),
+      key = [tall, root.innerWidth, root.innerHeight].join();
+    if (key !== floorOf) {
+      floorOf = key;
+      floor = TE.scene.H - parseFloat(tall) - 30 - parseFloat(getComputedStyle(document.getElementById('voice')).fontSize) * 2.4 - 20;
+    }
+    return Math.min(y, floor - r);
+  };
   // On a page: the picture, and what makes it a little different.
   P.act = (c, p, q, x, y, r) => {
     if (!on) return false;
@@ -380,7 +424,7 @@
     return true;
   };
   // Whatever has been painted while a sheet was on its way, or in somebody's old colours, goes.
-  if (on) TE.sheets.on(() => (discs.clear(), kept.clear()));
+  if (on) TE.sheets.on(() => (discs.clear(), kept.clear(), holes.clear()));
 
   /* ---------- a slip over somebody in the pond ---------- */
   // x, y: the middle of its lower edge, and from there a corner of it goes on downwards, to whoever it is about. words: [[what it says, its colour], ..].

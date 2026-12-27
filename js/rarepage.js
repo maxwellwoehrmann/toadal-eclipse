@@ -78,9 +78,9 @@
   // How much room each kind takes up, measured once: a flying frog is all hands, and a purple frog is all middle. In a toad's own units.
   const frames = {};
   function frame(name) {
-    const id = LOOKS[name].base || name,
-      cut = N.frame(id);
+    const cut = N.frame(name);
     if (cut) return cut;
+    const id = LOOKS[name].base || name;
     if (frames[id]) return frames[id];
     const k = 0.5,
       cv = document.createElement('canvas'),
@@ -605,9 +605,9 @@
     const cv = n.querySelector('.on');
     U.paint(cv, PW, PH, c => {
       if (r) portrait(c, TE.variants.look(r), PW / 2, PH - 3, 108, PH - 6, { blink: r.z > 0 ? 1 : 0 });
-      else if (r === null) portrait(c, 'common', PW / 2, PH - 3, 84, 56);
+      else if (r === null) portrait(c, 'common', PW / 2, PH - 3, 84, 56), N.shape(cv, '#7f9a8a');
     });
-    if (r === null) shape(cv);
+    if (r === null && !N.on) shape(cv);
   }
   // Whoever could be in charge of something as well: not you, and nobody whose kind has somebody in charge already.
   const able = () => {
@@ -1482,7 +1482,7 @@
       [p, q].forEach((o, i) => {
         lily(c, xs[i], y, r);
         if (o) portrait(c, TE.variants.look(o), xs[i], y + r * 0.1, w * 0.36, h * 0.74, sit[i].pose());
-        else if (!N.empty(c, xs[i], y - r * 0.62, r * 0.62, r * 0.58)) {
+        else if (!N.nobody(c, xs[i], y, r)) {
           // nobody yet
           c.save();
           c.setLineDash([6, 7]);
@@ -1496,7 +1496,7 @@
       });
       lily(c, w / 2, y + 2, r * 0.62);
       if (!p || !q) {
-        if (N.empty(c, w / 2, y - e * 0.46, e * 0.4, e * 0.48)) return;
+        if (N.empty(c, w / 2, y - e * 0.46, e * 0.36, e * 0.46)) return;
         c.save();
         c.setLineDash([5, 6]);
         c.lineWidth = 2;
