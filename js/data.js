@@ -364,6 +364,20 @@
       joke: 'Everyone chews at once. It is a sound.'
     },
     {
+      id: 'bar',
+      who: 'you',
+      tier: 3,
+      keys: 1, // no use to anybody without a keyboard (core.js, upOpen)
+      name: 'Space programme',
+      need: ['made', 6 * B],
+      cost: 15 * B, // about half an hour in: hammering on it is too easy for the first few lives
+      fx: [p('bar', 1)],
+      does: 'The space bar catches the nearest fly. Hold it and it goes on catching. You keep this for good.',
+      keep: 1,
+      joke: 'It has one button. It is a wide one.',
+      feel: 0.15
+    },
+    {
       id: 'streak1',
       who: 'you',
       tier: 3,
@@ -1876,7 +1890,7 @@
       name: 'Propeller beanie',
       from: 'Catch 250 flies yourself',
       free: 1, // it takes up no room: it sits on top of whatever else you are wearing
-      does: 'The more flies you get, the faster it spins. It fits on top of any other hat.',
+      does: 'The more flies you get, the faster it spins. It needs no room, and fits on top of any other hat.',
       fx: [],
       say: 'There is a propeller on your head now. The more flies you get, the faster it spins.',
       joke: 'You are quite sure that it does not fly.'

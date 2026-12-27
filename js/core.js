@@ -259,6 +259,7 @@
       D.bounce = Math.floor(add('bounce'));
       D.sweep = add('sweep') > 0;
       D.sweepEvery = 0.24 / x('sweep.speed');
+      D.bar = add('bar') > 0;
       D.room = X.ROOM + 2 * D.bounce;
       D.lick1 = X.LICK1 - 0.033 * D.bounce; // a longer lick starts a little lower, because it ends a good deal higher
       D.streakCap = 20 + add('streak.cap');
@@ -353,7 +354,8 @@
       return ok > 0;
     }
     const noWeather = () => x('never.rain') > 1 || wetPond(); // where it never rains, or never stops, nobody sells you more of it
-    const upOpen = u => !owned(u) && !u.royal && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
+    // noKeys: there is only a screen to touch, as far as anybody can tell (main.js). What needs a keyboard is not for sale there.
+    const upOpen = u => !owned(u) && !u.royal && !(u.keys && g.noKeys) && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
     // How many stretches it is from here to somewhere.
     const stretchesTo = m => Math.max(0, Math.ceil(Math.log(m / D.reach) / Math.log(D.ratio) - 1e-9));
     function buyUp(id) {

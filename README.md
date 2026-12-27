@@ -79,6 +79,7 @@ reach the Moon, and someone who mostly leaves it running needs a few days of loo
 Tap a fly to lick it. Once you have learned to, hold instead, and your tongue stays out and goes wherever your finger does until it is
 full. You can also take hold of your own tongue, or of somebody else, and most things in the pond have an opinion about being tapped.
 
-Space does the same as a finger, for the nearest fly: tap it, or hold it. C croaks, S stretches, M licks the Moon, W opens what Susan
+Later on there is an improvement, Space programme, and then the space bar does the same as a finger, for the nearest fly: tap it, or
+hold it. Without a mouse, Enter catches one fly at a time until then. C croaks, S stretches, M licks the Moon, W opens what Susan
 has wrapped, F asks her to fetch one, and A switches auto-buy on and off. All of it can be played without a mouse, and Calm in the
 settings turns off the shaking, the falling and the flashing.
