@@ -1319,7 +1319,7 @@
         whole: 1, // in paper a picture on a page is a little smaller otherwise
         t: me.t
       };
-      drawToad(c, me.id, w / 2 - (box.x * z) / 100, y - ((box.y + box.h / 2 - 5) * z) / 100, z, pose, 2);
+      drawToad(c, me.id, w / 2 - (box.x * z) / 100, y - ((box.y + box.h / 2 - 5) * z) / 100 - (up && TE.paperNest.on ? 9 : 0), z, pose, 2);
       if (TE.paperNest.drops(c, me.drops)) return;
       for (const q of me.drops) {
         c.globalAlpha = 1 - q.t / 0.8;
