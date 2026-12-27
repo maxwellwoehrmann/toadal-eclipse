@@ -221,8 +221,8 @@
     }
     grain(col, big) {
       const o = this.o,
-        q = paint(this.c, col, big > 260 ? 'roll' : 'sponge', big > 60 ? 0.6 : 0.4, o.u, o.dpr);
-      if (typeof q !== 'string') {
+        q = paint(this.c, hex(rgb(col).map(v => Math.min(255, Math.round(v / 5) * 5))), big > 260 ? 'roll' : 'sponge', big > 60 ? 0.6 : 0.4, o.u, o.dpr);
+      if (q.setTransform) {
         // the grain lies still, whatever has been turned
         const m = this.c.getTransform();
         q.setTransform(m.inverse());
@@ -436,6 +436,60 @@
         this.c[k] = v;
       }
     });
+  // A canvas that writes down what is done to it, to be done later, a little in each frame: todo. How the paper lies is known at once.
+  P.later = real => {
+    const t = make(1, 1).getContext('2d'),
+      todo = [],
+      kept = [],
+      it = {
+        todo,
+        canvas: real.canvas,
+        getTransform: () => t.getTransform(),
+        getLineDash: () => t.getLineDash(),
+        measureText: q => real.measureText(q),
+        paper: (...a) => ({ mixed: () => paint(real, ...a) }) // mixing the paint is most of the work
+      };
+    let own = {};
+    t.setTransform(real.getTransform());
+    for (const f of ['save', 'restore', 'translate', 'rotate', 'scale', 'transform', 'setTransform', 'setLineDash'])
+      it[f] = (...a) => {
+        t[f](...a);
+        if (f === 'save') kept.push({ ...own });
+        else if (f === 'restore') own = kept.pop() || own;
+        todo.push(c => c[f](...a));
+      };
+    for (const f of ['beginPath', 'moveTo', 'lineTo', 'rect', 'ellipse', 'arc', 'closePath', 'clip', 'drawImage']) it[f] = (...a) => todo.push(c => c[f](...a));
+    // the grain of a paint is one pattern for all: it has to be turned the right way again before each go
+    for (const [f, k] of [
+      ['fill', 'fillStyle'],
+      ['fillRect', 'fillStyle'],
+      ['fillText', 'fillStyle'],
+      ['stroke', 'strokeStyle']
+    ])
+      it[f] = (...a) => {
+        const v = own[k],
+          m = v && t.getTransform().inverse();
+        todo.push(c => {
+          if (v) {
+            const q = v.mixed();
+            if (q.setTransform) q.setTransform(m);
+            c[k] = q;
+          }
+          c[f](...a);
+        });
+      };
+    for (const k of ['globalAlpha', 'globalCompositeOperation', 'fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'miterLimit', 'lineDashOffset', 'shadowColor', 'shadowOffsetX', 'shadowOffsetY', 'shadowBlur', 'font', 'textAlign', 'textBaseline', 'imageSmoothingEnabled', 'imageSmoothingQuality'])
+      Object.defineProperty(it, k, {
+        get: () => own[k] || t[k],
+        set(v) {
+          own[k] = v && v.mixed ? v : null;
+          if (own[k]) return;
+          t[k] = v;
+          todo.push(c => (c[k] = v));
+        }
+      });
+    return it;
+  };
   const scissors = (P.scissors = (c, o) => new Scissors(c, o));
 
   /* ---------- outlines, for whoever has to know what is in front of her ---------- */
@@ -649,39 +703,26 @@
       (it.leaf || art().pad)(pen, x, y, r, { notch: n }, L);
       pen.flush();
     };
+    if (it.again) kindly.tall = tallOf(id, it.again);
     PONDS[id] = kindly;
   }
   const live = (c, L) => scissors(c, { u: P.now.u, dpr: P.now.dpr, list: L, live: true });
   // What is so tall that the clouds go by behind it. It is cut once, and laid over them in every frame.
-  const tall = new Map();
-  function again(c, it, L) {
-    const N = P.now,
-      d = N.dpr,
-      step = N.q.a + (N.q.b ? N.q.b + Math.round(N.q.k * 8) : '');
-    it.boxes(N.g).forEach(([x, y, w, h], i) => {
-      const key = N.pond + i + (N.g.W < 300 ? 's' : ''),
-        what = [N.g.key, step, L.near, L.mid].join();
-      let q = tall.get(key);
-      if (!q || q.what !== what) {
-        q = q || {};
-        q.what = what;
-        q.x = Math.floor(x * d);
-        q.y = Math.floor(y * d);
-        const cv = (q.cv = make(w * d, h * d)),
-          k = cv.getContext('2d');
-        k.setTransform(d, 0, 0, d, -q.x, -q.y);
-        const pen = scissors(k, { u: N.u, dpr: d, list: N.list, only: 'solid' });
-        it.draw(pen, N.g, L);
-        pen.flush();
-        tall.set(key, q);
-      }
-      const m = c.getTransform();
-      c.save();
-      c.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f));
-      c.drawImage(q.cv, q.x, q.y);
-      c.restore();
-    });
-  }
+  const tallOf = (id, it) => ({
+    boxes: it.boxes,
+    cut([x, y, w, h], g, list, hour) {
+      const d = g.dpr,
+        X = Math.floor(x * d),
+        Y = Math.floor(y * d),
+        cv = make(w * d, h * d),
+        c = cv.getContext('2d');
+      c.setTransform(d, 0, 0, d, -X, -Y);
+      const pen = scissors(c, { u: g.u, dpr: d, list, only: 'solid' });
+      it.draw(pen, g, at(id, list, hour));
+      pen.flush();
+      return { cv, x: X, y: Y };
+    }
+  });
   // Over there they put things in front of the stars again when it is night. Here no star has ever been in front of them.
   const day = L => ({ ...L, night: 0, dusk: L.dusk + L.night / 0.3 });
   // Whatever moves there, and what stands at the front.
@@ -689,7 +730,13 @@
     const A = ART()[id],
       own = PONDS[id];
     return (c, W, H, s, L) => {
-      if (name === 'extra' && own.again) again(c, own.again, L);
+      if (name === 'extra' && own.tall) {
+        const m = c.getTransform();
+        c.save();
+        c.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f));
+        for (const q of P.now.g.now.slice(6)) c.drawImage(q.cv, q.x, q.y);
+        c.restore();
+      }
       const pen = live(c, P.now.list),
         U = Math.min(W, H * 1.15);
       pen.save();
@@ -928,6 +975,16 @@
       night: { sky: ['#1a1a38', '#34325a', '#66608c'], far: '#4e4a78', mid: '#3a345c', near: '#4b416a', water: ['#8a82ae', '#343c68', '#14183a'], frame: '#17122c' }
     },
     extra: (c, w, h, hz, u, L, t) => ART().desert.extra(c, w, h, hz, u, day(L), t),
+    // Pink is for tongues: the fruit is as dark as it is when somebody has waited for it.
+    front(c, w, h, hz, u, L, t) {
+      const red = mix('#8a3038', L.frame, 0.22);
+      c.o.dye = col => {
+        const [r, g, b] = rgb(col);
+        return r - g > 60 && b > g + 8 ? red : col;
+      };
+      ART().desert.front(c, w, h, u, L, t);
+      c.flush();
+    },
     pool: (p, g) => smooth(p, shoreAt(g, -0.006)),
     // Dried mud, plate beside plate, and in it where the water was last week, yesterday, and this morning.
     bed(c, g, L) {

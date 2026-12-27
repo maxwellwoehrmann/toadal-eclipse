@@ -76,6 +76,7 @@
     const T = D('garden').tiles[kind],
       id = 'paper.' + kind;
     if (!tk || !T || !TE.sheets.has(id)) return col;
+    if (c.paper) return c.paper(col, kind, tk, u, dpr); // see P.later
     const z = u * dpr,
       key = [kind, col, tk, z.toFixed(3)].join();
     let p = dyed.get(key);
@@ -96,10 +97,10 @@
           g.drawImage(s.cv, -s.x, -s.y, w, h, 0, 0, w, h);
         }
       p = c.createPattern(q, 'repeat');
-      p.setTransform(new DOMMatrix([1 / dpr, 0, 0, 1 / dpr, 0, 0]));
-      if (dyed.size > 40) dyed.clear();
-      dyed.set(key, p);
-    }
+      if (dyed.size > 48) dyed.delete(dyed.keys().next().value);
+    } else dyed.delete(key);
+    dyed.set(key, p); // the one that has not been asked for the longest goes first
+    p.setTransform(new DOMMatrix([1 / dpr, 0, 0, 1 / dpr, 0, 0]));
     return p;
   }
   // One large sheet: a hard shadow to the lower left, a lit edge to the upper right, the paper. path(p, dx, dy) puts its outline into p.
@@ -309,7 +310,8 @@
   function setOf(g, h) {
     if (g.sets[h]) return g.sets[h];
     const list = listOf(g.pond, h),
-      S = (g.sets[h] = { h, pics: [], left: 6 }),
+      tall = g.kind.tall ? g.kind.tall.boxes(g) : [], // what stands in front of the clouds
+      S = (g.sets[h] = { h, pics: [], left: 6 + tall.length }),
       done = (i, q) => {
         S.pics[i] = q;
         S.left--;
@@ -321,11 +323,27 @@
         c.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
         c.imageSmoothingQuality = 'high';
         skyPaper(c, g, list, g.moon);
-        g.kind.land(c, g, list, h);
-        if (g.kind.bed) g.kind.bed(c, g, list, h); // there is more ground than water here
-        done(0, { cv, x: 0, y: 0 });
+        if (!g.kind.loose) {
+          g.kind.land(c, g, list, h);
+          return done(0, { cv, x: 0, y: 0 });
+        }
+        // a place with a hundred pieces is cut in as many frames as it takes
+        const slow = P.later(c);
+        g.kind.land(slow, g, list, h);
+        if (g.kind.bed) g.kind.bed(slow, g, list, h); // there is more ground than water here
+        let i = 0;
+        const some = () => {
+          const t0 = root.performance.now();
+          while (i < slow.todo.length) {
+            slow.todo[i++](c);
+            if (i % 8 === 0 && root.performance.now() - t0 > 5) return g.tasks.unshift([S, some]);
+          }
+          done(0, { cv, x: 0, y: 0 });
+        };
+        g.tasks.unshift([S, some]);
       }
     ]);
+    tall.forEach((box, i) => g.tasks.push([S, () => done(6 + i, g.kind.tall.cut(box, g, list, h))]));
     for (let i = 0; i < 5; i++) g.tasks.push([S, () => done(i + 1, waterSheet(g, h, i))]);
     return S;
   }
@@ -377,11 +395,14 @@
     o.fillRect(0, 0, w, h);
     c.drawImage(only, -2 * e, -e);
   }
+  // So many pieces of it in this frame, and no other one when it has taken long already.
   function work(g, n) {
+    const t0 = root.performance.now();
     while (n-- > 0 && g.tasks.length) {
       const i = Math.max(0, g.tasks.findIndex(([S]) => here(g.pond, S.h)));
       if (!here(g.pond, g.tasks[i][0].h)) return;
       g.tasks.splice(i, 1)[0][1]();
+      if (n < 99 && root.performance.now() - t0 > 6) return;
     }
   }
   const ready = (g, h) => g.sets[h] && !g.sets[h].left;
@@ -420,7 +441,7 @@
     if (all) g.mid = A.map(() => null);
     let worst = -1,
       far = 0;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < A.length; i++) {
       const m = g.mid[i],
         d = m && m.a === A[i] && m.b === B[i] ? Math.abs(m.k - want) : 9;
       if (all && d === 9 && want > 0.1) {
@@ -430,8 +451,8 @@
     }
     if (worst >= 0 && !(all && want > 0.1)) {
       g.mid[worst] = blend(g.mid[worst], A[worst], B[worst], want);
-      if (worst) g.wet = true;
-      else g.fresh = true;
+      if (worst && worst < 6) g.wet = true;
+      else if (!worst) g.fresh = true;
     }
     g.now = A.map((a, i) => g.mid[i] || a);
   }
@@ -1574,7 +1595,7 @@
       if (next) {
         setOf(next, q.a);
         if (q.b && q.k > 0.02) setOf(next, q.b);
-        work(next, g ? 2 : 99);
+        work(next, g ? 2 : 9999);
         if (!next.tasks.some(([S]) => S.h === q.a) && ready(next, q.a)) {
           if (g && on && g.pond !== next.pond && !trip) travel(hour, 450);
           if (trip && on && !was && g) was = photo();
