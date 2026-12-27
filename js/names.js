@@ -1,8 +1,10 @@
 /* Toadal Eclipse: what some names do.
    The box on the You page knows a few names that are not written down anywhere in the game. Two of them put something in your hand, for as
    long as you are called that. The others are wishes: they come true once, and then you are called what you were called before, so the same
-   wish can be made again. Large and small letters are all the same to it. Nothing you have already is ever taken away by one.
+   wish can be made again. Large and small letters are all the same to it. Nothing you have already is ever taken away by one. One is for the ears: as long
+   as you are called that there is a drum machine under the song (saucy.js), and when you are called something else it is the old song again.
      holds(name)          what somebody of that name has in his hand: 'negroni', 'beer' or ''
+     saucy(name)          whether that is the one with the drum machine
      tried(name)          somebody has typed this: { say, wish }, or nothing. wish: true, it was one, and the old name goes back into the box
      glass(c, what, id, x, y, size)   the glass, painted by hand, for whoever is not cut out of paper
      at(id)               where the glass stands: in the units of the toad, 100 to his size (js/toads.js) */
@@ -12,10 +14,13 @@
     { TAU } = TE.draw;
   const key = t => (t || '').trim().toLowerCase();
   const DRINKS = {
+    __proto__: null, // somebody could be called constructor
     seb: ['negroni', 'Equal parts. You have checked.'],
     maxwell: ['beer', 'You are mostly here for the foam.']
   };
+  const SAUCE = { __proto__: null, makeitsaucy: 'Somebody has brought a drum machine.' };
   const WISHES = {
+    __proto__: null,
     toadlikefly: [g => g.wish('flies'), 'There. Nobody has counted them.', 'You have that many already.'],
     toadstretchtongue: [g => g.wish('stretch'), 'Something has clicked. It is probably fine.', 'It does not go any further.'],
     toadgogiga: [g => g.wish('giga'), 'They have all brought friends.', 'They are all here already.']
@@ -26,9 +31,11 @@
     if (name !== last[0]) last = [name, (DRINKS[key(name)] || [''])[0]];
     return last[1];
   }
+  const saucy = name => !!SAUCE[key(name)];
   function tried(name) {
     const k = key(name);
     if (DRINKS[k]) return { say: DRINKS[k][1] };
+    if (SAUCE[k]) return { say: SAUCE[k] };
     const w = WISHES[k],
       done = w && w[0](TE.game);
     return w && done !== undefined ? { say: w[done ? 1 : 2], wish: true } : null; // undefined: there is no such thing in this pond, so it is a name like any other
@@ -106,5 +113,5 @@
   V.join('worn', (c, q, pose, foot) => {
     if (q.hero && pose.holds && !pose.dangle && !TE.toads.cutOut(q)) glass(c, pose.holds, q.id, foot.x, foot.y, foot.size);
   });
-  TE.names = { holds, tried, glass, at };
+  TE.names = { holds, tried, saucy, glass, at };
 })(typeof window !== 'undefined' ? window : globalThis);
