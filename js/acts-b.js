@@ -2850,6 +2850,7 @@
     }
     const text = '+' + TE.fmt(Math.max(1, Math.round(s.show))),
       z = Math.min(r * 0.46, (r * 1.55 * 1.9) / text.length);
+    if (TE.paperActs1.sum(c, x, y, text, z, a * ramp(s.t, 1.2, 2), CREAM)) return;
     c.globalAlpha = a * ramp(s.t, 1.2, 2.4) * (0.5 + 0.28 * s.k + 0.15 * b);
     V.text(c, x, y + z * 0.34, text, z, CREAM, 0.16);
     c.globalAlpha = 1;

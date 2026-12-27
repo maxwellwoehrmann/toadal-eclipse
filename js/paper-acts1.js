@@ -1454,6 +1454,14 @@
     return true;
   };
 
+  // And the sum in the middle of it. It comes and goes by its size, k, and never gets paler, or it is lost in front of a bright pond
+  P.sum = (c, x, y, text, z, k, col) => {
+    if (!on()) return false;
+    z *= 0.92 * soft(k);
+    if (z > 5) V.text(c, x, y + z * 0.34, text, z, col, 0.16);
+    return true;
+  };
+
   /* ---------- cut ahead ---------- */
   // What each of them is going to want at one and the same moment, cut a little at a time as soon as he sits there and has rested (paper-ahead.js). So
   // nothing happens for the first time in the middle of it.
