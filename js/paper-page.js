@@ -279,8 +279,9 @@
       w = free ? 0 : c.measureText(words).width,
       x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
     let n = papers(c, x0, w, x, y, words, z, name, o);
-    // a line among cows and toads, by day: there neither paper can be read, so it gets a strip of its own
-    const strip = o.strip === 1 || (o.strip === 0 && z < (/gold|#ffe27a/.test(name) ? 30 : 62) && (n !== 0 || faint < 3));
+    // a line among cows and toads, by day: there neither paper can be read, so it gets a strip of its own (0: if it needs one, 2: at any hour, 1: whatever it is)
+    const strip =
+      o.strip === 1 || (o.strip !== undefined && z < (/gold|#ffe27a/.test(name) ? 30 : o.strip === 2 ? 110 : 62) && (o.strip === 2 || n !== 0 || faint < 3));
     if (strip) n = 0;
     if (see < 0.996 && !o.only) {
       const long = c.measureText(words).width,
@@ -713,16 +714,23 @@
     if (b !== water) doc.getElementById('btnStretch').classList.toggle('ink', (water = b));
   }
   const low = () => TE.cut.ground && TE.cut.ground.hz - TE.cut.ground.W * 0.12; // from here down there are hills, cows and toads behind a line
+  // And across you there is a cream belly in the middle of the night.
+  const onYou = (x, y) => {
+    const V = TE.scene,
+      h = V.hero;
+    return !!h && Math.abs(x - h.x) < h.size * 0.95 && y < h.y + h.size * 0.3 && y > V.topOf(h).y - h.size * 0.4; // with the first of your hats
+  };
   // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller.
   function pop(c, p) {
     if (!on) return false;
-    word(c, p.x + p.dx, p.y + p.dy, p.text, p.size * TE.cut.size(p.t / p.life), p.col, { keep: p });
+    if (p._you === undefined) p._you = onYou(p.x, p.y);
+    word(c, p.x + p.dx, p.y + p.dy, p.text, p.size * TE.cut.size(p.t / p.life), p.col, p._you ? { keep: p, strip: 2 } : { keep: p });
     return true;
   }
   // Every other line that somebody writes on the pond (scene.js, V.text). edge 0: it lies on a badge, and there it needs neither a shadow nor a strip.
   function word(c, x, y, text, z, col, o) {
     if (typeof o !== 'object') o = o === 0 ? { lift: 0 } : {};
-    if (o.lift === undefined && o.pale === undefined && y > low()) o = { ...o, strip: 0 };
+    if (o.lift === undefined && o.pale === undefined && o.strip === undefined && y > low()) o = { ...o, strip: onYou(x, y) ? 2 : 0 };
     TE.cut.text(c, x, y, text, z, col, o);
   }
   // What somebody says. k: 0 to 1 while it comes and goes. It grows out of whoever says it; nobody can look through paper.
