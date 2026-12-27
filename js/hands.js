@@ -960,6 +960,7 @@
     hopHome(q, 0.34);
     // out of the water a bit at a time
     q.paint = (c, draw) => {
+      if (TE.paperPowers.out(c, draw, q, y, size, sunk)) return;
       const k = q.home ? ramp(q.home.t, 0.13) : 1;
       if (k >= 1) return draw();
       c.save();

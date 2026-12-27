@@ -398,5 +398,41 @@
     pieces(c, lip, light(), { e: 0.8 });
     return true;
   };
+  // Somebody comes out of the water where he was, on his way to his seat. y: how high the water stands, sunk: how much of him was below.
+  // The hole is as wide as what of him is just coming through it, and closes when he is out.
+  P.out = (c, draw, q, y, size, sunk) => {
+    if (!P.on || !q.home) return false;
+    const { t } = q.home,
+      k = clamp(t / 0.13),
+      s = (TE.toads.at(q.id, 'bulk') / 100) * size,
+      { x } = TE.scene.place(q),
+      still = clamp(1 - (t - 0.13) / 0.14);
+    if (k >= 1) {
+      if (still > 0) {
+        P.sunk(c, x, y, s * 0.8 * still, true);
+        P.sunk(c, x, y, s * 0.8 * still);
+      }
+      draw();
+      return true;
+    }
+    const w = s * 0.5 * clamp((1 - sunk * (1 - k)) * 1.9, 0.34, 1.1);
+    P.sunk(c, x, y, w / 0.66, true);
+    c.save();
+    c.beginPath();
+    c.moveTo(x - s * 2, y - size * 4);
+    c.lineTo(x + s * 2, y - size * 4);
+    c.lineTo(x + s * 2, y);
+    c.lineTo(x + w, y);
+    for (let i = 1; i < 12; i++) c.lineTo(x + Math.cos((i / 12) * Math.PI) * w, y + Math.sin((i / 12) * Math.PI) * w * 0.19);
+    c.lineTo(x - w, y);
+    c.lineTo(x - s * 2, y);
+    c.closePath();
+    c.clip();
+    c.translate(0, size * sunk * (1 - k));
+    draw();
+    c.restore();
+    P.sunk(c, x, y, w / 0.66);
+    return true;
+  };
   Object.assign(P, { pieces, pick, light, hour });
 })(typeof window !== 'undefined' ? window : globalThis);
