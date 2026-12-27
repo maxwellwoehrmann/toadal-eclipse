@@ -19,7 +19,8 @@
     B = TE.backdrop,
     X = TE.data,
     { oval, line, smooth, mix, alpha, seeded, TAU } = TE.draw,
-    { LOOKS, drawToad } = TE.toads;
+    { LOOKS, drawToad } = TE.toads,
+    cutOut = TE.paperGiants; // the same people out of paper (paper-giants.js). Each of its answers is no if there is none
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp = (a, b, t) => a + (b - a) * t,
     rnd = (a, b) => a + Math.random() * (b - a),
@@ -78,7 +79,7 @@
   const grownBy = lv => 1.36 - 0.36 * Math.pow(0.74, Math.max(0, lv - 1)); // every five hundred more make it larger, each time by a little less
   // How far up each kind goes, and how much of it may be behind the bank before its face is as well. Its picture is asked (see outline).
   const shapes = {},
-    shape = id => shapes[id] || (shapes[id] = { top: Math.max(...outline(id)), deep: clamp(-(LOOKS[id].eye || { y: -80 }).y / 100 - 0.22, 0.04, 0.34) }),
+    shape = id => cutOut.shape(id) || shapes[id] || (shapes[id] = { top: Math.max(...outline(id)), deep: clamp(-(LOOKS[id].eye || { y: -80 }).y / 100 - 0.22, 0.04, 0.34) }),
     tall = q => (q.giga ? shape(q.id).top : TALL),
     stout = id => clamp(Math.pow(TALL / shape(id).top, 0.8), 0.9, 1.3); // whoever is low and broad may be a little larger for it
   // How high up somebody may reach just there: never in front of the Moon, and never behind the count.
@@ -270,6 +271,8 @@
   };
   // Where its tongue starts, in the picture that is there just now.
   function mouth(q) {
+    const cut = cutOut.mouth(q, swelling(q));
+    if (cut) return cut;
     const at = (TE.toads.mouthAt || TE.toads.mouthPoint)(TE.variants.dress(q.id), q.P || {}),
       [kx, ky] = swelling(q),
       z = q.size / 100;
@@ -290,8 +293,9 @@
     const P = poseOf(q),
       name = TE.variants.dress(q.id),
       light = TE.light.stamp(),
-      px = Math.min(q.size * V.dpr, MOST),
-      key = [name, Math.round(px / 5), Math.round(q.hide * 40), q.front, P.look.x, P.look.y, P.blink, P.wide, P.open, P.puff, P.gulp, P.side, P.glow, P.wink, P.squash, P.cheeks, P.tongue, P.strike, P.aim].join();
+      px = cutOut.on && q.to ? Math.min(q.to.z * V.dpr, cutOut.MOST) : Math.min(q.size * V.dpr, MOST); // a sheet that is cut to size is not cut anew while he grows
+    if (great.some(g => g.q === q)) P.out = true;
+    const key = [name, Math.round(px / 5), Math.round(q.hide * 40), q.front, P.look.x, P.look.y, P.blink, P.wide, P.open, P.puff, P.gulp, P.side, P.glow, P.wink, P.squash, P.cheeks, P.tongue, P.strike, P.aim, P.out].join();
     if (light !== q.light) {
       q.light = light;
       q.stale = 3; // the light reaches everybody within a few frames, and not all at once
@@ -308,14 +312,14 @@
         const c = cv.getContext('2d');
         c.setTransform(d, 0, 0, d, (z * WIDE * d) / 2, z * high(q) * d); // (0, 0) is the edge of the bank under it
         paint(c, name, 0, q.hide * z, z, P, d, 'far', V.sideOf(q));
-        misty(c, z, V.bg.light(), q.front ? 0.13 : 0.24, 0.98); // no wider than the widest of them
+        if (!cutOut.misty(c, q)) misty(c, z, V.bg.light(), q.front ? 0.13 : 0.24, 0.98); // no wider than the widest of them
         return cv;
       };
     if (key === q.key) q.stale--;
     q.key = key;
     q.P = P;
     q.painted = V.t;
-    q.cv = on(q.cv, drawToad);
+    q.cv = on(q.cv, cutOut.painter(q, name, px, P) || drawToad);
     if (P.strike > 0.02) q.jaw = on(q.jaw, TE.toads.drawJaw); // the lower lip once more, to go in front of the tongue
   }
   // Whoever is doing something is painted at once. Of the others, who have only moved their eyes, it is those who have waited longest.
@@ -348,8 +352,8 @@
     q.lip = up; // (not q.up: that is for toads who are being carried)
     q.low = low;
     c.setTransform(d, 0, 0, d, z * 1.25 * d, z * up * d);
-    if (!q.giga) hill(c, q, L);
-    ground(c, q, z, L);
+    if (!q.giga && !cutOut.hill(c, q, L, dome(z, q.hide, q.broad), d)) hill(c, q, L);
+    if (!cutOut.ground(c, q, z, L, low, d)) ground(c, q, z, L);
     return q.gr;
   }
   // The evening is in between, and there is more of it further down; and at night all of it is darker. That is three sheets on top of one another,
@@ -456,6 +460,11 @@
   const outlines = new Map(),
     widths = {}; // and how far it goes to either side, elbows and all
   function outline(id) {
+    const cut = cutOut.shape(id);
+    if (cut) {
+      widths[id] = cut.wide;
+      return cut.line;
+    }
     let o = outlines.get(id);
     if (o) return o;
     const L = LOOKS[id],
@@ -673,7 +682,9 @@
   function flag(c, x, y, h, l, col, k, seed) {
     if (k <= 0) return;
     l *= Math.min(1, k * 1.6); // it unfolds on the way up
-    const top = y - h * past(k),
+    const top = y - h * past(k);
+    if (cutOut.flag(c, x, y, top, h, l, col, seed)) return;
+    const
       sway = Math.sin(V.t * 1.7 + seed) * (V.calm ? 0.3 : 1),
       tx = x + sway * h * 0.03,
       w = Math.max(1, Math.abs(l) * 0.062),
@@ -757,6 +768,7 @@
       lightAt = V.t;
     }
     const some = (digging = V.t - lightAt < 1.2 ? 3 : 2);
+    cutOut.tend(show ? [show, ...inLine] : inLine);
     // how far up there is anything on it. What is above that is always empty, and need not be shown
     let up = U * 0.1;
     for (const q of inLine) up = Math.max(up, (tall(q) - q.hide + 0.2 * q.open) * q.size * 1.04 + q.hop + U * 0.12);
@@ -1068,6 +1080,14 @@
     for (const b of birds) {
       let { x, y } = b;
       if (b.on) [x, y] = perch(b.on, b.u);
+      if (cutOut.on) {
+        c.save();
+        c.translate(x, y);
+        c.scale(b.on ? (Math.sin(b.t * 0.37 + b.seed) > 0 ? 1 : -1) : b.d, 1);
+        cutOut.bird(c, b, z, asleep, b.on ? null : Math.sin(b.t * 17 + b.seed));
+        c.restore();
+        continue;
+      }
       const hop = b.on && !asleep && Math.sin(b.t * 1.3 + b.seed) > 0.93 ? Math.abs(Math.sin(b.t * 11)) * z * 0.35 : 0,
         d = b.on ? (Math.sin(b.t * 0.37 + b.seed) > 0 ? 1 : -1) : b.d;
       c.save();
@@ -1210,7 +1230,7 @@
   }
   function drawGreat(c, q) {
     for (const g of great) {
-      if (g.q !== q) continue;
+      if (g.q !== q || cutOut.tongue(c, q, g, swelling(q))) continue;
       const m = mouth(q);
       if (!TE.toads.drawJaw) m.y += q.size * 0.05 * q.open; // it grows on the floor of the mouth
       const k = g.k,
@@ -1407,7 +1427,8 @@
       p = soft(ramp(t, PALE, OFF)),
       w = at.size,
       thin = Math.max(0.8, w * 0.013),
-      INKY = 'rgba(70,84,62,.7)';
+      INKY = cutOut.on ? '#a9b48c' : 'rgba(70,84,62,.7)', // paper has no outlines, only creases
+      SHADE = 'rgba(6,18,24,.34)';
     c.lineCap = c.lineJoin = 'round';
     if (t < OFF) {
       // it is rolled up from below, like a jersey: everything above the roll is still in it
@@ -1429,7 +1450,7 @@
       const x = at.x + Math.sin(t * 21) * w * 0.012,
         fat = w * (0.062 + 0.055 * p); // there is more and more of it
       for (const [lw, col, up] of [
-        [fat + thin * 2, INKY, 0],
+        cutOut.on ? [fat, SHADE, -thin * 1.8] : [fat + thin * 2, INKY, 0],
         [fat, '#d3dcb9', 0],
         [fat * 0.36, '#eef3dc', fat * 0.18]
       ]) {
@@ -1461,7 +1482,7 @@
     c.fill();
     c.lineWidth = thin;
     c.strokeStyle = INKY;
-    c.stroke();
+    if (!cutOut.on) c.stroke();
     c.beginPath();
     c.arc(m.x - r * 0.3, y + r * 0.1, r * 0.55, -2.4, 0.4);
     c.moveTo(m.x + r * 0.9, y - r * 0.2);
@@ -1541,21 +1562,24 @@
     c.translate(x, y + bob);
     c.scale(V.calm ? 1 : past(k), V.calm ? 1 : past(k));
     c.globalAlpha = Math.min(1, k * 1.4);
-    c.beginPath();
-    c.moveTo(-z * 0.42, -z * 0.1);
-    c.lineTo(0, z * 0.62);
-    c.lineTo(z * 0.42, -z * 0.1);
-    c.roundRect(-w / 2, -h, w, h, h / 2);
-    c.lineJoin = 'round';
-    c.lineWidth = z * 0.34;
-    c.strokeStyle = INK;
-    c.stroke();
-    c.fillStyle = sign.can ? '#fff6dc' : GOLD;
-    c.fill();
+    const slip = cutOut.sign(c, w, h, z, !sign.can);
+    if (!slip) {
+      c.beginPath();
+      c.moveTo(-z * 0.42, -z * 0.1);
+      c.lineTo(0, z * 0.62);
+      c.lineTo(z * 0.42, -z * 0.1);
+      c.roundRect(-w / 2, -h, w, h, h / 2);
+      c.lineJoin = 'round';
+      c.lineWidth = z * 0.34;
+      c.strokeStyle = INK;
+      c.stroke();
+      c.fillStyle = sign.can ? '#fff6dc' : GOLD;
+      c.fill();
+    }
     c.textAlign = 'left';
-    c.fillStyle = '#7a5b00';
+    c.fillStyle = slip ? cutOut.INK[0] : '#7a5b00';
     c.fillText(n, -w / 2 + z * 0.75, -h / 2 + z * 0.35);
-    c.fillStyle = '#173f38';
+    c.fillStyle = slip ? cutOut.INK[1] : '#173f38';
     c.fillText(text, -w / 2 + a + z * 0.75 + gap, -h / 2 + z * 0.35);
     c.restore();
   }
@@ -2023,7 +2047,7 @@
         look: { x: step(s.look.x, 12), y: step(s.look.y, 12) },
         ...{ blink: step(s.blink, 8), wide: step(s.wide, 6), squash: step(s.squash, 10), puff: step(s.puff || 0, 8), t: 0.3 }
       },
-      px = Math.min(s.z * V.dpr, 620);
+      px = Math.min(s.z * V.dpr, cutOut.on ? cutOut.MOST : 620);
     if (s.wink) P.wink = s.wink.map(v => step(v, 7));
     const key = [Math.round(px), zone, P.look.x, P.look.y, P.blink, P.wide, P.squash, P.puff, P.wink, TE.light.stamp() === s.light ? 1 : (s.light = TE.light.stamp()) && 2].join();
     if (key === s.key) return s.cv;
@@ -2035,10 +2059,10 @@
     const c = s.cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, w, h);
-    drawToad(c, s.name, px * SHEET.x, px * SHEET.y, px, P, 1, zone, s.x < V.moon.x * V.W ? 1 : -1);
+    (cutOut.painter(s, s.name, px, P) || drawToad)(c, s.name, px * SHEET.x, px * SHEET.y, px, P, 1, zone, s.x < V.moon.x * V.W ? 1 : -1);
     return s.cv;
   }
-  const wet = i => mix(V.bg.light().water[i], '#e8fbf2', [0.4, 0.22, 0.1][i]);
+  const wet = i => cutOut.wet(i) || mix(V.bg.light().water[i], '#e8fbf2', [0.4, 0.22, 0.1][i]);
   function drawAmong(c, W, H, U) {
     const s = show;
     if (!s) return;
@@ -2058,6 +2082,7 @@
   }
   // Fingers of water, some longer than others, each with a drop that has just left it.
   function crowns(c, s, U) {
+    if (cutOut.crowns(c, s, s.y + U * 0.006)) return;
     for (const q of s.crowns) {
       const p = (s.t - q.t) / 0.55;
       if (p >= 1) continue;
@@ -2134,6 +2159,9 @@
       h = s.z * 0.3 * p * (1 - off * off),
       r = s.z * (0.34 + 0.24 * p + 0.16 * off);
     // rings round it, for as long as it is there
+    const all = [0, 1, 2].map(i => (t * 1.4 + i / 3) % 1);
+    if (cutOut.rings(c, s.x, s.y + U * 0.006, p > 0.1 ? all.map(k => [r * (0.9 + k * 0.9), k]) : []))
+      return void (h > U * 0.004 && cutOut.dome(c, s.x, s.y + U * 0.008, r, h, h * 0.2 * ramp(t, lerp(...T.dome, 0.5), T.dome[1]), off));
     c.lineWidth = Math.max(1.4, U * 0.004);
     for (let i = 0; i < 3; i++) {
       const k = (t * 1.4 + i / 3) % 1;
@@ -2213,7 +2241,7 @@
         f.globalCompositeOperation = 'source-in';
         const g = f.createLinearGradient(0, 0, 0, s.film.height);
         g.addColorStop(0, wet(1));
-        g.addColorStop(1, wet(2));
+        g.addColorStop(1, wet(cutOut.on ? 1 : 2));
         f.fillStyle = g;
         f.fillRect(0, 0, s.film.width, s.film.height);
       }
@@ -2234,12 +2262,17 @@
       c.drawImage(s.film, x, y, w, h);
       c.restore();
       c.lineCap = 'round';
-      const a = 1 - ramp(dry, 0.55, 1);
+      const a = 1 - ramp(dry, 0.55, 1),
+        drops = [];
       for (let i = 0; i < 15; i++) {
         const j = 4 + Math.round((i * 52) / 14),
           px = s.x + (((j - 30) * 2) / 100) * z,
           y0 = Math.max(feet - o[j] * z + z * 0.04, top),
           run = ((t * (1.3 + (i % 3) * 0.3) + i * 0.37) % 1) * (s.y - y0);
+        if (cutOut.on) {
+          drops.push([px, y0 + run, z * (0.07 + (i % 4) * 0.03)]);
+          continue;
+        }
         c.beginPath();
         c.moveTo(px, y0 + run);
         c.lineTo(px + Math.sin(i) * z * 0.004, Math.min(s.y, y0 + run + z * (0.07 + (i % 4) * 0.03)));
@@ -2247,9 +2280,11 @@
         c.strokeStyle = i % 2 ? `rgba(232,251,242,${0.85 * a})` : `rgba(191,233,220,${0.85 * a})`;
         c.stroke();
       }
+      cutOut.drips(c, drops, z, a);
     }
     c.restore();
     // where it comes out of the water
+    if (cutOut.rings(c, s.x, s.y + U * 0.004, [0, 1].map(i => (t * 0.9 + i / 2) % 1).map(k => [z * (0.62 + k * 0.34), k]))) return;
     c.lineWidth = Math.max(1.4, U * 0.004);
     for (let i = 0; i < 2; i++) {
       const k = (t * 0.9 + i / 2) % 1;

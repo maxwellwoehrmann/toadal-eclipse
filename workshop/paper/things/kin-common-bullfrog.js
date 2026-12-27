@@ -270,7 +270,7 @@ const FACE = ['jaw', 'inside', 'head', 'eyes'], face = f => (h, o, to) => f(h, o
 
 /* ======================================================= THE TABLES ======================================================= */
 CAST.kind('common', toad, {
-  seed: 2295, big: 0, wide: 72, lid: 0.34, eyes: [[-32.6, -80, 5.8, 7.4, 0], [33.6, -81, 5.8, 7.4, 0]], pupil: ell(0, 0, 0.88, 0.37, 0, 20), mouth: { corners: [[-39.4, -53.2], [40.4, -53.8]], root: [-3.4, -13] }, nose: [0.6, -71.4, 11], belly: [1, -18, 40, 20], hat: [2, -95, 0, 0.84], pad: 104, water: -66,
+  seed: 2295, big: 1, wide: 72, lid: 0.34, eyes: [[-32.6, -80, 5.8, 7.4, 0], [33.6, -81, 5.8, 7.4, 0]], pupil: ell(0, 0, 0.88, 0.37, 0, 20), mouth: { corners: [[-39.4, -53.2], [40.4, -53.8]], root: [-3.4, -13] }, nose: [0.6, -71.4, 11], belly: [1, -18, 40, 20], hat: [2, -95, 0, 0.84], pad: 104, water: -66,
   far: toadFar, face: face(toadFar), farwide: 50, skin: T.S, warts: [[-80, -50, 3.8], [66, -66, 4], [12, -86, 2]], rests: { side: h => F.common1(h.at(0, 0, 1, 0, { seed: 1225 }), {}), upright: h => F.common2(h.at(0, 0, 1, 0, { seed: 2561 }), {}), asleep: h => F.common3(h.at(0, 0, 1, 0, { seed: 882 }), {}) }
 });
 CAST.kind('bullfrog', bull, {

@@ -2129,7 +2129,7 @@ seed = dice;
   TE.scene = { join: none, stage: {}, puffUp: none, dpr: 1 };
   TE.audio = { SFX: {}, kit: {} };
   TE.answers = { THINGS: [], inOrder: none };
-  for (const f of [...files.slice(0, files.indexOf('light')), 'giants']) require(J(f + '.js')); // everybody who draws a toad
+  for (const f of [...files.slice(0, files.indexOf('light')), 'paper-giants', 'giants']) require(J(f + '.js')); // everybody who draws a toad
   const V = TE.scene,
     kinds = X.ABILITIES.map(q => q.id);
   for (const [W, H, hudW, hudH] of [[390, 380, 230, 62], [360, 300, 240, 62], [840, 800, 390, 93], [760, 414, 390, 93], [476, 390, 300, 62], [1400, 1100, 420, 93]]) {
