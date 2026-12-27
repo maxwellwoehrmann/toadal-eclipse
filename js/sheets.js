@@ -240,7 +240,7 @@
       n = nth(t, frame),
       key = id + '#' + n + '@' + px.toFixed(2) + (units || ''),
       s = get(key);
-    if (s) return s;
+    if (s) return worn(s, id, n, scale(t, px, units) * t.unit);
     const z = scale(t, px, units),
       d = which(T().sheets[t.in])[1],
       box = i => {
@@ -258,8 +258,10 @@
     const c = cv.getContext('2d');
     c.imageSmoothingQuality = 'high';
     whole(c, t, n, -x, -y, z);
-    return put(key, { key, cv, x, y, of: t.in });
+    return worn(put(key, { key, cv, x, y, of: t.in }), id, n, z * t.unit);
   }
+  // A rare one is cut like all the others of its kind, and dressed after that (paper-kin.js).
+  const worn = (s, id, n, u) => (TE.paperKin ? TE.paperKin.wear(s, id, n, u) : s);
 
   /* ---------- things in several parts ---------- */
   // x.leg1 hangs at the point leg1 of x.body, and turns there: joints = { leg1: 0.3 }, in radians, or { head: { turn: 0.1, frame: 'shut' } }.

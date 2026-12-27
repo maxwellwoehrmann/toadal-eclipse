@@ -78,7 +78,7 @@
       return cv;
     };
   function frame(name) {
-    let f = frames.get(name);
+    let f = frames.get(name) || TE.paperKin.face(name);
     if (f) return f;
     const L = TE.toads.LOOKS[name],
       E = L.eye || { x: 26, y: -80, r: 14 },

@@ -79,6 +79,11 @@
   function frame(name) {
     const id = LOOKS[name].base || name;
     if (frames[id]) return frames[id];
+    const paper = TE.paperKin.box(id);
+    if (paper) {
+      const [l, t, r, b] = paper;
+      return (frames[id] = { x: (l + r) / 2, w: r - l, h: b - t, foot: b });
+    }
     const k = 0.5,
       cv = document.createElement('canvas'),
       W = (cv.width = 130),
