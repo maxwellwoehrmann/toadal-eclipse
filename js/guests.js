@@ -240,6 +240,7 @@
     last = w.id;
     fear = 0;
     F.now = { w, t: 0, seen: !!S.guests[w.id], said: 0, foot: 0, x: 0 };
+    TE.paperGuests.expect(w.id);
     $('#game').classList.add('shy');
     TE.ui.hush();
   }

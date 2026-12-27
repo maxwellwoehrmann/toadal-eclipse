@@ -30,6 +30,9 @@
     return root.performance.now() - asked[name] < LATE ? 1 : 0;
   }
 
+  // Somebody has set out. It takes them a second and a half to get to where one sees them, and by then their sheet is here.
+  P.expect = id => void here(id === 'duck' ? 'ducks' : id);
+
   /* ---------- laying them down ---------- */
   let k = 1, // so many pixels is one unit of whoever is being painted
     light = {};
@@ -124,14 +127,17 @@
       b = q[i],
       d = q[i + 1],
       e = q[Math.min(n, i + 2)];
-    return [0, 1].map(j => 0.5 * (2 * b[j] + (d[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * d[j] - e[j]) * t * t + (3 * b[j] - a[j] - 3 * d[j] + e[j]) * t * t * t));
+    return [0, 1].map(
+      j => 0.5 * (2 * b[j] + (d[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * d[j] - e[j]) * t * t + (3 * b[j] - a[j] - 3 * d[j] + e[j]) * t * t * t)
+    );
   }
 
   /* ---------- walking ---------- */
   // Two feet, one after the other, and each stays where it has been put: under where the rest of them is going to be in the middle of the time
   // that it stands there. X(t): where the rest is. from: when the first foot leaves. secs: how long a step takes, and half as long in a hurry.
-  // long: how far a proper step goes; for a small one nobody lifts his foot as high
-  function steps(n, t, from, secs, X, long) {
+  // long: how far a proper step goes; for a small one nobody lifts his foot as high. room: how far one may come past the other. Seen from the side
+  // that is as far as it likes, but somebody who is seen from the front does not cross his legs
+  function steps(n, t, from, secs, X, long, room = Infinity) {
     const feet = n.feet || (n.feet = [{}, {}]),
       hurry = n.fled ? 2 : 1,
       phase = (t - from) / secs + (n.fled ? (t - n.fled) / secs : 0);
@@ -142,7 +148,8 @@
         then = j => X(t + ((d + 2 * j + 1.5 - phase) * secs) / hurry);
       if (f.m !== m) {
         f.from = f.m === m - 1 ? f.to : then(m - 1);
-        f.to = then(m);
+        const other = feet[1 - d].to;
+        f.to = other === undefined ? then(m) : d ? Math.max(then(m), other - room) : Math.min(then(m), other + room);
         f.m = m;
       }
       return { x: lerp(f.from, f.to, soft(clamp(p))), up: p < 1 ? Math.sin(Math.PI * p) * clamp(Math.abs(f.to - f.from) / long) : 0 };
@@ -202,13 +209,45 @@
     part(c, 'heron.shank' + f, jx, jy, { turn: Math.atan2(y - jy, x - jx) - Math.PI / 2, frame: toes ? 'toes' : 'wet' });
     part(c, 'heron.thigh' + f, hx, hy, { turn: a - Math.PI / 2 });
   }
-  // Her neck lies flat and straight on its sheet. Here it is cut across thirty times and bent, with the shadow it has when it is.
+  // Her neck lies flat and straight on its sheet. Here it is cut across thirty times and bent, with the shadow it has when it is. That costs
+  // more than all the rest of her, and as long as she stands there it moves two dots in a second: so it is kept, and bent anew when it has moved
+  // by half a dot, or after half a second, because it may have got darker.
   const THICK = [34, 26, 22, 20, 19, 17];
+  let bent = null; // { cv, x, y: its corner in dots, line, k, f, till }
   function neck(c, line) {
+    const m = c.getTransform(),
+      f = Math.hypot(m.a, m.b),
+      now = root.performance.now(),
+      same =
+        bent &&
+        bent.k === k &&
+        bent.f === f &&
+        now < bent.till &&
+        line.every((p, i) => Math.hypot(p[0] - bent.line[i][0], p[1] - bent.line[i][1]) * k * f < 0.5);
+    if (!same) {
+      const X = line.map(p => p[0] * k * f),
+        Y = line.map(p => p[1] * k * f),
+        rim = 26 * k * f, // half of where it is thickest, its shadow, and what a curve goes beyond its points
+        x = Math.floor(Math.min(...X) - rim),
+        y = Math.floor(Math.min(...Y) - rim),
+        cv = (bent && bent.cv) || root.document.createElement('canvas');
+      cv.width = Math.ceil(Math.max(...X) + rim) - x; // which wipes it as well
+      cv.height = Math.ceil(Math.max(...Y) + rim) - y;
+      const b = cv.getContext('2d');
+      b.setTransform(f, 0, 0, f, -x, -y);
+      if (!bend(b, line)) return;
+      bent = { cv, x, y, line, k, f, till: now + 500 };
+    }
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(bent.cv, Math.round(m.e) + bent.x, Math.round(m.f) + bent.y);
+    c.restore();
+  }
+  function bend(c, line) {
     const N = 30,
       m = c.getTransform(),
       s = S.cut('heron.neck', 100 * k * Math.hypot(m.a, m.b), 0, 100);
-    if (!s) return;
+    if (!s) return false;
     const f = Math.hypot(m.a, m.b),
       cv = TE.light.lit(s.key, s.cv, light.z, 1, 1, { paper: 1 }),
       q = line.map(p => [p[0] * k, p[1] * k]),
@@ -246,6 +285,7 @@
       c.drawImage(cv, 0, top, cv.width, low - top, s.x / f, ((top - (foot - h * (i + 0.5))) / h) * l, cv.width / f, ((low - top) / h) * l);
       c.restore();
     }
+    return true;
   }
   // x, y: where her near foot stands
   P.heron = (c, W, U, n, t, x, y, scale) => {
@@ -339,7 +379,21 @@
   // How far his feet are from the middle, if it is not 34.
   const WIDE = { oneboot: 29, explorer: 30, felt: 36, satin: 17 },
     HIP = 900, // that is off the top of any picture
-    TALL = 560;
+    TALL = 560,
+    SHADE = [
+      [-34, 1],
+      [-30, -2],
+      [-18, -5],
+      [0, -6.4],
+      [17, -5.6],
+      [30, -3],
+      [35, 0],
+      [31, 3.4],
+      [18, 6],
+      [2, 7],
+      [-16, 6.2],
+      [-29, 4]
+    ];
   P.legs = (c, W, H, U, n, t) => {
     const id = n.w.id,
       g = here(id);
@@ -350,15 +404,23 @@
       // as in guests.js, but his feet have to know where he will be when they get there
       X = q => lerp(-U * 0.24, W * 0.345, ramp(q, 1.8, 5.4) * (1 - ramp(q, 15.8, 19.6)) * (1 - ramp(n.fled ? q - n.fled : 0, 0, 1.5))),
       x = X(t),
-      feet = steps(n, t, 1.8, 0.72, X, U * 0.06),
       wide = WIDE[id] || 34,
+      feet = steps(n, t, 1.8, 0.72, X, U * 0.06, id === 'satin' ? 0 : (2 * wide - 38) * k),
       gown = id === 'satin',
       drag = clamp(((X(t - 0.12) - x) / U) * 0.6, -0.03, 0.03),
       legs = ['.l', '.r'].map((s, i) => {
         const d = i ? wide : -wide;
         return { s, up: feet[i].up, fx: whole(feet[i].x + d * k), turn: Math.atan2((x - feet[i].x) / k, HIP) };
       });
-    for (const q of legs) S.draw(c, 'legs.shade', q.fx, y + 2 * k, 100 * k * (1 - q.up * 0.3), { units: 100, keep: 1, grow: 1 });
+    // what is dark under each of them, and smaller as long as the foot is in the air
+    c.fillStyle = 'rgba(6,21,27,.4)';
+    for (const q of legs) {
+      const z = k * (1 - q.up * 0.3);
+      lay(
+        c,
+        SHADE.map(p => [q.fx + p[0] * z, y + (p[1] + 3) * z])
+      );
+    }
     for (const q of legs) part(c, 'legs.' + id + q.s, q.fx / k, y / k - q.up * (gown ? 9 : 15), { turn: q.turn });
     // what hangs from further up swings behind the rest of him
     const hang = (what, dx, sway) => {
