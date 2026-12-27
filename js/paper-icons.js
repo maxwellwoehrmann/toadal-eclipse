@@ -390,7 +390,7 @@
       frame = much && look.secs > 0.5 ? 2 : much;
     let use = long > 140 ? big : far;
     // while the large one is on its way the small one has to do
-    if (use === big && got(big, c, look ? undefined : 'card' + (TE.data.MARKS.findIndex(m => m.id === id) % 3)) < 2) use = far;
+    if (use === big && got(big, c, look ? undefined : 'card' + (TE.data.MARKS.findIndex(m => m.id === id) % (TE.finale && TE.finale.on ? 6 : 3))) < 2) use = far; // on the way up four are in sight at once
     const g = got(use, c);
     if (g < 2) return !!g;
     return S.draw(c, use, x, y, size, { units: 40, keep: look ? 0 : 1, frame: use === big ? frame : 0, ...(look || t ? {} : air(c, x)) });
@@ -450,6 +450,19 @@
       c.fillRect(-1.1, -1.1, 2.2, 2.2);
     }
     return g > 0;
+  };
+  // What it is and how far away, on strips of their own at any hour: on a phone there are houses and half the pond behind them. The upper one lies on the lower,
+  // and on the rim of the glass, because further down there are his eyes.
+  const plate = { strip: 2 };
+  P.named = (c, words, far, x, y, z, s) => {
+    if (!P.under()) return false;
+    const n = words.length - 1;
+    if (n) s *= 0.82;
+    const row = z * s * 1.14;
+    y -= z * 0.7 + n * row * 0.65;
+    TE.scene.text(c, x, y + n * row + z * (0.12 + 0.7 * s), far, z * 0.62, '#fff6d6', undefined, 0, plate);
+    for (let i = n; i >= 0; i--) TE.scene.text(c, x, y + i * row, words[i], z * s, '#fff6d6', undefined, 0, plate);
+    return true;
   };
   // The glass throws its own shadow, to the lower left, like everything else.
   P.under = () => S.any && S.has('glass.rim');

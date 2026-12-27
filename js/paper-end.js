@@ -30,7 +30,7 @@
     if (root.setTimeout) for (let i = 0; i < 4; i++) setTimeout(() => TE.finale.on && band(i), 500 + i * 200); // the first ones while the tongues are still on their way
   };
   P.forget = () => {
-    you = film = hiccup = null;
+    you = film = hiccup = plait = null;
     bands.clear();
   };
   const sheet = (c, path, col, U, o = {}) => TE.paperPond.kit.sheet(c, path, col, { u: U / 840, dpr: V.dpr, list: LIST, ...o }),
@@ -107,10 +107,12 @@
     if (q && q.key === key) return q;
     const tile = TE.sheetTable.data.garden.tiles.roll,
       len = Math.max(8, Math.round((tile[1] * U * dpr) / 840)) * (tile[2] ? 2 : 1), // as paper-pond.js makes it
-      up = Math.ceil(wild * 1.8 * dpr) / dpr,
-      top = Math.ceil(wild * 3.6 * dpr),
-      cv = make(W * dpr, top + len),
+      up = Math.ceil(wild * 1.7 * dpr) / dpr,
+      top = Math.ceil(wild * 3.4 * dpr),
+      cv = make(W * dpr, top),
       c = cv.getContext('2d'),
+      paper = make(W * dpr, len), // nothing shows through this one, and so nothing need be mixed when it is laid down
+      z = paper.getContext('2d', { alpha: false }),
       n = Math.max(12, Math.ceil(W / 26));
     c.setTransform(dpr, 0, 0, dpr, 0, up * dpr);
     sheet(
@@ -122,15 +124,18 @@
             y = wild * (0.9 * Math.sin(t * 3.1 + i * 2.3) + 0.45 * Math.sin(t * 7.7 + i * 5.1) + 0.2 * Math.sin(t * 19 + i * 3.7));
           p[j ? 'lineTo' : 'moveTo'](x + dx, y + 6 * (pick(i * 50 + j) - 0.5) * (U / 840) + dy);
         }
-        p.lineTo(W + 30, (top + len) / dpr);
-        p.lineTo(-30, (top + len) / dpr);
+        p.lineTo(W + 30, top / dpr);
+        p.lineTo(-30, top / dpr);
         p.closePath();
       },
       SKY[i][1],
       U,
       { lift: 0, edge: 1.5, shine: 0.45 }
     );
-    q = { key, cv, up, top: top / dpr, long: len / dpr, wide: cv.width / dpr };
+    z.setTransform(dpr, 0, 0, dpr, 0, up * dpr - top);
+    z.fillStyle = grain(z, SKY[i][1], U);
+    z.fillRect(0, top / dpr - up, W + 1, len / dpr);
+    q = { key, cv, paper, up, top: top / dpr, long: len / dpr, wide: cv.width / dpr };
     bands.set(i, q);
     return q;
   }
@@ -144,24 +149,28 @@
       seen = SKY.map(([h], i) => [yOf(h), i]).filter(([y, i]) => y < H + wild * 2 && (i ? yOf(SKY[i - 1][0]) : H + 1) > -wild * 2);
     for (const i of bands.keys()) if (!seen.some(q => q[1] === i)) bands.delete(i);
     lowest = SKY[seen[0][1]][1];
+    c.save();
+    c.imageSmoothingEnabled = false; // dot on dot
     for (let k = seen.length - 1; k >= 0; k--) {
       const [y, i] = seen[k],
-        low = Math.min(H, (i ? yOf(SKY[i - 1][0]) : H) + wild * 2),
-        q = band(i);
-      if (y - q.up + q.top > 0) c.drawImage(q.cv, 0, 0, q.cv.width, q.top * V.dpr, 0, y - q.up, q.wide, q.top);
+        q = band(i),
+        low = Math.min(H, i ? yOf(SKY[i - 1][0]) + q.up : H); // as far as the edge of the next one may hang down, and no further
+      let at = y - q.up;
+      if (at + q.top > 0) c.drawImage(q.cv, 0, at, q.wide, q.top);
       // below its edge it is the same length of paper again and again
-      let at = y - q.up + q.top;
+      at += q.top;
       if (at < 0) at += Math.floor(-at / q.long) * q.long;
       for (; at < low; at += q.long) {
         const h = Math.min(q.long, low - at);
-        c.drawImage(q.cv, 0, q.top * V.dpr, q.cv.width, h * V.dpr, 0, at, q.wide, h);
+        c.drawImage(q.paper, 0, 0, q.paper.width, h * V.dpr, 0, at, q.wide, h);
       }
     }
+    c.restore();
     // stars: slips, and the faster it goes the longer they are
     const many = clamp((p - 0.46) * 6) * stars.length,
       fast = v.speed || 0;
     ['#f1e8cf', '#b4cfd6', '#e8cd85'].forEach((col, k) => {
-      c.beginPath();
+      c.fillStyle = col;
       for (let i = 0; i < many; i++) {
         const [a, b, z, d] = stars[i];
         if ((i % 5 === 1 ? 1 : i % 7 === 3 ? 2 : 0) !== k) continue;
@@ -169,17 +178,11 @@
           h = w * (1 + fast * [7, 13, 21][i % 3]),
           x = a * W,
           y = ((b + p * (1.4 + z * 0.5)) % 1) * (H + h * 2) - h,
-          s = (d - 0.5) * w;
-        c.moveTo(x - w * 0.5, y - h * 0.42);
-        c.lineTo(x + s, y - h * 0.5);
-        c.lineTo(x + w * 0.5, y - h * 0.3);
-        c.lineTo(x + w * 0.42, y + h * 0.4);
-        c.lineTo(x - s, y + h * 0.5);
-        c.lineTo(x - w * 0.5, y + h * 0.36);
-        c.closePath();
+          s = (d - 0.5) * w * 0.5;
+        // two snips that do not quite meet: that is crooked enough at this size, and one path with all of them in it would be as large as the sky
+        c.fillRect(x - w * 0.5 + s, y - h * 0.5, w, h * 0.55);
+        c.fillRect(x - w * 0.46 - s, y, w * 0.92, h * 0.5);
       }
-      c.fillStyle = col;
-      c.fill();
     });
     // seven torn clouds, sinking past. The one that has begun to go by goes all the way
     for (let k = 0; k < 7; k++) {
@@ -196,6 +199,37 @@
       hers(c, W / 2, lerp(-r * 3.4, tip - r * 0.98, v.near), r, U, 0, [rings[3], rings[2]]);
     }
     return true;
+  };
+  // The plait of all the tongues, up to where it ends. It sways, but a new picture of it twenty-four times a second is enough.
+  let plait = null;
+  P.rope = (c, H, U, tip, at) => {
+    if (!P.on) return false;
+    const { dpr } = V,
+      w = Math.ceil(U * 0.2 * dpr),
+      left = Math.round(V.W * dpr / 2 - w / 2),
+      top = Math.floor((tip - U * 0.05) * dpr),
+      h = Math.ceil((H + U * 0.12) * dpr) - top, // as far down as the torn edge of the sheet that it comes down on
+      n = Math.floor(V.t * 24);
+    if (!plait || plait.cv.width !== w || plait.cv.height !== h) plait = { cv: make(w, h), n: -1 };
+    if (plait.n !== n) {
+      plait.n = n;
+      const z = plait.cv.getContext('2d');
+      z.setTransform(1, 0, 0, 1, 0, 0);
+      z.clearRect(0, 0, w, h);
+      z.setTransform(dpr, 0, 0, dpr, -left, -top);
+      if (!TE.paperToads.rope(z, H + U * 0.12, U, tip, at)) return false;
+    }
+    c.drawImage(plait.cv, left / dpr, top / dpr, w / dpr, h / dpr);
+    return true;
+  };
+  // The page has gone and the pond is wider than it was, so the way out is further off than whoever is on his way there thinks.
+  P.shoo = () => {
+    if (P.on && TE.finale.on) V.moon.act = ''; // and she is not behind a cloud, nor turned the other way, when everybody has come to look at her
+    if (P.on) for (const f of V.flies) if (f.leaving && f.wx > 0) f.wx = V.W + 80;
+  };
+  // On a phone the button that skips it would lie on what he says, so it is at the top, where there is only sky.
+  P.skip = b => {
+    if (P.on && V.W < 640) b.style.cssText = 'bottom: auto; top: max(16px, env(safe-area-inset-top))';
   };
   // It all comes down from above, on one sheet, and goes up again. k: how much of it is there
   P.slide = (c, k, W, H, U, paint) => {
@@ -241,7 +275,19 @@
       c = cv.getContext('2d');
     c.scale(V.dpr, V.dpr);
     TE.toads.drawToad(c, id, half, up, big, { hats, warts: TE.game.derived.warts, look: { x: 0, y: -1 }, whole: true }, V.dpr);
-    return (you = { key, cv: S.shape(cv, col) || cv, x: half, y: up });
+    you = { key, cv: S.shape(cv, col) || cv, x: half, y: up };
+    if (hats.length) {
+      // No light comes through between a hat and the head under it: the Moon in that gap is a mouth, and it grins.
+      const at = TE.toads.at(id, 'hat'),
+        z = you.cv.getContext('2d');
+      z.globalCompositeOperation = 'source-over';
+      z.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
+      z.fillStyle = col;
+      z.beginPath();
+      z.ellipse(half + (at.x * big) / 100, up + ((at.y + 9) * big) / 100, big * 0.17, big * 0.13, 0, 0, Math.PI * 2);
+      z.fill();
+    }
+    return you;
   }
   // Forty-six strips of paper, the longest undermost, all different. Each slides out and in as it is.
   function rays(c, x, y, r, U, t) {
@@ -336,9 +382,9 @@
       c.drawImage(film.cv, 0, 0, W, H);
       return true;
     }
-    const near = from ? clamp(1 - k * 2.2) ** 2 : 0, // it starts where she is, and is soon as far up as it is going to be
-      x = lerp(W / 2, from ? from[0] : 0, near),
-      y = lerp(H * 0.43, from ? from[1] : 0, near),
+    // It opens where she is, and goes over her, before there is anything to be seen of her in it: there is only one Moon.
+    const x = from ? from[0] : W / 2,
+      y = from ? from[1] : H * 0.43,
       r = k * 1.12 * Math.hypot(Math.max(x, W - x), Math.max(y, H - y)),
       e = U / 840;
     if (r < 2) return true;
@@ -447,7 +493,7 @@
     if (now(D.mouth, t)) {
       const w = (p.size || q.size) * 0.2;
       c.beginPath();
-      [[-1, -0.14], [-0.7, -0.24], [0.1, -0.27], [0.8, -0.22], [1, -0.1], [0.76, 0.16], [0, 0.24], [-0.8, 0.18]].forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](m.x + a * w, m.y + b * w));
+      [[-1, 0.2], [-0.72, -0.14], [-0.1, -0.25], [0.74, -0.16], [1, 0.16], [0.7, 0.24], [0, 0.17], [-0.7, 0.26]].forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](m.x + a * w, m.y + b * w));
       c.closePath();
       c.fillStyle = D.slot;
       c.fill();

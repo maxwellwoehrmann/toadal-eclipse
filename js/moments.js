@@ -702,6 +702,7 @@
         words = sentence(c, L.mark.name, z, room),
         s = (V.calm ? 1 : 0.7 + 0.3 * spring(told)) * Math.min(1, ...words.map(q => room / width(c, q, z)));
       c.globalAlpha = told;
+      if (TE.paperIcons.named(c, words, TE.dist(L.mark.m), L.x, ty, z, s)) return c.restore();
       words.forEach((q, i) => V.text(c, L.x, ty + i * z * s, q, z * s, '#fff6d6'));
       V.text(c, L.x, ty + (words.length - 1) * z * s + z * 0.76, TE.dist(L.mark.m), z * 0.62, '#fff6d6');
     }
