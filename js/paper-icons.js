@@ -456,9 +456,10 @@
   const plate = { strip: 2 };
   P.named = (c, words, far, x, y, z, s) => {
     if (!P.under()) return false;
-    const n = words.length - 1,
-      row = z * s * 1.14;
-    y -= z * 0.7 + n * row * 0.8;
+    const n = words.length - 1;
+    if (n) s *= 0.82;
+    const row = z * s * 1.14;
+    y -= z * 0.7 + n * row * 0.65;
     TE.scene.text(c, x, y + n * row + z * (0.12 + 0.7 * s), far, z * 0.62, '#fff6d6', undefined, 0, plate);
     for (let i = n; i >= 0; i--) TE.scene.text(c, x, y + i * row, words[i], z * s, '#fff6d6', undefined, 0, plate);
     return true;
