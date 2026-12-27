@@ -35,6 +35,7 @@
     MARK_BONUS: 1.26,
     SETTLED: 3,
     MOON_FLIES: 6.12e27,
+    WISH: 1e26, // a hundred septillion flies (names.js)
     STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032 }
   };
 
@@ -362,6 +363,20 @@
       fx: [p('share', 0.02)],
       does: 'Each of your catches adds 2% of what the pond makes in a second. A bounce adds a fifth of that.',
       joke: 'Everyone chews at once. It is a sound.'
+    },
+    {
+      id: 'bar',
+      who: 'you',
+      tier: 3,
+      keys: 1, // no use to anybody without a keyboard (core.js, upOpen)
+      name: 'Space programme',
+      need: ['made', 6 * B],
+      cost: 15 * B, // about half an hour in: hammering on it is too easy for the first few lives
+      fx: [p('bar', 1)],
+      does: 'The space bar catches the nearest fly. Hold it and it goes on catching. You keep this for good.',
+      keep: 1,
+      joke: 'It has one button. It is a wide one.',
+      feel: 0.15
     },
     {
       id: 'streak1',
@@ -2005,7 +2020,7 @@
       name: 'Propeller beanie',
       from: 'Catch 250 flies yourself',
       free: 1, // it takes up no room: it sits on top of whatever else you are wearing
-      does: 'The more flies you get, the faster it spins. It fits on top of any other hat.',
+      does: 'The more flies you get, the faster it spins. It needs no room, and fits on top of any other hat.',
       fx: [],
       say: 'There is a propeller on your head now. The more flies you get, the faster it spins.',
       joke: 'You are quite sure that it does not fly.'

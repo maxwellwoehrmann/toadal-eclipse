@@ -104,7 +104,11 @@
     ],
     moonShort: 'The Moon. 384,400 km away. You have {reach}.', // the first of those, for a phone, where it has to be said in one breath
     noTongue: 'You have no tongue. You wave at it.',
-    ready: 'You can reach it.'
+    ready: 'You can reach it.',
+    // the first press of the space bar, before it does anything: there is none to be had yet, or there is
+    bar: 'Nothing happens. The space bar needs a space programme, and you do not have one yet.',
+    barNow: 'Nothing happens. The space bar needs a space programme. They have one in the shop.',
+    barEnter: 'Until then, Enter will do.' // for whoever has touched nothing but the keyboard
   };
 
   // What toads say when you touch them. Mostly they do not want to talk about it.

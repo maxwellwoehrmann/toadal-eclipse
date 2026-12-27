@@ -690,6 +690,19 @@
       emit('giga', { kind: id, n, own, lv: S.giga[id].lv, first: seen[id] === 1, by: by || null });
       return true;
     }
+    // As many more of every kind as it takes, and not one too many (names.js). Is there anybody who was not here before?
+    function armies() {
+      let n = 0;
+      for (const { id } of X.ABILITIES) {
+        const k = need(id) - mass(id);
+        if (k <= 0) continue;
+        S.free[id] = (S.free[id] || 0) + k;
+        S.met[id] = 1;
+        n += k;
+      }
+      if (n) recalc();
+      return n > 0;
+    }
     const ready = () => X.TOADS.filter(q => AB[q.id] && mass(q.id) >= need(q.id)).map(q => q.id);
 
     /* ---------- abilities ---------- */
@@ -1172,7 +1185,7 @@
     return {
       first, then, tick, meta, wake,
       of, led, active, mass, babies, need, ready, calls, now, leads, strength, full, room: ROOM,
-      lead, unlead, merge, recruit,
+      lead, unlead, merge, armies, recruit,
       abilities, cast, settle, worth, dare, dig, open,
       minute, least, luck, patience, odds, keepBox, fetchBox, openBox,
       match, lay, warm, hatchEgg, release, rename,

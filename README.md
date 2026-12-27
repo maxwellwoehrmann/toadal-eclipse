@@ -113,6 +113,7 @@ full. You can also take hold of your own tongue, or of somebody else, and most t
 A box can be tapped as well, and an egg, and a giga frog that has something to offer. B brings you a box, or opens it, E sits on an egg, or
 lets somebody out of it, and 1 to 9 use the abilities, from left to right.
 
-Space does the same as a finger, for the nearest fly: tap it, or hold it. C croaks, S stretches, M licks the Moon, W opens what Susan
+Later on there is an improvement, Space programme, and then the space bar does the same as a finger, for the nearest fly: tap it, or
+hold it. Without a mouse, Enter catches one fly at a time until then. C croaks, S stretches, M licks the Moon, W opens what Susan
 has wrapped, F asks her to fetch one, and A switches auto-buy on and off. All of it can be played without a mouse, and Calm in the
 settings turns off the shaking, the falling and the flashing.
