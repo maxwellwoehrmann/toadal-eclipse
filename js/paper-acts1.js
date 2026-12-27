@@ -174,6 +174,22 @@
     }
     return true;
   };
+  // The same for whoever has the pond to himself for a while (acts-a.js, acts-b.js). k: how far the sheets are, 0 to 1. dark: how dark one of them is
+  function dusk(c, x, y, r, k, W, H, dark, alone) {
+    if (!on()) return false;
+    const far = corner(x, y, W, H);
+    c.fillStyle = `rgba(4,22,32,${dark})`;
+    for (let i = 0; i < 3; i++) {
+      const e = soft(clamp(k * 1.7 - i * 0.35));
+      if (e <= 0) continue;
+      c.beginPath();
+      all(c, W, H);
+      holes(c, [x, y, lerp(far, r * [1, 1.55, 2.25][i], e)], alone ? null : you([0.74, 0.9, 1.08][i]));
+      c.fill('evenodd');
+    }
+    return true;
+  }
+  P.dusk = dusk;
   // Where the light falls on somebody: a flat round piece of it for each.
   function pools(c, list, col) {
     c.beginPath();
@@ -199,24 +215,8 @@
   };
 
   /* ---------- the common toad ---------- */
-  // They hold their breath, and it gets dark round whoever has come down in front and round you: three sheets that come in from outside, one after the
-  // other. q: who that is, k: how far they are, 0 to 1
-  P.hush = (c, W, H, q, k) => {
-    if (!on()) return false;
-    const x = q.x,
-      y = q.y - q.size * 0.45,
-      far = corner(x, y, W, H);
-    c.fillStyle = 'rgba(4,22,32,.18)';
-    for (let i = 0; i < 3; i++) {
-      const e = soft(clamp(k * 1.7 - i * 0.35));
-      if (e <= 0) continue;
-      c.beginPath();
-      all(c, W, H);
-      holes(c, [x, y, lerp(far, q.size * [0.72, 1.12, 1.62][i], e)], q.hero ? null : you([0.74, 0.9, 1.08][i]));
-      c.fill('evenodd');
-    }
-    return true;
-  };
+  // They hold their breath, and it gets dark round whoever has come down in front. q: who that is, k: how far they are, 0 to 1
+  P.hush = (c, W, H, q, k) => dusk(c, q.x, q.y - q.size * 0.45, q.size * 0.72, k, W, H, 0.18, q.hero);
   // A star for each of them, in three pictures. had: { x, y, r }, p: how far on, 0 to 1
   const BURST = [2.2, 2.8, 2.1],
     // forty of them at once, and no two flies are of one size: so there are only a few sizes of star, a fifth apart

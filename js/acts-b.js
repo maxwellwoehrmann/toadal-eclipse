@@ -410,7 +410,7 @@
   function drawHer(c, W, H, U) {
     const s = on.surinam;
     if (!s) return;
-    if (s.dark > 0.02) {
+    if (s.dark > 0.02 && !TE.paperActs1.dusk(c, s.at.x, s.at.y, s.at.z * 0.72, s.dark, W, H, 0.16)) {
       c.fillStyle = `rgba(5,30,36,${s.dark * 0.3})`;
       c.fillRect(-20, -20, W + 40, H + 40);
     }
@@ -1628,6 +1628,7 @@
     const s = on.cane;
     if (!s || s.dark < 0.02) return;
     const beat = V.calm ? 0 : Math.exp(-s.kick * 6);
+    if (TE.paperActs1.dusk(c, s.at.x, s.at.y, s.at.r * (1.5 + 0.06 * beat), s.dark, W, H, 0.21)) return;
     c.fillStyle = `rgba(5,30,36,${s.dark * (0.5 + 0.12 * beat)})`;
     c.fillRect(-20, -20, W + 40, H + 40);
   }
