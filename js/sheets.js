@@ -78,6 +78,27 @@
   // picture made of the old drawings throws it away then.
   const on = fn => told.push(fn),
     tell = name => told.forEach(fn => fn(name));
+  // What has to be there before anybody sees the pond, or the old drawings would flash up first. Whoever lays those down says so while the page is
+  // being read: first('cast'), or a function that says it later, when the save is known: first(save => 'cast-L-' + save.body).
+  const early = [];
+  const first = name => early.push(name);
+  // fn is called as soon as they are there, and after five seconds in any case.
+  function start(save, fn) {
+    const names = any() ? early.flatMap(q => (typeof q === 'function' ? q(save) || [] : q)).filter(n => T().sheets[n]) : [];
+    let over = false;
+    const go = () => {
+        if (over || (names.some(n => !ready(n)) && !late)) return;
+        over = true;
+        fn();
+      },
+      wait = names.length ? setTimeout(() => ((late = true), go()), 5000) : 0;
+    let late = false;
+    on(() => over || go() || (over && clearTimeout(wait)));
+    names.forEach(n => want(n));
+    go();
+  }
+  // Is this the edition out of paper? Without a table there is nothing here but the old drawings, and nothing below is ever used.
+  const any = () => !off && Object.keys(T().sheets).length > 0;
   const ready = name => !off && !!kept[name] && !!kept[name].pic,
     has = id => !off && !!T().things[id] && ready(T().things[id].in);
 
@@ -289,7 +310,12 @@
     want,
     has,
     ready,
+    get any() {
+      return any();
+    },
     on,
+    first,
+    start,
     draw,
     cut,
     pile: { get, put, size: () => bytes }, // for the copies in another light

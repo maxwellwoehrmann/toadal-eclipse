@@ -2,6 +2,8 @@
 
 Decided on 26 December. The owner plays the paper game (`workshop/toy/paper/game`) and wants every feature of the full game in it.
 
+**Changed on 27 December: nothing is hidden, there is no gate.** Everything that has not been cut by hand is shown as the converter makes it. How it is done and who does what: `ENGINE.md`.
+
 ## How
 
 The full game (`js/`, `css/`) puts on the paper look. Nothing is built a second time in the small paper game. It stays online as it is until the full one is better in every respect, then the full one takes its place at the same address and takes its ponds over (same save text, `TE.saveText`).

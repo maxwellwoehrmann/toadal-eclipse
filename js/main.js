@@ -948,6 +948,16 @@
     }
   }
 
+  // The pond that is going to be opened, only to see which pictures it needs. Nothing is changed by it.
+  function peek(hot) {
+    if (!TE.sheets.any) return null;
+    try {
+      return (hot && hot.save && TE.loadText(hot.save)) || read();
+    } catch (e) {
+      return null;
+    }
+  }
+
   // A copy that is loaded where nobody can see it waits, so it never takes the pond away from the one being played.
   let asleep = false;
   function start(hot) {
@@ -1124,9 +1134,11 @@
   }
   // once(id): true the first time it is asked, ever. voice(text, { p }): the narrator, if nothing more important is being said.
   TE.main = { named, you, push, askMeta, hatch, save, options, pickMoon, lickPage, deliver, arrive, landOnWall, moonSays, voice, once, start };
-  const hot = root.claude && root.claude.hot;
+  const hot = root.claude && root.claude.hot,
+    // out of paper, the first sheets come first (sheets.js)
+    soon = hot => TE.sheets.start(peek(hot), () => start(hot));
   if (hot && hot.ready) {
-    hot.ready(start);
-    setTimeout(() => start({}), 1500);
-  } else start((hot && hot.data) || {});
+    hot.ready(soon);
+    setTimeout(() => soon({}), 1500);
+  } else soon((hot && hot.data) || {});
 })(window);
