@@ -2724,6 +2724,7 @@
     const hidden = S.covered && S.covered(); // the ending paints over all of this, so do not paint it
     if (!hidden) {
       TE.light.set(B.light(), lit, S.air.rain, S.air.after);
+      TE.paperPage.ground(B.light(), S);
       B.back(c, W, H, env);
       R.behind(c, W, H, U);
       B.hang(c, W, H, env, k => {
@@ -2916,6 +2917,7 @@
     }
     if (S.over) S.over(c, W, H, U);
     for (const p of S.pops) {
+      if (TE.paperPage.pop(c, p)) continue;
       const k = p.t / p.life,
         z = p.size * (k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : 1.1 - Math.min(0.1, (k - 0.12) * 0.5));
       c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
@@ -2942,7 +2944,8 @@
     }
     c.restore();
   }
-  function pop1(c, x, y, text, z, col, edge = 0.24, weight = 0) {
+  function pop1(c, x, y, text, z, col, edge = 0.24, weight = 0, keep) {
+    if (TE.paperPage.on) return TE.cut.text(c, x, y, text, z, col, keep || edge);
     c.font = weight ? `${weight} ${z}px "Baloo 2",sans-serif` : `${z}px "Bagel Fat One","Baloo 2",sans-serif`;
     c.textAlign = 'center';
     if (edge) {
@@ -2975,6 +2978,7 @@
     c.globalAlpha = Math.max(0, k);
     c.translate(x, y);
     c.scale(0.8 + k * 0.2, 0.8 + k * 0.2);
+    if (TE.paperPage.bubble(c, s, w, h, z, tail, k)) return c.restore();
     c.beginPath();
     c.roundRect(-w / 2, -h, w, h, z * 0.8);
     c.fillStyle = '#fff8df';

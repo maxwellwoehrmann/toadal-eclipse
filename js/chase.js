@@ -327,7 +327,7 @@
       p = tip(0);
     c.globalAlpha = Math.min(1, t / (V.calm ? 0.25 : 0.04)) * (1 - gone);
     // the edge of a wide pond is a little ragged
-    V.text(c, clamp(p.x, half + 14, V.W - half - (V.W > 640 ? 26 : 14)), p.y - z * 0.62, C.text, z * k, CREAM);
+    V.text(c, clamp(p.x, half + 14, V.W - half - (V.W > 640 ? 26 : 14)), p.y - z * 0.62, C.text, z * k, CREAM, undefined, 0, { keep: C });
     c.globalAlpha = 1;
   }
 
@@ -406,7 +406,7 @@
       cv.height = Math.ceil(h * V.dpr);
       k.scale(V.dpr, V.dpr);
       k.translate(w / 2, h / 2);
-      letters(k, text, z);
+      if (!TE.paperPage.title(k, 0, z * 0.36, z * em, { at: [side / 2, top + Math.max(room, z * 1.2) / 2, z] })) letters(k, text, z);
       sign = { key, cv };
     }
     const k = soft(ramp(title, 0, FADE)) * (1 - soft(ramp(title, FADE + STAYS, FADE * 2 + STAYS))),
@@ -472,6 +472,7 @@
   }
   // From one place to another, on a slight curve.
   function dots(c, x0, y0, x1, y1) {
+    if (TE.paperPage.rope(c, x0, y0, x1, y1)) return;
     c.beginPath();
     c.moveTo(x0, y0);
     c.quadraticCurveTo(lerp(x0, x1, 0.3), Math.min(y0, y1) - Math.abs(x1 - x0) * 0.2, x1, y1);
