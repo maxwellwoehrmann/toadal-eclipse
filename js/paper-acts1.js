@@ -1460,7 +1460,7 @@
   const giant = kind => (on() && TE.giants && TE.giants.of && TE.giants.of(kind)) || null,
     rested = kind => {
       const q = giant(kind);
-      return !!q && !!q.drawer && !q.filling && !((TE.game.state.cool['giga.' + kind] || 0) > 20);
+      return !!q && !!q.drawer && !q.filling && !q.rising && !((TE.game.state.cool['giga.' + kind] || 0) > 20);
     },
     level = [0.2, 0.4, 0.6, 0.8, 1];
   // Somebody in the pond, as he is going to look in a moment. It is a stranger with the same face, so he himself remembers nothing of it. out: with an
@@ -1488,8 +1488,8 @@
       c => rehearse(c, V.hero, { cheeks: 0.8, awake: true, look: { x: 0, y: -0.9 } })
     ]
   });
-  // How each of them holds himself in his own act. First these are cut for his drawer, as long as his sheet is out (the list is paper-giants.js's own,
-  // and only gets longer), and then a copy of them is put into the light of the place where he stands then.
+  // How each of them holds himself in his own act. These are cut for his drawers, as long as his sheet is out (the lists are paper-giants.js's own, and
+  // only get longer), and before all the others that are still missing: he is going to want them first.
   const up = { x: 0, y: -0.9 },
     ahead = { x: 0, y: 0 },
     HELD = {
@@ -1509,11 +1509,17 @@
     const G = on() && TE.giants;
     if (!G || !G.all) return;
     for (const kind of G.all()) {
-      const D = (G.of(kind) || {}).filling;
-      if (!D || D.more || !HELD[D.kind] || D.todo.includes(HELD[D.kind][1])) continue;
-      D.todo = [...D.todo, ...HELD[D.kind].slice(1)];
+      const q = G.of(kind) || {};
+      for (const D of [q.filling, q.rising]) {
+        if (!D || D.more || !HELD[D.kind] || D.todo.includes(HELD[D.kind][1])) continue;
+        const n = Math.max(1, D.n); // himself at rest goes before everything
+        D.todo = [...D.todo.slice(0, n), ...HELD[D.kind].slice(1), ...D.todo.slice(n)];
+      }
     }
   });
+  // Whoever is no larger out there than behind the bank stands there cut from the same drawer, and then a copy of each is put into the light of that
+  // place as well. The others have a second drawer, and that is not touched here: it would be filled to the top, and thrown away, and filled again.
+  const same = (kind, D) => V.U * (LONG[kind] || 0.42) * V.dpr * D.fit <= D.px * 1.05;
   for (const kind in HELD)
     TE.ahead.add({
       name: kind,
@@ -1521,7 +1527,8 @@
       of: () => (giant(kind).drawer || {}).key + (kind === 'common' ? V.toads.length : ''),
       steps: () => {
         const [z, ...poses] = HELD[kind],
-          list = poses.map(pose => c => stands(c, giant(kind).drawer.name, 0, 0, V.U * (LONG[kind] || 0.42), { look: ahead, ...pose }, V.dpr, z));
+          size = V.U * (LONG[kind] || 0.42),
+          list = same(kind, giant(kind).drawer) ? poses.map(pose => c => stands(c, giant(kind).drawer.name, 0, 0, size, { look: ahead, ...pose }, V.dpr, z)) : [];
         if (kind === 'common') {
           for (const q of V.toads) if (!V.NO_TONGUE[q.id]) list.push(c => rehearse(c, q, {}, true));
           const sizes = new Set(V.flies.filter(V.plain).flatMap(f => BURST.map(k => star(f.size * k))));
