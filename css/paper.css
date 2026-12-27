@@ -242,7 +242,7 @@ html.paper .back span b { color: #a32049; }
 html.paper {
   color-scheme: dark;
   /* on the dark bank */
-  --bank: #17383f; --card: #1f4a52; --lift: #24535d; --ink: #efdfae; --soft: #d6c68f; --line: #4d7d7c; --leaf: #c0dba2; --mud: #0f2a30;
+  --bank: #17383f; --card: #1f4a52; --lift: #24535d; --ink: #efdfae; --soft: #dfd1a0; --line: #4d7d7c; --leaf: #c0dba2; --mud: #0f2a30;
   --tongue: #ff5c7c; --tongue-deep: #8c1f3b; --tongue-pale: #e8bfb4; --cream: #efdfae; --deep: #17383f; --gold: #ffd35a; --plaque: #d8c27c; --sprout: #2b6a40; --news: #ffa9ba; --frame: #10292f;
   --veil: transparent;
 }
@@ -256,16 +256,23 @@ html.paper {
 }
 /* and on a slip of cream paper */
 html.paper :is(.row:not(.shy), .idea, .wanted, .hat:not(.no), .leaf:not(.blank), .sums, dialog.sheet, .back) {
-  --ink: #14313a; --soft: #3d5a5c; --bank: #cbb97f; --card: #e9dcb2; --lift: #f3e9c8; --line: #a99a63; --leaf: #2b6a40; --news: #a32049; --mud: #8b7c4b;
+  --ink: #14313a; --soft: #3d5a5c; --bank: #cbb97f; --card: #e9dcb2; --lift: #f3e9c8; --line: #a99a63; --leaf: #255e38; --news: #a32049; --mud: #8b7c4b;
   color: var(--ink);
 }
 @supports (color: color-mix(in srgb, red, red)) {
-  html.paper :is(.row:not(.shy), .idea, .wanted, .hat:not(.no), .leaf:not(.blank), .sums) { --soft: color-mix(in srgb, #3d5a5c, #14313a var(--ks)); --leaf: color-mix(in srgb, #2b6a40, #123524 var(--ks)); --news: color-mix(in srgb, #a32049, #560d24 var(--ks)); }
+  html.paper :is(.row:not(.shy), .idea, .wanted, .hat:not(.no), .leaf:not(.blank), .sums) { --soft: color-mix(in srgb, #3d5a5c, #14313a var(--ks)); --leaf: color-mix(in srgb, #255e38, #123524 var(--ks)); --news: color-mix(in srgb, #a32049, #560d24 var(--ks)); }
+  @media (min-width: 640px) { html.paper #stretchBox:not(#a) { --soft: color-mix(in srgb, #3d5a5c, #14313a var(--ks)); --leaf: color-mix(in srgb, #255e38, #123524 var(--ks)); --news: color-mix(in srgb, #a32049, #560d24 var(--ks)); } }
 }
 html.paper body { background: #0c1c20; }
 html.paper :focus-visible { outline-color: #ffd35a; border-radius: 2px; }
 html.paper :is(dialog.sheet, .wanted, .hat, .leaf, .card, .write) :focus-visible { outline-color: #14313a; }
-html.paper :is(.row, .idea, .stretch):focus-visible { outline-offset: 0; }
+html.paper :is(.row:not(.shy), .idea, .hat:not(.no)):focus-visible { outline: 3px solid #14313a; outline-offset: -1px; } /* the ring lies on the slip itself, so it is of ink */
+html.paper .idea:focus-visible { outline-offset: -4px; }
+@media (min-width: 640px) { html.paper .stretch:focus-visible { outline: 3px solid #14313a; outline-offset: 0; } }
+html.paper .chips button:focus-visible { outline-offset: -4px; }
+html.paper .chips button[aria-pressed='true']:focus-visible { outline-color: #14313a; }
+html.paper #btnCroak:focus-visible { border-radius: 50%; }
+html.paper .sw:focus-visible { border-radius: 2px; }
 
 /* ---------- the bank ---------- */
 html.paper #bank { background: var(--p-grain) 0 0/80px 80px, var(--bank); }
@@ -285,7 +292,7 @@ html.paper #tabs button { position: relative; isolation: isolate; border-radius:
 html.paper #tabs button[aria-selected='true'] { color: #14313a; }
 html.paper #tabs button[aria-selected='true']::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 0 solid transparent; border-image: var(--p-tab-1) 12 16 4 14 fill / 12px 16px 4px 14px / 0 2px 0 4px stretch; }
 html.paper #tabs button:nth-child(even)[aria-selected='true']::before { border-image-source: var(--p-tab-2); }
-html.paper #tabs button[aria-selected='true'] i { color: #a32049; }
+html.paper #tabs button[aria-selected='true'] i { color: #931a40; }
 html.paper #tabs button.new::after { background: var(--tongue); border-radius: 48% 52% 55% 45%/54% 46% 52% 48%; box-shadow: -1px 1.4px 0 rgba(6, 18, 24, 0.5); }
 html.paper #tabs button:focus-visible { outline-offset: -4px; }
 html.paper #panels { background: var(--p-grain) 0 0/80px 80px, var(--card); }
@@ -342,7 +349,6 @@ html.paper .open > .idea { box-shadow: none; }
 @media (min-width: 980px) and (hover: hover) and (pointer: fine) {
   html.paper .line .what { border-radius: 0; background: var(--p-grain) 0 0/80px 80px, #f1e6c4; box-shadow: -3px 4px 0 rgba(6, 18, 24, 0.5), 1px 0 0 #fbf4dc; }
   html.paper .offer:hover > .line, html.paper .open > .line, html.paper .line:focus-visible { border-radius: 0; box-shadow: none; }
-  html.paper .line:focus-visible { outline: 3px solid #ffd35a; }
 }
 
 /* ---------- prices ---------- */
@@ -384,7 +390,7 @@ html.paper .lick .tip::after { right: 9px; left: 5px; top: 8px; width: auto; hei
 /* where there is a card for it, all of that lies on one slip, with what the narrator has to say about it at the foot */
 @media (min-width: 640px) {
   html.paper #stretchBox {
-    --ink: #14313a; --soft: #3d5a5c; --bank: #cbb97f; --lift: #f3e9c8; --leaf: #2b6a40; --news: #a32049; color: var(--ink);
+    --ink: #14313a; --soft: #3d5a5c; --bank: #cbb97f; --lift: #f3e9c8; --leaf: #255e38; --news: #a32049; color: var(--ink);
     isolation: isolate; border: 0 solid transparent; border-image: var(--p-slip-3) 18 24 21 24 fill / 14px 18px 17px 18px / 6px 10px 6px 12px stretch;
   }
   html.paper #stretchBox::before { content: ''; position: absolute; inset: -6px -10px -6px -12px; z-index: -1; pointer-events: none; background: var(--p-grain) 0 0/80px 80px, var(--veil); clip-path: var(--p-slip-3-cut); }
