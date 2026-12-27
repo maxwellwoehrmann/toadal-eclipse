@@ -198,6 +198,7 @@
         c.moveTo(...m);
         c.quadraticCurveTo(cx, cy, ...tip);
       };
+    if (TE.paperToads.cow(c, m, [cx, cy], tip, w, on)) return;
     // broad all the way along, and broader where it is flat against you
     c.lineCap = c.lineJoin = 'round';
     const pad = (g, col) => {

@@ -1044,6 +1044,8 @@
     for (const id in seats) if (PLACES[id] && T().casts[id]) seats[id] = seats[id].map((p, i) => PLACES[id][i] || p);
     return seats;
   };
+  // How high he is with all of his hats on, in shares of his size, for whoever cuts out a sheet for him.
+  P.high = (id, hats) => (TE.toads.cutOut(id) ? (12 - T().casts[id].hat[1] + TE.toads.tall(hats)) / 100 : 0);
   // On a page there is as much room as a painted toad took up, and he had shorter arms. So by how much is this one smaller there?
   const PAGE = 0.72;
   P.room = id => (TE.toads.cutOut(id) ? PAGE : 1);
@@ -1354,6 +1356,32 @@
       p = TE.tongue.path({ x: 0, y: 0 }, { x, y: y - lift }, 100 * m.u, { id: m.id, bare: true, f: m.f });
     tongue(c, q, m, M, p, 1, null, { ink, lag: 0.25 });
     m.load = null;
+    return true;
+  };
+
+  // On the way to the Moon: yours in the middle, and everybody else's wound round it. at(y, k): where the k-th of them is at that height.
+  P.rope = function (c, H, U, tip, at) {
+    if (!TE.sheets || !TE.sheets.any) return false;
+    const strand = k => {
+      const line = [],
+        top = tip + Math.abs(k) * U * 0.05;
+      for (let y = H + 30; y > top; y -= 14) line.push([at(y, k), y]);
+      TE.tongue.strip(c, line, U * (k ? 0.0095 : 0.027), TE.scene.PINK);
+    };
+    // those that are behind it just now have been laid down before it
+    for (const k of [-3, 2, -1, 0, 1, -2, 3]) strand(k);
+    return true;
+  };
+  // A cow has one as well, broad all the way along. m: her mouth, by way of q to the end of it. on: it lies flat against somebody's head.
+  P.cow = function (c, m, q, tip, w, on) {
+    if (!TE.sheets || !TE.sheets.any) return false;
+    const line = [];
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14,
+        v = 1 - t;
+      line.push([v * v * m[0] + 2 * v * t * q[0] + t * t * tip[0], v * v * m[1] + 2 * v * t * q[1] + t * t * tip[1], lerp(0.85, on ? 1.35 : 1.1, t)]);
+    }
+    TE.tongue.strip(c, line, w * 0.95, TE.scene.PINK);
     return true;
   };
 
