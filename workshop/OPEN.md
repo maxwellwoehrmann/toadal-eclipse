@@ -222,7 +222,7 @@ Weak, seen by whoever made it or played it through, none of it in the way of pla
 Boxes, breeding and giga frogs, on the page since the evening of 27 December:
 
 - With every giant in the pond, the first seconds after loading are about a tenth dearer than in the old look at 1280 px. Afterwards it is cheaper.
-- The first time an ability is seen, one picture could take 100 to 240 ms. Acts 1: mended (`js/paper-ahead.js`; what is left is in `paper/GIGA.md`). Whoever presses the button in the first seconds after loading still sees it. The old look has the same.
+- The first time an ability is seen, one picture could take 100 to 240 ms. Mended (`js/paper-ahead.js`; what goes into it is in `paper/GIGA.md`). What is left at 1280x800 is 20 to 50 ms more than a usual frame, and that is painting: forty tongues at once are 30 ms. Whoever presses the button in the first seconds after loading still sees it. The old look has the same.
 - On a phone the card that explains an ability covers part of what it does, and the late ponds are crowded.
 - On a screen of 2560x1440 at two dots a pixel the one you are is about 1.3 times his finest sheet. At 1920x1080 the red-eyed giant out in the water is 1.13 times.
 - A giant who comes forward on a telephone is enlarged for up to ten frames, until his pieces have been cut. On all others they lie there before (`ahead` in `js/paper-giants.js`); a telephone has not got the room (`TE.sheets.roomy`).

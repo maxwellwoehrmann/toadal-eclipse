@@ -759,22 +759,32 @@
     const V = TE.scene,
       { slips, tag } = V,
       half = p.size * (String(p.text).length * 0.27 + 0.4) + 6,
-      top = slips && p.x - half < slips.w ? slips.h + p.size * 1.1 : 0;
-    if (p.y < top) return top - p.y;
+      not = []; // [from, to]: where its foot must not be
+    if (slips && p.x - half < slips.w) not.push([-1e4, slips.h + p.size * 1.1]);
     // nor behind how far you have got
-    if (tag && p.rank && p.x + half > tag[0] && p.x - half < tag[2] && p.y + p.size * 0.35 > tag[1] && p.y - p.size * 1.1 < tag[3]) {
-      const up = p.y + p.size * 0.35 - tag[1],
-        down = tag[3] - p.y + p.size * 1.1;
-      return up < down && p.y - up > Math.max(top, p.top) ? -up : down;
-    }
+    if (tag && p.rank && p.x + half > tag[0] && p.x - half < tag[2]) not.push([tag[1] - p.size * 0.35, tag[3] + p.size * 1.1]);
     if (p.rank > 1)
       for (const q of TE.moments.sums) {
         if (q.t > q.wait || Math.abs(p.x - q.x) > half + q.size * String(q.text).length * 0.27) continue;
         const need = (p.size + q.size) * 0.55 + V.U * q.up,
-          d = p.y - p.size * 0.36 - (q.y - q.size * 0.36 - V.U * q.up * 0.5);
-        if (Math.abs(d) < need) return d < 0 && p.y - need - d > Math.max(top, p.top) ? -need - d : need - d;
+          at = q.y - q.size * 0.36 - V.U * q.up * 0.5 + p.size * 0.36;
+        not.push([at - need, at + need]);
       }
-    return 0;
+    // whoever was there first stays, and the next line is below it: under the slips they would all end up in the same place
+    const tall = q => q.size * (q._strip === 1 ? 0.66 : 0.5);
+    if (p.rank > 1)
+      for (const q of V.pops) {
+        if (q === p) break;
+        if (q.rank < 2 || q.t > q.life * 0.9 || Math.abs(p.x + p.dx - q.x - q.dx) > half + q.size * String(q.text).length * 0.27) continue;
+        const at = q.y + q.dy - (q._up || 0) - p.dy + (p.size - q.size) * 0.36;
+        not.push([at - tall(p) - tall(q), at + tall(p) + tall(q)]);
+      }
+    const free = y => !not.some(([a, b]) => y > a + 0.01 && y < b - 0.01);
+    if (free(p.y)) return 0;
+    // the nearest place where it is clear of all of them, or below them
+    let to = Math.max(...not.map(q => q[1]));
+    for (const [a, b] of not) for (const y of [a, b]) if ((y === b || y > p.top) && free(y) && Math.abs(y - p.y) < Math.abs(to - p.y)) to = y;
+    return to - p.y;
   }
   // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller. strip: across you, across her, a whole line, and what your
   // toads catch, which is written small and was lost among the flies by day. What you catch in a hurry is one number that grows and comes along, so it is asked again.

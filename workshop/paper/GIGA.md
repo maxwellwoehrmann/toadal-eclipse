@@ -38,9 +38,10 @@ for cutting it, and what is there now is written under each part. The branches `
 - `P.eats`: a mouth stays open for as long as a string of flies is on its way into it (paper-toads.js asks for that).
 - Film strips: `proof/acts1-*.jpg`, each with the giants of giga-kin. `proof/acts1-pond-<pond>.jpg`: all ten in each of the other seven ponds, on both sizes.
 - **Cut ahead** (`js/paper-ahead.js`, read its head): what an ability wants all at once is cut a few milliseconds a frame as soon as its giant sits there and has rested. The jobs are at the
-  end of `paper-acts1.js`: your widest mouth, how each giant holds himself (`HELD`; those are cut into his own drawer while that is being filled), a tongue out of every mouth, the pane, the ghosts.
+  end of `paper-acts1.js`: your widest mouth, how each giant holds himself (`HELD`; those go into whichever of his two drawers is being filled just then, right after himself at rest), a tongue out of every mouth, the pane, the ghosts.
+  Nothing in there may ask `P.stands` for a giant who is larger out there than behind the bank: that fills his second drawer to the top, and 8 seconds later it is thrown away (`same`).
   A new pose of a giant in an act belongs into that list, or the first picture of it is a long one.
-- `dusk` is for everybody: three sheets round one place and round you. `P.hush` is the same round the common toad.
+- `dusk` is for everybody: three sheets round one place and round you. `P.hush` is the same round the common toad. `P.sum`: a sum that comes and goes by its size, and never gets paler.
 - What is said in large letters stays clear of the count, of the slips with the weather, of how far you have got and of a sum that waits: `V.clear` (how low the count and the slips go),
   `below` and `aside` in `paper-page.js`. `p._strip = 1` on what `V.pop` gives back puts it on a sign.
 - Forty tongues at once: `behind` in `paper-toads.js` cuts a tongue loose only as far as somebody sits in front of it, so tell it how much room it takes (`room`).
