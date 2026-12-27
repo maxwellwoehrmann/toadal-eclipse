@@ -1,0 +1,54 @@
+[
+ {
+  "id": "acts1.icon.common",
+  "px": 36
+ },
+ {
+  "id": "acts1.icon.peeper",
+  "px": 36
+ },
+ {
+  "id": "acts1.icon.redeye",
+  "px": 36
+ },
+ {
+  "id": "acts1.icon.bullfrog",
+  "px": 36
+ },
+ {
+  "id": "acts1.icon.dart",
+  "px": 36
+ },
+ {
+  "id": "acts1.icon.surinam",
+  "px": 36
+ },
+ {
+  "id": "acts1.icon.wood",
+  "px": 36
+ },
+ {
+  "id": "acts1.icon.cane",
+  "px": 36
+ },
+ {
+  "id": "acts1.icon.spadefoot",
+  "px": 36
+ },
+ {
+  "id": "acts1.icon.glass",
+  "px": 36
+ },
+ {
+  "id": "acts1.heart",
+  "px": 56
+ },
+ {
+  "id": "acts1.flake",
+  "px": 44
+ },
+ {
+  "id": "acts1.stone",
+  "px": 32
+ }
+]

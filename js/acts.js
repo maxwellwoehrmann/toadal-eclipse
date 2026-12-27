@@ -371,6 +371,7 @@
   V.join('water', c => {
     if (!stone) return;
     const r = V.U * 0.0085;
+    if (TE.paperActs1.stone(c, stone, r)) return;
     oval(c, stone.x, stone.y, r * 1.5, r, stone.t * 9);
     c.fillStyle = TE.light.col('#a3a79c', 'far');
     c.fill();

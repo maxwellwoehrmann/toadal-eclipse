@@ -225,7 +225,7 @@
   }
   // It gets dark, except round one place, and round you.
   function spotlight(c, x, y, r, a, W, H) {
-    if (a <= 0) return;
+    if (a <= 0 || TE.paperActs1.spot(c, x, y, r, a, W, H)) return;
     const far = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) + 24;
     c.globalAlpha = a;
     veil(c, W, H, 'dark', [x, y, r].map(v => Math.round(v / 6)).join(), (g, w, h, at) => {
@@ -304,7 +304,7 @@
   const quaver = col => sheet('quaver' + col, 96, 120, c => (c.scale(2, 2), note(c, col)));
   // A circle in two strokes: the dark one underneath, and the one you are meant to see.
   function hoop(c, x, y, r, w, col, a = 1) {
-    if (r <= 0 || a <= 0) return;
+    if (r <= 0 || a <= 0 || TE.paperActs1.hoop(c, x, y, r, w, col, a)) return;
     c.globalAlpha = a;
     c.beginPath();
     c.arc(x, y, r, 0, TAU);
@@ -339,6 +339,7 @@
     for (const n of notes) {
       const u = n.t / 1.1,
         z = n.z * (0.6 + 0.4 * eOut(Math.min(1, u * 6)));
+      if (TE.paperActs1.quaver(c, n, u, n.col === GOLD, U)) continue;
       c.globalAlpha = 1 - ramp(u, 0.55, 1);
       c.drawImage(quaver(n.col), n.x + n.side * U * (0.015 + 0.02 * Math.sin(u * 7)) - z * 0.4, n.y - U * 0.17 * eOut(u) - z, z * 0.8, z);
     }
@@ -383,6 +384,7 @@
         way.moveTo(L.x, L.y);
         way.lineTo(L.px, L.py);
       }
+      if (TE.paperActs1.breeze(c, wisps, (w, d) => (at(w, d), [X, Y]), loose, k, V.U)) return;
       c.lineCap = c.lineJoin = 'round';
       c.lineWidth = Math.max(4, V.U * 0.0105);
       c.strokeStyle = `rgba(13,58,53,${0.32 * k})`;
@@ -490,6 +492,7 @@
       // whoever has a jaw opens it another way when it is after something (toads.js)
       if (q.strike && TE.toads.drawJaw) Object.assign(p, { strike: q.strike, aim: q.aimed, open: 0 });
       else p.open = Math.max(p.open, q.strike);
+      TE.paperActs1.gapes(q, p);
       const rx = q.size * 0.56 * Math.min(1, o.u * 2),
         ry = q.size * 0.055;
       if (o.deep && !o.wet) {
@@ -520,7 +523,8 @@
       TE.toads.drawToad(c, at.id, 0, 0, q.size, p, V.dpr, at.z, at.side);
       c.restore();
       q.drawn = { ...at, at: V.t, t: V.t, frame: V.frame, a: 1, alpha: 1 }; // its lower lip goes in front of its tongue, later on (scene.js)
-      if (!o.deep || !o.wet) continue;
+      if (o.kind === 'redeye') TE.paperActs1.rung(c, q, p.wide || 0);
+      if (!o.deep || !o.wet || TE.paperActs1.lip(c, q.x, o.line, rx, ry, U)) continue;
       for (let i = 0; i < 2; i++) {
         c.beginPath();
         c.ellipse(q.x, o.line, rx * (1 + 0.2 * i + 0.02 * Math.sin(V.t * 2 + i)), ry * (1 + 0.6 * i), 0, 0, i ? TAU : Math.PI);
@@ -676,7 +680,7 @@
     };
     s.front = (c, W, H, U) => {
       const p = hitAt < 0 ? 1 : (s.time - hitAt) / 0.13;
-      if (p < 1) {
+      if (p < 1 && !TE.paperActs1.stars(c, had, p, t.best)) {
         // a star for each of them, all at once, and gone again
         const cv = star5(t.best ? GOLD : '#fffdf0');
         c.globalAlpha = V.calm ? 0.5 * (1 - p) : 1 - p * p;
@@ -850,6 +854,7 @@
     s.middle = (c, W, H) => {
       spotlight(c, s.x, s.y, r * 1.25, 0.5 * fade(), W, H);
       const k = fade() * (V.calm ? 0.34 : 0.2 + 0.42 * (1 - ramp(V.t, s.beatAt, s.beatAt + 0.4)));
+      if (TE.paperActs1.on) return TE.paperActs1.singers(c, V.toads.filter(o => joined(o) && here(o)), k);
       c.globalCompositeOperation = 'lighter';
       for (const o of V.toads) if (joined(o) && here(o)) shine(c, '150,120,58', o.x, o.y - o.hop - o.size * 0.42, o.size * 0.85, k);
       c.globalCompositeOperation = 'source-over';
@@ -873,7 +878,7 @@
       }
       // eight of them, and how many you have had
       c.globalAlpha = fade();
-      list.forEach((b, i) => {
+      if (!TE.paperActs1.dots(c, list, x, y, r, U, fade())) list.forEach((b, i) => {
         const a = Math.PI / 2 + ((BEATS - 1) / 2 - i) * 0.25,
           px = x + Math.cos(a) * r * 1.25,
           py = y + Math.sin(a) * r * 1.25,
@@ -1014,7 +1019,7 @@
       p.squash = clamp(o.sq || 0, -1, 1); // nobody so much as breathes
     };
     s.middle = (c, W, H, U) => {
-      if (k < 0.01) return;
+      if (k < 0.01 || TE.paperActs1.stare(c, W, H, U, { from, k, q, open, late: time() < 2 && !V.calm })) return;
       // By day it takes the other colours away, and by night, when there are not many left, it adds some of its own.
       const n = Math.round((TE.light.night || 0) * 4) / 4,
         share = (much, v) => Math.round(255 - (255 - v) * much);
@@ -1046,7 +1051,7 @@
     };
     s.flies = (c, W, H, U) => {
       const p = (s.time - SHUT - 0.1) * SPREAD;
-      if (p <= 0 || p > 1.7) return;
+      if (p <= 0 || p > 1.7 || TE.paperActs1.wave(c, from.x, from.y, p * U, p / 1.7, U)) return;
       c.save();
       c.beginPath();
       c.arc(from.x, from.y, p * U, 0, TAU);
@@ -1306,7 +1311,7 @@
       const m = mouth(),
         r = size();
       blow(c, m, r, wind, loose);
-      if (cloud.length) {
+      if (cloud.length && !TE.paperActs1.burp(c, cloud, m, r, ramp(s.time, burp, burp + 1.1), U)) {
         // It has been in there for a while.
         const p = ramp(s.time, burp, burp + 1.1);
         c.globalAlpha = 1 - soft(ramp(p, 0.45, 1));
@@ -1330,6 +1335,7 @@
         c.globalAlpha = 1;
       }
       // and what your hand does to it
+      if (TE.paperActs1.gusts(c, gusts, U)) return;
       for (const g of gusts) {
         const p = g.t / 0.24;
         for (const [w, col] of [
@@ -1431,6 +1437,7 @@
     });
     for (const p of ch.from) Object.assign(p, m);
     if (left) q.busy = Math.max(q.busy, 0.06);
+    if (left) TE.paperActs1.eats(q);
     else if (!ch.done) {
       ch.done = V.t;
       if (q.hero) TE.game.emit('swallow');
@@ -1474,7 +1481,7 @@
         }
       }
     c.lineCap = c.lineJoin = 'round';
-    for (const [w, col] of STRING) {
+    for (const [w, col] of TE.paperActs1.string(c, way, U) ? [] : STRING) {
       c.lineWidth = Math.max(1.2, U * w);
       c.strokeStyle = col;
       c.stroke(way);
@@ -1484,7 +1491,7 @@
         if (f.down || f.t < HOP) continue;
         const u = (f.t - HOP) / 0.22,
           beat = ch.go < 0 ? 0.3 + 0.2 * Math.sin(V.t * 40 + f.seed) : undefined; // its wings, while there is still any point
-        shine(c, '70,170,255', f.x, f.y, f.z * (0.95 + 0.5 * Math.max(0, 1 - u)), 0.85);
+        if (!TE.paperActs1.caught(c, f.x, f.y, f.z * (0.5 + 0.16 * Math.max(0, 1 - u)) * (1 - 0.4 * f.e), f.seed)) shine(c, '70,170,255', f.x, f.y, f.z * (0.95 + 0.5 * Math.max(0, 1 - u)), 0.85);
         drawFly(c, f.id, f.x, f.y, f.z * (1 - 0.4 * f.e), V.t + f.seed, f.e * 4 * Math.sign(f.bend), beat);
         if (u < 1) hoop(c, f.x, f.y, f.z * (0.4 + 0.5 * eOut(u)), Math.max(1, U * 0.0055 * (1 - u)), '#8fd2ff', 1 - u);
       }
@@ -1575,6 +1582,7 @@
         c.moveTo(f.x, f.y);
         c.lineTo(o.x, o.y);
       }
+      if (TE.paperActs1.snips(c, k, U)) return;
       c.lineWidth = Math.max(1.4, U * 0.0034);
       c.strokeStyle = `rgba(110,190,255,${0.55 * k})`;
       c.setLineDash([U * 0.004, U * 0.011]);
@@ -1675,6 +1683,7 @@
         p.look = { x: 0, y: -0.2 };
       };
       s.middle = (c, W, H, U) => {
+        if (TE.paperActs1.glance(c, x, y, U, k(), list, had)) return;
         redden(c, x, y, U * 0.42, 0.85 * k());
         c.globalCompositeOperation = 'lighter';
         for (const q of list) for (const e of eyesOf(q)) shine(c, '255,60,40', e.x, e.y, e.r * 2.4, 0.34 * k(), halo);
@@ -1861,6 +1870,7 @@
       bug(c, 8.5, -8, 21.5, 0.25);
     })
   };
+  TE.paperActs1.icons(icons);
 
   /* ---------- sounds ---------- */
   const at = d => hz(degree(d) + 24); // the d-th note, from the D above middle C at 5
