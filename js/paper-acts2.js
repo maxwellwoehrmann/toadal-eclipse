@@ -965,18 +965,18 @@
   const NEITHER = '#47707c';
   P.above = (m, k) => {
     above = { t: V.t, m, k };
-    // A light count on dark clouds, until one of them has got a light in it. (Those of frost and moss are light ones, and the count is dark.)
-    if (m && m !== 'frost' && m !== 'moss' && k > 0.4) snowed = V.t;
+    // On clouds the count is a light one, and there is a strip behind the letters: one of the three always has a light in it, or is a light one
+    if (m && m !== 'snow' && k > 0.4) snowed = V.t;
   };
   // A number that rises in front of those clouds, or of an evening that has come out of turn. Some of what is behind it is dark and some is not, so it gets a strip.
   P.over = p =>
     on() && ((!!above && !!above.m && above.k > 0.4 && Math.abs(V.t - above.t) < 0.1 && p.y < V.U * 0.36) || (Math.abs(V.t - gilded) < 0.1 && p.y < V.hz * V.H));
   P.top = sky => {
     if (!on() || !above || Math.abs(V.t - above.t) > 0.1 || above.k < 0.4) return sky;
-    // The light ones, or snow, where it is dark otherwise (at night, and under the trees of the forest all day long): some of that is always behind it as well
-    if ((above.m === 'frost' || above.m === 'moss') && TE.cut && !TE.cut.ink(sky)) return (snowed = V.t), NEITHER;
-    // under those two it is neither one nor the other as soon as the lightning is in them: strips behind the letters
-    return above.m === 'gold' || above.m === 'moon' ? NEITHER : above.m ? SKY[above.m][1] : both(sky, '#262a4c', above.k * 0.72);
+    if (!above.m) return both(sky, '#262a4c', above.k * 0.72);
+    // On snow it is a dark one. But where it is dark otherwise (at night, and under the trees of the forest all day long) some of that is always behind it as well
+    if (above.m === 'snow') return TE.cut && !TE.cut.ink(sky) ? ((snowed = V.t), NEITHER) : SKY.frost[1];
+    return above.m === 'storm' || above.m === 'ember' ? SKY[above.m][1] : NEITHER;
   };
   // Snow right round the edge, and the count lies across that and whatever is dark behind it. Then the figures get a strip as well.
   // grand: so much of it that there is nothing else.
@@ -984,7 +984,7 @@
     if (!on() || k < 0.4) return;
     const T = TE.cut,
       sky = T && T.ground && T.ground.light.sky[0];
-    if (grand || !sky || T.ink(P.top(sky))) return void (grand && P.above('frost', k));
+    if (grand || !sky || T.ink(P.top(sky))) return void (grand && P.above('snow', k));
     P.above('gold', k);
   };
   P.snowed = () => on() && Math.abs(V.t - snowed) < 0.1;
