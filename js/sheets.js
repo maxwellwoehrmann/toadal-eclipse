@@ -128,7 +128,13 @@
     return !off && !!q && !q.pic && !q.tries && performance.now() - q.since < 4000;
   };
   // Is this the edition out of paper? Without a table there is nothing here but the old drawings, and nothing below is ever used.
-  const any = () => !off && Object.keys(T().sheets).length > 0;
+  // Asked for hundreds of times a picture, so it is counted once and not every time.
+  let counted, some;
+  const any = () => {
+    const all = T().sheets;
+    if (all !== counted) some = Object.keys((counted = all)).length > 0;
+    return !off && some;
+  };
   const ready = name => !off && !!kept[name] && !!kept[name].pic,
     has = id => {
       const t = !off && T().things[id];
