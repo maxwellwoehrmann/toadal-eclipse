@@ -1229,7 +1229,7 @@
         [x, y] = room(s.at[0], s.at[1] - z * 0.5, z * 0.75 * s.word.length, z, !s.small);
       if (t < 0) continue; // but the others are out of the way by the time it comes
       c.globalAlpha = Math.min(1, t / (V.calm ? 0.2 : 0.05)) * (1 - ramp(t, 1.25, 1.5));
-      V.text(c, x, y + z * 0.3 * (k - 1), s.word, z * k, '#ffe27a');
+      V.text(c, x, y + z * 0.3 * (k - 1), s.word, z * k, '#ffe27a', undefined, 0, { keep: s });
       if (!s.rung && !s.small && !V.calm) V.smack(x, y - z * 0.34, z * 0.62, true);
       s.rung = true;
     }
@@ -1241,7 +1241,7 @@
       w.y = w.y === undefined ? y : lerp(y, w.y, Math.exp((w.seen - V.t) * 22)); // it moves over, but it does not jump
       w.seen = V.t;
       c.globalAlpha = 1 - ramp(w.t, LINGER - 0.25, LINGER);
-      V.text(c, x, w.y, text, z * k, '#d6f7c0');
+      V.text(c, x, w.y, text, z * k, '#d6f7c0', undefined, 0, { keep: w });
     }
     for (const { q, t, not } of names) {
       const p = V.where(q),

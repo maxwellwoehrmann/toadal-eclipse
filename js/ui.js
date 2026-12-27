@@ -92,6 +92,7 @@
   }
   // Somebody or something you have not met yet: only the shape of it, dark on a light bank and pale on a dark one.
   const darkBank = () => {
+    if (TE.paperPage.on) return true; // they lie on dark cards
     const t = document.documentElement.dataset.theme;
     return CSS.supports('color', 'light-dark(red, red)') && (t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
   };
@@ -856,6 +857,7 @@
         for (const f of q.from || []) {
           const o = X.GENE[f];
           if (!vis.includes(o)) continue;
+          if (TE.paperPage.strand(c, px(o), py(o), px(q), py(q), cell * (has(f) && has(q.id) ? 0.34 : 0.2), !!has(f))) continue;
           c.beginPath();
           c.moveTo(px(o), py(o));
           c.lineTo(px(q), py(q));
@@ -1325,6 +1327,7 @@
       s.addColorStop(1, sp ? '#2d6a72' : '#f6e8b8');
       c.fillStyle = s;
       c.fillRect(0, 0, 150, 128);
+      TE.paperPage.sky(c, 150, 128, sp);
       if (TE.props && TE.props.MARKS[id]) TE.props.drawMark(c, id, 72, 70, 92, 0.3);
       if (id === 'nose') {
         if (!TE.paperToads.card(c, S.body, 78, 73, S.worn)) drawToad(c, S.body, 75, 176, 150 * (FIT[S.body] || 1), { look: { x: 0, y: 0.5 }, hats: S.worn }, 2);
@@ -1539,6 +1542,7 @@
     if ($('#unit')._t !== u) {
       loose = true;
       set($('#unit'), u);
+      TE.paperPage.unit($('#unit'), u);
     }
     if (loose) fit();
     const r = rank(n);
@@ -1667,6 +1671,7 @@
       if (cb._q !== q || (r === 1 && tick % 4 === 0)) {
         cb._q = q;
         paint(cb.firstChild, 72, 72, c => {
+          if (TE.paperPage.croak(c, r, S.body)) return;
           c.translate(36, 36);
           c.beginPath();
           c.arc(0, 0, 34, 0, 7);

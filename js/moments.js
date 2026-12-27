@@ -1037,7 +1037,7 @@
       x = lerp(s.x, x1, e) - ((x1 - s.x) / far) * back,
       y = lerp(s.y - up, y1, e) - ((y1 - s.y) / far) * back - Math.sin(p * Math.PI) * U * 0.035,
       z = s.t < 0.1 ? 0.6 + (s.t / 0.1) * 0.55 : s.t < 0.2 ? 1.15 - (s.t - 0.1) * 1.5 : 1;
-    V.text(c, x, y, s.text, s.size * z * lerp(1, 0.42, e), s.col);
+    V.text(c, x, y, s.text, s.size * z * lerp(1, 0.42, e), s.col, undefined, 0, TE.paperPage.once(s, x, y, s.size, s.col));
   }
 
   /* ---------- hooks ---------- */

@@ -248,7 +248,7 @@
     c.fillStyle = '#04141a';
     c.fillRect(0, y + r * 0.93, W, H);
     const e = clamp(F.v.title || 0, 0, 1);
-    if (e > 0) {
+    if (e > 0 && !TE.paperPage.ending(c, k * e, W, H, r, Un)) {
       c.globalAlpha = k * e;
       c.textAlign = 'center';
       c.fillStyle = '#fff6d6';
