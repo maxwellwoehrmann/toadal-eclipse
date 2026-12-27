@@ -902,7 +902,7 @@
       dots = Math.hypot(m.a, m.b);
     }
     if (pose.part && TE.sheets.ready(smallSheet(id)) && part(c, id, x, y, size, pose.part, dots, z)) return true;
-    const most = [id + '.P.rest', id + '.far'].find(q => has(q));
+    const most = [id + '.P.rest', id + '.far'].find(q => T().things[q]); // even if it has not come yet: the large one may be here before it
     if (z && !who && TE.paperGiants && TE.paperGiants.stands(c, id, x, y, size, pose, dots, z)) return true; // a giant who has got up
     const much = most && !who ? (size * dots * (hero || pose.whole ? 1 : PAGE)) / 100 : 0, // dots for one of his units
       large = !!much && z !== 'far' && much > TE.sheets.grain(most) * (z && !hero ? 1.25 : 1.05);
