@@ -19,7 +19,7 @@
     cast = id => (on() && TE.paperKin && TE.sheetTable.casts[id]) || null,
     fitOf = A => Math.min(0.72, A.fit); // how long 100 of his units are, where everybody else is 100
   Object.defineProperty(P, 'on', { get: on });
-  P.MOST = 700; // dots, for the largest of them
+  P.MOST = 800; // dots, for the largest of them
 
   /* ---------- how large they are ---------- */
   // How high the top of him is, from one shoulder to the other: 61 places, in shares of his size. deep: how much of him may be behind the bank, and that is
@@ -68,7 +68,9 @@
     const kind = (TE.toads.LOOKS[name] || {}).base || name,
       A = cast(kind),
       sheet = A && sheetOf(kind);
-    return sheet ? { key: name + '|' + px, name, kind, sheet, fit: fitOf(A), px: Math.max(8, Math.round(px * fitOf(A))), d: TE.sheets.newDrawer(), n: 0, todo: POSES } : null;
+    if (!sheet) return null;
+    const long = Math.max(8, Math.round(px * fitOf(A)));
+    return { key: name + '|' + px, name, kind, sheet, fit: fitOf(A), px: long, need: TE.paperToads.fineness(kind, long / 100), d: TE.sheets.newDrawer(), n: 0, todo: POSES };
   }
   const paint = (D, c, P, z) => TE.sheets.from(D.d, () => TE.paperToads.large(c || bare || (bare = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')), D.name, D.px, { ...three(P), look: P.look || at(0, 0), cut: D.px }, z));
   let busy = null; // whose sheet is out just now
@@ -78,7 +80,24 @@
     const key = name + '|' + px;
     if (q.drawer && q.drawer.key === key) return q.drawer;
     if (!q.filling || q.filling.key !== key) q.filling = cutter(name, px);
-    return q.drawer && q.drawer.name === name ? q.drawer : null;
+    return q.drawer || null; // what there is of him will do until then, in the other size or in the other skin
+  }
+  // The pose, or if there is something in it that nobody had thought of, the nearest one that he has. That something is fetched. Never more than a dozen
+  // of them: the sheet is large. He is never done small for it. Whoever has a drawer has at least himself at rest.
+  function known(q, D, pose, z) {
+    const has = P => {
+      D.d.short = false;
+      paint(D, null, P, z);
+      return !D.d.short;
+    };
+    if (has(pose)) return pose;
+    if (!q.filling && (D.more = (D.more || 0) + 1) < 12) {
+      const { look, blink, wide, awake, open, puff, gulp, side, glow, wink, cheeks, tongue, strike, aim, out, dangle, felt, t } = pose;
+      Object.assign((q.filling = D), { n: 0, todo: [{ look: { ...look }, blink, wide, awake, open, puff, gulp, side, glow, wink, cheeks, tongue, strike, aim, out, dangle, felt, t }] });
+    }
+    const { squash, lean, flip, turn, nod, open, out, dangle } = pose,
+      still = { squash, lean, flip, turn, nod };
+    return [{ ...pose, felt: undefined, wink: undefined, cheeks: 0 }, { ...still, open, out, dangle }, { ...still, open, out }].find(has) || still;
   }
   // Once a frame: the next pieces of whoever is waiting for some. list: all of them. show: the one that is just being made. What he was cut from in the
   // water will do behind the bank, until he has pieces of the right size.
@@ -92,16 +111,18 @@
       if (q) busy = { q, D: q.filling };
     }
     if (!busy) return;
-    const { q, D } = busy;
-    if (!TE.sheets.ready(D.sheet)) {
-      if (!D.asked || !TE.sheets.coming(D.sheet)) {
-        D.asked = true;
-        TE.sheets.want(D.sheet, 'giant');
+    const { q, D } = busy,
+      t = performance.now(),
+      long = q.drawer ? 2.5 : 6; // he is there already, and has only got the small sheet
+    if (!TE.sheets.ready(D.sheet, D.need, 'giant') && !(t - D.asked > 5000 && TE.sheets.ready(D.sheet))) {
+      // a coarser one of it may be out for somebody else. He waits for his own, but not for ever
+      if (!D.asked || (t - D.again > 500 && !TE.sheets.coming(D.sheet))) {
+        D.asked = D.asked || t;
+        D.again = t;
+        TE.sheets.want(D.sheet, 'giant', D.need);
       }
       return;
     }
-    const t = performance.now(),
-      long = q.drawer ? 2.5 : 6; // he is there already, and has only got the small sheet
     do paint(D, null, D.todo[D.n]);
     while (++D.n < D.todo.length && performance.now() - t < long);
     if (q.drawer !== D && D.n) {
@@ -119,9 +140,7 @@
     const q = TE.giants && TE.giants.of && TE.giants.of(kind),
       D = q && q.drawer;
     if (!D || (D.name !== kind && TE.paperKin.as(D.name, TE.paperKin.now) !== TE.paperKin.now()) || (D.name === kind && TE.paperKin.now())) return false;
-    D.d.short = false;
-    paint(D, null, pose, z);
-    if (D.d.short) return false;
+    pose = known(q, D, pose, z);
     const k = (size * D.fit) / D.px;
     c.save();
     c.translate(x, y);
@@ -135,22 +154,13 @@
     if (!on() || !cast((TE.toads.LOOKS[name] || {}).base || name)) return null;
     const D = drawer(q, name, px);
     if (!D) return null;
-    D.d.short = false;
-    paint(D, null, pose);
-    if (D.d.short) {
-      // something that nobody had thought of. That one is fetched, and until then he does it small. Never more than a dozen of them: the sheet is large
-      if (!q.filling && (D.more = (D.more || 0) + 1) < 12) {
-        const { look, blink, wide, open, puff, gulp, side, glow, wink, cheeks, tongue, strike, aim, out } = pose;
-        Object.assign((q.filling = D), { n: 0, todo: [{ look: { ...look }, blink, wide, open, puff, gulp, side, glow, wink, cheeks, tongue, strike, aim, out }] });
-      }
-      return null;
-    }
-    return (c, _, x, y, z, P) => {
+    pose = known(q, D, pose);
+    return (c, _, x, y, z) => {
       const m = c.getTransform(),
         k = (z * m.a * D.fit) / D.px;
       c.save();
       c.setTransform(k, 0, 0, k, Math.round(m.e + x * m.a), Math.round(m.f + y * m.d));
-      paint(D, c, P);
+      paint(D, c, pose);
       c.restore();
     };
   };

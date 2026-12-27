@@ -285,7 +285,7 @@ const PLACES = [
   [-68.6, -34.8, 1.3, 17, 2], [100.8, -27.8, 1.3, 41, 0]];
 
 CAST.kind('you', draw, {
-  seed: 21, big: 1, sharp: 1, pond: 0, fit: 1, wide: 215, lid: 0.34, pupil: 'bar', eyes: EYES,
+  seed: 21, big: 1, pond: 0, fit: 1, wide: 215, lid: 0.34, pupil: 'bar', eyes: EYES,
   mouth: { corners: [[-53, -66.4], [53.6, -66]], root: [-4, -14] }, nose: [-1, -81, 9], belly: [1, -20, 50, 30], hat: [-4, -106, 0, 1], last: [2, -61.4], pad: 120, water: -77,
   skin: SKIN, lit: [C.lime], marks: [C.deepmoss, C.moss, EARTH], rims: [EARTH], warts: PLACES, hands: -19, calm: [[-49, -86, 49, -60], [-24, -91, 20, -60], [-13, -130, 4, -60]], own: [...WARTS.back, ...WARTS.head],
   ankles: [[-82, -2, 11], [82, -6, 11]], lids: ['rise'], down: p => (THIGHS.some(T => within(p, T)) ? DOWN(p) : null),

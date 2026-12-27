@@ -3589,7 +3589,22 @@ seed = dice;
 // What has been cut out of paper: the table belongs to these sheets, and to no older ones.
 {
   require(J('sheet-table.js'));
-  const { sheets, things, casts, data } = TE.sheetTable;
+  const { sheets, things, casts, data, fine } = TE.sheetTable;
+  // what only a large sharp screen reads (js/sheets.js) is of the same baking: one more of each, with as many pictures
+  if (fine) {
+    const file = path.join(__dirname, '..', 'sheets', fine);
+    ok(fs.existsSync(file), 'the table of the finest sheets is there: ' + fine);
+    new Function('TE', fs.readFileSync(file, 'utf8'))({
+      sheets: {
+        finer: F => {
+          for (const n in F.sheets) ok(sheets[n] && F.sheets[n][1] > sheets[n][sheets[n].length - 1][1], n + ' has a finer sheet than the others');
+          for (const id in things) if (F.sheets[things[id].in]) ok(F.at[id] && F.at[id].length === things[id].at[0].length, id + ' is on the finest sheet as well, all of its pictures');
+          for (const n in F.sheets) sheets[n].push(F.sheets[n]);
+          for (const id in F.at) things[id].at.push(F.at[id]);
+        }
+      }
+    });
+  }
   for (const [name, both] of Object.entries(sheets))
     for (const [f] of both) ok(fs.existsSync(path.join(__dirname, '..', 'sheets', f)), `the sheet is there: ${f}, of ${name}`);
   for (const [id, q] of Object.entries(things)) {

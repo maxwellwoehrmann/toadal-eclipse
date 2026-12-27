@@ -25,26 +25,51 @@
   // larger at any moment.
   const across = () => dots || (dots = Math.min(root.screen.width, root.screen.height * 1.15) * Math.min(root.devicePixelRatio || 1, 2));
   // There are two of every sheet, of the largest animals three, and one of them will do. The pictures of the coarse one are 1.25 dots for every
-  // pixel of a pond that is a thousand pixels wide, which is enough for a telephone and for most screens.
-  // Only somebody who is shown on a page all by himself, as large as it will go, may want the finest there is, and then that sheet is another one than
-  // the rest. name: the sheet it is about.
+  // pixel of a pond that is a thousand pixels wide, which is enough for a telephone and for most screens. The third is for large sharp screens alone.
   const usual = list => Math.min(list.length - 1, across() > 1900 ? 2 : across() > 1400 ? 1 : 0),
+    // Whoever knows how large he is going to be gets the first that will do: need, so many dots for a pixel of what was painted. On a telephone only
+    // somebody on a page all by himself ever does. name: the sheet it is about.
+    enough = (list, need, slot) => {
+      if (!need || (across() < 1100 && !/^page/.test(slot))) return usual(list);
+      const n = list.findIndex(q => q[1] * 1.04 >= need);
+      return Math.max(usual(list), n < 0 ? list.length - 1 : n);
+    },
     which = (list, name) => list[Math.min(list.length - 1, name && kept[name] ? kept[name].n : usual(list))];
+  // Where everything lies on the third ones is in a file of its own, and only a large sharp screen asks for that: a telephone knows of two. It is on its
+  // way while the rest of the page is still being read. If it never comes there are two of each here as well.
+  let fine = null;
+  function finest() {
+    const file = T() && T().fine;
+    if (!file || !root.document || across() <= 1400) return;
+    fine = new Promise(done => {
+      const s = document.createElement('script');
+      s.src = FOLDER + file;
+      s.onload = s.onerror = done;
+      setTimeout(done, 2500);
+      document.head.append(s);
+    });
+  }
+  function finer({ sheets, at }) {
+    for (const n in sheets) T().sheets[n].push(sheets[n]);
+    for (const id in at) T().things[id].at.push(at[id]);
+  }
   // Somebody is going to need this one. In a slot there is only room for one, so whatever was in it goes as soon as this one has come: nobody
   // is more than one large animal at a time. The one you are goes before one on a page, and that before a giant behind the pond, who has cut his pieces
-  // soon. fine: the finest there is of it.
+  // soon. need: how fine it has to be, if anybody knows (enough).
   const rank = slot => (slot === 'giant' ? 0 : /^page/.test(slot) ? 1 : 2);
-  function want(name, slot, fine) {
+  function want(name, slot, need) {
     const list = T().sheets[name];
     if (!list) return;
-    const best = list.length - 1,
-      q = kept[name] || { pic: null, tries: 0, slot, since: performance.now(), n: fine ? best : usual(list) },
+    // the finest one may still be far away, and the usual one is here, pressed: that one until then
+    const best = enough(list, need, slot),
+      two = best > 1 && usual(list) < best && packed[FOLDER + list[usual(list)][0]],
+      q = kept[name] || { pic: null, tries: 0, slot, since: performance.now(), n: two ? usual(list) : best },
       fresh = !kept[name];
     q.turn = ++asked;
     if (slot && !(q.slot && rank(slot) < rank(q.slot))) q.slot = slot; // it may have been there before anybody knew what for
     kept[name] = q;
-    if (fine && q.pic && q.n < best && !q.finer) bring(name, (q.finer = q), best); // the coarse one will do until then
-    if (!q.pic || (fine && q.n < best)) waits++;
+    if ((q.pic || (fresh && two)) && q.n < best && !(q.finer >= best)) bring(name, q, (q.finer = best)); // the coarse one will do until then
+    if (!q.pic || q.n < best) waits++;
     if (fresh) bring(name, q, q.n);
     else clear(slot);
   }
@@ -75,7 +100,7 @@
   function bring(name, q, n) {
     unpack(FOLDER + T().sheets[name][n][0]).then(
       pic => {
-        if (kept[name] !== q) return pic.close && pic.close(); // nobody wants it any more, or it has been asked for again
+        if (kept[name] !== q || (q.pic && q.n >= n)) return pic.close && pic.close(); // nobody wants it any more, or it has been asked for again
         if (q.pic) {
           // this is the finer one, and everything that has been cut out of the other is cut again
           if (q.pic.close) q.pic.close();
@@ -107,6 +132,7 @@
   const first = name => early.push(name);
   // fn is called as soon as they are there, and after five seconds in any case.
   function start(save, fn) {
+    if (fine) return void fine.then(() => ((fine = null), start(save, fn)));
     const names = any() ? early.flatMap(q => (typeof q === 'function' ? q(save) || [] : q)).filter(n => T().sheets[n]) : [];
     let over = false;
     const go = () => {
@@ -124,15 +150,18 @@
   // Whoever turns up has to be there in paper at once, and a sheet takes its time to come through the air. So once the pond is open all of them are
   // fetched, one after the other, while nobody is waiting: first those that somebody expects soon, soon(save => names), then the rest. They stay
   // pressed, which is a thirtieth of the room, and only want() unpacks one. Whoever has asked his browser to save data gets the first ones only.
-  const next = [];
-  const soon = fn => next.push(fn);
+  // The ones that hardly anybody is ever going to see, seldom(name), are only fetched when they are wanted.
+  const next = [],
+    odd = new Set();
+  const soon = fn => next.push(fn),
+    seldom = name => odd.add(name);
   let stocked = false;
   async function stock(save) {
     if (stocked || !any() || !root.createImageBitmap || location.protocol === 'file:') return;
     stocked = true;
     const thrifty = (root.navigator.connection || PLAIN).saveData;
     for (const n of new Set([...next.flatMap(q => q(save) || []), ...(thrifty ? [] : Object.keys(T().sheets))]))
-      if (T().sheets[n] && !kept[n])
+      if (T().sheets[n] && !kept[n] && !odd.has(n))
         await pack(FOLDER + which(T().sheets[n])[0], { priority: 'low' }).catch(() => new Promise(go => setTimeout(go, 3000))); // want() asks again if it has to
   }
   // It has been asked for and will be here any moment. Better nothing for that long than one flash of the old drawings.
@@ -150,7 +179,8 @@
     if (all !== counted) some = Object.keys((counted = all)).length > 0;
     return !off && some;
   };
-  const ready = name => !off && !!kept[name] && !!kept[name].pic,
+  // need: and is it as fine as that? It is not, if a finer one is on its way.
+  const ready = (name, need, slot) => !off && !!kept[name] && !!kept[name].pic && (!need || kept[name].n >= enough(T().sheets[name], need, slot)),
     has = id => {
       const t = !off && T().things[id];
       if (!t) return false;
@@ -410,6 +440,8 @@
 
   TE.sheets = {
     want,
+    finer,
+    seldom,
     has,
     grain,
     ready,
@@ -441,4 +473,5 @@
       tell();
     }
   };
+  finest();
 })(typeof window !== 'undefined' ? window : globalThis);
