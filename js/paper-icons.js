@@ -385,7 +385,7 @@
     c.save();
     c.translate(x, y);
     if (o.flip) c.scale(-1, 1);
-    S.draw(c, 'king.stork', 0, 0, size, { units: 100, keep: 1, frame: up > 0.62 ? ((o.beak || 0) > 0.4 ? 3 : 2) : up > 0.25 ? 1 : 0 });
+    S.draw(c, 'king.stork', 0, 0, size, { units: 100, keep: 1, frame: up < 0.45 ? 0 : (o.beak || 0) > 0.4 ? 2 : 1 });
     c.restore();
     return true;
   }
