@@ -33,7 +33,7 @@
   // Where the things you have licked are kept, in the order of data.js: [across, row]. The toads on the log sit in front of them, so
   // the ones on the far bank are arranged like people in a photograph: in the gaps, and behind, a little higher up. Whatever flies
   // hangs in the air over the cows, [across, 2, how high], and moves about a little. The giraffe and the Eiffel Tower have the right-hand end,
-  // where no cow ever stands: nobody wants to see a giraffe that is smaller than the cow behind it.
+  // where no cow ever stands: nobody wants to see a giraffe that is smaller than the cow behind it. Out of paper it has legs and a tree (paper-bank.js).
   const SPOTS = [
     [0.03, 0], [0.322, 0], [0.672, 1], [0.222, 0], [0.902, 0], [0.272, 0], [0.784, 1], [0.955, 0], [0.165, 2, 0.17], [0.448, 1],
     [0.612, 2, 0.19], [0.232, 2, 0.145], [0.688, 2, 0.15], [0.078, 0], [0.765, 2, 0.195], [0.56, 1], [0.84, 2, 0.15], [0.35, 2, 0.155], [0.126, 1], [0.296, 2, 0.195]
@@ -41,9 +41,10 @@
   // The middle of one of them, and its size.
   const spot = i => {
     const [x, row, up = 0] = SPOTS[i],
-      z = S.U * [0.052, 0.05, 0.044][row],
+      own = TE.paperBank && TE.paperBank.stand(i, row), // [how high its foot is, how large it is, and how far across]
+      z = S.U * (own ? own[1] : [0.052, 0.05, 0.044][row]),
       drift = up && !S.calm ? Math.sin(S.t * 0.7 + i * 2.1) * S.U * 0.0035 : 0;
-    return [x * (S.W - (S.lane ? 40 : 0)), S.hz * S.H - S.U * (up || [-0.006, 0.024][row]) - z * 0.475 + drift, z];
+    return [((own && own[2]) || x) * (S.W - (S.lane ? 40 : 0)), S.hz * S.H - S.U * (up || (own ? own[0] : [-0.006, 0.024][row])) - z * 0.475 + drift, z];
   };
   const aloft = i => !!SPOTS[i] && SPOTS[i][1] === 2;
   // The cows: [across, how large, how far down the bank]. Out of paper there is a full row of toads in front of it, so there they stand further up,
@@ -2645,17 +2646,20 @@
         y: S.cowAt[0][1],
         size: S.cowAt[0][2] * 0.94
       });
+    if (TE.paperBank) TE.paperBank.trees(c, W, H, U);
     if (TE.props)
       for (let row = 2; row >= 0; row--)
         TE.data.MARKS.forEach((m, i) => {
           if (!s.marks[m.id] || m.id === 'moon' || S.coming[m.id] || SPOTS[i][1] !== row) return;
-          const [x, y, z] = spot(i);
-          if (row < 2) {
+          const [x, y, z] = spot(i),
+            B = TE.paperBank;
+          if (row < 2 && !(B && B.under(c, i, x, y + z * 0.47, z))) {
             oval(c, x, y + z * 0.47, z * 0.44, z * 0.08);
             c.fillStyle = 'rgba(16,58,46,.3)';
             c.fill();
           }
-          stand(c, m.id, x, y + z * 0.47, z, c => TE.props.drawMark(c, m.id, x, y, z, 0));
+          stand(c, m.id, x, y + z * 0.47, z, (c, p) => (B && B.whole(c, m.id, x, y + z * 0.47, z, p && p.turn)) || TE.props.drawMark(c, m.id, x, y, z, 0));
+          if (row < 2 && B) B.before(c, i, x, y + z * 0.47, z, U);
         });
     if (s.up.log && I.drawLog) {
       const p = way('log'),

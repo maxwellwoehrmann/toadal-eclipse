@@ -738,17 +738,6 @@
           ]),
           '#dc9a72'
         );
-      rod(
-        c,
-        [
-          [14, 2],
-          [15.2, 5.2 - away * 2],
-          [14.4, 7.6 - away * 4]
-        ],
-        2.8,
-        '#9a559a',
-        2.4
-      );
       cut(c, body, skin, dark, 0);
       inside(c, body, () => {
         for (const p of [

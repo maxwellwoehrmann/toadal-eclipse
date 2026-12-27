@@ -207,6 +207,7 @@ html.paper .stop canvas { background: var(--p-hud-plate-1) 50%/44px 44px no-repe
 html.paper .stop:nth-of-type(odd) canvas { background-image: var(--p-hud-plate-2); }
 html.paper .stop b, html.paper .far { font: 400 16px/1.15 var(--fat); letter-spacing: 0.015em; -webkit-text-stroke: 0; color: var(--cut-cream); padding: 3px 9px; opacity: 1; background: var(--in); border-image: var(--p-hud-name-1) 12 20 24 24 fill / 6px 10px 12px 12px / 2px 2px 6px 4px stretch; }
 html.paper .stop b { white-space: normal; width: max-content; text-align: center; text-wrap: balance; }
+@media (min-width: 980px) { html.paper #climb:not(.tell) .stop.next b { opacity: 0; } } /* as in style.css: on a wide screen the name is only there when it is news, or when it is asked. It lay across the giraffe's face */
 html.paper .stop[style*='112%'] b { visibility: hidden; } /* that one is over: its picture goes down past the narrator, and its name does not */
 html.paper .stop:nth-of-type(odd) b { border-image-source: var(--p-hud-name-2); }
 html.paper .far { font-size: 15px; padding: 2px 8px 3px; border-image-source: var(--p-hud-name-2); color: var(--cut-straw); }

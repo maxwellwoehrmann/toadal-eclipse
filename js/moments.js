@@ -268,7 +268,7 @@
     L.small = paper(z * 1.34);
     c = L.small.getContext('2d');
     c.translate(L.small.width / 2, L.small.width / 2);
-    TE.props.drawMark(c, L.mark.id, 0, 0, z, 0.0001);
+    if (!(TE.paperBank && TE.paperBank.whole(c, L.mark.id, 0, z * 0.47, z, 0, true))) TE.props.drawMark(c, L.mark.id, 0, 0, z, 0.0001);
     const [tone, much] = TE.light.bank || ['#000000', 0];
     c.globalCompositeOperation = 'source-atop';
     c.fillStyle = TE.draw.alpha(tone, much);
@@ -505,8 +505,10 @@
       if (L.star || V.aloft(TE.data.MARKS.indexOf(L.mark))) TE.audio.sfx('appear'); // it stays up there
       else {
         TE.audio.sfx('plop', { size: 1.5, pan: (x / V.W) * 1.4 - 0.7 });
-        V.burst(x, y + z * 0.4, 9, ['#e8fbf2', '#ffe27a', '#8fd0c0'], 0.7, 1.1);
-        V.ripple(x, y + z * 0.5, z * 0.8);
+        if (!(TE.paperBank && TE.paperBank.lands(x, y, z))) {
+          V.burst(x, y + z * 0.4, 9, ['#e8fbf2', '#ffe27a', '#8fd0c0'], 0.7, 1.1);
+          V.ripple(x, y + z * 0.5, z * 0.8);
+        }
         if (!V.calm) for (const o of V.toads) if (o.v < 0.12 && Math.abs(o.x - x) < V.U * 0.22) V.hop(o, 0.34);
       }
     }

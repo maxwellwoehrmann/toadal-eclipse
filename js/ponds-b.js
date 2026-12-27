@@ -2441,7 +2441,7 @@
         );
         // a bough across the corner, with icicles
         c.save();
-        c.translate(X, u * (side ? 0.335 : 0.215));
+        c.translate(X, side && TE.paperBank ? TE.paperBank.bough(u) : u * (side ? 0.335 : 0.215));
         c.scale(d * u, u);
         c.rotate(Math.sin(t * 0.7 + side) * 0.012);
         c.beginPath();
