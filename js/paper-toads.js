@@ -941,7 +941,8 @@
   // The heap of mud that two of them live in (mud in scene.js): one half of it behind him, the other one in front, and he is cut off where that
   // begins. put: paints him, so much lower.
   P.mud = function (c, q, up, sleepy, put) {
-    if (!TE.sheets || !TE.sheets.any || !has('mud.lip') || !has(q.id + '.P.rest') || !TE.sheets.ready(smallSheet(q.id))) return false;
+    if (!TE.sheets || !TE.sheets.any) return false;
+    if (!has('mud.lip') || !has(q.id + '.P.rest') || !TE.sheets.ready(smallSheet(q.id))) return TE.sheets.coming(smallSheet(q.id));
     const V = TE.scene,
       own = Object.values(T().data).map(d => d.mud && d.mud[q.id]).find(Boolean) || {},
       h = q.heap === undefined ? 1 : q.heap,
@@ -1045,7 +1046,8 @@
   }
   // o: since it broke, back: how much of it there is again, fill: how much it has caught, x, y: where he is
   P.ice = function (c, q, o) {
-    if (!TE.sheets || !TE.sheets.any || !smallSheet(q.id) || !TE.sheets.ready(smallSheet(q.id))) return false;
+    if (!TE.sheets || !TE.sheets.any || !smallSheet(q.id)) return false;
+    if (!TE.sheets.ready(smallSheet(q.id))) return TE.sheets.coming(smallSheet(q.id));
     const V = TE.scene,
       A = T().casts[q.id],
       long = q.size * A.fit,

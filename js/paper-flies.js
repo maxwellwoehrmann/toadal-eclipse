@@ -221,7 +221,7 @@
       s = thing(q, small, p);
     // On a page it is painted once, and then again as soon as the sheet has come that it was painted without (sheets.js counts them, ui.js paints).
     if (!pond && (!s || s[0].includes('.far.') !== small) && q.near) want(small ? q.far : q.near);
-    if (!s) return false;
+    if (!s) return TE.sheets.coming(q.far) || TE.sheets.coming(q.near);
     if (f < 0) f = beat(q, s[1], t, m ? m.seed : 0);
     // on a page there is just room for the others, but not for its tail
     if (!pond && q.name === 'dragon') (y -= size * 0.13), (size *= 0.86);
@@ -431,7 +431,8 @@
   // Outside the Moon it has its colours, and inside there is only the shape of it: the same picture in the same place, cut off at her rim.
   P.crossing = function (c, f, [mx, my, r]) {
     const V = scene();
-    if (!TE.sheets.any || !TE.sheets.has('fly.bent.right')) return false;
+    if (!TE.sheets.any) return false;
+    if (!TE.sheets.has('fly.bent.right')) return TE.sheets.coming('fly.bent.right');
     let m = seen.get(f);
     if (!m) seen.set(f, (m = { at: V.t, x: f.x, y: f.y, seed: f.seed, pose: 'right', since: V.t }));
     const [vx, vy] = going(f, m, f.x, f.y, clamp(V.t - m.at, 0, 0.1)),

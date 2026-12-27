@@ -485,7 +485,7 @@
     c.stroke();
   }
   function drawRope(c) {
-    if (!rope.cv || rope.k <= 0) return;
+    if (!rope.cv || !rope.cv.width || !rope.cv.height || rope.k <= 0) return;
     c.globalAlpha = soft(rope.k);
     c.drawImage(rope.cv, rope.x, 0, rope.cv.width / V.dpr, rope.cv.height / V.dpr);
     c.globalAlpha = 1;

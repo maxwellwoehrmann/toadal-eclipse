@@ -121,7 +121,12 @@
         await pack(FOLDER + which(T().sheets[n])[0], { priority: 'low' }).catch(() => new Promise(go => setTimeout(go, 3000))); // want() asks again if it has to
   }
   // It has been asked for and will be here any moment. Better nothing for that long than one flash of the old drawings.
-  const coming = name => !off && !!kept[name] && !kept[name].pic && !kept[name].tries && performance.now() - kept[name].since < 4000;
+  // It goes by the name of the sheet, or of something that lies on it.
+  const coming = id => {
+    const name = T().things[id] ? T().things[id].in : id,
+      q = kept[name];
+    return !off && !!q && !q.pic && !q.tries && performance.now() - q.since < 4000;
+  };
   // Is this the edition out of paper? Without a table there is nothing here but the old drawings, and nothing below is ever used.
   const any = () => !off && Object.keys(T().sheets).length > 0;
   const ready = name => !off && !!kept[name] && !!kept[name].pic,
