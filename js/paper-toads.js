@@ -426,6 +426,7 @@
       if (only || (who && who.hero && V.lampK > 0 && V.lit)) moon(c, h, aloft, breath);
     }
     if (only && only !== 'front') return void c.restore();
+    if (pose.holds && !hangs) glass(c, h, pose.holds);
     swung('arms', () => put('arms', hangs && has(id + '.L.arms', 'limp' + side) ? 'limp' + side : 'arms', 0, 0, 2, true, 0, hangs ? side : undefined));
     if (A.sac && puff > 0.1) {
       const n = A.sac.reduce((a, q, i) => (Math.abs(q - puff) < Math.abs(A.sac[a] - puff) ? i : a), 0);
@@ -458,6 +459,13 @@
     if (pose.glow > 0.02) glint(c, h, pose.glow, lv, nod, breath, puff);
     c.restore();
     return true;
+  }
+  // What he is holding stands in front of his belly, and his arm goes round it (js/names.js).
+  function glass(c, h, what) {
+    if (!has('drink.' + what)) return want('drinks');
+    const s = TE.sheets.cut('drink.' + what, h.px * 0.44, 0, 100),
+      [x, y] = TE.names.at(h.id);
+    c.drawImage(lit(s.key, s.cv, h.z, 1), Math.round(x * h.u) + s.x, Math.round(y * h.u) + s.y);
   }
   // Which picture of his body: the nearest step of breath, or of a full chest, or the plain one.
   function airOf(A, breath, puff) {
@@ -1182,6 +1190,7 @@
         if (s < 3) put(pre + 'young', s < 0.25 || s > 2.75 ? 'peek' : s < 1 || s > 2.4 ? 'look' : Math.floor(s * 6) % 2 ? 'wave' : 'wave2', p[0], p[1], p[2] || 1);
       }
     }
+    if (pose.holds) glass(c, { id, px, u, z }, pose.holds);
     if (pose.hats && pose.hats.length) {
       const [hx, hy, turn = 0, k = 1] = A.hat;
       wears(who && mind(who), hats(c, pose.hats, u, hx, hy, turn, k, pose, z, share));

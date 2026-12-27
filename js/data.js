@@ -35,6 +35,7 @@
     MARK_BONUS: 1.26,
     SETTLED: 3,
     MOON_FLIES: 6.12e27,
+    WISH: 1e26, // a hundred septillion flies (names.js)
     STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032 }
   };
 
