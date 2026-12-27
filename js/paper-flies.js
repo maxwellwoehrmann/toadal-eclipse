@@ -95,13 +95,14 @@
     }
     let full = o.full || size;
     while (size < full * 0.5 && full > 8) full /= 2; // somebody who is only just coming: half as large, then a quarter
-    const px = turn ? snap(full * dot) : full * dot, // whoever keeps upright lies dot on dot
+    const loose = turn || id.includes('.caught'), // on its way home it is another size in every frame
+      px = loose ? snap(full * dot) : Math.max(4, Math.round(full * dot)), // whoever keeps upright lies dot on dot, and is as large as so many whole dots
       // a picture that is turned is a little softer than one that is not, and on a plain screen one can see that: so it has more dots than it needs, if there are any
-      more = turn && dot < 1.6 ? clamp((100 * grain(id)) / px, 1, 1.3) : 1,
+      more = loose && dot < 1.6 ? clamp((100 * grain(id)) / px, 1, 1.3) : 1,
       s = TE.sheets.cut(id, px * more, frame, 100),
-      z = size / (px * more),
+      z = loose ? size / (px * more) : size / full / dot,
       a = c.globalAlpha;
-    if (!turn) (x = Math.round(x * dot) / dot), (y = Math.round(y * dot) / dot);
+    if (!loose) (x = Math.round(x * dot) / dot), (y = Math.round(y * dot) / dot);
     if (o.only) return set(c, flat(s), s, x, y, turn, z);
     if (o.alpha !== undefined) c.globalAlpha = a * o.alpha;
     if (o.deep) {
