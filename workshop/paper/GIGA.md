@@ -27,3 +27,13 @@ in the paper game, but everything it draws itself is still in the old look: outl
 | acts 2 | the other four, and the six by six of those out of an egg | acts-c.js, acts-d.js | 10 |
 
 "kin" comes first for whoever needs a rare frog in paper: `TE.toads.drawToad(c, TE.variants.look(r), ...)` stays the way to ask for one, on every size.
+
+## acts 1: what is there
+- `js/paper-acts1.js` paints, one function for each thing, and says whether it has. Things: `things/acts1.js` (ten buttons, a heart, a stone, frost for one of the small ones) and
+  `things/acts1-large.js` (frost ferns, a leaf in slices, a carp). 3 files of the 10. The large sheet is fetched only for whoever has the wood frog, the cane toad or the glass frog.
+- Anything that changes its size in every frame is cut on the spot (`TE.paperPowers.pieces`), and is no picture.
+- Dark is three sheets with a hole in each, one larger than the other, and you are cut out of them as well.
+- `P.over`: something hangs in front of the pond (night, a red light, ice), so the number at the top picks its ink, or its strips, by that and not by the hour (`ground` in paper-page.js).
+- `P.strikes` and `P.gapes`: the giant that steps out in front (acts-a.js) is painted by nobody else, so its tongue and the mouth round it are here.
+- `P.eats`: a mouth stays open for as long as a string of flies is on its way into it (paper-toads.js asks for that).
+- Film strips: `proof/acts1-*.jpg`, each with the giants of giga-kin.
