@@ -805,5 +805,5 @@
     fill(c, [...edges[dark], ...(dark ? cap.slice(4).reverse() : cap.slice(0, 5)), ...L.reverse()], INK.deep);
   }
 
-  TE.tongue = { path, short, bend, draw, resting, strip, grain };
+  TE.tongue = { path, short, bend, draw, resting, strip, grain, paperOf };
 })(typeof window !== 'undefined' ? window : globalThis);

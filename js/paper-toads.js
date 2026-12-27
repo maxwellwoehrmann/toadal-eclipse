@@ -1,7 +1,956 @@
 /* Toadal Eclipse: the animals, out of paper. toads.js asks here first; whoever has no sheet yet is painted by hand there.
-   Nothing in here does anything unless there is a table of sheets (sheets.js, TE.sheets.any). */
+   Nothing in here does anything unless there is a table of sheets (sheets.js, TE.sheets.any).
+
+   There are two kinds of animal. You are a large one, and so is every kind you can be: that one is put together out of a dozen pieces in every
+   frame, and its mouth, its lids and its stomach go by themselves. Everybody else is one picture. Whatever he is doing, there is a picture of it.
+
+   Nothing is said here about any one kind. What there is of somebody, and where, stands in the table (sheet-table.js): things by their names
+   (common.P.rest, you.L.head), and a row for each in casts. So a kind that has just been cut turns up by itself. */
 (function (root) {
   'use strict';
-  const TE = (root.TE = root.TE || {});
-  TE.paperToads = {};
+  const TE = (root.TE = root.TE || {}),
+    P = (TE.paperToads = {}),
+    T = () => TE.sheetTable,
+    TAU = Math.PI * 2,
+    D = Math.PI / 180,
+    clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
+    lerp = (a, b, t) => a + (b - a) * t,
+    canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, w), height: Math.max(1, h) });
+
+  /* ---------- what there is of whom ---------- */
+  const sheetOf = id => (T().things[id] || {}).in,
+    // the sheet on which the large one is, if it can be played as
+    largeSheet = id => sheetOf(id + '.L.body') || sheetOf(id + '.L.rest'),
+    smallSheet = id => sheetOf(id + '.P.rest') || sheetOf(id + '.far'),
+    names = new Map();
+  // Is there such a picture, by its name? A sheet gives the first one for a name it does not know.
+  function has(id, frame) {
+    if (!TE.sheets.has(id)) return false;
+    let q = names.get(id);
+    if (!q) names.set(id, (q = new Set(T().things[id].names || [])));
+    return frame === undefined || q.has(frame);
+  }
+  // The first large one, whoever sits in the pond already, and the toad that everybody has first. After that a sheet is fetched when somebody
+  // shows up in the shop, and at the latest when he is to be painted.
+  if (TE.sheets)
+    TE.sheets.first(save => {
+      const { toads = {}, body = 'you' } = save || {}, // nobody has played yet
+        own = Object.keys(toads).filter(id => toads[id] > 0);
+      return [largeSheet(body), 'cast', ...['common', ...own].map(smallSheet)].filter(Boolean);
+    });
+  const asked = new Set();
+  function want(name, slot) {
+    if (!name || asked.has(name + (slot || ''))) return;
+    if (!slot) asked.add(name);
+    TE.sheets.want(name, slot);
+  }
+  let body = '';
+  function bodyOf(id) {
+    if (id === body) return;
+    body = id;
+    want(largeSheet(id), 'body');
+  }
+
+  /* ---------- one picture, cut to size ---------- */
+  // Whoever sits still keeps his size, so he is cut to it exactly, and one dot of him is one dot of the screen. If somebody is growing there is a new
+  // size in every frame, and then the next larger one of a few steps will do. px: dots for 100 of his units.
+  const sizes = new Map(),
+    lately = {},
+    STEP = Math.log(1.12);
+  function snug(id, px) {
+    const key = id + px.toFixed(2);
+    if (sizes.has(key)) return px;
+    if (sizes.size > 500) sizes.clear();
+    sizes.set(key, 1);
+    const now = performance.now(),
+      q = lately[id] || (lately[id] = { t: 0, n: 0 });
+    q.n = now - q.t < 250 ? q.n + 1 : 1;
+    q.t = now;
+    if (q.n < 7) return px;
+    sizes.delete(key);
+    return Math.exp(Math.ceil(Math.log(px) / STEP) * STEP);
+  }
+  const lit = (key, cv, z, u, o) => (z ? TE.light.lit(key, cv, z, 1, 1, { paper: u, ...o }) : cv);
+
+  /* ---------- where somebody stands ---------- */
+  // Everything is laid down in dots, seen from the ground under his middle. While nobody pushes him about that is a whole dot, and nothing gets
+  // blurred. { M: from there to the canvas, plain }. k: how many of its dots are one pixel
+  function stand(c, x, y, k, pose, squash, flip) {
+    const m = c.getTransform(),
+      lean = Math.abs(pose.lean || 0) < 0.004 ? 0 : pose.lean,
+      q = Math.abs(squash) < 0.012 ? 0 : squash;
+    if (!lean && !q && !flip && !m.b && !m.c && Math.abs((k * m.a) / 1 - 1) < 0.004 && Math.abs(m.a - m.d) < 1e-6)
+      return { plain: true, M: [1, 0, 0, 1, Math.round(m.e + x * m.a), Math.round(m.f + y * m.d)] };
+    const sx = k * (1 + q * 0.1) * (flip ? -1 : 1),
+      sy = k * (1 - q * 0.16),
+      // lean first, then his size
+      a = m.a * sx,
+      b = m.b * sx,
+      cx = (-lean * m.a + m.c) * sy,
+      d = (-lean * m.b + m.d) * sy;
+    return { plain: false, M: [a, b, cx, d, m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] };
+  }
+
+  /* ---------- hats ---------- */
+  // A tower of them is painted ten times a second at most and stamped in between (as in toads.js, where they were at home before). u: dots in one
+  // unit. x, y, turn, k: where the first one sits, in units, and how large it is on this head.
+  const towers = new Map(),
+    MOVES = new Set(['raincloud', 'toucan', 'toad', 'snail', 'bowl']);
+  function hats(c, list, u, x, y, turn, k, pose, z, share) {
+    const { HATS, HAT_TALL, stackOf } = TE.toads,
+      stack = stackOf(list),
+      turning = stack[stack.length - 1] === 'propeller' && TE.propeller;
+    let tall = 60;
+    for (const h of stack) tall += HAT_TALL[h] || 24;
+    const step = u * k,
+      key = stack.join() + '@' + step.toFixed(3),
+      now = stack.some(h => MOVES.has(h)) ? Math.floor((pose.t || 0) * 10) : 0;
+    let s = towers.get(key);
+    if (!s || s.now !== now) {
+      if (!s) {
+        if (towers.size > 60) towers.clear();
+        towers.set(key, (s = { cv: canvas(Math.ceil(170 * step), Math.ceil((tall + 80) * step)) }));
+      }
+      s.now = now;
+      const q = s.cv.getContext('2d');
+      q.setTransform(1, 0, 0, 1, 0, 0);
+      q.clearRect(0, 0, s.cv.width, s.cv.height);
+      q.scale(step, step);
+      q.translate(85, tall);
+      let h0 = 0;
+      for (const h of stack)
+        if (HATS[h]) {
+          q.save();
+          q.translate(0, h0);
+          HATS[h](q, pose.t || 0, turning && h === 'propeller' ? turning.CAP : undefined);
+          q.restore();
+          h0 -= HAT_TALL[h] || 24;
+        }
+    }
+    c.save();
+    c.translate(Math.round(x * u), Math.round((y - (pose.lift || 0)) * u)); // lift: how far they are off the head
+    if (turn) c.rotate(turn * D);
+    c.drawImage(z ? TE.light.lit('paperhat' + key, s.cv, z, 1, 1, { paper: share, fresh: now }) : s.cv, Math.round(-85 * step), Math.round(-tall * step));
+    if (turning) {
+      c.scale(step, step);
+      c.translate(
+        0,
+        stack.slice(0, -1).reduce((h0, h) => h0 - (HAT_TALL[h] || 24), 0)
+      );
+      HATS.propeller(c, pose.t || 0, turning.P, z ? h => TE.light.veiled(h, z, share) : undefined);
+    }
+    c.restore();
+  }
+
+  /* ---------- the large one ---------- */
+  // How far each pair of lids is open, from up to shut.
+  const LIDS = { wide: 0.95, up: 0.72, half: 0.5, rise: 0.43, bored: 0.34, low: 0.2, drop: -0.08, shut: -1, tight: -2 },
+    REST = 0.34,
+    GROW = 0.16, // a full stomach makes him so much wider,
+    // from the elbows down. On the shoulders lies the head, and that does not grow
+    swell = y => {
+      const t = clamp((y + 72) / 40);
+      return t * t * (3 - 2 * t);
+    },
+    // The first dot of an open mouth is a fifth of it. There are six of them, the shut one among them.
+    level = open => (open <= 0.06 ? 0 : clamp(Math.round(open * 5), 1, 5)),
+    paths = new Map();
+  function trace(key, pts, u) {
+    let p = paths.get(key);
+    if (p) return p;
+    if (paths.size > 400) paths.clear();
+    paths.set(key, (p = new Path2D()));
+    pts.forEach((q, i) => (i ? p.lineTo(q[0] * u, q[1] * u) : p.moveTo(q[0] * u, q[1] * u)));
+    p.closePath();
+    return p;
+  }
+  // The pairs of lids of this one that have a hole for the pupil, and those that are shut. From open to shut.
+  const lidsOf = new Map();
+  function lids(A) {
+    let L = lidsOf.get(A);
+    if (L) return L;
+    L = Object.keys(LIDS)
+      .filter(n => n !== 'tight' && (n === 'shut' || (A.holes[0] || {})[n]))
+      .sort((a, b) => LIDS[b] - LIDS[a]);
+    lidsOf.set(A, L);
+    return L;
+  }
+  const nearest = (L, v) => L.reduce((a, b) => (Math.abs(LIDS[b] - v) < Math.abs(LIDS[a] - v) ? b : a));
+
+  // One piece of him, with everything that belongs on it for longer than a frame: how wide his stomach is, and his warts.
+  // h: { id, px, u, z, A, grow: 0..8, warts }
+  function piece(h, part, frame, on, wide, lv = 0, limp) {
+    const id = h.id + '.L.' + part;
+    if (!has(id, frame)) return null;
+    let s = TE.sheets.cut(id, h.px, frame, 100);
+    if (wide && h.grow) s = wider(h, s);
+    if (h.warts && on !== undefined) s = dotted(h, s, on, lv, limp);
+    return { cv: lit(s.key, s.cv, h.z, 1), x: s.x, y: s.y, base: s.cv };
+  }
+  const pile = () => TE.sheets.pile;
+  // Cut anew for each of the eight steps of his stomach, one row of dots after the other.
+  function wider(h, s) {
+    const key = s.key + 'g' + h.grow,
+      old = pile().get(key);
+    if (old) return old;
+    const grow = (GROW * h.grow) / 8,
+      w = s.cv.width,
+      l = Math.floor(Math.min(s.x, s.x * (1 + grow))) - 1,
+      r = Math.ceil(Math.max(s.x + w, (s.x + w) * (1 + grow))) + 1,
+      cv = canvas(r - l, s.cv.height),
+      c = cv.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    for (let j = 0; j < s.cv.height; j++) {
+      const k = 1 + grow * swell((j + s.y) / h.u);
+      c.drawImage(s.cv, 0, j, w, 1, s.x * k - l, j, w * k, 1);
+    }
+    return pile().put(key, { key, cv, x: l, y: s.y, of: s.of, base: s.cv });
+  }
+  // One wart for every achievement, always in the same place. on: 0 those on the body, 1 on the head, 2 on the arms. lv: how far the mouth is open, for
+  // the head goes up with it. limp: which way his arms hang, if they do.
+  function dotted(h, s, on, lv, limp) {
+    const W = h.A.warts;
+    if (!W || !W.places || !TE.sheets.has(h.id + '.L.wart')) return s;
+    const key = s.key + 'w' + h.warts,
+      old = pile().get(key);
+    if (old) return old;
+    const cv = canvas(s.cv.width, s.cv.height),
+      c = cv.getContext('2d'),
+      up = on === 1 ? h.A.heads[lv].eyes[0][1] - h.A.heads[0].eyes[0][1] : 0,
+      grow = on === 1 ? 0 : (GROW * h.grow) / 8;
+    c.drawImage(s.cv, 0, 0);
+    c.imageSmoothingQuality = 'high';
+    for (let i = 0; i < h.warts && i < W.places.length; i++) {
+      const w = W.places[i];
+      if ((w[4] || 0) !== on) continue;
+      const at = limp === undefined || on === 1 ? w : on === 2 ? [W.limp && W.limp[i] ? W.limp[i][limp] : null, w[1]] : W.hung && W.hung[i] ? W.hung[i] : w,
+        q = at && at[0] !== null && TE.sheets.cut(h.id + '.L.wart', h.px, 'w' + w[3], 100);
+      if (!q) continue;
+      const z = w[2] / W.sizes[(w[3] % 6) >> 1],
+        x = at[0] * (1 + grow * swell(at[1])) * h.u - s.x,
+        y = (at[1] + up) * h.u - s.y;
+      c.drawImage(q.cv, x + q.x * z, y + q.y * z, q.cv.width * z, q.cv.height * z);
+    }
+    return pile().put(key, { key, cv, x: s.x, y: s.y, of: s.of, base: s.cv });
+  }
+
+  // What he remembers from one frame to the next. Portraits have none of it. Somebody in the pond has a memory of his own.
+  const minds = new WeakMap();
+  function mind(who) {
+    let m = minds.get(who);
+    if (!m) minds.set(who, (m = { open: 0, at: 0, lid: ['', ''], out: -9, front: -9 }));
+    return m;
+  }
+  // Is his tongue out? Then the lower jaw hangs in a point, cut round a tongue; otherwise it is a heavy jaw, and the tongue lies in it.
+  function outOf(who) {
+    const V = TE.scene;
+    if (who.hero && (V.whip || V.lent)) return true;
+    return V.tongues.some(g => g.q === who && !g.over);
+  }
+
+  // look, lids and all that, from the words of drawToad.
+  function face(A, pose, who, m) {
+    const felt = pose.look || { x: 0, y: 0 },
+      each = felt.each,
+      gulp = pose.gulp || 0,
+      L = lids(A),
+      rest = A.lid === undefined ? REST : A.lid,
+      F = { look: [], lid: [], sink: [], rise: [] };
+    for (const i of [0, 1]) {
+      const e = each ? each[i] : pose.looks ? pose.looks[i] : felt,
+        sunk = !gulp || (pose.side && pose.side !== (i ? 1 : -1)) ? 0 : gulp,
+        blink = Math.max(pose.wink ? pose.wink[i] : pose.blink || 0, (each && e.lid) || 0),
+        wide = Math.max(pose.awake ? 0.75 : 0, +pose.wide || 0, (each && e.wide) || 0),
+        y = e.y || 0,
+        deep = Math.max(sunk, each ? (e.sink || 0) / 12.5 : 0);
+      let v = lerp(rest, 0.95, wide);
+      // a lid goes where the eye goes
+      if (y < -0.55) v = Math.max(v, 0.72);
+      else if (y < -0.2) v = Math.max(v, rest + 0.09);
+      else if (y > 0.62 && !wide) v = Math.min(v, 0.2);
+      let lid;
+      if (blink > 0.78) lid = pose.felt && /sneeze|ow/.test(pose.felt.act) && A.lids.includes('tight') ? 'tight' : 'shut';
+      else {
+        v = Math.min(v, lerp(v, -0.12, clamp(blink * 1.3)));
+        lid = nearest(L, v);
+        // and it does not tremble between two of them
+        const was = m && m.lid[i];
+        if (was && was !== lid && L.includes(was) && LIDS[was] > -0.5 && !blink && Math.abs(LIDS[was] - v) < Math.abs(LIDS[lid] - v) + 0.06) lid = was;
+      }
+      if (m) m.lid[i] = lid;
+      F.look.push([e.x || 0, y]);
+      F.lid.push(lid);
+      F.sink.push(clamp(deep));
+      F.rise.push(each && e.sink < 0 ? -e.sink : 0);
+    }
+    return F;
+  }
+  // How far his mouth is open just now, and what he shows of the inside of it. It opens at once, and it shuts by two fifths a frame, with whatever
+  // he has caught still to be seen in it.
+  function mouthOf(pose, who, m, A) {
+    let open = pose.open || 0;
+    if (!A.sac && !pose.gulp) open = Math.max(open, 0); // his throat fills with his chest
+    if (!m) return { open, out: !!pose.out };
+    const V = TE.scene,
+      dt = clamp(V.t - m.at, 0, 0.1),
+      out = outOf(who) || V.t - m.out < 0.05;
+    if (V.t < m.at) m.open = 0;
+    m.at = V.t;
+    if (out) {
+      m.since = m.was ? m.since : V.t;
+      m.open = V.t - m.since < 0.012 ? 0.6 : 1;
+      m.home = 0;
+    } else {
+      if (m.was) m.home = V.t;
+      const slow = m.home && V.t - m.home < 0.2 ? Math.max(0, m.open - 24 * dt) : 0;
+      m.open = Math.max(open, slow);
+      if (m.open < 0.06) m.load = null;
+    }
+    m.was = out;
+    return { open: m.open, out, load: !out && m.load };
+  }
+
+  function big(c, id, x, y, size, pose, dots, z, who) {
+    const A = T().casts[id],
+      V = TE.scene,
+      m = who ? mind(who) : null,
+      px = snug(id, size * dots),
+      u = px / 100,
+      h = { id, px, u, z, A, grow: Math.round(clamp((pose.full || 0) / 5) * 8), warts: Math.min(pose.warts || 0, A.warts && A.warts.places ? A.warts.places.length : 0) },
+      airs = who ? who.breath || 0 : 0,
+      breath = who ? clamp((airs / 0.055 + 1) / 2) : 0.3,
+      at = stand(c, x, y, size / px, pose, clamp((pose.squash || 0) - airs, -1.2, 1.4), pose.flip),
+      F = face(A, pose, who, m),
+      J = mouthOf(pose, who, m, A),
+      puff = Math.max(pose.puff || 0, (pose.gulp || 0) * 0.3),
+      lv = level(J.open),
+      full = !lv && (pose.cheeks || 0) > 0.5 && has(id + '.L.head', 'cheeks'),
+      H = A.heads[lv],
+      hangs = !!pose.dangle || (who && who.dropY < -2),
+      swing = hangs ? Math.sin((pose.t || 0) * 7) : 0,
+      side = swing < 0 ? 0 : 1,
+      aloft = hangs && has(id + '.L.hung', 'hung'),
+      nod = (pose.nod || 0) - 0.9 * (hangs ? 0 : breath),
+      up = nod + H.eyes[0][1] - A.heads[0].eyes[0][1],
+      lay = (s, dx = 0, dy = 0) => s && c.drawImage(s.cv, Math.round(dx * u) + s.x, Math.round(dy * u) + s.y),
+      put = (part, frame, dx, dy, ...o) => lay(piece(h, part, frame, ...o), dx, dy);
+    if (m) Object.assign(m, { id, u, lv, H, A, nod, z, M: at.M, plain: at.plain, seen: V.t });
+    c.save();
+    c.setTransform(...at.M);
+    // while he hangs there is one picture of legs and arms for each side, and each is pulled over towards the middle as far as the swing wants it
+    const swung = (part, fn) => {
+      const q = hangs && A.swing && A.swing[part],
+        k = q ? (swing - (side ? 1 : -1)) * q[1] : 0;
+      if (Math.abs(k) < 0.004) return fn();
+      c.save();
+      c.transform(1, 0, k, 1, -k * q[0] * u, 0);
+      fn();
+      c.restore();
+    };
+    // behind him: legs that hang, or toes
+    if (hangs) swung('legs', () => put('legs', 'legs' + side, 0, 0, undefined, true));
+    else if (A.ankles)
+      for (const i of [0, 1]) {
+        const n = i ? 'toeR' : 'toeL',
+          up = clamp(((pose.felt && pose.felt.toes) || 0) * (i ? 1 : -1)),
+          [ax, ay, far = 0] = A.ankles[i],
+          out = ((GROW * h.grow) / 8) * ax * 1.15;
+        if (!up) {
+          put(n, n, out, 0);
+          continue;
+        }
+        c.save();
+        c.translate((ax + out + far * up * (i ? 1 : -1)) * u, ay * u);
+        c.rotate(up * 31 * D * (i ? -1 : 1));
+        c.translate(-ax * u, -ay * u);
+        put(n, n);
+        c.restore();
+      }
+    // the body, as it is while he breathes, sings, or has his jaw on it, and the arms over it
+    if (aloft) put('hung', 'hung', 0, 0, 0, true, 0, side);
+    else put('body', lv ? 'sag' + lv : airOf(A, breath, puff), 0, 0, 0, true);
+    if (pose.belly) pose.belly(c, u, h);
+    else if (who && who.hero && V.lampK > 0 && P.moon) P.moon(c, u, h, V.lampK, aloft, pose);
+    swung('arms', () => put('arms', hangs && has(id + '.L.arms', 'limp' + side) ? 'limp' + side : 'arms', 0, 0, 2, true, 0, hangs ? side : undefined));
+    if (A.sac && puff > 0.1) {
+      const n = A.sac.reduce((a, q, i) => (Math.abs(q - puff) < Math.abs(A.sac[a] - puff) ? i : a), 0);
+      put('sac', 'sac' + (n + 1));
+    }
+    // the mouth
+    const ink = pose.tongue && lv && !J.out, // something hot has been on it, and his tongue shows that
+      funnel = lv && (J.out || J.load || ink || (pose.felt && pose.felt.act === 'tickle')),
+      heavy = lv && !funnel && piece(h, 'mouth', 'm' + lv);
+    if (heavy) lay(heavy, 0, nod);
+    else put('jaw', full ? 'cheeks' : 'jaw' + lv, 0, nod);
+    if (lv < 2 && pose.wings > 0 && A.last) {
+      const l = m && m.from < 0,
+        kind = (m && m.last) || 'blue';
+      put('last', kind + (l ? 'L' : ''), l ? -4 - A.last[0] : A.last[0], A.last[1] - (lv ? 6 : 0) - (1 - pose.wings) * 26 + nod);
+    }
+    if (funnel && (J.load || ink)) {
+      c.save();
+      c.translate(0, Math.round(nod * u));
+      c.clip(trace(id + 'mouth' + lv + px, [...H.rim, ...H.roof.slice().reverse()], u));
+      home(c, h, J.load, pose, lv, m, ink);
+      c.restore();
+    }
+    if (lv && !heavy) put('shade', 's' + lv, 0, nod);
+    // the head, and the eyes in it
+    const s = Math.max(F.sink[0], F.sink[1]),
+      one = Math.abs(F.sink[0] - F.sink[1]) > 0.4,
+      down = lv || s < 0.25 ? '' : one ? (F.sink[0] > F.sink[1] ? 'sinkL' : 'sinkR') : s > 0.75 ? 'sink2' : 'sink1';
+    put('head', full ? 'cheeks' : down && has(id + '.L.head', down) ? down : 'head' + lv, 0, nod, 1, false, lv);
+    for (const i of [0, 1]) eye(c, h, H, i, F, lv, nod);
+    if (pose.hats && pose.hats.length) {
+      const [hx, hy, turn = 0, k = 1] = A.hat;
+      hats(c, pose.hats, u, hx, hy + up, turn, k, pose, z, 1);
+    }
+    if (J.out) put('lip', 'lip' + lv, 0, nod);
+    if (pose.felt && pose.felt.tip > 0.02 && !lv) tip(c, h, pose.felt, nod);
+    if (pose.glow > 0.02) glint(c, h, pose.glow, lv, nod, breath, puff);
+    c.restore();
+    return true;
+  }
+  // Which picture of his body: the nearest step of breath, or of a full chest, or the plain one.
+  function airOf(A, breath, puff) {
+    if (!A.air) return 'body';
+    if (A.sac && puff > 0.1) return 'air' + A.air.length;
+    let best = 0,
+      d = puff > 0.1 ? 9 : breath;
+    A.air.forEach(([b, f], i) => {
+      if (puff > 0.1 !== f > 0) return;
+      const e = Math.abs(puff > 0.1 ? f - puff : b - breath);
+      if (e < d - 1e-6) {
+        d = e;
+        best = i + 1;
+      }
+    });
+    return best ? 'air' + best : 'body';
+  }
+  // The pupil is painted here, in the hole between the lids. And the hour of the day does not touch what is in that hole.
+  function eye(c, h, H, i, F, lv, nod) {
+    const { A, u, px } = h,
+      e = H.eyes[i],
+      [rx, ry, tilt = 0] = A.eyes[i].slice(2),
+      deep = lv ? 0 : F.sink[i],
+      lid = deep > 0.75 ? 'shut' : deep > 0.25 ? nearest(lids(A), -0.08) : F.lid[i],
+      s = piece(h, 'eye' + i, lid),
+      dy = nod - F.rise[i] + deep * 3,
+      X = Math.round(e[0] * u),
+      Y = Math.round((e[1] + dy) * u),
+      hole = (A.holes[i] || {})[lid];
+    if (!s) return;
+    c.drawImage(s.cv, X + s.x, Y + s.y);
+    if (!hole || !A.pupil) return;
+    const v = LIDS[lid],
+      [lx, ly] = F.look[i],
+      ox = clamp(lx * 0.33 + 0.02, -0.33, 0.34) * rx,
+      oy = clamp(ly < 0 ? lerp(0.04, -0.26, -ly) : lerp(0.04, 0.24, ly), Math.max(-0.3, 0.12 - v), 0.3) * ry;
+    c.save();
+    c.translate(X, Y);
+    c.clip(trace(h.id + i + lid + px, hole, u));
+    if (s.cv !== s.base) c.drawImage(s.base, s.x, s.y);
+    // where there is a light in the eye and no pupil, that light is a window, and there is one for each way he can look
+    const W = A.windows,
+      pts = W ? W[Math.abs(lx) > 0.45 && Math.abs(lx) > Math.abs(ly) ? (lx < 0 ? 'left' : 'right') : ly < -0.5 ? 'up' : ly > 0.6 ? 'down' : 'rest'] || A.pupil : A.pupil;
+    c.rotate(tilt * D);
+    if (!W) c.translate(ox * u, oy * u);
+    if (lid === 'wide' && !W) c.scale(0.76, 0.76); // startled
+    c.fillStyle = A.ink || '#0c181b';
+    c.fill(
+      trace(
+        h.id + 'pupil' + i + px + (W ? pts[0] : ''),
+        pts.map(q => [q[0] * rx, q[1] * ry]),
+        u
+      )
+    );
+    c.restore();
+  }
+  // A light goes over him: the same pieces once more, on top.
+  function glint(c, h, much, lv, nod, breath, puff) {
+    const a = c.globalAlpha;
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = a * much;
+    for (const [part, frame, dy] of [
+      ['body', lv ? 'sag' + lv : airOf(h.A, breath, puff), 0],
+      ['head', 'head' + lv, nod]
+    ]) {
+      const s = piece(h, part, frame, undefined, part === 'body');
+      if (s) c.drawImage(s.cv, s.x, Math.round(dy * h.u) + s.y);
+    }
+    c.globalAlpha = a;
+    c.globalCompositeOperation = 'source-over';
+  }
+  // The end of his tongue, just showing under a shut mouth. felt: { tip: how much of it, side }
+  function tip(c, h, felt, nod) {
+    const { A, u } = h,
+      [l, r] = A.mouth.corners,
+      w = clamp((r[0] - l[0]) * 0.085, 5, 9),
+      x = (l[0] + r[0]) / 2 + (felt.side ? 1 : -1) * (r[0] - l[0]) * 0.1,
+      y = (A.last ? A.last[1] : (l[1] + r[1]) / 2 + 3) + nod;
+    c.save();
+    c.beginPath();
+    c.rect((x - 30) * u, y * u, 60 * u, 60 * u);
+    c.clip();
+    TE.tongue.strip(c, [[x * u, (y - 9) * u, 1.2], [x * u, (y + 13 * felt.tip - w) * u, 1.05]], w * u, { ...TE.scene.PINK, k: 1 });
+    c.restore();
+  }
+  // What is still in his mouth while it shuts: his tongue is back, with the last of what it caught on it, or it has been burnt.
+  function home(c, h, load, pose, lv, m, ink) {
+    const { A, u } = h,
+      root = A.mouth.root,
+      low = l => A.heads[l].rim.reduce((a, q) => Math.max(a, q[1]), -999),
+      p = TE.tongue.resting({ x: 0, y: 0 }, 100 * u, m && m.from < 0 ? -1 : 1, low(lv) - low(5), h.id);
+    TE.tongue.draw(c, p, 1, {
+      home: 1,
+      rim: A.heads[lv].rim,
+      roof: A.heads[lv].roof,
+      ...(ink ? { ink: TE.tongue.paperOf({ mid: pose.tongue, edge: TE.draw.mix(pose.tongue, '#5a0f1c', 0.45) }) } : {}),
+      ...(load ? { size: 1, fly: fly(load) } : {})
+    });
+    return root;
+  }
+  // Whatever has been caught lies flat on the tongue. f: { id, size, .. }, as the game keeps it.
+  const fly =
+    (f, t = 0) =>
+    (c, x, y, k, turn) =>
+      TE.flies.drawFly(c, f.id, x, y, 100 * k, t, turn, undefined, '', f);
+
+  /* ---------- everybody else ---------- */
+  // Whatever is not one of these is a way of sitting there while nothing happens: from the side, asleep, with folded arms.
+  const DOES = new Set(['rest', 'open', 'puff', 'sunk', 'hang', 'fold', 'young', 'spots', 'swims', 'climbs']),
+    idles = new Map();
+  function idle(id) {
+    let q = idles.get(id);
+    if (!q) {
+      const pre = id + '.P.';
+      idles.set(id, (q = ['rest', ...Object.keys(T().things).filter(k => k.startsWith(pre) && !DOES.has(k.slice(pre.length)) && !k.includes('@')).map(k => k.slice(pre.length))]));
+    }
+    return q;
+  }
+  // Which picture of him: [thing, frame], for what he is doing. small: he is so far away that the few pieces of the small cut are better.
+  const pair = [];
+  function figure(id, pose, who, m, small) {
+    const pre = id + '.P.',
+      V = TE.scene,
+      set = (thing, frame) => {
+        pair[0] = thing;
+        pair[1] = frame;
+        return pair;
+      },
+      out = who ? outOf(who) || V.t - m.out < 0.05 : !!pose.out,
+      hangs = pose.dangle || (who && who.dropY < -2),
+      gulp = pose.gulp || 0,
+      puff = pose.puff || 0,
+      blink = Math.max(pose.wink ? Math.min(...pose.wink) : pose.blink || 0, gulp > 0.3 ? 1 : 0),
+      l = pose.look || { x: 0, y: 0 };
+    let open = pose.open || 0;
+    if (puff > 0.3 && !has(pre + 'puff', 'puff1')) open = Math.max(open, 0.5);
+    const busy = out || hangs || open > 0.06 || gulp > 0.1 || puff > 0.1 || (pose.hats && pose.hats.length) || pose.awake || pose.wide > 0.3 || (who && (who.hop > 1 || who.at || who.away || who.show || who.on));
+    if (m && busy) m.front = V.t;
+    if (hangs && has(pre + 'hang', 'hang1')) return small && has(id + '.far', 'hanging') ? set(id + '.far', 'hanging') : set(pre + 'hang', Math.sin((pose.t || 0) * 7) < 0 ? 'hang1' : 'hang2');
+    if (out && has(pre + 'open', 'lick')) return set(pre + 'open', 'lick');
+    if (open > 0.06 && has(pre + 'open', 'half')) return small && open > 0.6 && has(id + '.far', 'open') ? set(id + '.far', 'open') : set(pre + 'open', open > 0.6 ? 'all' : 'half');
+    if (puff > 0.1 && has(pre + 'puff', 'puff1')) return set(pre + 'puff', puff < 0.3 ? 'puff1' : puff < 0.55 ? 'puff2' : 'puff3');
+    // how he sits: each of them in his own way, and to the front for a while after he has done something
+    let how = 'rest';
+    if (m && who.i && V.t - m.front > 1.6) how = idle(id)[who.i % idle(id).length];
+    const thing = pre + how;
+    if (how === 'asleep') return set(thing, 'rest');
+    if (small && how === 'rest' && has(id + '.far')) return set(id + '.far', blink > 0.5 ? 'shut' : l.y < -0.6 || pose.wide > 0.5 ? 'up' : 'rest');
+    if (blink > 0.5) return set(thing, 'shut');
+    if (pose.wide > 0.5 && has(thing, 'up')) return set(thing, 'up');
+    const way = Math.abs(l.x) > 0.5 && Math.abs(l.x) > Math.abs(l.y) * 0.8 ? (l.x < 0 ? 'left' : 'right') : l.y < -0.5 ? 'up' : l.y > 0.6 ? 'down' : 'rest';
+    return set(thing, has(thing, way) ? way : 'rest');
+  }
+  function small(c, id, x, y, size, pose, dots, z, who, fit) {
+    const A = T().casts[id],
+      far = T().things[id + '.far'],
+      V = TE.scene,
+      m = who ? mind(who) : null,
+      long = size * fit,
+      [thing, frame] = figure(id, pose, who, m, far && long < far.unit * 126);
+    if (!has(thing, frame)) return false;
+    const px = snug(id, long * dots),
+      u = px / 100,
+      airs = who ? who.breath || 0 : 0,
+      share = z && V.W ? clamp(x / V.W) : 1,
+      at = stand(c, x, y, long / px, pose, clamp((pose.squash || 0) - airs, -1.2, 1.4), pose.flip),
+      s = TE.sheets.cut(thing, px, frame, 100),
+      cv = lit(s.key, s.cv, z, share);
+    if (m) Object.assign(m, { id, u, lv: frame === 'lick' ? 5 : 0, H: A.heads && A.heads[5], A, nod: 0, z, M: at.M, plain: at.plain, seen: V.t });
+    c.save();
+    c.setTransform(...at.M);
+    // He breathes by a dot: his upper part goes up, and the row it stood on is laid down twice. Nothing gets blurred by that.
+    const up = !who || !at.plain || frame === 'lick' || pose.dangle || V.calm ? 0 : Math.round(clamp((airs / 0.055 + 1) / 2) * Math.max(1, u * 0.9));
+    if (up) {
+      const h = Math.round(cv.height * 0.62);
+      c.drawImage(cv, 0, h - up, cv.width, cv.height - h + up, s.x, s.y + h - up, cv.width, cv.height - h + up);
+      c.drawImage(cv, 0, 0, cv.width, h, s.x, s.y - up, cv.width, h);
+    } else c.drawImage(cv, s.x, s.y);
+    if (pose.glow > 0.02) {
+      const a = c.globalAlpha;
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = a * pose.glow;
+      c.drawImage(cv, s.x, s.y - up);
+      c.globalAlpha = a;
+      c.globalCompositeOperation = 'source-over';
+    }
+    if (pose.hats && pose.hats.length) {
+      const [hx, hy, turn = 0, k = 1] = A.hat,
+        lv = frame === 'half' ? 2 : frame === 'all' || frame === 'open' || frame === 'lick' ? 5 : 0,
+        lift = A.heads && A.heads[lv] ? A.heads[lv].eyes[0][1] - A.heads[0].eyes[0][1] : 0;
+      hats(c, pose.hats, u, hx, hy + lift - up / u, turn, k, pose, z, share);
+    }
+    c.restore();
+    return true;
+  }
+
+  /* ---------- where it all comes in ---------- */
+  // For drawToad (toads.js), with all of its words. Says whether there was anybody to lay down.
+  // Who that is, the pond says itself (pose.who). Somebody without a place in the pond is a portrait: then the large cut is taken if it is there and
+  // there is room for it, and he has his full size, because nobody sits beside him.
+  P.draw = function (c, id, x, y, size, pose, dpr, z) {
+    if (!TE.sheets || !TE.sheets.any || !T().casts[id]) return false;
+    const who = pose.who,
+      V = TE.scene,
+      hero = who ? who.hero : z === 'hero';
+    if (hero && V && V.hero && V.hero.id === id) bodyOf(id);
+    let dots = dpr;
+    if (!z) {
+      const m = c.getTransform();
+      dots = Math.hypot(m.a, m.b);
+    }
+    if (hero || (!z && size * dots > 130) || (z && !who && !smallSheet(id))) {
+      if (has(id + '.L.body')) return big(c, id, x, y, size, pose, dots, z, who);
+      if (has(id + '.L.rest')) return lies(c, id, x, y, size, pose, dots, z, who, '.L.', 1);
+      if (hero) return false; // it is on its way
+    }
+    const from = smallSheet(id);
+    if (!from) return false;
+    if (!TE.sheets.ready(from)) {
+      want(from);
+      return false;
+    }
+    const fit = z ? T().casts[id].fit : 1;
+    return has(id + '.P.open') || !has(id + '.P.fold') ? small(c, id, x, y, size, pose, dots, z, who, fit) : lies(c, id, x, y, size, pose, dots, z, who, '.P.', fit);
+  };
+
+  /* ---------- the one who is seen from above ---------- */
+  // She has no mouth that opens and nothing that hangs. She has a back, and there is somebody in it.
+  function lies(c, id, x, y, size, pose, dots, z, who, set, fit) {
+    const A = T().casts[id],
+      V = TE.scene,
+      long = size * fit,
+      px = snug(id, long * dots),
+      u = px / 100,
+      airs = who ? who.breath || 0 : 0,
+      share = z && V.W ? clamp(x / V.W) : 1,
+      at = stand(c, x, y, long / px, pose, clamp((pose.squash || 0) - airs, -1.2, 1.4), pose.flip),
+      pre = id + set,
+      l = pose.look || { x: 0, y: 0 },
+      e = l.each ? { x: (l.each[0].x + l.each[1].x) / 2, y: (l.each[0].y + l.each[1].y) / 2, lid: Math.min(l.each[0].lid, l.each[1].lid) } : l,
+      shut = Math.max(pose.blink || 0, pose.gulp > 0.3 ? 1 : 0, e.lid || 0) > 0.5,
+      kick = who && (who.hop > 1 || Math.abs(who.sqv || 0) > 4),
+      far = set === '.P.' && T().things[id + '.far'] && long < T().things[id + '.far'].unit * 126,
+      way = shut ? 'shut' : Math.abs(e.x) > 0.5 && Math.abs(e.x) > Math.abs(e.y) * 0.8 ? (e.x < 0 ? 'left' : 'right') : e.y < -0.5 ? 'up' : e.y > 0.6 ? 'down' : 'rest',
+      put = (thing, frame, dx = 0, dy = 0, k = 1) => {
+        if (!has(thing, frame)) return;
+        const s = TE.sheets.cut(thing, px * k, frame, 100);
+        c.drawImage(lit(s.key, s.cv, z, share), Math.round(dx * u) + s.x, Math.round(dy * u) + s.y);
+      };
+    if (who) Object.assign(mind(who), { id, u, lv: 0, A, nod: 0, z, M: at.M, plain: at.plain, seen: V.t });
+    c.save();
+    c.setTransform(...at.M);
+    if (far) put(id + '.far', kick ? 'folded' : shut ? 'shut' : 'rest');
+    else {
+      put(pre + (kick ? 'fold' : 'rest'), kick ? 'half' : way);
+      // now and then a lid on her back goes up
+      const places = Object.values(T().data)
+          .map(q => q.places && q.places[id])
+          .find(Boolean),
+        t = who ? V.t + (who.seed || 0) * 7 : 0;
+      if (places && who && !V.calm) {
+        const n = Math.floor(t / 11),
+          s = t - n * 11,
+          p = places[(n * 3) % places.length];
+        if (s < 3) put(pre + 'young', s < 0.25 || s > 2.75 ? 'peek' : s < 1 || s > 2.4 ? 'look' : Math.floor(s * 6) % 2 ? 'wave' : 'wave2', p[0], p[1], p[2] || 1);
+      }
+    }
+    if (pose.hats && pose.hats.length) {
+      const [hx, hy, turn = 0, k = 1] = A.hat;
+      hats(c, pose.hats, u, hx, hy, turn, k, pose, z, share);
+    }
+    c.restore();
+    return true;
+  }
+
+  /* ---------- tongues ---------- */
+  // They are laid down when all the animals have been, so nobody sits in front of one. Until then his mouth hangs open round the place where it is
+  // going to be, and what is laid down here goes by where he stood when he was painted: his own dots, from the ground under his middle.
+  const HOLD = 0.1;
+  // Somebody's own space on this canvas. at: where the mouth of q is on it, if it is not the pond: the page has a sheet of glass of its own.
+  function space(c, q, m, at) {
+    const V = TE.scene;
+    if (!at) return m.M;
+    const t = c.getTransform(),
+      p = V.mouthOf(q),
+      [a, b, cx, d, e, f] = m.M.map(v => v / V.dpr),
+      x = e + at[0] - p.x,
+      y = f + at[1] - p.y;
+    return [t.a * a + t.c * b, t.b * a + t.d * b, t.a * cx + t.c * d, t.b * cx + t.d * d, t.a * x + t.c * y + t.e, t.b * x + t.d * y + t.f];
+  }
+  // Where a place on the canvas is, in that space.
+  function into(c, M, x, y) {
+    const t = c.getTransform(),
+      X = t.a * x + t.c * y + t.e - M[4],
+      Y = t.b * x + t.d * y + t.f - M[5],
+      n = M[0] * M[3] - M[1] * M[2] || 1;
+    return [(M[3] * X - M[2] * Y) / n, (M[0] * Y - M[1] * X) / n];
+  }
+  // He has been painted just now, and he is somebody who has a mouth that opens.
+  const ready = q => {
+    const m = minds.get(q);
+    return m && TE.scene.t - m.seen < HOLD && m.H && m.H.rim && m.A.mouth ? m : null;
+  };
+  // so far along a path: [x, y], in units
+  function along(p, s) {
+    let i = 1;
+    while (i < p.at.length - 1 && p.at[i] < s) i++;
+    const t = clamp((s - p.at[i - 1]) / (p.at[i] - p.at[i - 1] || 1));
+    return [lerp(p.line[i - 1][0], p.line[i][0], t), lerp(p.line[i - 1][1], p.line[i][1], t)];
+  }
+  const inks = ink => (!ink || ink === TE.scene.PINK || ink.mid === TE.scene.PINK.mid ? undefined : TE.tongue.paperOf(ink));
+  // One tongue along p, k of the way out, with what is on it. rest: { ink, lag, flies: [[fly, how far along, how large, dx, dy]] }
+  function tongue(c, q, m, M, p, k, load, o = {}) {
+    const { u, lv, H, A, nod } = m,
+      h = { id: m.id, px: u * 100, u, z: m.z, A, grow: 0, warts: 0 },
+      big = has(m.id + '.L.lip') && q.hero,
+      s = p.len * clamp(k),
+      many = o.flies || [];
+    c.save();
+    c.setTransform(...M);
+    c.translate(0, Math.round(nod * u));
+    TE.tongue.draw(c, p, k, {
+      rim: H.rim,
+      roof: H.roof,
+      ink: inks(o.ink),
+      lag: o.lag,
+      home: o.home,
+      size: o.size,
+      rise: o.rise,
+      fly: load ? fly(load) : undefined,
+      lip: big
+        ? (from, to) => {
+            const l = piece(h, 'lip', 'lip' + lv);
+            if (!l) return;
+            c.save();
+            c.beginPath();
+            c.rect(from, -200, to - from, 400);
+            c.clip();
+            c.scale(1 / u, 1 / u);
+            c.drawImage(l.cv, l.x, l.y);
+            c.restore();
+          }
+        : undefined
+    });
+    for (const [f, at, size, dx = 0, dy = 0] of many) {
+      const [x, y] = along(p, Math.min(s, at));
+      TE.flies.drawFly(c, f.id, x * u + dx, y * u + dy, size, 0, Math.sin((f.seed || f.t || 0) * 9) * 0.5, undefined, '', f);
+    }
+    c.restore();
+    m.out = TE.scene.t;
+    m.f = p.f;
+    m.from = p.f;
+    m.way = p.way;
+    m.path = k < 1 ? TE.tongue.short(p, k) : p;
+  }
+  const coatOf = f => (/green|fly1/.test(f.id) ? 'green' : 'blue');
+
+  // A lick (drawTongue in scene.js). g: out, stuck there, and home again with whatever it has caught.
+  P.tongue = function (c, g) {
+    const { q } = g;
+    if (!TE.toads.cutOut(q)) return false;
+    const V = TE.scene,
+      m = ready(q);
+    if (!m) return false;
+    const load = g.hit ? g.load[0] : null,
+      { M } = m,
+      dot = (V.dpr * 100) / 100,
+      lift = Math.round(m.nod * m.u),
+      [x, y] = into(c, M, g.tx, g.ty),
+      wide = load ? load.size : g.target && g.target.size,
+      swings = g.from && g.t < g.out;
+    if (!q.hero && !chosen(q)) return slim(c, q, m, g.tx, g.ty, g.k, g.w, V.ink && V.ink(q), g);
+    const p = TE.tongue.path({ x: 0, y: 0 }, { x, y: y - lift }, 100 * m.u, {
+      id: m.id,
+      fly: wide ? wide * dot : undefined,
+      bare: g.hit && !load,
+      way: g.way,
+      f: g.f
+    });
+    g.way = p.way;
+    g.f = p.f;
+    if (swings && !g.was) g.was = m.path;
+    let path = p,
+      k = g.k;
+    if (swings) {
+      k = 1;
+      if (g.was) path = TE.tongue.bend(g.was, p, 1 - Math.pow(1 - clamp(g.t / g.out), 3));
+    } else if (g.t > g.out) k = lerp(Math.min(1, p.home / p.len), 1, g.k); // it stops where his mouth begins, and not under his feet
+    const gone = 1 - g.k,
+      flies = [],
+      len = path.len * k;
+    // the others that came along with the first, one behind the other, and those that were on it before
+    g.load.slice(1).forEach((f, i) => flies.push([f, len - (i + 1) * Math.min(26, (len * 0.7) / g.load.length), f.size * dot * (0.6 + 0.4 * g.k), (i % 2 ? 1 : -1) * 5 * m.u]));
+    for (const b of g.riders) if (b.t > 0) flies.push([b, len * (1 - clamp(b.t / 0.17)), b.size * dot * (1 - 0.5 * clamp(b.t / 0.17))]);
+    tongue(c, q, m, M, path, k, load, {
+      ink: V.ink && V.ink(q),
+      lag: load ? 0 : g.t < g.out ? 1 : 0.5,
+      size: lerp(1, Math.min(1, 0.45 / path.fk), Math.pow(gone, 0.8)),
+      flies
+    });
+    m.load = load;
+    if (load) m.last = coatOf(load);
+    return true;
+  };
+
+  // There may be two dozen of them at the same time, and nobody looks at one for long: so the nearest few get a whole sheet of paper with a crease
+  // in it, and the others one strip. It comes up from behind his lower lip all the same.
+  const FEW = 4;
+  function chosen(q) {
+    const V = TE.scene,
+      list = V.tongues.filter(g => !g.over && !g.q.hero).map(g => g.q);
+    return list.length <= FEW || list.sort((a, b) => b.v - a.v).indexOf(q) < FEW;
+  }
+  // x, y: where it is going, on this canvas. w: half as wide as it is, in pixels.
+  function slim(c, q, m, x, y, k, w, ink, g) {
+    const { M, u, H, A } = m,
+      V = TE.scene,
+      [X, Y] = into(c, M, x, y),
+      rx = A.mouth.root[0],
+      low = Math.max(...H.rim.map(p => p[1])),
+      high = Math.min(...H.roof.map(p => p[1])),
+      n = H.rim.length - 1,
+      ex = X / u,
+      ey = Y / u,
+      over = ey > H.rim[0][1] && Math.abs(ex) < 140,
+      a = over ? [rx, lerp(high, low, 0.4)] : [rx, low + 4],
+      b = over ? [rx + ex * 0.05, low - 2] : [rx + ex * 0.02, lerp(high, low, 0.35)],
+      d = Math.hypot(ex - b[0], ey - b[1]),
+      tx = lerp(b[0], ex, k),
+      ty = lerp(b[1], ey, k),
+      big = 900;
+    c.save();
+    c.setTransform(...M);
+    if (!over) {
+      c.beginPath();
+      H.rim.forEach((p, i) => (i ? c.lineTo(p[0] * u, p[1] * u) : c.moveTo(p[0] * u, p[1] * u)));
+      c.lineTo(big * u, H.rim[n][1] * u);
+      c.lineTo(big * u, -big * u);
+      c.lineTo(-big * u, -big * u);
+      c.lineTo(-big * u, H.rim[0][1] * u);
+      c.closePath();
+      c.clip();
+    }
+    TE.tongue.strip(
+      c,
+      [
+        [a[0] * u, a[1] * u, 2.1],
+        [b[0] * u, b[1] * u, 1.35],
+        [(b[0] + (tx - b[0]) * 0.15) * u, (b[1] - (over ? -0.3 : 0.42) * d * k) * u, tx * u, ty * u]
+      ],
+      w * V.dpr,
+      ink || V.PINK
+    );
+    if (g && g.load.length)
+      for (const f of g.load) TE.flies.drawFly(c, f.id, tx * u, ty * u, f.size * V.dpr * (0.5 + 0.5 * Math.min(1, k * 1.8)), 0, 0, undefined, '', f);
+    c.restore();
+    m.out = V.t;
+    return true;
+  }
+
+  // The long one, that stays out for as long as somebody holds it (drawLong in scene.js). w: { m, x, y: its end, on: what sticks to it, home }
+  P.long = function (c, w) {
+    const V = TE.scene,
+      q = V.hero;
+    if (!w || !TE.toads.cutOut(q)) return false;
+    const m = ready(q);
+    if (!m) return false;
+    const back = w.home >= 0 && w.from,
+      [x, y] = into(c, m.M, back ? w.from[0] : w.x, back ? w.from[1] : w.y),
+      lift = Math.round(m.nod * m.u),
+      load = w.on[0] && w.on[0].t > 0.02 ? w.on[0] : null,
+      ask = way =>
+        TE.tongue.path({ x: 0, y: 0 }, { x, y: y - lift }, 100 * m.u, { id: m.id, fly: load ? load.size * 0.9 * V.dpr : undefined, bare: !load, way, f: w.f }),
+      S = w.paper || (w.paper = { way: '', since: V.t, bend: null, last: V.t }),
+      dt = clamp(V.t - S.last, 0, 0.05);
+    S.last = V.t;
+    let p = ask(back ? S.way : undefined);
+    // It may go round the other side of his eyes now. It does not jump there.
+    if (!S.way) S.way = p.way;
+    else if (p.way !== S.way && !S.bend) {
+      if (V.t - S.since > 0.06) {
+        S.bend = { from: m.path || p, e: 0 };
+        S.way = p.way;
+      } else p = ask(S.way);
+    } else if (p.way === S.way) S.since = V.t;
+    if (S.bend) {
+      if (p.way !== S.way) p = ask(S.way);
+      S.bend.e = Math.min(1, S.bend.e + dt / 0.09);
+      const e = S.bend.e;
+      if (e < 1) p = TE.tongue.bend(S.bend.from, p, e * e * (3 - 2 * e));
+      else S.bend = null;
+    }
+    w.f = p.f;
+    let k = 1;
+    if (back) k = lerp(1, Math.min(1, p.home / p.len), Math.pow(clamp(w.home / (w.back || 0.17)), 2));
+    else if (w.t < 0.06 && !m.path) k = clamp(w.t / 0.06, 0.1);
+    const flies = [],
+      len = p.len * k,
+      gap = Math.min((V.U * 0.021 * V.dpr) / m.u, (len * 0.8) / Math.max(1, w.on.length));
+    for (let i = w.on.length - 1; i > 0; i--) {
+      const b = w.on[i],
+        near = clamp((len - i * gap) / 40, 0.55, 1);
+      flies.push([b, len - i * gap - 10, b.size * 0.8 * V.dpr * near, Math.sin(i * 2.4) * V.U * 0.011 * V.dpr, Math.cos(i * 2.4) * V.U * 0.009 * V.dpr]);
+    }
+    tongue(c, q, m, m.M, p, k, load, { ink: V.ink && V.ink(q), lag: 0.35, size: back ? lerp(1, Math.min(1, 0.45 / p.fk), Math.pow(1 - k, 0.8)) : 1, flies });
+    m.load = load;
+    if (load) m.last = coatOf(load);
+    if (w.tip) w.tip(c, w);
+    return true;
+  };
+
+  // A tongue on its way to anything else: over his own face, across the page, to the Moon. line: as in scene.js. Only where it ends matters.
+  P.path = function (c, w, line, ink, q = TE.scene.hero) {
+    const V = TE.scene,
+      m = ready(q),
+      p0 = m && V.mouthOf(q),
+      [ex, ey] = line[line.length - 1].slice(line[line.length - 1].length > 3 ? 2 : 0),
+      own = c === V.c;
+    if (!m || (own && Math.hypot(line[0][0] - p0.x, line[0][1] - p0.y) > 0.12 * q.size + 2)) return TE.tongue.strip(c, line, w, ink);
+    if (!q.hero) return slim(c, q, m, ex, ey, 1, w, ink);
+    const M = space(c, q, m, own ? null : line[0]),
+      [x, y] = into(c, M, ex, ey),
+      lift = Math.round(m.nod * m.u),
+      p = TE.tongue.path({ x: 0, y: 0 }, { x, y: y - lift }, 100 * m.u, { id: m.id, bare: true, f: m.f });
+    tongue(c, q, m, M, p, 1, null, { ink, lag: 0.25 });
+    m.load = null;
+    return true;
+  };
+
+  /* ---------- who is who ---------- */
+  // The pond says who it is painting, so that he can be told from a picture of somebody like him.
+  if (root.document)
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!TE.scene || !TE.sheets.any) return;
+      TE.scene.join('pose', (q, pose) => {
+        pose.who = q;
+      });
+    });
+
+  P.big = big;
+  P.mind = mind;
+  P.want = want;
+  Object.assign(P, { has, largeSheet, smallSheet, trace, fly, stand, TAU });
 })(typeof window !== 'undefined' ? window : globalThis);

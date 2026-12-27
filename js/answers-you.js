@@ -264,6 +264,7 @@
           y: p.look.y,
           each: E.map(q => ({ x: lerp(p.look.x, q.x, q.k), y: lerp(p.look.y, q.y, q.k), lid: q.lid, wide: q.wide, sink: q.sink }))
         };
+      p.felt = F; // toes, the end of a tongue: whoever is out of paper has them (paper-toads.js)
       p.squash = (p.squash || 0) + F.sq;
       p.open = Math.max(p.open || 0, F.open > 0.03 ? F.open : 0);
       p.lean = (p.lean || 0) + F.lean;
@@ -305,6 +306,7 @@
   }
 
   function tipOn(c, at, pose, face) {
+    if (TE.toads.cutOut(face.id)) return;
     const k = at.size / 100;
     c.save();
     c.translate(at.x, at.y);
@@ -540,7 +542,7 @@
       return;
     }
     F.wear(p);
-    if (Math.abs(F.toes) > 0.02 && !LOOKS[q.id].custom && !V.calm) {
+    if (Math.abs(F.toes) > 0.02 && !LOOKS[q.id].custom && !V.calm && !TE.toads.cutOut(q)) {
       const c = V.c,
         at = V.place(q),
         s = Math.sign(F.toes),

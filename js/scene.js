@@ -732,7 +732,7 @@
         c.moveTo(...line[0]);
         for (const p of line.slice(1)) p.length > 2 ? c.quadraticCurveTo(...p) : c.lineTo(...p);
       };
-    if (TE.toads.cutOut(q)) return TE.tongue.strip(c, line, w, ink);
+    if (TE.toads.cutOut(q)) return TE.paperToads.path(c, w, line, ink, q);
     w *= ink.k;
     c.lineCap = c.lineJoin = 'round';
     path();
@@ -770,6 +770,7 @@
     c.fill();
   }
   function drawTongue(c, g) {
+    if (TE.paperToads.tongue(c, g)) return;
     const m = g.m,
       dx = g.x - m.x,
       dy = g.y - m.y,
@@ -1440,7 +1441,7 @@
   }
   function drawLong(c) {
     const w = S.whip;
-    if (!w) return;
+    if (!w || TE.paperToads.long(c, w)) return;
     tonguePath(c, S.U * 0.0145 * clamp(S.hero.size / (S.U * 0.23), 0.8, 1.2) * (w.fat || 1), [[w.m.x, w.m.y], [w.cx, w.cy, w.x, w.y]]);
     if (w.tip) w.tip(c, w);
     for (let i = w.on.length - 1; i >= 0; i--) {

@@ -598,7 +598,7 @@
   function arrived() {
     const { casts } = TE.sheetTable;
     for (const id in casts) {
-      large[id] = TE.sheets.has(id + '.L.body') ? paper(casts[id]) : null;
+      large[id] = TE.sheets.has(id + '.L.body') || TE.sheets.has(id + '.L.rest') ? paper(casts[id]) : null;
       small[id] = TE.sheets.has(id + '.P.rest') ? paper(casts[id]) : null;
     }
   }
@@ -2129,6 +2129,7 @@
   // z and side: how far away it sits and which side the Moon is on (light.js). Leave them out for a picture in plain colours.
   function drawToad(c, id, x, y, size, pose = {}, dpr = 1, z = '', side = 1) {
     if (!(size > 0)) return;
+    if (TE.paperToads && TE.paperToads.draw(c, id, x, y, size, pose, dpr, z)) return; // out of paper (paper-toads.js)
     const L = z ? TE.light.look(id, z) : LOOKS[id],
       k = size / 100,
       q = pose.squash || 0,
