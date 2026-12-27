@@ -224,7 +224,12 @@
   };
   // The page has gone and the pond is wider than it was, so the way out is further off than whoever is on his way there thinks.
   P.shoo = () => {
+    if (P.on && TE.finale.on) V.moon.act = ''; // and she is not behind a cloud, nor turned the other way, when everybody has come to look at her
     if (P.on) for (const f of V.flies) if (f.leaving && f.wx > 0) f.wx = V.W + 80;
+  };
+  // On a phone the button that skips it would lie on what he says, so it is at the top, where there is only sky.
+  P.skip = b => {
+    if (P.on && V.W < 640) b.style.cssText = 'bottom: auto; top: max(16px, env(safe-area-inset-top))';
   };
   // It all comes down from above, on one sheet, and goes up again. k: how much of it is there
   P.slide = (c, k, W, H, U, paint) => {
@@ -270,7 +275,19 @@
       c = cv.getContext('2d');
     c.scale(V.dpr, V.dpr);
     TE.toads.drawToad(c, id, half, up, big, { hats, warts: TE.game.derived.warts, look: { x: 0, y: -1 }, whole: true }, V.dpr);
-    return (you = { key, cv: S.shape(cv, col) || cv, x: half, y: up });
+    you = { key, cv: S.shape(cv, col) || cv, x: half, y: up };
+    if (hats.length) {
+      // No light comes through between a hat and the head under it: the Moon in that gap is a mouth, and it grins.
+      const at = TE.toads.at(id, 'hat'),
+        z = you.cv.getContext('2d');
+      z.globalCompositeOperation = 'source-over';
+      z.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
+      z.fillStyle = col;
+      z.beginPath();
+      z.ellipse(half + (at.x * big) / 100, up + ((at.y + 9) * big) / 100, big * 0.17, big * 0.13, 0, 0, Math.PI * 2);
+      z.fill();
+    }
+    return you;
   }
   // Forty-six strips of paper, the longest undermost, all different. Each slides out and in as it is.
   function rays(c, x, y, r, U, t) {

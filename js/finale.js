@@ -677,6 +677,7 @@
   }
   function offerSkip(ms) {
     const b = U.el('button', 'quiet skip', 'Skip');
+    TE.paperEnd.skip(b);
     b.onclick = () => {
       b.remove();
       F.skip = true;

@@ -451,6 +451,16 @@
     }
     return g > 0;
   };
+  // What it is and how far away, on strips of their own at any hour: on a phone there are houses and half the pond behind them. The upper one lies on the lower.
+  const plate = { strip: 2 };
+  P.named = (c, words, far, x, y, z, s) => {
+    if (!P.under()) return false;
+    const n = words.length - 1,
+      row = z * s * 1.14;
+    TE.scene.text(c, x, y + n * row + z * (0.12 + 0.7 * s), far, z * 0.62, '#fff6d6', undefined, 0, plate);
+    for (let i = n; i >= 0; i--) TE.scene.text(c, x, y + i * row, words[i], z * s, '#fff6d6', undefined, 0, plate);
+    return true;
+  };
   // The glass throws its own shadow, to the lower left, like everything else.
   P.under = () => S.any && S.has('glass.rim');
   // What still comes off the thing when your tongue has let go of it: crooked snips. Off the Sun it goes up.  s: how long ago
