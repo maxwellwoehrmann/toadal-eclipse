@@ -1,0 +1,23 @@
+{
+ "key": "page",
+ "passed": false,
+ "state": "Wired in, on branch track-page (last commit 5c39357). Looked at by the artist only, on its own and together with everybody else's work (paper-all of 27 December with the last commits of track-page on top): 320x568, 390x844, 844x390, 820x1180, 1280x800 and 1920x1080, dawn, noon, dusk, night and rain, the ponds new, early6, mid8b, late and later, the opening, the egg and the whole ending.",
+ "files": [
+  "page/page-build.js",
+  "page/page-grain.webp"
+ ],
+ "proof": [
+  "proof/page-1-wide-hours.jpg",
+  "proof/page-2-phone-hours.jpg",
+  "proof/page-3-tabs-2x.jpg",
+  "proof/page-4-dialogs.jpg",
+  "proof/page-5-egg-phone.jpg",
+  "proof/page-6-opening-and-end.jpg",
+  "proof/page-7-touch-focus-2x.jpg",
+  "proof/page-8-other-sizes.jpg"
+ ],
+ "kb": "css/paper.css 159 KB, most of it papers as svg and the grain, all inside the file. It is loaded in the old look as well. node page/page-build.js <game folder> cuts the papers again and writes them between the marks 'baked' in css/paper.css.",
+ "left_out": "The pictures on the dark cards belong to icons. The court (js/court.js) needed no line of its own.",
+ "numbers": "Every hook for the old files is in TE.paperPage, at the end of js/paper-page.js, with a line on what it does.",
+ "weak": "The narrator's strip hides more of the pond than bare letters did, most of all on a telephone. Small numbers by day on the open sky are dark and small. Large gold sums (from 30 px) have no strip. The captions of the round pictures fade by transparency. The prints of Somebody under Callers can hardly be seen on the dark card. The ring of light round the menu button is partly behind the edge of the bank."
+}
