@@ -1713,7 +1713,7 @@
       c.restore();
       return;
     }
-    const m = S.hero,
+    const at = TE.paperPond.glance(S, x, y, r),
       blink = Math.sin(S.t * 0.9) > 0.975 || (act === 'off' && Math.sin(S.t * 2.1) > 0.6);
     for (const e of [-0.27, 0.14]) {
       const ex = x + e * r,
@@ -1734,10 +1734,8 @@
         oval(c, ex, ey, z, z);
         c.fillStyle = '#fffef6';
         c.fill();
-        const dx = m.x - ex,
-          dy = m.y - ey,
-          q = Math.hypot(dx, dy) || 1;
-        oval(c, ex + (dx / q) * z * 0.4, ey + (dy / q) * z * 0.4, z * 0.5, z * 0.5);
+        const [dx, dy] = at[e < 0 ? 0 : 1];
+        oval(c, ex + dx * z * 0.4, ey + dy * z * 0.4, z * 0.5, z * 0.5);
         c.fillStyle = '#3a3220';
         c.fill();
       }
@@ -2766,6 +2764,7 @@
         moonFace(k, W, H, U);
         paint('moon', k);
       });
+      R.before(c, W, H, U); // from here on everything that is in the sky: it is all nearer than she is
       if (S.overSky) S.overSky(c, W, H, U);
       B.sky(c, W, H, env);
       R.over(c, W, H, U);
