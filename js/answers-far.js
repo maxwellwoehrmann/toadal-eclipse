@@ -848,6 +848,7 @@
           r = z * 1.9,
           k = V.play[id].glow / 0.75,
           g = c.createRadialGradient(x, y - z * 0.42, z * 0.1, x, y - z * 0.42, r);
+        if (TE.paperPond.gleam(c, x, y - z * 0.42, r * 0.8, 0.8 * k, '#ffd482', 1)) continue;
         g.addColorStop(0, `rgba(255,222,140,${0.62 * k})`);
         g.addColorStop(0.4, `rgba(255,196,96,${0.3 * k})`);
         g.addColorStop(1, 'rgba(255,190,90,0)');

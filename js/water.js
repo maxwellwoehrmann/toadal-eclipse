@@ -74,6 +74,7 @@
     if (L === lamp) return C;
     lamp = L;
     const snow = mix(mix('#ffffff', '#fdeeee', L.dusk), '#b4d0e8', L.night);
+    if (TE.paperPond.now) return (C = TE.paperPond.wet(L, mix, snow));
     return (C = {
       drop: mix('#bfe9dc', L.water[0], 0.12),
       shine: '#f6fffb',
@@ -955,7 +956,7 @@
     drawSome(c, U, under.length ? tads.filter(q => !under.includes(q)) : tads, 0.88 * left);
   }
   function drawSome(c, U, list, see) {
-    if (!list.length) return;
+    if (!list.length || TE.paperPond.tadpoles(c, list, see)) return;
     const z0 = U * 0.0088,
       flat = 0.62,
       at = (q, x, y) => {
@@ -1516,7 +1517,7 @@
     drawHoles(c, W, H, U);
     drawWake(c, W, H, U);
     if (TE.paperFx.dots(c, dots, drops)) return void drawTads(c, W, H, U);
-    if (dots.length) {
+    if (dots.length && !TE.paperPond.rings(c, dots, V.t)) {
       for (let b = 0; b < 3; b++) {
         c.beginPath();
         for (const d of dots) {

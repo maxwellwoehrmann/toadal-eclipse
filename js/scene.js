@@ -1659,7 +1659,7 @@
 
   // Once your tongue is as long as it is wide, the Moon notices. Then it starts trying things.
   function moonFace(c, W, H, U) {
-    if (S.moon.gone || S.moon.up) return;
+    if (S.moon.gone || S.moon.up || TE.paperPond.face(c, S, W, H, U)) return;
     const D = G().derived,
       act = S.moon.act,
       u = Math.min(W, H * 1.15),
@@ -2307,6 +2307,7 @@
     things.clear();
   }
   function padStamp(c, x, y, r, notch, z = 'near', side = 1, now) {
+    if (TE.paperPond.pad(c, x, y, r, { notch, z, now, k: S.padK })) return;
     forget();
     const R = Math.max(4, Math.ceil(r / 4) * 4), // a few sizes, so that nobody needs a new one for being a little smaller
       key = R + ':' + notch.toFixed(2);
@@ -2367,7 +2368,7 @@
   const leafOf = q => whereOn(q, q.hero ? 'leaf' : 'pad'),
     lotusAt = () => {
       const { x, y, rx } = leafOf(S.hero);
-      return [x + rx - S.hero.size * 0.02, y + S.hero.size * 0.05];
+      return [x + rx + S.hero.size * (TE.paperPond.now ? 0.17 : -0.02), y + S.hero.size * 0.05];
     };
   function leaf(c, q, dip = 0) {
     const { x, y, rx } = leafOf(q),
@@ -2408,7 +2409,7 @@
         m = mix(L.sky[2], L.glow, 0.35);
       k.setTransform(1, 0, 0, 1, 0, 0);
       k.globalCompositeOperation = 'source-atop';
-      k.fillStyle = alpha(tone, much);
+      k.fillStyle = alpha(tone, TE.paperPond.now ? 0 : much);
       k.fillRect(0, 0, w, h);
       if (L.shade > 0.01) {
         k.fillStyle = alpha('#04222f', L.shade * 0.7);
@@ -2418,6 +2419,7 @@
       k.setTransform(S.dpr, 0, 0, S.dpr, 0, -top * S.dpr);
       golden(k, W, H, U);
       k.setTransform(1, 0, 0, 1, 0, 0);
+      if (TE.paperPond.now) return void c.drawImage(bank.cv, 0, top, bank.cv.width / S.dpr, tall);
       const g = k.createLinearGradient(0, y - z * 0.15, 0, y + z * 0.05);
       g.addColorStop(0, alpha(m, 0));
       g.addColorStop(0.72, alpha(m, 0.3 - 0.1 * L.night));
@@ -2617,11 +2619,12 @@
         ][i];
         const p = way('cow', i),
           x = k[0] * W + p.x,
+          far = TE.paperPond.now ? 0.55 : 1, // out of paper they stand by the house, and are no higher than its door
           y = hz + U * 0.012 + p.y,
           play = S.play['cow' + i];
         if (p.gone) continue;
-        I.drawCow(c, x, y, U * k[1], S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p);
-        S.cowAt.push([x, y, U * k[1]]);
+        I.drawCow(c, x, y, U * k[1] * far, S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p);
+        S.cowAt.push([x, y, U * k[1] * far]);
       }
     if (!S.cowAt.length) S.cowSeat = null;
     else
@@ -2753,7 +2756,7 @@
       for (const r of S.rings)
         if (r.t > 0) {
           const k = r.t / 1.1;
-          if (TE.paperFx.ring(c, r.x, r.y, r.r * (0.5 + k * 1.5), k, Math.floor(r.x) & 1)) continue;
+          if (TE.paperFx.ring(c, r.x, r.y, r.r * (0.5 + k * 1.5), k, Math.floor(r.x) & 1) || TE.paperPond.ring(c, r.x, r.y, r.r * (0.5 + k * 1.5), k)) continue;
           c.beginPath();
           c.ellipse(r.x, r.y, r.r * (0.5 + k * 1.5), r.r * (0.5 + k * 1.5) * 0.32, 0, 0, TAU);
           c.strokeStyle = `rgba(236,255,240,${(1 - k) * 0.6})`;
@@ -2798,13 +2801,13 @@
           c.beginPath();
           c.ellipse(q.x, q.y + z * 0.02, z * 0.8, z * 0.15, 0, 0, TAU);
           c.fillStyle = 'rgba(3,40,42,.35)';
-          c.fill();
+          TE.paperPond.shadow(c, q.x, q.y + z * 0.02, z * 1.7) || c.fill();
         } else leaf(c, q, q.dip);
         if (q.hero && st.pond === 'garden') {
           const open = Math.round(10 * (1 - 0.62 * B.light().night) * (S.lotus === undefined ? 1 : S.lotus)) / 10; // it shuts at night, and when it is touched
           c.globalAlpha = S.seen;
           const [x, y] = lotusAt();
-          thing(c, 'lotus' + open, x, y, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), {
+          TE.paperPond.lotus(c, x, y, q.size * 0.3, open) || thing(c, 'lotus' + open, x, y, q.size * 0.3, [-1.1, -1.1, 2.2, 1.35], (k, s) => TE.backdrop.lotus(k, 0, 0, s, open), {
             z: 'hero',
             own: 0.7,
             plain: 0.7

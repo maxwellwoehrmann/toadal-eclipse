@@ -546,6 +546,7 @@
     c.globalAlpha = 1;
   }
   const lamp = (c, x, y, w, h, a) => {
+    if (TE.paperPond.gleam(c, x, y, w * 0.36, clamp(a, 0, 1) * 0.55, '#eaf4c4', h / w)) return;
     if (!glow) glow = spot(128, 128, [[0, '#faffe2'], [0.3, 'rgba(236,250,206,.5)'], [0.62, 'rgba(212,242,196,.15)'], [1, 'rgba(204,240,196,0)']]);
     c.globalAlpha = clamp(a, 0, 1);
     c.drawImage(glow, x - w / 2, y - h / 2, w, h);
