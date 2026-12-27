@@ -175,7 +175,7 @@
     if (p < 1 && !calm) {
       c.beginPath();
       for (let i = 0; i < 5; i++) c.lineTo(...on(clamp(p - 0.05 + i * 0.025, 0, k)));
-      c.lineWidth = Math.max(2.2, U * 0.0052);
+      c.lineWidth = Math.max(1.7, U * 0.0034); // hardly wider than the thread: it is light and not a stick
       c.strokeStyle = '#fffaf0';
       c.stroke();
     }
