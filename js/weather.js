@@ -139,6 +139,7 @@
     const [x, y, s] = moonAt(),
       r = V.moon.r * Math.min(W, H * 1.15) * s,
       glow = 1 - clamp(V.moon.up.t / RISE, 0, 1);
+    if (TE.paperPond.rising(c, x, y, r, glow, V)) return;
     c.globalAlpha = glow;
     c.drawImage(TE.light.glow(), x - r * 2.6, y - r * 2.6, r * 5.2, r * 5.2);
     c.globalAlpha = 1;

@@ -953,7 +953,7 @@
     drawSome(c, U, under.length ? tads.filter(q => !under.includes(q)) : tads, 0.88 * left);
   }
   function drawSome(c, U, list, see) {
-    if (!list.length) return;
+    if (!list.length || TE.paperPond.tadpoles(c, list, see)) return;
     const z0 = U * 0.0088,
       flat = 0.62,
       at = (q, x, y) => {

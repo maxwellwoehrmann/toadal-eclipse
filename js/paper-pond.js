@@ -253,8 +253,10 @@
   const PONDS = {
     garden: {
       hours: () => D('light').hours,
-      sheets: h => ['garden', 'garden-paper', 'garden-' + h, 'water', 'water-' + h, 'water-green-' + h],
+      sheets: h => ['garden', 'garden-paper', 'moon', 'garden-' + h, 'water', 'water-' + h, 'water-green-' + h],
       water: h => 'water.paper@' + h,
+      pads: { leaf: 'pad.leaf', yours: 'pad.yours' },
+      reeds: true,
       land: gardenLand,
       far: gardenFar,
       roof: gardenRoof,
@@ -532,6 +534,456 @@
     }
   }
 
+  /* ---------- small pieces in the light of the hour ---------- */
+  // Pads, reeds and whatever else there is one picture of for every hour. Between two hours a piece is mixed of both in twelve steps, a few pieces
+  // in each frame. P.now: which pond somebody has just laid, and at what hour.
+  P.now = null;
+  const bits = new Map();
+  let budget = 0;
+  // Two pictures laid over each other with a common corner: so much of A, and so much of B.
+  function between2(A, B, ka, kb, how, mid) {
+    const x = Math.min(A.x, B.x),
+      y = Math.min(A.y, B.y),
+      w = Math.max(A.x + A.cv.width, B.x + B.cv.width) - x,
+      h = Math.max(A.y + A.cv.height, B.y + B.cv.height) - y,
+      cv = mid && mid.width === w && mid.height === h ? mid : make(w, h),
+      c = cv.getContext('2d');
+    c.globalCompositeOperation = 'source-over';
+    c.clearRect(0, 0, w, h);
+    c.globalAlpha = ka;
+    c.drawImage(A.cv, A.x - x, A.y - y);
+    c.globalCompositeOperation = how;
+    c.globalAlpha = kb;
+    c.drawImage(B.cv, B.x - x, B.y - y);
+    return { cv, x, y };
+  }
+  // id without its hour. z: dots for one unit. shade: what lies under it, [id, alpha], in the same picture
+  function bit(id, frame, z, shade) {
+    const { a, b, k } = P.now.q,
+      n = b ? Math.round(k * 12) : 0,
+      key = id + '#' + frame + '@' + z.toFixed(3) + (shade ? 's' : ''),
+      at = a + (n ? b + n : ''),
+      had = bits.get(key);
+    if (had && (had.at === at || budget <= 0)) return had.pic;
+    const one = h => {
+      const q = TE.sheets.cut(id + '@' + h, z, frame, 1);
+      if (!q || !shade) return q;
+      const s = TE.sheets.cut(shade[0], z, frame, 1);
+      return s ? between2(s, q, shade[1], 1, 'source-over') : q;
+    };
+    const A = n < 12 && one(a),
+      B = n && one(b);
+    if (!A && !B) return had ? had.pic : null;
+    if (had) budget--;
+    if (bits.size > 260) bits.clear();
+    const pic = A && B ? between2(A, B, 1 - n / 12, n / 12, 'lighter', had && had.own) : A || B;
+    bits.set(key, { at: A || n === 12 || !n ? at : '', pic, own: A && B ? pic.cv : null });
+    return pic;
+  }
+  // One of them, dot on dot if nobody has turned anything. s: how many times as large.
+  function put(c, q, x, y, dpr, s = 1, turn = 0) {
+    const m = c.getTransform();
+    c.save();
+    if (s === 1 && !turn && !m.b && !m.c && Math.abs(m.a - dpr) < 1e-6) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.drawImage(q.cv, Math.round(m.e + x * m.a) + q.x, Math.round(m.f + y * m.d) + q.y);
+    } else {
+      c.translate(x, y);
+      if (turn) c.rotate(turn);
+      c.scale(s / dpr, s / dpr);
+      c.drawImage(q.cv, q.x, q.y);
+    }
+    c.restore();
+  }
+  // Is it a place with leaves of this kind, and have they come?
+  const green = () => P.now && P.now.pads && TE.sheets.has(P.now.pads.leaf + '.mid@' + P.now.q.a);
+
+  /* ---------- pads, and the flower ---------- */
+  // r: half its width. o: { z: how far away (light.js), notch: which one of the three, now: { k, a }: it is coming up, or going over }
+  P.pad = (c, x, y, r, o = {}) => {
+    if (!green()) return false;
+    const W = D('water').pads,
+      m = c.getTransform(),
+      dpr = Math.hypot(m.a, m.b) || 1,
+      { now } = o,
+      yours = o.z === 'hero' || r > P.now.U * 0.17,
+      row = yours ? 'yours' : o.z === 'far' ? 'far' : o.z === 'mid' ? 'mid' : 'near',
+      R = Math.max(2, Math.round((r * dpr) / 2) * 2), // a few sizes, so that nobody needs a new one for being a little smaller
+      s = (o.k === undefined ? 1 : o.k) * (now ? now.k : 1),
+      { leaf, yours: own } = P.now.pads,
+      id = yours ? own : leaf + '.' + row,
+      f = yours ? 0 : Math.abs(Math.round((o.notch || 0) * 7)) % 3,
+      z = R / W[row].rx,
+      under = yours ? 'pad.yours.shadow' : 'pad.shadow.' + row;
+    if (s < 0.03) return true;
+    if (now && now.a) {
+      const sh = TE.sheets.cut(under, z, f, 1),
+        q = bit(id, f, z);
+      if (!q) return false;
+      c.save();
+      c.globalAlpha *= W.shadow;
+      if (sh) put(c, sh, x, y, dpr, s);
+      c.restore();
+      put(c, q, x, y, dpr, s, now.a);
+      return true;
+    }
+    const q = bit(id, f, z, [under, W.shadow]);
+    if (!q) return false;
+    put(c, q, x, y, dpr, s);
+    return true;
+  };
+  // Under somebody who sits in the water, or on the bank: one flat sheet of dark, to the lower left.
+  P.shadow = (c, x, y, wide, much = 0.42) => {
+    if (!P.now) return false;
+    c.save();
+    c.globalAlpha *= much;
+    c.fillStyle = '#06151b';
+    c.beginPath();
+    c.ellipse(x - wide * 0.05, y, wide / 2, wide * 0.09, 0, 0, 7);
+    c.fill();
+    c.restore();
+    return true;
+  };
+  // The lily at the edge of your leaf, on a small one of its own. open: 0 to 1.
+  P.lotus = (c, x, y, size, open) => {
+    if (!P.now || !TE.sheets.has('lotus') || !TE.sheets.has('lotus.pad@' + P.now.q.a)) return false;
+    const { pad, on } = D('water').lotus,
+      m = c.getTransform(),
+      dpr = Math.hypot(m.a, m.b) || 1,
+      k = (size * 1.15) / 50, // the flower is fifty units wide
+      z = k * pad,
+      q = bit('lotus.pad', 0, z * dpr, ['lotus.pad.shadow', D('water').pads.shadow]);
+    if (!q) return false;
+    put(c, q, x, y, dpr);
+    TE.sheets.draw(c, 'lotus', x + on[0] * z, y + on[1] * z, k, { units: 1, frame: Math.round(clamp(open) * 4), z: 'hero' });
+    return true;
+  };
+
+  /* ---------- reeds ---------- */
+  // What stands in the two corners. Each corner is a picture of its own, and it is only laid anew when one of the reeds has moved by a dot.
+  const corners = [{}, {}];
+  // Bent as scissors do it: the picture is cut level into slices, and each is pushed to the side until its foot is where the one below ends.
+  // tip: how far to the side it ends, push: how much of that somebody is doing. What is bent over is not as tall. In dots.
+  const off = s => (s <= 0 ? 0 : s ** 1.75);
+  function bend(c, q, x, y, h, tip, push) {
+    const n = Math.abs(tip) > h * 0.16 ? 7 : 4,
+      low = 1 - Math.min(0.3, (push * push * 0.45) / (h * h)),
+      w = q.cv.width,
+      foot = -q.y;
+    for (let i = 0; i < n; i++) {
+      const s0 = i / n,
+        s1 = (i + 1) / n,
+        o0 = off(s0) * tip,
+        lean = (off(s1) * tip - o0) / (h * (s1 - s0)),
+        a = i === n - 1 ? 0 : Math.max(0, Math.round(foot - s1 * h)),
+        b = i ? Math.round(foot - s0 * h) : q.cv.height;
+      if (b <= a) continue;
+      // the cuts lie on whole dots, so the slices need not lie over each other: where they do there is a dash
+      const side = r => o0 + lean * (foot - r - s0 * h),
+        top = Math.round(y - (foot - a) * low),
+        end = Math.round(y - (foot - b) * low);
+      if (end <= top) continue;
+      c.save();
+      c.transform(1, 0, (side(b) - side(a)) / (end - top), 1, x + side(b), end);
+      c.drawImage(q.cv, 0, a, w, b - a, q.x, top - end, w, end - top);
+      c.restore();
+    }
+    return [x + tip, y - h * low, Math.atan(((off(1) - off(1 - 1 / n)) * n * tip) / h) * 0.9];
+  }
+  P.front = (c, W, H, s) => {
+    const N = P.now;
+    if (!N || !N.reeds || !TE.sheets.has('reed.blade@' + N.q.a)) return false;
+    const R = D('water').reeds,
+      { u, dpr } = N,
+      z = u * dpr,
+      wide = Math.ceil(230 * z),
+      tall = Math.ceil(570 * z),
+      stem = TE.backdrop.stem,
+      sway = i => Math.sin(s.t * 0.8 + i * 1.3) * (s.calm ? 2 : 4.4) * u,
+      lies = [[], []];
+    R.list.forEach(([side, kind, f, x, lean], i) => {
+      const rush = kind === 'rush',
+        h = (rush ? R.rushes[f] : R.blades[f]) * u,
+        X = side ? W - x * u : x * u,
+        q = stem(X, H + 3 * u, h, lean * u + sway(i), 0, 0, rush ? 'cattail' : '');
+      lies[side].push([rush, f, X, h, q.tip === undefined ? lean * u + sway(i) : q.tip, q.push || 0, q.bare || 0]);
+    });
+    const hour = N.q.a + (N.q.b ? N.q.b + Math.round(N.q.k * 12) : '');
+    lies.forEach((list, side) => {
+      const M = corners[side],
+        size = [z.toFixed(3), wide, tall, hour].join(),
+        // how far the one has moved that has moved most
+        far = M.size !== size ? 99 : Math.max(...list.map((q, i) => Math.abs(q[4] + q[5] - M.list[i][4] - M.list[i][5]) * dpr + (q[6] !== M.list[i][6] ? 9 : 0))),
+        pushed = list.some(q => q[5]);
+      if (far > 0.5 && (far > 9 || pushed || s.t - M.at > 0.066 || s.t < M.at)) {
+        Object.assign(M, { size, list, at: s.t });
+        if (!M.cv || M.cv.width !== wide || M.cv.height !== tall) M.cv = make(wide, tall);
+        const k = M.cv.getContext('2d'),
+          left = side ? W * dpr - wide : 0;
+        k.setTransform(1, 0, 0, 1, 0, 0);
+        k.clearRect(0, 0, wide, tall);
+        for (const [rush, f, X, h, tip, push, bare] of list) {
+          const q = bit(rush ? 'reed.bare' : 'reed.blade', f, z);
+          if (!q) continue;
+          const end = bend(k, q, X * dpr - left, tall + 3 * z, h * dpr, (tip + push) * dpr, push * dpr);
+          if (!rush) continue;
+          const n = R.heads.filter(v => v <= 1 - bare + 1e-6).length - 1, // it burst, and this is the next one
+            head = n >= 0 && bit('reed.head.' + (f + 1), n, z);
+          if (!head) continue;
+          k.save();
+          k.translate(end[0] + R.tips[f] * z, end[1]);
+          k.rotate(end[2]);
+          k.drawImage(head.cv, head.x, head.y);
+          k.restore();
+        }
+      }
+      if (M.cv) c.drawImage(M.cv, side ? W - wide / dpr : 0, H - tall / dpr, wide / dpr, tall / dpr);
+    });
+    return true;
+  };
+
+  /* ---------- the Moon ---------- */
+  // She is asleep. She sleeps lightly: when a tongue comes near her, or a finger, or a Stretch that nobody has made before, one lid goes up, she looks
+  // at it for a moment, and down it goes again. Once a tongue is as long as she is wide both of them stay half open.
+  const NOTICE = 3474800,
+    KINDS = ['harvest', 'blue', 'honey', 'paper', 'super'],
+    her = { taps: -1, reach: 0, until: -1, side: 'l' };
+  const game = () => TE.game && TE.game.state;
+  // which Moon it is, after the first one has been eaten
+  const kindOf = () => {
+    const k = game() && game().moonType;
+    if (!KINDS.includes(k)) return '';
+    TE.sheets.want('moon-' + k, 'moon-kind');
+    return TE.sheets.has('moon.' + k) ? k : '';
+  };
+  const circle = (c, x, y, r) => {
+    c.beginPath();
+    c.arc(x, y, r, 0, 7);
+  };
+  // Tonight's phase: a piece of dark sky lies over her, half a disc and half an ellipse of it, with an edge that can be seen. how: { e: degrees since she
+  // was new, side: which way round she is where the player lives }, full: 0 to 1, she is filling up.
+  function phasePaper(c, x, y, r, how, full, list, dpr) {
+    const k = lerp(Math.cos((how.e * Math.PI) / 180), -1, full);
+    if (k < -0.97) return;
+    const pts = [],
+      R = r * 1.012,
+      turn = 0.32 * how.side,
+      put = (a, b) => pts.push([(a * how.side * Math.cos(turn) - b * Math.sin(turn)) * R, (a * how.side * Math.sin(turn) + b * Math.cos(turn)) * R]);
+    for (let i = 0; i <= 14; i++) put(-Math.sin((i / 14) * Math.PI), -Math.cos((i / 14) * Math.PI));
+    for (let i = 1; i < 14; i++) put(Math.sin((i / 14) * Math.PI) * k, Math.cos((i / 14) * Math.PI));
+    c.save();
+    circle(c, x, y, r * 0.995);
+    c.clip();
+    const u = r / 84;
+    sheet(c, (p, dx, dy) => pts.forEach(([a, b], i) => (i ? p.lineTo(x + a + dx, y + b + dy) : p.moveTo(x + a + dx, y + b + dy))), mix(list.rings[0], list.rings[2], 0.55), {
+      u,
+      list,
+      dpr,
+      lift: 2.4,
+      edge: 0.9,
+      shine: 0.34,
+      kind: 'roll',
+      tk: 0.5
+    });
+    c.restore();
+  }
+  // She herself, without a face, r pixels in radius.
+  P.disc = (c, x, y, r, dpr, o = {}) => {
+    const N = P.now;
+    if (!TE.sheets.has('moon.disc@' + ((N && N.q.a) || 'dusk'))) return false;
+    const z = (r * dpr) / 100,
+      kind = o.red && TE.sheets.has('moon.red') ? 'red' : kindOf(),
+      q = kind ? TE.sheets.cut('moon.' + kind, z, 0, 1) : N ? bit('moon.disc', 0, z) : TE.sheets.cut('moon.disc@dusk', z, 0, 1);
+    if (!q) return false;
+    put(c, q, x, y, dpr);
+    if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r, o.how, o.full || 0, N.list, dpr);
+    return true;
+  };
+  // Her eyes and her mouth. eyes: { l, r }: 'shut', or 'half' or 'wide' and which of the six ways they look
+  function features(c, x, y, r, dpr, eyes, mouth = 0) {
+    const z = (r * dpr) / 100,
+      kind = kindOf();
+    for (const s of ['l', 'r']) {
+      const id = 'moon.eye.' + s,
+        n = TE.sheetTable.things[id].names.indexOf(eyes[s]),
+        q = TE.sheets.cut(id, z, Math.max(0, n), 1);
+      if (q) put(c, kind && kind !== 'super' ? dyedLid(q, kind) : q, x, y, dpr);
+    }
+    const m = TE.sheets.cut('moon.mouth', z, mouth, 1);
+    if (m) put(c, m, x, y, dpr);
+  }
+  // her lids are of the same paper as she is
+  const lids = new Map(),
+    PAPER = { harvest: '#e6b566', blue: '#bcd6dc', honey: '#f1d596', paper: '#f4eedb' };
+  function dyedLid(q, kind) {
+    const key = q.key + kind;
+    let s = lids.get(key);
+    if (!s) {
+      const cv = make(q.cv.width, q.cv.height),
+        c = cv.getContext('2d');
+      c.drawImage(q.cv, 0, 0);
+      c.globalCompositeOperation = 'source-atop';
+      c.globalAlpha = 0.55;
+      c.fillStyle = PAPER[kind];
+      c.fillRect(0, 0, cv.width, cv.height);
+      if (lids.size > 60) lids.clear();
+      lids.set(key, (s = { cv, x: q.x, y: q.y }));
+    }
+    return s;
+  }
+  // Which of the six ways somebody looks who looks from here to there.
+  function wayTo(dx, dy) {
+    const { looks } = D('moon'),
+      d = Math.hypot(dx, dy) || 1;
+    let best = 0,
+      most = -9;
+    looks.forEach(([a, b], i) => {
+      const v = (a * dx + b * dy) / Math.hypot(a, b) / d;
+      if (v > most) [most, best] = [v, i];
+    });
+    return best + 1;
+  }
+  // Has something come near her? S: the scene.
+  function listen(S, x, y, r) {
+    const st = game(),
+      D = TE.game.derived;
+    if (her.taps < 0 || st.life.moonTaps < her.taps) [her.taps, her.reach] = [st.life.moonTaps, D.reach];
+    let what = 0;
+    if (st.life.moonTaps > her.taps) what = 1;
+    if (D.reach > her.reach * 1.0001) what = 1;
+    her.taps = st.life.moonTaps;
+    her.reach = Math.max(her.reach, D.reach);
+    for (const g of S.tongues) if (Math.hypot(g.x - x, g.y - y) < r * 2.1) what = 1;
+    if (what && S.t > her.until + 1.5) her.side = 'l';
+    if (what) her.until = S.t + (S.calm ? 1.1 : 1.7);
+    if (S.t < her.until - 9) her.until = -1;
+  }
+  // Everything scene.js knows about her. Says no if there is something that has not come yet, and then she is painted as she was.
+  P.face = (c, S, W, H, U) => {
+    if (!P.now || !TE.sheets.has('moon.eye.l')) return false;
+    const reach = TE.game.derived.reach,
+      awake = reach >= NOTICE,
+      act = S.moon.act;
+    if (awake || act || game().life.eclipses) TE.sheets.want('moon-acts');
+    const dpr = P.now.dpr,
+      x = S.moon.x * W,
+      y = S.moon.y * H,
+      r = S.moon.r * U,
+      z = (r * dpr) / 100,
+      lay = (id, n = 0) => {
+        const q = TE.sheets.cut(id, z, n, 1);
+        if (q) put(c, q, x, y, dpr);
+      };
+    if (act && act !== 'rock' && !TE.sheets.has('moon.' + act)) return false;
+    listen(S, x, y, r);
+    if (act === 'back') return lay('moon.back'), true;
+    const blink = Math.sin(S.t * 0.9) > 0.975;
+    if (act === 'off') return lay('moon.off', blink || Math.sin(S.t * 2.1) > 0.6 ? 1 : 0), true;
+    const m = S.hero || { x: W / 2, y: H * 0.8 },
+      way = wayTo(m.x - x, m.y - y),
+      half = 'half.' + way,
+      eyes = { l: 'shut', r: 'shut' };
+    if (S.moon.wide) eyes.l = eyes.r = 'wide.' + way;
+    else if (awake || act) eyes.l = eyes.r = blink ? 'shut' : half;
+    else if (S.t < her.until) eyes[her.side] = half;
+    features(c, x, y, r, dpr, eyes);
+    if (act === 'lamp') lay('moon.lamp');
+    if (act === 'cloud') lay('moon.cloud');
+    return true;
+  };
+  // Without a face, for whoever has always taken her from backdrop.js: her radius is 0.47 of the picture.
+  let sprite = null,
+    spriteOf = '';
+  P.moonSprite = () => {
+    if (!TE.sheets.any || !TE.sheets.has('moon.disc@night')) return null;
+    const key = kindOf();
+    if (!sprite || spriteOf !== key) {
+      const z = (512 * 0.47) / 100,
+        q = TE.sheets.cut(key ? 'moon.' + key : 'moon.disc@night', z, 0, 1);
+      sprite = make(512, 512);
+      sprite.getContext('2d').drawImage(q.cv, 256 + q.x, 256 + q.y);
+      spriteOf = key;
+    }
+    return sprite;
+  };
+  // She goes up again, and has her two sheets of light with her. much: how much of that there still is.
+  P.rising = (c, x, y, r, much, S) => {
+    const N = P.now;
+    if (!N || !TE.sheets.has('moon.disc@' + N.q.a)) return false;
+    D('garden')
+      .rings.filter(q => q.group !== 'far')
+      .slice(much > 0.5 ? 0 : 1)
+      .forEach(q =>
+        sheet(c, (p, dx, dy) => trace(p, q.line, x + dx, y + dy, r / 84), N.list.rings[q.paint], { u: N.place.u, list: N.list, dpr: N.dpr, lift: q.lift, edge: q.edge, shine: q.shine })
+      );
+    P.disc(c, x, y, r, N.dpr, { how: S.moon.how, full: S.moon.full });
+    return true;
+  };
+  // After you have licked her she throws something. It is a lump of herself.
+  let thrown = -9;
+  function rock(c, S, W, H, U) {
+    if (S.moon.act !== 'rock') return (thrown = -9);
+    if (thrown < 0) thrown = S.t;
+    const k = (S.t - thrown) / 0.7;
+    if (k > 1) return;
+    const x = lerp(S.moon.x * W, W * 0.62, k),
+      y = lerp(S.moon.y * H, S.waterY(0.4), k * k) - Math.sin(k * Math.PI) * U * 0.05,
+      r = U * lerp(0.03, 0.06, k),
+      a = k * 5,
+      N = P.now,
+      lump = [-88, -30, -50, -82, 20, -92, 78, -54, 96, 10, 58, 74, -6, 92, -70, 62];
+    sheet(
+      c,
+      (p, dx, dy) => {
+        for (let i = 0; i < lump.length; i += 2) {
+          const X = x + dx + ((lump[i] * Math.cos(a) - lump[i + 1] * Math.sin(a)) * r) / 100,
+            Y = y + dy + ((lump[i] * Math.sin(a) + lump[i + 1] * Math.cos(a)) * r) / 100;
+          i ? p.lineTo(X, Y) : p.moveTo(X, Y);
+        }
+        p.closePath();
+      },
+      N.list.moon,
+      { u: N.place.u, list: N.list, dpr: N.dpr, lift: 5, edge: 1.2, shine: 0.5, kind: 'sponge', tk: 0.8 }
+    );
+  }
+
+  /* ---------- in the water ---------- */
+  // Tadpoles: a body, and a tail that beats. list: as water.js has them.
+  P.tadpoles = (c, list, see) => {
+    if (!P.now || !TE.sheets.has('tadpole.body')) return false;
+    const T = D('water').tadpole;
+    for (const q of list) {
+      const z = T.unit * P.now.U * q.k * q.in,
+        f = q.legs ? (q.legs < 0.7 ? 1 : 2) : 0;
+      if (z <= 0) continue;
+      c.save();
+      c.globalAlpha *= see;
+      c.translate(q.x, q.y);
+      c.scale(1, T.flat);
+      c.rotate(q.a);
+      c.save();
+      c.translate(T.joint[0] * z, T.joint[1] * z);
+      c.rotate(Math.sin(q.wag) * T.wag);
+      stamp(c, 'tadpole.tail', 0, 0, z, { frame: f });
+      c.restore();
+      stamp(c, 'tadpole.body', 0, 0, z, { frame: f });
+      c.restore();
+    }
+    return true;
+  };
+  // A ring on the water: cut out of the paper of the light, wide at first and thin in the end, and then it is over. k: 0 to 1.
+  P.ring = (c, x, y, r, k, thick = 1) => {
+    if (!P.now) return false;
+    const w = Math.max(0, (1 - k) ** 0.7) * thick * Math.max(1.2, 2.6 * P.now.u);
+    if (w < 0.25) return true;
+    c.beginPath();
+    c.ellipse(x, y, r, r * 0.32, 0, 0, 7);
+    c.ellipse(x + w * 0.2, y + w * 0.12, Math.max(0, r - w), Math.max(0, r * 0.32 - w * 0.6), 0, 7, 0, true);
+    c.fillStyle = P.now.light;
+    c.fill();
+    return true;
+  };
+
   /* ---------- in front of the old backdrop ---------- */
   function over(old) {
     let g = null, // the pond there is
@@ -571,7 +1023,7 @@
     function back(c, W, H, s) {
       if (!usable(s)) {
         on = false;
-        g = next = was = trip = null;
+        g = next = was = trip = P.now = null;
         return old.back(c, W, H, s);
       }
       const jump = last && on ? Math.abs(s.time - last.time) : 0;
@@ -606,6 +1058,7 @@
       }
       if (!g) {
         on = false;
+        P.now = null;
         return old.back(c, W, H, s);
       }
       on = true;
@@ -656,6 +1109,9 @@
       if (!trip) L = !L || JSON.stringify(goal) !== JSON.stringify(L) ? goal : L;
       if (can) g.shown = q;
       if (g.shown && ready(g, g.shown.a)) lay(g, s, g.shown);
+      budget = 3;
+      const lies = g.shown || q;
+      P.now = { pond: g.pond, q: lies, u: g.u, U: g.U, dpr: g.dpr, pads: g.kind.pads, reeds: g.kind.reeds, light: at(g.pond, lies, n => n.sheets[0]), line: g.line, place: g.place, list: listOf(g.pond, lies.b && lies.k > 0.5 ? lies.b : lies.a) };
       const cut = g.cut / g.h,
         same = g.W === W && g.H === H && g.hz === s.horizon * H;
       if (was && k < 1) fit(c, was, g.line, W, H);
@@ -789,12 +1245,22 @@
         c.restore();
       });
     }
+    function moon(c, W, H, s) {
+      if (!on) return old.moon(c, W, H, s);
+      if (s.moon.gone || s.moon.up) return;
+      P.disc(c, s.moon.x * W, s.moon.y * H, s.moon.r * g.U, s.dpr, { how: s.moon.how, red: s.moon.how && s.moon.how.red, full: s.moon.full }) || old.moon(c, W, H, s);
+    }
+    function glints(c, W, H, s) {
+      if (!on) return old.glints(c, W, H, s); // the road lies on the water already
+      if (TE.scene && TE.scene.moon === s.moon) rock(c, TE.scene, W, H, g.U);
+    }
     return Object.assign({}, old, {
       back,
+      moon,
       hang,
       sky,
       travel,
-      glints: (c, w, h, s) => on || old.glints(c, w, h, s),
+      glints,
       shade: (c, w, h, s) => on || old.shade(c, w, h, s),
       light: () => (on && L) || old.light(),
       paper: () => (on ? g : null)

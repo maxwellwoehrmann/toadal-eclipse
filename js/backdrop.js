@@ -220,6 +220,7 @@
     return tip;
   }
   function pad(c, x, y, r, L, o = {}) {
+    if (TE.paperPond.pad(c, x, y, r, o)) return;
     const ry = r * 0.34,
       notch = o.notch === undefined ? -0.5 : o.notch;
     c.beginPath();
@@ -282,6 +283,7 @@
   // The Moon. The old story sees a toad in its grey seas, so there is one, if you look.
   let moonArt = null;
   function moonSprite() {
+    if (TE.paperPond.moonSprite()) return TE.paperPond.moonSprite();
     if (moonArt) return moonArt;
     const S = 512,
       cv = document.createElement('canvas');
@@ -838,6 +840,7 @@
       stems = null;
     }
     function plants(c, w, h, s) {
+      if (TE.paperPond.front(c, w, h, s)) return;
       const A = ART[s.pond];
       if (A && A.front) return A.front(c, w, h, Math.min(w, h * 1.15), L, s.t);
       const u = Math.min(w, h * 1.15),
