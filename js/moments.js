@@ -251,7 +251,7 @@
     c.beginPath();
     c.arc(0, 0, 1, 0, TAU);
     c.clip();
-    L.view.back(c);
+    if (!TE.paperIcons.behind(c, L.mark.id)) L.view.back(c);
     // near the ground it has the light of the hour
     if (L.mark.m < 12000 && TE.light.night !== undefined) {
       c.globalCompositeOperation = 'multiply';
@@ -656,7 +656,8 @@
       c.drawImage(L.back, -r, -r, r * 2, r * 2);
       if (!shut) inside(c, L, t, r);
       c.restore();
-      for (const [w, col] of [
+      const cut = TE.paperIcons.rim(c, x, y, r * k);
+      for (const [w, col] of cut ? [] : [
         [r * 0.125, '#0d3a35'],
         [r * 0.066, '#fff6d6']
       ]) {
@@ -668,7 +669,7 @@
       }
       // a glint, because it is glass
       c.lineCap = 'round';
-      for (const [a, b, w, o] of [
+      for (const [a, b, w, o] of cut ? [] : [
         [3.45, 4.2, 0.045, 0.62],
         [4.36, 4.46, 0.045, 0.62],
         [0.55, 1.05, 0.026, 0.3]
@@ -777,6 +778,7 @@
     const p = (t - T.hit) / 0.17;
     if (p > 0 && p < 1) {
       const m = part(L, L.touch).pop();
+      if (TE.paperIcons.slap(c, m[0] * r, m[1] * r, r * 0.24, p)) return;
       c.beginPath();
       for (let i = 0; i < 9; i++) {
         const a = i * 0.698 + 0.4,

@@ -43,7 +43,9 @@
   const again = cv => cv.again && cv.again(); // ui.js knows how
   if (S)
     S.on(name => {
-      const list = hoping[name];
+      const L = TE.moments && TE.moments.now,
+        list = hoping[name];
+      if (L && name && (name === sheetOf('mark.' + L.mark.id) || name === sheetOf('view.' + L.mark.id))) L.key = 0; // the glass is open already
       if (!list) return;
       delete hoping[name];
       list.forEach(again); // at once: a large landmark makes room for the next one
@@ -54,7 +56,8 @@
     if (g < 2) return !!g;
     return S.draw(c, id, o.x || 0, o.y || 0, 100 * (o.size || 1), { units: 100, keep: 1, ...o });
   }
-  const want = id => T()[id] && S.want(T()[id].in);
+  const sheetOf = id => (T()[id] || {}).in,
+    want = id => T()[id] && S.want(T()[id].in);
   // How much room a picture takes up round its middle, in its own units, with its shadow.
   function room(id, frame = 0) {
     const t = T()[id],
@@ -85,8 +88,8 @@
     over(TE.icons, 'drawLog', log);
     over(TE.icons, 'drawStork', stork);
     over(TE.props, 'drawMark', mark);
-    // Whoever keeps a tower of hats keeps it as it was painted first. So a hat is only put on when it is there.
-    TE.toads.stackOf = list => stackOf(list).filter(id => got(hatOf(id)) !== 1);
+    // Whoever keeps a tower of hats keeps it as it was painted first. So a hat is only put on when it is there, however long that takes.
+    TE.toads.stackOf = list => stackOf(list).filter(id => !S.any || !T()[hatOf(id)] || got(hatOf(id)) > 1);
     TE.scene.join('step', step);
   }
 
@@ -126,7 +129,14 @@
     if (up > 3) ['icon.up.reflex3', 'face.you'].forEach(want);
     if (s.life.eclipses || up > 12) ['gene.bodies', 'icon.ui.spawn', 'hat.leaf@hats-card'].forEach(want);
     // the next landmark, large, for when your tongue gets there
-    if (id && id !== said && !TE.moments.up && T()['mark.' + id]) S.want(T()['mark.' + (said = id)].in, 'glass');
+    if (id && id !== said) soon((said = id));
+  }
+  // Four of them at most can be waiting for their turn (moments.js).
+  let turn = 0;
+  function soon(id) {
+    const slot = 'glass' + (turn++ % 5);
+    for (const q of ['mark.', 'view.']) if (T()[q + id]) S.want(T()[q + id].in, q + slot);
+    want('glass.rim');
   }
 
   /* ---------- signs ---------- */
@@ -319,7 +329,7 @@
       frame = much && look.secs > 0.5 ? 2 : much;
     let use = long > 140 ? big : far;
     // while the large one is on its way the small one has to do
-    if (use === big && got(big, c, look ? 'glass' : 'card' + (TE.data.MARKS.findIndex(m => m.id === id) % 3)) < 2) use = far;
+    if (use === big && got(big, c, look ? undefined : 'card' + (TE.data.MARKS.findIndex(m => m.id === id) % 3)) < 2) use = far;
     const g = got(use, c);
     if (g < 2) return !!g;
     return S.draw(c, use, x, y, size, { units: 40, keep: look ? 0 : 1, frame: use === big ? frame : 0 });
@@ -343,6 +353,15 @@
     c.restore();
     return true;
   };
+
+  // What is behind it, and the ring round it. For moments.js, which paints the first of them once and keeps it (key).
+  P.behind = (c, id) => {
+    const g = S.any ? got('view.' + id, c) : 0;
+    if (g === 2) S.draw(c, 'view.' + id, 0, 0, 200 / 100, { units: 200 });
+    return g === 2;
+  };
+  P.rim = (c, x, y, r) => S.any && got('glass.rim', c) === 2 && S.draw(c, 'glass.rim', x, y, r, { units: 100 });
+  P.slap = (c, x, y, r, p) => S.any && !!TE.paperFx && !!TE.paperFx.smack && TE.paperFx.smack(c, { x, y, r, t: p, a: 0.3 }, 0, 1);
 
   /* ---------- cows and kings ---------- */
   const COATS = [0, 1, 2, 3, 0];
