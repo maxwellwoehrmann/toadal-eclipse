@@ -100,5 +100,19 @@
       this.arcTo(x, y, x + w, y, r);
       this.closePath();
     };
-  TE.draw = { smooth, mirrored, blob, oval, line, mix, alpha, seeded, hexToRgb, TAU };
+  // That part of a picture, in whole pixels, and a little more than was asked for.
+  const within = (w, h, [l, t, r, b]) => {
+    const x = Math.max(0, Math.floor(l * w) - 1),
+      y = Math.max(0, Math.floor(t * h) - 1);
+    return [x, y, Math.min(w, Math.ceil(r * w) + 1) - x, Math.min(h, Math.ceil(b * h) + 1) - y];
+  };
+  // A picture that is mostly empty: only the part with something in it is copied, to where it would have been if all of it had been.
+  function part(c, cv, box, x, y, w, h) {
+    const [px, py, pw, ph] = within(cv.width, cv.height, box),
+      kx = w / cv.width,
+      ky = h / cv.height;
+    c.drawImage(cv, px, py, pw, ph, x + px * kx, y + py * ky, pw * kx, ph * ky);
+  }
+
+  TE.draw = { within, part, smooth, mirrored, blob, oval, line, mix, alpha, seeded, hexToRgb, TAU };
 })(typeof window !== 'undefined' ? window : globalThis);

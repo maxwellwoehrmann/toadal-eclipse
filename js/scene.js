@@ -2327,9 +2327,12 @@
     pads.clear();
     things.clear();
   }
+  // How much of its picture a leaf takes up. It lies flat, and none of them is higher than that. In the storm drain it is something else.
+  const padBox = () => (G().state.pond === 'drain' ? [0.03, 0.27, 0.97, 0.81] : [0.085, 0.27, 0.915, 0.8]);
   function padStamp(c, x, y, r, notch, z = 'near', side = 1, now) {
     forget();
-    const R = Math.max(4, Math.ceil(r / 4) * 4), // a few sizes, so that nobody needs a new one for being a little smaller
+    const PAD = padBox(),
+      R = Math.max(4, Math.ceil(r / 4) * 4), // a few sizes, so that nobody needs a new one for being a little smaller
       key = R + ':' + notch.toFixed(2);
     let s = pads.get(key);
     if (!s) {
@@ -2342,13 +2345,13 @@
       pads.set(key, s);
     }
     const f = r * (S.padK || 1) * (now ? now.k : 1),
-      cv = TE.light.lit('pad' + key, s, z, side, (S.dpr * R) / 160);
+      cv = TE.light.lit('pad' + key, s, z, side, (S.dpr * R) / 160, { box: PAD });
     if (f < r * 0.03) return;
-    if (!now || !now.a) return c.drawImage(cv, x - f * 1.35, y - f * 0.95, f * 2.7, f * 1.9);
+    if (!now || !now.a) return TE.draw.part(c, cv, PAD, x - f * 1.35, y - f * 0.95, f * 2.7, f * 1.9);
     c.save();
     c.translate(x, y);
     c.rotate(now.a);
-    c.drawImage(cv, -f * 1.35, -f * 0.95, f * 2.7, f * 1.9);
+    TE.draw.part(c, cv, PAD, -f * 1.35, -f * 0.95, f * 2.7, f * 1.9);
     c.restore();
   }
   // Anything else that keeps its shape: painted once in a box of its own, given the light of the hour, and stamped.

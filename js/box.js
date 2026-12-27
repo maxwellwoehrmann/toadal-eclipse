@@ -479,6 +479,8 @@
       }
     }
   };
+  // how much of its picture each of them takes up
+  const FILLS = { dry: [0.04, 0.2, 1, 1], afloat: [0.04, 0.2, 1, 1], lid: [0, 0.13, 1, 0.6] };
   function part(c, id, z, zone, side) {
     const k = V.dpr + '|' + V.U;
     if (k !== made) {
@@ -497,7 +499,8 @@
       PARTS[id](g, u);
       kept.set(key, s);
     }
-    c.drawImage(zone ? TE.light.lit(key, s, zone, side, (V.dpr * Z) / 100, { tall: true, own: 0.4, plain: 0.25 }) : s, ...ROOM);
+    const box = FILLS[id] || [0, 0, 1, 1];
+    TE.draw.part(c, zone ? TE.light.lit(key, s, zone, side, (V.dpr * Z) / 100, { tall: true, own: 0.4, plain: 0.25, box }) : s, box, ...ROOM);
   }
   // The lid is a flat picture, and this is how it is laid to look as if it were open: its hinge stays where it is, and its front goes up.
   const HINGE = [[-HW, 0], [HW, 0], [-HW, REACH]].map(p => (onLid(p[0], p[1], 0, 0), [px, py])),

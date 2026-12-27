@@ -79,20 +79,22 @@
         id = TE.variants.of(q), // in the colours it is wearing
         L = TE.toads.LOOKS[id],
         full = L.custom ? 0 : q.full,
-        B = TE.toads.bodySprite(id, q.size * V.dpr, full),
+        shut = !!L.mouth && !L.custom, // the picture that is there already, from when it was above the water
+        B = TE.toads.bodySprite(id, q.size * V.dpr, full, shut),
+        box = TE.toads.boxOf(id),
         f = (q.size / 100) * z0;
       k.setTransform(f, 0, 0, -f * 0.8, q.x * z0, (q.y - hz + q.hop - q.dropY) * z0);
-      k.drawImage(M.lit(id + full, B, z, V.sideOf(q), B.width / 220, { eye: L.custom ? null : L.eye, own: L.own }), -110, -125, 220, 170);
+      TE.draw.part(k, M.lit(id + full + (shut ? 'm' : ''), B, z, V.sideOf(q), B.width / 220, { eye: L.custom ? null : L.eye, own: L.own, box }), box, -110, -125, 220, 170);
       if (L.custom) continue;
       // their eyes as well, which at night is most of what there is to see
-      const shut = Math.max(L.eye.lid, q.blink);
-      if (shut > 0.9) continue;
+      const lid = Math.max(L.eye.lid, q.blink);
+      if (lid > 0.9) continue;
       const r = L.eye.r * 0.8,
-        y = L.eye.y + r * shut;
+        y = L.eye.y + r * lid;
       k.beginPath();
       for (const d of [-1, 1]) {
         k.moveTo(d * L.eye.x + r, y);
-        k.ellipse(d * L.eye.x, y, r, r * (1 - shut), 0, 0, TAU);
+        k.ellipse(d * L.eye.x, y, r, r * (1 - lid), 0, 0, TAU);
       }
       k.fillStyle = mix(M.look(id, z).eye.iris, M.water[1], 0.35);
       k.fill();

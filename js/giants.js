@@ -308,7 +308,7 @@
         const c = cv.getContext('2d');
         c.setTransform(d, 0, 0, d, (z * WIDE * d) / 2, z * high(q) * d); // (0, 0) is the edge of the bank under it
         paint(c, name, 0, q.hide * z, z, P, d, 'far', V.sideOf(q));
-        misty(c, z, V.bg.light(), q.front ? 0.13 : 0.24);
+        misty(c, z, V.bg.light(), q.front ? 0.13 : 0.24, 0.98); // no wider than the widest of them
         return cv;
       };
     if (key === q.key) q.stale--;
@@ -352,21 +352,22 @@
     ground(c, q, z, L);
     return q.gr;
   }
-  // The evening is in between, and there is more of it further down.
-  function misty(c, z, L, much) {
-    const tone = mix(TE.light.haze || L.far, L.glow, 0.14);
+  // The evening is in between, and there is more of it further down; and at night all of it is darker. That is three sheets on top of one another,
+  // and because it is done for every one of their pictures they are added up first, and there is only one.
+  function misty(c, z, L, much, wide = 2) {
+    const tone = mix(TE.light.haze || L.far, L.glow, 0.14),
+      dark = L.shade > 0.01 ? L.shade * 0.5 : 0,
+      sheet = g => {
+        const all = (much + g - much * g) * (1 - dark),
+          a = all + dark;
+        return a > 0 ? alpha(mix(tone, NIGHT, dark / a), a) : alpha(tone, 0);
+      },
+      g = c.createLinearGradient(0, -z * 0.66, 0, z * 0.02);
+    g.addColorStop(0, sheet(0));
+    g.addColorStop(1, sheet(0.4 - 0.12 * L.night));
     c.globalCompositeOperation = 'source-atop';
-    c.fillStyle = alpha(tone, much);
-    c.fillRect(-z * 2, -z * 2, z * 4, z * 3);
-    const g = c.createLinearGradient(0, -z * 0.66, 0, z * 0.02);
-    g.addColorStop(0, alpha(tone, 0));
-    g.addColorStop(1, alpha(tone, 0.4 - 0.12 * L.night));
     c.fillStyle = g;
-    c.fillRect(-z * 2, -z * 0.66, z * 4, z);
-    if (L.shade > 0.01) {
-      c.fillStyle = alpha(NIGHT, L.shade * 0.5);
-      c.fillRect(-z * 2, -z * 2, z * 4, z * 3);
-    }
+    c.fillRect(-z * wide, -z * 2, z * wide * 2, z * 3);
     c.globalCompositeOperation = 'source-over';
   }
   const shaded = (L, v) => (L.shade > 0.01 ? mix(v, NIGHT, L.shade * 0.55) : v),
@@ -545,6 +546,7 @@
     return co;
   }
   // There they stand. All of them again if the light has changed, and otherwise only whoever is new.
+  let mustered = -9; // when somebody last did all of a hill
   function muster(q, co) {
     const name = TE.variants.dress(q.id),
       z = small(),
@@ -553,7 +555,9 @@
       made = name + kinds.reduce((n, s) => n + s.made, 0),
       n = Math.min(co.n, co.at.length),
       most = Math.min(co.at.length, Math.ceil((n + 1) / 100) * 100); // paper for the next hundred
-    if (made !== co.made || !co.painted || n < co.painted || most !== co.most) {
+    // All of them again is a lot of work. If it is only the light, it can wait until that has come to rest, and nobody else is busy with it.
+    if (!co.painted || n < co.painted || most !== co.most || (made !== co.made && kinds.every(s => s.stale <= 0) && V.t - mustered > 0.12)) {
+      mustered = V.t;
       co.made = made;
       co.most = most;
       co.painted = 0;
@@ -712,6 +716,7 @@
   /* ---------- all of them behind the bank ---------- */
   // On one sheet, as wide as the pond, and that is what goes on the screen, and into the water upside down. All of it is put together again a few
   // times a second, which is enough for breathing. Whoever opens a mouth, sits down or hops is painted in between, and only that piece of the sheet.
+  let pace = 0.016; // how long a frame takes, on average
   const range = { cv: null, at: -9, half: -9, top: 0, tall: 1, from: 0, key: '' };
   let hasty = 0, // until when all of them are painted every time
     light = null, // and when the light last changed
@@ -721,7 +726,7 @@
   function lively(q) {
     const co = q.co;
     if (V.t < hasty || q.rose < 1 || q.swell > 0 || Math.abs(q.sqv) > 0.3 || pose[q.id] || (show && show.kind === q.id) || great.some(g => g.q === q)) return 2;
-    if (q.busy > 0 || q.gulp > 0 || q.open > 0 || q.puff > 0 || q.hop || Math.abs(q.x - q.to.x) > 0.4 || Math.abs(q.size - q.to.z) > 0.4) return 1;
+    if (q.busy > 0 || q.blinkT > 0 || q.gulp > 0 || q.open > 0 || q.puff > 0 || q.hop || Math.abs(q.x - q.to.x) > 0.4 || Math.abs(q.size - q.to.z) > 0.4) return 1;
     return co && (co.walk.length || co.hop[0] || co.hop[1] || co.hop[2] || co.flag < 1) ? 1 : 0;
   }
   // How far somebody goes to the left and to the right, tongue and all. some: only what moves. The grass in front of it does not.
@@ -746,7 +751,7 @@
       top = whole(Math.max(0, bank - U * 0.88)),
       low = whole(bank + 2 - top),
       key = [V.W, V.H, dpr, S().pond].join(),
-      late = V.slow ? 1.7 : 1;
+      late = V.slow || pace > 0.026 ? 1.7 : 1; // breathing can be painted less often than that, and nobody will know
     if (TE.light.stamp() !== light) {
       light = TE.light.stamp();
       lightAt = V.t;
@@ -757,6 +762,7 @@
     for (const q of inLine) up = Math.max(up, (tall(q) - q.hide + 0.2 * q.open) * q.size * 1.04 + q.hop + U * 0.12);
     for (const g of great) up = Math.max(up, bank - g.y + U * 0.12);
     const from = whole(Math.max(top, bank - Math.ceil(up / 24) * 24));
+    columns(from);
     if (key !== range.key) {
       range.cv = sheet(range.cv, Math.ceil(V.W * dpr), Math.round(low * dpr));
       Object.assign(range, { key, at: -9, top, tall: low, from });
@@ -814,9 +820,32 @@
   }
   const lay = c => {
     const d = V.dpr,
-      h = range.top + range.tall - range.from;
-    c.drawImage(range.cv, 0, (range.from - range.top) * d, range.cv.width, h * d, 0, range.from, range.cv.width / d, h);
+      low = range.top + range.tall;
+    for (const [l, r, y] of cols) c.drawImage(range.cv, l * d, (y - range.top) * d, (r - l) * d, (low - y) * d, l, y, r - l, low - y);
   };
+  // Where there is anybody: [left, right, top]. There are gaps between them, and most of them do not go up as far as the largest.
+  let cols = [];
+  function columns(from) {
+    const { dpr, U } = V,
+      bank = V.hz * V.H,
+      wide = Math.ceil(V.W * dpr) / dpr;
+    cols = [];
+    for (const q of inLine) {
+      if (q.gone || q.rose <= 0) continue;
+      const [l, r] = span(q);
+      let up = (tall(q) - q.hide + 0.2 * q.open) * q.size * 1.04 + q.hop + U * 0.12 + Math.max(0, bank - q.base);
+      for (const g of great) if (g.q === q) up = Math.max(up, bank - g.y + U * 0.12);
+      if (r > 0 && l < V.W) cols.push([Math.floor(Math.max(0, l) * dpr) / dpr, Math.min(wide, Math.ceil(r * dpr) / dpr), Math.max(from, Math.floor((bank - up) * dpr) / dpr)]);
+    }
+    cols.sort((a, b) => a[0] - b[0]);
+    // two of them in front of one another are one, because nobody is to be put on the screen twice
+    cols = cols.reduce((a, q) => {
+      const p = a[a.length - 1];
+      if (p && q[0] < p[1]) Object.assign(p, [p[0], Math.max(p[1], q[1]), Math.min(p[2], q[2])]);
+      else a.push(q);
+      return a;
+    }, []);
+  }
   // Everybody who can be seen between l and r. piece: that is not all of it, and the ground has to look as it does on either side.
   function assemble(c, l, r, piece) {
     for (const q of inLine) {
@@ -1442,7 +1471,7 @@
 
   /* ---------- enough of them ---------- */
   // They cannot keep still, and they keep looking at each other. For a while there is a sign as well. It does not stay, because there is no hurry:
-  // tap any of them, and it is back.
+  // tap any of them, and it is back. Only the sign does it: there is no way back from it, and there are flies all over the place.
   // A giga frog that is ready has a sign as well, if you tap it: what it can do. It does it once you have tapped the sign. It sits right behind the
   // flies, and nobody wants to wake it every time a fly gets away.
   let sign = null;
@@ -1459,9 +1488,12 @@
     return true;
   }
   const canDo = id => R().abilities().find(q => q.key === 'giga.' + id && !(q.left > 0));
-  // Was that meant for whoever is behind the flies? Not if there is one close by that it could have been meant for, or if you are in the middle of catching them.
-  let last = -9; // when you last had one
-  const meant = (x, y, r) => V.t - last > 0.7 && !V.flies.some(f => !(f.dead || f.held || f.leaving) && Math.hypot(f.x - x, f.y - y) < r * 1.7 + (f.size || 0) * 0.5);
+  // Was that meant for whoever is behind the flies? Not if you are in the middle of catching them, one tap after another.
+  let last = -9, // when you last had one
+    tapped = [-9, -9]; // and when you last tapped anywhere, and the time before that
+  const meant = () => V.t - last > 0.25 && tapped[1] - tapped[0] > 0.45,
+    // Late in a life your tongue gets to everything within a hand's breadth of your finger, so this is only about one right under it.
+    under = (x, y) => V.flies.some(f => !(f.dead || f.held || f.leaving) && Math.hypot(f.x - x, f.y - y) < 8 + (f.size || 0) * 0.5);
   function restless(q, dt) {
     if (V.calm || q.shed !== undefined || !wanting.includes(q.id)) return;
     if ((q.itch = (q.itch === undefined ? rnd(0, 1) : q.itch) - dt) > 0) return;
@@ -1527,14 +1559,15 @@
     c.fillText(text, -w / 2 + a + z * 0.75 + gap, -h / 2 + z * 0.35);
     c.restore();
   }
-  // A tap on the sign, and that is that. A fly under your finger is still a fly.
+  // A tap on the sign, and that is that. A fly right under your finger is still a fly.
   const onSign = (x, y) => sign && sign.w && Math.abs(x - sign.x) < sign.w / 2 + 10 && Math.abs(y - sign.y) < sign.h / 2 + 12;
   V.join(
     'touch',
     (x, y, r, how) => {
-      if (how !== 'tap' || V.near(x, y, r).length) return false;
-      if (onSign(x, y) && sign.t > 0.15) return sign.can ? press(sign.kind) : unite(sign.kind);
-      if (!meant(x, y, r)) return false;
+      if (how !== 'tap') return false;
+      tapped = [tapped[1], V.t];
+      if (onSign(x, y) && sign.t > 0.15 && meant() && !under(x, y)) return sign.can ? press(sign.kind) : unite(sign.kind);
+      if (V.near(x, y, r).length || !meant()) return false;
       // If somebody has just eaten a fly near your finger you get one as well (ghosts, in scene.js), and late in the evening that is nearly always.
       // Whoever has something to offer would never be reached, so then it has to have been right under the finger.
       const q = hitAt(x, y);
@@ -1546,8 +1579,7 @@
   );
   V.join('toad', q => {
     if (q.hero || !wanting.includes(q.id)) return false;
-    if (sign && !sign.can && sign.kind === q.id && sign.t > 0.3) return unite(q.id);
-    offer(q.id, 7);
+    if (!sign || !sign.can) offer(q.id, 7);
     return false; // and it answers as well
   });
   function unite(id) {
@@ -1585,7 +1617,7 @@
       const co = q.co;
       if (q.giga) {
         watch(q, x, y, shy ? 1.2 : 2.4);
-        if (shy || !meant(x, y, V.radius || 40)) return;
+        if (shy || !meant()) return;
         if (ask(q.id)) return void A.sfx('ribbit', { id: q.id, pan: pan(q.x), v: 0.5 });
         q.nextBlink = 0.5;
       }
@@ -2273,6 +2305,7 @@
   let was = null,
     tick = 0;
   function wire(g) {
+    g.on('catch', () => (last = V.t));
     g.on('giga', p => {
       const running = show && show.kind === p.kind;
       if (running && show.T === FIRST) return void (show.e.lv = p.lv);
@@ -2329,6 +2362,7 @@
         q.rare = V.gliders.some(o => o.rare) ? null : leaderOf('flying');
         q.size *= (q.rare ? 1.16 : 1) * (adult.flying ? 1.1 : 1);
       }
+    pace += (Math.min(dt, 0.1) - pace) * 0.03;
     if (sign && ((sign.t += dt) > sign.secs || !(sign.can ? canDo(sign.kind) : wanting.includes(sign.kind)))) sign = null;
     stepBirds(dt);
     if (great.length) stepGreat(dt);

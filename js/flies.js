@@ -827,7 +827,7 @@
       key = id + '@' + step + '.' + k + far;
     let s = stamps.get(key);
     if (!s) {
-      if (stamps.size > 320) for (const q of [...stamps.keys()].slice(0, 120)) stamps.delete(q);
+      if (stamps.size > 900) for (const q of [...stamps.keys()].slice(0, 300)) stamps.delete(q); // they are very small, and late in a life there are a great many sorts
       s = document.createElement('canvas');
       s.width = s.height = Math.ceil(step * 1.6);
       const c = s.getContext('2d');
