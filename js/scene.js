@@ -1605,7 +1605,7 @@
       c.beginPath();
       c.arc(x, y, r * 1.35, 0, TAU);
       c.fillStyle = 'rgba(255,240,170,.22)';
-      c.fill();
+      TE.sheets.any || c.fill();
       drawFly(c, w.type, x, y, r * 1.9, 0, Math.sin(S.t * 5 + i) * 0.12, 0.1);
       silk(c, x, y, r);
     }

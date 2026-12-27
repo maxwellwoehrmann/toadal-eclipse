@@ -1413,7 +1413,7 @@
 
   // The lamp on the porch: what falls on the willow, and what of it falls on the water. Two moths, each folded once.
   P.porch = (c, x, y, U, lit) => {
-    if (!P.gleam(c, x, y, U * 0.115, Math.min(1, lit) * 0.62, '#f0cf7c', 1)) return false;
+    if (!P.gleam(c, x, y, U * 0.105, Math.min(1, lit) * 0.56, '#f0cf7c', 1)) return false;
     const V = TE.scene;
     return P.gleam(c, x - U * 0.004 + Math.sin(V.t * 1.6) * 1.5, V.hz * V.H + U * 0.036, U * 0.05, Math.min(1, lit) * 0.42, '#f0cf7c', 0.34);
   };
@@ -1437,6 +1437,80 @@
         c.fillStyle = s < 0 ? '#cdbf9a' : '#f1e6c8';
         c.fill();
       }
+      c.restore();
+    }
+    return true;
+  };
+
+  // Everybody who was laid along with you, round your pad: a disc of tracing paper each, a dab of black paper in it that is going to be somebody, and
+  // between two that lie close a strip of the same jelly. all: [x, y, how large, which way round], the far ones first. front: only those in front.
+  P.spawn = (c, all, front) => {
+    if (!TE.sheets.any) return false;
+    const snip = (x, y, r, s, high = 0.95, n = 17) => {
+      c.beginPath();
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + s,
+          R = r * (1 + 0.03 * Math.sin(i * 2.4 + s * 5));
+        c.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R * high);
+      }
+      c.closePath();
+    };
+    c.fillStyle = 'rgba(150,196,184,.4)';
+    all.forEach(([x, y, z], i) => {
+      let to = null,
+        d = z * 4.2;
+      for (const q of all.slice(i + 1)) {
+        const l = Math.hypot(q[0] - x, q[1] - y);
+        if (l < d) (d = l), (to = q);
+      }
+      if (!to || y > 0 !== !!front || to[1] > 0 !== !!front) return;
+      const nx = (-(to[1] - y) / d) * z,
+        ny = ((to[0] - x) / d) * z,
+        [mx, my] = [(x + to[0]) / 2, (y + to[1]) / 2 + z * 0.2];
+      c.beginPath();
+      c.moveTo(x + nx * 0.62, y + ny * 0.62);
+      c.lineTo(mx + nx * 0.26, my + ny * 0.26);
+      c.lineTo(to[0] + nx * 0.62, to[1] + ny * 0.62);
+      c.lineTo(to[0] - nx * 0.62, to[1] - ny * 0.62);
+      c.lineTo(mx - nx * 0.3, my - ny * 0.3);
+      c.lineTo(x - nx * 0.62, y - ny * 0.62);
+      c.closePath();
+      c.fill();
+    });
+    for (const [x, y, z, a] of all) {
+      if (y > 0 !== !!front) continue;
+      const e = Math.max(0.8, z * 0.09);
+      snip(x - z * 0.16, y + z * 0.2, z, a);
+      c.fillStyle = 'rgba(3,20,26,.42)';
+      c.fill();
+      snip(x + e * 0.7, y - e * 0.8, z, a);
+      c.fillStyle = '#d6ebdf';
+      c.fill();
+      snip(x, y, z, a);
+      c.fillStyle = '#6fa39a';
+      c.fill();
+      // the plane that is turned to the lamp ends with a straight cut
+      c.save();
+      c.clip();
+      c.beginPath();
+      c.moveTo(x - z * 0.25, y - z * 1.2);
+      c.lineTo(x + z * 1.3, y - z * 1.2);
+      c.lineTo(x + z * 1.3, y + z * 0.7);
+      c.closePath();
+      c.fillStyle = 'rgba(214,235,223,.42)';
+      c.fill();
+      c.restore();
+      c.save();
+      c.translate(x - Math.cos(a) * z * 0.12, y);
+      c.rotate(a);
+      c.fillStyle = '#12201f';
+      c.beginPath();
+      const tail = [[0.05, 0.22], [0.36, 0.27], [0.55, 0.12], [0.58, -0.18], [0.47, -0.38], [0.43, -0.1], [0.34, 0.06], [0.14, 0.04]];
+      for (const [p, q] of tail) c.lineTo(p * z, q * z);
+      c.closePath();
+      c.fill();
+      snip(-z * 0.1, 0, z * 0.34, a, 0.84, 10);
+      c.fill();
       c.restore();
     }
     return true;
