@@ -1192,12 +1192,12 @@
   V.join('touch', (x, y, r, how, w) => (how === 'hold' ? held(x, y, r, w) || formed(x, y, r, w) : tapped(x, y, r)));
   V.join('worth', worth);
   V.join('lure', nearest);
-  // They come up on the far side of everybody, except through the hole in the ice, which is nearer.
-  V.join('water', c => S && S.pond !== 'frozen' && drawMidges(c, false));
-  V.join('middle', (c, W, H, U) => {
-    if (S && S.pond === 'frozen') drawMidges(c, false);
-    drawPast(c, W, H, U);
-  });
+  // They stand in the water, so they are painted in their turn: in front of whoever sits further back than their feet, and behind whoever sits
+  // nearer. If there is nobody but you, or an egg, nobody has a turn (among() in scene.js), and they are behind that.
+  const pillars = { v: 0, draw: c => drawMidges(c, false) };
+  V.join('among', () => (M ? ((pillars.v = V.depthOf(M.base)), [pillars]) : []));
+  V.join('water', c => (V.only || V.egg) && drawMidges(c, false));
+  V.join('middle', drawPast);
   V.join('flies', c => drawMidges(c, true));
   V.join('front', string);
   TE.swarms = {
