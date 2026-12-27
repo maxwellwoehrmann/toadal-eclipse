@@ -395,17 +395,26 @@
     o.fillRect(0, 0, w, h);
     c.drawImage(only, -2 * e, -e);
   }
-  // So many pieces of it in this frame, and no other one when it has taken long already.
-  function work(g, n) {
+  // So many pieces of it in this frame, and no other one when it has taken long already: ms.
+  function work(g, n, ms = 6) {
     const t0 = root.performance.now();
     while (n-- > 0 && g.tasks.length) {
       const i = Math.max(0, g.tasks.findIndex(([S]) => here(g.pond, S.h)));
       if (!here(g.pond, g.tasks[i][0].h)) return;
       g.tasks.splice(i, 1)[0][1]();
-      if (n < 99 && root.performance.now() - t0 > 6) return;
+      if (n < 99 && root.performance.now() - t0 > ms) return;
     }
   }
   const ready = (g, h) => g.sets[h] && !g.sets[h].left;
+  // Between two hours it takes both of them: with only one it would be deep night for a moment, or noon. But a sheet that never arrives holds up nobody.
+  const WAIT = 1500;
+  function whole(g, q) {
+    if (!ready(g, q.a)) return false;
+    if (!q.b || q.k <= 0.02 || ready(g, q.b)) return true;
+    const now = root.performance.now();
+    if (!g.wait || g.wait[0] !== q.a + q.b) g.wait = [q.a + q.b, now];
+    return now - g.wait[1] > WAIT;
+  }
 
   // The same picture at two hours, so much of one and so much of the other. mid: where that is kept.
   function blend(mid, A, B, k) {
@@ -660,7 +669,14 @@
     c.restore();
   }
   // Is it a place with leaves of this kind, and have they come?
-  const green = () => P.now && P.now.pads && TE.sheets.has(P.now.pads.leaf + '.mid@' + P.now.q.a);
+  const green = () => P.now && P.now.pads && come(P.now.pads.leaf + '.mid');
+  // Has it come, in the paint of the hour? If the clock has jumped it may be on its way while the last one has gone: then what was cut from that is
+  // used until there is something better (bit), and nobody sees an old leaf in between.
+  const came = new Set();
+  function come(id) {
+    if (TE.sheets.has(id + '@' + P.now.q.a)) came.add(id);
+    return came.has(id);
+  }
 
   /* ---------- pads, and the flower ---------- */
   // r: half its width. o: { z: how far away (light.js), notch: which one of the three, now: { k, a }: it is coming up, or going over }
@@ -786,60 +802,175 @@
     }
     return [x + tip, y - h * low, Math.atan(((off(1) - off(1 - 1 / n)) * n * tip) / h) * 0.9];
   }
-  // Where somebody sits behind one of them it is shorter, and thinner by as much, or there is none, so that one sees who it is. That is only worked out
-  // when nobody can be looking: when one comes to a pond, begins a life, or comes back to the page. Nothing grows or shrinks in front of anybody.
-  const SIZES = [1, 0.86, 0.72, 0.58, 0.46];
-  let trim = { key: '' },
+  /* ---------- the plants at the front, and who sits behind them ---------- */
+  // Where somebody sits behind one of them it is shorter, and thinner by as much, or there is none, so that one sees who it is. That goes for all the
+  // ponds: whoever paints a plant asks here first how large it is to be, short() and fit(), and in the old look it is always as large as it ever was.
+  // It is worked out at once when nobody has seen it yet: when one comes to a pond, begins a life, or comes back to the page. After that only while
+  // something else is changing the light anyway, one hour into the next, rain that sets in, or while something lies over the pond, and then one lot
+  // is laid over the other slowly. Nothing jumps, and nothing grows or shrinks in front of anybody.
+  const SIZES = [1, 0.86, 0.72, 0.58, 0.46, 0.34], // the last one only for a blade
+    FADE = 2.4;
+  let row = null, // the sizes, while a front is being painted
+    nth = 0,
+    asked = null, // the plants themselves, while they are being counted
     away = 0;
+  const plan = { key: '', row: null, was: null, from: 0, next: 0 };
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => document.hidden && away++);
-  function trimmed(R, W, H, u) {
+  // x, y: its foot. h: how tall, and less than nothing if it hangs. tip: how far to the side it ends. w: half its width. is: 'head' for one that carries
+  // something, 'leaf' for one that is always there, 'thing' for what is no plant at all, 'tool' for one that somebody may have taken home. How large it is to be, 1 or less, or 0.
+  P.short = (x, y, h, tip, w = 0, is = w ? '' : 'head') => {
+    if (asked) return asked.push({ x, y, h, tip, w, is }), 1;
+    const k = row ? row[nth++] : 1;
+    return k === undefined ? 1 : k;
+  };
+  // The same for whoever wants all of its measures: [x, y, h, lean, sway, width]
+  P.fit = (x, y, h, lean, sway, ...wd) => {
+    const k = P.short(x, y, h, lean, wd.length ? wd[0] / 2 : 0);
+    return k === 1 ? [x, y, h, lean, sway, ...wd] : [x, y, h * k, lean * k, sway * k, ...wd.map(v => v * Math.sqrt(k))];
+  };
+  // The faces there are, from above the eyes to below the mouth: [left, right, top, bottom]
+  function faces(H) {
     const V = TE.scene,
-      night = V.only || V.egg, // the toads are not to be seen then
-      all = night ? [] : V.toads.filter(q => !q.on && !q.up),
-      key = [P.now.pond, W, H, away, TE.game.state.life.metas].join();
-    if (trim.k && (night || trim.key === key)) return trim.k;
-    trim.key = night ? '' : key;
-    const at = TE.toads.at,
-      faces = all.map(q => {
-        const half = at(q, 'half') * 0.62,
-          top = at(q, 'top').y;
-        return [q.x - half, q.x + half, top, lerp(top, q.y, 0.62)];
-      }),
-      web = V.hz * H * 0.7;
-    if (V.susanAt && TE.game.state.flags.susan) faces.push([V.U * 0.03, V.U * 0.12, web + V.U * 0.04, web + V.U * 0.13]); // what hangs lowest in her web
-    const tried = R.list.map(([side, kind, f, x, lean], i) => {
-      const rush = kind === 'rush',
-        full = (rush ? R.rushes[f] : R.blades[f]) * u,
-        X = side ? W - x * u : x * u,
-        // how much of the faces would be behind it
-        hides = k => {
-          let sum = 0;
-          for (let j = 2; j < 40; j++) {
-            const v = j / 40,
-              px = X + off(v) * lean * u * k,
-              py = H + 3 * u - v * full * k,
-              head = rush && v > 0.8 && v < 0.97,
-              w = (rush ? (head ? 10 : 2.4) : 7 * (1 - v) + 1.5) * u * k;
-            for (const [l, r, t, b] of faces)
-              if (py > t && py < b) sum += ((head ? 3 : 1) * Math.max(0, Math.min(r, px + w) - Math.max(l, px - w)) * full * k) / 40 / ((r - l) * (b - t));
-          }
-          return sum;
-        };
-      let best = 1,
-        least = 1e9;
-      for (const k of SIZES) {
-        const v = hides(k) * 5 + (1 - k) * 0.55;
-        if (v < least - 1e-6) (least = v), (best = k);
-      }
-      return { rush, best, least, may: rush || !(i % 3) };
-    });
-    // One with a head stays in any case, the one that hides the least: there is something in it for a tongue.
-    const stays = tried.filter(q => q.rush).sort((a, b) => a.least - b.least)[0];
-    return (trim.k = tried.map(q => (q.may && q.least > 0.5 && q !== stays ? 0 : q.best)));
+      at = TE.toads.at,
+      out = [];
+    for (const q of [...V.toads.filter(q => !q.on && !q.up), ...V.others]) {
+      const half = at(q, 'half') * 0.56,
+        mouth = at(q, 'mouth'),
+        eyes = at(q, 'eyes') || [],
+        head = at(q, 'top');
+      if (!(half > 0) || !head) continue;
+      const x = mouth ? mouth.x : q.x,
+        top = eyes.length ? Math.min(...eyes.map(e => e.y - e.ry * 1.5)) : head.y,
+        low = mouth ? mouth.y + q.size * 0.09 : lerp(head.y, q.y, 0.62);
+      if (low > top) out.push([Math.min(x - half, ...eyes.map(e => e.x - e.rx)), Math.max(x + half, ...eyes.map(e => e.x + e.rx)), top, low]);
+    }
+    const web = V.hz * H * 0.7;
+    if (V.susanAt && TE.game.state.flags.susan) out.push([V.U * 0.03, V.U * 0.12, web + V.U * 0.04, web + V.U * 0.13]); // what hangs lowest in her web
+    return out;
   }
+  // So much of each of them would be behind it if it were k times as large.
+  function hides({ x, y, h, tip, w, is }, k, faces, u) {
+    const out = [];
+    for (let j = 2; j < 40; j++) {
+      const v = j / 40,
+        px = x + off(v) * tip * k,
+        py = y - v * h * k,
+        head = is === 'head' && v > 0.8 && v < 0.97,
+        wide = is === 'head' ? (head ? 10 : 2.4) * u * k : is === 'leaf' ? Math.sin(v * Math.PI) * w * k : is ? w * k : (w * (1 - v) + 1.5 * u) * k;
+      for (let n = 0; n < faces.length; n++) {
+        const [l, r, t, b] = faces[n];
+        if (py <= t || py >= b) continue;
+        const over = Math.min(r, px + wide) - Math.max(l, px - wide);
+        if (over > 0) out[n] = (out[n] || 0) + ((head ? 3 : 1) * over * Math.abs(h) * k) / 40 / ((r - l) * (b - t));
+      }
+    }
+    return out;
+  }
+  // What a size costs: whoever is hidden by it, more so if there is something in front of them already, and what is missing of the plant.
+  const NONE = 0.5,
+    price = (gone, load, k) => gone.reduce((v, q, n) => v + q * 8 * (1 + 7 * (load[n] || 0)), 0) + (1 - k) * 0.55,
+    add = (gone, load) => gone.forEach((q, n) => (load[n] = (load[n] || 0) + q));
+  // One after the other, each with those before it in mind. Of three blades one may go sooner than the other two. A 'leaf' and a 'thing' always stay.
+  function sizesFor(list, all, u) {
+    const load = [],
+      tried = list.map((q, i) => {
+        let best = 1,
+          least = 1e9,
+          its = [];
+        for (const k of SIZES) {
+          if (q.is && k < 0.4) break;
+          const gone = hides(q, k, all, u),
+            v = price(gone, load, k);
+          if (v < least - 1e-6) (least = v), (best = k), (its = gone);
+        }
+        const none = q.is === 'leaf' || q.is === 'thing' ? 1e9 : q.is || !(i % 3) ? NONE : NONE * 1.3,
+          alone = its.reduce((v, n) => v + n, 0);
+        if (least <= none) add(its, load);
+        return { best, alone, head: q.is === 'head', none, k: least > none ? 0 : best };
+      });
+    // One stays in any case, the one that hides the least, and rather one with a head: there is something in it for a tongue.
+    const may = tried.filter(q => q.none < 1e9).sort((a, b) => b.head - a.head || a.alone - b.alone);
+    if (may.length && !may.some(q => q.k && q.head === may[0].head)) may[0].k = may[0].best;
+    return tried.map(q => q.k);
+  }
+  function worth(list, sizes, all, u) {
+    const load = [];
+    return list.reduce((v, q, i) => {
+      if (!sizes[i]) return v + NONE;
+      const gone = hides(q, sizes[i], all, u),
+        w = price(gone, load, sizes[i]);
+      add(gone, load);
+      return v + w;
+    }, 0);
+  }
+  // Is there something going on in which it is not noticed?
+  const wet = { now: 0, till: -1 };
+  function busy(s) {
+    const { b, k } = P.now.q;
+    return (b && k > 0.02 && k < 0.9) || (s.t < wet.till && s.t > wet.till - 1) || !!(TE.moments && TE.moments.now) || !!document.querySelector('dialog[open]');
+  }
+  // paint(c): the front of this pond, on whatever canvas that is.
+  P.fore = (c, W, H, s, paint) => {
+    const V = TE.scene,
+      { u, dpr } = P.now,
+      all = q => ((row = q), (nth = 0));
+    if (c !== V.c) {
+      all(null); // on a postcard
+      return paint(c);
+    }
+    if (Math.abs((s.rain || 0) - wet.now) > 0.002) Object.assign(wet, { now: s.rain || 0, till: s.t + 0.5 });
+    const night = V.only || V.egg, // the toads are not to be seen then
+      key = [P.now.pond, W, H, away, TE.game.state.life.metas, !!V.lane].join(), // the lane: once it is there everybody has moved up
+      fresh = !plan.row || (!night && plan.key !== key);
+    if (fresh || (!night && !plan.was && s.t > plan.next && busy(s))) {
+      plan.next = s.t + 4;
+      const list = (asked = []);
+      TE.backdrop.deaf(() => paint(blind));
+      asked = null;
+      const who = night ? [] : faces(H),
+        to = sizesFor(list, who, u);
+      if (fresh || plan.row.length !== to.length) Object.assign(plan, { key: night ? '' : key, row: to, was: null });
+      else if (worth(list, plan.row, who, u) - worth(list, to, who, u) > 0.6) {
+        // a picture of how it was, and that goes
+        const cv = make(Math.ceil(W * dpr), Math.ceil(H * dpr)),
+          k = cv.getContext('2d');
+        k.scale(dpr, dpr);
+        all(plan.row);
+        TE.backdrop.deaf(() => paint(k));
+        Object.assign(plan, { row: to, was: cv, now: make(cv.width, cv.height), from: s.t });
+        V.stems.length = 0;
+      }
+    }
+    if (s.t < plan.next - 4.1) plan.next = 0; // the clock has been put back
+    const p = plan.was ? (s.t - plan.from) / FADE : 1;
+    if (!(p >= 0 && p < 1)) {
+      plan.was = plan.now = null;
+      all(plan.row);
+      paint(c);
+    } else {
+      const k = plan.now.getContext('2d');
+      k.setTransform(1, 0, 0, 1, 0, 0);
+      k.clearRect(0, 0, plan.now.width, plan.now.height);
+      k.setTransform(dpr, 0, 0, dpr, 0, 0);
+      all(plan.row);
+      paint(k);
+      c.save();
+      for (const [cv, a] of [[plan.was, Math.cos((p * Math.PI) / 2)], [plan.now, Math.sin((p * Math.PI) / 2)]]) {
+        c.globalAlpha = a;
+        c.drawImage(cv, 0, 0, cv.width / dpr, cv.height / dpr);
+      }
+      c.restore();
+    }
+    all(null);
+  };
+  const blind = make(8, 8).getContext('2d');
   P.front = (c, W, H, s) => {
+    if (!P.now || !P.now.reeds || !come('reed.blade')) return false;
+    P.fore(c, W, H, s, c => reeds(c, W, H, s));
+    return true;
+  };
+  function reeds(c, W, H, s) {
     const N = P.now;
-    if (!N || !N.reeds || !TE.sheets.has('reed.blade@' + N.q.a)) return false;
     const R = D('water').reeds,
       { u, dpr } = N,
       z = u * dpr,
@@ -847,18 +978,21 @@
       tall = Math.ceil(570 * z),
       stem = TE.backdrop.stem,
       sway = i => Math.sin(s.t * 0.8 + i * 1.3) * (s.calm ? 2 : 4.4) * u,
-      sizes = trimmed(R, W, H, u),
-      lies = [[], []];
+      lies = [[], []],
+      sizes = [];
     R.list.forEach(([side, kind, f, x, lean], i) => {
       const rush = kind === 'rush',
-        m = sizes[i],
-        h = (rush ? R.rushes[f] : R.blades[f]) * u * m;
+        X = side ? W - x * u : x * u,
+        full = (rush ? R.rushes[f] : R.blades[f]) * u,
+        m = P.short(X, H + 3 * u, full, lean * u, rush ? 0 : 7 * u),
+        h = full * m;
+      sizes.push(m);
       if (!m) return;
-      const X = side ? W - x * u : x * u,
-        tip = (lean * u + sway(i)) * m,
+      const tip = (lean * u + sway(i)) * m,
         q = stem(X, H + 3 * u, h, tip, 0, 0, rush ? 'cattail' : '');
       lies[side].push([rush, f, X, h, q.tip === undefined ? tip : q.tip, q.push || 0, q.bare || 0, m]);
     });
+    if (asked) return;
     const hour = N.q.a + (N.q.b ? N.q.b + Math.round(N.q.k * 12) : '');
     lies.forEach((list, side) => {
       const M = corners[side],
@@ -890,8 +1024,7 @@
       }
       if (M.cv) c.drawImage(M.cv, side ? W - wide / dpr : 0, H - tall / dpr, wide / dpr, tall / dpr);
     });
-    return true;
-  };
+  }
 
   /* ---------- the Moon ---------- */
   // She is asleep. She sleeps lightly: when a tongue comes near her, or a finger, or a Stretch that nobody has made before, one lid goes up, she looks
@@ -941,7 +1074,7 @@
   // She herself, without a face, r pixels in radius.
   P.disc = (c, x, y, r, dpr, o = {}) => {
     const N = P.now;
-    if (!TE.sheets.has('moon.disc@' + ((N && N.q.a) || 'dusk'))) return false;
+    if (!(N ? come('moon.disc') : TE.sheets.has('moon.disc@dusk'))) return false;
     const z = (r * dpr) / 100,
       kind = o.red && TE.sheets.has('moon.red') ? 'red' : kindOf(),
       q = kind ? TE.sheets.cut('moon.' + kind, z, 0, 1) : N ? bit('moon.disc', 0, z) : TE.sheets.cut('moon.disc@dusk', z, 0, 1);
@@ -1752,6 +1885,8 @@
       L = null,
       last = null,
       settled = ['', 0],
+      lap = 0, // when the last frame was, and how long it took
+      gap = 16,
       on = false,
       roofs = null;
     const usable = s => TE.sheets.any && PONDS[s.pond] && TE.sheetTable.data.water && !s.old;
@@ -1784,7 +1919,10 @@
         g = next = was = trip = P.now = null;
         return old.back(c, W, H, s);
       }
-      const jump = last && on ? Math.abs(s.time - last.time) : 0;
+      const jump = last && on ? Math.abs(s.time - last.time) : 0,
+        ms = root.performance.now();
+      gap = ms - lap > 400 ? 16 : ms - lap;
+      lap = ms;
       if (last && on && !trip && (last.pond !== s.pond || (hour === null && jump > 0.03 && jump < 0.97))) travel(hour, last.pond !== s.pond ? 450 : 900);
       last = { time: s.time, pond: s.pond };
       const time = hour === null ? s.time : hour,
@@ -1804,8 +1942,8 @@
       if (next) {
         setOf(next, q.a);
         if (q.b && q.k > 0.02) setOf(next, q.b);
-        work(next, g ? 2 : 9999);
-        if (!next.tasks.some(([S]) => S.h === q.a) && ready(next, q.a)) {
+        work(next, g ? Math.max(2, Math.round(gap / 16)) : 9999, Math.max(6, gap / 5)); // where frames are slow there are few of them, and somebody is waiting
+        if (g ? whole(next, q) : ready(next, q.a)) {
           if (g && on && g.pond !== next.pond && !trip) travel(hour, 450);
           if (trip && on && !was && g) was = photo();
           g = next;
@@ -1840,7 +1978,7 @@
       }
       // where the light is going, and how it gets there
       const can = g.pond === s.pond && ready(g, q.a) && !next;
-      if (trip && !trip.from && can) {
+      if (trip && !trip.from && can && whole(g, q)) {
         if (!was && g.shown) was = photo();
         trip.from = trip.now = L || goal;
         trip.t = s.t;
@@ -1865,7 +2003,7 @@
         }
       }
       if (!trip) L = !L || JSON.stringify(goal) !== JSON.stringify(L) ? goal : L;
-      if (can) g.shown = q;
+      if (can && !(trip && !trip.from)) g.shown = q;
       if (g.shown && ready(g, g.shown.a)) lay(g, s, g.shown);
       budget = 3;
       const lies = g.shown || q;
@@ -1962,6 +2100,27 @@
       p.globalCompositeOperation = 'source-over';
       c.drawImage(paper, x / d, y / d, z / d, z / d);
     }
+    // These clouds are of paper, and nobody looks through them. One that would go by in front of her face goes by over her forehead, all the way.
+    const lift = [0, 0, 0, 0];
+    let lifted = -9;
+    function above(i, W, H, s) {
+      if (s.moon.gone || s.moon.up) return 0;
+      const [, y, cw] = old.cloudAt(i, W, H, s),
+        r = s.moon.r * g.U,
+        eyes = s.moon.y * H - r * 0.42,
+        chin = s.moon.y * H + r * 0.32;
+      return y - cw * 0.36 < chin ? Math.max(0, y + cw * 0.1 - eyes) : 0;
+    }
+    function rise(W, H, s) {
+      const dt = s.t - lifted,
+        k = dt < 0 || dt > 1 ? 1 : 1 - Math.exp(-dt * 1.5); // slowly, when the window is another one
+      lifted = s.t;
+      lift.forEach((v, i) => (lift[i] = v + (above(i, W, H, s) - v) * k));
+    }
+    function cloudAt(i, W, H, s) {
+      const [x, y, cw] = old.cloudAt(i, W, H, s);
+      return [x, on ? y - lift[i] : y, cw];
+    }
     // Four clouds, torn, in the paint of the hour. They move by whole dots.
     const wool = [];
     function sky(c, W, H, s) {
@@ -1975,7 +2134,9 @@
         col = q.b ? mix(woolly(q.a), woolly(q.b), k) : woolly(q.a),
         dye = hex(rgb(col).map((v, i) => (v * rgb(wet)[i]) / 255));
       let one = true;
-      const hole = g.kind.mouth && g.kind.mouth(g);
+      const hole = g.kind.mouth && g.kind.mouth(g),
+        here = c === TE.scene.c;
+      if (here) rise(W, H, s);
       if (hole) {
         // there is only as much sky as the end of the tunnel lets in
         c.save();
@@ -1983,7 +2144,8 @@
         c.clip();
       }
       old.clouds.forEach((n, i) => {
-        const [x, y, cw] = old.cloudAt(i, W, H, s),
+        const [x, low, cw] = old.cloudAt(i, W, H, s),
+          y = low - (here ? lift[i] : above(i, W, H, s)),
           flat = TE.backdrop.touched.clouds[i],
           size = cw * s.dpr,
           key = [dye, size].join();
@@ -2035,6 +2197,7 @@
       moon,
       hang,
       sky,
+      cloudAt,
       travel,
       glints,
       shade: (c, w, h, s) => on || old.shade(c, w, h, s),

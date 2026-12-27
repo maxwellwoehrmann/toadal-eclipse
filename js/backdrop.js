@@ -172,6 +172,7 @@
   // What is bent over is not as tall.
   const stoop = (push, h) => (push * push * 0.45) / h;
   function cattail(c, x, y, h, lean, sway, col, head) {
+    if (!h) return 0;
     const q = stem(x, y, h, lean + sway, 0, 0, head ? 'cattail' : ''),
       tip = lean + sway + q.push,
       tx = x + tip,
@@ -208,6 +209,7 @@
   }
   // Both of these say how far to one side of its foot the tip has ended up, for whoever wants to hang something on it.
   function blade(c, x, y, h, lean, sway, wd, col) {
+    if (!h) return 0; // out of paper it may be that there is none (paper-pond.js)
     const { push } = stem(x, y, h, lean + sway),
       tip = lean + sway + push;
     c.beginPath();
@@ -902,6 +904,13 @@
     touched,
     wetAt,
     stem,
+    // Painted without anybody listening.
+    deaf(fn) {
+      const was = stems;
+      stems = null;
+      fn();
+      stems = was;
+    },
     pad,
     padFor: id => (ART[id] && ART[id].pad) || ((c, x, y, r, o) => pad(c, x, y, r, null, o)),
     lotus,

@@ -747,16 +747,20 @@
         for (const q of P.now.g.now.slice(6)) c.drawImage(q.cv, q.x, q.y);
         c.restore();
       }
-      const pen = live(c, P.now.list),
-        U = Math.min(W, H * 1.15);
-      pen.save();
-      c.globalAlpha *= P.now.fade;
-      if (own[name]) own[name](pen, W, H, s.horizon * H, U, L, s.t, s);
-      else if (!A[name]) null;
-      else if (name === 'front') A.front(pen, W, H, U, L, s.t);
-      else A[name](pen, W, H, s.horizon * H, U, L, s.t);
-      pen.restore();
-      pen.flush();
+      const paint = c => {
+        const pen = live(c, P.now.list),
+          U = Math.min(W, H * 1.15);
+        pen.save();
+        c.globalAlpha *= P.now.fade;
+        if (own[name]) own[name](pen, W, H, s.horizon * H, U, L, s.t, s);
+        else if (!A[name]) null;
+        else if (name === 'front') A.front(pen, W, H, U, L, s.t);
+        else A[name](pen, W, H, s.horizon * H, U, L, s.t);
+        pen.restore();
+        pen.flush();
+      };
+      if (name === 'front') P.fore(c, W, H, s, paint);
+      else paint(c);
       return true;
     };
   };
