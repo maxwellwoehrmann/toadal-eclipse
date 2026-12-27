@@ -440,23 +440,6 @@
     c.drawImage(q, 0, 0, w, h);
   }
 
-  // One of the thousands, and all of them on the water.
-  P.one = (c, x, y, z, i) => {
-    if (!P.on) return false;
-    c.imageSmoothingQuality = 'high';
-    return S.draw(c, 'egg.brood', x, y, z, { units: 100, frame: Math.floor(chance(i) * 5) });
-  };
-  P.float = (c, R, x, y, s, k) => {
-    if (!P.on) return false;
-    const w = R.w * s,
-      h = R.h * s,
-      dot = v => Math.round(v * V.dpr) / V.dpr;
-    c.globalAlpha = k;
-    c.drawImage(R.cv, dot(x - w / 2), dot(y - h / 2), w, h);
-    c.globalAlpha = 1;
-    return true;
-  };
-
   // He is asleep, and turns over every few seconds; when somebody knocks he turns over at once.
   const EVERY = 3.6,
     sleeper = { nudge: 0, at: 0 };
@@ -530,9 +513,9 @@
     was = 0;
   P.morning = (c, W, H, e, after, sun) => {
     if (!P.on || !TE.paperPond.now) return false;
-    const { place, kind, g: A } = TE.paperPond.now;
+    const { place, kind, g: A, key: cut } = TE.paperPond.now;
     if (!sun || !S.has('egg.morning.1') || !kind.far || !place) return true;
-    const key = [W, H, V.dpr, TE.game.state.pond].join(),
+    const key = [W, H, V.dpr, cut].join(), // on a telephone it is another pond half-way through
       since = V.t - was,
       to = i => (e ? (e.n > [0, 1, 2, 2][i] ? 1 : 0) : up[i] > 0 && after * 2 - 0.5 + i * 0.1 > 0.5 ? 1 : 0);
     let moved = !strips || strips.key !== key;

@@ -476,7 +476,7 @@
     raft = null;
   // A few of the few thousand. Each is painted once, and they lie on the water round your pad, touching.
   function brood(U) {
-    const key = U + ':' + V.dpr + ':' + TE.paperLives.on;
+    const key = U + ':' + V.dpr;
     if (raft && (raft.key === key || out)) return raft;
     const w = Math.ceil(U * 0.98),
       h = Math.ceil(U * 0.38),
@@ -500,7 +500,7 @@
       c.scale(V.dpr, V.dpr);
       c.translate(w / 2, h / 2);
       for (const [x, y, z, a] of all) {
-        if (y > 0 !== !!front || TE.paperLives.one(c, x, y, z, a)) continue;
+        if (y > 0 !== !!front) continue;
         oval(c, x, y + z * 0.55, z * 1.05, z * 0.4);
         c.fillStyle = 'rgba(3,24,30,.3)';
         c.fill();
@@ -541,7 +541,6 @@
       s = (1 + o * 0.25) * (U / R.U); // the pond may be larger than it was when they were painted
     if (k <= 0) return;
     const bob = Math.sin(V.t * 1.3 + front * 1.4) * U * (0.0022 + 0.005 * e.wob);
-    if (TE.paperLives.float(c, { ...R, cv: R.cv[front] }, q.x, V.leafOf(q).y + bob, s, k)) return;
     c.globalAlpha = k * 0.72;
     c.drawImage(R.cv[front], q.x - (R.w / 2) * s, V.leafOf(q).y - (R.h / 2) * s + bob, R.w * s, R.h * s);
     c.globalAlpha = 1;
