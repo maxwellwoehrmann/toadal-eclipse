@@ -406,6 +406,15 @@
     }
   }
   const ready = (g, h) => g.sets[h] && !g.sets[h].left;
+  // Between two hours it takes both of them: with only one it would be deep night for a moment, or noon. But a sheet that never arrives holds up nobody.
+  const WAIT = 1500;
+  function whole(g, q) {
+    if (!ready(g, q.a)) return false;
+    if (!q.b || q.k <= 0.02 || ready(g, q.b)) return true;
+    const now = root.performance.now();
+    if (!g.wait || g.wait[0] !== q.a + q.b) g.wait = [q.a + q.b, now];
+    return now - g.wait[1] > WAIT;
+  }
 
   // The same picture at two hours, so much of one and so much of the other. mid: where that is kept.
   function blend(mid, A, B, k) {
@@ -1929,7 +1938,7 @@
         setOf(next, q.a);
         if (q.b && q.k > 0.02) setOf(next, q.b);
         work(next, g ? 2 : 9999);
-        if (!next.tasks.some(([S]) => S.h === q.a) && ready(next, q.a)) {
+        if (g ? whole(next, q) : ready(next, q.a)) {
           if (g && on && g.pond !== next.pond && !trip) travel(hour, 450);
           if (trip && on && !was && g) was = photo();
           g = next;
@@ -1964,7 +1973,7 @@
       }
       // where the light is going, and how it gets there
       const can = g.pond === s.pond && ready(g, q.a) && !next;
-      if (trip && !trip.from && can) {
+      if (trip && !trip.from && can && whole(g, q)) {
         if (!was && g.shown) was = photo();
         trip.from = trip.now = L || goal;
         trip.t = s.t;
@@ -1989,7 +1998,7 @@
         }
       }
       if (!trip) L = !L || JSON.stringify(goal) !== JSON.stringify(L) ? goal : L;
-      if (can) g.shown = q;
+      if (can && !(trip && !trip.from)) g.shown = q;
       if (g.shown && ready(g, g.shown.a)) lay(g, s, g.shown);
       budget = 3;
       const lies = g.shown || q;
