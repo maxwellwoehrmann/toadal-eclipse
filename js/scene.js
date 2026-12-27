@@ -47,10 +47,11 @@
   };
   const aloft = i => !!SPOTS[i] && SPOTS[i][1] === 2;
   // The cows: [across, how large, how far down the bank]. Out of paper there is a full row of toads in front of it, so there they stand further up,
-  // in the gaps, and the small ones furthest.
+  // in the gaps, and the small ones furthest. By the castle there is a wall behind them, and nowhere further to go.
   const HERD = [[0.245, 0.15, 0.012], [0.7, 0.13, 0.012], [0.36, 0.11, 0.012], [0.56, 0.1, 0.012], [0.05, 0.11, 0.012]],
-    HILL = [[0.36, 0.102, -0.012], [0.7, 0.088, -0.014], [0.286, 0.074, -0.03], [0.595, 0.068, -0.032], [0.05, 0.074, -0.03]],
-    herd = i => (TE.paperPond.now ? HILL : HERD)[i];
+    HILL = [[0.36, 0.102, -0.012], [0.7, 0.088, -0.014], [0.286, 0.074, -0.027], [0.595, 0.068, -0.026], [0.05, 0.074, -0.027]],
+    WALL = HILL.map(([x, z, y], i) => (i < 2 ? [x, z, y] : [x, z * 1.12, -0.014])),
+    herd = i => (!TE.paperPond.now ? HERD : G().state.pond === 'moat' ? WALL : HILL)[i];
   const PLUMP = { goliath: 0.6, bullfrog: 0.72, cane: 0.74, axolotl: 0.86, surinam: 0.86, spadefoot: 0.86 };
   const NO_PAD = { surinam: 1, spadefoot: 1, goliath: 1, axolotl: 1, purple: 1 },
     NO_TONGUE = { surinam: 1, clawed: 1, axolotl: 1, purple: 1 },
