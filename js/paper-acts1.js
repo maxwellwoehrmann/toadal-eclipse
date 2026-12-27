@@ -666,6 +666,7 @@
   };
   // The ferns had not come yet when it froze. Now they have.
   P.ferns = s => {
+    if (on() && s.t > 0.3) veil('#47707c', 1); // white frost and a dark night behind the same number: it has to have strips of paper behind it
     if (!s.bare || !on() || !S.has('acts1.frost.tl')) return;
     s.bare = false;
     s.pane = P.pane(s);
