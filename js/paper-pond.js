@@ -1312,15 +1312,18 @@
       y = S.moon.y * H,
       r = S.moon.r * U,
       z = (r * dpr) / 100,
-      lay = (id, n = 0) => {
+      lay = (id, n = 0, down = 0) => {
         const q = TE.sheets.cut(id, z, n, 1);
-        if (q) put(c, q, x, y, dpr);
+        if (q) put(c, q, x, y + down, dpr);
       };
     if (act && act !== 'rock' && !TE.sheets.has('moon.' + act)) return false;
     listen(S, x, y, r);
     if (act === 'back') return lay('moon.back'), true;
     const m = S.hero || { x: W / 2, y: H * 0.8 },
-      shut = blinks(S, act === 'off' ? 2.6 : 4.6),
+      // behind her cloud: every now and then she takes it down a bit, to see whether you are still looking. While it moves
+      // her eyes are shut, or its edge would lie over a pupil and leave the white
+      peek = act === 'cloud' && !S.calm ? (S.t % 7.4) - 1 : -1,
+      shut = (peek > -0.05 && peek < 0.3) || (peek > 1.85 && peek < 2.16) ? 'shut' : blinks(S, act === 'off' ? 2.6 : 4.6),
       at = follow(S, x, y, r),
       eyes = { l: shut || 'half', r: shut || 'half' };
     if (act === 'off') {
@@ -1331,7 +1334,10 @@
     if (!shut && S.t < her.until) eyes[her.side] = 'wide';
     features(c, x, y, r, dpr, eyes, at);
     if (act === 'lamp') lay('moon.lamp');
-    if (act === 'cloud') lay('moon.cloud');
+    if (act === 'cloud') {
+      const soft = k => clamp(k) * clamp(k) * (3 - 2 * clamp(k));
+      lay('moon.cloud', 0, 0.58 * r * soft(peek / 0.3) * (1 - soft((peek - 1.9) / 0.24)));
+    }
     return true;
   };
   // Very small, in the pictures of the other ponds: there as well she has a face, and looks at him who sits in the middle.
