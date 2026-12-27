@@ -222,12 +222,11 @@ Weak, seen by whoever made it or played it through, none of it in the way of pla
 Boxes, breeding and giga frogs, on the page since the evening of 27 December:
 
 - With every giant in the pond, the first seconds after loading are about a tenth dearer than in the old look at 1280 px. Afterwards it is cheaper.
-- The first time an ability is seen, one picture can take 100 to 240 ms, because its pieces are cut at that moment. The old look has the same.
+- The first time an ability is seen, one picture could take 100 to 240 ms. Acts 1: mended (`js/paper-ahead.js`; what is left is in `paper/GIGA.md`). Whoever presses the button in the first seconds after loading still sees it. The old look has the same.
 - On a phone the card that explains an ability covers part of what it does, and the late ponds are crowded.
 - The frog in the opened box is a little soft on a large sharp screen (1280x800 at two dots a pixel). The axolotl and the golden toad have no large sheet.
 - A tongue from behind the short wall of water, or behind half a lump of mud, starts in front of it.
 - "Jungle" (moss with moss) may cost up to a tenth more on a desktop; the rounds disagree.
 - Nobody has watched all 36 abilities of the hatched frogs from start to end on a phone; they were looked at in strips. Nobody has listened to the new sounds.
 - When a giant crouches it is blurry for a frame or two, until its large sheet has been cut.
-- "All together" (the giant common toad) goes dark with one flat tint that fades in, not in sheets of paper. The gold line "39 at once" is partly covered by the slips with the weather at 1280x800.
-- The abilities have been looked at in the usual pond. The other seven ponds: only the glass frog's, in the garden. In calm mode not the dart frog's and the spadefoot's.
+- The abilities of acts 1 (acts-a.js, acts-b.js) have been looked at in all eight ponds, on both sizes, and in calm mode in the usual one. Those of acts 2: in the usual pond.
