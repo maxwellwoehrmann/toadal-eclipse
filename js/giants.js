@@ -1317,7 +1317,7 @@
   // in the middle of it.
   V.join('many', (id, n) => {
     const least = leaderOf(id) ? 1 : 0;
-    return Math.max(least, queue.some(e => e.kind === id) ? V.toads.filter(q => q.id === id).length : show && show.kind === id ? 0 : n);
+    return Math.max(least, queue.some(e => e.kind === id) ? V.toads.filter(q => q.id === id && !q.at).length : show && show.kind === id ? 0 : n);
   });
   V.join('size', q => (q.hero ? 1 : (q.rare ? 1.16 : 1) * (adult[q.id] && !q.young ? 1.1 : 1)));
   V.join('under', (c, q, at) => {
