@@ -11,7 +11,7 @@
     S = TE.sheets,
     V = TE.scene,
     P = (TE.paperActs2 = {}),
-    { Hand, ell, band, many, holed, canvas, css, tone, mix, hash } = TE.paperNest.scissors,
+    { making, Hand, ell, band, many, holed, canvas, css, tone, mix, hash } = TE.paperNest.scissors,
     TAU = Math.PI * 2,
     RAD = Math.PI / 180;
   const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
@@ -1712,13 +1712,16 @@
     });
     if (sign) for (const l of DIGIT[sign](h)) h.piece(l, '#e6d3a4', { lift: 1.4, edge: 0.7, v: 0.1 });
   }
+  const lump = (id, px) => {
+    const [, n, m, turf] = /^lump(\d)(\d?)(frozen|desert|other)$/.exec(id),
+      k = Math.max(0.2, Math.ceil(px * V.dpr * 8 - 0.01) / 8);
+    return [id + here() + '@' + k, -70, -102, 140, 126, k, h => sod(h, +n, m, turfOf(turf)), +n];
+  };
   P.print = (c, id, px) => {
-    const m = on() && /^lump(\d)(\d?)(frozen|desert|other)$/.exec(id);
-    if (!m) return false;
-    const k = Math.max(0.2, Math.ceil(px * V.dpr * 8 - 0.01) / 8),
-      key = id + here() + '@' + k;
-    if (!kept.has(key)) kept.set(key, cut(key, -70, -102, 140, 126, k, h => sod(h, +m[1], m[2], turfOf(m[3])), +m[1]));
-    const p = kept.get(key);
+    if (!on() || !/^lump\d/.test(id)) return false;
+    const q = lump(id, px);
+    if (!kept.has(q[0])) kept.set(q[0], ahead(q[0]) || cut(...q));
+    const p = kept.get(q[0]);
     c.drawImage(P.lit(p), p.l * px, p.t * px, p.w * px, p.h * px);
     return true;
   };
@@ -1984,40 +1987,53 @@
     const p = ahead(id);
     return p && p.cv;
   };
+  // whose: which of the two below. list: [what it is called on the shelf, how it is begun, whether it wants the light of the hour as well]
+  function steps(whose, list, grain = ['brush']) {
+    const now = size(),
+      todo = [],
+      names = new Set(list.map(q => q[0]));
+    for (const [key, q] of shelf) if (q.whose === whose && (q.at !== now || !names.has(key))) shelf.delete(key);
+    // the grain comes first, four bits of it at a time
+    if (list.length) for (const id of grain) for (let i = making(id).length; i > 0; i -= 4) todo.push(c => making(id).length && (making(id).splice(0, 4).forEach(fn => fn()), c.drawImage(making(id).cv, 0, 0, 1, 1)));
+    let bytes = 0;
+    for (const [key, begin, dim] of list) {
+      const q = shelf.get(key) || Object.assign(begin(), { whose, at: now }),
+        { cv } = q.p;
+      bytes += cv.width * cv.height * 4;
+      if (bytes > MOST) break;
+      shelf.set(key, q);
+      let more = true;
+      // it is only painted when somebody has a look at it
+      for (let j = 0; j < q.n; j++) todo.push(c => void (more && ((more = q.step()), c.drawImage(cv, 0, 0, 1, 1))));
+      if (dim) todo.push(c => c.drawImage(P.lit(q.p), 0, 0, 1, 1)); // and once in the light of the hour
+    }
+    return todo;
+  }
   const can = () => TE.game.rares.abilities(),
-    // somebody whose turn it is a long way off has not got to have everything ready
     soon = () => can().filter(q => q.verb);
   if (TE.ahead) {
     TE.ahead.add({
       name: 'thirty-six',
-      when: () => on() && (soon().length > 0 || (shelf.clear(), false)),
+      when: () => on() && (soon().length > 0 || (steps('thirty-six', []), false)), // or away with it
       of: () => soon().map(q => q.verb + '.' + q.mod).sort().join(),
-      steps() {
-        const list = new Map(),
-          now = size(),
-          steps = [];
-        for (const { verb: v, mod: m } of soon()) for (const [id, b = 'storm', i = 0] of [...LARGE[v](m), ...(MODS[m] ? MODS[m](v === m) : [])]) list.set(id === 'rime' ? id + b : [id, b, i].join('.'), [id, b, i]);
-        for (const [key, q] of shelf) if (q.at !== now || !list.has(key)) shelf.delete(key);
-        let bytes = 0;
-        for (const [key, [id, b, i]] of list) {
-          let q = shelf.get(key);
-          if (!q) q = id === 'rime' ? frosted(b) : piece(...wants(id, b, i));
-          bytes += q.p.cv.width * q.p.cv.height * 4;
-          if (bytes > MOST) break;
-          shelf.set(key, Object.assign(q, { at: now }));
-          let more = true;
-          // it is only painted when somebody has a look at it
-          for (let j = 0; j < q.n; j++) steps.push(c => void (more && ((more = q.step()), c.drawImage(q.p.cv, 0, 0, 1, 1))));
-          if (DIM.test(id)) steps.push(c => c.drawImage(P.lit(q.p), 0, 0, 1, 1)); // and once in the light of the hour
-        }
-        return steps;
-      }
+      steps: () =>
+        steps(
+          'thirty-six',
+          [
+            ...new Map(
+              soon()
+                .flatMap(({ verb, mod }) => [...LARGE[verb](mod), ...(MODS[mod] ? MODS[mod](verb === mod) : [])])
+                .map(([id, m = 'storm', i = 0]) => (id === 'rime' ? [id + m, [id + m, () => frosted(m)]] : [[id, m, i].join('.'), [[id, m, i].join('.'), () => piece(...wants(id, m, i)), DIM.test(id)]]))
+            ).values()
+          ],
+          soon().some(q => q.verb === 'frost' || q.mod === 'frost') ? ['brush', 'chalk'] : ['brush'] // ice is of another paper
+        )
     });
     const has = id => () => on() && can().some(q => q.kind === id && q.from === 'giga');
     TE.ahead.add({
       name: 'lumps',
       when: has('purple'),
-      steps: () => [1, 2, 3].map(n => c => P.print(c, 'lump' + n + n + (/frozen|desert/.test(here()) ? here() : 'other'), (V.U * 0.156) / 100))
+      steps: () => steps('lumps', [1, 2, 3].map(n => lump('lump' + n + n + (/frozen|desert/.test(here()) ? here() : 'other'), (V.U * 0.156) / 100)).map(q => [q[0], () => piece(...q), true]))
     });
     TE.ahead.add({
       name: 'stone',
