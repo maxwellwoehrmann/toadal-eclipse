@@ -2482,8 +2482,8 @@
     },
     greatthud(d, t, o) {
       const k = o.k || 1;
-      slip(d, t, 'sine', 82, 30, 0.22, 0.62 * k, 0.68 * k, 0.003);
-      hiss(d, t, 0.26, 0.62 * k, 260, 70, 0.6, 'lowpass');
+      slip(d, t, 'sine', 82, 30, 0.22, 0.46 * k, 0.68 * k, 0.003);
+      hiss(d, t, 0.26, 0.46 * k, 260, 70, 0.6, 'lowpass');
       hiss(d, t + 0.02, 0.6 * k, 0.22 * k, 1500, 300, 0.6);
       for (let i = 0; i < 5; i++) slip(d, t + 0.12 + i * 0.06, 'triangle', 380 + Math.random() * 380, 300, 0.03, 0.07, 0.06 * k, 0.002);
     },
