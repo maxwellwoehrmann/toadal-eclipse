@@ -797,7 +797,8 @@
   function about(n, fn, b = {}) {
     let t = 0,
       x = 0,
-      y = 0;
+      y = 0,
+      near = 10; // how far it may move before that is no longer holding it
     const show = (how, till) => {
         if ((telling() && open.n !== n) || !n.isConnected) return; // or it has gone while somebody was holding it
         const inner = full(fn());
@@ -813,6 +814,7 @@
       if (e.button > 0) return;
       x = e.clientX;
       y = e.clientY;
+      near = 10;
       stop();
       t = setTimeout(() => {
         b.held = true;
@@ -829,11 +831,12 @@
       },
       true
     );
-    n.addEventListener('pointermove', e => t && Math.hypot(e.clientX - x, e.clientY - y) > 10 && stop());
+    n.addEventListener('pointermove', e => t && Math.hypot(e.clientX - x, e.clientY - y) > near && stop());
     for (const k of ['pointerup', 'pointercancel']) n.addEventListener(k, stop);
     n.addEventListener('pointerenter', e => {
       if (e.pointerType !== 'mouse') return;
       stop();
+      if (TE.paperRares.on) near = Infinity; // a mouse that has just come is still moving, and that is no reason not to read (the old look gives up here)
       t = setTimeout(() => show('over'), open && open.how === 'over' ? 0 : 260);
     });
     n.addEventListener('pointerleave', e => {
