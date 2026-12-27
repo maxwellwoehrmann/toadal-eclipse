@@ -2333,7 +2333,7 @@
 
   // For whoever cuts it out of paper (paper-nest.js): where every point of it is, and what is painted here in either case.
   const spotOf = fn => (...a) => (fn(...a), [px, py]),
-    GEO = { HW, HD, TALL, THICK, LIP, REACH, HOLES, LINE, NONE, BOARDS, at: spotOf(at), on: spotOf(on), onLid: spotOf(onLid), swell, lift, part, falls, crate, wall, lidOf, frog, where, leaf, drawFlies, drawBite };
+    GEO = { ROOM, HW, HD, TALL, THICK, LIP, REACH, HOLES, LINE, NONE, BOARDS, at: spotOf(at), on: spotOf(on), onLid: spotOf(onLid), swell, lift, part, falls, crate, wall, lidOf, frog, where, leaf, drawFlies, drawBite };
 
   /* ---------- sounds ---------- */
   // Wood and water, and quiet. Whatever has a note has one of the pond's.

@@ -1419,6 +1419,18 @@
   };
   const poles = [];
 
+  const glows = new Map(),
+    sheen = (c, x, y, R, b) => {
+      const h = new Hand(c, 100, 3);
+      [[1.12, 0.36, 0.17, 0.42, 26, 3], [0.82, 0.27, 0.2, 0.42, 22, 5], [0.62, 0.62, 0.17, 0.02, 20, 9], [0.5, 0.5, 0.2, 0, 17, 11]].forEach(([rx, ry, much, low, n, s]) => {
+        c.globalAlpha = Math.min(1, b * much * 2.1);
+        h.fill(Array.from({ length: n }, (_, i) => {
+          const t = ((i + (hash(i, s) - 0.5) * 0.4) / n) * TAU,
+            q = 1 + (hash(i, s + 40) - 0.5) * 0.06;
+          return [x + Math.cos(t) * R * rx * q, y + low * R + Math.sin(t) * R * ry * q];
+        }), low > 0.1 ? '#f2dc9c' : '#f6e9b8');
+      });
+    };
   // Light is a sheet or two as well. It lies on the leaf and on the water, and a little of it stands behind the egg. By steps, or one would see it breathe.
   P.glow = function (c, x, y, r, a) {
     if (!P.on) return false;
@@ -1427,15 +1439,24 @@
       b = Math.round(Math.min(1, a) * 12) / 12,
       R = Math.round(r / 3) * 3;
     if (b <= 0.02) return true;
-    const h = new Hand(c, 100, 3);
-    [[1.12, 0.36, 0.17, 0.42, 26, 3], [0.82, 0.27, 0.2, 0.42, 22, 5], [0.62, 0.62, 0.17, 0.02, 20, 9], [0.5, 0.5, 0.2, 0, 17, 11]].forEach(([rx, ry, much, low, n, s]) => {
-      c.globalAlpha = Math.min(1, V.seen * b * much * 2.1);
-      h.fill(Array.from({ length: n }, (_, i) => {
-        const t = ((i + (hash(i, s) - 0.5) * 0.4) / n) * TAU,
-          q = 1 + (hash(i, s + 40) - 0.5) * 0.06;
-        return [x + Math.cos(t) * R * rx * q, y + low * R + Math.sin(t) * R * ry * q];
-      }), low > 0.1 ? '#f2dc9c' : '#f6e9b8');
-    });
+    if (R > 96 || V.seen < 1) sheen(c, x, y, R, V.seen * b);
+    else {
+      // The small one of a box stands still, so it is painted once for each strength: four sheets one can see through are dear to lay down every time.
+      const d = V.dpr,
+        w = Math.ceil(R * 1.2 * d),
+        h = Math.ceil(R * 0.68 * d),
+        key = [R, b, d].join();
+      let cv = glows.get(key);
+      if (!cv) {
+        if (glows.size > 15) glows.delete(glows.keys().next().value);
+        glows.set(key, (cv = canvas(w * 2, h + Math.ceil(R * 0.84 * d))));
+        const g = cv.getContext('2d');
+        g.setTransform(d, 0, 0, d, w, h);
+        sheen(g, 0, 0, R, b);
+      }
+      c.globalAlpha = 1;
+      c.drawImage(cv, Math.round(x * d - w) / d, Math.round(y * d - h) / d, cv.width / d, cv.height / d);
+    }
     c.globalAlpha = k;
     return true;
   };
@@ -1924,6 +1945,56 @@
   const STARS = [[-62, -58], [56, -64], [60, -28], [-34, -80], [14, -74], [-64, -20], [36, -78]],
     WEED = [[-33, 21, 3.4], [-26, 23, 2.6], [-39, 17.5, 2.4], [38, 10.5, 3.2], [45, 9, 2.3]],
     four = (x, y, r) => Array.from({ length: 8 }, (_, i) => [x + Math.sin((i / 8) * TAU) * r * (i % 2 ? 0.24 : 1), y - Math.cos((i / 8) * TAU) * r * (i % 2 ? 0.24 : 1), 1]);
+  // With its lid shut it is one picture. Three of them out of five sheets each were a tenth of what a late pond costs on a telephone.
+  const shut = new Map();
+  let under = null;
+  function whole(id, z, zone, bright, { part, lift, ROOM }) {
+    const V = TE.scene,
+      u = (Math.max(24, Math.ceil(z / 6) * 6) * V.dpr) / 100,
+      key = [id, u, zone, bright, V.U].join(),
+      veil = TE.light.veil(zone, 0); // another one as soon as the light is another
+    let s = shut.get(key);
+    if (s && s.veil === veil) return s.cv;
+    if (!s) {
+      if (shut.size > 15) shut.delete(shut.keys().next().value);
+      shut.set(key, (s = { cv: canvas(ROOM[2] * u, ROOM[3] * u) }));
+      under = under || canvas(1, 1);
+    }
+    s.veil = veil;
+    const { cv } = s,
+      w = (under.width = cv.width),
+      h = (under.height = cv.height),
+      on = q => {
+        const g = q.getContext('2d');
+        g.setTransform(w / ROOM[2], 0, 0, h / ROOM[3], (-ROOM[0] * w) / ROOM[2], (-ROOM[1] * h) / ROOM[3]);
+        g.clearRect(...ROOM);
+        return g;
+      },
+      g = on(cv),
+      veiled = (name, how) => {
+        const f = on(under);
+        f.save();
+        if (how) lift(f, 0);
+        part(f, name, z);
+        f.restore();
+        f.globalCompositeOperation = 'source-atop';
+        f.fillStyle = `rgba(${veil})`;
+        if (veil[3] >= 0.004) f.fillRect(...ROOM);
+        f.globalCompositeOperation = 'source-over';
+        g.drawImage(under, ...ROOM);
+      };
+    part(g, id + 'edge', z);
+    g.save();
+    lift(g, 0);
+    part(g, 'lidedge', z);
+    g.restore();
+    veiled(id);
+    g.globalAlpha = bright;
+    part(g, 'light', z);
+    g.globalAlpha = 1;
+    veiled('lid', true);
+    return cv;
+  }
   P.box = function (c, b, geom) {
     if (!P.on) return false;
     G = geom;
@@ -1943,21 +2014,25 @@
     c.translate(b.x, b.y + b.dy);
     c.rotate(b.roll);
     c.scale(k * (1 + b.sq * 0.14), k * (1 - b.sq * 0.16));
-    part(c, id + 'edge', z);
-    c.save();
-    lift(c, b.lid);
-    part(c, 'lidedge', z);
-    c.restore();
-    part(c, id, z, zone, side);
-    c.globalAlpha = Math.min(1, Math.round((0.25 + b.glow) * 10) / 10);
-    part(c, 'light', z);
-    c.globalAlpha = 1;
-    if (b.lid > 0.035) lookOut(c, b);
-    c.save();
-    lift(c, b.lid);
-    part(c, 'lid', z, zone, side);
-    c.restore();
-    if (b.lid > 0.05) part(c, 'beam', z);
+    const bright = Math.min(1, Math.round((0.25 + b.glow) * 10) / 10);
+    if (b.lid < 0.003) c.drawImage(whole(id, z, zone, bright, geom), ...geom.ROOM);
+    else {
+      part(c, id + 'edge', z);
+      c.save();
+      lift(c, b.lid);
+      part(c, 'lidedge', z);
+      c.restore();
+      part(c, id, z, zone, side);
+      c.globalAlpha = bright;
+      part(c, 'light', z);
+      c.globalAlpha = 1;
+      if (b.lid > 0.035) lookOut(c, b);
+      c.save();
+      lift(c, b.lid);
+      part(c, 'lid', z, zone, side);
+      c.restore();
+      if (b.lid > 0.05) part(c, 'beam', z);
+    }
     const h = new Hand(c, 100, 5);
     h.lift = h.thick = 1 / Math.max(0.4, k);
     // it is worth having, and it says so in the only way a box can
@@ -1989,7 +2064,14 @@
         c.fill();
       }
       c.globalAlpha = 1;
-      for (const [x, y, r] of WEED) disc(c, x, y + Math.sin(V.t * 1.6 + x) * 0.8, r, r * 0.5, TE.light.col('#7fa84f', 'near'));
+      c.fillStyle = TE.light.col('#7fa84f', 'near');
+      c.beginPath();
+      for (const [x, y, r] of WEED) {
+        const Y = y + Math.sin(V.t * 1.6 + x) * 0.8;
+        c.moveTo(x + r, Y);
+        c.ellipse(x, Y, r, r * 0.5, 0, 0, TAU);
+      }
+      c.fill();
     }
     c.restore();
     c.globalAlpha = 1;
