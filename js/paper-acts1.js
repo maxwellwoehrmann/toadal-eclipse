@@ -881,6 +881,7 @@
   P.gapes = (q, p) => {
     const g = on() && V.tongues.find(g => g.q === q && !g.over);
     if (g) (p.out = !inside(g)), (p.open = p.out ? 1 : 0.4);
+    else if (on() && q.strike > 0) p.open = Math.min(p.open, 0.4); // he has swallowed, and does not open it again to shut it
   };
   P.strikes = (c, g) => {
     const { q, k } = g,
@@ -897,7 +898,7 @@
       rx = A.mouth.root[0],
       low = Math.max(...H.rim.map(p => p[1])),
       high = Math.min(...H.roof.map(p => p[1])),
-      over = ey > H.rim[0][1],
+      over = ey - H.rim[0][1] > Math.abs(ex - rx) * 0.8, // and if it is only a little lower, but far to one side, it goes up and round
       w = Math.min((H.rim[H.rim.length - 1][0] - H.rim[0][0]) * 0.1, 9.5),
       a = over ? [rx, high - 4] : [rx, low + 5],
       b = over ? [rx + ex * 0.04, low - 2] : [rx + clamp(ex, -90, 90) * 0.05, lerp(high, low, 0.35)],
@@ -911,7 +912,6 @@
         [(b[0] + (tx - b[0]) * 0.15) * ux, (b[1] - (over ? -0.3 : 0.42) * far) * uy, tx * ux, ty * uy]
       ],
       lip = over ? H.roof : H.rim,
-      end = over ? big : -big,
       dark = [
         [0.66, 0.4],
         [0.36, 0.82]
@@ -920,10 +920,8 @@
     c.translate(x, y);
     c.beginPath();
     lip.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0] * ux, p[1] * uy));
-    c.lineTo(big, lip[lip.length - 1][1] * uy);
-    c.lineTo(big, end);
-    c.lineTo(-big, end);
-    c.lineTo(-big, lip[0][1] * uy);
+    if (over) for (const [a, b] of [[big, lip[lip.length - 1][1] * uy], [big, big], [-big, big], [-big, lip[0][1] * uy]]) c.lineTo(a, b);
+    else for (const [a, b] of [[lip[lip.length - 1][0] * ux, big], [big, big], [big, -big], [-big, -big], [-big, big], [lip[0][0] * ux, big]]) c.lineTo(a, b); // all but his chin
     c.closePath();
     c.clip();
     TE.tongue.strip(c, line, w * ux, V.PINK);
