@@ -1455,6 +1455,7 @@
 
   /* ---------- hooks ---------- */
   const asleep = () => ending() || !V.bg;
+  V.join('under', (c, q) => q.hero && TE.paperFx.rises(c, q));
   V.join('hand', (what, x, y) => {
     if (asleep()) return false;
     if (what === 'down') press(x, y);
