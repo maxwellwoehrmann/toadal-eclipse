@@ -16,7 +16,8 @@
     soft = t => t * t * (3 - 2 * t),
     kit = () => TE.paperPond.kit,
     on = () => !!(TE.sheets && TE.sheets.any && TE.paperPond && TE.sheetTable.data.garden),
-    cast = id => (on() && TE.paperKin && TE.sheetTable.casts[id]) || null;
+    cast = id => (on() && TE.paperKin && TE.sheetTable.casts[id]) || null,
+    fitOf = A => Math.min(0.72, A.fit); // how long 100 of his units are, where everybody else is 100
   Object.defineProperty(P, 'on', { get: on });
   P.MOST = 700; // dots, for the largest of them
 
@@ -29,7 +30,7 @@
     if (!A) return null;
     if (shapes[id]) return shapes[id];
     const L = TE.paperKin.rim(id + '.P.rest'),
-      k = A.fit,
+      k = fitOf(A),
       line = Array.from({ length: 61 }, (_, i) => {
         const x = ((i - 30) * 2) / k;
         let y = 0;
@@ -64,9 +65,9 @@
     const kind = (TE.toads.LOOKS[name] || {}).base || name,
       A = cast(kind),
       sheet = A && sheetOf(kind);
-    return sheet ? { key: name + '|' + px, name, kind, sheet, fit: A.fit, px: Math.max(8, Math.round(px * A.fit)), d: TE.sheets.newDrawer(), n: 0 } : null;
+    return sheet ? { key: name + '|' + px, name, kind, sheet, fit: fitOf(A), px: Math.max(8, Math.round(px * fitOf(A))), d: TE.sheets.newDrawer(), n: 0 } : null;
   }
-  const paint = (D, c, P) => TE.sheets.from(D.d, () => TE.paperToads.large(c || bare || (bare = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')), D.name, D.px, { ...three(P), look: P.look || at(0, 0), cut: D.px }));
+  const paint = (D, c, P, z) => TE.sheets.from(D.d, () => TE.paperToads.large(c || bare || (bare = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')), D.name, D.px, { ...three(P), look: P.look || at(0, 0), cut: D.px }, z));
   let busy = null; // whose sheet is out just now
   // He has one drawer, and the next one is being filled if he is to have another size or another skin. q: in giants.js, or the one that rises.
   function drawer(q, name, px) {
@@ -108,6 +109,23 @@
     if (D.n < POSES.length) return;
     q.filling = busy = null;
     if (!list.some(o => o && o.filling && o.filling.sheet === D.sheet)) TE.sheets.letGo(D.sheet);
+  };
+  // He has got up, and somebody else paints him now (acts.js), from the same pieces, in the light of wherever he is.
+  P.stands = (c, kind, x, y, size, pose, dots, z) => {
+    if (size * dots < 200 || !on()) return false;
+    const q = TE.giants && TE.giants.of && TE.giants.of(kind),
+      D = q && q.drawer;
+    if (!D || (D.name !== kind && TE.paperKin.as(D.name, TE.paperKin.now) !== TE.paperKin.now()) || (D.name === kind && TE.paperKin.now())) return false;
+    D.d.short = false;
+    paint(D, null, pose, z);
+    if (D.d.short) return false;
+    const k = (size * D.fit) / D.px;
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    paint(D, c, pose, z);
+    c.restore();
+    return true;
   };
   // Instead of drawToad(): the same arguments. Nothing, as long as he can only be had small. px: how many dots he is going to be
   P.painter = (q, name, px, pose) => {
@@ -162,18 +180,32 @@
 
   /* ---------- the land they sit on ---------- */
   // The paints of the hour that is nearest, for the shadow and the glow. The colours of the land come out of L, and go from one hour to the next.
-  const hours = () => {
-      const { PONDS } = kit(),
-        L = V.bg.light(),
-        h = ['dawn', 'noon', 'dusk', 'night'].reduce((a, b) => (L[b] > L[a] ? b : a));
-      return (PONDS[L.pond] || PONDS.garden).hours()[h];
+  const HOURS = ['dawn', 'noon', 'dusk', 'night'],
+    listsOf = L => {
+      const { PONDS } = kit();
+      return (PONDS[L.pond] || PONDS.garden).hours();
+    },
+    hours = () => {
+      const L = V.bg.light();
+      return listsOf(L)[HOURS.reduce((a, b) => (L[b] > L[a] ? b : a))];
+    },
+    // One paint of them, at any moment in between: the bank is of snow where everything is frozen, and L knows nothing about that.
+    tone = (L, name) => {
+      let col = null,
+        sum = 0;
+      for (const h of HOURS)
+        if (L[h] > 0.001) {
+          sum += L[h];
+          col = col ? mix(col, listsOf(L)[h][name], L[h] / sum) : listsOf(L)[h][name];
+        }
+      return col || L.near;
     },
     put = (l, x = 0, y = 0) => (p, dx, dy) => {
       l.forEach((q, i) => p[i ? 'lineTo' : 'moveTo'](q[0] + x + dx, q[1] + y + dy));
       p.closePath();
     },
     // The further away it is, the more of the air there is in the paper itself. On the bank it is of the same paper as the bank.
-    land = (L, q, k) => mix(mix(L.mid, L.near, k * lerp(1, 0.72, far(q))), TE.light.haze || L.far, 0.17 * far(q));
+    land = (L, q, k) => mix(mix(L.mid, tone(L, 'bank'), k * lerp(1, 0.72, far(q))), TE.light.haze || L.far, 0.17 * far(q));
   // Leaves of grass that have been cut in one go: [x, y, how high]
   function tufts(c, list, col, o, r) {
     const p = (dx, dy) => {
@@ -251,7 +283,7 @@
       const t = -0.8 + (i / 6) * 1.6 + (r() - 0.5) * 0.12;
       some.push([t * z, -z * 0.03 + z * (0.09 + (low / z) * 0.7) * Math.pow(Math.abs(t / 1.08), 3.2) + z * 0.012, V.U * (0.011 + r() * 0.012), r()]);
     }
-    tufts(c, some, mix(col, list.grass || L.near, lerp(0.6, 0.35, far(q))), o, r);
+    tufts(c, some, mix(col, tone(L, 'grass'), lerp(0.6, 0.35, far(q))), o, r);
     return true;
   };
   // A hill of one's own: four sheets, one in front of the other, each a little lower, like the lines on a map. a, b: half as wide as it is, and as high.
@@ -278,7 +310,7 @@
       l.push([a * 1.28, b * 0.06]);
       const col = land(L, q, 0.3 + i * 0.17);
       sheet(c, put(l), col, { ...o, lift: i ? 2.6 : 1.4, edge: 0.9, kind: 'sponge', tk: 0.8 });
-      if (some.length) tufts(c, some.splice(0), mix(col, list.grass || L.near, 0.4), o, r);
+      if (some.length) tufts(c, some.splice(0), mix(col, tone(L, 'grass'), 0.4), o, r);
     }
     return true;
   };
@@ -375,7 +407,7 @@
   // His own space: (0, 0) is the ground under him, one unit is so many pixels across, and so many up and down (he is breathing).
   const space = (q, [kx, ky]) => {
     const A = cast(q.id),
-      u = (q.size * A.fit) / 100;
+      u = (q.size * fitOf(A)) / 100;
     return { A, x: q.x + q.dx, y: q.base - q.hop + q.hide * q.size * ky, ux: u * kx, uy: u * ky };
   };
   P.mouth = (q, swell) => {
@@ -401,7 +433,7 @@
       high = Math.min(...H.roof.map(p => p[1])),
       over = ey > H.rim[0][1],
       w = Math.min(half * 0.22, 11),
-      a = over ? [rx, lerp(high, low, 0.36)] : [rx, low + 5],
+      a = over ? [rx, high - 4] : [rx, low + 5],
       b = over ? [rx + ex * 0.04, low - 2] : [rx + clamp(ex, -90, 90) * 0.05, lerp(high, low, 0.35)],
       tx = lerp(b[0], ex, k),
       ty = lerp(b[1], ey, k),
@@ -414,34 +446,34 @@
       big = 2000;
     c.save();
     c.transform(ux, 0, 0, uy, x, y);
-    if (!over) {
+    {
+      const lip = over ? H.roof : H.rim,
+        end = over ? big : -big;
       c.beginPath();
-      H.rim.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0], p[1]));
-      c.lineTo(big, H.rim[H.rim.length - 1][1]);
-      c.lineTo(big, -big);
-      c.lineTo(-big, -big);
-      c.lineTo(-big, H.rim[0][1]);
+      lip.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0], p[1]));
+      c.lineTo(big, lip[lip.length - 1][1]);
+      c.lineTo(big, end);
+      c.lineTo(-big, end);
+      c.lineTo(-big, lip[0][1]);
       c.closePath();
       c.clip();
     }
     // strip() measures in pixels
     c.scale(1 / ux, 1 / uy);
-    TE.tongue.strip(
-      c,
-      [
-        [a[0] * ux, a[1] * uy, over ? 1 : 1.9],
-        [b[0] * ux, b[1] * uy, 1.35],
-        [(b[0] + (tx - b[0]) * 0.15 - (ty - b[1]) * (bow + g.bend * 0.3)) * ux, (b[1] - (over ? -0.3 : 0.42) * d) * uy, tx * ux, ty * uy]
-      ],
-      w * ux,
-      ink
-    );
+    const line = [
+      [a[0] * ux, a[1] * uy, over ? 1 : 1.9],
+      [b[0] * ux, b[1] * uy, 1.35],
+      [(b[0] + (tx - b[0]) * 0.15 - (ty - b[1]) * (bow + g.bend * 0.3)) * ux, (b[1] - (over ? -0.3 : 0.42) * d) * uy, tx * ux, ty * uy]
+    ];
+    TE.tongue.strip(c, line, w * ux, ink);
     if (over) {
-      // where it comes from it is dark, and that is inside his mouth
-      const hole = poly([...H.rim, ...H.roof.slice().reverse()].map(p => [p[0] * ux, p[1] * uy]));
-      c.clip(hole);
-      c.fillStyle = 'rgba(46,12,28,.55)';
-      c.fillRect((a[0] - w * 1.6) * ux, a[1] * uy - 1, 3.2 * w * ux, (b[1] - a[1]) * uy * 0.6 + 1);
+      // where it comes from it is dark, in two steps, like everything here
+      for (const [to, k] of [[0.66, 0.4], [0.36, 0.82]]) {
+        c.beginPath();
+        c.rect(-big, -big, 2 * big, big + lerp(a[1], b[1], to) * uy);
+        c.clip();
+        TE.tongue.strip(c, line, w * ux, { ...ink, mid: mix(ink.mid, '#2e0c1c', k), edge: mix(ink.edge, '#2e0c1c', k) });
+      }
     }
     c.restore();
     c.setTransform(s);

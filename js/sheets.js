@@ -128,7 +128,8 @@
     return !off && !!q && !q.pic && !q.tries && performance.now() - q.since < 4000;
   };
   // Is this the edition out of paper? Without a table there is nothing here but the old drawings, and nothing below is ever used.
-  const any = () => !off && Object.keys(T().sheets).length > 0;
+  let full = null; // a table with something in it. It is asked some hundred times for every picture
+  const any = () => !off && (full === T().sheets || (Object.keys(T().sheets).length > 0 && ((full = T().sheets), true)));
   const ready = name => !off && !!kept[name] && !!kept[name].pic,
     has = id => {
       const t = !off && T().things[id];

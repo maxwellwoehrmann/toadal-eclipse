@@ -839,6 +839,7 @@
     }
     if (pose.part && TE.sheets.ready(smallSheet(id)) && part(c, id, x, y, size, pose.part, dots, z)) return true;
     const most = [id + '.P.rest', id + '.far'].find(q => has(q));
+    if (z && !who && TE.paperGiants && TE.paperGiants.stands(c, id, x, y, size, pose, dots, z)) return true; // a giant who has got up
     if (hero || !smallSheet(id) || (!z && most && size * dots > TE.sheets.grain(most) * 110)) {
       const k = hero || pose.whole ? size : size * PAGE;
       if (has(id + '.L.body')) return big(c, id, x, y, k, pose, dots, z, who);
@@ -1665,8 +1666,8 @@
   P.mind = mind;
   P.want = want;
   Object.assign(P, { has, largeSheet, smallSheet, trace, fly, stand, TAU });
-  // Somebody very large, behind the pond: always the large cut, if there is one. px: dots for 100 of his units
-  P.large = (c, id, px, pose) => (has(id + '.L.body') ? big(c, id, 0, 0, px, pose, 1, '', null) : has(id + '.L.rest') && lies(c, id, 0, 0, px, pose, 1, '', null, '.L.', 1));
+  // Somebody very large (paper-giants.js): always the large cut, if there is one. px: dots for 100 of his units
+  P.large = (c, id, px, pose, z = '') => (has(id + '.L.body') ? big(c, id, 0, 0, px, pose, 1, z, null) : has(id + '.L.rest') && lies(c, id, 0, 0, px, pose, 1, z, null, '.L.', 1));
   P.level = level;
   if (TE.paperKin) TE.paperKin.wrap(P); // from here on they all know the names of the rare ones
 })(typeof window !== 'undefined' ? window : globalThis);
