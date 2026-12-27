@@ -2438,12 +2438,16 @@ seed = dice;
             ? t[k]
             : (...a) => {
                 if (a.some(v => typeof v === 'number' && !isFinite(v))) wrong.push(String(k));
-                return /Gradient/.test(k) ? { addColorStop() {} } : k === 'getImageData' ? { data: new Uint8Array(a[2] * a[3] * 4) } : { a: 1, b: 0 };
+                return /Gradient/.test(k) ? { addColorStop() {} } : /^(get|create)ImageData$/.test(k) ? { data: new Uint8Array(a[a.length - 2] * a[a.length - 1] * 4) } : { a: 1, b: 0, setTransform() {} };
               },
         set: (t, k, v) => ((t[k] = v), true)
       }
     );
   globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  globalThis.DOMMatrix = class {}; // the eggs that are cut out of paper ask for these two
+  globalThis.Path2D = function () {
+    return pen;
+  };
   for (const f of ['toads', 'variants', 'paper-nest', 'eggs']) require(J(f + '.js'));
   if (TE.sheets) TE.sheets.off = true; // there is no paper to be had in here
   const g = fresh(),
