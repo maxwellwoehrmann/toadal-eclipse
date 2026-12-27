@@ -1,0 +1,22 @@
+{
+ "key": "susan",
+ "passed": false,
+ "state": "Finished by the one who made it: drawn, in the game, looked at in the browser. NOT a pass: nobody else has looked at it yet.",
+ "finished_before": false,
+ "files": [
+  "/home/user/toadal-eclipse/workshop/paper/bake/susan-bake.sh",
+  "/home/user/toadal-eclipse/workshop/paper/bake/susan.json",
+  "/home/user/toadal-eclipse/workshop/paper/out/susan-1.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/susan-2.webp",
+  "/home/user/toadal-eclipse/workshop/paper/out/susan.json",
+  "/home/user/toadal-eclipse/workshop/paper/things/susan.js",
+  "/tmp/claude-0/s/873851976867/scratchpad/w/pond/js/paper-susan.js"
+ ],
+ "proof": [
+  "/home/user/toadal-eclipse/workshop/paper/proof/susan-1-noon.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/susan-2-night-phone.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/susan-3-fetches.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/susan-4-robbed-and-down.jpg"
+ ],
+ "notes": "Puppet with two-bone legs, web, thread, silk and dew cut by js/paper-susan.js (track-pond)."
+}
