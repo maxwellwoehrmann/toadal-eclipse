@@ -88,9 +88,14 @@
   // One picture, turned, cut to its size once. dot: how many dots a pixel has here. o: { full: how large it is when it is grown, zone, deep: how
   // much shadow, alpha, page: it is not in the pond, and will not be asked for again }
   function lay(c, id, frame, x, y, size, turn, dot, o) {
-    if (o.page) return TE.sheets.draw(c, id, x, y, size, { units: 100, frame, turn });
-    const full = o.full || size,
-      px = turn ? snap(full * dot) : full * dot, // whoever keeps upright lies dot on dot
+    if (o.page) {
+      // made much smaller in one go, a fly is a few crumbs of black and white: then it is cut to its size once, and copied
+      const m = c.getTransform();
+      return TE.sheets.draw(c, id, x, y, size, { units: 100, frame, turn, keep: size * Math.hypot(m.a, m.b) < 60 * grain(id) ? 1 : 0 });
+    }
+    let full = o.full || size;
+    while (size < full * 0.5 && full > 8) full /= 2; // somebody who is only just coming: half as large, then a quarter
+    const px = turn ? snap(full * dot) : full * dot, // whoever keeps upright lies dot on dot
       // a picture that is turned is a little softer than one that is not, and on a plain screen one can see that: so it has more dots than it needs, if there are any
       more = turn && dot < 1.6 ? clamp((100 * grain(id)) / px, 1, 1.3) : 1,
       s = TE.sheets.cut(id, px * more, frame, 100),
