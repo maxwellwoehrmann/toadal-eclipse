@@ -842,7 +842,7 @@
       name: 'A giraffe',
       fx: [x('pond', 1.2)],
       does: 'All your toads catch 20% more, for good.',
-      say: "You and the giraffe look at each other's tongues. The giraffe looks away first.",
+      say: 'You and the giraffe look at each other. The giraffe looks away first.',
       fly: 'It is on a giraffe. You do not know where it found a giraffe.',
       plaque: "A giraffe's tongue is about half a metre long, and it has been quite proud of that."
     },

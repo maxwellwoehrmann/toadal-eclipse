@@ -243,8 +243,8 @@
       let best = null,
         bd = Math.max(18, V.U * 0.029);
       for (const q of souvenirs()) {
-        const [mx, my] = standing(q.i),
-          d = Math.hypot(x - mx, (y - my) * 0.9);
+        const [mx, my, z] = standing(q.i),
+          d = Math.hypot(x - mx, (y - my) * (z > V.U * 0.1 ? 0.4 : 0.9)); // the giraffe out of paper is taller than it is wide
         if (d < bd) {
           bd = d;
           best = q;

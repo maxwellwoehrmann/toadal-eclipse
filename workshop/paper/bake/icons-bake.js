@@ -1,4 +1,4 @@
-/* Bakes every small picture: node bake/icons-bake.js [family ..]     families: icons genes marks views hats deliveries faces; without a name all of them
+/* Bakes every small picture: node bake/icons-bake.js [family ..]     families: icons genes marks views hats deliveries faces bank; without a name all of them
    Writes the lists beside this file (icons*.json, genes.json, marks*.json, hats*.json, deliveries*.json, faces*.json), so that anybody can bake one again by hand.
    Heads: whoever has a <kind>.head by now gets a face. Run "node bake/icons-bake.js faces" again as soon as somebody new has been cut. */
 'use strict';
@@ -12,6 +12,8 @@ const FIRST = 'reflex1 spit1 aim1 hold reflex2 eyes still bounce1 share1 streak1
   const order = 'eyebrow daisy gnome cattail giraffe oak redwood eiffel cloud andes plane jump space80 space station moonwide earth geo round half moon sun pluto ly proxima galaxy andromeda edge'.split(' '); sh('marks', 'marks-near', order.slice(0, 12).map(m => ({ id: 'mark.' + m, px: 58, frames: [{}] })), '2', '82'); sh('marks', 'marks-far', order.slice(12).map(m => ({ id: 'mark.' + m, px: 58, frames: [{}] })), '2', '82');
   for (const m of order) sh('marks', 'marks-L-' + m, [{ id: 'mark.' + m, px: 290, patch: 1 }], '1,2', '80,74');
   for (const id of ids('view.')) if (order.includes(id.slice(5))) sh('views', 'marks-V-' + id.slice(5), [{ id, px: 400 }], '1,2', '66,56'); sh('views', 'marks-rim', [{ id: 'glass.rim', px: 448 }], '1,2', '78,72');
+  // the far bank: 1.2 px for each unit of them all, which is a thousandth of the pond
+  sh('bank', 'bank', ['giraffe.body', 'giraffe.neck', 'giraffe.head', ...ids('tree.')].filter(id => T[id] && KIT.of(id).bank).map(id => { const b = KIT.box(id); return { id, px: +(Math.max(b[2] - b[0], b[3] - b[1]) * 1.2).toFixed(1) }; }), '1,2', '80,74');
   // on a head as many dots for a unit as the large toads have: 1.27 px. In the wardrobe 0.72
   const H = 'leaf party cone golf toucan cowboy crown bobble raincloud mushroom snail boot toad pot top propeller bowl jockey souwester fly'.split(' '), SIZE = { fly: 0.62 }, size = (id, k) => { const b = KIT.box(id); return +(Math.max(b[2] - b[0], b[3] - b[1]) * k).toFixed(2); }; for (const x of H) sh('hats', 'hats-' + x, ids('hat.' + x).filter(k => k === 'hat.' + x || k.startsWith('hat.' + x + '.')).filter(k => !/shower|water|spores|glint|full|card/.test(k)).map(id => ({ id, px: size(id, 1.27 * (SIZE[x] || 1)) })), '2,3', '80,74');
   sh('hats', 'hats-card', [...H.map(x => ({ bowl: 'hat.bowl.full', fly: 'hat.fly.card' })[x] || 'hat.' + x).map(id => ({ id, px: size(id, id === 'hat.bowl.full' ? 0.46 : 0.72), frames: [{}] })), { id: 'hat.propeller.blades', px: size('hat.propeller.blades', 0.72), frames: [{ turn: 1 }] }], '2', '82');
