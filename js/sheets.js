@@ -126,14 +126,17 @@
   // pressed, which is a thirtieth of the room, and only want() unpacks one. Whoever has asked his browser to save data gets the first ones only.
   const next = [];
   const soon = fn => next.push(fn);
+  const rest = ms => new Promise(go => setTimeout(go, ms));
   let stocked = false;
   async function stock(save) {
     if (stocked || !any() || !root.createImageBitmap || location.protocol === 'file:') return;
     stocked = true;
     const thrifty = (root.navigator.connection || PLAIN).saveData;
     for (const n of new Set([...next.flatMap(q => q(save) || []), ...(thrifty ? [] : Object.keys(T().sheets))]))
-      if (T().sheets[n] && !kept[n])
-        await pack(FOLDER + which(T().sheets[n])[0], { priority: 'low' }).catch(() => new Promise(go => setTimeout(go, 3000))); // want() asks again if it has to
+      if (T().sheets[n] && !kept[n]) {
+        await pack(FOLDER + which(T().sheets[n])[0], { priority: 'low' }).catch(() => rest(3000)); // want() asks again if it has to
+        await rest(60); // the pond has enough to do in its first seconds
+      }
   }
   // It has been asked for and will be here any moment. Better nothing for that long than one flash of the old drawings.
   // It goes by the name of the sheet, or of something that lies on it.
