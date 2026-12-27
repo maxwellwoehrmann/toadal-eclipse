@@ -276,6 +276,7 @@
     if (key === fit) return;
     fit = key;
     hide(); // it would be pointing at where somebody was
+    back();
     const low = innerHeight <= 430 && innerWidth >= 600, // a phone held sideways
       beside = low || innerWidth >= 980, // the shop is next to the pond, and not under it (style.css)
       left = croak ? 94 : 14,
@@ -376,7 +377,7 @@
     rail.addEventListener(
       'scroll',
       () => {
-        if (Math.abs(rail.scrollLeft - mine) > 1.5) hide(); // it would be pointing at somebody else
+        if (Math.abs(rail.scrollLeft - mine) > 1.5) hide(), back(); // it would be pointing at somebody else
         edges();
       },
       { passive: true }
@@ -389,7 +390,8 @@
       e.preventDefault();
       const n = to ? list[(i + to + list.length) % list.length] : list[e.key === 'Home' ? 0 : list.length - 1];
       for (const o of list) o.tabIndex = o === n ? 0 : -1; // and Tab comes back to where you were
-      n.focus();
+      if (TE.paperRares.on) bring({ n }, 'auto'); // or the row would only move once its card is up, and put that away again
+      n.focus({ preventScroll: TE.paperRares.on });
     });
   }
   function button(q) {
@@ -400,6 +402,7 @@
     const b = { q, n, dial: n.firstChild, cv: n.querySelector('canvas'), sig: '', was: q.left > 0, wasNow: q.now, peek: 0, blink: 0 };
     n.onclick = () => use(q.key);
     about(n, () => card(b.q), b);
+    n.addEventListener('focus', () => b.away && back()); // the keyboard has come to somebody who cannot be seen just now
     return b;
   }
   function draw() {
@@ -425,6 +428,7 @@
     if (list.length > seen.length && here()) introduce(list.find(q => !S.told[idOf(q)]));
     if (open && open.b && !B.has(open.b.q.key)) hide();
     if (open) refresh();
+    if (news && ms() > news.till && !(open && open.b === news.b)) back();
   }
   // Somebody has come, or gone, or changed places.
   let first = true;
@@ -450,6 +454,7 @@
     if (!list.length) {
       delete $('#game').dataset.strip;
       hide();
+      back();
     } else lay(list.length);
     keysNow.forEach((k, i) => (B.get(k).n.tabIndex = i ? -1 : 0));
     told(list.length > 0);
@@ -602,6 +607,7 @@
     if (q.left > 0) return rest(q, b);
     if (TE.acts.full()) return busy(b);
     hide();
+    if (news && news.b !== b) back(); // whoever is being introduced may go on with that while it does what it does
     return !!g.rares.cast(key);
   }
   // It is on already. Some of them are played by pressing it again, and the others do not mind.
@@ -635,6 +641,7 @@
   // To where it can be seen, if it is not there already.
   let mine = -1; // where the row has been sent from here, and not by a finger
   function bring(b, behavior, middle) {
+    if (news && news.b === b) return; // it stands in front of the others
     const w = rail.clientWidth,
       x = b.n.offsetLeft,
       most = rail.scrollWidth - w,
@@ -723,7 +730,7 @@
     return m + ' min' + (r ? ' ' + r + ' s' : '');
   }
   const esc = t => TE.ui.esc(t),
-    telling = () => !!open && open.how === 'new'; // somebody is being introduced
+    telling = () => !!news || (!!open && open.how === 'new'); // somebody is being introduced
   function card(q) {
     const i = keysNow.indexOf(q.key),
       rests = mins(Math.round(q.secs / 5) * 5);
@@ -762,14 +769,20 @@
         TE.paperRares.badge(c, q, 15);
       });
     }
+    // While something is going on the pond is not for reading, and under a small one there is not much of it. Then a word is said next to them, and not above.
+    const beside = TE.paperRares.on && !!open.b && open.how === 'word' && (mode !== 'water' || TE.acts.speaking()),
+      edge = V.cv.getBoundingClientRect().width;
+    slip.classList.toggle('beside', beside);
     const a = open.n.getBoundingClientRect(),
       dial = (open.n.querySelector('.dial') || open.n).getBoundingClientRect(),
-      w = slip.offsetWidth,
+      right = dial.left + dial.right < edge; // where there is more room
+    slip.style.maxWidth = beside ? Math.min(218, (right ? edge - dial.right : dial.left) - 9) + 'px' : '';
+    const w = slip.offsetWidth,
       h = slip.offsetHeight,
       mid = dial.left + dial.width / 2,
       x = clamp(mid - w / 2, 8, innerWidth - w - 8);
-    slip.style.left = x + 'px';
-    slip.style.top = Math.max(8, a.top - h - 13) + 'px';
+    slip.style.left = (!beside ? x : right ? dial.right + 5 : dial.left - w - 5) + 'px';
+    slip.style.top = (beside ? dial.top + (dial.height - h) / 2 : Math.max(8, a.top - h - 13)) + 'px';
     slip.style.setProperty('--tail', clamp(mid - x, 18, w - 18) + 'px');
   }
   const line = (kind, text) => (text ? `<p class="${kind}">${esc(text)}</p>` : '');
@@ -778,7 +791,8 @@
     return top + line('whose', o.who) + line('does', o.does) + line(o.gold ? 'when gold' : 'when', o.when) + line('soft', o.rest);
   }
   function word(b, text) {
-    if (telling()) return;
+    if (news) news.b !== b && back();
+    else if (telling()) return;
     const x = b.q ? b.n.offsetLeft + z / 2 - rail.scrollLeft : 0;
     if (b.q && (x < 0 || x > rail.clientWidth)) bring(b, 'auto'); // it was a key, and whoever it was cannot be seen
     open = { b: b.q ? b : null };
@@ -800,7 +814,7 @@
       y = 0,
       near = 10; // how far it may move before that is no longer holding it
     const show = (how, till) => {
-        if ((telling() && open.n !== n) || !n.isConnected) return; // or it has gone while somebody was holding it
+        if ((open && open.how === 'new' && open.n !== n) || !n.isConnected) return; // or it has gone while somebody was holding it
         const inner = full(fn());
         open = { b: b.q ? b : null, fn };
         put(n, how, inner, till);
@@ -878,12 +892,75 @@
     bring(b, 'auto', true);
     const tell = () => {
       if (!B.has(q.key)) return;
+      const first = !S.told.ab;
+      if (TE.paperRares.on) {
+        S.told.ab = 1;
+        return forward(b, first);
+      }
       open = { b };
       const again = S.told.ab ? '' : matchMedia('(pointer: coarse)').matches ? 'Hold it to read this again.' : 'Point at it to read this again.';
       S.told.ab = 1;
       put(b.n, 'new', full({ name: q.name, pic: marked(q), does: q.does, rest: again }), ms() + (again ? 8500 : 7000));
     };
     setTimeout(tell, still() ? 0 : 420);
+  }
+  // In paper it steps forward to the end of the row, and what it does lies there, over those who are next to it. So the pond is free, and so is
+  // the shop, and it can go on while you try it. Whoever wants to read all of it holds it, and has the card.
+  let news = null, // { b, till }
+    note = null;
+  function forward(b, first) {
+    back();
+    if (!note) {
+      note = document.createElement('p');
+      note.id = 'news';
+      note.setAttribute('role', 'status');
+      note.onclick = back;
+      box.prepend(note);
+    }
+    let left = 0;
+    const thumb = matchMedia('(pointer: coarse)').matches ? 'Hold it' : 'Point at it',
+      { q, n } = b,
+      water = mode === 'water',
+      tall = rail.clientHeight,
+      wide = Math.min(water ? 400 : 560, water ? V.cv.getBoundingClientRect().width - box.offsetLeft - (V.lane ? 52 : 10) : rail.clientWidth - 8),
+      bits = q.does.match(/[^.]+[.]/g) || [q.does],
+      say = (k, end) => (note.innerHTML = `<b>${esc(q.name)}</b> ${esc(bits.slice(0, k).join('').trim())}${end ? ` <i>${thumb} ${end}</i>` : ''}`);
+    note.className = '';
+    note.style.width = wide + 'px';
+    note.style.left = (left = water ? -5 : (rail.clientWidth - wide) / 2) + 'px';
+    // all of it if there is room, then in smaller letters, and then only how it begins
+    const most = Math.max(72, water ? tall + 12 : 0),
+      ways = [first && [9, 'to read this again.'], [9, '']].filter(Boolean);
+    for (let k = bits.length - 1; k; k--) ways.push([k, 'for the rest.']);
+    for (const w of ways) {
+      say(...w);
+      note.className = '';
+      if (note.offsetHeight <= most) break;
+      note.className = 'small';
+      if (note.offsetHeight <= most) break;
+    }
+    const h = note.offsetHeight,
+      mid = water ? tall / 2 : Math.min(n.offsetTop + n.offsetHeight / 2, mode === 'side' ? tall - h / 2 + 3 : 99); // not over the edge of the screen
+    note.style.top = mid - h / 2 + 'px';
+    n.style.translate = `${left + (water ? 7 : 9) - n.offsetLeft + rail.scrollLeft}px ${mid - n.offsetTop - n.offsetHeight / 2}px`;
+    // and the others are behind it
+    const over = m => m.offsetLeft - (m === self ? 0 : rail.scrollLeft) < left + wide - 4 && m.offsetLeft + m.offsetWidth - (m === self ? 0 : rail.scrollLeft) > left && (!water || m.offsetTop + m.offsetHeight > mid - h / 2 + 4);
+    for (const o of B.values()) o.n.classList.toggle('away', (o.away = o !== b && over(o.n)));
+    self.classList.toggle('away', water && over(self));
+    box.classList.add('telling');
+    n.classList.add('forward');
+    news = { b, till: ms() + 3000 + Math.max(4000, note.textContent.length * 50) };
+  }
+  function back() {
+    if (!news) return;
+    const { n } = news.b;
+    news = null;
+    n.style.translate = '';
+    n.classList.remove('forward');
+    box.classList.remove('telling');
+    note.className = 'off';
+    for (const o of B.values()) o.n.classList.toggle('away', (o.away = false));
+    self.classList.remove('away');
   }
 
   function wire() {
@@ -892,7 +969,7 @@
     g.on('cast', pressed);
     elder();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => (fit = '')); // the names are as wide as their letters
-    document.addEventListener('pointerdown', e => open && open.how !== 'over' && !telling() && !open.n.contains(e.target) && hide(), true);
+    document.addEventListener('pointerdown', e => open && open.how !== 'over' && open.how !== 'new' && !open.n.contains(e.target) && hide(), true);
   }
   TE.strip = { draw, use, keys, all, croak, dial, about, settings, telling };
 })(typeof window !== 'undefined' ? window : globalThis);
