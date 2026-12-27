@@ -1581,6 +1581,7 @@
     aim();
     Q.z0 = Q.to.z;
     Q.size0 = Math.min((1.22 * Q.z0) / Q.fit.w, (0.98 * Q.z0) / Q.fit.h);
+    TE.paperToads.expect(Q.look, Q.size0 * Q.dpr);
     TE.toads.drawToad(paper(1).getContext('2d'), Q.look, 0, 0, Q.size0, {}, Q.dpr); // so that it has been painted by the time it is wanted
     A.sfx('boxshut');
     Q.sqv += V.calm ? 0 : 9;
@@ -1591,6 +1592,7 @@
     if (Q.cut || !TE.sheets.any) return true;
     if (!TE.paperToads.expect(Q.look, Q.size0 * Q.dpr)) return false;
     const c = paper(1).getContext('2d');
+    c.scale(Q.dpr, Q.dpr); // the pieces are as many dots large as they are going to be
     for (const blink of [1, 0.4, 0]) TE.toads.drawToad(c, Q.look, 0, 0, Q.size0, { blink, whole: 1 }, Q.dpr);
     return (Q.cut = true);
   }

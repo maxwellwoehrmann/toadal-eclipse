@@ -113,4 +113,8 @@ function low(h, o) { for (const [x, v, l] of [[-54, -0.3, [[204, 12], [178, 17],
 CAST.kind('golden', draw, { seed: 1989, wide: 111, lid: 0.34, eyes: EYES, pupil: 'dot', mouth: { corners: [[-24.6, -71.4], [25.8, -72]], root: [0, -46], wide: 32 }, nose: [0.6, -80.6, 5], belly: [1, -30, 26, 24], hat: [0.6, -99, 0, 0.6], pad: 74, water: -80, warts: [[-50, -30, 2], [54, -32, 2.2], [0, -92, 1.8]], rests: { side, low } });
 lidded('golden', 0.2);
 }
+
+/* Large, for whoever shows one of them on a page by itself. Nobody can be one of these two, so they are not taken to pieces: it is the same whole pictures as in the pond, cut finer (set L; js/paper-toads.js finds them by themselves).
+   Of the golden one only the one that sits straight */
+for (const id of ['axolotl', 'golden']) { const S = CAST.SETS[id]; S.L = {}; for (const n of ['rest', 'open', 'sunk', 'hang']) { const { id: was, file, draw, ...t } = KIT.THINGS[id + '.P.' + n], name = id + '.L.' + n; S.L[name] = S.P[was]; KIT.thing(name, t, draw); } }
 })(typeof self !== 'undefined' ? self : globalThis);
