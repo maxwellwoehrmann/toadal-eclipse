@@ -11,10 +11,10 @@
   {"id":"purple.P.open","px":415.8,"as":"purple.P.open"},
   {"id":"purple.P.sunk","px":415.8,"as":"purple.P.sunk"},
   {"id":"purple.P.hang","px":415.8,"as":"purple.P.hang"},
-  {"id":"purple.far","px":106.6,"as":"purple.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"purple.far","px":87.87,"as":"purple.far","set":{"lift":1.22,"thick":1.31}},
   {"id":"purple.head","px":44,"as":"purple.head","margin":40},
-  {"id":"mud.heap","px":268},
-  {"id":"mud.lip","px":268},
+  {"id":"mud.heap","px":342},
+  {"id":"mud.lip","px":342},
   {"id":"mud.bits","px":30},
   {"id":"mud.z","px":39}
 ]
