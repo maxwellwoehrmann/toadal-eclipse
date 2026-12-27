@@ -216,20 +216,23 @@
     if (!pond && (!s || s[0].includes('.far.') !== small) && q.near) want(small ? q.far : q.near);
     if (!s) return false;
     if (f < 0) f = beat(q, s[1], t, m ? m.seed : 0);
+    // on a page there is just room for the others, but not for its tail
+    if (!pond && q.name === 'dragon') (y -= size * 0.13), (size *= 0.86);
     return whole(c, q, s, f, x, y, size, turn, t, dot, { full, deep, zone: pond ? (mist ? 'far' : 'hero') : '', page: !pond }, m);
   };
   // Most of them are one picture. The dragon has a tail, and the crane a hook, and those move by themselves: then it is several, and their shadow
   // is put together first, or it would be twice as dark at every joint.
   function whole(c, q, s, f, x, y, size, turn, t, dot, o, m) {
     const tail = q.name === 'dragon' && q.odd.tail,
+      star = s[0].endsWith('*') ? '*' : '', // it is from the finer sheet (paper-pairs.js), and so are its parts
       { hook, hub } = (q.points && q.points[s[1]]) || {};
     if (hub && lay(c, s[0], f, x, y, size, turn, dot, o)) return hands(c, q, s, hub, x, y, size, turn, t, dot, o);
     if (!tail && !hook) return lay(c, s[0], f, x, y, size, turn, dot, o);
     const far = s[0].includes('.far.') ? '.far' : '',
       own = `fly.${q.name}${far}.`,
       parts = [[s[0], f, 0, 0, 0]];
-    if (tail) hang(parts, tail, own, s[1], t, m ? m.seed : 0);
-    else parts.push([own + 'hook', 0, ...hook, plumb(m, turn, t) - turn]);
+    if (tail) hang(parts, tail, own, s[1], t, m ? m.seed : 0, star);
+    else parts.push([own + 'hook' + star, 0, ...hook, plumb(m, turn, t) - turn]);
     if (!parts.every(p => TE.sheets.has(p[0]))) return lay(c, s[0], f, x, y, size, turn, dot, o);
     const k = size / 100,
       cos = Math.cos(turn) * k,
@@ -256,7 +259,7 @@
   let pen = null;
   // The time goes much too fast. On a tongue it stands still.
   function hands(c, q, s, [hx, hy], x, y, size, turn, t, dot, o) {
-    const id = `fly.${q.name}${s[0].includes('.far.') ? '.far' : ''}.hand`,
+    const id = `fly.${q.name}${s[0].includes('.far.') ? '.far' : ''}.hand${s[0].endsWith('*') ? '*' : ''}`,
       k = size / 100,
       cos = Math.cos(turn) * k,
       sin = Math.sin(turn) * k,
@@ -266,7 +269,7 @@
   }
   const RAD = Math.PI / 180;
   // The joints of the tail, the tip first, in front of the body in the list because they are behind it.
-  function hang(parts, tail, own, pose, t, seed) {
+  function hang(parts, tail, own, pose, t, seed, star) {
     const way = tail.way[pose] || 'down',
       from = tail[way],
       limp = pose === 'caught',
@@ -274,7 +277,7 @@
     let [u, v] = from.pin;
     for (let i = 0; i <= tail.count; i++) {
       const b = a(i);
-      parts.unshift([own + 'tail.' + way, i, u, v, b - tail.turn[way] * RAD]);
+      parts.unshift([own + 'tail.' + way + star, i, u, v, b - tail.turn[way] * RAD]);
       u -= Math.sin(b) * (tail.length[i] || 0);
       v += Math.cos(b) * (tail.length[i] || 0);
     }
@@ -617,6 +620,9 @@
     return true;
   };
 
+  // For the plays of two of them (paper-pairs.js).
+  P.kit = { coat, thing, whole, lay, beat, tiny, grain, shade: () => now().shade, want: (n, slot) => want(n, slot) };
+
   /* ---------- upside down ---------- */
   function dazed(c, q, o, m, x, y, size, t, rot, dot) {
     const V = scene(),
@@ -708,6 +714,7 @@
     bring('gold');
     for (const s of S.specials) bring(s.type), s.type === 'bot' && want(BOT);
     if (!S.life.specials) return;
+    TE.paperPairs.ahead();
     // one after the other, so that nothing stands still because of it
     for (const q of TE.data.SPECIALS) {
       const k = coat(q.id);
