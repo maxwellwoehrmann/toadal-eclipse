@@ -787,18 +787,18 @@
     return [x + tip, y - h * low, Math.atan(((off(1) - off(1 - 1 / n)) * n * tip) / h) * 0.9];
   }
   // Where somebody sits behind one of them it is shorter, and thinner by as much, or there is none, so that one sees who it is. That is only worked out
-  // when nobody can be looking: when one comes to a pond, or comes back to the page. Nothing grows or shrinks in front of anybody.
+  // when nobody can be looking: when one comes to a pond, begins a life, or comes back to the page. Nothing grows or shrinks in front of anybody.
   const SIZES = [1, 0.86, 0.72, 0.58, 0.46];
   let trim = { key: '' },
     away = 0;
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => document.hidden && away++);
-  function trimmed(R, W, H, u, s) {
+  function trimmed(R, W, H, u) {
     const V = TE.scene,
-      all = V.only || V.egg ? [] : V.toads.filter(q => !q.on && !q.up),
-      key = [P.now.pond, W, H, away].join();
-    if (trim.key === key && (trim.n === all.length || s.t - trim.at > 1.6)) return trim.k;
-    if (trim.key !== key) trim = { key, at: s.t };
-    trim.n = all.length;
+      night = V.only || V.egg, // the toads are not to be seen then
+      all = night ? [] : V.toads.filter(q => !q.on && !q.up),
+      key = [P.now.pond, W, H, away, TE.game.state.life.metas].join();
+    if (trim.k && (night || trim.key === key)) return trim.k;
+    trim.key = night ? '' : key;
     const at = TE.toads.at,
       faces = all.map(q => {
         const half = at(q, 'half') * 0.62,
@@ -807,7 +807,7 @@
       }),
       web = V.hz * H * 0.7;
     if (V.susanAt && TE.game.state.flags.susan) faces.push([V.U * 0.03, V.U * 0.12, web + V.U * 0.04, web + V.U * 0.13]); // what hangs lowest in her web
-    return (trim.k = R.list.map(([side, kind, f, x, lean], i) => {
+    const tried = R.list.map(([side, kind, f, x, lean], i) => {
       const rush = kind === 'rush',
         full = (rush ? R.rushes[f] : R.blades[f]) * u,
         X = side ? W - x * u : x * u,
@@ -818,20 +818,24 @@
             const v = j / 40,
               px = X + off(v) * lean * u * k,
               py = H + 3 * u - v * full * k,
-              w = (rush ? (v > 0.8 && v < 0.97 ? 10 : 2.4) : 7 * (1 - v) + 1.5) * u * k;
+              head = rush && v > 0.8 && v < 0.97,
+              w = (rush ? (head ? 10 : 2.4) : 7 * (1 - v) + 1.5) * u * k;
             for (const [l, r, t, b] of faces)
-              if (py > t && py < b) sum += (Math.max(0, Math.min(r, px + w) - Math.max(l, px - w)) * full * k) / 40 / ((r - l) * (b - t));
+              if (py > t && py < b) sum += ((head ? 3 : 1) * Math.max(0, Math.min(r, px + w) - Math.max(l, px - w)) * full * k) / 40 / ((r - l) * (b - t));
           }
           return sum;
         };
       let best = 1,
         least = 1e9;
-      for (const k of rush || i % 3 ? SIZES : [...SIZES, 0]) {
-        const v = hides(k) * 5 + (k ? (1 - k) * 0.55 : 0.5);
+      for (const k of SIZES) {
+        const v = hides(k) * 5 + (1 - k) * 0.55;
         if (v < least - 1e-6) (least = v), (best = k);
       }
-      return best;
-    }));
+      return { rush, best, least, may: rush || !(i % 3) };
+    });
+    // One with a head stays in any case, the one that hides the least: there is something in it for a tongue.
+    const stays = tried.filter(q => q.rush).sort((a, b) => a.least - b.least)[0];
+    return (trim.k = tried.map(q => (q.may && q.least > 0.5 && q !== stays ? 0 : q.best)));
   }
   P.front = (c, W, H, s) => {
     const N = P.now;
@@ -843,7 +847,7 @@
       tall = Math.ceil(570 * z),
       stem = TE.backdrop.stem,
       sway = i => Math.sin(s.t * 0.8 + i * 1.3) * (s.calm ? 2 : 4.4) * u,
-      sizes = trimmed(R, W, H, u, s),
+      sizes = trimmed(R, W, H, u),
       lies = [[], []];
     R.list.forEach(([side, kind, f, x, lean], i) => {
       const rush = kind === 'rush',
