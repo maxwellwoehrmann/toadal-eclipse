@@ -1501,11 +1501,13 @@
     for (const ch of strands) {
       if (!ch.n || !ch.sum) continue;
       const f = ch.list[ch.list.length - 1],
-        z = U * (0.036 + 0.0026 * ch.n) * (1 + 0.25 * Math.max(0, 1 - ch.t / 0.09)),
         up = Math.max(0, ch.go),
+        late = ramp(up, 0.55, 0.95),
+        z = U * (0.036 + 0.0026 * ch.n) * (1 + 0.25 * Math.max(0, 1 - ch.t / 0.09)) * (TE.paperPage.on ? 1 - late * late : 1), // out of paper it leaves by getting smaller
         x = clamp(f.x0, z * 2.2, W - z * 2.2 - 40),
         y = Math.max(V.clear + z, f.y0 - U * 0.045 - up * U * 0.05);
-      c.globalAlpha = 1 - ramp(up, 0.55, 0.95);
+      if (z < 4) continue;
+      c.globalAlpha = TE.paperPage.on ? 1 : 1 - late;
       V.text(c, x, TE.paperPage.aside(ch, x, y, '+' + TE.fmt(ch.sum), z), '+' + TE.fmt(ch.sum), z, ch.n >= MOST ? GOLD : '#d9efff');
     }
     c.globalAlpha = 1;

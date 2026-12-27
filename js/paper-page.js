@@ -804,13 +804,16 @@
   }
   // Somebody else's number, next to yours: what an act has to say makes way for whatever is hanging there already. o: whose it is, as it remembers how far.
   // Says how high it is to be.
+  const earlier = { t: 0, list: [] }; // and those in this frame that have had their say before
   function aside(o, x, y, text, z) {
     if (!on) return y;
     const V = TE.scene,
       wide = (t, z) => String(t).length * z * 0.29,
-      box = (x, y, z, t) => [x, y - z * 0.36, wide(t, z), z * 0.48], // its middle, and how far it goes from there
-      list = [...V.pops.filter(p => p.rank && p.size > z * 0.5).map(p => box(p.x + p.dx, p.y + p.dy - (p._up || 0), p.size, p.text)), ...TE.moments.sums.filter(q => q.t < q.wait).map(q => box(q.x, q.y - V.U * q.up * 0.5, q.size, q.text))];
+      box = (x, y, z, t, sign) => [x, y - z * 0.36, wide(t, z), z * (sign ? 0.7 : 0.48)], // its middle, and how far it goes from there
+      list = [...V.pops.filter(p => p.rank && p.size > z * 0.5).map(p => box(p.x + p.dx, p.y + p.dy - (p._up || 0), p.size, p.text, p._strip)), ...TE.moments.sums.filter(q => q.t < q.wait).map(q => box(q.x, q.y - V.U * q.up * 0.5, q.size, q.text))];
     if (V.tag) list.push([(V.tag[0] + V.tag[2]) / 2, (V.tag[1] + V.tag[3]) / 2, (V.tag[2] - V.tag[0]) / 2, (V.tag[3] - V.tag[1]) / 2]);
+    if (earlier.t !== V.t) Object.assign(earlier, { t: V.t, list: [] });
+    list.push(...earlier.list);
     let to = 0;
     for (let i = 0; i < 3; i++)
       for (const [X, Y, w, h] of list) {
@@ -820,6 +823,7 @@
         if (Math.abs(d) < need) to += (d < 0 && y + to - need - d > V.clear + z) || (o._aside < 0 && d <= 0) ? -need - d : need - d;
       }
     o._aside = o._aside === undefined ? to : o._aside + (to - o._aside) * 0.3;
+    earlier.list.push(box(x, y + o._aside, z, text));
     return y + o._aside;
   }
   const spawn = on ? { strip: 1 } : undefined; // how much of it there is, when the evening goes dark all round it (lives.js)
