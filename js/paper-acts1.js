@@ -206,7 +206,7 @@
     const x = q.x,
       y = q.y - q.size * 0.45,
       far = corner(x, y, W, H);
-    c.fillStyle = 'rgba(4,22,32,.15)';
+    c.fillStyle = 'rgba(4,22,32,.18)';
     for (let i = 0; i < 3; i++) {
       const e = soft(clamp(k * 1.7 - i * 0.35));
       if (e <= 0) continue;
