@@ -577,6 +577,11 @@ html.paper input[type='range']:focus-visible::-moz-range-thumb { outline: 3px so
 html.paper .tick input { -webkit-appearance: none; appearance: none; margin: 0; background: var(--p-square) 50%/30px 31px no-repeat; }
 html.paper .tick input:checked { background: var(--p-hook) 60% 20%/26px 27px no-repeat, var(--p-square) 50%/30px 31px no-repeat; }
 
+/* ---------- the end ---------- */
+html.paper dialog.roll { background: var(--p-grain) 0 0/80px 80px, #0c1c20; color: #efdfae; }
+html.paper dialog.roll cite { color: #c0dba2; }
+html.paper .skip { opacity: 1; }
+
 /* ---------- the rare ones ---------- */
 /* the paper of a card says how rare whoever is on it is. On all but the darkest one writes with ink */
 html.paper :is(.t0, .t1, .t2, .t3, .t4, .t5) { --paper: var(--p-tier-0); --on-paper: #14313a; }
@@ -725,8 +730,3 @@ html.paper #acting b { padding: 6px 15px 8px; font: 400 clamp(16px, 2.8vmin, 21p
 html.paper #acting i { height: 13px; padding: 3px; border: 0 solid transparent; border-radius: 0; background: none; border-image: var(--p-groove) 10 14 13 14 fill / 5px 8px 7px 8px / 2px 2px 4px 3px stretch; }
 html.paper #acting u { border-radius: 0; background: #c0dba2; }
 html.paper #acting.best u { background: #efb137; }
-
-/* ---------- the end ---------- */
-html.paper dialog.roll { background: var(--p-grain) 0 0/80px 80px, #0c1c20; color: #efdfae; }
-html.paper dialog.roll cite { color: #c0dba2; }
-html.paper .skip { opacity: 1; }
