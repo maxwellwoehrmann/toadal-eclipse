@@ -1130,7 +1130,12 @@
     i.oninput = () => {
       S.name = i.value;
     };
-    i.onchange = () => TE.main.named(i.value);
+    let was = '';
+    i.onfocus = () => (was = S.name);
+    i.onchange = () => {
+      if (TE.main.named(i.value)) i.value = S.name = was;
+      was = S.name;
+    };
     return p;
   }
   function youPage(force) {
@@ -1179,6 +1184,7 @@
           blink: Math.sin(t * 1.3) > 0.985 ? 1 : 0,
           squash: Math.sin(t * 1.9) * 0.05,
           hats: S.worn,
+          holds: TE.names.holds(S.name),
           warts: D.warts,
           t,
           whole: true

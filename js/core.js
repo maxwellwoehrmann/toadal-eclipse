@@ -352,6 +352,27 @@
       }
       return ok > 0;
     }
+    // What some names on the You page do (names.js). It never takes anything away. True: it has been done. False: it was not needed.
+    function wish(what) {
+      if (what === 'flies') {
+        if (S.flies >= X.WISH) return false;
+        S.flies = X.WISH;
+        emit('wish', what);
+        return true;
+      }
+      if (what === 'stretch') {
+        if (D.reach >= topMark()) return false;
+        let n = 0;
+        for (let i = stretchesTo(topMark()); D.reach < topMark(); i = 1) {
+          S.run.stretch += i;
+          n += i;
+          recalc();
+        }
+        emit('stretch', { n, auto });
+        checkMarks();
+        return true;
+      }
+    }
     const noWeather = () => x('never.rain') > 1 || wetPond(); // where it never rains, or never stops, nobody sells you more of it
     const upOpen = u => !owned(u) && !u.royal && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
     // How many stretches it is from here to somewhere.
@@ -1246,6 +1267,7 @@
       toadCost,
       toadMax,
       stretchCost,
+      wish,
       stretchesTo,
       upCost,
       geneCost,

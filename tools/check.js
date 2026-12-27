@@ -191,6 +191,19 @@ const fresh = () => {
   ok(g.derived.sweep && g.derived.canCroak && g.derived.radius > 34, 'what your tongue has learned stays with you');
   ok(!g.upgradesOpen().some(u => u.keep && S.flags['k_' + u.id]), 'and is not sold to you twice');
 }
+// What some names do.
+{
+  const g = fresh(),
+    S = g.state;
+  S.flies = 5;
+  const made = S.run.made;
+  ok(g.wish('flies') && S.flies === 1e26 && S.run.made === made, 'a wish for flies gives a hundred septillion, and nobody has caught them');
+  S.flies = 3e27;
+  ok(!g.wish('flies') && S.flies === 3e27, 'and never takes any away');
+  ok(g.wish('stretch') && g.derived.reach >= g.moonM() && g.derived.reach < g.moonM() * g.derived.ratio * 1.001, 'a wish for length goes as far as the Moon, and no further');
+  ok(S.run.marks === X.MARKS.length - 1 && !S.life.eclipses, 'past everything on the way, and she is still up there');
+  ok(!g.wish('stretch') && !g.buyStretch(), 'and there is no more of it');
+}
 {
   const g = fresh();
   for (const q of X.SPECIALS) {

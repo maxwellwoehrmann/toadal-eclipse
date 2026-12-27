@@ -688,7 +688,14 @@
     nobody: 'Nobody has said anything.',
     prince: 'Nobody has kissed you so far. It is early.'
   };
+  // Whatever it gives back: this was a wish and not a name, and you are called what you were called before.
   function named(t) {
+    const w = TE.names.tried(t);
+    if (w) {
+      voice(w.say, { p: 4, now: 1 });
+      if (w.wish) V.hero.sqv = 9;
+      return w.wish;
+    }
     const k = t
         .trim()
         .toLowerCase()
