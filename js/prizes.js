@@ -166,6 +166,7 @@
     const L = tug;
     if (!L) return;
     const k = L.snap < 0 ? 1 : 1 - clamp((L.t - L.snap) / 0.14, 0, 1);
+    if (TE.paperSusan.tug(c, U, L, k)) return;
     c.lineCap = 'round';
     c.lineWidth = Math.max(1.2, U * 0.0032);
     c.strokeStyle = 'rgba(248,253,252,.95)';

@@ -1411,6 +1411,37 @@
     return true;
   };
 
+  // The lamp on the porch: what falls on the willow, and what of it falls on the water. Two moths, each folded once.
+  P.porch = (c, x, y, U, lit) => {
+    if (!P.gleam(c, x, y, U * 0.115, Math.min(1, lit) * 0.62, '#f0cf7c', 1)) return false;
+    const V = TE.scene;
+    return P.gleam(c, x - U * 0.004 + Math.sin(V.t * 1.6) * 1.5, V.hz * V.H + U * 0.036, U * 0.05, Math.min(1, lit) * 0.42, '#f0cf7c', 0.34);
+  };
+  P.moths = (c, x, y, U) => {
+    if (!P.now) return false;
+    const V = TE.scene,
+      r = Math.max(2.4, U * 0.0072);
+    for (let i = 0; i < 2; i++) {
+      const a = V.t * (2.3 + i * 0.9) + i * 2.6,
+        up = 0.25 + 0.75 * Math.abs(Math.sin(V.t * 19 + i));
+      c.save();
+      c.translate(x + Math.cos(a) * U * (0.026 + 0.012 * Math.sin(V.t * 1.7 + i)), y + Math.sin(a * 1.3) * U * 0.022);
+      c.rotate(Math.sin(a) * 0.5);
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(0, r * 0.35);
+        c.lineTo(s * r * up, -r * 0.62);
+        c.lineTo(s * r * 1.15 * up, r * 0.1);
+        c.lineTo(s * r * 0.5 * up, r * 0.62);
+        c.closePath();
+        c.fillStyle = s < 0 ? '#cdbf9a' : '#f1e6c8';
+        c.fill();
+      }
+      c.restore();
+    }
+    return true;
+  };
+
   /* ---------- what answers ---------- */
   // Touch goes by what one sees. answers.js asks here where it is.
   // The house as it knows it: the chimney is 0.29 to the right of x and 1.1 above y.

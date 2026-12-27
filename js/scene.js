@@ -1501,6 +1501,7 @@
 
   // What Susan does to a fly.
   function silk(c, x, y, r) {
+    if (TE.paperSusan.silk(c, x, y, r)) return;
     oval(c, x, y, r, r * 0.92);
     c.fillStyle = 'rgba(248,252,252,.42)';
     c.fill();
@@ -1567,7 +1568,7 @@
         c.moveTo(cx + Math.cos(a) * r + p[0], cy + Math.sin(a) * r + p[1]);
         c.quadraticCurveTo(m[0] + Math.cos((a + b) / 2) * r * 0.9, m[1] + Math.sin((a + b) / 2) * r * 0.9, cx + Math.cos(b) * r + q[0], cy + Math.sin(b) * r + q[1]);
       }
-    c.stroke();
+    TE.paperSusan.web(c, cx, cy, R, ang, aside, shiver || [0, 1, 2, 3, 4, 5].some(i => T.bow(i))) || c.stroke();
     const at = [
       [0.115, -0.05],
       [0.135, 0.035],
@@ -1630,6 +1631,8 @@
           '#2a2230'
         );
       };
+    S.susanAt = [x, y, r * 2.4];
+    if (TE.paperSusan.her(c, { x, y, x0, y0, home: [cx + U * 0.062, cy - U * 0.012] })) return;
     if (P.y > 1) {
       c.beginPath();
       c.moveTo(x0, y0);
@@ -1658,7 +1661,6 @@
       c.fill();
     }
     if (P.wipe) for (const d of [-1, 1]) leg(d, 0, P.wipe);
-    S.susanAt = [x, y, r * 2.4];
   }
 
   // Once your tongue is as long as it is wide, the Moon notices. Then it starts trying things.
