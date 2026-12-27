@@ -2474,6 +2474,7 @@
     key,
     at: () => (tow ? tow.b : shown[shown.length - 1]),
     showing: () => Q && { phase: Q.phase, rare: Q.r, t: Q.at }, // for whoever would like to wait with what they have to say
-    crate
+    crate,
+    geo: GEO // where the points of a crate are, for whoever cuts it (paper-nest.js)
   };
 })(typeof window !== 'undefined' ? window : globalThis);

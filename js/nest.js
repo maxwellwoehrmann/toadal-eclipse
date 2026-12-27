@@ -1389,7 +1389,7 @@
     }
   }
   const EDGE = V.flower,
-    FRONT = [0.48, 0.31];
+    FRONT = TE.paperNest.on ? [0.22, 0.35] : [0.48, 0.31];
   function wire() {
     g = TE.game;
     S = g.state;

@@ -2156,9 +2156,9 @@
         h.piece(disk(x, my, z * 0.72 * g, 8), mix(LIGHT(top), CREAM, 0.72), { raw: 1, tk: 0, lift: 2, sa: 0.26 });
       }
     } else if (k > 0.03 && !drop)
-      [[1, 0.4, 7], [0.84, 0.62, 8], [0.68, 0.84, 9]].forEach(([r, a, s]) => {
-        const d = r * (0.62 + 0.44 * k);
-        if (d * z > z * 0.4) h.piece(disk(x, my, z * d, s), mix('#1f4f57', '#efc566', a * Math.min(1, 0.2 + k * 1.3)), { raw: 1, tk: 0, lift: 2.4, sa: 0.3 });
+      [[0.94, 0.5, 7], [0.8, 0.72, 8], [0.66, 0.94, 9]].forEach(([r, a, s], i) => {
+        const d = r * (0.56 + 0.5 * k + 0.05 * Math.min(1, k * 4) * (2 - i));
+        if (d > 0.42) h.piece(disk(x, my, z * d, s), mix('#56838a', '#efc566', a), { raw: 1, tk: 0, lift: 2.4, sa: 0.3 });
       });
     if (open) watchers(c, h, Q, T);
 
