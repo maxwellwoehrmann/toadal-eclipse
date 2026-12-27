@@ -17,8 +17,8 @@ Phase two in the old look, joined on 26 December because the owner asked to try 
 ## Open
 
 1. On a phone a giant seldom gets to ask, because there is nearly always a fly within reach of the finger: in the test one of five did. The round button is the sure way there.
-2. With 14 giants the abilities fill two rows and the streak badge sits on them.
-3. "In charge" on a phone: narrow, long columns.
+2. With 14 giants the abilities fill two rows and the streak badge sits on them. In paper it is above them, and above what is said (`js/paper-rares.js`, `above`).
+3. "In charge" on a phone: narrow, long columns. In paper everybody in charge has a slip as wide as the page (`row`).
 4. `r-actsd` was marked unfinished by its builder and is in. Of the 36 abilities of hatched frogs only a few have been pressed.
 5. Choosing a rare frog as yourself for the next life has not been tried.
 6. Not tried on a real phone, in Safari or in Firefox. Nobody has listened to it.
