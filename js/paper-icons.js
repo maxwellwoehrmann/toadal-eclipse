@@ -197,14 +197,18 @@
 
   /* ---------- faces ---------- */
   const faceOf = id => (T()['face.' + id] ? 'face.' + id : T()[id + '.head'] ? id + '.head' : '');
+  // The purple frog has turned half away. As a whole he would be a long thin thing with two dots in it, so he is larger, and comes in from the right
+  const AWAY = { purple: 1.42 };
   // Somebody's head, as large as it can be in w by h with its middle at x, y.
   function head(c, id, x, y, w, h) {
     const f = faceOf(id),
       g = f ? got(f, c) : 0;
     if (g < 2) return g ? [] : null;
     const [l, t, r, b] = room(f),
-      k = Math.min(w / (r - l), h / (b - t));
-    S.draw(c, f, x - ((l + r) / 2) * k, y - ((t + b) / 2) * k, 100 * k, { units: 100, keep: 1 });
+      away = AWAY[id] || 1,
+      k = Math.min(w / (r - l), h / (b - t)) * away,
+      mid = x + ((r - l) * k - w) * (away > 1 ? 0.5 : 0);
+    S.draw(c, f, mid - ((l + r) / 2) * k, y - ((t + b) / 2) * k, 100 * k, { units: 100, keep: 1 });
     return [x, y - ((b - t) / 2) * k, k];
   }
   // For ui.js and court.js. hats: the king has only the one.
@@ -260,14 +264,17 @@
     // how far in he is: 0, not at all, to 3, gone
     snail = o => (!o ? 0 : o.hide > 0.8 ? 3 : o.hide > 0.3 || Math.min(...o.eyes) < 0.3 ? (o.hide > 0.3 || Math.max(...o.eyes) < 0.3 ? 2 : 1) : 0);
   const SIZE = { fly: 0.62 }; // that one is as large as flies are drawn, and it is a small one
+  // Two of them have a picture of their own for the card: nobody swims there, and nobody sits there with fifteen legs, hairs and wings
+  const CARD = { bowl: 'hat.bowl.full', fly: 'hat.fly.card' };
   function hat(c, id, t, o, L) {
     if (id === 'propeller') return beanie(c, o, L);
     if (id === 'fly' && !T()['hat.fly']) return false;
     // On your own head there are parts to it that move. A small one on a card is only a picture.
     const large = hatOf(id),
-      card = large + '@hats-card',
-      flat = T()[card] && !S.has(large) && dots(c) < 1.5;
-    if (flat) return lay(c, card, { size: SIZE[id] });
+      own = T()[CARD[id]] ? CARD[id] : '',
+      card = own || large + '@hats-card',
+      flat = T()[card] && ((own && c.canvas.parentNode && c.canvas !== TE.scene.cv) || !S.has(large)) && dots(c) < 1.5;
+    if (flat) return lay(c, card, { size: own ? 1 : SIZE[id] });
     const g = got(large, c);
     if (g < 2) return !!g;
     c.imageSmoothingQuality = 'high'; // whoever wears it keeps it, so there is no need to keep it here as well
@@ -368,6 +375,8 @@
 
   /* ---------- landmarks ---------- */
   const small = id => ['near', 'far'].map(n => `mark.${id}@marks-${n}`).find(k => T()[k]) || 'mark.' + id;
+  // Out in the pond everything stands in the light of the hour, like the bank it stands on. On a card it is always evening.
+  const air = (c, x) => (c.canvas === TE.scene.cv ? { z: 'far', u: x / TE.scene.W } : {});
   // A small one for the page, the ladder and the far bank, and a large one for a postcard and for when somebody goes up to it (look). It has another
   // one or two pictures of what it feels about that.
   function mark(c, id, x, y, size, t, look) {
@@ -382,7 +391,7 @@
     if (use === big && got(big, c, look ? undefined : 'card' + (TE.data.MARKS.findIndex(m => m.id === id) % 3)) < 2) use = far;
     const g = got(use, c);
     if (g < 2) return !!g;
-    return S.draw(c, use, x, y, size, { units: 40, keep: look ? 0 : 1, frame: use === big ? frame : 0 });
+    return S.draw(c, use, x, y, size, { units: 40, keep: look ? 0 : 1, frame: use === big ? frame : 0, ...(look ? {} : air(c, x)) });
   }
   // From behind: the picture of what he does about a tongue is of him turned round. Until it is there he looks at you a little longer.
   P.gnome = c => {
@@ -440,7 +449,7 @@
   P.slap = (c, x, y, r, p) => S.any && !!TE.paperFx && !!TE.paperFx.smack && TE.paperFx.smack(c, { x, y, r, t: p, a: 0.3 }, 0, 1);
 
   /* ---------- cows and kings ---------- */
-  const COATS = [0, 1, 2, 3, 0];
+  const COATS = [0, 1, 2, 3, 1]; // from left to right the fifth, the first, the third, the fourth, the second: no two of a coat side by side
   function cow(c, x, y, size, t = 0, flip, o = {}) {
     const n = Math.max(0, Math.round((t - TE.scene.t) / 2.3)),
       id = 'cow.' + (o.coat === undefined ? COATS[n % 5] : o.coat % 4),
@@ -461,7 +470,7 @@
     c.save();
     c.translate(x, y - Math.abs(s) * 1.6 * k);
     if (flip) c.scale(-1, 1);
-    S.draw(c, id, 0, 0, size, { units: 100, keep: 1, frame, turn: s * 0.02 });
+    S.draw(c, id, 0, 0, size, { units: 100, keep: 1, frame, turn: s * 0.02, ...air(c, x) });
     c.restore();
     buzz(true);
     return true;
@@ -471,7 +480,7 @@
     const id = o.bare ? 'king.log.bare' : 'king.log',
       g = got(id, c);
     if (g < 2) return !!g;
-    return S.draw(c, id, x, y + (o.dry ? 0 : Math.sin(t * 1.1) * 0.013 * size), size * LOG, { units: 100, keep: 1, turn: o.dry ? 0 : Math.sin(t * 0.8) * 0.012 });
+    return S.draw(c, id, x, y + (o.dry ? 0 : Math.sin(t * 1.1) * 0.013 * size), size * LOG, { units: 100, keep: 1, turn: o.dry ? 0 : Math.sin(t * 0.8) * 0.012, ...air(c, x) });
   }
   function stork(c, x, y, size, t, o = {}) {
     const g = got('king.stork', c),
@@ -480,13 +489,13 @@
     c.save();
     c.translate(x, y);
     if (o.flip) c.scale(-1, 1);
-    S.draw(c, 'king.stork', 0, 0, size, { units: 100, keep: 1, frame: up < 0.45 ? 0 : (o.beak || 0) > 0.4 ? 2 : 1 });
+    S.draw(c, 'king.stork', 0, 0, size, { units: 100, keep: 1, frame: up < 0.45 ? 0 : (o.beak || 0) > 0.4 ? 2 : 1, ...air(c, x) });
     c.restore();
     return true;
   }
   // For deliveries.js: a wing of his while he is still flying, his crown on its way down to the log, and the porch light.
-  P.pinion = (c, x, y, k, turn, far) => S.any && S.has('stork.wing') && S.draw(c, 'stork.wing', x, y, 100 * k, { units: 100, keep: 1, grow: 1, turn, frame: far ? 1 : 0 });
-  P.crown = (c, x, y, s, k) => S.any && S.has('king.crown') && S.draw(c, 'king.crown', x - 5 * s, y + 12 * s * k * k, 100 * s * LOG, { units: 100, keep: 1, turn: -0.09 + (1 - k) * 0.5 });
+  P.pinion = (c, x, y, k, turn, far) => S.any && S.has('stork.wing') && S.draw(c, 'stork.wing', x, y, 100 * k, { units: 100, keep: 1, grow: 1, turn, frame: far ? 1 : 0, ...air(c, TE.scene.W * 0.4) });
+  P.crown = (c, x, y, s, k) => S.any && S.has('king.crown') && S.draw(c, 'king.crown', x - 5 * s, y + 12 * s * k * k, 100 * s * LOG, { units: 100, keep: 1, turn: -0.09 + (1 - k) * 0.5, ...air(c, x) });
   P.lamp = (c, house, on, x, y, z) => {
     const id = house ? 'lamp.house' : 'lamp.post',
       g = S.any ? got(id, c) : 0;
