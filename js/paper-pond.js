@@ -804,7 +804,9 @@
         const half = at(q, 'half') * 0.62,
           top = at(q, 'top').y;
         return [q.x - half, q.x + half, top, lerp(top, q.y, 0.62)];
-      });
+      }),
+      web = V.hz * H * 0.7;
+    if (V.susanAt && TE.game.state.flags.susan) faces.push([V.U * 0.03, V.U * 0.12, web + V.U * 0.04, web + V.U * 0.13]); // what hangs lowest in her web
     return (trim.k = R.list.map(([side, kind, f, x, lean], i) => {
       const rush = kind === 'rush',
         full = (rush ? R.rushes[f] : R.blades[f]) * u,

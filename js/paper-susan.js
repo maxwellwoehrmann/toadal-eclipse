@@ -19,7 +19,12 @@
     S.want('susan');
     return false;
   };
-  S.first(save => (save && save.flags && save.flags.susan ? 'susan' : []));
+  // She is there from the first picture on, and so is whoever hangs in her web.
+  S.first(save => {
+    if (!save || !save.flags || !save.flags.susan) return [];
+    const coats = (Array.isArray(save.web) ? save.web : []).map(w => w && TE.paperFlies.kit.coat(w.type));
+    return ['susan', ...new Set(coats.filter(Boolean).map(q => q.far))];
+  });
   const silk = () => TE.draw.mix(TE.light.col(SILK), SILK, 0.3); // it catches whatever light there is
 
   /* ---------- her web ---------- */
@@ -90,8 +95,16 @@
     c.fill(knots);
   }
   let kept = { key: '' };
+  // What she has caught while one was away hangs there at once, and nobody knew of it before.
+  const coats = () => {
+    for (const w of TE.game.state.web) {
+      const q = TE.paperFlies.kit.coat(w.type);
+      if (q && !S.ready(q.far)) S.want(q.far);
+    }
+  };
   P.web = (c, x, y, R, ang, aside, shaken) => {
     if (!here('susan.back')) return false;
+    coats();
     const V = TE.scene,
       U = V.U;
     if (shaken) {
@@ -308,7 +321,7 @@
         }
         leg(c, u, s * HIPS[i][0], HIPS[i][1] - shrug * 5, fx, fy, s, i);
       },
-      over = wipe > 0.05 || down > 0.4 ? 1 : 0;
+      over = wipe > 0.05 ? 1 : 0; // when she wipes her face they are in front of it, and otherwise behind
     for (let i = 3; i >= over; i--) for (const side of [0, 1]) go(side, i);
     const at = { units: 100, keep: 1, z: 'mid', u: 0.1 },
       hX = lx * 2.2,
