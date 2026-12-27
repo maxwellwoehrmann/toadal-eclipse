@@ -395,14 +395,14 @@
     o.fillRect(0, 0, w, h);
     c.drawImage(only, -2 * e, -e);
   }
-  // So many pieces of it in this frame, and no other one when it has taken long already.
-  function work(g, n) {
+  // So many pieces of it in this frame, and no other one when it has taken long already: ms.
+  function work(g, n, ms = 6) {
     const t0 = root.performance.now();
     while (n-- > 0 && g.tasks.length) {
       const i = Math.max(0, g.tasks.findIndex(([S]) => here(g.pond, S.h)));
       if (!here(g.pond, g.tasks[i][0].h)) return;
       g.tasks.splice(i, 1)[0][1]();
-      if (n < 99 && root.performance.now() - t0 > 6) return;
+      if (n < 99 && root.performance.now() - t0 > ms) return;
     }
   }
   const ready = (g, h) => g.sets[h] && !g.sets[h].left;
@@ -1885,6 +1885,8 @@
       L = null,
       last = null,
       settled = ['', 0],
+      lap = 0, // when the last frame was, and how long it took
+      gap = 16,
       on = false,
       roofs = null;
     const usable = s => TE.sheets.any && PONDS[s.pond] && TE.sheetTable.data.water && !s.old;
@@ -1917,7 +1919,10 @@
         g = next = was = trip = P.now = null;
         return old.back(c, W, H, s);
       }
-      const jump = last && on ? Math.abs(s.time - last.time) : 0;
+      const jump = last && on ? Math.abs(s.time - last.time) : 0,
+        ms = root.performance.now();
+      gap = ms - lap > 400 ? 16 : ms - lap;
+      lap = ms;
       if (last && on && !trip && (last.pond !== s.pond || (hour === null && jump > 0.03 && jump < 0.97))) travel(hour, last.pond !== s.pond ? 450 : 900);
       last = { time: s.time, pond: s.pond };
       const time = hour === null ? s.time : hour,
@@ -1937,7 +1942,7 @@
       if (next) {
         setOf(next, q.a);
         if (q.b && q.k > 0.02) setOf(next, q.b);
-        work(next, g ? 2 : 9999);
+        work(next, g ? Math.max(2, Math.round(gap / 16)) : 9999, Math.max(6, gap / 5)); // where frames are slow there are few of them, and somebody is waiting
         if (g ? whole(next, q) : ready(next, q.a)) {
           if (g && on && g.pond !== next.pond && !trip) travel(hour, 450);
           if (trip && on && !was && g) was = photo();
