@@ -91,7 +91,7 @@
   // Something the size of the whole pond: painted once for each size, at no more than one and a half times as many points as it has.
   function sheet(id, fn, sharp = 1.5) {
     const key = 'sheet.' + id;
-    let cv = made.get(key);
+    let cv = made.get(key) || (OUT.sheet && OUT.sheet(id));
     if (!cv) {
       const k = Math.min(sharp, V.dpr);
       cv = paper(V.W * k, V.H * k);
@@ -1200,7 +1200,7 @@
     }
   };
   function roofOf(s, W, U) {
-    const k = Math.min(1.5, V.dpr),
+    const k = OUT.on ? V.dpr : Math.min(1.5, V.dpr),
       cv = paper((W + U * 0.04) * k, U * 0.4 * k),
       c = cv.getContext('2d');
     c.scale(k, k);

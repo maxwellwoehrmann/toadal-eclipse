@@ -966,6 +966,8 @@
     // A light count on dark clouds, until one of them has got a light in it. (Those of frost and moss are light ones, and the count is dark.)
     if (m && m !== 'frost' && m !== 'moss' && k > 0.4) snowed = V.t;
   };
+  // A number that rises in front of those clouds. Some of it is on a dark one and some on a lit one, so it gets a strip.
+  P.over = p => on() && !!above && !!above.m && above.k > 0.4 && Math.abs(V.t - above.t) < 0.1 && p.y < V.U * 0.36;
   P.top = sky => {
     if (!on() || !above || Math.abs(V.t - above.t) > 0.1 || above.k < 0.4) return sky;
     // under those two it is neither one nor the other as soon as the lightning is in them: strips behind the letters
@@ -1940,4 +1942,81 @@
     TE.paperToads.twin(c, q, f, M);
     return true;
   };
+
+  /* ---------- cut ahead ---------- */
+  // As soon as somebody is there who can do one of the thirty-six, whatever is large in it is cut, a strip at a time while nothing is going on
+  // (paper-ahead.js), and waits on the shelf until it is asked for. What is small can be cut when it is wanted.
+  const three = id => m => [0, 1, 2].map(i => [id, m, i]),
+    four = id => m => [0, 1, 2, 3].map(i => [id, m, i]),
+    LARGE = {
+      storm: m => [...three('cloud')(m), ...three('lightcloud')(m), ['bones'], m === 'frost' ? ['cube'] : ['roast', m === 'gold' ? 'gold' : 'storm'], ...(m === 'gold' ? [['rod']] : [])],
+      frost: three('crystal'),
+      ember: m => [...four('flame')(m), ...({ frost: [['meringue']], moon: [['candle']], gold: [['toast']], moss: [['green', m], ['green', m, 1], ['shroom', m], ['shroom', m, 1], ['bloom', m, 1]] }[m] || [])],
+      moon: m => [['core', m], ['dusk'], ...(m === 'storm' ? three('cloud')(m) : m === 'moss' ? [['bloom', m], ['bloom', m, 2], ['green', m, 1], ['green', m, 2], ['shroom', m]] : [])],
+      gold: m => [['coin', m]],
+      moss: m => [...three('turf')(m), ...three('bloom')(m), ...four('green')(m), ['shroom', m], ['shroom', m, 1], ['rare', m], ...(m === 'gold' ? [['tree']] : [])]
+    },
+    MODS = {
+      storm: () => [['cloud', 'storm', 1]],
+      frost: grand => [['rime', grand ? 1 : 0]],
+      moss: grand => [['vine', 'moss'], ['vine', 'moss', 1], ['big', 'moss'], ...(grand ? [['big', 'moss', 1]] : [])]
+    },
+    DIM = /^(cloud|turf|bloom|green|shroom|rare|tree|vine|big)$/, // the others have a light of their own
+    MOST = 5e7; // bytes. A pond has got other things to keep as well
+  // The frost, in the same steps in which it is cut: a strip, and then one flake after the other
+  function frosted(grand) {
+    const k = V.dpr,
+      cv = canvas(V.W * k, V.H * k),
+      c = cv.getContext('2d');
+    c.scale(k, k);
+    const todo = rime(c, V.W, V.H, V.U, grand),
+      n = todo.length;
+    return { p: { cv }, n, step: all => (all ? todo.splice(0) : todo.splice(0, 1)).map(fn => fn()).length > 0 && todo.length > 0 };
+  }
+  // For sheet() in acts-d.js: it lies there already, or nobody has had the time
+  P.sheet = id => {
+    const p = ahead(id);
+    return p && p.cv;
+  };
+  const can = () => TE.game.rares.abilities(),
+    // somebody whose turn it is a long way off has not got to have everything ready
+    soon = () => can().filter(q => q.verb);
+  if (TE.ahead) {
+    TE.ahead.add({
+      name: 'thirty-six',
+      when: () => on() && soon().length > 0,
+      of: () => soon().map(q => q.verb + '.' + q.mod).sort().join(),
+      steps() {
+        const list = new Map(),
+          now = size(),
+          steps = [];
+        for (const { verb: v, mod: m } of soon()) for (const [id, b = 'storm', i = 0] of [...LARGE[v](m), ...(MODS[m] ? MODS[m](v === m) : [])]) list.set(id === 'rime' ? id + b : [id, b, i].join('.'), [id, b, i]);
+        for (const [key, q] of shelf) if (q.at !== now || !list.has(key)) shelf.delete(key);
+        let bytes = 0;
+        for (const [key, [id, b, i]] of list) {
+          let q = shelf.get(key);
+          if (!q) q = id === 'rime' ? frosted(b) : piece(...wants(id, b, i));
+          bytes += q.p.cv.width * q.p.cv.height * 4;
+          if (bytes > MOST) break;
+          shelf.set(key, Object.assign(q, { at: now }));
+          let more = true;
+          // it is only painted when somebody has a look at it
+          for (let j = 0; j < q.n; j++) steps.push(c => void (more && ((more = q.step()), c.drawImage(q.p.cv, 0, 0, 1, 1))));
+          if (DIM.test(id)) steps.push(c => c.drawImage(P.lit(q.p), 0, 0, 1, 1)); // and once in the light of the hour
+        }
+        return steps;
+      }
+    });
+    const has = id => () => on() && can().some(q => q.kind === id && q.from === 'giga');
+    TE.ahead.add({
+      name: 'lumps',
+      when: has('purple'),
+      steps: () => [1, 2, 3].map(n => c => P.print(c, 'lump' + n + n + (/frozen|desert/.test(here()) ? here() : 'other'), (V.U * 0.156) / 100))
+    });
+    TE.ahead.add({
+      name: 'stone',
+      when: has('goliath'),
+      steps: () => Array.from({ length: 8 }, (_, i) => c => P.stone(c, 0, 0, V.U * 0.042, ((i + 0.5) / 8) * TAU, 0, false))
+    });
+  }
 })(typeof window !== 'undefined' ? window : globalThis);
