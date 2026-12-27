@@ -231,6 +231,22 @@ html.paper .back { rotate: 1deg; padding: 16px 20px 17px; background: linear-gra
 html.paper .back span b { color: #a32049; }
 
 @media (prefers-reduced-motion: reduce) { html.paper #voice.off { opacity: 0; } }
+/* Nobody can look through paper. When somebody comes down to the water the buttons step back towards the edge they hang on, and at the end of everything they leave by it */
+html.paper :is(#hud, #corner, #climb, #btnCroak, #btnStretch, .post) { transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0s; }
+html.paper #game.shy :is(#corner, #climb, #btnCroak, #btnStretch, .post) { opacity: 1; transition: transform 0.7s cubic-bezier(0.4, 0, 0.3, 1); }
+html.paper #game.shy #corner { transform: translateY(-26px); }
+html.paper #game.shy #climb { transform: translateX(24px); }
+html.paper #game.shy #btnCroak { transform: translate(-24px, 26px); }
+html.paper #game.shy #btnStretch { transform: translate(26px, 34px); }
+html.paper #game.shy .post { transform: translateX(-34px); }
+html.paper #game.hushed :is(#hud, #corner, #climb, #btnCroak, #btnStretch, .post) { opacity: 0; transition: transform 1.4s cubic-bezier(0.5, 0, 0.8, 0.5), opacity 0s 1.4s; }
+html.paper #game.hushed :is(#hud, #corner) { transform: translateY(-190px); }
+html.paper #game.hushed #climb { transform: translateX(330px); }
+html.paper #game.hushed :is(#btnCroak, .post) { transform: translate(-130px, 40px); }
+html.paper #game.hushed #btnStretch { transform: translateY(190px); }
+/* The bank goes out as wide, or as high, as it was: --shut-w, --shut-h (js/paper-page.js). What it has growing on its edge goes last */
+html.paper #game.hushed #bank { width: var(--shut-w, auto); height: var(--shut-h, auto); }
+html.paper #game.hushed #bank::before, html.paper #game.hushed #bank::after { opacity: 1; transform: translate(var(--shut-x, 0), var(--shut-y, 0)); transition: transform 0.9s cubic-bezier(0.4, 0, 0.6, 1) 1.7s; }
 
 /* ============================================================
    THE PAGE

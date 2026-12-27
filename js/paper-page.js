@@ -724,7 +724,15 @@
   function pop(c, p) {
     if (!on) return false;
     if (p._you === undefined) p._you = onYou(p.x, p.y);
-    word(c, p.x + p.dx, p.y + p.dy, p.text, p.size * TE.cut.size(p.t / p.life), p.col, p._you ? { keep: p, strip: 2 } : { keep: p });
+    word(
+      c,
+      p.x + p.dx,
+      p.y + p.dy,
+      p.text,
+      p.size * TE.cut.size(p.t / p.life),
+      p.col,
+      p._you ? { keep: p, strip: 2 } : p.size < 24 ? { keep: p, strip: 0 } : { keep: p }
+    ); // what your toads catch is written small, and by day it was lost among the flies
     return true;
   }
   // Every other line that somebody writes on the pond (scene.js, V.text). edge 0: it lies on a badge, and there it needs neither a shadow nor a strip.
@@ -746,9 +754,16 @@
     return true;
   }
   // The strip with the holes, from the top of the ladder to the rim of the Moon.
+  let shutAt = 0; // in the ending everything is put away, and since when. Less than 0: since when it has been coming back
   function strip(c, x0, y0, x1, y1) {
     if (!on) return false;
+    const t = shutAt ? clamp((root.performance.now() - Math.abs(shutAt)) / (shutAt > 0 ? 1400 : 500)) : 1,
+      out = shutAt > 0 ? t * t : 1 - t;
+    if (out === 1 && shutAt) return true;
+    c.save();
+    if (out && shutAt) c.translate(out * 330, out * -40); // with the ladder
     TE.hudpaper.rope(c, x0, y0, x0 + (x1 - x0) * 0.3, Math.min(y0, y1) - Math.abs(x1 - x0) * 0.2, x1, y1);
+    c.restore();
     return true;
   }
   // The Moon sits on the i of the title. Later on somebody has eaten her.
@@ -796,8 +811,14 @@
     round(ready ? 28.5 : 27, 7).forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x - 1.6, y + 1.9));
     c.closePath();
     c.fill('evenodd');
-    if (f) f(c, ready ? 0.82 + Math.sin(root.performance.now() / 260) * 0.18 : r * 0.5, 0);
-    else TE.toads.drawToad(c, id, 0, 26, 44, { puff: ready ? 1 : 0 }, 2);
+    const full = ready ? 0.82 + Math.sin(root.performance.now() / 260) * 0.18 : r * 0.5;
+    const frame = full > 0.6 ? 3 : full > 0.34 ? 2 : full > 0.14 ? 1 : 0;
+    c.save();
+    c.translate(0, [7, 6, 2, 0][frame]); // with nothing in his throat he sits lower
+    const drawn = TE.paperIcons.lay(c, 'page.croak', { frame });
+    c.restore();
+    if (!drawn && f) f(c, full, 0);
+    else if (!drawn) TE.toads.drawToad(c, id, 0, 26, 44, { puff: ready ? 1 : 0 }, 2);
     c.restore();
     if (!ready) {
       hoop(c, 31.8, 4.4, 1, 'rgba(6,18,24,.45)');
@@ -820,6 +841,52 @@
       pale: TE.cut.pale(TE.cut.ground, x, y, z, 'cream', long),
       only: edge ? 'shade' : 'face'
     });
+    return true;
+  }
+  // What it is that you have licked, and how far away. It is unfolded, and at the end it is torn in two and both halves drop. t: since it came, gone: since it went.
+  // Where it stands and how large it is is said in moments.js (drawGlass), and here once more, in the same words.
+  const RIP = 0.3;
+  function told(c, t, gone, L, top, sentence, width) {
+    if (!on) return false;
+    const { W, H, U } = TE.scene;
+    if (t <= 0 || gone >= RIP) return true;
+    const z = clamp(U * 0.056, 20, 46),
+      ty = top + z * 0.7,
+      room = W - (W > 640 ? 26 : ty + z * 1.4 > H - 100 ? 190 : 100),
+      words = sentence(c, L.mark.name, z, room),
+      s = Math.min(1, ...words.map(q => room / width(c, q, z))),
+      mid = ty + ((words.length - 1) * z * s) / 2,
+      open = clamp(t / 0.13),
+      write = () => {
+        words.forEach((q, i) => word(c, L.x, ty + i * z * s, q, z * s, '#fff6d6'));
+        word(c, L.x, ty + (words.length - 1) * z * s + z * 0.76, TE.dist(L.mark.m), z * 0.62, '#fff6d6');
+      };
+    c.globalAlpha = 1;
+    if (gone <= 0 || TE.scene.calm) {
+      if (gone > 0.06) return true;
+      c.translate(0, mid);
+      c.scale(1, TE.scene.calm ? 1 : open < 0.7 ? 0.1 + open * 1.4 : 1.08 - (open - 0.7) * 0.27);
+      c.translate(0, -mid);
+      write();
+      return true;
+    }
+    const k = gone / RIP,
+      far = W + 40;
+    for (const d of [-1, 1]) {
+      c.save();
+      // down it goes, and round, and further and further apart
+      c.translate(L.x + d * z * (0.2 + 3.4 * k), mid + z * (7 * k * k - 0.9 * k));
+      c.rotate(d * (0.05 + 0.75 * k * k));
+      c.scale(1 - 0.5 * k * k, 1 - 0.75 * k * k);
+      c.translate(-L.x, -mid);
+      c.beginPath();
+      c.moveTo(L.x + d * far, mid - z * 4);
+      [-4, -0.9, -0.45, 0.05, 0.4, 0.95, 1.4, 4].forEach((v, i) => c.lineTo(L.x + z * (i % 2 ? 0.13 : -0.12) + z * 0.2 * v * 0.4, mid + z * v));
+      c.lineTo(L.x + d * far, mid + z * 4);
+      c.clip();
+      write();
+      c.restore();
+    }
     return true;
   }
   // What flies off to the count stays of the paper it began with.
@@ -855,6 +922,19 @@
         if (b.height / s > z * 1.8) v.style.width = Math.ceil(b.width / s + 1 + parseFloat(k.paddingLeft) + parseFloat(k.paddingRight)) + 'px';
       };
     new root.MutationObserver(snug).observe(v, { childList: true });
+    // At the start of the ending the bank is put away. Its place in the grid gets narrower and narrower (style.css), but it is a board and stays as wide as it was.
+    const game = doc.getElementById('game'),
+      bank = doc.getElementById('bank');
+    let away = false;
+    new root.MutationObserver(() => {
+      if (away === (away = game.classList.contains('hushed'))) return;
+      shutAt = root.performance.now() * (away ? 1 : -1);
+      const w = bank.offsetWidth,
+        h = bank.offsetHeight,
+        side = w < game.offsetWidth;
+      for (const [k, v] of Object.entries({ w, h, x: side ? 78 : 0, y: side ? 0 : 26 }))
+        away && w && h ? game.style.setProperty('--shut-' + k, v + 'px') : game.style.removeProperty('--shut-' + k);
+    }).observe(game, { attributes: true, attributeFilter: ['class'] });
     root.addEventListener('resize', snug);
     if (doc.fonts) doc.fonts.ready.then(snug);
   }
@@ -1020,6 +1100,7 @@
     beside,
     part,
     once,
+    told,
     leave,
     unit,
     strand,
