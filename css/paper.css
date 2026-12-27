@@ -556,8 +556,9 @@ html.paper .stamp { filter: none; }
 
 /* ---------- windows ---------- */
 /* one large sheet with a corner cut off. The frame of 10 px is taken from the room that was there, so that what is written in it scrolls inside the paper */
-html.paper dialog.sheet { border: 10px solid transparent; border-radius: 0; padding: 14px 12px 10px; background: var(--p-grain) 0 0/80px 80px padding-box, linear-gradient(#e9dcb2, #e9dcb2) padding-box; border-image: var(--p-window) 32 32 30 34 fill / 30px 32px 30px 32px / 2px 2px 5px 4px stretch; scrollbar-color: #8b7c4b transparent; color-scheme: light; }
-html.paper dialog.plain { border: 0; padding: 0; background: none; border-image: none; }
+/* its upper left corner has been cut off: the round one is only there to keep what is underneath from looking out behind the cut */
+html.paper dialog.sheet { border: 10px solid transparent; border-radius: 28px 0 0; padding: 14px 12px 10px; background: var(--p-grain) 0 0/80px 80px padding-box, linear-gradient(#e9dcb2, #e9dcb2) padding-box; border-image: var(--p-window) 32 32 30 34 fill / 30px 32px 30px 32px / 2px 2px 5px 4px stretch; scrollbar-color: #8b7c4b transparent; color-scheme: light; }
+html.paper dialog.plain { border: 0; border-radius: 0; padding: 0; background: none; border-image: none; }
 html.paper dialog::backdrop { background: rgba(6, 18, 24, 0.72); }
 html.paper .x { right: 0; top: 0; color: transparent; background: var(--p-cross) 50%/30px 30px no-repeat; }
 html.paper dialog.plain .x { color: transparent; }
@@ -580,7 +581,7 @@ html.paper .tick input:checked { background: var(--p-hook) 60% 20%/26px 27px no-
 
 /* ---------- somebody is introduced (js/nest.js) ---------- */
 /* its picture stands out over the top of the sheet, so the sheet does not scroll, and what is written on it does */
-html.paper dialog.born { overflow: visible; padding: 0; border-top-left-radius: 28px; }
+html.paper dialog.born { overflow: visible; padding: 0; }
 html.paper .born .up { margin-top: -62px; }
 html.paper .born .up canvas { margin-left: -176px; }
 /* how rare it is: a scrap of coloured paper, stuck on. The shadow is a scrap of its own, because a clipped one has none */
@@ -623,7 +624,7 @@ html.paper .boxing .x { right: max(8px, env(safe-area-inset-right)); top: max(8p
 @media (max-height: 430px) and (min-width: 600px) { html.paper .boxing .x { right: calc(min(46vw, 390px) + 12px); } }
 html.paper .boxing .x::before { content: ''; position: absolute; inset: 0; background: #efdfae; -webkit-mask: var(--p-cross) 48% 48%/24px 24px no-repeat; mask: var(--p-cross) 48% 48%/24px 24px no-repeat; }
 html.paper .boxing.noroom .pour { color: #14313a; }
-html.paper .newcomer { border: 10px solid transparent; border-radius: 0; background: var(--p-grain) 0 0/80px 80px padding-box, linear-gradient(#e9dcb2, #e9dcb2) padding-box; border-image: var(--p-window) 32 32 30 34 fill / 30px 32px 30px 32px / 2px 2px 5px 4px stretch; padding: 8px 10px 8px; scrollbar-color: #8b7c4b transparent; }
+html.paper .newcomer { border: 10px solid transparent; border-radius: 28px 0 0; background: var(--p-grain) 0 0/80px 80px padding-box, linear-gradient(#e9dcb2, #e9dcb2) padding-box; border-image: var(--p-window) 32 32 30 34 fill / 30px 32px 30px 32px / 2px 2px 5px 4px stretch; padding: 8px 10px 8px; scrollbar-color: #8b7c4b transparent; }
 html.paper .newcomer li::before { border-radius: 0; clip-path: polygon(50% 0, 100% 46%, 54% 100%, 0 52%); width: 11px; height: 11px; left: -1px; }
 html.paper .newcomer .ask { bottom: -8px; margin: 10px -10px -8px !important; padding: 10px 10px 8px; background: linear-gradient(transparent, #e9dcb2 10px); }
 html.paper .newcomer .gold:disabled { color: #1c5231; }

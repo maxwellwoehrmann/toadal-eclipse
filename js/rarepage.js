@@ -87,6 +87,7 @@
       const [l, t, r, b] = paper;
       return (frames[id] = { x: (l + r) / 2, w: r - l, h: b - t, foot: b });
     }
+    if (N.on) return { x: 0, w: 120, h: 105, foot: 5 }; // nobody may look at a picture made of paper
     const k = 0.5,
       cv = document.createElement('canvas'),
       W = (cv.width = 130),

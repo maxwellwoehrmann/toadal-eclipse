@@ -82,8 +82,9 @@
     if (f) return f;
     const L = TE.toads.LOOKS[name],
       E = L.eye || { x: 26, y: -80, r: 14 },
-      M = L.mouth,
-      W = 300,
+      M = L.mouth;
+    if (TE.paperRares.on) return TE.paperRares.guess(E, M); // nobody may look at a picture made of paper
+    const W = 300,
       H = 250,
       cv = paper(W, H),
       c = cv.getContext('2d', { willReadFrequently: true }),
@@ -749,11 +750,11 @@
     write(inner);
   }
   function write(inner) {
-    if (slip._h === inner) return;
+    if (!open || !slip || slip._h === inner) return;
     slip._h = inner;
     slip.innerHTML = inner;
     const pic = slip.querySelector('canvas');
-    if (pic) {
+    if (pic && open.b) {
       const { q } = open.b;
       TE.ui.paint(pic, 34, 34, c => {
         if (!TE.paperRares.on) return c.drawImage(badge(q, 17, false), 0, 0, 34, 34);
@@ -798,9 +799,10 @@
       x = 0,
       y = 0;
     const show = (how, till) => {
-        if (telling() && open.n !== n) return;
+        if ((telling() && open.n !== n) || !n.isConnected) return; // or it has gone while somebody was holding it
+        const inner = full(fn());
         open = { b: b.q ? b : null, fn };
-        put(n, how, full(fn()), till);
+        put(n, how, inner, till);
       },
       stop = () => {
         clearTimeout(t);

@@ -50,6 +50,12 @@
       chin = Math.max(...q.mouth.corners.map(p => p[1])) * k;
     return { top, chin, wide: Math.max(Math.abs(q.mouth.corners[1][0]) * k * 1.12, ...q.eyes.map(e => (Math.abs(e[0]) + e[2]) * k), (chin - top) * 0.62) };
   };
+  // And if there is no paper of somebody at all, by where the old drawing has its eyes and its mouth.
+  P.guess = (E, M) => {
+    const top = E.y - E.r,
+      chin = M ? M.y + (M.dip || 0) : E.y + E.r * 2.4;
+    return { top, chin, wide: Math.max((E.x + E.r) * 1.2, (chin - top) * 0.62) };
+  };
 
   /* ---------- small things ---------- */
   // In the old drawing the round part of a drop is at x, y, and r is how large that is.
