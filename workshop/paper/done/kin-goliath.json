@@ -1,0 +1,43 @@
+{
+ "key": "kin-goliath",
+ "passed": false,
+ "state": "First round of the artist's own work. Nobody but the artist has looked at it.",
+ "files": [
+  "bake/kin-goliath-L-goliath.json",
+  "bake/kin-goliath.json",
+  "out/kin-goliath-1.webp",
+  "out/kin-goliath-2.webp",
+  "out/kin-goliath-L-goliath-2.webp",
+  "out/kin-goliath-L-goliath-3.webp",
+  "out/kin-goliath-L-goliath.json",
+  "out/kin-goliath.json",
+  "proof/kin-goliath.page.js",
+  "things/kin-goliath-0.js",
+  "things/kin-goliath.data.json",
+  "things/kin-goliath.js"
+ ],
+ "proof": [
+  "proof/kin-goliath-1.jpg",
+  "proof/kin-goliath-2.jpg"
+ ],
+ "kb": "Pond, telephone and faces: 84 KB with one dot a px, 155 with two. goliath-2 339 KB. goliath-3 547 KB. things/kin-goliath.data.json 17 KB.",
+ "left_out": "No goliath.hill and no arrive picture. things/kin-goliath-0.js is what all five kinds of kin-wood-cane, kin-spadefoot-purple and kin-goliath share: whoever moves it has to load it before them. Not tried in a browser.",
+ "numbers": {
+  "mouth levels": [
+   0,
+   0.2,
+   0.4,
+   0.6,
+   0.8,
+   1
+  ],
+  "castcheck, drawings and baked": "everything fits",
+  "width x height": "275 x 126",
+  "warts": 68,
+  "longest ruled stretch of the tongue": {
+   "goliath": 28,
+   "limit": 33
+  },
+  "air between tongue and eyes, near / far, units": "21 / 17.9"
+ }
+}

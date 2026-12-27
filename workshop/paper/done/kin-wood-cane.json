@@ -1,0 +1,65 @@
+{
+ "key": "kin-wood-cane",
+ "passed": false,
+ "state": "First round of the artist's own work. Nobody but the artist has looked at it.",
+ "files": [
+  "bake/kin-wood-cane-L-cane.json",
+  "bake/kin-wood-cane-L-wood.json",
+  "bake/kin-wood-cane.json",
+  "out/kin-wood-cane-1.webp",
+  "out/kin-wood-cane-2.webp",
+  "out/kin-wood-cane-L-cane-2.webp",
+  "out/kin-wood-cane-L-cane-3.webp",
+  "out/kin-wood-cane-L-cane.json",
+  "out/kin-wood-cane-L-wood-2.webp",
+  "out/kin-wood-cane-L-wood-3.webp",
+  "out/kin-wood-cane-L-wood.json",
+  "out/kin-wood-cane.json",
+  "proof/kin-wood-cane.page.js",
+  "things/kin-wood-cane-2.js",
+  "things/kin-wood-cane.data.json",
+  "things/kin-wood-cane.js"
+ ],
+ "proof": [
+  "proof/kin-wood-cane-1.jpg",
+  "proof/kin-wood-cane-2.jpg"
+ ],
+ "kb": "Pond, telephone and faces: 160 KB with one dot a px, 311 with two. cane-2 389 KB. cane-3 623 KB. wood-2 223 KB. wood-3 352 KB. things/kin-wood-cane.data.json 30 KB.",
+ "left_out": "No arrive pictures (arrive.wood, arrive.cane) and no portraits as things of their own (wood.face, cane.face: the .head pictures are there). The ice belongs to parcel glass. Not tried in a browser.",
+ "numbers": {
+  "mouth levels": [
+   0,
+   0.2,
+   0.4,
+   0.6,
+   0.8,
+   1
+  ],
+  "castcheck, drawings": {
+   "wood": "everything fits",
+   "cane": "everything fits"
+  },
+  "castcheck, baked": {
+   "wood": "swallowing differs by 27 dots at the edge of the mask, 25 are allowed; not to be seen",
+   "cane": "everything fits"
+  },
+  "width x height": {
+   "wood": "161 x 129",
+   "cane": "256 x 147"
+  },
+  "warts": {
+   "wood": 68,
+   "cane": 68
+  },
+  "longest ruled stretch of the tongue": {
+   "wood": 28,
+   "cane": 24,
+   "limit": 33
+  },
+  "air between tongue and eyes, near / far, units": {
+   "wood": "7.5 / 4.8",
+   "cane": "7.5 / 4.7"
+  },
+  "wood in the ice, shown at 0.72": "left -58, right 58, top -76 of -78, 80, -110; fingers 16 below the line, the ice ends at 5"
+ }
+}

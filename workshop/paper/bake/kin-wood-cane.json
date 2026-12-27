@@ -1,0 +1,18 @@
+[
+  {"id":"wood.P.rest","px":189,"as":"wood.P.rest"},
+  {"id":"wood.P.open","px":189,"as":"wood.P.open"},
+  {"id":"wood.P.puff","px":189,"as":"wood.P.puff"},
+  {"id":"wood.P.sunk","px":189,"as":"wood.P.sunk"},
+  {"id":"wood.P.hang","px":189,"as":"wood.P.hang"},
+  {"id":"wood.P.low","px":189,"as":"wood.P.low"},
+  {"id":"wood.far","px":130.84,"as":"wood.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"wood.head","px":44,"as":"wood.head","margin":40},
+  {"id":"cane.P.rest","px":367.92,"as":"cane.P.rest"},
+  {"id":"cane.P.open","px":367.92,"as":"cane.P.open"},
+  {"id":"cane.P.sunk","px":367.92,"as":"cane.P.sunk"},
+  {"id":"cane.P.hang","px":367.92,"as":"cane.P.hang"},
+  {"id":"cane.P.past","px":367.92,"as":"cane.P.past"},
+  {"id":"cane.P.flat","px":367.92,"as":"cane.P.flat"},
+  {"id":"cane.far","px":82.03,"as":"cane.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"cane.head","px":44,"as":"cane.head","margin":40}
+]
