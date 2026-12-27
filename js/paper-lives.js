@@ -137,8 +137,7 @@
       old = S.pile.get(key);
     return old || S.pile.put(key, { key, cv: S.shape(s.cv, col), x: s.x, y: s.y, of: s.of });
   }
-  /* Somebody made of such pieces, who has turned: { c, x, y, a: how far round, k: how large, px: dots for 100 units, z }. With z the hour of the day is on
-     it, as on everything in that row of the pond. */
+  /* Somebody made of such pieces, who has turned: { c, x, y, a: how far round, k: how large, px: dots for 100 units } */
   function lay(o, id, frame, col, { lift = 1.4, x = 0, y = 0, turn = 0, k = 1, edge = 0.75 } = {}) {
     const { c } = o,
       z = (o.k * k) / V.dpr,
@@ -154,7 +153,8 @@
         c.translate(X + d * 0.68 * e, Y - d * 0.73 * e);
         c.rotate(o.a + turn);
         c.scale(z, z);
-        c.drawImage(o.z ? TE.light.lit(s.key, s.cv, o.z, 1, 1, { paper: 1 }) : s.cv, s.x, s.y);
+        c.imageSmoothingQuality = 'low'; // it is as good as its own size, and this is several times as quick
+        c.drawImage(s.cv, s.x, s.y);
         c.restore();
       },
       a = c.globalAlpha;
@@ -180,9 +180,9 @@
           const p = place(o, x, y);
           return [p[0], p[1], Math.max(0.2, w * p[2] * k)];
         }),
-      col = i => (o.z ? TE.light.col(paper[i], o.z) : paper[i]);
-    piece(o.c, strip(at(bone, fin)), col(2), lift, 0.72, 0.26);
-    piece(o.c, strip(at(bone.slice(0, -2), 0.5)), col(1), 0.7);
+      core = bone.slice(0, Math.ceil(bone.length * 0.86));
+    piece(o.c, strip(at(bone, fin)), paper[2], lift, 0.72, 0.26);
+    piece(o.c, strip(at(core.map(([x, y, w], i) => [x, y, w * (1 - Math.pow(i / (core.length - 1), 2.2))]), 0.54)), paper[1], 0.7);
   }
 
   /* ---------- the evening ---------- */
@@ -522,36 +522,50 @@
   /* ---------- the morning ---------- */
   // Four strips of torn paper behind the hills, one after each knock and the last two with the third. They lie where the pond's own morning is going to
   // be, so that nothing jumps when it comes. (light-morning, out of things/light.js)
+  // They move twelve times a second, as somebody would push them who has other things to do.
   const up = [0, 0, 0, 0];
   let strips = null,
     was = 0;
   P.morning = (c, W, H, e, after, sun) => {
     if (!P.on || !TE.paperPond.now) return false;
-    const { place, kind } = TE.paperPond.now,
-      dt = clamp(V.t - was, 0, 0.1);
-    was = V.t;
+    const { place, kind, g: A } = TE.paperPond.now;
     if (!sun || !S.has('egg.morning.1') || !kind.far || !place) return true;
-    let still = true;
-    up.forEach((v, i) => {
-      const to = e ? (e.n > [0, 1, 2, 2][i] ? 1 : 0) : clamp(after * 2 - 0.5 + i * 0.1) * (v > 0 ? 1 : 0);
-      up[i] = Math.abs(to - v) < 0.004 ? to : v + (to - v) * (1 - Math.exp(-dt * (e ? 5 : 9)));
-      if (up[i] !== v) still = false;
-    });
+    const key = [W, H, V.dpr, TE.game.state.pond].join(),
+      since = V.t - was,
+      to = i => (e ? (e.n > [0, 1, 2, 2][i] ? 1 : 0) : up[i] > 0 && after * 2 - 0.5 + i * 0.1 > 0.5 ? 1 : 0);
+    let moved = !strips || strips.key !== key;
+    if (moved || since < 0 || since > 0.08) {
+      was = V.t;
+      up.forEach((v, i) => {
+        if (v === to(i)) return;
+        up[i] = Math.abs(to(i) - v) < 0.012 ? to(i) : v + (to(i) - v) * (1 - Math.exp(-clamp(since, 0, 0.2) * (e ? 5 : 9)));
+        moved = true;
+      });
+    }
     if (!up.some(v => v > 0)) return true;
-    const key = [W, H, V.dpr, TE.game.state.pond].join();
-    if (!strips) strips = { cv: canvas(1, 1), key: '' };
-    if (!still || strips.key !== key) {
-      const h = Math.ceil(place.foot + 4),
-        g = strips.cv.getContext('2d');
-      strips.cv.width = Math.ceil(W * V.dpr);
-      strips.cv.height = Math.ceil(h * V.dpr);
-      strips.key = still ? key : '';
-      g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
-      g.imageSmoothingQuality = 'high';
-      up.forEach((v, i) => v > 0 && S.draw(g, 'egg.morning.' + (i + 1), W / 2, place.foot + (1 - v) * 78 * place.u, place.u * Math.max(1, W / place.u / 880), { units: 1 }));
+    if (!strips) strips = { cv: canvas(1, 1), hills: canvas(1, 1), key: '' };
+    const h = Math.ceil(place.foot + 4),
+      size = cv => {
+        cv.width = Math.ceil(W * V.dpr);
+        cv.height = Math.ceil(h * V.dpr);
+        const g = cv.getContext('2d');
+        g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
+        return g;
+      };
+    if (strips.key !== key) {
       // the trees and the hills lie in front of it
+      const g = size(strips.hills);
+      for (const p of kind.far(place, A)) g.fill(p);
+      size(strips.cv);
+      strips.key = key;
+    }
+    if (moved) {
+      const g = strips.cv.getContext('2d'),
+        u = place.u * Math.max(1, W / place.u / 880);
+      g.clearRect(0, 0, W, h);
+      up.forEach((v, i) => v > 0 && S.draw(g, 'egg.morning.' + (i + 1), W / 2, place.foot + (1 - v) * 78 * place.u, u, { units: 1, keep: 1 }));
       g.globalCompositeOperation = 'destination-out';
-      for (const p of kind.far(place, TE.paperPond.now.g)) g.fill(p);
+      g.drawImage(strips.hills, 0, 0, W, strips.hills.height / V.dpr);
       g.globalCompositeOperation = 'source-over';
     }
     c.drawImage(strips.cv, 0, 0, W, strips.cv.height / V.dpr);
@@ -570,12 +584,23 @@
     return true;
   };
   // Once round the leaf, from above. k: how far round, a: which way, deep: how near he is. The nearer he gets to where he started, the more legs he has.
-  P.swim = (c, id, x, y, U, a, k, deep) => {
+  const stage = canvas(1, 1);
+  P.swim = (cloth, id, x, y, U, a, k, deep) => {
     if (!P.on) return false;
+    // He is put together on a cloth of his own, and the hour of the day is laid over all of him at once: it changes while he swims.
+    const R = Math.ceil(U * 0.23),
+      ox = Math.round((x - R) * V.dpr) / V.dpr,
+      oy = Math.round((y - R) * V.dpr) / V.dpr,
+      veil = TE.light.veil('hero', 1),
+      size = Math.ceil(2 * R * V.dpr),
+      c = stage.getContext('2d');
+    if (stage.width !== size) stage.width = stage.height = size;
+    c.setTransform(V.dpr, 0, 0, V.dpr, -ox * V.dpr, -oy * V.dpr);
+    c.clearRect(ox, oy, 2 * R + 1, 2 * R + 1);
     const paper = paperOf(id),
       r = U * (0.04 + 0.014 * k) * (1 + 0.12 * deep) * 1.02,
       full = U * 0.061,
-      o = { c, x, y, a, k: r / full, px: full * V.dpr, z: 'hero' },
+      o = { c, x, y, a, k: r / full, px: full * V.dpr },
       left = 1 - k * 0.42,
       t = V.t,
       grow = v => (v <= 0 ? 0 : spring(clamp(v))),
@@ -583,8 +608,9 @@
       bone = [];
     for (let i = 0; i < 9; i++) {
       const s = i / 8;
-      bone.push([-70 - 268 * left * s, 100 * Math.sin(t * 25 - s * 4) * 0.72 * Math.pow(s, 1.3) * (0.35 + 0.65 * left), i === 8 ? 1.5 : 100 * (0.2 + 0.4 * Math.sin(Math.PI * (0.12 + 0.8 * s))) * (0.55 + 0.45 * left)]);
+      bone.push([-70 - 268 * left * s, 100 * Math.sin(t * 25 - s * 4) * 0.72 * Math.pow(s, 1.3) * (0.35 + 0.65 * left), i === 8 ? 1.5 : 100 * (0.06 + 0.52 * Math.sin(Math.PI * (0.16 + 0.8 * s))) * (0.55 + 0.45 * left)]);
     }
+    const line = bend(bone);
     // on the water under him, a little way off
     const low = { ...o, x: x - U * 0.009, y: y + U * 0.02 },
       flat = shape('swimmer.body', o.px, 0, '#061a20');
@@ -594,7 +620,7 @@
     trace(
       c,
       strip(
-        bone.map(([u, v, w]) => {
+        line.map(([u, v, w]) => {
           const p = place(low, u, v);
           return [p[0], p[1], w * p[2]];
         })
@@ -608,7 +634,7 @@
     c.drawImage(flat.cv, flat.x, flat.y);
     c.restore();
     c.globalAlpha = 1;
-    tail(o, bone, paper, 1, 0.8);
+    tail(o, line, paper, 1, 0.8);
     const kick = Math.sin(t * 12.5) * 0.3;
     [0, 1].forEach(i => {
       const z = grow(legs),
@@ -620,6 +646,13 @@
     lay(o, 'swimmer.mark', 0, paper[2], { lift: 0, edge: 0 });
     if (paper[3]) lay(o, 'swimmer.iris', 0, paper[3], { lift: 0.6, edge: 0 });
     lay(o, 'swimmer.eyes', 0, '', { lift: 0, edge: 0 });
+    if (veil && veil[3] > 0.004) {
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = `rgba(${veil})`;
+      c.fillRect(ox, oy, 2 * R, 2 * R);
+      c.globalCompositeOperation = 'source-over';
+    }
+    cloth.drawImage(stage, ox, oy, stage.width / V.dpr, stage.height / V.dpr);
     return true;
   };
   // The last of it, while you jump. left: how much of it there is. z: how large you are already
