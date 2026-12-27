@@ -654,6 +654,7 @@
     c.globalCompositeOperation = 'source-atop';
     c.fillStyle = `rgba(38,92,122,${0.26 * V.bg.light().night})`;
     c.fillRect(0, 0, cv.width, cv.height);
+    c.globalCompositeOperation = 'source-over'; // it will have cracks in it later on
     return cv;
   };
   // The ferns had not come yet when it froze. Now they have.
@@ -1145,6 +1146,7 @@
     if (!on()) return false;
     if (a < 0.3 || !S.has('acts1.heart')) return true;
     const size = Math.max(4, Math.round(z * 4.4 * (a > 0.62 ? 1 : 0.6)));
+    c.globalAlpha = 1;
     S.draw(c, 'acts1.heart', x, y, size, { units: 100, keep: 1, frame: b < 0.16 ? 0 : b < 0.58 ? 1 : 2 });
     return true;
   };
@@ -1207,7 +1209,7 @@
     const A = on() && fitOf(id);
     if (!A) return false;
     const k = (size * (hero ? 1 : A.fit)) / 100;
-    return P.heart(c, x + A.belly[0] * k, y + (A.belly[1] - A.belly[3] * 0.25) * k, size * (hero ? 0.15 : 0.135), b, a);
+    return P.heart(c, x + A.belly[0] * k, y + (A.belly[1] - A.belly[3] * 0.25) * k, size * (hero ? 0.15 : 0.185), b, a);
   };
   // Every fly is a small light, and now and then it goes out. An odd one is odd whatever happens, and has a larger one.
   P.sparks = (c, flies, clear, U) => {
