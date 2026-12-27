@@ -306,20 +306,21 @@
   function repaint(q) {
     const { P, name, px, key } = q.now,
       z = q.size,
+      cut = cutOut.painter(q, name, px, P),
       d = px / z,
       on = (cv, paint) => {
         cv = sheet(cv, Math.ceil(z * WIDE * d), Math.ceil(z * high(q) * d));
         const c = cv.getContext('2d');
         c.setTransform(d, 0, 0, d, (z * WIDE * d) / 2, z * high(q) * d); // (0, 0) is the edge of the bank under it
         paint(c, name, 0, q.hide * z, z, P, d, 'far', V.sideOf(q));
-        if (!cutOut.misty(c, q)) misty(c, z, V.bg.light(), q.front ? 0.13 : 0.24, 0.98); // no wider than the widest of them
+        if (!cutOut.misty(c, q, cut)) misty(c, z, V.bg.light(), q.front ? 0.13 : 0.24, 0.98); // no wider than the widest of them
         return cv;
       };
     if (key === q.key) q.stale--;
     q.key = key;
     q.P = P;
     q.painted = V.t;
-    q.cv = on(q.cv, cutOut.painter(q, name, px, P) || drawToad);
+    q.cv = on(q.cv, cut || drawToad);
     if (P.strike > 0.02) q.jaw = on(q.jaw, TE.toads.drawJaw); // the lower lip once more, to go in front of the tongue
   }
   // Whoever is doing something is painted at once. Of the others, who have only moved their eyes, it is those who have waited longest.
@@ -768,7 +769,7 @@
       lightAt = V.t;
     }
     const some = (digging = V.t - lightAt < 1.2 ? 3 : 2);
-    cutOut.tend(show ? [show, ...inLine] : inLine);
+    cutOut.tend(inLine, show);
     // how far up there is anything on it. What is above that is always empty, and need not be shown
     let up = U * 0.1;
     for (const q of inLine) up = Math.max(up, (tall(q) - q.hide + 0.2 * q.open) * q.size * 1.04 + q.hop + U * 0.12);

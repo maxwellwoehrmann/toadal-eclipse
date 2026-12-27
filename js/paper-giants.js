@@ -57,16 +57,16 @@
       ...[{}, { blink: 1 }, { blink: 0.3 }, { blink: 0.55 }, { look: at(0, -0.5) }, { look: at(0, -1) }, { look: at(0, 0.8) }, { wide: 1 }, { look: at(-1, 0) }, { look: at(1, 0) }],
       ...[{ open: 0.4, out: true }, { open: 1, out: true }, { open: 0.4 }, { open: 1 }, { puff: 0.5 }, { puff: 1 }, { gulp: 0.4 }, { gulp: 0.6 }, { gulp: 1 }, { gulp: 1, side: -1 }, { gulp: 1, side: 1 }]
     ];
-  let bare = null; // to paint on when only the cutting matters
+  let bare = null; // one dot, to paint on when only the cutting matters
   // So far open: shut, half way, or wide. He is a long way away, and it takes him a tenth of a second.
-  const three = P => ({ ...P, open: P.open < 0.12 ? 0 : P.open < 0.7 ? 0.4 : 1 });
+  const three = P => ({ ...P, open: !(P.open > 0.12) ? 0 : P.open < 0.7 ? 0.4 : 1 });
   function cutter(name, px) {
     const kind = (TE.toads.LOOKS[name] || {}).base || name,
       A = cast(kind),
       sheet = A && sheetOf(kind);
     return sheet ? { key: name + '|' + px, name, kind, sheet, fit: A.fit, px: Math.max(8, Math.round(px * A.fit)), d: TE.sheets.newDrawer(), n: 0 } : null;
   }
-  const paint = (D, c, P) => TE.sheets.from(D.d, () => TE.paperToads.large(c || bare || (bare = document.createElement('canvas').getContext('2d')), D.name, D.px, { ...three(P), look: P.look || at(0, 0) }));
+  const paint = (D, c, P) => TE.sheets.from(D.d, () => TE.paperToads.large(c || bare || (bare = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')), D.name, D.px, { ...three(P), look: P.look || at(0, 0), cut: D.px }));
   let busy = null; // whose sheet is out just now
   // He has one drawer, and the next one is being filled if he is to have another size or another skin. q: in giants.js, or the one that rises.
   function drawer(q, name, px) {
@@ -76,9 +76,12 @@
     if (!q.filling || q.filling.key !== key) q.filling = cutter(name, px);
     return q.drawer && q.drawer.name === name ? q.drawer : null;
   }
-  // Once a frame: the next pieces of whoever is waiting for some. list: all of them.
-  P.tend = list => {
+  // Once a frame: the next pieces of whoever is waiting for some. list: all of them. show: the one that is just being made. What he was cut from in the
+  // water will do behind the bank, until he has pieces of the right size.
+  P.tend = (list, show) => {
     if (!on()) return;
+    if (show && show.drawer && show.q && !show.q.drawer) show.q.drawer = show.drawer;
+    if (show) list = [show, ...list];
     if (busy && !(busy.q.filling && busy.q.filling === busy.D)) busy = null;
     if (!busy) {
       const q = list.find(q => q && q.filling);
@@ -93,9 +96,10 @@
       }
       return;
     }
-    const t = performance.now();
+    const t = performance.now(),
+      long = q.drawer ? 2.5 : 6; // he is there already, and has only got the small sheet
     do paint(D, null, POSES[D.n]);
-    while (++D.n < POSES.length && performance.now() - t < 2.5);
+    while (++D.n < POSES.length && performance.now() - t < long);
     if (q.drawer !== D && D.n) {
       D.d.short = false;
       q.drawer = D;
@@ -131,10 +135,18 @@
   };
   // How far behind the bank somebody sits: 0 on it, 1 in the back row.
   const far = q => clamp((V.hz * V.H - q.base) / (V.U * 0.086));
+  // The sheets of those who are there already come through the air before all the others.
+  if (TE.sheets)
+    TE.sheets.soon(save =>
+      Object.keys((save && save.giga) || {})
+        .filter(cast)
+        .map(sheetOf)
+        .filter(Boolean)
+    );
   // What is between us and him: the veil of the hour, and the air. One flat sheet of it.
-  P.misty = (c, q) => {
+  P.misty = (c, q, sharp) => {
     if (!on()) return false;
-    const [r, g, b, a] = TE.light.veil('far', q.x / V.W);
+    const [r, g, b, a] = sharp ? TE.light.veil('far', q.x / V.W) : [0, 0, 0, 0]; // out of the small sheet he comes with one
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-atop';
@@ -222,8 +234,8 @@
       side = r() < 0.5 ? -1 : 1,
       col = land(L, q, 1),
       bushes = [land(L, q, 0.1), land(L, q, 0.38)];
-    bush(c, side * z * 0.62, z * 0.05, Math.min(z * 0.36, V.U * 0.1) * (0.9 + r() * 0.3), r, bushes, o);
-    bush(c, -side * z * 0.74, z * 0.05, Math.min(z * 0.25, V.U * 0.072), r, bushes, o);
+    bush(c, side * z * 0.62, z * 0.05, Math.min(z * 0.27, V.U * 0.078) * (0.9 + r() * 0.3), r, bushes, o);
+    bush(c, -side * z * 0.74, z * 0.05, Math.min(z * 0.19, V.U * 0.056), r, bushes, o);
     // one sheet, cut by hand. It runs out into the bank on both sides
     const l = [[-z * 1.24, low + 4]],
       n = 14;
@@ -388,7 +400,7 @@
       low = Math.max(...H.rim.map(p => p[1])),
       high = Math.min(...H.roof.map(p => p[1])),
       over = ey > H.rim[0][1],
-      w = Math.min(half * 0.27, 13),
+      w = Math.min(half * 0.22, 11),
       a = over ? [rx, lerp(high, low, 0.36)] : [rx, low + 5],
       b = over ? [rx + ex * 0.04, low - 2] : [rx + clamp(ex, -90, 90) * 0.05, lerp(high, low, 0.35)],
       tx = lerp(b[0], ex, k),
@@ -425,9 +437,11 @@
       ink
     );
     if (over) {
-      const z = w * ux * 1.6;
+      // where it comes from it is dark, and that is inside his mouth
+      const hole = poly([...H.rim, ...H.roof.slice().reverse()].map(p => [p[0] * ux, p[1] * uy]));
+      c.clip(hole);
       c.fillStyle = 'rgba(46,12,28,.55)';
-      c.fillRect(a[0] * ux - z, a[1] * uy - 1, 2 * z, (b[1] - a[1]) * uy * 0.6 + 1);
+      c.fillRect((a[0] - w * 1.6) * ux, a[1] * uy - 1, 3.2 * w * ux, (b[1] - a[1]) * uy * 0.6 + 1);
     }
     c.restore();
     c.setTransform(s);
@@ -492,7 +506,7 @@
     if (!on()) return false;
     const p = new Path2D();
     list.forEach(([x, y, l], i) => {
-      const w = z * (0.011 + (i % 3) * 0.004) * a;
+      const w = z * (0.008 + (i % 3) * 0.003) * a;
       if (w < 0.5) return;
       p.moveTo(x, y);
       p.quadraticCurveTo(x + w * 1.5, y + l * 0.8, x, y + l);

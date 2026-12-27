@@ -364,7 +364,7 @@
       V = TE.scene,
       only = pose.only || '', // back: him alone. front: whatever lies on him. moon: what shines in him
       m = who && !only ? mind(who) : null,
-      px = snug(id, size * dots),
+      px = pose.cut || snug(id, size * dots), // cut: it is the size it is, and he has a drawer of his own
       u = px / 100,
       h = { id, px, u, z, A, grow: Math.round(clamp((pose.full || 0) / 5) * 8), warts: Math.min(pose.warts || 0, A.warts && A.warts.places ? A.warts.places.length : 0) },
       airs = who ? who.breath || 0 : 0,
@@ -1146,7 +1146,7 @@
     const A = T().casts[id],
       V = TE.scene,
       long = size * fit,
-      px = snug(id, long * dots),
+      px = pose.cut || snug(id, long * dots),
       u = px / 100,
       airs = who ? who.breath || 0 : 0,
       share = z && V.W ? clamp(x / V.W) : 1,
