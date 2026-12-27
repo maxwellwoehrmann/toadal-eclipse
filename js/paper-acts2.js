@@ -161,6 +161,7 @@
   // What has been cut ahead for an ability that nobody has used yet (at the end of this file). If only half of it is there, the rest is cut now.
   const shelf = new Map(),
     size = () => [V.W, V.H, V.U, V.dpr].join();
+  P.shelf = shelf; // for the tests
   function ahead(key) {
     const q = shelf.get(key);
     if (!q || q.at !== size()) return null;
@@ -959,17 +960,21 @@
     RIMS = { fire: ['#c8472a', '#e8883a', '#f6d68a'], night: ['#1c2650', '#172045', '#131a3a'], rays: ['#c8902c', GOLD], leaves: ['#5b8f3a', '#86a94a'] };
   // What lies behind the count while clouds or an evening have come over it: it chooses its paper by that (ground in paper-page.js).
   let above = null,
-    snowed = -9;
+    snowed = -9,
+    gilded = -9;
   const NEITHER = '#47707c';
   P.above = (m, k) => {
     above = { t: V.t, m, k };
     // A light count on dark clouds, until one of them has got a light in it. (Those of frost and moss are light ones, and the count is dark.)
     if (m && m !== 'frost' && m !== 'moss' && k > 0.4) snowed = V.t;
   };
-  // A number that rises in front of those clouds. Some of it is on a dark one and some on a lit one, so it gets a strip.
-  P.over = p => on() && !!above && !!above.m && above.k > 0.4 && Math.abs(V.t - above.t) < 0.1 && p.y < V.U * 0.36;
+  // A number that rises in front of those clouds, or of an evening that has come out of turn. Some of what is behind it is dark and some is not, so it gets a strip.
+  P.over = p =>
+    on() && ((!!above && !!above.m && above.k > 0.4 && Math.abs(V.t - above.t) < 0.1 && p.y < V.U * 0.36) || (Math.abs(V.t - gilded) < 0.1 && p.y < V.hz * V.H));
   P.top = sky => {
     if (!on() || !above || Math.abs(V.t - above.t) > 0.1 || above.k < 0.4) return sky;
+    // The light ones, or snow, where it is dark otherwise (at night, and under the trees of the forest all day long): some of that is always behind it as well
+    if ((above.m === 'frost' || above.m === 'moss') && TE.cut && !TE.cut.ink(sky)) return (snowed = V.t), NEITHER;
     // under those two it is neither one nor the other as soon as the lightning is in them: strips behind the letters
     return above.m === 'gold' || above.m === 'moon' ? NEITHER : above.m ? SKY[above.m][1] : both(sky, '#262a4c', above.k * 0.72);
   };
@@ -1338,6 +1343,7 @@
   // Five long strips of light from there, and what is left of it on the water.
   P.evening = (c, W, H, U, red, k) => {
     if (!on()) return false;
+    if (k > 0.4) gilded = V.t;
     const y0 = V.hz * H,
       col = red ? ['#d9622c', '#ea8a3c', '#f3b566'] : ['#dfa236', '#efc05a', '#f7dc97'],
       x = 0,
@@ -1984,7 +1990,7 @@
   if (TE.ahead) {
     TE.ahead.add({
       name: 'thirty-six',
-      when: () => on() && soon().length > 0,
+      when: () => on() && (soon().length > 0 || (shelf.clear(), false)),
       of: () => soon().map(q => q.verb + '.' + q.mod).sort().join(),
       steps() {
         const list = new Map(),
