@@ -1411,6 +1411,7 @@
       cx = b[0] + (tx - b[0]) * 0.15,
       cy = b[1] - (over ? -0.3 : 0.42) * d * k,
       big = 900;
+    if (H.slit) w = Math.min(w, (10 * u) / (1.7 * V.dpr)); // never wider than the place it comes out of
     // it comes up from behind the lower lip, or down from behind the upper one
     const lips = c => {
       const L = over ? H.roof : H.rim,
