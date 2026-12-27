@@ -860,7 +860,7 @@
       c.save();
       c.translate(p.x, p.y);
       c.rotate(p.turn);
-      TE.toads.drawToad(c, 'common', 0, z * 0.45, z, { open: 0.8, dangle: 1, t: V.t, hats: ['crown'] }, V.dpr);
+      TE.toads.drawToad(c, 'common', 0, z * 0.45, z, { open: 0.8, dangle: 1, t: V.t, hats: ['crown'], part: ['prince', Math.sin(V.t * 7) < 0 ? 0 : 1, 45] }, V.dpr);
       c.restore();
     } else if (p.t > 1.5) {
       // two eyes, a crown, and an expression
@@ -876,7 +876,7 @@
         p.x,
         y + z * (1.4 - 0.86 * up),
         z,
-        { look: { x: -0.6, y: -0.7 }, hats: ['crown'], blink: p.t > 2.6 && p.t < 2.75 ? 1 : 0 },
+        { look: { x: -0.6, y: -0.7 }, hats: ['crown'], blink: p.t > 2.6 && p.t < 2.75 ? 1 : 0, part: ['prince.wet', p.t > 2.6 && p.t < 2.75 ? 1 : 0, 54] },
         V.dpr
       );
       c.restore();

@@ -954,7 +954,7 @@
     c.save();
     c.translate(x, y);
     c.scale(s, s);
-    TE.toads.drawToad(c, q.id, 0, 0, q.size, { hats: q.hats, warts: q.warts, t: V.t, look: { x: 0, y: 0 }, ...pose }, V.dpr, 'hero', V.sideOf(q));
+    TE.toads.drawToad(c, q.id, 0, 0, q.size, { hats: q.hats, warts: q.warts, t: V.t, look: { x: 0, y: 0 }, who: q, ...pose }, V.dpr, 'hero', V.sideOf(q));
     c.restore();
   }
 

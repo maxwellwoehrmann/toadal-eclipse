@@ -2188,7 +2188,7 @@
       b.x + b.dx * k,
       b.y - Math.abs(Math.sin(k * Math.PI * 2)) * S.U * 0.07 * (1 - k),
       b.s * (k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 1),
-      { baby: b },
+      { part: ['baby', (b.dx < 0 ? 2 : 0) + (Math.abs(Math.sin(k * Math.PI * 2)) > 0.25 ? 1 : 0)] },
       S.dpr,
       'near',
       sideOf(b)

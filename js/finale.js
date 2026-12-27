@@ -206,7 +206,7 @@
     cv.width = x * 2;
     cv.height = z * 1.7;
     const c = cv.getContext('2d');
-    TE.toads.drawToad(c, S.body, x, y, z, { hats: S.worn, warts: g.derived.warts, look: { x: 0, y: -1 } }, 1);
+    TE.toads.drawToad(c, S.body, x, y, z, { hats: S.worn, warts: g.derived.warts, look: { x: 0, y: -1 }, whole: true }, 1);
     if (S.worn.length) {
       c.fillRect(x - z * 0.16, whereOn(S.body, 'head', { x, y, size: z }, 18).y, z * 0.32, z * 0.2); // or there would be a gap
     }

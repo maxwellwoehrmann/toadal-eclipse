@@ -595,9 +595,11 @@
     if (puff > 0.3 && !has(pre + 'puff', 'puff1')) open = Math.max(open, 0.5);
     const busy = out || hangs || open > 0.06 || gulp > 0.1 || puff > 0.1 || (pose.hats && pose.hats.length) || pose.awake || pose.wide > 0.3 || (who && (who.hop > 1 || who.at || who.away || who.show || who.on));
     if (m && busy) m.front = V.t;
-    if (hangs && has(pre + 'hang', 'hang1')) return small && has(id + '.far', 'hanging') ? set(id + '.far', 'hanging') : set(pre + 'hang', Math.sin((pose.t || 0) * 7) < 0 ? 'hang1' : 'hang2');
+    if (hangs && small && has(id + '.far', 'hanging')) return set(id + '.far', 'hanging');
+    if (hangs && has(pre + 'hang', 'hang1')) return set(pre + 'hang', Math.sin((pose.t || 0) * 7) < 0 ? 'hang1' : 'hang2');
     if (out && has(pre + 'open', 'lick')) return set(pre + 'open', 'lick');
-    if (open > 0.06 && has(pre + 'open', 'half')) return small && open > 0.6 && has(id + '.far', 'open') ? set(id + '.far', 'open') : set(pre + 'open', open > 0.6 ? 'all' : 'half');
+    if (open > (has(pre + 'open') ? 0.6 : 0.3) && small && has(id + '.far', 'open')) return set(id + '.far', 'open');
+    if (open > 0.06 && has(pre + 'open', 'half')) return set(pre + 'open', open > 0.6 ? 'all' : 'half');
     if (puff > 0.1 && has(pre + 'puff', 'puff1')) return set(pre + 'puff', puff < 0.3 ? 'puff1' : puff < 0.55 ? 'puff2' : 'puff3');
     // how he sits: each of them in his own way, and to the front for a while after he has done something
     let how = 'rest';
@@ -610,13 +612,14 @@
     const way = Math.abs(l.x) > 0.5 && Math.abs(l.x) > Math.abs(l.y) * 0.8 ? (l.x < 0 ? 'left' : 'right') : l.y < -0.5 ? 'up' : l.y > 0.6 ? 'down' : 'rest';
     return set(thing, has(thing, way) ? way : 'rest');
   }
+  // Somebody a few dots across is made of fewer pieces. But that cut is for so many dots, and larger than that it would be blurred.
+  const tiny = (id, px) => has(id + '.far') && (px < TE.sheets.grain(id + '.far') * 110 || !has(id + '.P.rest'));
   function small(c, id, x, y, size, pose, dots, z, who, fit) {
     const A = T().casts[id],
-      far = T().things[id + '.far'],
       V = TE.scene,
       m = who ? mind(who) : null,
       long = size * fit,
-      [thing, frame] = figure(id, pose, who, m, far && long < far.unit * 126);
+      [thing, frame] = figure(id, pose, who, m, tiny(id, long * dots));
     if (!has(thing, frame)) return false;
     const px = snug(id, long * dots),
       u = px / 100,
@@ -657,8 +660,9 @@
   // For drawToad (toads.js), with all of its words. Says whether there was anybody to lay down.
   // Who that is, the pond says itself (pose.who). Somebody without a place in the pond is a portrait: then the large cut is taken if it is there and
   // there is room for it, and he has his full size, because nobody sits beside him.
+  let painted = 0; // somebody is painting something in which there is no paper
   P.draw = function (c, id, x, y, size, pose, dpr, z) {
-    if (!TE.sheets || !TE.sheets.any || !T().casts[id]) return false;
+    if (painted || !TE.sheets || !TE.sheets.any || !T().casts[id]) return false;
     const who = pose.who,
       V = TE.scene,
       hero = who ? who.hero : z === 'hero';
@@ -668,9 +672,11 @@
       const m = c.getTransform();
       dots = Math.hypot(m.a, m.b);
     }
-    if (hero || (!z && size * dots > 130) || (z && !who && !smallSheet(id))) {
-      if (has(id + '.L.body')) return big(c, id, x, y, size, pose, dots, z, who);
-      if (has(id + '.L.rest')) return lies(c, id, x, y, size, pose, dots, z, who, '.L.', 1);
+    const most = [id + '.P.rest', id + '.far'].find(q => has(q));
+    if (hero || !smallSheet(id) || (!z && most && size * dots > TE.sheets.grain(most) * 110)) {
+      const k = hero || pose.whole ? size : size * PAGE;
+      if (has(id + '.L.body')) return big(c, id, x, y, k, pose, dots, z, who);
+      if (has(id + '.L.rest')) return lies(c, id, x, y, k, pose, dots, z, who, '.L.', 1);
     }
     const from = smallSheet(id);
     if (!from) return false;
@@ -678,8 +684,8 @@
       want(from);
       return false;
     }
-    const fit = z && !hero ? T().casts[id].fit : 1;
-    if (pose.baby && baby(c, id, x, y, size, pose.baby, dots, z)) return true;
+    const fit = hero || pose.whole ? 1 : Math.min(PAGE, T().casts[id].fit);
+    if (pose.part && part(c, id, x, y, size, pose.part, dots, z)) return true;
     return has(id + '.P.open') || !has(id + '.P.fold') ? small(c, id, x, y, size, pose, dots, z, who, fit) : lies(c, id, x, y, size, pose, dots, z, who, '.P.', fit);
   };
 
@@ -703,7 +709,7 @@
   }
   // For bodySprite (toads.js): the same in its box, if there is somebody. px: dots for 100 units, among those who sit in the pond.
   P.sprite = function (id, px, full = 0) {
-    if (!TE.sheets || !TE.sheets.any || !T().casts[id]) return null;
+    if (painted || !TE.sheets || !TE.sheets.any || !T().casts[id]) return null;
     const little = !!whole(id, 40),
       BOX = TE.toads.BOX,
       step = Math.max(24, Math.ceil(px / 24) * 24),
@@ -759,14 +765,25 @@
     c.restore();
     return true;
   };
-  // One of the smallest, on its way to wherever they go (scene.js). dx: which way. up: it is in the air
-  function baby(c, id, x, y, size, b, dots, z) {
-    const name = id + '.baby';
+  // Some have been cut for one moment only: the smallest, who climb out of somebody's back, the ones that walk past, the prince. p: [name, which picture,
+  // how far down its middle is, in units]. Whoever paints one of those says so (pose.part).
+  function part(c, id, x, y, size, p, dots, z) {
+    let name = id + '.' + p[0];
     if (!has(name)) return false;
-    const k = b.t / 1.6,
-      up = Math.abs(Math.sin(k * TAU)) > 0.25;
-    return TE.sheets.draw(c, name, x, y, size * T().casts[id].fit, { units: 100, grow: true, keep: 1, frame: (b.dx < 0 ? 2 : 0) + (up ? 1 : 0), z, u: TE.scene.W ? clamp(x / TE.scene.W) : 1 });
+    const long = size * T().casts[id].fit;
+    if (has(name + '.far') && long * dots < TE.sheets.grain(name + '.far') * 110) name += '.far';
+    return TE.sheets.draw(c, name, x, y - ((p[2] || 0) * size) / 100, long, { units: 100, grow: true, keep: 1, frame: p[1], z, u: TE.scene.W ? clamp(x / TE.scene.W) : 1 });
   }
+  // On a page there is as much room as a painted toad took up, and he had shorter arms. So by how much is this one smaller there?
+  const PAGE = 0.72;
+  P.room = id => (TE.toads.cutOut(id) ? PAGE : 1);
+  // Your face, very near, with something on its nose at x, y (the first postcard, ui.js).
+  P.card = function (c, id, x, y, hats) {
+    if (!TE.toads.cutOut(id)) return false;
+    const [nx, ny] = T().casts[id].nose;
+    TE.toads.drawToad(c, id, x - nx * 1.2, y - ny * 1.2 + 8, 120, { look: { x: 0, y: 0.5 }, hats, whole: true }, 2);
+    return true;
+  };
 
   /* ---------- the one who is seen from above ---------- */
   // She has no mouth that opens and nothing that hangs. She has a back, and there is somebody in it.
@@ -784,7 +801,7 @@
       e = l.each ? { x: (l.each[0].x + l.each[1].x) / 2, y: (l.each[0].y + l.each[1].y) / 2, lid: Math.min(l.each[0].lid, l.each[1].lid) } : l,
       shut = Math.max(pose.blink || 0, pose.gulp > 0.3 ? 1 : 0, e.lid || 0) > 0.5,
       kick = who && (who.hop > 1 || Math.abs(who.sqv || 0) > 4),
-      far = set === '.P.' && T().things[id + '.far'] && long < T().things[id + '.far'].unit * 126,
+      far = set === '.P.' && tiny(id, long * dots),
       way = shut ? 'shut' : Math.abs(e.x) > 0.5 && Math.abs(e.x) > Math.abs(e.y) * 0.8 ? (e.x < 0 ? 'left' : 'right') : e.y < -0.5 ? 'up' : e.y > 0.6 ? 'down' : 'rest',
       put = (thing, frame, dx = 0, dy = 0, k = 1) => {
         if (!has(thing, frame)) return;
@@ -1075,6 +1092,21 @@
   if (root.document)
     document.addEventListener('DOMContentLoaded', () => {
       if (!TE.scene || !TE.sheets.any) return;
+      // The painted pictures of the shop have painted toads in them, cut out along the painted head and with a heavy line round them. As long as there
+      // is one that has not been cut out of paper, everything in it is painted.
+      for (const set of Object.values(TE.icons || {}))
+        for (const k of typeof set === 'object' ? Object.keys(set) : [])
+          if (typeof set[k] === 'function') {
+            const f = set[k];
+            set[k] = (...a) => {
+              painted++;
+              try {
+                return f(...a);
+              } finally {
+                painted--;
+              }
+            };
+          }
       TE.scene.join('pose', (q, pose) => {
         pose.who = q;
       });

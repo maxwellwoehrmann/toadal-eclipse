@@ -103,7 +103,9 @@
   // Is this the edition out of paper? Without a table there is nothing here but the old drawings, and nothing below is ever used.
   const any = () => !off && Object.keys(T().sheets).length > 0;
   const ready = name => !off && !!kept[name] && !!kept[name].pic,
-    has = id => !off && !!T().things[id] && ready(T().things[id].in);
+    has = id => !off && !!T().things[id] && ready(T().things[id].in),
+    // so many dots there are of it for one of its units. If it is laid down any larger than that it gets blurred
+    grain = id => T().things[id].unit * which(T().sheets[T().things[id].in])[1];
 
   /* ---------- laying them down ---------- */
   // Which picture of a thing: a number, or the name the artist has given it. There is always one: the first, if nothing is called that
@@ -312,6 +314,7 @@
   TE.sheets = {
     want,
     has,
+    grain,
     ready,
     get any() {
       return any();

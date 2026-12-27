@@ -1166,14 +1166,15 @@
     paint(cv, Math.round(w), h, c => {
       TE.backdrop.pad(c, w / 2, h - 26, w * 0.46, null, { notch: -0.5 });
       const id = S.body,
-        size = 104 * (FIT[id] || 1) * (id === 'you' ? 1 : 0.95),
+        size = 104 * (FIT[id] || 1) * (id === 'you' ? 1 : 0.95) * TE.paperToads.room(id),
         pose = {
           look: { x: Math.sin(t * 0.7) * 0.5, y: -0.2 },
           blink: Math.sin(t * 1.3) > 0.985 ? 1 : 0,
           squash: Math.sin(t * 1.9) * 0.05,
           hats: S.worn,
           warts: D.warts,
-          t
+          t,
+          whole: true
         };
       TE.answers.portrait(c, cv, id, w / 2, h - 24, size, pose); // it minds being poked, too
     });
@@ -1325,7 +1326,7 @@
       c.fillRect(0, 0, 150, 128);
       if (TE.props && TE.props.MARKS[id]) TE.props.drawMark(c, id, 72, 70, 92, 0.3);
       if (id === 'nose') {
-        drawToad(c, S.body, 75, 176, 150 * (FIT[S.body] || 1), { look: { x: 0, y: 0.5 }, hats: S.worn }, 2);
+        if (!TE.paperToads.card(c, S.body, 78, 73, S.worn)) drawToad(c, S.body, 75, 176, 150 * (FIT[S.body] || 1), { look: { x: 0, y: 0.5 }, hats: S.worn }, 2);
         TE.scene.drawBent(c, 78, 73, 30, 0.2, 0, true);
       } else TE.scene.drawBent(c, 92, 28, 28, 0.2, 0.1, true); // on a phone there is only room for the middle of the picture
     });
