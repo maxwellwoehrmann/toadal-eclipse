@@ -1,0 +1,23 @@
+[
+ {"id":"hat.leaf","px":67.68,"frames":[{}]},
+ {"id":"hat.party","px":67.68,"frames":[{}]},
+ {"id":"hat.cone","px":67.68,"frames":[{}]},
+ {"id":"hat.golf","px":67.68,"frames":[{}]},
+ {"id":"hat.toucan","px":67.68,"frames":[{}]},
+ {"id":"hat.cowboy","px":67.68,"frames":[{}]},
+ {"id":"hat.crown","px":67.68,"frames":[{}]},
+ {"id":"hat.bobble","px":67.68,"frames":[{}]},
+ {"id":"hat.raincloud","px":67.68,"frames":[{}]},
+ {"id":"hat.mushroom","px":67.68,"frames":[{}]},
+ {"id":"hat.snail","px":67.68,"frames":[{}]},
+ {"id":"hat.boot","px":67.68,"frames":[{}]},
+ {"id":"hat.toad","px":67.68,"frames":[{}]},
+ {"id":"hat.pot","px":67.68,"frames":[{}]},
+ {"id":"hat.top","px":67.68,"frames":[{}]},
+ {"id":"hat.propeller","px":67.68,"frames":[{}]},
+ {"id":"hat.bowl","px":60.72,"frames":[{}]},
+ {"id":"hat.jockey","px":60.48,"frames":[{}]},
+ {"id":"hat.souwester","px":69.12,"frames":[{}]},
+ {"id":"hat.fly","px":39.15,"frames":[{}]},
+ {"id":"hat.propeller.blades","px":48.96,"frames":[{"turn":1}]}
+]

@@ -1,0 +1,19 @@
+{
+ "key": "faces",
+ "passed": false,
+ "state": "The artist has seen all of it on contact sheets and in the running game. Nobody else has looked at it.",
+ "what": "A face for every kind with a <kind>.head, 17 of 17. Run \"node bake/icons-bake.js faces\" after somebody changes a head.",
+ "files": [
+  "things/faces.js",
+  "bake/faces-first.json",
+  "bake/faces-later.json",
+  "out/faces-first-2.webp",
+  "out/faces-first.json",
+  "out/faces-later-2.webp",
+  "out/faces-later.json"
+ ],
+ "proof": [
+  "proof/faces-1.jpg"
+ ],
+ "kb": "69 KB, one density"
+}

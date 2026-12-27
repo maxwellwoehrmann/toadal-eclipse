@@ -1,0 +1,18 @@
+[
+ {"id":"mark.space80","px":58,"frames":[{}]},
+ {"id":"mark.space","px":58,"frames":[{}]},
+ {"id":"mark.station","px":58,"frames":[{}]},
+ {"id":"mark.moonwide","px":58,"frames":[{}]},
+ {"id":"mark.earth","px":58,"frames":[{}]},
+ {"id":"mark.geo","px":58,"frames":[{}]},
+ {"id":"mark.round","px":58,"frames":[{}]},
+ {"id":"mark.half","px":58,"frames":[{}]},
+ {"id":"mark.moon","px":58,"frames":[{}]},
+ {"id":"mark.sun","px":58,"frames":[{}]},
+ {"id":"mark.pluto","px":58,"frames":[{}]},
+ {"id":"mark.ly","px":58,"frames":[{}]},
+ {"id":"mark.proxima","px":58,"frames":[{}]},
+ {"id":"mark.galaxy","px":58,"frames":[{}]},
+ {"id":"mark.andromeda","px":58,"frames":[{}]},
+ {"id":"mark.edge","px":58,"frames":[{}]}
+]

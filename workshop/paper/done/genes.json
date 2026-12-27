@@ -1,0 +1,16 @@
+{
+ "key": "genes",
+ "passed": false,
+ "state": "The artist has seen all of it on contact sheets and in the running game. Nobody else has looked at it.",
+ "what": "All 36.",
+ "files": [
+  "things/genes.js",
+  "bake/genes.json",
+  "out/genes-2.webp",
+  "out/genes.json"
+ ],
+ "proof": [
+  "proof/genes-1.jpg"
+ ],
+ "kb": "105 KB, one density"
+}
