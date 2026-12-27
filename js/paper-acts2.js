@@ -2036,6 +2036,16 @@
       when: has('purple'),
       steps: () => steps('lumps', [1, 2, 3].map(n => lump('lump' + n + n + (/frozen|desert/.test(here()) ? here() : 'other'), (V.U * 0.156) / 100)).map(q => [q[0], () => piece(...q), true]))
     });
+    // They themselves. All that he is made of lies in his drawer; this is a copy of it in the light of the two places where he is in the first moments, one
+    // for each place, and only if there is room for them.
+    const seat = id => (TE.giants && TE.giants.of && TE.giants.of(id)) || {};
+    for (const id of ['purple', 'flying', 'goliath', 'clawed'])
+      TE.ahead.add({
+        name: id,
+        when: () => has(id)() && !!seat(id).drawer && !seat(id).filling && TE.sheets.roomy,
+        of: () => seat(id).drawer.key + seat(id).size.toFixed(1),
+        steps: () => ['far', 'mid'].flatMap(zone => [0, 1].map(open => c => TE.toads.drawToad(c, TE.variants.dress(id), 0, 0, seat(id).size, { look: { x: 0, y: 0 }, open }, V.dpr, zone)))
+      });
     TE.ahead.add({
       name: 'stone',
       when: has('goliath'),
