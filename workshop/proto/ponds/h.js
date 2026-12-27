@@ -18,6 +18,9 @@ function smallPond(minutes){ // as game.js keeps it
     p=page(W);await wait(30);console.log('  after it:        ',say(p.S));p.run(300);await p.TE.main.push();await wait(20);console.log('  account has:     ',W.row.v?'the full pond':'nothing','| small one still there:',!!W.small.v);
     const q=page(Object.assign(world({cloud:true,paper:true}),{row:W.row,small:W.small}));await wait(30);console.log('  a second device:  reload',q.reloaded,'asked',q.sheets.length); }
   { const W=world({cloud:true,paper:true,row:{v:null}});W.small={v:{text,who:'x',at:1}};W.disk.set('toadal-eclipse',text);let p=page(W);p.S.life.caught=900;p.S.life.secs=100;p.S.life.made=50;await wait(30);console.log('a pond of its own:  asked',p.sheets.length,'reload',p.reloaded); }
+  { const W=world({paper:true});W.disk.set('toadal-eclipse-paper',text);W.name=text;console.log('open in this tab:  ',say(page(W).S)); }
+  { const W=world({paper:true});W.name=text;console.log('nothing but a tab: ',say(page(W).S)); }
+  { const W=world({paper:true});W.name=smallPond(0.2);console.log('a new one in a tab:',say(page(W).S)); }
   { const W=world({paper:true});W.disk.set('toadal-eclipse-paper',smallPond(0.2));console.log('nearly new:        ',say(page(W).S)); }
   { const W=world();W.disk.set('toadal-eclipse-paper',text);console.log('the old look:      ',say(page(W).S)); }
   { const W=world({paper:true});W.disk.set('toadal-eclipse-paper','rubbish');console.log('damaged:           ',say(page(W).S)); }

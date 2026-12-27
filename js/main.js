@@ -101,7 +101,7 @@
   function small(text) {
     try {
       const s = TE.loadText(text),
-        f = TE.freshState(Date.now());
+        f = TE.freshState(Date.now()); // over there nothing of this was ever due
       if (s.life.caught < 20) return null; // as good as new. The first evening is better from its beginning
       for (const k of ['rain', 'nextSpecial', 'act', 'guestIn']) s[k] = f[k];
       s.flags.small = 1;
@@ -1009,6 +1009,7 @@
     } catch (e) {}
     try {
       if (hot && hot.save) s = TE.loadText(hot.save);
+      if (s && s.guestIn > 1e8 && TE.sheets.any) s = small(hot.save); // it keeps its pond in the name of the window as well
     } catch (e) {}
     const kept = read(); // the page may have been put away long before you last played, in another tab
     if (!s || (kept && kept.last > s.last)) s = kept;
