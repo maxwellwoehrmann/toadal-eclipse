@@ -9,7 +9,7 @@
   'use strict';
   const TE = (root.TE = root.TE || {}),
     P = (TE.paperPond = {}),
-    { mix } = TE.draw,
+    { mix, seeded } = TE.draw,
     D = name => TE.sheetTable.data[name];
   const lerp = (a, b, t) => a + (b - a) * t,
     clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
@@ -263,7 +263,8 @@
       lamps(c, g, q) {
         const h = g.place.house,
           { on } = D('garden').house,
-          dark = on[q.b && q.k > 0.5 ? q.b : q.a],
+          much = h => (q.a === h ? 1 - q.k : q.b === h ? q.k : 0),
+          dark = on.night && (much('night') > 0.3 || much('dusk') > 0.4), // the same sums as in answers.js
           lit = [0, 1].map(i => {
             const v = TE.backdrop.touched.lamps[i];
             return v === undefined ? dark : v;
@@ -512,7 +513,7 @@
   }
   function lay(g, s, q) {
     mixAll(g, q);
-    const lamps = g.kind.lamps ? TE.backdrop.touched.lamps.join() + (q.b && q.k > 0.5) : '';
+    const lamps = g.kind.lamps ? TE.backdrop.touched.lamps.join() + Math.round(q.k * 20) : '';
     if (lamps !== g.lit) g.fresh = true;
     if (g.fresh) {
       g.lit = lamps;
@@ -947,6 +948,300 @@
     );
   }
 
+  /* ---------- the weather ---------- */
+  // weather.js knows what the weather is, S. V: the scene. old: how it used to be painted.
+  P.weather = (S, V, old) => {
+    const kept = {},
+      keep = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].it : (kept[id] = { key, it: fn() }).it),
+      go = (name, fn) =>
+        (...a) =>
+          P.now ? fn(...a) : old[name](...a),
+      SLANT = Math.tan((9 * Math.PI) / 180),
+      night = () => (P.now.q.a === 'night' ? 1 - P.now.q.k : P.now.q.b === 'night' ? P.now.q.k : 0),
+      dim = (col, k = 0.45) => mix(col, P.now.list.rings[1], k * night());
+    // A strip of torn paper that joins on to itself: its lower edge, all the way along.
+    const torn = (P0, h, seed, waves) => {
+      const r = seeded(seed),
+        big = Array.from({ length: waves }, () => 0.35 + r() * 0.65),
+        n = Math.round(P0 / 5),
+        out = [];
+      for (let i = 0; i <= n; i++) {
+        const v = ((i % n) / n) * waves,
+          a = Math.floor(v),
+          f = v - a,
+          k = f * f * (3 - 2 * f);
+        out.push([(i / n) * P0, h * (0.3 + 0.62 * lerp(big[a % waves], big[(a + 1) % waves], k)) + (i % n ? (r() - 0.5) * 2.6 : 0)]);
+      }
+      return out;
+    };
+    // It comes down from the top edge in two layers, long and torn, and goes back up when it has finished.
+    function over(c, W, H, U) {
+      if (S.pipe && S.r > 0.02) rain(c, W, H, 'far', S.r, V.hz * H);
+      if (S.r < 0.02 || S.age > 98) return;
+      const N = P.now,
+        d = N.dpr,
+        w = Math.ceil(W * 1.3 * d),
+        h = Math.ceil(Math.min(H * 0.2, U * 0.24) * d),
+        tone = S.snow ? '#9fb4b8' : '#5f767c',
+        cvs = keep('roof', [w, h, N.list.rings[0], tone].join(), () =>
+          [0, 1].map(i => {
+            const cv = make(w, h),
+              q = cv.getContext('2d'),
+              low = torn(w, h, 23 + i * 8, i ? 7 : 9),
+              col = mix(tone, N.list.rings[0], (i ? 0.52 : 0.3) + 0.2 * night()),
+              lay = (dy, fill) => {
+                q.beginPath();
+                q.moveTo(0, -9);
+                low.forEach(([x, y], j) => q.lineTo(x, y * (i ? 0.8 : 0.96) + dy + (dy ? Math.sin(j * 0.9) * 0.9 * d : 0)));
+                q.lineTo(w, -9);
+                q.closePath();
+                q.fillStyle = fill;
+                q.fill();
+              };
+            lay(5 * d, 'rgba(6,18,24,.3)');
+            lay(1.2 * d, mix(col, '#efe9d6', 0.26)); // where it is torn one sees what it is made of
+            lay(0, col);
+            q.globalCompositeOperation = 'source-atop';
+            q.globalAlpha = 0.5;
+            lay(0, paint(q, col, 'roll', 0.6, N.place.u, 1));
+            return cv;
+          })
+        );
+      cvs.forEach((cv, i) => {
+        const x = (Math.round(V.t * (i ? 9 : 5) * d) % w) - w,
+          y = Math.round(-h * (1 - S.r * S.r * (3 - 2 * S.r)) * (1.05 + i * 0.4));
+        c.save();
+        const m = c.getTransform();
+        c.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f));
+        for (const q of [0, w]) if (x + q < W * d && x + q + w > 0) c.drawImage(cv, x + q, y);
+        c.restore();
+      });
+    }
+    // Slips of pale paper, or snips of cream: one path, a square of it repeated until it is larger than the pond, so that it only has to be moved.
+    // In four parts, because it does not start to rain all at once.
+    const FLAKES = [
+      [-9, -3, 1, -10, 10, -2, 5, 9, -6, 7],
+      [-10, 1, -2, -9, 9, -6, 7, 6, -3, 10],
+      [-7, -8, 8, -9, 10, 5, -2, 9, -10, 4],
+      [-10, -4, 3, -8, 9, 3, -1, 9],
+      [-8, 6, -7, -7, 6, -9, 10, 7, 0, 10]
+    ];
+    function tile(id, W, H, n, long, wide) {
+      const k = clamp(P.now.U / 520, 0.8, 1.5),
+        T = 205 * k;
+      return keep(id, [W, H, k].join(), () => {
+        const r = seeded(n * 7 + 3),
+          paths = [0, 1, 2, 3].map(() => new Path2D());
+        for (let i = 0; i < n; i++) {
+          const x = ((i + r() * 0.8) / n) * T,
+            y = ((i * 0.618 + r() * 0.12) % 1) * T,
+            l = long * (0.7 + r() * 0.6) * k,
+            z = wide * (0.7 + r() * 0.7) * k,
+            f = FLAKES[i % 5],
+            p = paths[i % 4];
+          for (let a = x; a < W + T * 1.2; a += T)
+            for (let b = y; b < H + T; b += T) {
+              if (long) {
+                p.moveTo(a, b);
+                p.lineTo(a - l * 0.6 * SLANT + z, b + l * 0.6);
+                p.lineTo(a - l * SLANT, b + l);
+                p.lineTo(a - l * 0.35 * SLANT - z * 0.4, b + l * 0.35);
+              } else for (let j = 0; j < f.length; j += 2) j ? p.lineTo(a + (f[j] * z) / 10, b + (f[j + 1] * z) / 10) : p.moveTo(a + (f[0] * z) / 10, b + (f[1] * z) / 10);
+              p.closePath();
+            }
+        }
+        return { paths, T };
+      });
+    }
+    function rain(c, W, H, which, much, low) {
+      const far = which === 'far',
+        Q = S.snow ? (far ? tile('snow', W, H, 26, 0, 1.7) : tile('flakes', W, H, 6, 0, 4.4)) : far ? tile('far', W, H, 20, 12, 0.85) : tile('near', W, H, 5, 60, 1.25),
+        speed = S.snow ? (far ? 0.12 : 0.2) : far ? (V.calm ? 0.7 : 1) : 1.9,
+        d = V.t * speed * H,
+        x = S.snow ? Math.sin(V.t * 0.7) * 14 - V.t * 9 : -d * SLANT;
+      c.save();
+      if (low) {
+        c.beginPath();
+        if (P.now.kind.outside) P.now.kind.outside(c, P.now);
+        else c.rect(0, 0, W, low);
+        c.clip();
+      }
+      c.translate((((x % Q.T) + Q.T) % Q.T) - Q.T, (d % Q.T) - Q.T);
+      c.fillStyle = S.snow ? dim(far ? '#dfe6dc' : '#f4eedb', 0.3) : dim(far ? '#a5c1bd' : '#cfdfd8');
+      Q.paths.slice(0, Math.ceil(much * 4)).forEach(p => c.fill(p));
+      c.restore();
+    }
+    // Less light, and a different colour of it. One plain sheet, because it covers everything.
+    function veil(c, W, H) {
+      if (S.r < 0.02) return;
+      const a = S.r * (1 - 0.5 * night());
+      c.fillStyle = S.snow ? `rgba(206,221,224,${0.18 * a})` : `rgba(66,94,102,${0.34 * a})`;
+      c.fillRect(0, 0, W, H);
+    }
+    // One sheet over the sky and one over the water, in three steps, and for a moment the trees are black paper in front of it.
+    function behind(c, W, H, U) {
+      const N = P.now,
+        B = S.bolt,
+        hz = N.line;
+      if (S.after > 0) {
+        warm(c, N, W);
+        if (!S.snow) bow(c, N, W, U);
+      }
+      if (!B || B.t > 0.22) return;
+      const step = Math.min(2, Math.floor(B.t / 0.074)),
+        weak = B.k < 0.8 ? 1 : 0;
+      c.fillStyle = ['#dfeae6', '#b4cdca', '#7fa5a5'][Math.min(2, step + weak)];
+      c.fillRect(0, 0, W, hz);
+      c.fillStyle = `rgba(223,234,230,${[0.42, 0.26, 0.12][Math.min(2, step + weak)]})`;
+      c.fillRect(0, hz, W, H - hz);
+      if (B.k > 0.8) {
+        const out = B.cut || (B.cut = [cutBolt(B.pts, U * 0.0125, 3), cutBolt(B.twig, U * 0.0065, 5)]);
+        for (const [col, dx, dy] of [
+          ['#8fb6c4', -U * 0.004, U * 0.0045],
+          ['#fbf8ea', 0, 0]
+        ]) {
+          c.save();
+          c.translate(dx, dy);
+          c.fillStyle = col;
+          out.forEach(p => c.fill(p));
+          c.restore();
+        }
+      }
+      c.fillStyle = '#0c222a';
+      c.save();
+      c.beginPath();
+      c.rect(0, 0, W, hz);
+      c.clip();
+      for (const p of far(N)) c.fill(p, 'evenodd');
+      c.restore();
+    }
+    const far = N => keep('far', N.key, () => N.kind.far(N.place, N));
+    // Torn along a zigzag: wide at the top, and nothing at the end of it.
+    function cutBolt(line, w, seed) {
+      const r = seeded(seed),
+        pts = line.flatMap(([x, y], i) => {
+          const b = line[i + 1];
+          return b ? [[x, y], [lerp(x, b[0], 0.55) + (i % 2 ? 1 : -1) * w * (1.5 + r() * 1.6), lerp(y, b[1], 0.42)]] : [[x, y]];
+        }),
+        p = new Path2D(),
+        side = d =>
+          pts.map(([x, y], i) => {
+            const k = 1 - i / (pts.length - 1);
+            return [x + d * w * (0.25 + k) * (0.7 + r() * 0.6), y + (r() - 0.5) * w * 1.6];
+          }),
+        out = [...side(-1), ...side(1).reverse()];
+      out.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+      p.closePath();
+      return p;
+    }
+    // The Sun, or whatever there is of it, comes in underneath: three torn strips, one after the other, low down behind the trees.
+    function warm(c, N, W) {
+      const d = N.dpr,
+        top = N.hz - N.U * 0.3,
+        h = N.line - top,
+        cvs = keep('warm', N.key + night().toFixed(1), () =>
+          [0, 1, 2].map(i => {
+            const cv = make(W * d, h * d),
+              q = cv.getContext('2d'),
+              up = torn(W, h, 61 + i * 5, 6 + i),
+              cols = [0.3, 0.6, 0.86].map(v => dim(mix(N.list.rings[3], '#ecd092', v), 0.8)),
+              line = dy => {
+                q.beginPath();
+                up.forEach(([x, y], j) => (j ? q.lineTo(x, y * 0.34 + h * (0.12 + i * 0.2) + dy) : q.moveTo(-9, y * 0.34 + h * (0.12 + i * 0.2) + dy)));
+                q.lineTo(W + 9, h + 9);
+                q.lineTo(-9, h + 9);
+                q.closePath();
+              };
+            q.scale(d, d);
+            line(2);
+            q.fillStyle = 'rgba(6,18,24,.22)';
+            q.fill();
+            line(-1.2);
+            q.fillStyle = mix(cols[i], '#fff6dc', 0.4);
+            q.fill();
+            line(0);
+            q.fillStyle = cols[i];
+            q.fill();
+            q.globalCompositeOperation = 'destination-out';
+            q.translate(0, -top);
+            for (const p of far(N)) q.fill(p, 'evenodd');
+            return cv;
+          })
+        );
+      cvs.slice(0, Math.ceil(clamp(S.glow) * 3 - 0.02)).forEach(cv => c.drawImage(cv, 0, top, cv.width / d, cv.height / d));
+    }
+    // Five flat bands, and no feet. They stop before they get to the trees. They come one after the other, and go like that as well.
+    function bow(c, N, W, U) {
+      const since = 12 - S.after,
+        R = Math.min(U * 0.62, N.hz * 0.94 + U * 0.1),
+        w = U * 0.0165,
+        x = W * 0.3,
+        y = N.hz + U * 0.1;
+      ['#a4543a', '#d2b067', '#87994f', '#4d8d86', '#6b5270'].forEach((col, i) => {
+        const k = clamp((since - i * 0.16) / 0.9) * clamp((S.after - (4 - i) * 0.16) / 0.9);
+        if (k <= 0) return;
+        const r = R - w * i,
+          low = [0.33, 0.35, 0.325, 0.345, 0.33][i] * U,
+          a = Math.asin(clamp(low / r)),
+          // on the left it stops above whatever stands there
+          free = v => {
+            const X = x + Math.cos(v) * r;
+            return X < 0 || y + Math.sin(v) * r < N.roof[Math.min(199, Math.floor((X / W) * 200))] * N.hz - U * 0.03;
+          };
+        let from = Math.PI + a;
+        while (from < Math.PI * 1.5 && !free(from)) from += 0.03;
+        const to = from + (Math.PI * 2 - a - from) * (k * k * (3 - 2 * k));
+        c.beginPath();
+        for (let j = 0; j <= 26; j++) c.lineTo(x + Math.cos(lerp(from, to, j / 26)) * r, y + Math.sin(lerp(from, to, j / 26)) * r);
+        for (let j = 26; j >= 0; j--) c.lineTo(x + Math.cos(lerp(from, to, j / 26)) * (r - w), y + Math.sin(lerp(from, to, j / 26)) * (r - w));
+        c.closePath();
+        c.fillStyle = mix(col, N.list.rings[1], 0.3 + 0.35 * night());
+        c.fill();
+      });
+    }
+    return {
+      behind: go('behind', behind),
+      over: go('over', over),
+      veil: go('veil', veil),
+      far: go('far', (c, W, H) => S.r < 0.02 || S.pipe || rain(c, W, H, 'far', S.r)),
+      near: go('near', (c, W, H) => S.r < 0.02 || V.calm || V.slow || S.pipe || rain(c, W, H, 'near', S.r))
+    };
+  };
+  // What is left of a drop: a ring in three goes, or off something solid five snips in two. c: two rows of three, z by z.
+  P.splash = (c, z) => {
+    if (!TE.sheets.any) return false;
+    c.fillStyle = '#d9e9dd';
+    for (let i = 0; i < 3; i++) {
+      const [r, w] = [
+        [0.2, 0.075],
+        [0.38, 0.055],
+        [0.52, 0.03]
+      ][i];
+      c.beginPath();
+      c.ellipse(z * (0.6 + i * 1.2), z * 0.5, z * r, z * r * 0.34, 0, 0, 7);
+      c.ellipse(z * (0.612 + i * 1.2), z * 0.508, z * (r - w), z * (r * 0.34 - w * 0.62), 0, 7, 0, true);
+      c.fill();
+    }
+    for (let i = 0; i < 2; i++)
+      for (let j = -2; j <= 2; j++) {
+        const a = j * 0.52,
+          d = z * (i ? 0.42 : 0.24),
+          s = z * (i ? 0.05 : 0.066);
+        c.save();
+        c.translate(z * (0.6 + i * 1.2) + Math.sin(a) * d * 1.15, z * 1.75 - Math.cos(a) * d);
+        c.rotate(a);
+        c.beginPath();
+        c.moveTo(0, -s * 2);
+        c.lineTo(s, s * 0.5);
+        c.lineTo(s * 0.2, s * 1.3);
+        c.lineTo(-s * 0.9, s * 0.6);
+        c.closePath();
+        c.fill();
+        c.restore();
+      }
+    return true;
+  };
+
   /* ---------- in the water ---------- */
   // Tadpoles: a body, and a tail that beats. list: as water.js has them.
   P.tadpoles = (c, list, see) => {
@@ -981,6 +1276,156 @@
     c.ellipse(x + w * 0.2, y + w * 0.12, Math.max(0, r - w), Math.max(0, r * 0.32 - w * 0.6), 0, 7, 0, true);
     c.fillStyle = P.now.light;
     c.fill();
+    return true;
+  };
+
+  /* ---------- what answers ---------- */
+  // Touch goes by what one sees. answers.js asks here where it is.
+  // The house as it knows it: the chimney is 0.29 to the right of x and 1.1 above y.
+  P.house = V => {
+    if (!P.now) return null;
+    const { x, y, u } = P.now.place.house,
+      s = V.U * 0.14,
+      [a, b] = D('garden').house.chimney;
+    return { x: x + a * u - s * 0.29, y: y + b * u + s * 1.1, s };
+  };
+  P.window = (x, y) => {
+    const h = P.now.place.house,
+      X = (x - h.x) / h.u,
+      Y = (y - h.y) / h.u,
+      [l, t, r, b] = D('garden').house.stack;
+    if (X > l - 7 && X < r + 7 && Y > t - 22 && Y < b) return { smoke: true };
+    return X > -42 && X < 38 && Y > -52 && Y < 5 ? { win: X < -14 ? 0 : 1 } : null;
+  };
+  const pen = document.createElement('canvas').getContext('2d');
+  P.tree = (x, y) => P.now.kind.far(P.now.place, P.now).slice(0, -2).some(p => pen.isPointInPath(p, x, y, 'evenodd'));
+  // Somebody looks out of the window that has just been lit again. k: how far they have come up.
+  P.look = (c, i, k) => {
+    if (!P.now || !TE.sheets.has('garden.face')) return false;
+    const h = P.now.place.house,
+      H = D('garden').house,
+      [x, y] = H.sill[i];
+    c.save();
+    c.clip(trace(new Path2D(), H.win[i], h.x, h.y, h.u));
+    stamp(c, 'garden.face', h.x + x * h.u, h.y + (y + H.rise * (1 - k)) * h.u, h.u);
+    c.restore();
+    return true;
+  };
+  P.smoke = (c, x, y, r, k) => {
+    if (!P.now) return false;
+    const w = P.now.U * 0.008 * (1 - k * k);
+    if (w < 0.3) return true;
+    for (const [d, col] of [
+      [w * 0.35, 'rgba(6,18,24,.35)'],
+      [0, mix('#dfe3d2', P.now.list.rings[2], 0.2 + 0.3 * k)]
+    ]) {
+      c.beginPath();
+      c.ellipse(x - d, y + d, r, r * 0.52, 0, 0, 7);
+      c.ellipse(x - d + w * 0.1, y + d, Math.max(0, r - w), Math.max(0, r * 0.52 - w * 0.75), 0, 7, 0, true);
+      c.fillStyle = col;
+      c.fill();
+    }
+    return true;
+  };
+  P.drop = (c, x, y, s, long, col) => {
+    if (!P.now) return false;
+    c.beginPath();
+    c.moveTo(x, y - s * (1.3 + long));
+    c.lineTo(x + s * 0.9, y + s * 0.2);
+    c.lineTo(x + s * 0.3, y + s * (1 + long * 0.5));
+    c.lineTo(x - s * 0.8, y + s * 0.5);
+    c.closePath();
+    c.fillStyle = col || '#d3e6da';
+    c.fill();
+    return true;
+  };
+  // A leaf that has let go: two halves with a fold between them.
+  P.fallen = (c, z, f) => {
+    if (!P.now) return false;
+    const col = f.show < 0 && !f.down ? f.back : f.col,
+      half = d => {
+        c.beginPath();
+        c.moveTo(-z * 1.25, 0);
+        c.lineTo(-z * 0.5, d * z * 0.5);
+        c.lineTo(z * 0.3, d * z * 0.46);
+        c.lineTo(z * 1.2, 0);
+        c.closePath();
+        c.fill();
+      };
+    if (!f.down) {
+      c.save();
+      c.translate(-z * 0.12, z * 0.16);
+      c.fillStyle = 'rgba(6,18,24,.35)';
+      half(-1);
+      half(1);
+      c.restore();
+    }
+    c.fillStyle = mix(col, '#f6ecc6', 0.16);
+    half(-1);
+    c.fillStyle = mix(col, '#1a1410', 0.12);
+    half(1);
+    c.fillRect(-z * 1.8, -z * 0.07, z * 0.9, z * 0.14);
+    return true;
+  };
+  // A star that has been knocked down. It runs out to a point, and does not fade. In Calm it only winks.
+  const FIVE = [-33, -8, -9, -12, 0, -36, 11, -11, 35, -9, 16, 7, 22, 29, -1, 14, -22, 26, -14, 6];
+  const five = (c, x, y, r, a) => {
+    c.beginPath();
+    for (let i = 0; i < FIVE.length; i += 2) c.lineTo(x + ((FIVE[i] * Math.cos(a) - FIVE[i + 1] * Math.sin(a)) * r) / 34, y + ((FIVE[i] * Math.sin(a) + FIVE[i + 1] * Math.cos(a)) * r) / 34);
+    c.closePath();
+    c.fill();
+  };
+  P.falls = (c, s, U, k) => {
+    if (!P.now) return false;
+    c.fillStyle = '#f4eedb';
+    if (s.calm) return five(c, s.x, s.y, U * 0.014 * (k < 0.15 ? 0.6 : k < 0.6 ? 1.25 : k < 0.8 ? 0.85 : 0.45), 0.2), true;
+    const at = q => [s.x + s.d * U * 0.068 * q, s.y + U * 0.145 * q * (0.6 + 0.4 * q)],
+      [ax, ay] = at(Math.max(0, k - 0.5)),
+      [bx, by] = at(k),
+      l = Math.hypot(bx - ax, by - ay) || 1,
+      w = Math.max(1.1, U * 0.0034) * (1 - k ** 4),
+      nx = (-(by - ay) / l) * w,
+      ny = ((bx - ax) / l) * w;
+    c.fillStyle = '#b9c9a0';
+    c.beginPath();
+    c.moveTo(ax, ay);
+    c.lineTo(bx + nx, by + ny);
+    c.lineTo(bx - nx, by - ny);
+    c.closePath();
+    c.fill();
+    c.fillStyle = '#f4eedb';
+    five(c, bx, by, U * 0.016 * (1 - 0.5 * k * k), k * 2.4 * s.d);
+    return true;
+  };
+  // Until it is back it lies at the bottom.
+  P.sunk = (c, x, y, U, t) => {
+    if (!P.now || !TE.sheets.has('star.sunk')) return false;
+    if (t > 0.1 && t < 10.6) TE.sheets.draw(c, 'star.sunk', x, y, U * 0.052 * Math.min(1, t * 3), { frame: Math.floor(t * 1.4) % 2 });
+    return true;
+  };
+  // The colours of what splashes: flat ones, without an outline and without a light on them.
+  P.wet = (L, mix, snow) => {
+    const pale = mix(L.sheets ? L.sheets[0] : L.water[0], '#f4f3e2', 0.55);
+    return {
+      drop: pale,
+      shine: pale,
+      edge: 'rgba(6,18,24,0)',
+      shade: 'rgba(6,18,24,.3)',
+      deep: mix(L.water[2], '#06181c', 0.25),
+      pool: mix(L.water[1], L.water[2], 0.6),
+      snow,
+      chill: 'rgba(6,18,24,.3)',
+      dust: mix(mix(L.near, L.glow, 0.35), '#d8c29c', 0.3),
+      sand: mix(L.near, L.glow, 0.7),
+      earth: mix(L.mid, L.frame, 0.5)
+    };
+  };
+  P.rings = (c, dots, t) => {
+    if (!P.now) return false;
+    for (const d of dots) {
+      const k = Math.min(1, Math.floor(((t - d.t) / 0.5) * 6) / 6);
+      P.ring(c, d.x, d.y, d.r * (0.5 + k * 1.5), k, 0.8);
+    }
     return true;
   };
 
@@ -1111,7 +1556,7 @@
       if (g.shown && ready(g, g.shown.a)) lay(g, s, g.shown);
       budget = 3;
       const lies = g.shown || q;
-      P.now = { pond: g.pond, q: lies, u: g.u, U: g.U, dpr: g.dpr, pads: g.kind.pads, reeds: g.kind.reeds, light: at(g.pond, lies, n => n.sheets[0]), line: g.line, place: g.place, list: listOf(g.pond, lies.b && lies.k > 0.5 ? lies.b : lies.a) };
+      P.now = { pond: g.pond, q: lies, u: g.u, U: g.U, dpr: g.dpr, pads: g.kind.pads, reeds: g.kind.reeds, light: at(g.pond, lies, n => n.sheets[0]), line: g.line, hz: g.hz, key: g.key, kind: g.kind, roof: skyline(), place: g.place, list: listOf(g.pond, lies.b && lies.k > 0.5 ? lies.b : lies.a) };
       const cut = g.cut / g.h,
         same = g.W === W && g.H === H && g.hz === s.horizon * H;
       if (was && k < 1) fit(c, was, g.line, W, H);

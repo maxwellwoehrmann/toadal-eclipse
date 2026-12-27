@@ -217,6 +217,7 @@
       const cv = make(z * 6, z * 2.4),
         c = cv.getContext('2d');
       c.lineWidth = Math.max(1.2, z * 0.045);
+      if (TE.paperPond.splash(c, z)) return cv;
       for (let i = 0; i < 3; i++) {
         c.beginPath();
         c.ellipse(z * (0.6 + i * 1.2), z * 0.5, z * [0.2, 0.38, 0.52][i], z * [0.07, 0.13, 0.18][i], 0, 0, TAU);
@@ -422,5 +423,5 @@
   V.join('step', step);
   V.join('water', c => landed(c, false));
   V.join('middle', c => landed(c, true));
-  TE.weather = Object.assign(S, { behind, over, veil, far, near });
+  TE.weather = Object.assign(S, TE.paperPond.weather(S, V, { behind, over, veil, far, near }));
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -172,6 +172,7 @@
   function drawDrop(c, d) {
     const st = clamp(Math.abs(d.vy) / (V.U * 0.5), 0, 1) * 0.6,
       s = d.s;
+    if (TE.paperPond.drop(c, d.x, d.y, s, st, d.col)) return;
     oval(c, d.x, d.y, s * (1 - st * 0.35) + 0.9, s * (1 + st) + 0.9);
     c.fillStyle = 'rgba(18,74,78,.7)';
     c.fill();
@@ -188,6 +189,7 @@
     if (f.down) c.scale(k, 0.42 * k);
     c.rotate(f.down ? 0.4 * f.side : f.turn);
     if (!f.down) c.scale(k, k * (0.35 + 0.65 * Math.abs(f.show)));
+    if (TE.paperPond.fallen(c, z, f)) return c.restore();
     c.beginPath();
     c.moveTo(-z * 1.25, 0);
     c.quadraticCurveTo(-z * 0.2, -z * 1.05, z * 1.15, 0);
@@ -211,6 +213,7 @@
       if (r.t > 0) {
         const k = r.t / 1.4,
           R = U * lerp(0.009, 0.026, Math.sqrt(k));
+        if (TE.paperPond.smoke(c, r.x, r.y, R, k)) continue;
         oval(c, r.x, r.y, R, R * 0.5);
         c.lineWidth = U * 0.0075 * (1 - k) + 0.8;
         c.strokeStyle = `rgba(236,244,236,${0.75 * (1 - k)})`;
@@ -238,7 +241,7 @@
   // Each window is a switch. The chimney is a chimney.
   const T = B.touched,
     lampOn = i => (T.lamps[i] === undefined ? light().night > 0.3 || light().dusk > 0.4 : !!T.lamps[i]),
-    house = () => ({ x: V.W * 0.2, y: bank() - V.U * 0.02, s: V.U * 0.14 });
+    house = () => TE.paperPond.house(V) || { x: V.W * 0.2, y: bank() - V.U * 0.02, s: V.U * 0.14 };
   let back = null, // somebody is on their way to put a light back on
     face = null, // and has a look out
     dark = null; // whether it was night the last time we looked
@@ -251,6 +254,7 @@
     id: 'house',
     at(x, y) {
       if (pond() !== 'garden') return null;
+      if (TE.paperPond.now) return TE.paperPond.window(x, y);
       const { x: X, y: Y, s } = house(),
         dx = (x - X) / s,
         dy = (y - Y) / s;
@@ -292,6 +296,7 @@
       X = x + s * (face.i ? 0.1 : -0.28),
       Y = y - s * 0.42,
       k = soft(clamp((face.t - 0.25) / 0.35, 0, 1)) * (1 - soft(clamp((face.t - 1.8) / 0.4, 0, 1)));
+    if (TE.paperPond.look(c, face.i, k)) return;
     c.save();
     c.beginPath();
     c.rect(X, Y, z, z);
@@ -409,6 +414,7 @@
   function drawStreaks(c, W, H, U) {
     for (const s of streaks) {
       const k = s.t / 0.42;
+      if (TE.paperPond.falls(c, s, U, k)) continue;
       if (s.calm) {
         // no falling about: it only winks, and is gone
         c.beginPath();
@@ -443,7 +449,9 @@
         const k = Math.min(1, s.t * 1.5, (10.8 - s.t) * 1.2) * (0.72 + 0.28 * Math.sin(s.t * 2.6)),
           r = U * 0.07,
           x = s.x + Math.sin(s.t * 1.9) * U * 0.0016,
+          it = TE.paperPond.sunk(c, x, s.y, U, s.t),
           g = c.createRadialGradient(x, s.y, 0, x, s.y, r);
+        if (it) continue;
         g.addColorStop(0, `rgba(255,250,214,${0.5 * k})`);
         g.addColorStop(1, 'rgba(255,250,214,0)');
         c.save();
@@ -487,6 +495,7 @@
     id: 'tree',
     at(x, y) {
       if (y > bank() + 2 || pond() !== 'garden') return null;
+      if (TE.paperPond.now) return TE.paperPond.tree(x, y) ? {} : null;
       const u = V.U,
         X = V.W * 0.2;
       return under(
