@@ -428,6 +428,7 @@
       c.beginPath();
       p.p.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](p.x + x * a - y * b, p.y + (x * b + y * a) * 0.9));
       c.closePath();
+      if (TE.paperToads.flake(c, p)) continue;
       c.fillStyle = 'rgba(216,240,248,.86)';
       c.fill();
       c.lineJoin = 'round';

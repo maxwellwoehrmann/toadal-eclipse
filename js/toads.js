@@ -545,7 +545,9 @@
   }
   // The artists who cut a kind out of paper say where things are on it as well (the casts in sheet-table.js), in fewer words than there are
   // questions. Its half is from the middle to the end of its toes, which is more of a toad than there used to be.
-  function paper(q) {
+  // LAY: by how much further down on her leaf somebody lies who has arms that hold her up, but would rather not. The leaf comes up to her.
+  const LAY = { clawed: 14 };
+  function paper(q, id) {
     const [head, top] = q.top,
       [l, r] = q.mouth.corners,
       [bx, by, rx, ry] = q.belly,
@@ -575,7 +577,7 @@
       bed: -head - 28, // so that there is as much of it to be seen as there used to be
       bulk: (q.half * 100) / 74,
       pad: [0, -3, q.pad],
-      leaf: [0, -3, q.pad],
+      leaf: [0, -3 - (q.lay === undefined ? LAY[id] || 0 : q.lay), q.pad],
       eyes: q.eyes,
       mouth: [(l[0] + r[0]) / 2, lips + 8],
       lips: [(l[0] + r[0]) / 2, lips + 5, r[0] * 0.8, 9],
@@ -598,8 +600,8 @@
   function arrived() {
     const { casts } = TE.sheetTable;
     for (const id in casts) {
-      large[id] = TE.sheets.has(id + '.L.body') || TE.sheets.has(id + '.L.rest') ? paper(casts[id]) : null;
-      small[id] = TE.sheets.has(id + '.P.rest') ? paper(casts[id]) : null;
+      large[id] = TE.sheets.has(id + '.L.body') || TE.sheets.has(id + '.L.rest') ? paper(casts[id], id) : null;
+      small[id] = TE.sheets.has(id + '.P.rest') ? paper(casts[id], id) : null;
     }
   }
   if (TE.sheets) TE.sheets.on(arrived); // whoever only wants the drawings gets by without them

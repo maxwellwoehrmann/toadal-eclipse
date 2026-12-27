@@ -68,7 +68,7 @@
   // Whoever has always sat there moves over.
   const ASIDE = { king: { surinam1: [0.2, 0.66] }, queen: { bullfrog0: [0.93, 0.604] } };
   function moveOver(quietly) {
-    const moved = { ...(royal('king') && ASIDE.king), ...(royal('queen') && ASIDE.queen) };
+    const moved = TE.paperToads.sat ? {} : { ...(royal('king') && ASIDE.king), ...(royal('queen') && ASIDE.queen) };
     for (const q of V.toads) {
       if (q.at || q.away || q.up || q.on || q.home || q.dropY || q.show) continue;
       const [u, v] = moved[q.id + q.i] || V.SEATS[q.id][q.i];

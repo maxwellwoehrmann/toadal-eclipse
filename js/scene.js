@@ -29,6 +29,7 @@
     axolotl: [[0.777, 0.991], [0.878, 1.03], [0.711, 1.03]],
     purple: [[0.242, 0.761]]
   };
+  TE.paperToads.sit(SEATS);
   // Where the things you have licked are kept, in the order of data.js: [across, row]. The toads on the log sit in front of them, so
   // the ones on the far bank are arranged like people in a photograph: in the gaps, and behind, a little higher up. Whatever flies
   // hangs in the air over the cows, [across, 2, how high], and moves about a little. The giraffe and the Eiffel Tower have the right-hand end,
@@ -2365,8 +2366,8 @@
   // The lily pad somebody sits on, and the flower at the edge of yours.
   const leafOf = q => whereOn(q, q.hero ? 'leaf' : 'pad'),
     lotusAt = () => {
-      const { x, rx } = leafOf(S.hero);
-      return [x + rx - S.hero.size * 0.02, S.hero.y + S.hero.size * 0.02];
+      const { x, y, rx } = leafOf(S.hero);
+      return [x + rx - S.hero.size * 0.02, y + S.hero.size * 0.05];
     };
   function leaf(c, q, dip = 0) {
     const { x, y, rx } = leafOf(q),
@@ -2504,6 +2505,7 @@
       y = at.y + q.dropY - q.hop,
       n = TE.light.night;
     if (since > FROST.hold && back <= 0) return;
+    if (TE.paperToads.ice(c, q, { since, back: since > FROST.hold ? back : 1, fill, x, y })) return;
     c.save();
     if (q.lean) c.transform(1, 0, -q.lean, 1, q.lean * y, 0);
     if (back < 1 && since > FROST.hold) {

@@ -862,10 +862,143 @@
       }
     return true;
   };
+  // The block of ice round somebody: two sheets of tracing paper, one behind the other, cut with straight cuts, and where the lamp strikes them one
+  // sees how thick they are. Whatever it has caught lies between them. Three blocks, so that two next to each other are two.
+  const BLOCKS = [
+      // the outline, from the lower left on, in shares of how far he reaches and of how high he is; then the plane that is turned to the light
+      [[[-1, 0.06], [-1.05, -0.42], [-0.83, -0.94], [-0.12, -1.08], [0.66, -1.01], [1.02, -0.6], [0.95, 0], [0.5, 0.2], [-0.62, 0.21]], [[0.24, -1.045], [0.66, -1.01], [1.02, -0.6], [0.985, -0.3], [-0.1, 0.205], [-0.42, 0.208]]],
+      [[[-0.93, 0.02], [-1.03, -0.66], [-0.6, -1.03], [0.2, -1.09], [0.9, -0.88], [1.04, -0.3], [0.97, 0.1], [0.3, 0.21], [-0.7, 0.18]], [[-0.24, -1.06], [0.2, -1.09], [0.4, -1.03], [-0.42, 0.19], [-0.7, 0.18], [-0.8, 0.11]]],
+      [[[-1, -0.02], [-1, -0.74], [-0.42, -1.05], [0.44, -1.09], [0.97, -0.78], [1.03, -0.16], [0.86, 0.14], [0.08, 0.21], [-0.8, 0.15]], [[0.44, -1.09], [0.76, -0.9], [0.2, 0.2], [0.08, 0.21], [-0.26, 0.19]]]
+    ],
+    CRACKS = [
+      [[-0.9, -0.6], [-0.52, -0.44], [-0.38, -0.62], [-0.02, -0.42]],
+      [[0.5, -1], [0.3, -0.76], [0.38, -0.6], [-0.02, -0.42]],
+      [[0.86, 0.06], [0.52, -0.12], [0.4, -0.3], [-0.02, -0.42]]
+    ];
+  function block(q, px, much) {
+    const n = (q.i || 0) % BLOCKS.length,
+      key = 'ice' + [q.id, n, much, px.toFixed(2)],
+      old = pile().get(key);
+    if (old) return old;
+    const A = T().casts[q.id],
+      u = px / 100,
+      w = Math.min(A.half * 1.03, 112) * u,
+      h = Math.min(-A.top[1] + 6, 126) * u,
+      x = Math.ceil(w * 1.1 + 3),
+      y = Math.ceil(h * 1.12 + 3),
+      low = Math.max(1, ((A.low + 5) * u) / (0.21 * h)), // down to the tips of his fingers
+      cv = canvas(x * 2, y + Math.ceil(0.21 * h * low + 6)),
+      k = cv.getContext('2d'),
+      at = ([a, b]) => [x + a * w, y + b * h * (b > 0 ? low : 1)],
+      [rim, plane] = BLOCKS[n].map(p => p.map(at)),
+      path = (p, dx = 0, dy = 0) => {
+        k.beginPath();
+        p.forEach((v, i) => k[i ? 'lineTo' : 'moveTo'](v[0] + dx, v[1] + dy));
+        k.closePath();
+      },
+      thick = Math.max(1, 1.5 * u);
+    // the sheet behind, which shows on the side away from the lamp
+    k.fillStyle = 'rgba(108,158,176,.5)';
+    path(rim, -thick * 1.5, thick * 1.2);
+    k.fill();
+    k.globalCompositeOperation = 'destination-out';
+    k.fillStyle = '#000';
+    path(rim);
+    k.fill();
+    k.globalCompositeOperation = 'source-over';
+    k.fillStyle = `rgba(186,218,228,${0.3 + much * 0.07})`;
+    k.fill();
+    k.fillStyle = `rgba(232,244,246,${0.26 + much * 0.03})`;
+    path(plane);
+    k.fill();
+    // how thick it is, towards the lamp
+    k.save();
+    path(rim);
+    k.clip();
+    k.beginPath();
+    k.rect(0, 0, cv.width, cv.height);
+    rim.forEach((v, i) => k[i ? 'lineTo' : 'moveTo'](v[0] - thick, v[1] + thick));
+    k.closePath();
+    k.fillStyle = 'rgba(243,250,250,.85)';
+    k.fill('evenodd');
+    k.restore();
+    return pile().put(key, { key, cv, x: -x, y: -y, of: smallSheet(q.id) });
+  }
+  // o: since it broke, back: how much of it there is again, fill: how much it has caught, x, y: where he is
+  P.ice = function (c, q, o) {
+    if (!TE.sheets || !TE.sheets.any || !smallSheet(q.id) || !TE.sheets.ready(smallSheet(q.id))) return false;
+    const V = TE.scene,
+      A = T().casts[q.id],
+      long = q.size * A.fit,
+      z = TE.light.zone(q),
+      m = c.getTransform(),
+      dots = Math.hypot(m.a, m.b),
+      s = block(q, snug(q.id, long * dots), Math.round(o.fill * 4)),
+      w = (Math.min(A.half * 1.03, 112) * long) / 100,
+      h = (Math.min(-A.top[1] + 6, 126) * long) / 100,
+      broke = o.since >= 0 && o.since < 0.2;
+    c.save();
+    if (!broke && o.back < 1) {
+      c.beginPath();
+      c.rect(o.x - w * 1.2, o.y + h * 0.4 - h * 1.6 * o.back, w * 2.4, h * 1.8);
+      c.clip();
+    }
+    if (q.id === 'wood' && o.back >= 1 && o.fill > 0.25)
+      for (let i = 0; i < Math.floor(o.fill * 3.9); i++)
+        TE.flies.drawFly(c, 'fly', o.x + w * [0.72, -0.76, 0.1][i], o.y - h * [0.3, 0.56, 0.98][i], long * 0.3, 0, [0.9, -0.7, 2.6][i], 0.2);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(lit(s.key, s.cv, z, clamp(o.x / V.W)), Math.round(m.a * o.x + m.e) + s.x, Math.round(m.d * o.y + m.f) + s.y);
+    c.setTransform(m);
+    if (broke) {
+      const k = clamp(o.since / 0.05);
+      c.fillStyle = '#f3fafa';
+      for (const p of CRACKS) {
+        const line = p.map(([a, b]) => [o.x + lerp(p[0][0], a, k) * w, o.y + lerp(p[0][1], b, k) * h]);
+        c.beginPath();
+        line.forEach((v, i) => c[i ? 'lineTo' : 'moveTo'](v[0], v[1]));
+        for (let i = line.length - 2; i > 0; i--) c.lineTo(line[i][0] + long * 0.045, line[i][1] + long * 0.02);
+        c.closePath();
+        c.fill();
+      }
+    }
+    c.restore();
+    return true;
+  };
+  // A piece of it that flies off. The path of it is there already.
+  P.flake = function (c, p) {
+    if (!TE.sheets || !TE.sheets.any) return false;
+    c.fillStyle = p.p[0][0] + p.p[1][0] > 0 ? 'rgba(232,244,246,.92)' : 'rgba(186,218,228,.92)';
+    c.fill();
+    return true;
+  };
   // What somebody had for lunch, before there is anything else of him to be seen (arrivals.js).
   P.lunch = function (c, q) {
     const name = q.id + '.lunch';
     return has(name) && TE.sheets.draw(c, name, q.x, q.y + q.dropY - q.hop, q.size * T().casts[q.id].fit, { units: 100, keep: 1, z: TE.light.zone(q), u: clamp(q.x / TE.scene.W) });
+  };
+  // Out of paper they are half as wide again as they were, and in the old places every third face was behind somebody. So these are other ones: the same
+  // corners of the pond, but worked out in such a way that in a full one, on a telephone and on a large screen, everybody can be seen, and so can you.
+  // A kind that is not in here stays where it was.
+  const PLACES = {
+    peeper: [[0.217, 0.168], [0.268, 0.21], [0.118, 0.18], [0.148, 0.383], [0.182, 0.137]],
+    redeye: [[0.722, 0.138], [0.915, 0.234], [0.953, 0.157], [0.799, 0.208]],
+    bullfrog: [[0.92, 0.507], [0.952, 0.657], [0.904, 0.8]],
+    dart: [[0.125, 0.117], [0.26, 0.112], [0.059, 0.175], [0.32, 0.123]],
+    surinam: [[0.76, 0.715], [0.274, 0.462], [0.818, 0.53]],
+    wood: [[0.785, 0.086], [0.871, 0.125], [0.672, 0.079]],
+    cane: [[0.168, 0.345], [0.035, 0.353], [0.162, 0.621], [0.04, 0.517], [0.046, 0.709]],
+    spadefoot: [[0.289, 0.879], [0.218, 1.041], [0.041, 0.846]],
+    glass: [[0.712, 0.236], [0.857, 0.251], [0.792, 0.45]],
+    goliath: [[0.13, 0.11], [0.95, 0.111]],
+    clawed: [[0.964, 0.325], [0.041, 0.117]],
+    axolotl: [[0.769, 1.039], [0.907, 1.083], [0.623, 1.031]],
+    purple: [[0.265, 0.812]]
+  };
+  P.sit = function (seats) {
+    if (!TE.sheets || !TE.sheets.any) return seats;
+    P.sat = true;
+    for (const id in seats) if (PLACES[id] && T().casts[id]) seats[id] = seats[id].map((p, i) => PLACES[id][i] || p);
+    return seats;
   };
   // On a page there is as much room as a painted toad took up, and he had shorter arms. So by how much is this one smaller there?
   const PAGE = 0.72;
