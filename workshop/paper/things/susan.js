@@ -34,9 +34,10 @@ KIT.thing('susan.shin', { seed: 12, box: [-5, -6, 34, 6], frames: [0, 1, 2].map(
 
 /* ---------- silk ---------- */
 const SILK = '#efeadb';
-// [the line it takes], how wide. They lie on something round, so all of them sag; one goes against the others, because nobody winds like a machine
-const TURNS = [[[[-46, -19], [-26, -12.6], [0, -10.4], [25, -14], [45, -23]], 7.4], [[[-50, 7], [-27, 14.6], [0, 16.6], [28, 10.6], [49, 0]], 6.6], [[[-38, 33], [-20, 32], [2, 28.6], [24, 28], [42, 20]], 7.6], [[[-32, -38], [-14, -34.6], [4, -34], [20, -35.6], [34, -39]], 6]];
-const FEW = [[[[-45, -23], [-24, -16], [0, -14], [24, -18], [44, -27]], 11], [[[-49, 9], [-26, 16], [0, 17.6], [26, 13], [48, 3]], 10], [[[-32, 38], [-14, 40], [4, 39], [20, 36], [34, 30]], 9]];
+// [the line it takes], how wide. A strip that sags below two eyes is a grin, so none of them does: they go round it at a slant, their ends hang down, and
+// two of them cross where a mouth would be.
+const TURNS = [[[[-46, 34], [-30, 19], [-8, 8], [16, 0], [44, 2]], 7.2], [[[-45, -8], [-25, -3], [-2, 11], [18, 27], [31, 46]], 6.6], [[[-44, -14], [-31, -28], [-12, -37], [10, -40], [30, -36]], 6.6], [[[-24, 47], [-7, 36], [12, 29], [30, 27], [45, 31]], 6.4]];
+const FEW = [[[[-46, 36], [-30, 20], [-8, 9], [16, 1], [45, 3]], 10.4], [[[-45, -9], [-25, -3], [-2, 11], [18, 28], [30, 46]], 9.6], [[[-44, -15], [-31, -29], [-12, -38], [10, -41], [30, -37]], 9.4]];
 const wrap = (h, set, n) => { for (let i = 0; i < n; i++) { const [p, w] = set[i]; h.piece(band(p, [w * 0.5, w * 0.9, w, w * 0.92, w * 0.55], { ends: [0.4, 0.4] }), SILK, { v: 0.1 - 0.16 * (i % 2), lift: 1.6, edge: 0.5, tk: 0.35, turn: 9, seed: 21 + i }); } };
 KIT.thing('silk.wrap', { seed: 5, box: [-52, -48, 52, 46], frames: [1, 2, 3, 4].map(n => ({ n })) }, (h, o) => wrap(h, TURNS, o.n || 4));
 KIT.thing('silk.wrap.small', { seed: 5, box: [-52, -48, 52, 46], frames: [1, 2, 3].map(n => ({ n })) }, (h, o) => wrap(h, FEW, o.n || 3));
