@@ -46,6 +46,11 @@
     return [x * (S.W - (S.lane ? 40 : 0)), S.hz * S.H - S.U * (up || [-0.006, 0.024][row]) - z * 0.475 + drift, z];
   };
   const aloft = i => !!SPOTS[i] && SPOTS[i][1] === 2;
+  // The cows: [across, how large, how far down the bank]. Out of paper there is a full row of toads in front of it, so there they stand further up,
+  // in the gaps, and the small ones furthest.
+  const HERD = [[0.245, 0.15, 0.012], [0.7, 0.13, 0.012], [0.36, 0.11, 0.012], [0.56, 0.1, 0.012], [0.05, 0.11, 0.012]],
+    HILL = [[0.36, 0.102, -0.012], [0.7, 0.088, -0.014], [0.286, 0.074, -0.03], [0.595, 0.068, -0.032], [0.05, 0.074, -0.03]],
+    herd = i => (TE.paperPond.now ? HILL : HERD)[i];
   const PLUMP = { goliath: 0.6, bullfrog: 0.72, cane: 0.74, axolotl: 0.86, surinam: 0.86, spadefoot: 0.86 };
   const NO_PAD = { surinam: 1, spadefoot: 1, goliath: 1, axolotl: 1, purple: 1 },
     NO_TONGUE = { surinam: 1, clawed: 1, axolotl: 1, purple: 1 },
@@ -2209,6 +2214,7 @@
     if (S.only || S.egg) return [];
     const list = S.babies.map(b => ({ v: depthOf(b.y) + 0.001, draw: c => baby(c, b) }));
     if (S.parcel) list.push({ v: S.hero.v + 0.001, draw: present });
+    if (G().state.golden > 2) list.push(...goldens());
     if (TE.guests) list.push(...TE.guests.among());
     for (const fn of hooks.among) list.push(...fn());
     if (S.bg.swims(S.env)) list.push({ v: 0.04, draw: (c, W, H) => S.bg.swim(c, W, H, S.env) });
@@ -2426,7 +2432,7 @@
       }
       k.globalCompositeOperation = 'source-over';
       k.setTransform(S.dpr, 0, 0, S.dpr, 0, -top * S.dpr);
-      golden(k, W, H, U);
+      golden(k);
       k.setTransform(1, 0, 0, 1, 0, 0);
       if (TE.paperPond.now) return void c.drawImage(bank.cv, 0, top, bank.cv.width / S.dpr, tall);
       const g = k.createLinearGradient(0, y - z * 0.15, 0, y + z * 0.05);
@@ -2619,21 +2625,14 @@
     S.cowAt = [];
     if (I.drawCow)
       for (let i = 0; i < cows; i++) {
-        const k = [
-          [0.245, 0.15],
-          [0.7, 0.13],
-          [0.36, 0.11],
-          [0.56, 0.1],
-          [0.05, 0.11]
-        ][i];
+        const k = herd(i);
         const p = way('cow', i),
           x = k[0] * W + p.x,
-          far = TE.paperPond.now ? 0.55 : 1, // out of paper they stand by the house, and are no higher than its door
-          y = hz + U * 0.012 + p.y,
+          y = hz + U * k[2] + p.y,
           play = S.play['cow' + i];
         if (p.gone) continue;
-        I.drawCow(c, x, y, U * k[1] * far, S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p);
-        S.cowAt.push([x, y, U * k[1] * far]);
+        I.drawCow(c, x, y, U * k[1], S.t + i * 2.3, i % 2 === 1, play ? { ...p, ...play } : p);
+        S.cowAt.push([x, y, U * k[1]]);
       }
     if (!S.cowAt.length) S.cowSeat = null;
     else
@@ -2687,22 +2686,34 @@
     } else S.mumAt = null;
   }
   // The golden ones are not greyed by the distance like the cows. Nobody is going to lose sight of them again.
-  function golden(c, W, H, U) {
-    const s = G().state,
-      n = TE.light.night,
-      F = TE.finale;
+  const goldAt = i => [S.W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885), waterY(goldV(i)) - S.H * 0.012, S.U * (i ? 0.058 : 0.08)],
+    goldV = i => (i ? -0.05 + (i % 4) * 0.035 : -0.02),
     // the first one has not arrived until the ending says so
-    const from = F && F.on && F.long ? 1 : 0,
-      seat = i => [W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885), waterY(i ? -0.05 + (i % 4) * 0.035 : -0.02) - H * 0.012, U * (i ? 0.058 : 0.08)],
-      laid = TE.paperFx.pools(c, from, Math.min(s.golden, 34), seat, i => S.play['golden' + i]);
-    for (let i = Math.min(s.golden, 34) - 1; i >= from; i--) {
-      const [x, y, z] = seat(i),
+    goldFrom = () => (TE.finale && TE.finale.on && TE.finale.long ? 1 : 0),
+    goldTo = () => Math.min(G().state.golden, 34);
+  function goldOne(c, i) {
+    const [x, y, z] = goldAt(i);
+    drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0, sits: i }, S.dpr, 'near', sideOf({ x }));
+  }
+  function golden(c) {
+    const n = TE.light.night,
+      from = goldFrom(),
+      laid = TE.paperFx.pools(c, from, goldTo(), goldAt, i => S.play['golden' + i]);
+    for (let i = goldTo() - 1; i >= from; i--) {
+      const [x, y, z] = goldAt(i),
         lamp = S.play['golden' + i] ? 1 + S.play['golden' + i].glow : 1;
       if (!laid) c.globalAlpha = Math.min(1, (0.2 + 0.16 * n) * lamp);
       if (!laid) c.drawImage(TE.light.glow('water'), x - z * 1.5 * lamp, y - z * (0.4 + 1.5 * lamp), z * 3 * lamp, z * 3 * lamp);
       c.globalAlpha = 1;
-      drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0, sits: i }, S.dpr, 'near', sideOf({ x }));
+      if (goldV(i) <= ROW || S.egg) goldOne(c, i);
     }
+  }
+  // Those of them who sit further out than the toads on the bank do, sit in front of them (among).
+  const ROW = -0.02;
+  function goldens() {
+    const list = [];
+    for (let i = goldTo() - 1; i >= goldFrom(); i--) if (goldV(i) > ROW) list.push({ v: goldV(i), draw: c => goldOne(c, i) });
+    return list;
   }
   function draw() {
     const c = S.c,
@@ -2784,6 +2795,7 @@
         all.length = 0;
       }
       if (S.noHero) all.splice(all.indexOf(S.hero), 1);
+      if (!S.only && !S.egg) TE.paperToads.under(c);
       if (!S.only)
         for (const q of [...S.toads, ...S.others])
           if ((q.on || q.up || q.away) && !padless(q) && !q.draw) {
@@ -2807,13 +2819,14 @@
         }
         const rock = q.rock;
         if (rock) afloat(c, q);
-        if (padless(q)) {
+        const swims = TE.paperToads.swims(q);
+        if (padless(q) && !swims) {
           const z = whereOn(q, 'bulk');
           c.beginPath();
           c.ellipse(q.x, q.y + z * 0.02, z * 0.8, z * 0.15, 0, 0, TAU);
           c.fillStyle = 'rgba(3,40,42,.35)';
           TE.paperPond.shadow(c, q.x, q.y + z * 0.02, z * 1.7) || c.fill();
-        } else leaf(c, q, q.dip);
+        } else if (!swims) leaf(c, q, q.dip);
         if (q.hero && st.pond === 'garden') {
           const open = Math.round(10 * (1 - 0.62 * B.light().night) * (S.lotus === undefined ? 1 : S.lotus)) / 10; // it shuts at night, and when it is touched
           c.globalAlpha = S.seen;
@@ -3204,6 +3217,7 @@
     riders,
     topOf,
     leafOf,
+    herd,
     lotusAt,
     GRIP,
     sideOf,

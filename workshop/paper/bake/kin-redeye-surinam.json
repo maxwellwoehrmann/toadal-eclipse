@@ -11,6 +11,10 @@
   {"id":"surinam.P.rest","px":331.47,"as":"surinam.P.rest"},
   {"id":"surinam.P.fold","px":331.47,"as":"surinam.P.fold"},
   {"id":"surinam.P.young","px":41.76,"as":"surinam.P.young"},
+  {"id":"surinam.W.legs","px":336.69,"as":"surinam.W.legs"},
+  {"id":"surinam.W.rest","px":336.69,"as":"surinam.W.rest"},
+  {"id":"surinam.W.few","px":81.81,"as":"surinam.W.few","set":{"lift":1.22,"thick":1.31}},
+  {"id":"surinam.W.far","px":81.81,"as":"surinam.W.far","set":{"lift":1.22,"thick":1.31}},
   {"id":"surinam.far","px":88.79,"as":"surinam.far","set":{"lift":1.22,"thick":1.31}},
   {"id":"surinam.head","px":44,"as":"surinam.head","margin":40},
   {"id":"surinam.shadow","px":331}
