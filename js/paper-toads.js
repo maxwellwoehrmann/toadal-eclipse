@@ -1613,7 +1613,7 @@
     s.globalCompositeOperation = 'destination-out';
     for (const o of hit) {
       s.setTransform(...off(o.M));
-      lay(s, o);
+      o.paint ? o.paint(s) : lay(s, o);
       for (const [cv, x, y, dx, dy, turn] of o.on || []) {
         s.setTransform(...off(o.M));
         s.translate(dx, dy);
@@ -1869,6 +1869,16 @@
       { dpr } = TE.scene;
     q.twin = q.id;
     q.curl = { x: (M[0] * x + M[4]) / dpr, y: (M[3] * y + M[5]) / dpr }; // where that begins (mouthOf in scene.js)
+  };
+  // Something large that stands in among them for a while and is nobody of theirs (a giant, a lump of mud): whoever sits behind it has his tongue come
+  // up from behind it. box: [left, top, right, bottom]. paint(c): the thing itself once more, to be cut out, as far as the box goes.
+  P.inFront = (c, [l, t, r, b], paint) => {
+    const m = c.getTransform(),
+      M = [m.a, m.b, m.c, m.d, m.e, m.f],
+      X = [l, r, l, r].map((x, i) => m.a * x + m.c * [t, t, b, b][i] + m.e),
+      Y = [l, r, l, r].map((x, i) => m.b * x + m.d * [t, t, b, b][i] + m.f);
+    const only = c => (c.save(), c.beginPath(), c.rect(l, t, r - l, b - t), c.clip(), paint(c), c.restore());
+    sits(c, {}, { q: paint, M, paint: only, at: [[Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]] });
   };
   // How far down his jaw hangs just now, on the pond. Nothing while his mouth is shut.
   P.chin = q => {

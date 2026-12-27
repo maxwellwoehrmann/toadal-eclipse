@@ -177,6 +177,8 @@
     drawToad(c, name, 0, 0, on, LOOKS[name].from ? { ...P, tongue: '#aab6b0' } : P, V.dpr, zone, side);
     c.restore();
   }
+  // It stands in front of somebody, as far down as low.
+  const hides = (c, low, name, x, y, z, ...a) => OUT.inFront(c, [x - z * 1.5, y - z * 1.8, x + z * 1.5, low], c => put(c, name, x, y, z, ...a));
   // The pictures there will be of it (mouth shut, mouth open, in the light of wherever it is going to be), to be painted before it moves.
   // where: [zone, side of the Moon], several of them.
   const nowhere = canvas(1, 1).getContext('2d');
@@ -675,6 +677,7 @@
           c.scale(k * (1 + flap), k * (1 - flap - 0.08 * Math.abs(o.turn)));
           c.scale(1 / big, 1 / big);
           put(c, name, 0, on * 0.44, on, P, 'near', on, V.sideOf(o));
+          hides(c, on * 0.7, name, 0, on * 0.44, on, P, 'near', on, V.sideOf(o));
           c.scale(big, big);
           tally(c, 0, z * 0.33);
           c.restore();
@@ -761,6 +764,7 @@
       if (there) curtain(c, o.sheet, false);
       if (t.copy) c.globalAlpha = 1 - ramp(u, 0.75, 1); // it was never really here
       put(c, name, x, y, lerp(on, at.z, go), P, zone, on);
+      if (!u) hides(c, y + z * 0.2, name, x, y, on, P, zone, on);
       if (!u) tally(c, x, y - z * 0.12 * big);
       c.globalAlpha = 1;
       if (there) curtain(c, o.sheet, true);
@@ -1193,6 +1197,7 @@
         const there = spouts.includes(o.sheet);
         if (there) curtain(c, o.sheet, false);
         wading(c, x, V.waterY(sv), z, deep + under, () => put(c, name, x, V.waterY(sv) + (deep + under) * z, z, P, zone));
+        hides(c, V.waterY(sv), name, x, V.waterY(sv) + (deep + under) * z, z, P, zone);
         if (there) curtain(c, o.sheet, true);
       }
       c.globalAlpha = 1;
@@ -1649,6 +1654,7 @@
       c.rotate(0.05 * turn * Math.sin(T * 17));
       c.scale(sx, sy);
       print(c, ...art[q.i], s, LUMP);
+      OUT.inFront(c, [-70 * s, -102 * s, 70 * s, 20 * s], c => print(c, ...art[q.i], s, LUMP));
       if (hit) {
         const n = Math.ceil(hit * CRACK.length);
         if (!OUT.crack(c, CRACK, n, s)) for (const [w, col] of [[5.4, '#20150d'], [2, '#ffe9b0']]) {
@@ -1728,6 +1734,7 @@
       if (t.copy) c.globalAlpha = 0.96;
       put(c, name, q.x, y + z * (1.02 - 0.66 * k), z, P, 'mid');
       c.restore();
+      hides(c, y, name, q.x, y + z * (1.02 - 0.66 * k), z, P, 'mid');
       for (const [w, col] of [[0.5, MUD[0]], [0.36, MUD[1]]]) {
         if (OUT.hole(c, q.x, y + z * (w > 0.4 ? 0 : -0.012), z * w * Math.min(1, k * 1.6), z * w * 0.2 * Math.min(1, k * 1.6), TE.light.col(w > 0.4 ? '#5a4330' : '#7a5b40', 'mid'))) continue;
         oval(c, q.x, y + z * (w > 0.4 ? 0 : -0.012), z * w * Math.min(1, k * 1.6), z * w * 0.2 * Math.min(1, k * 1.6));

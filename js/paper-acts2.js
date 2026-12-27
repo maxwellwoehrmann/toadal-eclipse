@@ -1635,6 +1635,8 @@
     }
     return true;
   };
+  // Whatever stands in front of the toads for a while: their tongues come up from behind it, and not out of it (paper-toads.js).
+  P.inFront = (c, box, paint) => on() && TE.paperToads.inFront && c === TE.scene.c && TE.paperToads.inFront(c, box, paint);
   // The crack begins in the grass, and not in the air above that.
   const inTurf = L => {
     const i = L.findIndex(p => p[1] > -71);
