@@ -1284,7 +1284,8 @@
     if (!Q) return;
     const W = (Q.W = innerWidth),
       H = (Q.H = innerHeight),
-      d = (Q.dpr = Math.min(2, root.devicePixelRatio || 1) * (V.slow ? 0.8 : 1));
+      // paper has grain and edges, and a telephone has three dots where others have two. It is small enough for that
+      d = (Q.dpr = Math.min(TE.sheets.any && W * H < 5e5 ? 2.5 : 2, root.devicePixelRatio || 1) * (V.slow ? 0.8 : 1));
     Q.cv.width = Math.round(W * d);
     Q.cv.height = Math.round(H * d);
     behind();
@@ -1569,7 +1570,7 @@
     Q.look = TE.variants.look(r);
     Q.fit = measure(Q.look);
     Q.shape = Q.ghosts = null;
-    Q.pouring = false;
+    Q.cut = Q.pouring = false;
     Q.owe = 0;
     Q.flies = [];
     Q.phase = 'climb';
@@ -1583,6 +1584,15 @@
     TE.toads.drawToad(paper(1).getContext('2d'), Q.look, 0, 0, Q.size0, {}, Q.dpr); // so that it has been painted by the time it is wanted
     A.sfx('boxshut');
     Q.sqv += V.calm ? 0 : 9;
+  }
+  // It is going to be as large as nothing else on a page, and is cut from a large sheet while the box is still shut. If that is still on its way when
+  // it is time, the box stays shut a little longer. No, if there is nothing to be cut yet.
+  function cut() {
+    if (Q.cut || !TE.sheets.any) return true;
+    if (!TE.paperToads.expect(Q.look, Q.size0 * Q.dpr)) return false;
+    const c = paper(1).getContext('2d');
+    for (const blink of [1, 0.4, 0]) TE.toads.drawToad(c, Q.look, 0, 0, Q.size0, { blink, whole: 1 }, Q.dpr);
+    return (Q.cut = true);
   }
   const tint = i => X.TIERS[i].col;
   function stepOpen(dt) {
@@ -1603,12 +1613,13 @@
         sparks(5 + n * 4, tint(n), 0.5 + n * 0.12);
       }
       Q.since = (Q.since || 0) + dt;
+      cut();
       const p = Math.max(0, Q.n),
         e = ramp(Q.since, 0, calm ? 0.35 : 0.13);
       Q.col = Q.n < 0 ? tint(0) : mix(tint(Math.max(0, p - 1)), tint(p), e);
       Q.k += ((Q.n < 0 ? 0.04 : 0.5 + 0.11 * p) - Q.k) * Math.min(1, dt * (Q.n < 0 ? 26 : 9));
       Q.shake = calm || Q.n < 0 ? 0 : 0.35 + 0.22 * p + 0.5 * ramp(T, lidAt(r.t) - 0.4, lidAt(r.t));
-      if (T >= lidAt(r.t)) burst();
+      if (T >= lidAt(r.t) && (cut() || T > lidAt(r.t) + 1.5)) burst();
       return;
     }
     // it is open

@@ -453,6 +453,7 @@
     n.style.setProperty('--tier', tier(r).col);
     n.style.setProperty('--n', r.t + 1);
     n.onclick = () => o.on(r, n);
+    n.onpointerdown = () => TE.paperToads.expect(TE.variants.look(r), 110 * Math.min(3, root.devicePixelRatio || 1)); // it is large on its card
     n._r = r;
     n._shut = r.z > 0;
     later(() => face(n.firstChild, r));

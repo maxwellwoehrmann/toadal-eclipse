@@ -945,6 +945,8 @@
       now = at => o.was < at && t >= at,
       P = TE.eggs.plan(e),
       mid = p.y - p.z * 0.45;
+    // it is on its way to a card, and is cut from the large sheet there. So that is fetched while it is still in its egg
+    TE.paperToads.expect(P.child, sizeOn({ id: P.child }) * Math.min(3, root.devicePixelRatio || 1));
     if (now(0.02)) {
       eyesOn(p.x, mid);
       sfx('clearing');

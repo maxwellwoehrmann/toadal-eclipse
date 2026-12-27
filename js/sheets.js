@@ -26,18 +26,26 @@
   const across = () => dots || (dots = Math.min(root.screen.width, root.screen.height * 1.15) * Math.min(root.devicePixelRatio || 1, 2));
   // There are two of every sheet, of the largest animals three, and one of them will do. The pictures of the coarse one are 1.25 dots for every
   // pixel of a pond that is a thousand pixels wide, which is enough for a telephone and for most screens.
-  const which = list => list[Math.min(list.length - 1, across() > 1900 ? 2 : across() > 1400 ? 1 : 0)];
+  // Only somebody who is shown on a page all by himself, as large as it will go, may want the finest there is, and then that sheet is another one than
+  // the rest. name: the sheet it is about.
+  const usual = list => Math.min(list.length - 1, across() > 1900 ? 2 : across() > 1400 ? 1 : 0),
+    which = (list, name) => list[Math.min(list.length - 1, name && kept[name] ? kept[name].n : usual(list))];
   // Somebody is going to need this one. In a slot there is only room for one, so whatever was in it goes as soon as this one has come: nobody
-  // is more than one large animal at a time.
-  function want(name, slot) {
-    if (!T().sheets[name]) return;
-    const q = kept[name] || { pic: null, tries: 0, slot, since: performance.now() },
+  // is more than one large animal at a time. The one you are goes before one on a page, and that before a giant behind the pond, who has cut his pieces
+  // soon. fine: the finest there is of it.
+  const rank = slot => (slot === 'giant' ? 0 : /^page/.test(slot) ? 1 : 2);
+  function want(name, slot, fine) {
+    const list = T().sheets[name];
+    if (!list) return;
+    const best = list.length - 1,
+      q = kept[name] || { pic: null, tries: 0, slot, since: performance.now(), n: fine ? best : usual(list) },
       fresh = !kept[name];
     q.turn = ++asked;
-    if (slot) q.slot = slot; // it may have been there before anybody knew what for
-    if (!q.pic) waits++;
+    if (slot && !(q.slot && rank(slot) < rank(q.slot))) q.slot = slot; // it may have been there before anybody knew what for
     kept[name] = q;
-    if (fresh) bring(name, q);
+    if (fine && q.pic && q.n < best && !q.finer) bring(name, (q.finer = q), best); // the coarse one will do until then
+    if (!q.pic || (fine && q.n < best)) waits++;
+    if (fresh) bring(name, q, q.n);
     else clear(slot);
   }
   function clear(slot) {
@@ -64,16 +72,23 @@
       return img.decode().then(() => (root.createImageBitmap ? root.createImageBitmap(img) : img));
     },
     unpack = file => (root.createImageBitmap && location.protocol !== 'file:' ? asData(file).catch(() => asPicture(file)) : asPicture(file));
-  function bring(name, q) {
-    unpack(FOLDER + which(T().sheets[name])[0]).then(
+  function bring(name, q, n) {
+    unpack(FOLDER + T().sheets[name][n][0]).then(
       pic => {
+        if (kept[name] !== q) return pic.close && pic.close(); // nobody wants it any more, or it has been asked for again
+        if (q.pic) {
+          // this is the finer one, and everything that has been cut out of the other is cut again
+          if (q.pic.close) q.pic.close();
+          for (const [key, s] of pile) if (s.of === name) forget(key);
+        }
         q.pic = pic;
+        q.n = n;
         clear(q.slot);
-        if (kept[name] === q) tell(name);
+        tell(name);
       },
       // Nobody asks twice, so it goes on trying by itself: after two seconds, four, eight, and then every half a minute. Until then they are
       // painted by hand, and one bad moment on a train does not mean that it stays like that.
-      () => setTimeout(() => bring(name, q), Math.min(30, 2 ** ++q.tries) * 1000)
+      () => setTimeout(() => bring(name, q, n), Math.min(30, 2 ** ++q.tries) * 1000)
     );
   }
   function drop(name) {
@@ -144,19 +159,19 @@
       return drawer.knows.has(id);
     },
     // so many dots there are of it for one of its units. If it is laid down any larger than that it gets blurred
-    grain = id => T().things[id].unit * which(T().sheets[T().things[id].in])[1];
+    grain = id => T().things[id].unit * which(T().sheets[T().things[id].in], T().things[id].in)[1];
 
   /* ---------- laying them down ---------- */
   // Which picture of a thing: a number, or the name the artist has given it. There is always one: the first, if nothing is called that
   // (tools/check.js looks for names with a mistake in them), and the last, if there are not so many.
-  const nth = (t, frame) => (typeof frame === 'string' ? Math.max(0, (t.names || []).indexOf(frame)) : Math.max(0, Math.min(which(t.at).length - 1, frame | 0))),
+  const nth = (t, frame) => (typeof frame === 'string' ? Math.max(0, (t.names || []).indexOf(frame)) : Math.max(0, Math.min(which(t.at, t.in).length - 1, frame | 0))),
     // how much larger than it was painted
     scale = (t, size, units) => size / (units ? units * t.unit : t.px);
   // One picture, with its middle at x, y. z: pixels on the canvas for each pixel it was painted at.
   function lay(c, t, n, x, y, z) {
     const { pic } = kept[t.in],
-      d = which(T().sheets[t.in])[1],
-      [sx, sy, w, h, ax, ay] = which(t.at)[n];
+      d = which(T().sheets[t.in], t.in)[1],
+      [sx, sy, w, h, ax, ay] = which(t.at, t.in)[n];
     z /= d;
     c.drawImage(pic, sx, sy, w, h, x - ax * z, y - ay * z, w * z, h * z);
   }
@@ -235,8 +250,8 @@
       drawer = was;
     }
   }
-  function letGo(name) {
-    if (kept[name] && kept[name].pic && kept[name].slot === 'giant') drop(name);
+  function letGo(name, slot = 'giant') {
+    if (kept[name] && kept[name].pic && kept[name].slot === slot) drop(name);
   }
   function get(key) {
     if (drawer && drawer.all.has(key)) return drawer.all.get(key);
@@ -286,9 +301,9 @@
     const s = get(key);
     if (s) return worn(s, id, n, scale(t, px, units) * t.unit);
     const z = scale(t, px, units),
-      d = which(T().sheets[t.in])[1],
+      d = which(T().sheets[t.in], t.in)[1],
       box = i => {
-        const [, , w, h, ax, ay] = which(t.at)[i],
+        const [, , w, h, ax, ay] = which(t.at, t.in)[i],
           k = z / d;
         return [-ax * k, -ay * k, (w - ax) * k, (h - ay) * k];
       },
@@ -404,6 +419,7 @@
     get waits() {
       return waits;
     },
+    later: () => void waits++, // somebody wants one that he cannot have just now. He is painted again when the next one comes
     on,
     first,
     soon,

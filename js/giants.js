@@ -2581,8 +2581,10 @@
   function together(cv, id) {
     const name = TE.variants.dress(id);
     TE.ui.paint(cv, 64, 44, c => {
-      const z = 44 * 0.98;
-      drawToad(c, name, 40, 47, z, { look: { x: -0.6, y: 0.5 } }, 2);
+      const box = cutOut.on && TE.paperKin.box(name), // out of paper all of him is in the picture, and not cut off at its edge
+        z = box ? 100 * Math.min(46 / (box[2] - box[0]), 41 / (box[3] - box[1])) : 44 * 0.98,
+        at = box ? [62 - (box[2] * z) / 100, 42 - (box[3] * z) / 100] : [40, 47];
+      drawToad(c, name, at[0], at[1], z, { look: { x: -0.6, y: 0.5 } }, 2);
       for (const [x, y] of [[8, 34], [16, 36], [4, 39], [12, 41], [21, 42]]) drawToad(c, name, x, y, 9, { look: { x: 0.8, y: -0.4 } }, 2);
     });
   }

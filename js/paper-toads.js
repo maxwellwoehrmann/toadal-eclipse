@@ -34,9 +34,10 @@
   // shows up in the shop, and at the latest when he is to be painted.
   if (TE.sheets)
     TE.sheets.first(save => {
-      const { toads = {}, body = 'you' } = save || {}, // nobody has played yet
+      const { toads = {}, body = 'you', me, rares } = save || {}, // nobody has played yet
+        rare = me && Array.isArray(rares) && rares.find(r => r && r.u === me), // a rare common toad is nobody's body: there the save says 'you'
         own = Object.keys(toads).filter(id => toads[id] > 0);
-      return [largeSheet(body), 'cast', save && save.flags && save.flags.moonless && sheetOf('belly.moon'), ...['common', ...own].map(smallSheet)].filter(Boolean);
+      return [largeSheet((rare && rare.k) || body) || largeSheet(body), 'cast', save && save.flags && save.flags.moonless && sheetOf('belly.moon'), ...['common', ...own].map(smallSheet)].filter(Boolean);
     });
   // Then everybody else, in the order in which one can have them, and yourself as whoever you may be next.
   if (TE.sheets && TE.sheets.soon)
@@ -55,13 +56,60 @@
         gap = Math.min(-a[0] - a[2], b[0] - b[2]);
       if (gap > 0 && gap < 30 * k && A.hat[1] + 7 * k > (a[1] + b[1]) / 2) A.hat[1] = Math.round((a[1] - a[3] + b[1] - b[3]) / 2);
     }
-  const want = (name, slot) => name && TE.sheets.want(name, slot);
+  const want = (name, slot, fine) => name && TE.sheets.want(name, slot, fine);
   let body = '';
+  // The kind you are, as whichever rare one.
+  function yours() {
+    const name = TE.variants.me() || TE.scene.hero.id;
+    return (TE.toads.LOOKS[name] || {}).base || name;
+  }
   function bodyOf(id) {
-    if (id === body) return;
+    if (id === body || id !== yours()) return;
     body = id;
     want(largeSheet(id), 'body');
   }
+
+  // Somebody who is shown larger than the small sheet can carry, on a card, in the box, on his way out of an egg, is cut from the large one as well, and
+  // from the finest of it if he is as large as that. It is only fetched when he is, so for a moment he is there out of the small one. There is room for
+  // three of them, and whoever has not been seen for a while makes room. A fourth has to wait: otherwise they would throw each other out in every frame.
+  const lent = {}, // by slot: { name, at: when he was last seen }
+    queue = new Map(); // whoever has to wait: his large sheet, and what he wants of it. A picture on a page is painted once, and then again when it comes
+  let clock = 0;
+  function lend(id, much) {
+    const name = largeSheet(id),
+      now = performance.now();
+    if (!name) return;
+    const slots = ['page 1', 'page 2', 'page 3'],
+      slot = slots.find(s => lent[s] && lent[s].name === name) || slots.find(s => !lent[s]) || slots.find(s => now - lent[s].at > 1200);
+    if (!clock) clock = root.setInterval(sweep, 700);
+    if (!slot) {
+      if (!queue.has(name)) queue.set(name, [id, much]);
+      return TE.sheets.later();
+    }
+    queue.delete(name);
+    lent[slot] = { name, at: now };
+    const [a, b] = T().sheets[name].slice(-2);
+    want(name, slot, !!b && much > T().things[id + '.L.body' in T().things ? id + '.L.body' : id + '.L.rest'].unit * a[1] * 1.04);
+  }
+  function sweep() {
+    const now = performance.now();
+    for (const [name, [id, much]] of [...queue].slice(0, 1)) {
+      queue.delete(name);
+      lend(id, much);
+    }
+    for (const s in lent)
+      if (now - lent[s].at > 9000) {
+        TE.sheets.letGo(lent[s].name, s);
+        delete lent[s];
+      }
+    if (!Object.keys(lent).length) clock = root.clearInterval(clock) || 0;
+  }
+  // Somebody is going to be shown like that in a moment (nest.js, box.js), with so many dots for 100 of his units. Has his sheet come?
+  P.expect = (id, px) => {
+    if (painted || !TE.sheets || !TE.sheets.any || !T().casts[id]) return true;
+    lend(id, px / 100);
+    return TE.sheets.ready(largeSheet(id));
+  };
 
   /* ---------- one picture, cut to size ---------- */
   // Whoever sits still keeps his size, so he is cut to it exactly, and one dot of him is one dot of the screen. If somebody is growing there is a new
@@ -839,7 +887,7 @@
     const who = pose.who,
       V = TE.scene,
       hero = who ? who.hero : z === 'hero';
-    if (hero && V && V.hero && V.hero.id === id) bodyOf(id);
+    if (hero && V && V.hero) bodyOf(id);
     let dots = dpr;
     if (!z) {
       const m = c.getTransform();
@@ -847,7 +895,11 @@
     }
     if (pose.part && TE.sheets.ready(smallSheet(id)) && part(c, id, x, y, size, pose.part, dots, z)) return true;
     const most = [id + '.P.rest', id + '.far'].find(q => has(q));
-    if (hero || !smallSheet(id) || (!z && most && size * dots > TE.sheets.grain(most) * 110)) {
+    if (z && !who && TE.paperGiants && TE.paperGiants.stands(c, id, x, y, size, pose, dots, z)) return true; // a giant who has got up
+    const much = most && !who ? (size * dots * (hero || pose.whole ? 1 : PAGE)) / 100 : 0, // dots for one of his units
+      large = !!much && z !== 'far' && much > TE.sheets.grain(most) * (z && !hero ? 1.25 : 1.05);
+    if (large) lend(id, much);
+    if (hero || large || !smallSheet(id) || (!z && most && size * dots > TE.sheets.grain(most) * 110)) {
       const k = hero || pose.whole ? size : size * PAGE;
       if (has(id + '.L.body')) return big(c, id, x, y, k, pose, dots, z, who);
       if (has(id + '.L.rest')) return lies(c, id, x, y, k, pose, dots, z, who, '.L.', 1);
@@ -1853,8 +1905,8 @@
   P.mind = mind;
   P.want = want;
   Object.assign(P, { has, largeSheet, smallSheet, trace, fly, stand, TAU });
-  // Somebody very large, behind the pond: always the large cut, if there is one. px: dots for 100 of his units
-  P.large = (c, id, px, pose) => (has(id + '.L.body') ? big(c, id, 0, 0, px, pose, 1, '', null) : has(id + '.L.rest') && lies(c, id, 0, 0, px, pose, 1, '', null, '.L.', 1));
+  // Somebody very large (paper-giants.js): always the large cut, if there is one. px: dots for 100 of his units
+  P.large = (c, id, px, pose, z = '') => (has(id + '.L.body') ? big(c, id, 0, 0, px, pose, 1, z, null) : has(id + '.L.rest') && lies(c, id, 0, 0, px, pose, 1, z, null, '.L.', 1));
   P.level = level;
   if (TE.paperKin) TE.paperKin.wrap(P); // from here on they all know the names of the rare ones
 })(typeof window !== 'undefined' ? window : globalThis);
