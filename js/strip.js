@@ -879,7 +879,7 @@
       now = null;
     }
     since = since || t;
-    if (t < next || document.querySelector('dialog') || TE.acts.full()) return;
+    if (t < next || news || document.querySelector('dialog') || TE.acts.full()) return; // one at a time, and whoever stands there may finish
     if ((V.taken() && t - since < 12000) || (t < TE.ui.spoke() && t - since < 4500)) return; // he may say his line first, but only the one
     since = 0;
     S.told[idOf(q)] = 1;
