@@ -2433,6 +2433,7 @@
       for (const r of s.ice.splice(0)) thaw(s, r);
     },
     flies(s, c, W, H, U) {
+      if (!s.grand) OUT.snow(s.k); // they are lighter than the sky at night, and there may be some behind the count
       for (const r of s.shocks) {
         const k = r.t / 0.4,
           R = U * (0.05 + 0.24 * eOut(k));
@@ -3158,6 +3159,7 @@
       }
     },
     flies(s, c, W, H, U) {
+      if (s.grand) OUT.snow(s.k);
       drawBall(s, c, U);
     },
     pose(s, q, p) {

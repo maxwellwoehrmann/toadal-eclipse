@@ -116,21 +116,56 @@
   // share of the pond. box: [left, top, right, bottom], with room for its shadow and none for anything else (workshop/paper/snug.js says how much): what is
   // empty costs as much as the rest as soon as it is turned. There can be one box for each number of it, and for each blood.
   const PIC = (P.PIC = {});
-  P.pic = (id, m = 'storm', i = 0) => {
-    const q = PIC[id];
-    if (!q || !on()) return null;
-    const own = q.box[m] || q.box,
+  const wants = (id, m = 'storm', i = 0) => {
+    const q = PIC[id],
+      own = q.box[m] || q.box,
       [l, t, r, b] = own[0].length ? own[Math.min(i, own.length - 1)] : own,
       k = clamp((q.at * V.U * V.dpr) / 100, 0.12, 5);
-    return cut(id + '.' + m + '.' + i, l, t, r - l, b - t, k, h => q.fn(h, i, m), 11 + i * 7);
+    return [id + '.' + m + '.' + i, l, t, r - l, b - t, k, h => q.fn(h, i, m), 11 + i * 7];
   };
-  function cut(key, l, t, w, h, k, fn, seed = 3) {
+  P.pic = (id, m = 'storm', i = 0) => (!PIC[id] || !on() ? null : ahead(id + '.' + m + '.' + i) || cut(...wants(id, m, i)));
+  // A piece of paper, and how it is cut: all of it at once, or a strip at a time, if nobody is waiting for it. step() says whether there is any more to do.
+  const STRIP = 3e4; // dots
+  function piece(key, l, t, w, h, k, fn, seed = 3) {
     const cv = canvas(w * k, h * k),
       c = cv.getContext('2d'),
-      u = k / V.dpr;
-    c.scale(V.dpr, V.dpr);
-    fn(new Hand(c, u * 100, seed).at(-l * u, -t * u, u, 0));
-    return { cv, l, t, w: cv.width / k, h: cv.height / k, k, key, paper: true };
+      u = k / V.dpr,
+      n = Math.max(1, Math.round((cv.width * cv.height) / STRIP));
+    let i = 0;
+    return {
+      p: { cv, l, t, w: cv.width / k, h: cv.height / k, k, key, paper: true },
+      n,
+      step(all) {
+        if (i >= n) return false;
+        const from = Math.floor((cv.height * i) / n),
+          to = all ? cv.height : Math.floor((cv.height * (i + 1)) / n);
+        c.save();
+        if (to - from < cv.height) {
+          c.beginPath();
+          c.rect(0, from, cv.width, to - from);
+          c.clip();
+        }
+        c.scale(V.dpr, V.dpr);
+        fn(new Hand(c, u * 100, seed).at(-l * u, -t * u, u, 0));
+        c.restore();
+        i = all ? n : i + 1;
+        return i < n;
+      }
+    };
+  }
+  function cut(...a) {
+    const q = piece(...a);
+    q.step(true);
+    return q.p;
+  }
+  // What has been cut ahead for an ability that nobody has used yet (at the end of this file). If only half of it is there, the rest is cut now.
+  const shelf = new Map(),
+    size = () => [V.W, V.H, V.U, V.dpr].join();
+  function ahead(key) {
+    const q = shelf.get(key);
+    if (!q || q.at !== size()) return null;
+    q.step(true);
+    return q.p;
   }
   // The hour lies over it like over everything else.
   P.lit = p => TE.light.lit('acts2.' + p.key, p.cv, 'near', 1, 0, { paper: 1 });
@@ -928,7 +963,8 @@
   const NEITHER = '#47707c';
   P.above = (m, k) => {
     above = { t: V.t, m, k };
-    if (m === 'gold' && k > 0.4) snowed = V.t; // a golden count on golden clouds
+    // A light count on dark clouds, until one of them has got a light in it. (Those of frost and moss are light ones, and the count is dark.)
+    if (m && m !== 'frost' && m !== 'moss' && k > 0.4) snowed = V.t;
   };
   P.top = sky => {
     if (!on() || !above || Math.abs(V.t - above.t) > 0.1 || above.k < 0.4) return sky;
@@ -1021,9 +1057,15 @@
   // in the middle of it.
   P.rime = (c, W, H, U, much) => {
     if (!on()) return false;
+    for (const fn of rime(c, W, H, U, much)) fn();
+    return true;
+  };
+  // A list of what there is to be cut for it, one after the other
+  function rime(c, W, H, U, much) {
     const e = U * (much ? 0.3 : 0.18),
       h = new Hand(c, U * 0.1, 21),
-      at = [];
+      at = [],
+      todo = [];
     // where along the edge, which way is in, and how far one may go there
     const go = (x, y, dx, dy, l, a) => {
       const n = Math.max(3, Math.round(l / (U * 0.115)));
@@ -1060,15 +1102,15 @@
           b = 0.75 + 0.5 * hash(i, 31 + d * 100);
         L.push([x + o * l * 0.55, y + s * l * 0.55, 1], [mx + o * l * b * 1.25, my + s * l * b * 1.25, 1]);
       });
-      h.piece(holed([[-90, -90, 1], [W + 90, -90, 1], [W + 90, H + 90, 1], [-90, H + 90, 1]], L), col, { v, lift: 2.2, edge: 1, cut: 0, tex: 'chalk' });
+      todo.push(() => h.piece(holed([[-90, -90, 1], [W + 90, -90, 1], [W + 90, H + 90, 1], [-90, H + 90, 1]], L), col, { v, lift: 2.2, edge: 1, cut: 0, tex: 'chalk' }));
     }
     at.forEach(([x, y, a, k], i) => {
       if (k === 1 && i % 2 === 0 && at[(i + 1) % at.length][2] !== a) return; // the corner has got one already
       if (!much && k < 0.6 && hash(i, 41) < 0.4) return;
-      flake(x, y, e * k * (0.8 + 0.18 * hash(i, 42)) * (k === 1 ? 1 : 0.95), a + 30 * hash(i, 43), i % 3 ? '#f1f5ec' : '#cfe3e8', 0.1, k === 1 ? 3 : 2.2);
+      todo.push(() => flake(x, y, e * k * (0.8 + 0.18 * hash(i, 42)) * (k === 1 ? 1 : 0.95), a + 30 * hash(i, 43), i % 3 ? '#f1f5ec' : '#cfe3e8', 0.1, k === 1 ? 3 : 2.2));
     });
-    return true;
-  };
+    return todo;
+  }
 
   /* ---------- storm ---------- */
   // A cloud with a light in it, for a blink.
@@ -1081,11 +1123,11 @@
     return true;
   };
   const kept = new Map();
-  let size = '';
+  let was = '';
   P.keep = (id, m, i = 0) => {
     const now = [V.U, V.dpr].join();
-    if (now !== size) kept.clear();
-    size = now;
+    if (now !== was) kept.clear();
+    was = now;
     const key = id + m + i;
     if (!kept.has(key)) kept.set(key, P.pic(id, m, i));
     return kept.get(key);
@@ -1622,7 +1664,15 @@
   /* ---------- the purple frog ---------- */
   // A lump of mud, about a hundred across, with whatever was growing on it still growing on it, and a number cut out of paper: by somebody who has only got
   // the one finger, and scissors.
-  const TURF = { frozen: ['#cddde0', '#eef4ee', '#b2ccd4'], desert: ['#c0a057', '#d9bf7c', '#a08345'], other: ['#6f9a3d', '#8db04c', '#4f7c36'] },
+  const TURF = {
+      frozen: ['#cddde0', '#eef4ee', '#b2ccd4'],
+      desert: ['#c0a057', '#d9bf7c', '#a08345'],
+      drain: ['#6b7558', '#8b9169', '#4d5a4a'], // what grows down there has not got a name yet
+      moat: ['#5f9478', '#86b193', '#456f60'],
+      other: ['#6f9a3d', '#8db04c', '#4f7c36']
+    },
+    here = () => TE.game.state.pond,
+    turfOf = id => TURF[here()] || TURF[id] || TURF.other,
     DIGIT = {
       1: h => [band([[-9, -20], [3, -31], [2, 2]], [6, 9, 10])],
       2: h => [band([[-12, -21], [-6, -31], [5, -32], [12, -23], [6, -12], [-10, -1]], [7, 9, 9, 10, 9, 8]), [[-14, -6, 1], [14, -7, 1], [14, 3, 1], [-14, 4, 1]]],
@@ -1658,8 +1708,8 @@
     const m = on() && /^lump(\d)(\d?)(frozen|desert|other)$/.exec(id);
     if (!m) return false;
     const k = Math.max(0.2, Math.ceil(px * V.dpr * 8 - 0.01) / 8),
-      key = id + '@' + k;
-    if (!kept.has(key)) kept.set(key, cut(key, -70, -102, 140, 126, k, h => sod(h, +m[1], m[2], TURF[m[3]]), +m[1]));
+      key = id + here() + '@' + k;
+    if (!kept.has(key)) kept.set(key, cut(key, -70, -102, 140, 126, k, h => sod(h, +m[1], m[2], turfOf(m[3])), +m[1]));
     const p = kept.get(key);
     c.drawImage(P.lit(p), p.l * px, p.t * px, p.w * px, p.h * px);
     return true;
@@ -1668,7 +1718,7 @@
   P.mole = (c, x, y, w, h, n, b, U, turf, light) => {
     if (!on()) return false;
     const e = thick(),
-      col = TURF[turf] || TURF.other,
+      col = turfOf(turf),
       L = q => light(q);
     if (n > 1) {
       const line = Array.from({ length: n + 1 }, (_, i) => [x - b * i * U * 0.03, y + (i % 2 ? -1 : 1) * U * 0.0045]);
