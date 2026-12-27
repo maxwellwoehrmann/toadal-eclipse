@@ -105,6 +105,7 @@
   const bulks = {};
   function bulk(kind) {
     if (bulks[kind]) return bulks[kind];
+    if (TE.paperActs1.on) return TE.paperActs1.bulk(kind) || { x: 0, y: 0, w: 1, h: 1, mid: -40 };
     const b = { x: 0, y: 0, w: 1, h: 1, mid: -40 };
     try {
       const cv = sheet(110, 85),
@@ -322,6 +323,7 @@
   }
   // One of the rooms, as it is on the screen.
   const roomAt = (s, r) => {
+    if (TE.paperActs1.on) return TE.paperActs1.roomAt(s, r);
     const { x, y, z } = s.at,
       b = bulk(TE.variants.dress('surinam')),
       k = (z / 100) * s.up,
@@ -427,6 +429,7 @@
         w = 7.6 * k,
         h = 5.9 * k,
         up = Math.max(r.open, Math.min(1, r.who * 6));
+      if (TE.paperActs1.room(c, r, rx, ry, k)) continue;
       // It is warm in there, and somebody has left the light on.
       if (up > 0.02) {
         c.globalCompositeOperation = 'lighter';
@@ -480,6 +483,7 @@
       const v = clamp(V.depthOf(k.y), 0, 1),
         z = k.z * (0.5 + 0.55 * v),
         kick = Math.max(0, Math.sin(k.t * 9));
+      if (TE.paperActs1.swims(c, k, z, kick, z => stamp(c, 'swim', k.x, k.y - z * 0.2 - kick * z * 0.05, z))) continue;
       c.globalAlpha = k.fade * 0.55;
       c.beginPath();
       for (const d of [-1, 1]) {
@@ -626,6 +630,7 @@
   }
   // The sheet, painted once. Thick at the edges and thin in the middle, or nobody could see the flies in it.
   function pane(s) {
+    if (TE.paperActs1.on) return TE.paperActs1.pane(s);
     const { W, H, U, dpr } = V,
       cv = sheet(W * dpr, H * dpr),
       c = cv.getContext('2d'),
@@ -806,6 +811,7 @@
   // Painted into the sheet as soon as it is as long as it is going to be, so that ten knocks cost no more than one.
   // Wide where it was hit and nothing at the far end; dark on one side, because the sheet is as thick as your thumb.
   function crackLine(c, pts, w, F, k = 1) {
+    if (TE.paperActs1.crack(c, pts, w, F, k)) return;
     const n = pts.length - 1,
       go = n * k,
       m = Math.ceil(go),
@@ -913,6 +919,7 @@
     shards = shards.filter(q => !q.gone && q.t < 1.6);
   }
   function drawShards(c) {
+    if (TE.paperActs1.shards(c, shards)) return;
     const w = clamp(V.U / 260, 1.4, 3);
     for (const q of shards) {
       const a = Math.cos(q.rot),
@@ -1133,6 +1140,7 @@
     const s = on.wood;
     if (!s) return;
     const k = ramp(s.t, 0, FREEZE);
+    TE.paperActs1.ferns(s);
     c.save();
     if (k < 1) {
       // It comes across in needles, some a good deal longer than others.
@@ -1163,7 +1171,7 @@
     c.restore();
     // one glint, all the way across, when it has shut
     const sh = ramp(s.t, FREEZE, FREEZE + 0.5);
-    if (sh > 0 && sh < 1 && !V.calm) {
+    if (sh > 0 && sh < 1 && !V.calm && !TE.paperActs1.glint(c, W, H, U, sh)) {
       c.save();
       c.translate(lerp(-0.3, 1.3, sh) * W, H / 2);
       c.rotate(0.45);
@@ -1184,6 +1192,7 @@
   }
   // What has settled on them: a little on top of each eye, as those are what sticks out.
   function brows(c, q, pose, foot, z) {
+    if (TE.paperActs1.brows(c, q, pose, foot, z)) return;
     const L = TE.toads.LOOKS[q.id];
     if (!L.mouth || !L.eye || L.eye.r < 9) return;
     const f = foot.size / 100,
@@ -1639,6 +1648,7 @@
       part = (fill, edge) => {
         c.save();
         c.translate(x, y);
+        if (TE.paperActs1.slice(c, f * (at ? 0.955 : 1.3), GAP + ((at - 0.5) * TAU) / PARTS, TAU / PARTS, m, !at, s.kick < 0.3 && s.round)) return c.restore();
         c.scale(m, 1);
         c.beginPath();
         wedge(c, 0, 0, f * (at ? 0.97 : 1.3), at);
@@ -1654,7 +1664,7 @@
       };
     c.globalCompositeOperation = 'lighter';
     c.globalAlpha = (0.34 + 0.06 * s.round + 0.25 * beat) * s.dark;
-    c.drawImage(glow(), x - r * 2, y - r * 2, r * 4, r * 4);
+    if (!TE.paperActs1.warm(c, x, y, r, c.globalAlpha)) c.drawImage(glow(), x - r * 2, y - r * 2, r * 4, r * 4);
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
     if (light && !at) part('rgba(255,140,70,.75)'); // in the gap there is nothing for it to fall on but him
@@ -1662,7 +1672,7 @@
     c.save();
     c.translate(x, y);
     c.scale(m, 1);
-    c.drawImage(leaf(R), -f * 1.15, -f * 1.15, f * 2.3, f * 2.3);
+    if (!TE.paperActs1.leaf(c, f, m)) c.drawImage(leaf(R), -f * 1.15, -f * 1.15, f * 2.3, f * 2.3);
     c.restore();
     if (light && at) part(s.kick < 0.3 && s.round ? 'rgba(255,244,180,.88)' : 'rgba(255,226,122,.62)', '#fff6d6');
     // the heap, and it jumps when the heart does. From the outside in, so that the middle is on top
@@ -1708,7 +1718,7 @@
       cheeks: full ? 0.95 : 0,
       blink: full ? 1 : q.stare ? Math.max(q.blink, 0.45) : q.blink
     });
-    if (!s.end) lick(c, q, q.lips / 0.62);
+    if (!s.end && !TE.paperActs1.licks(c, q, { open: q.open, squash: q.sq }, q, q.lips / 0.62)) lick(c, q, q.lips / 0.62);
   }
   const glow = () =>
     keep('glow', 'x', () => {
@@ -1977,6 +1987,7 @@
   }
   function drawFalling(c, U) {
     for (const f of falling) {
+      if (TE.paperActs1.shock(c, f)) continue;
       const shock = f.t < 0.06 && !V.calm,
         x = f.x + (shock ? rnd(-2, 2) : 0);
       TE.flies.drawFly(c, f.id, x, f.y, f.z * (1 - 0.35 * ramp(f.t, f.T * 0.7, f.T)), f.s, f.t > 0 ? f.t * f.spin : 0, 0.05);
@@ -2020,7 +2031,7 @@
   };
   function drawRoof(c, W, H, U) {
     const s = on.spadefoot;
-    if (!s || s.roof < 0.01) return;
+    if (!s || s.roof < 0.01 || TE.paperActs1.roof(c, s, W, H, U)) return;
     const cv = cloud(),
       w = cv.width / V.dpr,
       h = cv.height / V.dpr,
@@ -2043,7 +2054,7 @@
   function drawBeam(c, W, H, U) {
     drawFalling(c, U);
     const s = on.spadefoot;
-    if (!s || !s.aim || s.on < 0.02) return;
+    if (!s || !s.aim || s.on < 0.02 || TE.paperActs1.beam(c, s, ringR(), U)) return;
     const R = ringR(),
       k = s.charge || 0,
       { x, y } = s,
@@ -2091,7 +2102,7 @@
   }
   function drawBolt(c, W, H, U) {
     const b = bolt;
-    if (!b) return;
+    if (!b || TE.paperActs1.bolt(c, b, U)) return;
     const a = b.t < 0.05 ? 1 : 1 - ramp(b.t, 0.12, 0.42),
       thin = b.small ? 0.5 : 1,
       way = pts => pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
@@ -2457,6 +2468,7 @@
     });
   // What is behind it all: the night, and a great deal of water. As much of it as can be seen so far.
   function drawDeep(c, s) {
+    if (TE.paperActs1.deep(c, s, V.U)) return;
     const { W, H, U } = V,
       m = U * 0.2,
       [x, y] = s.C,
@@ -2489,6 +2501,7 @@
       c.drawImage((M.full < 1 && M.art) || TE.backdrop.moonSprite(), M.x * W - r, M.y * H - r, r * 2, r * 2);
       c.globalAlpha = 1;
     }
+    if (TE.paperActs1.motes(c, W, H, U, (x, y) => clear(s, x, y))) return;
     c.fillStyle = '#eaf6ff';
     c.beginPath();
     for (let i = 0; i < 84; i++) {
@@ -2522,6 +2535,7 @@
   function drawRoots(c, s) {
     const { U } = V,
       list = [...V.toads, V.hero].filter(q => (q.hero || !V.NO_PAD[q.id]) && !q.dropY);
+    if (TE.paperActs1.roots(c, list, U, (x, y) => clear(s, x, y))) return;
     c.lineCap = 'round';
     for (const [w, a] of [
       [0.0085, 0.1],
@@ -2610,6 +2624,12 @@
       c.arc(s.C[0], s.C[1], s.R + U * 0.02, 0, TAU, true);
       c.clip('evenodd');
     }
+    const end = () => {
+      beating(c, ...at(0.245, 0.03), L * 0.085, lub(lerp(s.t * 0.5, s.t, soft(ramp(s.t, 8, 13)))), a);
+      c.restore();
+      if (t > -1.6 && s.quietly && !s.end && TE.main.once('carp')) TE.main.voice('There is somebody down there. There always has been.', { p: 4 });
+    };
+    if (TE.paperActs1.carp(c, x0, y0, L, t)) return end();
     c.globalAlpha = a;
     c.lineJoin = c.lineCap = 'round';
     c.beginPath();
@@ -2672,11 +2692,10 @@
     oval(c, ex, ey, L * 0.0135, L * 0.0135);
     c.fillStyle = '#effcff';
     c.fill();
-    beating(c, ...at(0.245, 0.03), L * 0.085, lub(lerp(s.t * 0.5, s.t, soft(ramp(s.t, 8, 13)))), a);
-    c.restore();
-    if (t > -1.6 && s.quietly && !s.end && TE.main.once('carp')) TE.main.voice('There is somebody down there. There always has been.', { p: 4 });
+    end();
   }
   const beating = (c, x, y, z, b, a) => {
+    if (TE.paperActs1.heart(c, x, y, z, b, a)) return;
     const f = z * (1.5 + 0.55 * b);
     c.globalAlpha = a * (0.72 + 0.28 * b);
     c.drawImage(heart(), x - f, y - f, f * 2, f * 2);
@@ -2689,6 +2708,7 @@
         if (a < 0.03) return;
         const b = hearts.get(key),
           p = b ? lub(b.p) : 0;
+        if (TE.paperActs1.ghost(c, id, x, y, size, a, p, q && q.hero)) return;
         c.globalAlpha = a * 0.68;
         blown(c, id, x, y, size, 1 + p * 0.012);
         beating(c, x, y - size * up, size * (q && q.hero ? 0.15 : 0.17), p, a);
@@ -2729,7 +2749,7 @@
     if (!V.slow) drawRoots(c, s);
     drawFish(c, s);
     drawGlassy(c, s);
-    for (const f of V.flies) {
+    for (const f of TE.paperActs1.sparks(c, V.flies, (x, y) => clear(s, x, y), U) ? [] : V.flies) {
       const a = f.dead ? 0 : clear(s, f.x, f.y),
         z = f.size * 1.15;
       if (a < 0.05) continue;
@@ -2744,7 +2764,7 @@
       c.drawImage(spark(), f.x - z, f.y - z, z * 2, z * 2);
     }
     c.globalAlpha = 1;
-    if (s.end && s.R > 4) {
+    if (s.end && s.R > 4 && !TE.paperActs1.edge(c, ...s.C, s.R, s.full, s.on, U)) {
       // where the colour has got to by now
       const [x, y] = s.C;
       c.beginPath();
@@ -2761,6 +2781,7 @@
     if (k < 1 && s.t > 1 && !s.end) {
       const h = V.hero,
         r = h.size * 1.06 + U * eOut(k) * (0.2 + 0.7 * s.k);
+      if (TE.paperActs1.pulse(c, h.x, h.y, r, k, U)) return;
       c.beginPath();
       c.ellipse(h.x, h.y, r, r * 0.34, 0, 0, TAU);
       c.lineWidth = Math.max(1.5, U * 0.005 * (1 - k));
@@ -2807,7 +2828,7 @@
     }
     if (a <= 0.01) return;
     c.lineCap = 'round';
-    for (const [w, fill] of [
+    for (const [w, fill] of TE.paperActs1.clock(c, x, y, R, r, T, s.t, s.full, a) ? [] : [
       [0.052, 0],
       [0.052, 1]
     ]) {
@@ -2923,7 +2944,7 @@
   }
   // Frost on the water, for as long as it lasts.
   function drawFrosts(c, W, H, U) {
-    if (!frosts.length) return;
+    if (!frosts.length || TE.paperActs1.frosts(c, frosts, U)) return;
     const F = frosty();
     for (const f of frosts) {
       const k = eOut(ramp(f.t, 0, 0.4)),
@@ -2955,7 +2976,7 @@
       y = q.y - U * 0.29,
       w = U * 0.085 * Math.max(0, k),
       wet = ramp(d.t, 0.3, 0.5) * (1 - ramp(d.t, 1.6, 1.8));
-    if (w < 1) return;
+    if (w < 1 || TE.paperActs1.drizzle(c, x, y, w, wet, d.t, U)) return;
     if (wet > 0) {
       c.beginPath();
       for (let i = 0; i < 9; i++) {
@@ -3016,13 +3037,14 @@
     if (q.lips !== undefined) {
       const u = (V.t - q.lips) / 0.7;
       if (u >= 1 || u < 0) delete q.lips;
-      else lick(c, { id: q.id, x: foot.x, y: foot.y, size: foot.size, sq: pose.squash || 0 }, u);
+      else if (!TE.paperActs1.licks(c, q, pose, foot, u)) lick(c, { id: q.id, x: foot.x, y: foot.y, size: foot.size, sq: pose.squash || 0 }, u);
     }
     if (q.clear === undefined || pose.fade > 0.97) return;
     // what is left of it is a drawing in light, and a heart
     const a = 1 - pose.fade;
     c.globalAlpha = a * 0.9;
     const id = TE.variants.of(q);
+    if (TE.paperActs1.within(c, id, foot.x, foot.y, foot.size, lub((V.t - q.clear) * 1.7), a, q.hero)) return void (c.globalAlpha = 1);
     blown(c, id, foot.x, foot.y, foot.size);
     beating(c, foot.x, foot.y - foot.size * chest(id), foot.size * 0.19, lub((V.t - q.clear) * 1.7), a);
   });
@@ -3143,6 +3165,8 @@
       fill(c, '#e5453f', '#5c1422', 3);
     })
   };
+
+  TE.paperActs1.icons(icons);
 
   /* ---------- without a finger ---------- */
   // Where one would go next, if one had only the one key. The space bar puts your tongue there before it goes for a fly (holding it down is for

@@ -1,5 +1,5 @@
 /* ACTS1-LARGE: the large part of it, only fetched when somebody does it.
-     acts1.leaf             what the cane toads play on: a leaf from above, in eight parts, and one of them is the gap (it points down and a little to the right). 100 is its radius
+     acts1.leaf             what the cane toads play on: a leaf from above, in eight parts, and one of them is the gap (it points down and a little to the right). 100 is its radius. Two of it, for either side of you
      acts1.frost.tl .tr .br .bl   one cluster for each corner of a pane, named after it. (0, 0) is the corner, and 100 is as far as it comes in
      acts1.tuft.down .up .right .left   what grows in from an edge, and which way. Two of each. (0, 0) is on the edge
      acts1.carp.body .tail .fin   he is very old. Three pieces on two pins, and what is in him has been cut out. 100 is a tenth of his length; his nose is on the left                       */
@@ -11,8 +11,8 @@ const at = (a, r) => [Math.cos(a * D) * r, Math.sin(a * D) * r];
 
 /* THE LEAF. GAP is 0.98 in acts-b.js: which way the gap points */
 const GAP = 0.98 / D, GREEN = '#4c8d63', RIB = '#a9cfae';
-KIT.thing('acts1.leaf', { box: [-104, -104, 104, 104], seed: 31 }, h => {
-  const from = GAP + 22.5 + 1.6, to = GAP + 337.5 - 1.6, rim = []; for (let i = 0; i <= 26; i++) { const a = from + (to - from) * i / 26, dent = [5, 12, 19].includes(i) ? 3 : 0; rim.push(at(a, 100 - dent + 1.6 * Math.sin(i * 2.3))); }
+KIT.thing('acts1.leaf', { box: [-104, -104, 104, 104], seed: 31, frames: [{ m: 1 }, { m: -1 }] }, (h, o) => { // right, left: which side of you it is held on. The gap is on the other way round over there, but the lamp is where it was
+  const m = o.m || 1, at = (a, r) => [Math.cos(a * D) * r * m, Math.sin(a * D) * r], from = GAP + 22.5 + 1.6, to = GAP + 337.5 - 1.6, rim = []; for (let i = 0; i <= 26; i++) { const a = from + (to - from) * i / 26, dent = [5, 12, 19].includes(i) ? 3 : 0; rim.push(at(a, 100 - dent + 1.6 * Math.sin(i * 2.3))); }
   const all = [[...at(GAP, 7), 1], ...rim.map((p, i) => (i % 26 ? p : [...p, 1]))];
   h.piece(all, '#a3cdab', { v: 0.05, lift: 6, edge: 1.2, ...chalk }); // the cut rim of it, which is what lies uppermost where it curls
   const l = h.piece([[...at(GAP, 14), 1], ...rim.map(([x, y], i) => (i % 26 ? [x * 0.955, y * 0.955] : [x * 0.94, y * 0.94, 1]))], GREEN, { v: 0.12, lift: 0, edge: 0 });
