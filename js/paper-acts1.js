@@ -1067,7 +1067,7 @@
         const r = s.R + U * d + out;
         c.beginPath();
         all(c, W, H);
-        if (r > 1) holes(c, [x, y, r]);
+        if (r > U * 0.27) holes(c, [x, y, r]); // no larger than you are: then it has shut, and it is on you as well
         c.fill('evenodd');
       }
       c.restore();
@@ -1159,10 +1159,12 @@
     return true;
   };
   // Somebody made of glass: he himself with his eyes shut, but of blue tracing paper. Painted once for every size, and kept while this goes on.
-  const ghosts = new Map();
-  function ghost(id, size, hero) {
+  // The further back, the darker the paper: 0 over there on the bank, 3 right in front.
+  const ghosts = new Map(),
+    TRACE = ['#4f8296', '#6b9eb0', '#84b5c5', '#9ccad8'];
+  function ghost(id, size, hero, near) {
     const px = Math.round(size * V.dpr),
-      key = id + '@' + px + (hero ? 'h' : '');
+      key = id + '@' + px + (hero ? 'h' : near);
     let g = ghosts.get(key);
     if (g) return g;
     const A = fitOf(id);
@@ -1181,7 +1183,7 @@
     for (const [how, col] of [
       ['color', '#6fb2c6'],
       ['screen', '#24505f'],
-      ['multiply', '#a9d6e2']
+      ['multiply', TRACE[near]]
     ]) {
       c.globalCompositeOperation = how;
       c.fillStyle = col;
@@ -1199,10 +1201,11 @@
   P.ghost = (c, id, x, y, size, a, b, hero) => {
     if (!on()) return false;
     const w = V.calm ? (a > 0.5 ? 1 : 0) : soft(ramp(a, 0.34, 0.62)),
-      g = w > 0.05 && ghost(id, size, hero);
+      v = V.depthOf(y),
+      g = w > 0.05 && ghost(id, size, hero, hero ? 3 : v < 0 ? 0 : v < 0.22 ? 1 : v < 0.5 ? 2 : 3);
     if (!g) return true;
     const d = 1 / V.dpr;
-    c.globalAlpha = 0.86;
+    c.globalAlpha = 0.9;
     if (w > 0.98) {
       const m = c.getTransform();
       c.setTransform(1, 0, 0, 1, Math.round(m.e + x * m.a), Math.round(m.f + y * m.d));
