@@ -28,6 +28,7 @@
     pick = a => a[Math.floor(Math.random() * a.length)],
     calm = () => V.calm || !document.body.animate,
     INK = '#10302b';
+  const N = TE.paperRares; // whoever has been cut out of paper
   let g, S, D, R, P;
 
   /* ---------- words ---------- */
@@ -77,7 +78,9 @@
   // How much room each kind takes up, measured once: a flying frog is all hands, and a purple frog is all middle. In a toad's own units.
   const frames = {};
   function frame(name) {
-    const id = LOOKS[name].base || name;
+    const id = LOOKS[name].base || name,
+      cut = N.frame(id);
+    if (cut) return cut;
     if (frames[id]) return frames[id];
     const k = 0.5,
       cv = document.createElement('canvas'),
@@ -109,6 +112,7 @@
   const lily = (c, x, y, r) => TE.backdrop.pad(c, x, y, r, null, { notch: -0.5 });
   // Behind somebody nobody has ever heard of there is always a full Moon, or a dark one could not be seen in the dark.
   function moon(c, x, y, r) {
+    if (N.moon(c, x, y, r)) return;
     oval(c, x, y, r, r);
     c.fillStyle = '#f7ecc4';
     c.fill();
@@ -121,6 +125,7 @@
   // Only the shape of somebody, in a colour that can be seen on a light bank and on a dark one.
   const MIST = 'rgba(94,122,106,.5)';
   function shape(cv) {
+    if (N.shape(cv)) return;
     const c = cv.getContext('2d');
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -180,6 +185,7 @@
     }
   };
   function drop(c, id, x, y, r) {
+    if (N.drop(c, id, x, y, r)) return;
     const col = X.ELEMENT[id].col;
     c.save();
     c.translate(x, y);
@@ -235,6 +241,7 @@
   }
   // An ability: the same picture as on its button on the water (acts-d.js), and until there is one, the two drops that it is made of.
   function act(c, p, q, x, y, r) {
+    if (N.act(c, p, q, x, y, r)) return;
     const o = TE.acts && TE.acts.list && TE.acts.list['verb.' + p];
     c.save();
     c.translate(x, y);
@@ -259,6 +266,7 @@
 
   // Somewhere to stand if you are in charge: a stump, with rings to count.
   function stump(c, x, y, r, k = 1) {
+    if (N.stump(c, x, y, r, k)) return;
     const h = r * 0.52,
       ry = r * 0.27,
       ink = '#3a2a1b';
@@ -614,10 +622,11 @@
     b.dataset.k = 'place' + i;
     b.onclick = fn;
     q.append(b);
+    N.row(q, b);
     return q;
   }
   function taken(i, r) {
-    const q = spot(i, up === r.u && !calm() ? 'up' : '', esc(tier(r).name), esc(r.m), () => card(r.u));
+    const q = spot(i, `t${r.t}${up === r.u && !calm() ? ' up' : ''}`, esc(tier(r).name), esc(r.m), () => card(r.u));
     q.firstChild.setAttribute('aria-label', `${r.m}, ${low(tier(r).name)} ${kind(r)}, in charge`);
     q.style.setProperty('--tier', tier(r).col);
     for (const [id] of helps(r)) {
@@ -1113,6 +1122,7 @@
     [0.9, 0.36, 1.1]
   ];
   function scenery(c, w, h, tr, t, who, o = tr === 5 ? { top: '#1c5a51', water: '#123f39', reed: '#0a2b27', stars: true } : {}) {
+    if (N.scene(c, w, h, tr, t, who, o)) return;
     const col = o.water || X.TIERS[tr].col,
       top = o.top || mix(col, '#fffdf0', 0.42),
       reed = o.reed || mix(col, INK, 0.3);
@@ -1312,7 +1322,7 @@
     function chances() {
       const l = m.tiers.map((v, t) => ({ v, t, name: X.TIERS[t].name })).filter(o => o.v > 0.0005),
         piece = o =>
-          `<span style="--tier:${X.TIERS[o.t].col};flex-grow:${Math.max(0.08, o.v).toFixed(3)}"><b>${odds(o.v)}</b><small>${o.name}</small></span>`;
+          `<span class="t${o.t}" style="--tier:${X.TIERS[o.t].col};flex-grow:${Math.max(0.08, o.v).toFixed(3)}"><b>${odds(o.v)}</b><small>${o.name}</small></span>`;
       return `<div class="odds" role="img" aria-label="${l.map(o => `${o.name}, ${odds(o.v)}`).join('. ')}">${l.map(piece).join('')}</div>`;
     }
     // What it may be good at, the certain ones first.
@@ -1472,7 +1482,7 @@
       [p, q].forEach((o, i) => {
         lily(c, xs[i], y, r);
         if (o) portrait(c, TE.variants.look(o), xs[i], y + r * 0.1, w * 0.36, h * 0.74, sit[i].pose());
-        else {
+        else if (!N.empty(c, xs[i], y - r * 0.62, r * 0.62, r * 0.58)) {
           // nobody yet
           c.save();
           c.setLineDash([6, 7]);
@@ -1486,6 +1496,7 @@
       });
       lily(c, w / 2, y + 2, r * 0.62);
       if (!p || !q) {
+        if (N.empty(c, w / 2, y - e * 0.46, e * 0.4, e * 0.48)) return;
         c.save();
         c.setLineDash([5, 6]);
         c.lineWidth = 2;
@@ -1535,6 +1546,7 @@
 
   // The moment they run together: a ring, and small drops of both. k: how much of it is over. gold: they were the same.
   function meet(c, x, y, z, k, p, q, gold) {
+    if (N.meet(c, x, y, z, k, p.e.concat(q.e), gold)) return;
     const out = 1 - Math.pow(1 - k, 3);
     c.save();
     c.globalAlpha = 1 - k * k;

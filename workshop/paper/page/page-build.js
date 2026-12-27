@@ -130,6 +130,21 @@ P['level'] = disc(26, 11.4, '#17383f', RIM, 15, { n: 13, lift: 1.2 });
 { const p = round(22, 23, 21, 21, 88, 19, 0.045); P['sticker'] = svg(44, 45, fill(d(p, -1.4, 1.8), SHADE, 0.5) + fill(d(p, 0.5, -0.6), HAIR) + fill(d(p), CREAM) + fill(d(round(22, 23, 18, 18, 89, 17, 0.05)), CARD)); }
 P['butter'] = svg(100, 44, fill('M-2 -4H102V6C102 14 100 27 97 30C94 32 92 26 91 21C90 15 89 11 85 10C81 11 81 16 78 16C74 16 75 10 70 9H30C26 9 26 14 23 14C19 14 19 10 16 10C12 10 12 19 11 25C10 32 9 40 5 39C1 37 -2 20 -2 8z', '#f8dcaa') + fill('M-2 -4H101V4C101 12 99 26 96.400 28C94 29 93 24 92 19C91 14 89 9.500 85 8.500C80 9 80 14.500 77.500 14.500C74.500 14.500 75 8.500 70 7.500H30C25 7.500 25 12.500 22.500 12.500C19.500 12.500 19.500 8.500 16 8.500C11 8.500 11 18 10 24C9 31 8 38 5 37C2 35 -2 20 -2 8z', GOLD)).replace("<svg ", "<svg preserveAspectRatio='none' ");
 
+/* ---------- the rare ones and the giga frogs ---------- */
+// How rare somebody is: the paper of the card. Whoever nobody has ever heard of has a dark one with a cream edge
+[['#a9c97c', '#dcecc0', 101], ['#93c1d6', '#d3e8f0', 113], ['#b9a8dc', '#e2d9f2', 127], [GOLD, '#f8dcaa', 131], ['#e7975a', '#f8d2b0', 149], ['#122c33', '#efdfae', 151]].forEach(([col, hair, s], i) => (P['tier-' + i] = sheet(100, 120, col, hair, s, { out: 2.2, lift: 1.8, hair: i > 4 ? 1.2 : 0.8 })));
+P['chosen'] = sheet(100, 120, PINK, '#ffb3c2', 157, { out: 2, lift: 1.6 });
+// Nothing is paid for it, so it is green, and stands on an edge like whatever can be pressed
+P['go'] = sheet(110, 40, '#397a49', '#8fc09a', 163, { out: 2.2, low: 3, under: '#1a4427', lift: 1.2, hair: 0.7 }); P['go-down'] = sheet(110, 40, '#316b40', '#7fb08a', 163, { out: 2.2, lift: 0.7, hair: 0.5 });
+P['large'] = sheet(200, 46, GOLD, '#f8dcaa', 167, { out: 2, low: 3, under: '#a8761b', lift: 1.4 }); P['large-down'] = sheet(200, 46, '#e3a42c', '#f8dcaa', 167, { out: 2, lift: 0.7 });
+// a window in the cream sheet: a picture lies behind it, and this lies on the picture
+{ const w = 300, h = 160, p = [[5, 5.8], [150, 4], [295, 6.6], [296, 80], [294.4, 155], [140, 156.6], [6.2, 154.2], [4.4, 70]], out = 'M0 0H300V160H0z', q = p.map(([x, y]) => [x - 2.4, y + 3]);
+  P['mat'] = svg(w, h, `<path fill-rule='evenodd' d='${d(p)}${d(q)}' fill='${SHADE}' fill-opacity='.42'/><path fill-rule='evenodd' d='${out}${d(p)}' fill='${CREAM}'/><path fill-rule='evenodd' d='${d(p.map(([x, y]) => [x < 150 ? x - 0.9 : x + 0.2, y > 80 ? y + 0.9 : y - 0.2]))}${d(p)}' fill='${HAIR}'/>`); }
+// a frame of cream, for the one that has been pressed
+{ const w = 60, h = 60, a = corners(56, 52, 179, 1.6), b = a.map(([x, y]) => [x + (x < 30 ? 3.4 : -3.4), y + (y < 28 ? 3.4 : -3.4)]), q = (x, y) => d(a, x, y) + d(b, x, y); P['round'] = svg(w + 2, h, `<path fill-rule='evenodd' d='${q(-1.1, 1.4)}' fill='${SHADE}' fill-opacity='.45'/><path fill-rule='evenodd' d='${q(0.6, -0.6)}' fill='${HAIR}'/><path fill-rule='evenodd' d='${q(0, 0)}' fill='#efdfae'/>`); }
+// now is a good moment: a golden star behind it
+{ const r = rnd(173), p = []; for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, k = i % 2 ? 24.6 : 28.6 + r() * 1.6; p.push([31 + Math.cos(a) * k, 31 + Math.sin(a) * k]); } P['halo'] = svg(62, 62, fill(d(p, -1.1, 1.5), SHADE, 0.45) + fill(d(p, 0.5, -0.6), '#f8dcaa') + fill(d(p), GOLD)); }
+
 /* ---------- what is painted, and not cut ---------- */
 const grain = path.join(HERE, 'page-grain.webp');
 execFileSync('python3', ['-I', '-c', `import sys
