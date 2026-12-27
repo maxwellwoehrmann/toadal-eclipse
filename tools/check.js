@@ -225,6 +225,43 @@ const fresh = () => {
   ok(g.derived.sweep && g.derived.canCroak && g.derived.radius > 34, 'what your tongue has learned stays with you');
   ok(!g.upgradesOpen().some(u => u.keep && S.flags['k_' + u.id]), 'and is not sold to you twice');
 }
+// The space bar has to be learned, in the middle of the game, and is not sold where there is none.
+{
+  const g = fresh(),
+    S = g.state,
+    u = X.UP.bar,
+    open = () => g.upgradesOpen().includes(u);
+  S.flies = 1e11;
+  g.recalc();
+  ok(!g.derived.bar && !open() && !g.buyUp('bar'), 'the space bar does nothing to begin with, and is not for sale yet');
+  ok(u.cost > 100 * X.UP.blink.cost && u.cost < 1e12, 'it comes long after sweeping, and long before the Moon');
+  S.run.made = u.need[1];
+  g.noKeys = true;
+  ok(!open() && !g.buyUp('bar') && !g.goalCost({ k: 'up', id: 'bar', n: 1 }), 'it is not for sale to somebody with nothing but a screen');
+  g.noKeys = false;
+  ok(open() && g.buyUp('bar') && g.derived.bar && !open(), 'and it is as soon as there is a keyboard');
+  S.up = {};
+  g.recalc();
+  ok(g.derived.bar && !open(), 'you keep it, like sweeping');
+  const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').match(/<canvas id="scene"[^>]*aria-label="([^"]*)"/)[1];
+  ok(page.includes(u.name) && page.includes('Enter') && TE.text.SAY.bar.includes('space programme'), 'and the pond says how to do without it');
+}
+// What some names do.
+{
+  const g = fresh(),
+    S = g.state;
+  S.flies = 5;
+  const made = S.run.made;
+  ok(g.wish('flies') && S.flies === 1e26 && S.run.made === made, 'a wish for flies gives a hundred septillion, and nobody has caught them');
+  S.flies = 3e27;
+  ok(!g.wish('flies') && S.flies === 3e27, 'and never takes any away');
+  ok(g.wish('stretch') && g.derived.reach >= g.moonM() && g.derived.reach < g.moonM() * g.derived.ratio * 1.001, 'a wish for length goes as far as the Moon, and no further');
+  ok(S.run.marks === X.MARKS.length - 1 && !S.life.eclipses, 'past everything on the way, and she is still up there');
+  ok(!g.wish('stretch') && !g.buyStretch(), 'and there is no more of it');
+  ok(g.wish('giga') && X.ABILITIES.every(q => g.rares.mass(q.id) === g.rares.need(q.id)), 'a wish for giants brings five hundred of every kind, and not one more');
+  ok(!g.wish('giga') && X.ABILITIES.every(q => g.rares.merge(q.id)) && Object.keys(S.giga).length === X.ABILITIES.length, 'and then each of them can become one');
+  ok(g.wish('giga') && X.ABILITIES.every(q => g.rares.mass(q.id) === X.NEED * X.MORE), 'and the next one takes as many as it always does');
+}
 {
   const g = fresh();
   for (const q of X.SPECIALS) {
@@ -2401,13 +2438,17 @@ seed = dice;
             ? t[k]
             : (...a) => {
                 if (a.some(v => typeof v === 'number' && !isFinite(v))) wrong.push(String(k));
-                return /Gradient/.test(k) ? { addColorStop() {} } : k === 'getImageData' ? { data: new Uint8Array(a[2] * a[3] * 4) } : { a: 1, b: 0 };
+                return /Gradient/.test(k) ? { addColorStop() {} } : /^(get|create)ImageData$/.test(k) ? { data: new Uint8Array(a[a.length - 2] * a[a.length - 1] * 4) } : { a: 1, b: 0, setTransform() {} };
               },
         set: (t, k, v) => ((t[k] = v), true)
       }
     );
   globalThis.document = { createElement: () => ({ getContext: () => pen }) };
-  for (const f of ['toads', 'variants', 'eggs']) require(J(f + '.js'));
+  globalThis.DOMMatrix = class {}; // the eggs that are cut out of paper ask for these two
+  globalThis.Path2D = function () {
+    return pen;
+  };
+  for (const f of ['toads', 'variants', 'paper-nest', 'eggs']) require(J(f + '.js'));
   if (TE.sheets) TE.sheets.off = true; // there is no paper to be had in here
   const g = fresh(),
     S = g.state,

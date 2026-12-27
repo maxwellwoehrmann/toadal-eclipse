@@ -526,6 +526,8 @@
     b.sig = sig;
     TE.ui.paint(b.cv, z, z, c => {
       c.translate(z / 2, z / 2);
+      const m = mood === 'shut' && k >= 1 ? 'blink' : mood;
+      if (TE.paperRares.button(c, R, { q, name: nameOf(q), pose: MOOD[m], mood: m, k, run, secs, now: b.now })) return;
       dial(c, R, {
         k,
         run,
@@ -751,7 +753,14 @@
     slip._h = inner;
     slip.innerHTML = inner;
     const pic = slip.querySelector('canvas');
-    if (pic) TE.ui.paint(pic, 34, 34, c => c.drawImage(badge(open.b.q, 17, false), 0, 0, 34, 34));
+    if (pic) {
+      const { q } = open.b;
+      TE.ui.paint(pic, 34, 34, c => {
+        if (!TE.paperRares.on) return c.drawImage(badge(q, 17, false), 0, 0, 34, 34);
+        c.translate(17.5, 16.5);
+        TE.paperRares.badge(c, q, 15);
+      });
+    }
     const a = open.n.getBoundingClientRect(),
       dial = (open.n.querySelector('.dial') || open.n).getBoundingClientRect(),
       w = slip.offsetWidth,

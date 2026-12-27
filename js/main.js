@@ -691,7 +691,14 @@
     nobody: 'Nobody has said anything.',
     prince: 'Nobody has kissed you so far. It is early.'
   };
+  // Whatever it gives back: this was a wish and not a name, and you are called what you were called before.
   function named(t) {
+    const w = TE.names.tried(t);
+    if (w) {
+      voice(w.say, { p: 4, now: 1 });
+      if (w.wish) V.hero.sqv = 9;
+      return w.wish;
+    }
     const k = t
         .trim()
         .toLowerCase()
@@ -810,7 +817,7 @@
         croak: ['Croaks by itself', 'whenever it can']
       };
     const d = U.dialog(
-      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">Space catches the nearest fly, and goes on catching for as long as you hold it. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it.</p><h3>Your pond, as text</h3><p class="soft">${where} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
+      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">${D.bar ? 'Space catches the nearest fly, and goes on catching for as long as you hold it.' : `Space catches nothing until you have bought ${X.UP.bar.name}.`} If you have no mouse, go to the pond with Tab, and Enter catches one fly at a time. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it.</p><h3>Your pond, as text</h3><p class="soft">${where} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
     );
     const box = d.querySelector('#saveText');
     box.value = TE.saveText(S);
@@ -1087,21 +1094,41 @@
       },
       true
     );
+    // Whoever has no pointer has the keyboard, and the space bar has to be learned first (data.js, 'bar'). So as long as nothing has been
+    // pressed with a pointer, Enter catches a fly when the pond has the focus. One at a time, and slower than any finger.
+    let hands = false;
+    addEventListener('pointerdown', () => (hands = true), true);
+    const alone = e => !hands && e.target === V.cv,
+      // A telephone has no keys, and is not told about them. As soon as one is pressed after all, it has.
+      typed = () => {
+        if (!g.noKeys) return;
+        g.noKeys = false;
+        document.documentElement.classList.add('typed');
+        U.refresh();
+      };
+    g.noKeys = matchMedia('(pointer: coarse)').matches;
     addEventListener('keydown', e => {
       if (dead || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,textarea,select') || document.querySelector('dialog')) return;
       const k = e.key.toLowerCase(),
-        end = TE.finale && TE.finale.on;
+        end = TE.finale && TE.finale.on,
+        can = end || S.flags.egg || D.bar; // an egg and the Moon need nothing learned
+      typed();
       if (e.code === 'Space' && !e.target.matches('button')) {
         e.preventDefault();
         A.start();
         if (!e.repeat) {
           if (end) TE.finale.key();
-          else {
-            V.keyLick();
-            V.sweepIn = 0.2;
-          }
+          else if (can) V.press();
+          else if (g.canLick() && once('bar'))
+            voice((g.upgradesOpen().some(u => u.id === 'bar') ? SAY.barNow : SAY.bar) + (alone(e) ? ' ' + SAY.barEnter : ''), { p: 4, tag: 'bar', cue: 1 });
         }
-        V.keyHeld = true;
+        V.keyHeld = !!can;
+        return;
+      }
+      if (e.key === 'Enter' && !end && alone(e)) {
+        e.preventDefault();
+        A.start();
+        if (!e.repeat) V.press(0.8);
         return;
       }
       if (end) {

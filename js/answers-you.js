@@ -679,6 +679,7 @@
     P.id = id;
     P.wear(pose);
     drawToad(c, id, x, y, size, pose, 2);
+    if (pose.holds && !TE.toads.cutOut(id)) TE.names.glass(c, pose.holds, id, x, y, size);
     if (P.tip) tipOn(c, { x, y, size }, pose, P);
   }
   // It is painted eight times a second as a rule, and that is not enough for a wink.

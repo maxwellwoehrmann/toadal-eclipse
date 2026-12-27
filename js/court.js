@@ -50,11 +50,13 @@
     q.u = q.x / V.W;
   };
   const reigns = who => q => {
-    const one = { id: q.id, u: 0.5, v: THRONE },
+    const own = TE.paperToads.sat && TE.paperToads.THRONES[who], // out of paper they have a place that nobody else has (paper-toads.js)
+      v = own ? own[1] : THRONE,
+      one = { id: q.id, u: 0.5, v },
       d = who === 'king' ? -1 : 1;
     V.seat(one); // as large as the family would be there, and then a little larger
     const far = V.leafOf(V.hero).rx - V.hero.size * 0.06;
-    Object.assign(q, { x: V.hero.x + d * far, v: THRONE, y: V.waterY(THRONE), size: clamp(one.size * 1.2, V.U * 0.1, V.U * 0.15) });
+    Object.assign(q, { x: own ? own[0] * (V.W - (V.lane ? 40 : 0)) : V.hero.x + d * far, v, y: V.waterY(v), size: clamp(one.size * 1.2, V.U * 0.1, V.U * 0.15) });
     q.u = q.x / (V.W - (V.lane ? 40 : 0));
   };
   function newcomer(who, id, i) {
@@ -220,17 +222,18 @@
   const calm = () => V.calm;
   const side = i => [slot(i) - V.U * 0.09, V.waterY(LANE)];
   function enter(q, i) {
-    if (!THING[q.id]) q.pad = { a: 0, k: 0 };
+    const swims = THING[q.id] || TE.paperToads.wet(q.id); // no leaf
+    if (!swims) q.pad = { a: 0, k: 0 };
     if (calm()) {
       q.fade = 0;
       return void (q.pad && (q.pad.up = 0));
     }
     q.away = { kind: 'court', x: -V.U * 0.12, y: V.waterY(LANE), v: LANE + FRONT, size: q.size, trail: [] };
-    const there = THING[q.id] ? [q.x, q.y] : side(i);
+    const there = swims ? [q.x, q.y] : side(i);
     send(q, [there], {
       wait: 0.2 + (2 - i) * 0.6, // whoever sits furthest goes first
       pace: 0.34,
-      then: (q, a) => (THING[q.id] ? ((q.away = null), V.ripple(q.x, q.y, q.size * 0.5)) : climb(q, a))
+      then: (q, a) => (swims ? ((q.away = q.paint = null), V.ripple(q.x, q.y, q.size * 0.5)) : climb(q, a))
     });
   }
   // With dignity, and out of the picture.
@@ -239,8 +242,9 @@
     q.going = true;
     if (calm()) return void (q.out = 1);
     q.bow = V.t + 0.35 + rnd(0, 0.1);
-    V.after(wait + LEAP, () => (q.pad = { a: 0, k: 1, gone: true }));
-    send(q, [[q.x - V.U * 0.11, V.waterY(LANE)], [-V.U * 0.14, V.waterY(LANE)]], { wait, leap: true, pace: 0.4, then: off });
+    const wet = TE.paperToads.wet(q.id);
+    if (!wet) V.after(wait + LEAP, () => (q.pad = { a: 0, k: 1, gone: true }));
+    send(q, [[q.x - V.U * 0.11, V.waterY(LANE)], [-V.U * 0.14, V.waterY(LANE)]], { wait, leap: !wet, pace: 0.4, then: off });
   }
   // The pond agrees with the rules, whatever has happened to them: a save, a new life, a night away. quietly: they have been sitting there all along.
   function agree(quietly) {
@@ -325,7 +329,7 @@
     V.after(calm() ? 0.5 : 0.62, () => {
       V.others = V.others.filter(o => o !== q);
       if (shut()) return;
-      leftover(from, q);
+      TE.paperToads.wet(id) || leftover(from, q);
       enthrone(q, who);
       if (calm()) {
         q.fade = 0;

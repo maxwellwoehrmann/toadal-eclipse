@@ -3353,7 +3353,7 @@ dialog.roll .big {
   }
 }
 @media (pointer: coarse) {
-  dialog .keys,
+  html:not(.typed) dialog .keys,
   .tick:has(#o-hover) {
     display: none;
   }

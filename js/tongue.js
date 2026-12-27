@@ -881,8 +881,8 @@
   // One shape, thick where it begins and thin in the middle, with a round end, and the half that is turned away from the lamp is darker. Under six
   // pixels it does not even throw a shadow. There are up to two dozen of them at a time, and nobody looks at one for long.
   // line: from the mouth outwards. [x, y] is a point, [x, y, k] one where it is k times as wide as elsewhere, [cx, cy, x, y] a curve to x, y.
-  // w, ink: as for the tongues in scene.js.
-  function strip(c, line, w, ink) {
+  // w, ink: as for the tongues in scene.js. own: it is a piece of yours, so it has its grain, and its cut edge catches the lamp.
+  function strip(c, line, w, ink, own) {
     const P = [],
       [lx, ly] = LAMP;
     w *= ink.k;
@@ -920,9 +920,10 @@
       m = c.getTransform(),
       lift = w * 2 * Math.hypot(m.a, m.b) < 6 ? 0 : Math.min(3, w * 0.3);
     if (lift) fill(c, sheet, 'rgba(6,18,24,.3)', -lx * lift, -ly * lift);
-    fill(c, sheet, INK.hot);
+    if (own) fill(c, sheet, INK.edge, lx * 0.5, ly * 0.5);
+    fill(c, sheet, own ? INK.sheet : INK.hot);
     fill(c, [...edges[dark], ...(dark ? cap.slice(4).reverse() : cap.slice(0, 5)), ...L.reverse()], INK.deep);
   }
 
-  TE.tongue = { path, short, bend, draw, resting, strip, grain, paperOf };
+  TE.tongue = { broad: id => face(id).k, path, short, bend, draw, resting, strip, grain, paperOf };
 })(typeof window !== 'undefined' ? window : globalThis);

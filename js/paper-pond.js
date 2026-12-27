@@ -1098,11 +1098,11 @@
   }
 
   /* ---------- the Moon ---------- */
-  // She is asleep. She sleeps lightly: when a tongue comes near her, or a finger, or a Stretch that nobody has made before, one lid goes up, she looks
-  // at it for a moment, and down it goes again. Once a tongue is as long as she is wide both of them stay half open.
+  // She is up, and bored. Both lids are half down, and she looks at whatever is going on: see gaze(). When something comes near her, or somebody makes
+  // a Stretch that nobody has made before, one lid goes up. Until a tongue is as long as she is wide she does not look at you if she can help it.
   const NOTICE = 3474800,
     KINDS = ['harvest', 'blue', 'honey', 'paper', 'super'],
-    her = { taps: -1, reach: 0, until: -1, side: 'l' };
+    her = { taps: -1, reach: 0, until: -1, side: 'l', t: -9, felt: -9, saw: -9, odd: null, l: [0, 0.8], r: [0, 0.8] };
   const game = () => TE.game && TE.game.state;
   // which Moon it is, after the first one has been eaten
   const kindOf = () => {
@@ -1154,19 +1154,48 @@
     if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r, o.how, o.full || 0, N.list, dpr);
     return true;
   };
-  // Her eyes and her mouth. eyes: { l, r }: 'shut', or 'half' or 'wide' and which of the six ways they look
-  function features(c, x, y, r, dpr, eyes, mouth = 0) {
+  // Her eyes and her mouth. eyes: { l, r }: 'shut', 'low', 'half' or 'wide'. at: her pupils, { l, r }: [across, down], each from -1 to 1.
+  function features(c, x, y, r, dpr, eyes, at, mouth = 0) {
     const z = (r * dpr) / 100,
       { how } = TE.scene.moon,
       kind = how && how.red && TE.sheets.has('moon.red') ? 'red' : kindOf();
     for (const s of ['l', 'r']) {
-      const id = 'moon.eye.' + s,
-        n = TE.sheetTable.things[id].names.indexOf(eyes[s]),
-        q = TE.sheets.cut(id, z, Math.max(0, n), 1);
+      const q = TE.sheets.cut('moon.eye.' + s, z, eyes[s], 1);
       if (q) put(c, kind && kind !== 'super' ? dyedLid(q, kind) : q, x, y, dpr);
+      pupil(c, x, y, r, s, eyes[s], at[s]);
     }
     const m = TE.sheets.cut('moon.mouth', z, mouth, 1);
     if (m) put(c, m, x, y, dpr);
+  }
+  // No picture of an open eye has a pupil in it. It is put in here, always, and only as far as the lid leaves room for it (things/moon.js: lid).
+  const PUPIL = '#0c181b';
+  function pupil(c, x, y, r, side, lid, [a, b]) {
+    if (lid === 'shut') return;
+    const { eyes, gap, lift } = D('moon'),
+      [ex, ey, w, turn] = eyes[side],
+      wide = lid === 'wide',
+      up = wide ? lift * w : 0,
+      d = w * gap[side][lid === 'low' ? 0 : wide ? 2 : 1],
+      // half shut there is not much of it to be seen, so it does not go up behind the lid
+      py = wide ? lerp(-up * 0.75, d * 0.36, (b + 1) / 2) : lerp(2.6, 6.6, clamp(b * 0.5 + 0.5)) * (lid === 'low' ? 0.5 : 1);
+    c.save();
+    c.translate(x, y);
+    c.scale(r / 100, r / 100);
+    c.translate(ex, ey);
+    c.rotate((turn * Math.PI) / 180);
+    c.beginPath();
+    c.moveTo(-w, 2.4 - up);
+    c.quadraticCurveTo(0, 5 - up, w, 2.4 - up);
+    if (wide) c.lineTo(w, -up * 0.4);
+    c.quadraticCurveTo(w * 0.8, d * 0.96, 0, d);
+    c.quadraticCurveTo(-w * 0.8, d * 0.96, -w, wide ? -up * 0.4 : 2.4);
+    c.closePath();
+    c.clip();
+    c.beginPath();
+    c.ellipse(a * w * 0.55, py, w * 0.3, w * 0.32, 0, 0, 7);
+    c.fillStyle = PUPIL;
+    c.fill();
+    c.restore();
   }
   // her lids are of the same paper as she is
   const lids = new Map(),
@@ -1193,17 +1222,69 @@
     }
     return s;
   }
-  // Which of the six ways somebody looks who looks from here to there.
-  function wayTo(dx, dy) {
-    const { looks } = D('moon'),
-      d = Math.hypot(dx, dy) || 1;
-    let best = 0,
-      most = -9;
-    looks.forEach(([a, b], i) => {
-      const v = (a * dx + b * dy) / Math.hypot(a, b) / d;
-      if (v > most) [most, best] = [v, i];
-    });
-    return best + 1;
+  // What she looks at just now: a place in the pond. Whatever everybody looks at comes first; then an odd fly that has only just turned up, a tongue, your
+  // finger as long as it is doing something, and the odd fly again. When there is nothing she looks about: at somebody, to one side, at nothing at all,
+  // and now and then at you. Once a tongue is as long as she is wide it is mostly at you. x, y, r: she. It is the same in the old look (scene.js).
+  P.gaze = (S, x, y, r) => {
+    const { t, ptr, hero } = S,
+      odd = (S.flies || []).find(f => f.special && !f.dead) || null,
+      w = S.whip,
+      lick = (S.tongues || []).find(g => !g.over && (g.q === hero || Math.hypot(g.x - x, g.y - y) < r * 2.1)),
+      at = S.lookAt,
+      you = hero || { x: x - r * 4, y: y + r * 6 };
+    if (t < her.t - 1) her.felt = her.saw = -9;
+    if (odd !== her.odd) (her.odd = odd), odd && (her.saw = t);
+    if (ptr) {
+      if (her.ptr && (ptr.down || Math.hypot(ptr.x - her.ptr[0], ptr.y - her.ptr[1]) > 2)) her.felt = t;
+      her.ptr = [ptr.x, ptr.y];
+    }
+    if (at && Math.hypot(at.x - x, at.y - y) > 1) return at;
+    if (odd && t - her.saw < 2.5) return odd;
+    if (w) return w;
+    if (lick) return lick;
+    if (ptr && t - her.felt < 2.2) return ptr;
+    if (odd) return odd;
+    const long = S.calm ? 6.5 : 3.7,
+      n = Math.floor(t / long),
+      a = chance(n),
+      b = chance(n + 0.5),
+      noticed = TE.game.derived.reach >= NOTICE;
+    if (a < (noticed ? 0.55 : 0.12)) return you;
+    if (a < 0.75 && S.toads && S.toads.length) return S.toads[Math.floor(b * S.toads.length)];
+    return { x: x + (b < 0.5 ? -1 : 1) * r * 9, y: y + r * (a * 9 - 6) };
+  };
+  const chance = n => (((Math.sin(n * 127.1 + 3.7) * 43758.5453) % 1) + 1) % 1;
+  // Each eye looks at it for itself, and gets there quickly, but not at once: at least one hand's breadth or not at all, or they would tremble.
+  function follow(S, x, y, r, eyes = D('moon').eyes) {
+    const goal = P.gaze(S, x, y, r),
+      dt = S.t - her.t,
+      k = dt < 0 || dt > 0.5 ? 1 : 1 - Math.exp(-dt * 18);
+    her.t = S.t;
+    for (const s of ['l', 'r']) {
+      const [ex, ey] = eyes[s],
+        dx = goal.x - x - (ex * r) / 100,
+        dy = goal.y - y - (ey * r) / 100,
+        d = Math.hypot(dx, dy) || 1,
+        m = Math.min(1, d / (r * 0.8)),
+        to = [clamp((dx / d) * 1.4, -1, 1) * m, clamp((dy / d) * 1.1, -1, 1) * m],
+        E = her[s],
+        G = E.goal || to;
+      if (!E.goal || k === 1 || Math.hypot(to[0] - G[0], to[1] - G[1]) > 0.09) E.goal = to;
+      E[0] += (E.goal[0] - E[0]) * k;
+      E[1] += (E.goal[1] - E[1]) * k;
+    }
+    return her;
+  }
+  // The same for her two eyes in the old look: how far from the middle of them, 1 at the most.
+  P.glance = (S, x, y, r) => {
+    const { l, r: right } = follow(S, x, y, r, { l: [-27, -28], r: [14, -28] });
+    return [l, right].map(([a, b]) => [a, b].map(v => v / Math.max(1, Math.hypot(a, b))));
+  };
+  // She blinks: down, shut and up again in a quarter of a second, every few seconds, and never as a clock does it.
+  function blinks(S, every = 4.6) {
+    const n = Math.floor(S.t / every),
+      v = S.t - (n + 0.15 + 0.6 * chance(n + 0.25)) * every;
+    return v < 0 || v > 0.26 ? '' : v < 0.06 || v > 0.19 ? 'low' : 'shut';
   }
   // Has something come near her? S: the scene.
   function listen(S, x, y, r) {
@@ -1215,7 +1296,8 @@
     if (D.reach > her.reach * 1.0001) what = 1;
     her.taps = st.life.moonTaps;
     her.reach = Math.max(her.reach, D.reach);
-    for (const g of S.tongues) if (Math.hypot(g.x - x, g.y - y) < r * 2.1) what = 1;
+    // later on there is always a tongue about, and nobody can keep an eyebrow up for ever
+    if (S.t > her.until + 5) for (const g of S.tongues) if (Math.hypot(g.x - x, g.y - y) < r * 2.1) what = 1;
     if (what && S.t > her.until + 1.5) her.side = 'l';
     if (what) her.until = S.t + (S.calm ? 1.1 : 1.7);
     if (S.t < her.until - 9) her.until = -1;
@@ -1223,35 +1305,51 @@
   // Everything scene.js knows about her. Says no if there is something that has not come yet, and then she is painted as she was.
   P.face = (c, S, W, H, U) => {
     if (!P.now || !TE.sheets.has('moon.eye.l')) return false;
-    const reach = TE.game.derived.reach,
-      awake = reach >= NOTICE,
-      act = S.moon.act;
-    if (awake || act || game().life.eclipses || (S.moon.how && S.moon.how.red)) TE.sheets.want('moon-acts');
+    const act = S.moon.act;
+    if (TE.game.derived.reach >= NOTICE || act || game().life.eclipses || (S.moon.how && S.moon.how.red)) TE.sheets.want('moon-acts');
     const dpr = P.now.dpr,
       x = S.moon.x * W,
       y = S.moon.y * H,
       r = S.moon.r * U,
       z = (r * dpr) / 100,
-      lay = (id, n = 0) => {
+      lay = (id, n = 0, down = 0) => {
         const q = TE.sheets.cut(id, z, n, 1);
-        if (q) put(c, q, x, y, dpr);
+        if (q) put(c, q, x, y + down, dpr);
       };
     if (act && act !== 'rock' && !TE.sheets.has('moon.' + act)) return false;
     listen(S, x, y, r);
     if (act === 'back') return lay('moon.back'), true;
-    const blink = Math.sin(S.t * 0.9) > 0.975;
-    if (act === 'off') return lay('moon.off', blink || Math.sin(S.t * 2.1) > 0.6 ? 1 : 0), true;
     const m = S.hero || { x: W / 2, y: H * 0.8 },
-      way = wayTo(m.x - x, m.y - y),
-      half = 'half.' + way,
-      eyes = { l: 'shut', r: 'shut' };
-    if (S.moon.wide) eyes.l = eyes.r = 'wide.' + way;
-    else if (awake || act) eyes.l = eyes.r = blink ? 'shut' : half;
-    else if (S.t < her.until) eyes[her.side] = half;
-    features(c, x, y, r, dpr, eyes);
+      // behind her cloud: every now and then she takes it down a bit, to see whether you are still looking. While it moves
+      // her eyes are shut, or its edge would lie over a pupil and leave the white
+      peek = act === 'cloud' && !S.calm ? (S.t % 7.4) - 1 : -1,
+      shut = (peek > -0.05 && peek < 0.3) || (peek > 1.85 && peek < 2.16) ? 'shut' : blinks(S, act === 'off' ? 2.6 : 4.6),
+      at = follow(S, x, y, r),
+      eyes = { l: shut || 'half', r: shut || 'half' };
+    if (act === 'off') {
+      lay('moon.off', shut ? 1 : 0);
+      if (!shut) for (const s of ['l', 'r']) pupil(c, x, y, r, s, 'half', at[s]);
+      return true;
+    }
+    if (!shut && S.t < her.until) eyes[her.side] = 'wide';
+    features(c, x, y, r, dpr, eyes, at);
     if (act === 'lamp') lay('moon.lamp');
-    if (act === 'cloud') lay('moon.cloud');
+    if (act === 'cloud') {
+      const soft = k => clamp(k) * clamp(k) * (3 - 2 * clamp(k));
+      lay('moon.cloud', 0, 0.58 * r * soft(peek / 0.3) * (1 - soft((peek - 1.9) / 0.24)));
+    }
     return true;
+  };
+  // Very small, in the pictures of the other ponds: there as well she has a face, and looks at him who sits in the middle.
+  P.portrait = (c, s, W, H) => {
+    if (!TE.sheets.has('moon.eye.l')) return;
+    const { x, y, r } = s.moon;
+    features(c, x * W, y * H, r * Math.min(W, H * 1.15), s.dpr, { l: 'half', r: 'half' }, { l: [-0.9, 0.8], r: [-0.9, 0.8] });
+  };
+  // Very large and very near, in the ending (paper-end.js): only the pupils, wherever that picture has an open eye.
+  P.pupils = (c, x, y, r, S, lid) => {
+    const at = follow(S, x, y, r);
+    for (const s of ['l', 'r']) pupil(c, x, y, r, s, lid, at[s]);
   };
   // Without a face, for whoever has always taken her from backdrop.js: her radius is 0.47 of the picture.
   let sprite = null,
@@ -1279,6 +1377,7 @@
         sheet(c, (p, dx, dy) => trace(p, q.line, x + dx, y + dy, r / 84), N.list.rings[q.paint], { u: N.place.u, list: N.list, dpr: N.dpr, lift: q.lift, edge: q.edge, shine: q.shine })
       );
     P.disc(c, x, y, r, N.dpr, { how: S.moon.how, full: S.moon.full });
+    if (TE.sheets.has('moon.eye.l')) features(c, x, y, r, N.dpr, { l: 'half', r: 'half' }, follow(S, x, y, r));
     return true;
   };
   // After you have licked her she throws something. It is a lump of herself.
@@ -1443,10 +1542,7 @@
       const N = P.now,
         B = S.bolt,
         hz = N.line;
-      if (S.after > 0) {
-        warm(c, N, W);
-        if (!S.snow) bow(c, N, W, U);
-      }
+      if (S.after > 0) along(c, N, () => warm(c, N, N.g.W));
       if (!B || B.t > 0.22) return;
       const step = Math.min(2, Math.floor(B.t / 0.074)),
         weak = B.k < 0.8 ? 1 : 0;
@@ -1454,6 +1550,13 @@
       c.fillRect(0, 0, W, hz);
       c.fillStyle = `rgba(223,234,230,${[0.42, 0.26, 0.12][Math.min(2, step + weak)]})`;
       c.fillRect(0, hz, W, H - hz);
+    }
+    // The Moon is further away than any weather: this is laid over her. Whatever stands on the far bank is in front of it.
+    function before(c, W, H, U) {
+      const N = P.now,
+        B = S.bolt;
+      if (S.after > 0 && !S.snow) along(c, N, () => bow(c, N, N.g.W, N.U));
+      if (!B || B.t > 0.22) return;
       if (B.k > 0.8) {
         const out = B.cut || (B.cut = [cutBolt(B.pts, U * 0.0125, 3), cutBolt(B.twig, U * 0.0065, 5)]);
         for (const [col, dx, dy] of [
@@ -1468,11 +1571,18 @@
         }
       }
       c.fillStyle = '#0c222a';
+      along(c, N, () => {
+        c.beginPath();
+        c.rect(0, 0, N.g.W, N.line);
+        c.clip();
+        for (const p of far(N)) c.fill(p, 'evenodd');
+      });
+    }
+    // While the pond changes its size the shore is not where it was cut for (see lies), and whatever ends behind it goes along with it.
+    function along(c, N, fn) {
       c.save();
-      c.beginPath();
-      c.rect(0, 0, W, hz);
-      c.clip();
-      for (const p of far(N)) c.fill(p, 'evenodd');
+      if (N.lie) N.lie(c);
+      fn();
       c.restore();
     }
     const far = N => keep('far', N.key, () => N.kind.far(N.place, N.g));
@@ -1582,16 +1692,17 @@
     }
     // From inside the drain one only sees as much of it as the end of the tunnel lets in.
     const outside = fn => (c, ...a) => {
-      const { mouth } = P.now.kind;
-      if (!mouth) return fn(c, ...a);
+      const { mouth, kind, g } = P.now;
+      if (!kind.mouth) return fn(c, ...a);
       c.save();
-      circle(c, ...mouth(P.now.g));
+      circle(c, ...(mouth || kind.mouth(g)));
       c.clip();
       fn(c, ...a);
       c.restore();
     };
     return {
       behind: go('behind', outside(behind)),
+      before: go('before', outside(before)),
       over: go('over', outside(over)),
       veil: go('veil', veil),
       far: go('far', (c, W, H) => S.r < 0.02 || S.pipe || rain(c, W, H, 'far', S.r)),
@@ -1668,6 +1779,35 @@
     c.fillStyle = P.now.light;
     c.fill();
     return true;
+  };
+
+  // Is there water in this place? In the desert and on the frozen lake there is not much of it.
+  let probe = null;
+  P.deep = (x, y) => {
+    const g = P.now && P.now.g;
+    if (!g || !g.kind.pool || !g.pool) return true;
+    if (!probe) probe = document.createElement('canvas').getContext('2d');
+    return probe.isPointInPath(g.pool, x, y);
+  };
+  // So whoever has to lie in some has a hole of their own: its edge, which is thick, and the water, a little lower.
+  const HOLE = [[-0.98, 0.1], [-0.84, -0.62], [-0.36, -0.94], [0.22, -1], [0.74, -0.74], [1, -0.16], [0.9, 0.5], [0.46, 0.92], [-0.12, 1], [-0.66, 0.78]];
+  P.hole = (c, x, y, r, high) => {
+    if (!P.now) return;
+    const L = P.now.list,
+      d = r * 0.045,
+      lay = (k, dx, dy, col) => {
+        c.beginPath();
+        HOLE.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](x + a * r * k + dx, y + b * high * k + dy));
+        c.closePath();
+        c.fillStyle = col;
+        c.fill();
+      };
+    lay(1.07, 0, 0, mix(P.now.light, L.sheets[0], 0.35));
+    lay(1, 0, 0, L.sheets[4]);
+    c.save();
+    c.clip();
+    lay(1, -d * 0.7, d * 1.6, L.sheets[2]);
+    c.restore();
   };
 
   // Light, on the water or in the air: three flat sheets of it, one on the other, cut by hand. No glow has ever been cut out of paper.
@@ -2273,6 +2413,8 @@
           { house } = g.place;
         P.now.put = q => stand(c, g, q);
         P.now.at = ([X, Y]) => [x + X * z, y + Y * z];
+        P.now.lie = c => c.transform(z, 0, 0, z, x, y);
+        P.now.mouth = g.kind.mouth && g.kind.mouth(view);
         if (house) P.now.place = { ...g.place, house: { x: x + house.x * z, y: y + house.y * z, u: house.u * z } };
       }
       stars(c, W, H, s);

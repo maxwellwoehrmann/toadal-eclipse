@@ -1154,7 +1154,12 @@
       S.name = i.value;
       TE.rarepage.fits(i);
     };
-    i.onchange = () => TE.main.named(i.value);
+    let was = '';
+    i.onfocus = () => (was = S.name);
+    i.onchange = () => {
+      if (TE.main.named(i.value)) i.value = S.name = was;
+      was = S.name;
+    };
     return p;
   }
   function youPage(force) {
@@ -1177,7 +1182,7 @@
           el(
             'h2',
             '',
-            `Hats <small>${D.hatSlots ? 'you may wear ' + ['none', 'one', 'two', 'three', 'four'][D.hatSlots] : Object.keys(S.hats).every(h => X.HAT[h] && X.HAT[h].free) ? 'this one needs no room' : 'you have nowhere to put them yet'}</small>`
+            `Hats <small>${D.hatSlots ? 'you may wear ' + ['none', 'one', 'two', 'three', 'four'][D.hatSlots] : Object.keys(S.hats).every(h => X.HAT[h] && X.HAT[h].free) ? 'this one needs no room' : S.hats.propeller ? 'no room for them yet. The beanie needs none' : 'you have nowhere to put them yet'}</small>`
           ),
           hatPicker()
         );
@@ -1211,6 +1216,7 @@
           blink: Math.sin(t * 1.3) > 0.985 ? 1 : 0,
           squash: Math.sin(t * 1.9) * 0.05,
           hats: S.worn,
+          holds: TE.names.holds(S.name),
           warts: D.warts,
           t,
           whole: true

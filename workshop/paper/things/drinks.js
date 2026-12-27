@@ -1,0 +1,28 @@
+/* DRINKS. What he has in his hand when he goes by one of two names (js/drinks.js). Units: the glass stands on (0, 0), and a pint is 100 high.
+     drink.negroni   a low tumbler, one large piece of ice, a strip of orange        drink.beer   a pint mug with a head on it. Its handle is on his other side */
+(function (root) {
+'use strict';
+const K = root.PAPERKIT, KIT = root.KIT, C = root.COLOURS, { ell, band } = K, chalk = { tex: 'chalk', tk: 0.4 }, GLASS = '#b9d0cd', PALE = '#dfe9df';
+
+KIT.thing('drink.negroni', { box: [-44, -92, 48, 8], seed: 11 }, h => {
+  const g = h.piece([[-35, -66, 1], [35, -67, 1], [30, -4, 1], [24, 1], [-24, 2], [-30, -3, 1]], GLASS, { v: 0.05, lift: 2.6, ...chalk }); // the glass
+  h.on(g, () => { h.flat([[-40, -12], [40, -13], [40, 10], [-40, 10]], PALE, { v: 0.1, cut: 0.5, ...chalk }); for (const x of [-17, -2, 14]) h.slit([[x * 1.06, -10], [x * 0.94, 0]], 1.6, { col: '#7fa09f' }); // it has a heavy bottom
+    const d = [[-29.6, -51, 1], [-10, -52.4], [12, -50.6], [30.4, -52, 1], [26.4, -14, 1], [-26, -13, 1]];
+    h.flat(d, '#b8371f', { v: 0.05, cut: 0.6 }); h.flat([[-30, -51, 1], [-9, -52.4, 1], [-13, -13, 1], [-27, -13, 1]], '#d2562c', { v: 0.12, cut: 0.4 }); h.flat([[18, -51, 1], [31, -52, 1], [27, -13, 1], [12, -13, 1]], '#8f2a1b', { v: -0.1, cut: 0.4 }); });
+  const i = h.piece([[-17, -59, 1], [9, -66, 1], [17, -40, 1], [-9, -32, 1]], '#e9a78c', { v: 0.1, lift: 1.6, edge: 0.8, ...chalk }); // the ice, with the drink showing through it
+  h.on(i, () => { h.flat([[-20, -62], [9, -70], [12, -57], [-15, -50]], '#f3dcc6', { v: 0.15, cut: 0.5, ...chalk }); h.slit([[-12, -46], [-3, -49], [2, -44]], 1.4, { col: '#c9684b' }); });
+  h.piece([[-33, -65, 1], [-36, -69], [0, -71], [36, -70], [34, -65, 1], [0, -66]], PALE, { v: 0.2, lift: 1.2, edge: 0.8, ...chalk }); // its rim
+  const o = h.piece(band([[20, -48], [27, -62], [27, -76], [18, -84], [10, -80]], [5, 7.4, 7.4, 6.6, 3.4]), '#d9782f', { v: 0.12, lift: 2.2 }); // a strip of orange, over the rim
+  h.on(o, () => h.flat(band([[14, -50], [21, -62], [21.6, -74], [16, -80], [8, -77]], [2.4, 2.8, 2.8, 2.4, 2]), '#eccb95', { v: 0.1, cut: 0.4 }));
+});
+
+KIT.thing('drink.beer', { box: [-62, -116, 42, 8], seed: 12 }, h => {
+  h.piece(band([[-28, -70], [-46, -72], [-54, -58], [-52, -36], [-42, -24], [-28, -26]], [6, 6.4, 6.6, 6.4, 6, 5.6]), GLASS, { v: 0.02, lift: 2.4, ...chalk }); // the handle
+  const g = h.piece([[-33, -88, 1], [33, -89, 1], [34, -40], [30, -3, 1], [22, 1], [-22, 2], [-30, -2, 1], [-34, -40]], GLASS, { v: 0.05, lift: 2.6, ...chalk });
+  h.on(g, () => { h.flat([[-40, -8], [40, -9], [40, 10], [-40, 10]], PALE, { v: 0.1, cut: 0.5, ...chalk });
+    h.flat([[-29, -90], [29, -90], [30, -40], [26.4, -10, 1], [-26, -9, 1], [-30, -40]], '#b8722b', { v: 0.05, cut: 0.6 }); h.flat([[-31, -90, 1], [-10, -90, 1], [-12, -40], [-9, -9, 1], [-26, -9, 1], [-30, -40]], '#d0903f', { v: 0.12, cut: 0.4 }); h.flat([[17, -90, 1], [32, -90, 1], [30, -40], [26.4, -10, 1], [15, -9, 1]], '#8f5320', { v: -0.1, cut: 0.4 });
+    for (const [x, y] of [[-17, -58], [1, -59], [18, -57], [-16, -32], [2, -33], [17, -31]]) h.dab(x, y, 6.2, 8.8, 0, x < -10 ? '#dfa95c' : x < 10 ? '#cb8538' : '#a5652a', { v: 0.12, lift: 0.8, edge: 0.6 }); }); // the dimples
+  const f = h.piece([[-37, -84], [-40, -96], [-31, -104], [-20, -105], [-11, -112], [4, -113], [14, -106], [27, -107], [38, -98], [38, -86], [31, -80], [23, -83], [19, -70], [13, -67], [8, -72], [5, -82], [-8, -79], [-20, -84], [-29, -79]], C.lily || '#f4eedb', { v: 0.12, lift: 2.6, ...chalk }); // the head, and it runs down in one place
+  h.on(f, () => { h.flat([[-44, -90], [-24, -93], [0, -89], [22, -94], [44, -90], [44, -60], [-44, -60]], '#ddd0ae', { v: -0.05, cut: 0.4, ...chalk }); for (const [x, y, r] of [[-22, -97, 2.4], [4, -103, 2.8], [23, -99, 2]]) h.dab(x, y, r, r * 0.8, 0, '#cdbd98', { lift: 0, cut: 0.2 }); });
+});
+})(typeof self !== 'undefined' ? self : globalThis);
