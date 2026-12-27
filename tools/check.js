@@ -191,6 +191,27 @@ const fresh = () => {
   ok(g.derived.sweep && g.derived.canCroak && g.derived.radius > 34, 'what your tongue has learned stays with you');
   ok(!g.upgradesOpen().some(u => u.keep && S.flags['k_' + u.id]), 'and is not sold to you twice');
 }
+// The space bar has to be learned, half way through a first life, and is not sold where there is none.
+{
+  const g = fresh(),
+    S = g.state,
+    u = X.UP.bar,
+    open = () => g.upgradesOpen().includes(u);
+  S.flies = 1e6;
+  g.recalc();
+  ok(!g.derived.bar && !open() && !g.buyUp('bar'), 'the space bar does nothing to begin with, and is not for sale yet');
+  ok(u.cost > 100 * X.UP.hold.cost && u.cost < X.UP.blink.cost, 'it comes long after sweeping, and before the first life is over');
+  S.run.made = u.need[1];
+  g.noKeys = true;
+  ok(!open() && !g.buyUp('bar') && !g.saveFor('up', 'bar', 1), 'it is not for sale to somebody with nothing but a screen');
+  g.noKeys = false;
+  ok(open() && g.buyUp('bar') && g.derived.bar && !open(), 'and it is as soon as there is a keyboard');
+  S.up = {};
+  g.recalc();
+  ok(g.derived.bar && !open(), 'you keep it, like sweeping');
+  const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').match(/<canvas id="scene"[^>]*aria-label="([^"]*)"/)[1];
+  ok(page.includes(u.name) && page.includes('Enter') && TE.text.SAY.bar.includes('space programme'), 'and the pond says how to do without it');
+}
 {
   const g = fresh();
   for (const q of X.SPECIALS) {

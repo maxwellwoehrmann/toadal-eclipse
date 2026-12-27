@@ -1890,7 +1890,7 @@
       name: 'Propeller beanie',
       from: 'Catch 250 flies yourself',
       free: 1, // it takes up no room: it sits on top of whatever else you are wearing
-      does: 'The more flies you get, the faster it spins. It fits on top of any other hat.',
+      does: 'The more flies you get, the faster it spins. It needs no room, and fits on top of any other hat.',
       fx: [],
       say: 'There is a propeller on your head now. The more flies you get, the faster it spins.',
       joke: 'You are quite sure that it does not fly.'
