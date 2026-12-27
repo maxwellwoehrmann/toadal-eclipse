@@ -1690,9 +1690,9 @@
         c.scale(1, go * lerp(1, 0.74, k) * flat);
         c.rotate(d * 0.72 * k);
         c.translate(-d * 42 * s, -s);
-        const edge = () => {
-          c.beginPath();
-          for (const [x, y] of CRACK) c.lineTo(x * s, y * s);
+        const edge = (to = c) => {
+          to.beginPath();
+          for (const [x, y] of CRACK) to.lineTo(x * s, y * s);
         };
         c.save();
         edge();
@@ -1709,6 +1709,7 @@
           c.stroke();
         }
         c.restore();
+        OUT.inFront(c, [-70 * s, -102 * s, 70 * s, 20 * s], c => (edge(c), c.lineTo(d * 90 * s, 30 * s), c.lineTo(d * 90 * s, -110 * s), c.clip(), print(c, ...art[q.i], s, LUMP)));
         c.restore();
       }
       if (q.kind === 'flies') inside();

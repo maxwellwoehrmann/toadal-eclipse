@@ -639,7 +639,7 @@
   V.join('among', () => {
     if (!rests.length && !hops.length) return NOBODY;
     const list = [];
-    for (const r of rests) list.push({ v: r.v, draw: (c, W, H, U) => (r.draw ? r.draw(c, r, U) : stamp(c, pic(r.id, r.m, r.i), r.x, r.y, r.z * U * swell(r.t, r.life), 0)) });
+    for (const r of rests) list.push({ v: r.v, draw: (c, W, H, U) => (r.draw ? r.draw(c, r, U) : OUT.stands(c, stamp, pic(r.id, r.m, r.i), r.x, r.y, r.z * U * swell(r.t, r.life)) || stamp(c, pic(r.id, r.m, r.i), r.x, r.y, r.z * U * swell(r.t, r.life), 0)) });
     for (const h of hops) if (h.v !== undefined) list.push({ v: h.v, draw: (c, W, H, U) => drawHop(c, h, U) });
     return list;
   });

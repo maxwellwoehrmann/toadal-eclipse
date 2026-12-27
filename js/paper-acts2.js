@@ -1490,11 +1490,13 @@
       },
       [light, dark] = of,
       ground = both(dark, '#2f6a6d', s.of === 'water' ? 0.3 : 0);
+    const whole = sheet(1, front ? 1 : 1.1);
+    P.inFront(c, [s.x - R * 1.3, s.y - up * 1.05, s.x + R * 1.3, s.y + R * 0.33], c => c.fill(whole));
     if (!front) {
-      lay(c, sheet(1, 1.1), ground, e);
+      lay(c, whole, ground, e);
       return true;
     }
-    lay(c, sheet(1, 1), both(light, dark, 0.45), e);
+    lay(c, whole, both(light, dark, 0.45), e);
     lay(c, sheet(0.62, 0.62), light, e * 0.7);
     return true;
   };
@@ -1652,6 +1654,14 @@
   };
   // Whatever stands in front of the toads for a while: their tongues come up from behind it, and not out of it (paper-toads.js).
   P.inFront = (c, box, paint) => on() && TE.paperToads.inFront && c === TE.scene.c && TE.paperToads.inFront(c, box, paint);
+  P.stands = (c, stamp, p, x, y, z) => {
+    if (!on()) return false;
+    const k = z / 100,
+      draw = c => stamp(c, p, x, y, z);
+    draw(c);
+    P.inFront(c, [x + p.l * k, y + p.t * k, x + (p.l + p.w) * k, y + (p.t + p.h) * k], draw);
+    return true;
+  };
   // The crack begins in the grass, and not in the air above that.
   const inTurf = L => {
     const i = L.findIndex(p => p[1] > -71);
@@ -1687,7 +1697,9 @@
       e = thick();
     if (!k) return true;
     const ring = (n, R, q) => way(round(n * 2, (g, i) => [x + Math.cos(g + 0.2) * R * (i & 1 ? q : 1), y + Math.sin(g + 0.2) * R * (i & 1 ? q : 1)]));
-    lay(c, ring(13, r * 0.6 * k, 0.72), '#e6d2a0', e);
+    const sun = ring(13, r * 0.6 * k, 0.72);
+    lay(c, sun, '#e6d2a0', e);
+    P.inFront(c, [x - r * 0.6, y - r * 0.6, x + r * 0.6, y + r * 0.6], c => c.fill(sun));
     lay(c, ring(11, r * 0.4 * k, 0.78), '#f6efd4', e);
     return true;
   };
@@ -1704,7 +1716,9 @@
       n = L.length - 1,
       [x, y] = L[n],
       e = 1.3;
-    lay(c, way([...along(L, 22, 16)]), S, e);
+    const all = way([...along(L, 22, 16)]);
+    lay(c, all, S, e);
+    P.inFront(c, [Math.min(...L.map(q => q[0])) - 14, Math.min(...L.map(q => q[1])) - 12, Math.max(...L.map(q => q[0])) + 14, Math.max(...L.map(q => q[1]))], c => (c.fill(all), c.beginPath(), c.arc(x, y, 9.6, 0, TAU), c.fill()));
     c.fillStyle = light('#8a5038');
     c.fill(way([...L.map(([a, b], i) => [a - 11 + i * 0.3, b]), ...L.slice().reverse().map(([a, b]) => [a - 3.4, b])]));
     // it is a grown worm
