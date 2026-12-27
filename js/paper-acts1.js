@@ -1526,6 +1526,15 @@
           for (const q of V.toads) if (!V.NO_TONGUE[q.id]) list.push(c => rehearse(c, q, {}, true));
           const sizes = new Set(V.flies.filter(V.plain).flatMap(f => BURST.map(k => star(f.size * k))));
           for (const px of sizes) list.push(c => [0, 1, 2].forEach(n => TE.paperFx.stamp(c, 'star.hit', n, 0, 0, px)));
+          // and forty flies that did not see it coming
+          for (const f of V.flies)
+            if (V.plain(f))
+              list.push(c => {
+                const F = TE.paperFlies;
+                F.part = c;
+                F.draw(c, f.look || f.type, 0, 0, f.size, 0, 0, 0, '', { size: f.size, seed: 0 });
+                F.part = null;
+              });
         }
         return list;
       }
