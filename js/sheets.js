@@ -234,6 +234,7 @@
   const pile = new Map(); // by key: { cv, base: what it is a copy of, of: the sheet it is from, bytes }
   const room = () => Math.min(160 * MB, Math.max(40 * MB, 100 * across() ** 2));
   let bytes = 0;
+  const copies = new WeakMap(); // by what they are copies of: their keys, so that nobody has to go through the whole pile for them
   // Somebody very large behind the pond is cut from the large sheets, and there can be fourteen of those: unpacked they would come to a hundred megabytes.
   // But he always has the same size, and he only wants the pieces he is made of. So he has a drawer of his own. As long as it is open everything that is cut
   // goes in there and not on the pile, and it is still there when the sheet has gone. from(drawer, fn): fn, while it is open. drawer.short: there was
@@ -269,6 +270,10 @@
     }
     s.bytes = s.cv.width * s.cv.height * 4;
     pile.set(key, s);
+    if (s.base) {
+      if (!copies.has(s.base)) copies.set(s.base, new Set());
+      copies.get(s.base).add(key);
+    }
     bytes += s.bytes;
     for (const old of pile.keys()) {
       if (bytes <= room() || old === key) break;
@@ -280,7 +285,8 @@
     const s = pile.get(key);
     pile.delete(key);
     bytes -= s.bytes;
-    for (const [k, q] of pile) if (q.base === s.cv) forget(k);
+    if (s.base && copies.has(s.base)) copies.get(s.base).delete(key);
+    for (const k of copies.get(s.cv) || []) if (pile.has(k) && pile.get(k).base === s.cv) forget(k);
   }
   // Making sixty pictures smaller in every frame costs more than copying them, so each is made as large as it is going to be, once, and kept.
   // px is size in real pixels. x and y say where its upper left corner is, seen from its middle, in whole dots, so that several pictures of
