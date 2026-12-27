@@ -13,6 +13,6 @@ for (const d of ['css', 'js']) { fs.rmSync(path.join(out, d), { recursive: true,
 // the tools as well: node <folder>/tools/check.js has to pass here, too
 fs.cpSync(path.join(game, 'tools'), path.join(out, 'tools'), { recursive: true });
 let html = fs.readFileSync(path.join(game, 'index.html'), 'utf8');
-html = html.replace('<html lang="en">', '<html lang="en" class="paper">').replace('family=Bagel+Fat+One&', ''); // the letters are cut out as well (css/paper.css)
+html = html.replace('<html lang="en">', '<html lang="en" class="paper">').replace('family=Bagel+Fat+One&', '').replace('An illustrated cartoon pond', 'An illustrated pond cut out of painted paper,'); // the letters are cut out as well (css/paper.css)
 fs.writeFileSync(path.join(out, 'index.html'), html);
 process.stdout.write(execFileSync('node', [path.join(game, 'tools', 'sheets.js'), process.env.PAPER || path.join(root, 'workshop', 'paper'), ...families, '--to', out], { encoding: 'utf8' }));
