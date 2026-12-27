@@ -1271,34 +1271,55 @@
         );
       cvs.slice(0, Math.ceil(clamp(S.glow) * 3 - 0.02)).forEach(cv => c.drawImage(cv, 0, top, cv.width / d, cv.height / d));
     }
-    // Five flat bands, and no feet. They stop before they get to the trees. They come one after the other, and go like that as well.
+    // Five flat bands, and both ends of them are behind whatever stands on the far bank. They come one after the other, and go like that as well.
     function bow(c, N, W, U) {
       const since = 12 - S.after,
         R = Math.min(U * 0.62, N.hz * 0.94 + U * 0.1),
         w = U * 0.0165,
         x = W * 0.3,
-        y = N.hz + U * 0.1;
-      ['#a4543a', '#d2b067', '#87994f', '#4d8d86', '#6b5270'].forEach((col, i) => {
-        const k = clamp((since - i * 0.16) / 0.9) * clamp((S.after - (4 - i) * 0.16) / 0.9);
-        if (k <= 0) return;
-        const r = R - w * i,
-          low = [0.33, 0.35, 0.325, 0.345, 0.33][i] * U,
-          a = Math.asin(clamp(low / r)),
-          // on the left it stops above whatever stands there
-          free = v => {
-            const X = x + Math.cos(v) * r;
-            return X < 0 || y + Math.sin(v) * r < N.roof[Math.min(199, Math.floor((X / W) * 200))] * N.hz - U * 0.03;
-          };
-        let from = Math.PI + a;
-        while (from < Math.PI * 1.5 && !free(from)) from += 0.03;
-        const to = from + (Math.PI * 2 - a - from) * (k * k * (3 - 2 * k));
+        y = N.hz + U * 0.1,
+        far0 = Math.max(0, x - R),
+        d = N.dpr,
+        // one band, as much of it as there is by now
+        band = (p, i, k) => {
+          const r = R - w * i,
+            a = Math.asin(clamp((U * 0.09) / r)),
+            to = lerp(Math.PI + a, Math.PI * 2 - a, k * k * (3 - 2 * k));
+          for (let j = 0; j <= 40; j++) {
+            const v = lerp(Math.PI + a, to, j / 40);
+            p[j ? 'lineTo' : 'moveTo'](x + Math.cos(v) * r, y + Math.sin(v) * r);
+          }
+          for (let j = 40; j >= 0; j--) {
+            const v = lerp(Math.PI + a, to, j / 40);
+            p.lineTo(x + Math.cos(v) * (r - w * 1.01), y + Math.sin(v) * (r - w * 1.01));
+          }
+          p.closePath();
+        },
+        cv = keep('bow', N.key + night().toFixed(1), () => {
+          const cv = make((x + R - far0) * d, N.line * d),
+            q = cv.getContext('2d');
+          q.scale(d, d);
+          q.translate(-far0, 0);
+          ['#a4543a', '#d2b067', '#87994f', '#4d8d86', '#6b5270'].forEach((col, i) => {
+            q.beginPath();
+            band(q, i, 1);
+            q.fillStyle = mix(col, N.list.rings[1], 0.3 + 0.35 * night());
+            q.fill();
+          });
+          q.globalCompositeOperation = 'destination-out';
+          for (const p of far(N)) q.fill(p, 'evenodd');
+          return cv;
+        }),
+        k = [0, 1, 2, 3, 4].map(i => clamp((since - i * 0.16) / 0.9) * clamp((S.after - (4 - i) * 0.16) / 0.9));
+      if (k.every(v => v <= 0)) return;
+      c.save();
+      if (k.some(v => v < 1)) {
         c.beginPath();
-        for (let j = 0; j <= 26; j++) c.lineTo(x + Math.cos(lerp(from, to, j / 26)) * r, y + Math.sin(lerp(from, to, j / 26)) * r);
-        for (let j = 26; j >= 0; j--) c.lineTo(x + Math.cos(lerp(from, to, j / 26)) * (r - w), y + Math.sin(lerp(from, to, j / 26)) * (r - w));
-        c.closePath();
-        c.fillStyle = mix(col, N.list.rings[1], 0.3 + 0.35 * night());
-        c.fill();
-      });
+        k.forEach((v, i) => v > 0 && band(c, i, v));
+        c.clip();
+      }
+      c.drawImage(cv, far0, 0, cv.width / d, cv.height / d);
+      c.restore();
     }
     // From inside the drain one only sees as much of it as the end of the tunnel lets in.
     const outside = fn => (c, ...a) => {
@@ -1796,6 +1817,7 @@
       P.now = { pond: g.pond, q: lies, u: g.u, U: g.U, dpr: g.dpr, pads: g.kind.pads, reeds: g.kind.reeds, light: at(g.pond, lies, n => n.sheets[0]), line: g.line, hz: g.hz, key: g.key, kind: g.kind, roof: skyline(), g, place: g.place, list: listOf(g.pond, lies.b && lies.k > 0.5 ? lies.b : lies.a) };
       const cut = g.cut / g.h,
         same = g.W === W && g.H === H && g.hz === s.horizon * H;
+      P.now.fade = was ? k : 1;
       if (!was) k = 1; // while the next one is still being cut there is nothing to fade from, and the old one stays where it is
       if (was && k < 1) fit(c, was, g.line, W, H);
       if (k > 0) {
