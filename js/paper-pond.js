@@ -1691,6 +1691,7 @@
       P.now = { pond: g.pond, q: lies, u: g.u, U: g.U, dpr: g.dpr, pads: g.kind.pads, reeds: g.kind.reeds, light: at(g.pond, lies, n => n.sheets[0]), line: g.line, hz: g.hz, key: g.key, kind: g.kind, roof: skyline(), g, place: g.place, list: listOf(g.pond, lies.b && lies.k > 0.5 ? lies.b : lies.a) };
       const cut = g.cut / g.h,
         same = g.W === W && g.H === H && g.hz === s.horizon * H;
+      if (!was) k = 1; // while the next one is still being cut there is nothing to fade from, and the old one stays where it is
       if (was && k < 1) fit(c, was, g.line, W, H);
       if (k > 0) {
         c.globalAlpha = k;
