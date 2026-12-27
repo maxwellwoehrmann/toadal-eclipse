@@ -339,6 +339,7 @@
   }
   // The end of it, flat against your finger, and what is left in between when you pull harder than it will go.
   function pad(c, w) {
+    if (TE.paperPowers.held(c, w)) return;
     const U = V.U,
       s = V.hero.size;
     oval(c, w.m.x, w.m.y + s * 0.045, s * 0.085 * (w.fat || 1), s * 0.07); // where it is still a part of you
@@ -980,9 +981,11 @@
         y = a.y + Math.sin(V.t * 4 + q.seed) * s * 0.012;
       if (a.sunk > 1.1) return;
       const wide = s * 0.5 * clamp((1.1 - a.sunk) * 2.4, 0.3, 1);
-      oval(c, x, y + s * 0.05, wide * 1.12, wide * 0.3);
-      c.fillStyle = 'rgba(3,40,42,.3)';
-      c.fill();
+      if (!TE.paperPowers.sunk(c, x, y, wide, true)) {
+        oval(c, x, y + s * 0.05, wide * 1.12, wide * 0.3);
+        c.fillStyle = 'rgba(3,40,42,.3)';
+        c.fill();
+      }
       c.save();
       c.beginPath();
       c.moveTo(x - s * 1.2, y - s * 2);
@@ -996,6 +999,7 @@
       c.translate(0, a.sunk * a.size + y - a.y);
       draw();
       c.restore();
+      if (TE.paperPowers.sunk(c, x, y, wide)) return;
       c.beginPath();
       c.ellipse(x, y, wide, wide * 0.2, 0, -0.25, Math.PI + 0.25);
       c.lineWidth = Math.max(1.3, s * 0.03);
@@ -1301,6 +1305,7 @@
         const y = V.waterY(a.to),
           h = clamp((y - a.cy) / U / 0.9, 0, 1),
           r = sizeAt(q, a.to) * (0.44 + 0.3 * h);
+        if (TE.paperPowers.below(c, a.lx, y, r, h)) continue;
         oval(c, a.lx, y, r, r * 0.27);
         c.fillStyle = `rgba(3,34,38,${0.34 - 0.2 * h})`;
         c.fill();
@@ -1312,6 +1317,7 @@
   function wake(c, a, U) {
     const ice = a.kind === 'ice',
       life = ice ? 1.6 : 0.95;
+    if (TE.paperPowers.wake(c, a.trail, a.size, U, ice)) return;
     c.lineCap = c.lineJoin = 'round';
     for (const d of [-1, 1])
       for (let g = 0; g < 3; g++) {
