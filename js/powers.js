@@ -602,6 +602,7 @@
           u = p.x / (word.wide / 2);
         if (t0 < 0) return;
         c.save();
+        TE.paperPage.inside(c, x + mid, y, ((b.x - a.x + Math.max(a.w, b.w)) / 2) * s * (1 + k * 0.1));
         c.globalAlpha = fade * clamp(t0 / (V.calm ? 0.12 : 0.03), 0, 1);
         c.translate(x + mid + (p.x - mid) * s, y + (u * u * 0.13 - k * 0.1) * word.z);
         c.rotate(u * 0.07);

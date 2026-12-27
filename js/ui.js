@@ -733,7 +733,7 @@
           n.dataset.id = q.id;
           face(n.firstChild, q.id, 64, 56);
           if (box.firstChild && !still()) n.classList.add('seen'); // so that is who it was. And once is enough, or everybody would do it again with the next one
-          n.addEventListener('animationend', e => e.animationName === 'seen' && e.currentTarget.classList.remove('seen'));
+          n.addEventListener('animationend', e => /^seen/.test(e.animationName) && e.currentTarget.classList.remove('seen'));
           n = offered(n);
         }
         list.push(n);

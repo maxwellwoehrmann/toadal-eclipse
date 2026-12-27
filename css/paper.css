@@ -206,6 +206,8 @@ html.paper .stop.next { scale: 1; }
 html.paper .stop canvas { background: var(--p-hud-plate-1) 50%/44px 44px no-repeat; border-radius: 0; padding: 5px; margin: -5px; }
 html.paper .stop:nth-of-type(odd) canvas { background-image: var(--p-hud-plate-2); }
 html.paper .stop b, html.paper .far { font: 400 16px/1.15 var(--fat); letter-spacing: 0.015em; -webkit-text-stroke: 0; color: var(--cut-cream); padding: 3px 9px; opacity: 1; background: var(--in); border-image: var(--p-hud-name-1) 12 20 24 24 fill / 6px 10px 12px 12px / 2px 2px 6px 4px stretch; }
+html.paper .stop b { white-space: normal; width: max-content; text-align: center; text-wrap: balance; }
+html.paper .stop[style*='112%'] b { visibility: hidden; } /* that one is over: its picture goes down past the narrator, and its name does not */
 html.paper .stop:nth-of-type(odd) b { border-image-source: var(--p-hud-name-2); }
 html.paper .far { font-size: 15px; padding: 2px 8px 3px; border-image-source: var(--p-hud-name-2); color: var(--cut-straw); }
 
@@ -214,7 +216,7 @@ html.paper .far { font-size: 15px; padding: 2px 8px 3px; border-image-source: va
   html.paper #voice { left: calc(50% - 8px); max-width: calc(100% - 188px); padding: 5px 6px 6px; font-size: 16px; line-height: 1.1; letter-spacing: 0; }
   html.paper #pond:has(#btnCroak.on) #voice, html.paper #pond.court:has(#btnCroak.on) #voice { max-width: calc(100% - 188px); }
   html.paper #btnStretch.on { --in: linear-gradient(#1c4550, #1c4550) 50%/calc(100% - 8px) calc(100% - 8px) no-repeat; padding: 5px 4px 4px; bottom: 10px; background: var(--in); border-image: var(--p-hud-pill-1) 16 28 28 32 fill / 8px 14px 14px 16px / 2px 2px 6px 4px stretch; }
-  html.paper #btnStretch > b { font-size: 18px; text-shadow: none; color: var(--cut-cream); }
+  html.paper #btnStretch > b, html.paper #btnStretch.ink > b { font-size: 18px; text-shadow: none; color: var(--cut-cream); }
   html.paper #btnStretch small { font: 700 12.5px/1 var(--text); -webkit-text-stroke: 0; color: var(--cut-cream); }
 }
 @media (max-width: 639px), (max-height: 430px) and (min-width: 600px) { html.paper #pond.court #voice { bottom: 42px; } }
@@ -352,6 +354,14 @@ html.paper .leaf.blank:nth-child(n) { border-image-outset: 0 8px 0 10px; }
 html.paper :is(.hat, .leaf, .row):is(.no, .blank, .shy):nth-child(even) { border-image-source: var(--p-plate-3); }
 html.paper .row.shy > canvas, html.paper .hat.no canvas, html.paper .leaf.blank canvas { opacity: 1; }
 html.paper .row.seen { animation-name: none; }
+html.paper .row.seen > canvas { animation: seen-paper 1.2s ease-out; }
+/* a card that lies there with its edge towards you, and is turned over (seen, in style.css, blackens the picture, and here that is the whole card). ui.js waits for a name that begins with seen */
+@keyframes seen-paper {
+  0% { scale: 0.05 0.96; }
+  26% { scale: 1.14 1.08; }
+  44% { scale: 0.97 0.99; }
+  60%, 100% { scale: 1; }
+}
 
 /* the dark evening card that every picture lies on */
 html.paper :is(.row > canvas, .idea > canvas, .hat canvas, .leaf > canvas, .who > canvas, .reign > canvas, .lick canvas, .me > canvas, #gene canvas) { border: 0 solid transparent; border-image: var(--p-card-1) 0 fill / 0 / 3px stretch; }

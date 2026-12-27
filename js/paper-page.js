@@ -735,32 +735,65 @@
   };
   // More than a word or two, and low over the pond: there are the evening clouds, a house and a forest behind it.
   const line = (text, y) => TE.cut.ground && y > TE.cut.ground.hz - TE.cut.ground.W * 0.3 && /\S\s.{8}/.test(text);
+  // By how much a number has to be further up, so that it is not on top of how long your run is (powers.js), or of how much spawn there is.
+  let big = null; // the spawn: { x, y, z, half, t }
+  function above(p) {
+    const V = TE.scene,
+      half = String(p.text).length * p.size * 0.27 + 6,
+      d = V.disc,
+      foot = p.size * (p._strip === 1 || p._strip === 2 ? 0.45 : 0.1);
+    let up = 0;
+    if (d && V.t - d.t < 0.1 && Math.abs(p.x - d.x) < half + d.r && p.y < d.y + d.r + p.size * 0.8) up = p.y - d.y + d.r + foot;
+    if (big && Math.abs(V.t - big.t) < 0.1 && Math.abs(p.x - big.x) < half + big.half && p.y < big.y + big.z * 0.3 + p.size)
+      up = Math.max(up, p.y - big.y + big.z * 1.05 + foot);
+    return up > 0 && p.y - up > p.top ? up : 0;
+  }
   // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller. strip: across you, across her, a whole line, and what your
   // toads catch, which is written small and was lost among the flies by day. What you catch in a hurry is one number that grows and comes along, so it is asked again.
   function pop(c, p) {
     if (!on) return false;
     if (p._for !== p.text) {
       p._for = p.text;
-      if (!p._strip) p._strip = line(p.text, p.y) ? 1 : onYou(p.x, p.y) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
+      if (!p._strip) p._strip = p.prize || line(p.text, p.y) ? 1 : onYou(p.x, p.y) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
     }
-    const z = p.size * TE.cut.size(p.t / p.life);
-    word(c, p.x + p.dx, p.y + p.dy, p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
+    const z = p.size * TE.cut.size(p.t / p.life),
+      up = above(p);
+    p._up = p._up === undefined ? up : p._up + (up - p._up) * 0.25;
+    word(c, p.x + p.dx, p.y + p.dy - p._up, p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
     return true;
   }
+  const spawn = on ? { strip: 1 } : undefined; // how much of it there is, when the evening goes dark all round it (lives.js)
   // Every other line that somebody writes on the pond (scene.js, V.text). edge 0: it lies on a badge, and there it needs neither a shadow nor a strip.
   function word(c, x, y, text, z, col, o) {
     if (typeof o !== 'object') o = o === 0 ? { lift: 0 } : {};
+    if (o === spawn) big = { x, y, z, half: text.length * z * 0.27, t: TE.scene.t };
     if (o.lift === undefined && o.pale === undefined && o.strip === undefined) {
       const long = line(text, y);
       if (long || y > low()) o = { ...o, strip: long ? 1 : onYou(x, y) ? 2 : 0 };
     }
     TE.cut.text(c, x, y, text, z, col, o);
   }
+  // Two of them on top of each other: whoever began has had his say as soon as it can have been read, and the other one waits that long.
+  const READ = 0.9;
+  function turns(c, s, w, h) {
+    const m = c.getTransform(),
+      { dpr, says } = TE.scene,
+      a = (s._at = [m.e / dpr, m.f / dpr, w, h]);
+    for (const o of says) {
+      if (o === s) return false;
+      const b = o._at;
+      if (!b || Math.abs(a[0] - b[0]) > (a[2] + b[2]) / 2 - 10 || a[1] - h > b[1] - 6 || b[1] - b[3] > a[1] - 6) continue;
+      o.dur = Math.min(o.dur, Math.max(READ, o.t) + 0.2);
+      s.t = 0;
+      return true;
+    }
+  }
   // What somebody says. k: 0 to 1 while it comes and goes. It grows out of whoever says it; nobody can look through paper.
   function said(c, s, w, h, z, tail, k) {
     if (!on) return false;
     const q = clamp(k),
       now = 0.8 + q * 0.2; // that is how large scene.js has made it already
+    if (turns(c, s, w, h)) return true;
     if (q > 0.02) {
       c.globalAlpha = 1;
       c.scale(q / now, q / now);
@@ -858,6 +891,15 @@
     });
     return true;
   }
+  // It arrives too large, and beside her there is no room for that: whatever is one paper (x: its middle, half: how far it goes to either side) stays between the two sides of the pond.
+  function inside(c, x, y, half) {
+    if (!on) return;
+    const w = TE.scene.W / 2 - 5,
+      k = Math.min(1, w / half);
+    c.translate(clamp(x, 5 + half * k, 5 + w * 2 - half * k), y);
+    c.scale(k, k);
+    c.translate(-x, -y);
+  }
   // What it is that you have licked, and how far away. It is unfolded, and at the end it is torn in two and both halves drop. t: since it came, gone: since it went.
   // Where it stands and how large it is is said in moments.js (drawGlass), and here once more, in the same words.
   const RIP = 0.3;
@@ -865,12 +907,31 @@
     if (!on) return false;
     const { W, H, U } = TE.scene;
     if (t <= 0 || gone >= RIP) return true;
-    const z = clamp(U * 0.056, 20, 46),
+    let z = clamp(U * 0.056, 20, 46),
       ty = top + z * 0.7,
-      room = W - (W > 640 ? 26 : ty + z * 1.4 > H - 100 ? 190 : 100),
-      words = sentence(c, L.mark.name, z, room),
-      s = Math.min(1, ...words.map(q => room / width(c, q, z))),
-      mid = ty + ((words.length - 1) * z * s) / 2,
+      words,
+      s;
+    const room = W - (W > 640 ? 26 : ty + z * 1.4 > H - 100 ? 190 : 100),
+      fit = () => {
+        words = sentence(c, L.mark.name, z, room);
+        s = Math.min(1, ...words.map(q => room / width(c, q, z)));
+      },
+      foot = () => top + z * 1.75 + (words.length - 1) * z * s;
+    fit();
+    // It must not lie across your eyes: then it goes further up, over the rim of the picture, and two lines are written smaller as well. That is asked once, or it would go up and down as you breathe.
+    if (!L._up || L._up[2] !== U) {
+      const h = TE.scene.hero,
+        eyes = TE.toads.at(h, 'eyes', { ...TE.scene.where(h), size: h.size }),
+        above = Math.min(...eyes.map(e => e.y - (e.ry || e.rx))) - 4,
+        k = words.length > 1 && foot() > above ? Math.max(0.76, 18 / z) : 1;
+      L._up = [k, above, U];
+    }
+    if (L._up[0] < 1) {
+      z *= L._up[0];
+      fit();
+    }
+    ty = top + z * 0.7 - clamp(foot() - L._up[1], 0, z * 3);
+    const mid = ty + ((words.length - 1) * z * s) / 2,
       open = clamp(t / 0.13),
       write = () => {
         words.forEach((q, i) => word(c, L.x, ty + i * z * s, q, z * s, '#fff6d6', { strip: 2 })); // your tongue may be behind it
@@ -926,7 +987,8 @@
   // The narrator's strip is cut to his sentence. When it goes over two lines the browser would leave it as wide as there is room.
   if (on) {
     const v = doc.getElementById('voice'),
-      snug = () => {
+      climb = doc.getElementById('climb'),
+      snug = v => {
         v.style.width = '';
         const r = doc.createRange(),
           k = root.getComputedStyle(v),
@@ -936,7 +998,17 @@
           s = (v.offsetWidth && v.getBoundingClientRect().width / v.offsetWidth) || 1;
         if (b.height / s > z * 1.8) v.style.width = Math.ceil(b.width / s + 1 + parseFloat(k.paddingLeft) + parseFloat(k.paddingRight)) + 'px';
       };
-    new root.MutationObserver(snug).observe(v, { childList: true });
+    const voice = () => snug(v),
+      // and so is the name of what is next, up the side of the pond
+      names = () => {
+        for (const b of climb.querySelectorAll('.next b')) {
+          b.style.maxWidth = TE.scene.W - 80 + 'px';
+          snug(b);
+        }
+      },
+      both = () => (voice(), names());
+    new root.MutationObserver(voice).observe(v, { childList: true });
+    new root.MutationObserver(names).observe(climb, { childList: true, subtree: true });
     // At the start of the ending the bank is put away. Its place in the grid gets narrower and narrower (style.css), but it is a board and stays as wide as it was.
     const game = doc.getElementById('game'),
       bank = doc.getElementById('bank');
@@ -950,8 +1022,8 @@
       for (const [k, v] of Object.entries({ w, h, x: side ? 78 : 0, y: side ? 0 : 26 }))
         away && w && h ? game.style.setProperty('--shut-' + k, v + 'px') : game.style.removeProperty('--shut-' + k);
     }).observe(game, { attributes: true, attributeFilter: ['class'] });
-    root.addEventListener('resize', snug);
-    if (doc.fonts) doc.fonts.ready.then(snug);
+    root.addEventListener('resize', both);
+    if (doc.fonts) doc.fonts.ready.then(both);
   }
   // Between the eggs: strands of jelly, laid flat. list: [x0, y0, x1, y1, how wide, are they yours].
   function strand(c, x0, y0, x1, y1, w, mine) {
@@ -1116,6 +1188,8 @@
     part,
     once,
     told,
+    inside,
+    spawn,
     leave,
     unit,
     strand,

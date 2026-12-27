@@ -410,7 +410,7 @@
       const q = V.hero,
         z = clamp(U * 0.078, 22, 62) * (1 + (V.calm ? 0 : 0.14) * B.kick);
       c.globalAlpha = a;
-      V.text(c, q.x, Math.max(z * 1.1, whereOn(q, 'top', q, 14 + tall(q.hats)).y), `${TE.fmt(Math.ceil((B.n * B.said) / 12))} spawn`, z, '#fff6d6');
+      V.text(c, q.x, Math.max(z * 1.1, whereOn(q, 'top', q, 14 + tall(q.hats)).y), `${TE.fmt(Math.ceil((B.n * B.said) / 12))} spawn`, z, '#fff6d6', undefined, 0, TE.paperPage.spawn);
       c.globalAlpha = 1;
     }
   }
