@@ -3564,6 +3564,9 @@
     close() {
       sfx('d.dim');
     },
+    sky(s, c, W, H, U) {
+      if (s.mod !== 'moon') OUT.sun(c, H, U, s.mod === 'ember', s.k);
+    },
     // the Sun is low, and comes in from the side
     middle(s, c, W, H) {
       if (s.mod === 'moon' || OUT.evening(c, W, H, V.U, s.mod === 'ember', s.k)) return;

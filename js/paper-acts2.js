@@ -860,13 +860,13 @@
     let p = edges.get(key);
     if (p) return p;
     if (edges.size > 40) edges.clear();
-    const deep = U * { fire: [0.11, 0.076, 0.044], night: [0.15, 0.1, 0.05], rays: [0.034, 0.018, 0], leaves: [0.056, 0.034, 0] }[kind][j],
+    const deep = U * { fire: [0.092, 0.058, 0.026], night: [0.15, 0.1, 0.05], rays: [0.034, 0.018, 0], leaves: [0.056, 0.034, 0] }[kind][j],
       r = n => hash(n + frame * 97, 70 + j),
       L = [],
       wide = { fire: 0.075, night: 0.21, rays: 0.036, leaves: 0.068 }[kind] * U * (1 - j * 0.1),
       f = kind === 'fire',
       // once round: where, which way it goes there, how far that side comes in
-      sides = [[0, H, 1, 0, W, 0, -1, 1], [W, H, 0, -1, H, -1, 0, f ? 0.4 : 1], [W, 0, -1, 0, W, 0, 1, f ? -4 : 1], [0, 0, 0, 1, H, 1, 0, f ? 0.4 : 1]];
+      sides = [[0, H, 1, 0, W, 0, -1, 1], [W, H, 0, -1, H, -1, 0, f ? 0.4 : 1], [W, 0, -1, 0, W, 0, 1, 1], [0, 0, 0, 1, H, 1, 0, f ? 0.4 : 1]];
     let m = 0;
     for (const [x, y, dx, dy, l, nx, ny, k] of sides) {
       const n = Math.max(3, Math.round(l / wide)),
@@ -874,7 +874,8 @@
       for (let i = 0; i < n; i++, m++) {
         const u = i / n,
           v = (i + 1) / n;
-        if (f) {
+        if (f && ny > 0) L.push(at(u, -9)); // there is none at the top
+        else if (f) {
           // a lick of it, that leans to one side
           const a = lerp(u, v, 0.3 + 0.5 * r(m + 500)),
             q = (0.55 + 0.9 * r(m)) * (kind === 'fire' && dy ? 1 - 0.8 * (dy > 0 ? 1 - u : u) : 1);
@@ -1211,17 +1212,30 @@
   };
 
   /* ---------- gold ---------- */
-  // Low sun, whatever time it is. Half of it is behind the trees; five long strips of light, and what is left of it on the water.
+  // Whatever time it is, the Sun looks in from the side.
+  P.sun = (c, H, U, red, k) => {
+    if (!on()) return false;
+    const [a, b, d] = red ? ['#c4502a', '#e2803a', '#f3b566'] : ['#d9922c', '#efb83f', '#f8e0a0'],
+      r = U * 0.125,
+      x = lerp(-r * 1.7, r * 0.12, soft(clamp(k * 1.3))),
+      y = V.hz * H - U * 0.12,
+      e = thick() * 1.4,
+      turn = V.calm ? 0 : beat(2, 1.2) * 0.13;
+    lay(c, way(round(26, (q, i) => [x + Math.cos(q + turn) * r * (i & 1 ? 1.12 : i % 4 ? 1.36 : 1.55), y + Math.sin(q + turn) * r * (i & 1 ? 1.12 : i % 4 ? 1.36 : 1.55)])), a, e);
+    for (const [q, col] of [[1, b], [0.66, d]]) lay(c, way(round(19, (g, i) => [x + Math.cos(g) * r * q * (0.98 + 0.04 * hash(i, 12)), y + Math.sin(g) * r * q * (0.98 + 0.04 * hash(i, 13))])), col, e);
+    return true;
+  };
+  // Five long strips of light from there, and what is left of it on the water.
   P.evening = (c, W, H, U, red, k) => {
     if (!on()) return false;
     const y0 = V.hz * H,
       col = red ? ['#d9622c', '#ea8a3c', '#f3b566'] : ['#dfa236', '#efc05a', '#f7dc97'],
-      x = lerp(-0.25, 0.055, soft(clamp(k * 1.2))) * W,
-      y = y0 - U * 0.075;
+      x = 0,
+      y = y0 - U * 0.12;
     c.save();
     c.globalCompositeOperation = 'source-over';
     for (let i = 0; i < 5; i++) {
-      const a = -0.02 - i * 0.135,
+      const a = 0.16 - i * 0.135,
         w = 0.03 + (i % 2) * 0.026,
         l = W * 1.25 * clamp(k * 1.4 - i * 0.08);
       if (l < 9) continue;
@@ -1361,7 +1375,10 @@
         const j = Math.round(v * 14);
         return along(R.map(r => r[Math.min(13, j)]), w * 0.8, w * 0.8);
       });
-    lay(c, ways([...R.map(r => along(r, w * 1.15, w * 0.6)), ...bars]), '#efe6c8', e, { shade: 'rgba(6,18,24,.45)' });
+    // whoever is large sits in front of it
+    const h = V.hero,
+      low = r => (Math.abs(r[0][0] - h.x) < h.size * 0.86 ? r.filter(q => q[1] < h.y - h.size * 1.02) : r);
+    lay(c, ways([...R.map(r => along(low(r), w * 1.15, w * 0.6)), ...bars]), '#efe6c8', e, { shade: 'rgba(6,18,24,.45)' });
     c.restore();
     return true;
   };
