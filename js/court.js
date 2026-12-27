@@ -610,8 +610,8 @@
   function face(cv, id, w, h) {
     if (THING[id]) return P.icon(cv, h, TE.icons.UPS[id]);
     P.paint(cv, w, h, c => {
-      const k = h * (TE.toads.LOOKS[id].scale > 1.2 ? 0.55 : 0.62), // with room for a crown
-        y = id === 'surinam' ? 0.72 : id === 'flying' ? 0.8 : 0.88;
+      const k = Math.min(h * (TE.toads.LOOKS[id].scale > 1.2 ? 0.55 : 0.62), TE.paperToads.widest(id, w)), // with room for a crown
+        y = id === 'surinam' ? TE.paperToads.lying(0.72, 0.84) : id === 'flying' ? 0.8 : 0.88;
       TE.backdrop.pad(c, w / 2, h * 0.88, w * 0.44, null, { notch: -0.5 });
       TE.toads.drawToad(c, id, w / 2, h * y, k, { look: { x: 0.2, y: -0.1 }, hats: ['crown'] }, 2);
     });

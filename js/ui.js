@@ -84,8 +84,8 @@
   const FIT = { goliath: 0.74, bullfrog: 0.82, cane: 0.86, flying: 0.78, surinam: 0.9, axolotl: 0.82, clawed: 0.8, purple: 0.86 };
   function face(cv, id, w, h, pose = {}) {
     paint(cv, w, h, c => {
-      const k = h * 0.74 * (FIT[id] || 1),
-        y = id === 'surinam' ? h * 0.62 : id === 'flying' ? h * 0.74 : h * 0.84;
+      const k = Math.min(h * 0.74 * (FIT[id] || 1), TE.paperToads.widest(id, w)),
+        y = id === 'surinam' ? h * TE.paperToads.lying(0.62) : id === 'flying' ? h * 0.74 : h * 0.84;
       TE.backdrop.pad(c, w / 2, h * 0.86, w * 0.46, null, { notch: -0.5 });
       drawToad(c, id, w / 2, y, k, { look: { x: 0.2, y: -0.2 }, ...pose }, 2);
     });
@@ -117,7 +117,7 @@
           c,
           X.TOAD[u.who] ? u.who : 'you',
           size / 2,
-          u.who === 'surinam' ? size * 0.64 : size * 0.8,
+          u.who === 'surinam' ? size * TE.paperToads.lying(0.64) : size * 0.8,
           size * 0.66 * (FIT[u.who] || 1),
           { look: { x: 0, y: -0.3 } },
           2

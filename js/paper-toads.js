@@ -1057,6 +1057,10 @@
   P.high = (id, hats) => (TE.toads.cutOut(id) ? (12 - T().casts[id].hat[1] + TE.toads.tall(hats)) / 100 : 0);
   // On a page there is as much room as a painted toad took up, and he had shorter arms. So by how much is this one smaller there?
   const PAGE = 0.72;
+  // As large as he can be in a picture that is so wide, with all of his toes on it.
+  P.widest = (id, w) => (T().casts[id] && TE.sheets.any ? ((w / 2 - 1) * 100) / (T().casts[id].half * PAGE) : Infinity);
+  // Where the ground is in a picture of the one who lies flat, in shares of its height. was: for the painted one, whose middle was there.
+  P.lying = (was, now = 0.79) => (TE.toads.cutOut({ id: 'surinam' }) ? now : was);
   P.room = id => (TE.toads.cutOut(id) ? PAGE : 1);
   // Your face, very near, with something on its nose at x, y (the first postcard, ui.js).
   P.card = function (c, id, x, y, hats) {
