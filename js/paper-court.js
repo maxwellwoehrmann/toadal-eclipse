@@ -19,6 +19,8 @@
     return S.has(id);
   };
   if (S) S.first(save => (save && save.run && save.run.court ? ['court'] : []));
+  // Somebody can arrive at any time, but not before everything has been looked at once.
+  V.join('step', () => asked || V.t < 4 || on('court.collar'));
   const air = (q, x) => ({ z: TE.light.zone(q), u: V.W ? clamp(x / V.W) : 1 });
 
   /* ---------- in the water ---------- */
@@ -84,13 +86,17 @@
       out = [];
     [-1, 1].forEach((d, side) => {
       for (const [from, to] of TORN[side]) {
-        const L = a.trail.filter(p => p.t >= from * life && p.t <= to * life);
-        if (L.length < 3) continue;
-        const line = L.map(p => {
+        // paper does not go round a corner: where he turned, another one begins
+        const runs = [[]];
+        let was = null;
+        for (const p of a.trail) {
+          if (p.t < from * life || p.t > to * life) continue;
+          if (was && was.dx * p.dx + was.dy * p.dy < 0.85) runs.push([]);
+          was = p;
           const o = a.size * 0.24 + (ice ? 0 : p.t * U * 0.055);
-          return [p.x - p.dy * d * o - p.dx * a.size * 0.1, p.y + p.dx * d * o * (ice ? 0.3 : 0.45)];
-        });
-        out.push(sliver(line, Math.max(1.6, a.size * 0.062 * (1 - ((from + to) / 2) * 0.62))));
+          runs[runs.length - 1].push([p.x - p.dy * d * o - p.dx * a.size * 0.1, p.y + p.dx * d * o * (ice ? 0.3 : 0.45)]);
+        }
+        for (const line of runs) if (line.length > 2) out.push(sliver(line, Math.max(1.6, a.size * 0.062 * (1 - ((from + to) / 2) * 0.62))));
       }
     });
     if (out.length) lay(c, out, TE.light.col(ice ? '#f4f8f4' : '#dcebdc', TE.light.zone({ v: a.v === undefined ? 1 : a.v })));
@@ -151,5 +157,5 @@
 
   /* ---------- the two who are not frogs ---------- */
   // How high their small canvas has to be, in shares of how large they are: a stork who is a king has a crown on his head.
-  P.room = was => (S && S.any && S.has('king.crown') ? 1.5 : was);
+  P.room = was => (S && S.any ? 1.5 : was);
 })(typeof window !== 'undefined' ? window : globalThis);
