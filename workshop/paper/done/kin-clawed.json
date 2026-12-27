@@ -1,0 +1,41 @@
+{
+ "key": "kin-clawed",
+ "passed": false,
+ "state": "First round, handed in by the artist. NOT a pass: nobody but the artist has looked at it. castcheck.js says 'everything fits' from the scissors. Out of the baked sheets it reports 123 dots along the lip and a leg (wobble of the scissors at another size).",
+ "files": [
+  "things/kin-axolotl-golden-0.js",
+  "things/kin-clawed.js",
+  "things/kin-clawed.data.json",
+  "proof/kin-clawed.page.js",
+  "bake/kin-clawed-L-clawed.json",
+  "bake/kin-clawed.json",
+  "out/kin-clawed-1.webp",
+  "out/kin-clawed-2.webp",
+  "out/kin-clawed-L-clawed-2.webp",
+  "out/kin-clawed-L-clawed-3.webp",
+  "out/kin-clawed-L-clawed.json",
+  "out/kin-clawed.json"
+ ],
+ "proof": [
+  "proof/kin-clawed-1.jpg",
+  "proof/kin-clawed-2.jpg"
+ ],
+ "kb": "Pond, far and face 105 KB (density 1) or 195 KB (density 2). The big one 229 or 361 KB, loaded only while one plays as it.",
+ "numbers": {
+  "root": [
+   -0.4,
+   -24
+  ],
+  "box": [
+   -144,
+   -130,
+   144,
+   102
+  ],
+  "clawed.eats": "both, left, right; whole pictures",
+  "clawed.helmet, clawed.L.helmet": "on; laid over her, box -60,-112,60,-16; the glass is an ellipse round 0.6,-68, 54 wide and 37 high each way",
+  "clawed.L.wart": "stitches instead of warts"
+ },
+ "left_out": "No sac. No tongue in her open mouth, for she has none; whoever plays as her borrows one.",
+ "weak": "She hovers: on a lily leaf (as the big one) her belly is 36 units over it. Round eyes without lids over a wide open mouth look shocked."
+}

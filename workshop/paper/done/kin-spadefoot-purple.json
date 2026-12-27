@@ -1,0 +1,57 @@
+{
+ "key": "kin-spadefoot-purple",
+ "passed": false,
+ "state": "Spadefoot: first round, unchanged. Purple frog: second round, cut anew after it had been an ape. The second one has been looked at by nobody but the artist.",
+ "files": [
+  "bake/kin-spadefoot-purple-L-purple.json",
+  "bake/kin-spadefoot-purple-L-spadefoot.json",
+  "bake/kin-spadefoot-purple.json",
+  "out/kin-spadefoot-purple-1.webp",
+  "out/kin-spadefoot-purple-2.webp",
+  "out/kin-spadefoot-purple-L-purple-2.webp",
+  "out/kin-spadefoot-purple-L-purple-3.webp",
+  "out/kin-spadefoot-purple-L-purple.json",
+  "out/kin-spadefoot-purple-L-spadefoot-2.webp",
+  "out/kin-spadefoot-purple-L-spadefoot-3.webp",
+  "out/kin-spadefoot-purple-L-spadefoot.json",
+  "out/kin-spadefoot-purple.json",
+  "proof/kin-spadefoot-purple.page.js",
+  "things/kin-spadefoot-purple-2.js",
+  "things/kin-spadefoot-purple.data.json",
+  "things/kin-spadefoot-purple.js"
+ ],
+ "proof": [
+  "proof/kin-spadefoot-purple-1.jpg",
+  "proof/kin-spadefoot-purple-2.jpg"
+ ],
+ "kb": "Pond, telephone and faces: 189 KB with one dot a px, 343 with two. purple-2 188 KB. purple-3 311 KB. spadefoot-2 306 KB. spadefoot-3 500 KB. things/kin-spadefoot-purple.data.json 27 KB.",
+ "left_out": "No arrive pictures as things of their own: they are made of the animal, mud.heap and mud.lip at the depths in the data (mud). The heap of the purple frog lies 17 units further to the right than the animal (mud.purple.x), because it has turned half away and its body is not in the middle. mud.dome is not drawn. No warts was the wish for the purple frog; it has 68 places all the same, for the achievements, and none as long as nobody has earned any. Not tried in a browser.",
+ "numbers": {
+  "mouth levels": [
+   0,
+   0.2,
+   0.4,
+   0.6,
+   0.8,
+   1
+  ],
+  "castcheck, drawings and baked": "everything fits, both",
+  "width x height": {
+   "spadefoot": "198 x 134",
+   "purple": "239 x 124, from -99 to 137"
+  },
+  "warts": {
+   "spadefoot": 68,
+   "purple": 68
+  },
+  "longest ruled stretch of the tongue": {
+   "spadefoot": 26,
+   "purple": 22,
+   "limit": 33
+  },
+  "air between tongue and eyes, near / far, units": {
+   "spadefoot": "13.7 / 10.8",
+   "purple": "14.1 / 12.4"
+  }
+ }
+}

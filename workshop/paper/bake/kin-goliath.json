@@ -1,0 +1,9 @@
+[
+  {"id":"goliath.P.rest","px":360.36,"as":"goliath.P.rest"},
+  {"id":"goliath.P.open","px":360.36,"as":"goliath.P.open"},
+  {"id":"goliath.P.sunk","px":360.36,"as":"goliath.P.sunk"},
+  {"id":"goliath.P.hang","px":360.36,"as":"goliath.P.hang"},
+  {"id":"goliath.P.low","px":360.36,"as":"goliath.P.low"},
+  {"id":"goliath.far","px":76.36,"as":"goliath.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"goliath.head","px":44,"as":"goliath.head","margin":40}
+]

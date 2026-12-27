@@ -1,0 +1,18 @@
+[
+  {"id":"spadefoot.L.body","px":354.2,"as":"body"},
+  {"id":"spadefoot.L.hung","px":354.2,"as":"hung"},
+  {"id":"spadefoot.L.arms","px":354.2,"as":"arms"},
+  {"id":"spadefoot.L.sac","px":354.2,"as":"sac"},
+  {"id":"spadefoot.L.jaw","px":354.2,"as":"jaw"},
+  {"id":"spadefoot.L.mouth","px":354.2,"as":"mouth"},
+  {"id":"spadefoot.L.shade","px":354.2,"as":"shade"},
+  {"id":"spadefoot.L.head","px":354.2,"as":"head"},
+  {"id":"spadefoot.L.lip","px":354.2,"as":"lip"},
+  {"id":"spadefoot.L.eye0","px":75.9,"as":"eye0"},
+  {"id":"spadefoot.L.eye1","px":75.9,"as":"eye1"},
+  {"id":"spadefoot.L.legs","px":354.2,"as":"legs"},
+  {"id":"spadefoot.L.toeL","px":354.2,"as":"toeL"},
+  {"id":"spadefoot.L.toeR","px":354.2,"as":"toeR"},
+  {"id":"spadefoot.L.last","px":151.8,"as":"last"},
+  {"id":"spadefoot.L.wart","px":22.77,"as":"wart"}
+]

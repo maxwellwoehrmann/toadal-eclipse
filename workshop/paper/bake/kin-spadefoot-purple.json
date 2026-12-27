@@ -1,0 +1,20 @@
+[
+  {"id":"spadefoot.P.rest","px":380.52,"as":"spadefoot.P.rest"},
+  {"id":"spadefoot.P.open","px":380.52,"as":"spadefoot.P.open"},
+  {"id":"spadefoot.P.puff","px":380.52,"as":"spadefoot.P.puff"},
+  {"id":"spadefoot.P.sunk","px":380.52,"as":"spadefoot.P.sunk"},
+  {"id":"spadefoot.P.hang","px":380.52,"as":"spadefoot.P.hang"},
+  {"id":"spadefoot.P.peek","px":380.52,"as":"spadefoot.P.peek"},
+  {"id":"spadefoot.far","px":106.33,"as":"spadefoot.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"spadefoot.head","px":44,"as":"spadefoot.head","margin":40},
+  {"id":"purple.P.rest","px":415.8,"as":"purple.P.rest"},
+  {"id":"purple.P.open","px":415.8,"as":"purple.P.open"},
+  {"id":"purple.P.sunk","px":415.8,"as":"purple.P.sunk"},
+  {"id":"purple.P.hang","px":415.8,"as":"purple.P.hang"},
+  {"id":"purple.far","px":87.87,"as":"purple.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"purple.head","px":44,"as":"purple.head","margin":40},
+  {"id":"mud.heap","px":342},
+  {"id":"mud.lip","px":342},
+  {"id":"mud.bits","px":30},
+  {"id":"mud.z","px":39}
+]

@@ -1,0 +1,11 @@
+[
+ {"id":"icon.ui.spawn","px":30},
+ {"id":"icon.ui.lock","px":46},
+ {"id":"icon.ui.wart","px":36},
+ {"id":"icon.ui.wart.none","px":36},
+ {"id":"icon.ui.star","px":30},
+ {"id":"icon.ui.star.none","px":30},
+ {"id":"icon.ui.card","px":44},
+ {"id":"icon.ui.book","px":44},
+ {"id":"icon.ui.heart","px":40}
+]

@@ -1,0 +1,63 @@
+{
+ "key": "kin-glass-flying",
+ "passed": false,
+ "state": "First round, handed in by the artist. NOT a pass: nobody but the artist has looked at it. castcheck.js says 'everything fits' for both, from the scissors. Out of the baked sheets it reports edges: glass 26 dots (25 are allowed), flying 228 along the white front; both are the wobble of the scissors at another size, not a picture in the wrong place.",
+ "files": [
+  "things/kin-axolotl-golden-0.js",
+  "things/kin-glass-flying.js",
+  "things/kin-glass-flying2.js",
+  "things/kin-glass-flying.data.json",
+  "proof/kin-glass-flying.page.js",
+  "bake/kin-glass-flying-L-flying.json",
+  "bake/kin-glass-flying-L-glass.json",
+  "bake/kin-glass-flying.json",
+  "out/kin-glass-flying-1.webp",
+  "out/kin-glass-flying-2.webp",
+  "out/kin-glass-flying-L-flying-2.webp",
+  "out/kin-glass-flying-L-flying-3.webp",
+  "out/kin-glass-flying-L-flying.json",
+  "out/kin-glass-flying-L-glass-2.webp",
+  "out/kin-glass-flying-L-glass-3.webp",
+  "out/kin-glass-flying-L-glass.json",
+  "out/kin-glass-flying.json"
+ ],
+ "proof": [
+  "proof/kin-glass-flying-1.jpg",
+  "proof/kin-glass-flying-2.jpg"
+ ],
+ "kb": "Pond, far and faces of both 275 KB (density 1) or 538 KB (density 2); a fifth of it is the glider, four whole pictures. The big glass frog 229 or 357 KB, the big flying frog 277 or 437 KB, loaded only while one plays as it.",
+ "numbers": {
+  "glass": {
+   "root": [
+    -1,
+    -32
+   ],
+   "lunch: middle": [
+    10.4,
+    -15.6
+   ],
+   "tongue times his": 0.65
+  },
+  "flying": {
+   "root": [
+    -1,
+    -54
+   ],
+   "tongue times his": 0.6,
+   "box": [
+    -140,
+    -138,
+    140,
+    114
+   ]
+  },
+  "glass.clear": "rest, shut; the whole frog in tracing paper, laid over glass.P.rest, which fades",
+  "glass.lunch": "lunch; the fly alone, where it is in her; point waist",
+  "glass.P.drop": "she rests; five patches",
+  "flying.glide": "right, left, rightopen, leftopen; box -124,-138,124,60; point mouth",
+  "flying.slap": "down, left, right; patches; box -118,-66,118,40",
+  "tongues": "in the data file, for glass and flying"
+ },
+ "left_out": "flying.umbrellas is not a picture of its own: the sitting frog has its feet folded open, four fans.",
+ "weak": "Her heart is brick red under tracing paper; at 28 px it is a dark dot. On the flying frog's white front the warts are pale knobs. Out of the funnel an empty mouth laughs: only for who is tickled, as with all the others."
+}

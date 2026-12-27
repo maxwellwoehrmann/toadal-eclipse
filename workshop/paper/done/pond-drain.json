@@ -1,0 +1,14 @@
+{
+ "key": "pond-drain",
+ "passed": false,
+ "state": "Finished by the one who made it: drawn, in the game, looked at in the browser. NOT a pass: nobody else has looked at it yet.",
+ "finished_before": false,
+ "files": [
+  "/tmp/claude-0/s/873851976867/scratchpad/w/pond/js/paper-ponds.js"
+ ],
+ "proof": [
+  "/home/user/toadal-eclipse/workshop/paper/proof/pond-drain.jpg",
+  "/home/user/toadal-eclipse/workshop/paper/proof/pond-phone.jpg"
+ ],
+ "notes": "No sheets: the old drawing is cut with scissors by code, some pieces of it are new. First round."
+}

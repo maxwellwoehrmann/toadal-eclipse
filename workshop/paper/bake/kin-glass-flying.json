@@ -1,0 +1,20 @@
+[
+  {"id":"glass.P.rest","px":287.28,"as":"glass.P.rest"},
+  {"id":"glass.P.open","px":287.28,"as":"glass.P.open"},
+  {"id":"glass.P.puff","px":287.28,"as":"glass.P.puff"},
+  {"id":"glass.P.sunk","px":287.28,"as":"glass.P.sunk"},
+  {"id":"glass.P.hang","px":287.28,"as":"glass.P.hang"},
+  {"id":"glass.P.drop","px":287.28,"as":"glass.P.drop"},
+  {"id":"glass.clear","px":287.28,"as":"glass.clear"},
+  {"id":"glass.lunch","px":43.09,"as":"glass.lunch"},
+  {"id":"glass.far","px":109.95,"as":"glass.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"glass.head","px":44,"as":"glass.head","margin":40},
+  {"id":"flying.P.rest","px":350.28,"as":"flying.P.rest"},
+  {"id":"flying.P.open","px":350.28,"as":"flying.P.open"},
+  {"id":"flying.P.sunk","px":350.28,"as":"flying.P.sunk"},
+  {"id":"flying.P.hang","px":350.28,"as":"flying.P.hang"},
+  {"id":"flying.glide","px":310.25,"as":"flying.glide"},
+  {"id":"flying.slap","px":295.24,"as":"flying.slap"},
+  {"id":"flying.far","px":83,"as":"flying.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"flying.head","px":44,"as":"flying.head","margin":40}
+]

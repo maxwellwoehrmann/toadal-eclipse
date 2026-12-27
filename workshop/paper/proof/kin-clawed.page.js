@@ -1,0 +1,9 @@
+/* The proof pages of the parcel kin-clawed. The machine is in kin-glass-flying.page.js.
+     node kin-clawed.page.js 1 out.jpg     the mouths: put together out of its parts as the game does it, and the same small. It has no tongue
+     node kin-clawed.page.js 2 out.jpg     the line-up beside the others, black, how it shovels food in, the helmet, far cuts and faces */
+const { mouths, pages, lineup, little } = require('./kin-glass-flying.page.js'), out = process.argv[3] || 'kin-clawed-' + (process.argv[2] || 1) + '.jpg';
+if (process.argv[2] !== '2') mouths({ clawed: { name: 'Clawed frog', z: 0.5, big: 1 } }, () => [['shut', {}, {}], ['0.2', { open: 0.2 }, { open: 0.2 }], ['0.4', { open: 0.4 }, { open: 0.4 }], ['0.7', { open: 0.7 }, { open: 0.7 }], ['1', { open: 1 }, { open: 1 }], ['swallowing', { sink: [1, 1], wings: 0.8 }, { sink: 'both' }]], out, 400, 340);
+else pages((at, KIT, CAST) => [...lineup(at, KIT, ['clawed', 'surinam', 'glass', 'you', 'common0', 'redeye0', 'dart0'], 'Clawed frog'),
+  ['At rest; the five patches: shut (a pale film slides over: it has no lids), left, right, up; 110 px for 100 units', 210, (g, y) => ['rest', 'shut', 'left', 'right', 'up'].forEach((f, i) => at(g, 'clawed.P.rest@' + f, 180 + i * 380, y + 150, 1.1))],
+  ['It has no tongue and shovels: clawed.eats@both, left, right. Then half and wide open from the pond, and sunk', 210, (g, y) => ['clawed.eats@both', 'clawed.eats@left', 'clawed.eats@right', 'clawed.P.open@half', 'clawed.P.open@all', 'clawed.P.sunk'].forEach((n, i) => at(g, n, 160 + i * 332, y + 150, 1.05))],
+  ['The water in a diving helmet (clawed.helmet laid over it); hanging and thrown', 270, (g, y) => { [1.6, 0.7, 0.3].forEach((k, i) => { const x = 220 + i * 260, Y = y + 200; at(g, 'clawed.P.rest', x, Y, k); at(g, 'clawed.helmet', x, Y, k); }); [1, 2].forEach((n, i) => at(g, 'clawed.P.hang@hang' + n, 1200 + i * 330, y + 130, 1.2)); }], little(at, KIT, CAST, ['clawed'], 1000)], out);

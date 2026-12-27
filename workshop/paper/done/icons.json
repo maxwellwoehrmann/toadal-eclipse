@@ -1,0 +1,37 @@
+{
+ "key": "icons",
+ "passed": false,
+ "state": "Second round: nobody laughs, and the weakest have been cut again (proof/icons-5-second.jpg).",
+ "what": "31 single improvements, 9 signs, the croak button with four pictures of the throat, the parcel. The 84 improvements of a kind are its face with one to six holes punched in the card, by the game.",
+ "files": [
+  "things/icons-0.js",
+  "things/icons-1.js",
+  "things/icons-2.js",
+  "bake/icons-bake.js",
+  "bake/icons-croak.json",
+  "bake/icons-first.json",
+  "bake/icons-later.json",
+  "bake/icons-present.json",
+  "bake/icons-ui.json",
+  "out/icons-croak-2.webp",
+  "out/icons-croak.json",
+  "out/icons-first-2.webp",
+  "out/icons-first.json",
+  "out/icons-later-2.webp",
+  "out/icons-later.json",
+  "out/icons-present-1.webp",
+  "out/icons-present-2.webp",
+  "out/icons-present.json",
+  "out/icons-ui-2.webp",
+  "out/icons-ui.json"
+ ],
+ "proof": [
+  "proof/icons-1.jpg",
+  "proof/icons-2.jpg",
+  "proof/icons-3-shop.jpg",
+  "proof/icons-4-phone.jpg",
+  "proof/icons-5-phone.jpg",
+  "proof/icons-5-second.jpg"
+ ],
+ "kb": "1 KB with one dot a px, 134 with two"
+}

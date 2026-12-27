@@ -23,3 +23,7 @@
 - Nobody pushes, merges, touches another branch, opens a pull request or publishes anything.
 - The machine has four cores and seven people: `nice -n 10` before anything heavy, one browser at a time, no command over a minute (split it), no servers left running, stop only what you started. Your scratch files go into the scratch folder you are given.
 - The report, one page: what is done, what is missing, what looks weak, files and commits, which pictures to look at (full paths), measured numbers, what was not tested.
+
+## The second wave (27 December, evening)
+All first tracks are together on the branch `paper-all` (worktree `/tmp/claude-0/s/873851976867/scratchpad/w/all`): start from there, `git merge paper-all` into your own branch if you have one. `node workshop/paper/leftovers.js <edition> late mid8b early6 acts moons finale` says who still paints by hand, by file and function: that list goes to nothing but shadows and threads. Every family has its paragraph in PLAN.md, chapter 3, with sizes and what to look out for: read it before you cut.
+In the second wave one person does both, pictures and engine. New files: `js/paper-guests.js`, `js/paper-court.js`, `js/paper-lives.js`, `js/paper-end.js`, `js/paper-susan.js` (put them in index.html and in the list of tools/check.js yourself).

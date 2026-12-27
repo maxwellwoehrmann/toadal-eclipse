@@ -1,0 +1,36 @@
+{
+ "key": "deliveries",
+ "passed": false,
+ "state": "Second round: nobody laughs, and the weakest have been cut again (proof/icons-5-second.jpg).",
+ "what": "Four cows, King Log, King Stork, crown, lamp, sandwich.",
+ "files": [
+  "things/deliveries.js",
+  "bake/deliveries-cow.json",
+  "bake/deliveries-lamp.json",
+  "bake/deliveries-log.json",
+  "bake/deliveries-sandwich.json",
+  "bake/deliveries-stork.json",
+  "out/deliveries-cow-1.webp",
+  "out/deliveries-cow-2.webp",
+  "out/deliveries-cow.json",
+  "out/deliveries-lamp-1.webp",
+  "out/deliveries-lamp-2.webp",
+  "out/deliveries-lamp.json",
+  "out/deliveries-log-1.webp",
+  "out/deliveries-log-2.webp",
+  "out/deliveries-log.json",
+  "out/deliveries-sandwich-1.webp",
+  "out/deliveries-sandwich-2.webp",
+  "out/deliveries-sandwich.json",
+  "out/deliveries-stork-1.webp",
+  "out/deliveries-stork-2.webp",
+  "out/deliveries-stork.json"
+ ],
+ "proof": [
+  "proof/deliveries-1.jpg",
+  "proof/deliveries-2-arriving.jpg",
+  "proof/deliveries-3-parcel.jpg",
+  "proof/icons-5-second.jpg"
+ ],
+ "kb": "76 KB with one dot a px, 145 with two"
+}

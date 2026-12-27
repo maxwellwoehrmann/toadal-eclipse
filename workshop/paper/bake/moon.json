@@ -1,0 +1,9 @@
+[
+ {"id":"moon.disc@dawn","px":248},
+ {"id":"moon.disc@noon","px":248},
+ {"id":"moon.disc@dusk","px":248},
+ {"id":"moon.disc@night","px":248},
+ {"id":"moon.eye.l","px":72},
+ {"id":"moon.eye.r","px":78},
+ {"id":"moon.mouth","px":62}
+]
