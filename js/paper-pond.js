@@ -1670,6 +1670,35 @@
     return true;
   };
 
+  // Is there water in this place? In the desert and on the frozen lake there is not much of it.
+  let probe = null;
+  P.deep = (x, y) => {
+    const g = P.now && P.now.g;
+    if (!g || !g.kind.pool || !g.pool) return true;
+    if (!probe) probe = document.createElement('canvas').getContext('2d');
+    return probe.isPointInPath(g.pool, x, y);
+  };
+  // So whoever has to lie in some has a hole of their own: its edge, which is thick, and the water, a little lower.
+  const HOLE = [[-0.98, 0.1], [-0.84, -0.62], [-0.36, -0.94], [0.22, -1], [0.74, -0.74], [1, -0.16], [0.9, 0.5], [0.46, 0.92], [-0.12, 1], [-0.66, 0.78]];
+  P.hole = (c, x, y, r, high) => {
+    if (!P.now) return;
+    const L = P.now.list,
+      d = r * 0.045,
+      lay = (k, dx, dy, col) => {
+        c.beginPath();
+        HOLE.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](x + a * r * k + dx, y + b * high * k + dy));
+        c.closePath();
+        c.fillStyle = col;
+        c.fill();
+      };
+    lay(1.07, 0, 0, mix(P.now.light, L.sheets[0], 0.35));
+    lay(1, 0, 0, L.sheets[4]);
+    c.save();
+    c.clip();
+    lay(1, -d * 0.7, d * 1.6, L.sheets[2]);
+    c.restore();
+  };
+
   // Light, on the water or in the air: three flat sheets of it, one on the other, cut by hand. No glow has ever been cut out of paper.
   P.gleam = (c, x, y, r, k, col, high = 0.42) => {
     if (!P.now) return false;

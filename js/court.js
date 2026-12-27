@@ -50,11 +50,13 @@
     q.u = q.x / V.W;
   };
   const reigns = who => q => {
-    const one = { id: q.id, u: 0.5, v: THRONE },
+    const own = TE.paperToads.sat && TE.paperToads.THRONES[who], // out of paper they have a place that nobody else has (paper-toads.js)
+      v = own ? own[1] : THRONE,
+      one = { id: q.id, u: 0.5, v },
       d = who === 'king' ? -1 : 1;
     V.seat(one); // as large as the family would be there, and then a little larger
     const far = V.leafOf(V.hero).rx - V.hero.size * 0.06;
-    Object.assign(q, { x: V.hero.x + d * far, v: THRONE, y: V.waterY(THRONE), size: clamp(one.size * 1.2, V.U * 0.1, V.U * 0.15) });
+    Object.assign(q, { x: own ? own[0] * (V.W - (V.lane ? 40 : 0)) : V.hero.x + d * far, v, y: V.waterY(v), size: clamp(one.size * 1.2, V.U * 0.1, V.U * 0.15) });
     q.u = q.x / (V.W - (V.lane ? 40 : 0));
   };
   function newcomer(who, id, i) {

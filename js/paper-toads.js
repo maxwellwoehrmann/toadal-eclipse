@@ -988,15 +988,17 @@
       [[0.5, -1], [0.3, -0.76], [0.38, -0.6], [-0.02, -0.42]],
       [[0.86, 0.06], [0.52, -0.12], [0.4, -0.3], [-0.02, -0.42]]
     ];
+  // How high his ice is, in units. Over somebody who lies in the water it is only a sheet.
+  const thickOf = (q, A) => Math.min(-A.top[1] + 6, 126) * (swims(q) ? FLAT : 1);
   function block(q, px, much) {
     const n = (q.i || 0) % BLOCKS.length,
-      key = 'ice' + [q.id, n, much, px.toFixed(2)],
+      key = 'ice' + [q.id, n, much, px.toFixed(2), swims(q)],
       old = pile().get(key);
     if (old) return old;
     const A = T().casts[q.id],
       u = px / 100,
       w = Math.min(A.half * 1.03, 112) * u,
-      h = Math.min(-A.top[1] + 6, 126) * u,
+      h = thickOf(q, A) * u,
       x = Math.ceil(w * 1.1 + 3),
       y = Math.ceil(h * 1.12 + 3),
       low = Math.max(1, ((A.low + 5) * u) / (0.21 * h)), // down to the tips of his fingers
@@ -1064,7 +1066,7 @@
       dots = Math.hypot(m.a, m.b),
       s = block(q, snug(q.id, long * dots), Math.round(o.fill * 4)),
       w = (Math.min(A.half * 1.03, 112) * long) / 100,
-      h = (Math.min(-A.top[1] + 6, 126) * long) / 100,
+      h = (thickOf(q, A) * long) / 100,
       broke = o.since >= 0 && o.since < 0.2;
     c.save();
     if (!broke && o.back < 1) {
@@ -1109,21 +1111,25 @@
   // corners of the pond, but worked out in such a way that in a full one, on a telephone and on a large screen, everybody can be seen, and so can you.
   // A kind that is not in here stays where it was.
   const PLACES = {
-    common: [[0.392, -0.02], [0.616, -0.02], [0.84, -0.02], [0.728, -0.02], [0.285, -0.02]], // the last one used to be behind your hat, and it looked as if that had a tongue
-    peeper: [[0.217, 0.168], [0.268, 0.21], [0.118, 0.18], [0.148, 0.383], [0.182, 0.137]],
-    redeye: [[0.722, 0.138], [0.915, 0.234], [0.953, 0.157], [0.799, 0.208]],
-    bullfrog: [[0.92, 0.507], [0.952, 0.657], [0.904, 0.8]],
-    dart: [[0.125, 0.117], [0.26, 0.112], [0.059, 0.175], [0.32, 0.123]],
-    surinam: [[0.76, 0.715], [0.274, 0.462], [0.818, 0.53]],
-    wood: [[0.785, 0.086], [0.871, 0.125], [0.672, 0.079]],
-    cane: [[0.168, 0.345], [0.035, 0.353], [0.162, 0.621], [0.04, 0.517], [0.046, 0.709]],
-    spadefoot: [[0.289, 0.879], [0.218, 1.041], [0.041, 0.846]],
-    glass: [[0.712, 0.236], [0.857, 0.251], [0.792, 0.45]],
-    goliath: [[0.13, 0.11], [0.95, 0.111]],
-    clawed: [[0.964, 0.325], [0.041, 0.117]],
-    axolotl: [[0.769, 1.039], [0.907, 1.083], [0.623, 1.031]],
-    purple: [[0.265, 0.812]]
+    // the last one used to be behind your hat, and it looked as if that had a tongue
+    common: [[0.392, -0.02], [0.64, -0.02], [0.845, -0.02], [0.743, -0.02], [0.285, -0.02]],
+    peeper: [[0.177, 0.283], [0.265, 0.248], [0.15, 0.327], [0.11, 0.339], [0.113, 0.102]],
+    redeye: [[0.7, 0.209], [0.863, 0.206], [0.952, 0.136], [0.73, 0.306]],
+    bullfrog: [[0.972, 0.562], [0.903, 0.68], [0.873, 0.78]],
+    dart: [[0.083, 0.123], [0.169, 0.099], [0.047, 0.157], [0.273, 0.097]],
+    surinam: [[0.811, 0.481], [0.263, 0.375], [0.915, 0.337]],
+    wood: [[0.728, 0.076], [0.873, 0.107], [0.668, 0.077]],
+    cane: [[0.126, 0.28], [0.036, 0.317], [0.151, 0.552], [0.043, 0.462], [0.046, 0.63]],
+    spadefoot: [[0.243, 0.776], [0.264, 1.038], [0.046, 0.76]],
+    glass: [[0.675, 0.117], [0.849, 0.226], [0.799, 0.331]],
+    goliath: [[0.138, 0.096], [0.951, 0.104]],
+    clawed: [[0.919, 0.189], [0.054, 0.1]],
+    axolotl: [[0.76, 1.046], [0.902, 1.09], [0.619, 1.042]],
+    purple: [[0.228, 0.699]]
   };
+  // And whoever reigns has a place that nobody else has: beside you, a little further back, with nobody in front of his face, his crown or his belly, and
+  // nobody's face behind the crown. It is kept free while there is no king.
+  P.THRONES = { king: [0.225, 0.199], queen: [0.794, 0.196] };
   P.sit = function (seats) {
     if (!TE.sheets || !TE.sheets.any) return seats;
     P.sat = true;
@@ -1147,6 +1153,34 @@
     return true;
   };
 
+  /* ---------- the one who lies in the water ---------- */
+  // She was a sticker on the pond. So whatever of her is under water is laid down before anybody else is, half clear, and it is never in front of a
+  // neighbour; and her back, which is dry, comes when it is her turn. As soon as she leaves the water she is all one picture again.
+  const FLAT = 0.76; // so much flatter than from straight above (kin-redeye-surinam-2.js)
+  const swims = (P.swims = q => has(q.id + '.W.rest') && !q.hero && !q.at && !q.away && !q.on && !q.up && !q.hidden && !(q.hop > 1) && !q.dropY && !q.home);
+  P.under = function (c) {
+    const V = TE.scene;
+    for (const q of V.toads) {
+      if (!swims(q) || !TE.sheets.ready(smallSheet(q.id))) continue;
+      const long = q.size * T().casts[q.id].fit,
+        x = q.x + (q.dx || 0),
+        y = q.y + (q.dip || 0),
+        px = snug(q.id, long * V.dpr),
+        t = V.t + (q.seed || 0) * 3,
+        kicks = !V.calm && (t % 9 < 0.3 || Math.abs(q.sqv || 0) > 4),
+        s = TE.sheets.cut(q.id + (tiny(q.id, long * V.dpr) ? '.W.few' : '.W.legs'), px, kicks ? 'half' : 'rest', 100),
+        m = c.getTransform(),
+        k = V.calm ? 0.45 : (t * 0.19) % 1;
+      if (!TE.paperPond.deep(q.x, q.y - long * 0.25)) TE.paperPond.hole(c, x, y - long * 0.2, long * 1.34, long * 0.62);
+      TE.paperPond.ring(c, x, y - long * 0.24, long * (0.62 + 0.5 * k), k, 0.8);
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha *= 0.58 * (q.show && q.show.t < 1.1 ? clamp((q.show.t - 0.85) / 0.23) : 1); // she is just coming up (arrivals.js)
+      c.drawImage(lit(s.key, s.cv, TE.light.zone(q), clamp(q.x / V.W)), Math.round(m.a * x + m.e) + s.x, Math.round(m.d * y + m.f) + s.y);
+      c.restore();
+    }
+  };
+
   /* ---------- the one who is seen from above ---------- */
   // She has no mouth that opens and nothing that hangs. She has a back, and there is somebody in it.
   function lies(c, id, x, y, size, pose, dots, z, who, set, fit) {
@@ -1157,12 +1191,13 @@
       u = px / 100,
       airs = who ? who.breath || 0 : 0,
       share = z && V.W ? clamp(x / V.W) : 1,
-      at = stand(c, x, y, long / px, pose, clamp((pose.squash || 0) - airs, -1.2, 1.4), pose.flip),
-      pre = id + set,
+      wet = who && set === '.P.' && swims(who),
+      at = stand(c, x, y, long / px, pose, clamp((pose.squash || 0) - airs, -1.2, 1.4) * (wet ? 0.5 : 1), pose.flip),
+      pre = id + (wet ? '.W.' : set),
       l = pose.look || { x: 0, y: 0 },
       e = l.each ? { x: (l.each[0].x + l.each[1].x) / 2, y: (l.each[0].y + l.each[1].y) / 2, lid: Math.min(l.each[0].lid, l.each[1].lid) } : l,
       shut = Math.max(pose.blink || 0, pose.gulp > 0.3 ? 1 : 0, e.lid || 0) > 0.5,
-      kick = who && (who.hop > 1 || Math.abs(who.sqv || 0) > 4),
+      kick = who && !wet && (who.hop > 1 || Math.abs(who.sqv || 0) > 4),
       far = set === '.P.' && tiny(id, long * dots),
       way = shut ? 'shut' : Math.abs(e.x) > 0.5 && Math.abs(e.x) > Math.abs(e.y) * 0.8 ? (e.x < 0 ? 'left' : 'right') : e.y < -0.5 ? 'up' : e.y > 0.6 ? 'down' : 'rest',
       put = (thing, frame, dx = 0, dy = 0, k = 1) => {
@@ -1175,7 +1210,7 @@
     if (who) Object.assign(mind(who), { id, u, lv: 0, H: A.heads && A.heads[0], A, nod: 0, z, M: at.M, plain: at.plain, seen: V.t });
     c.save();
     c.setTransform(...at.M);
-    if (far) put(id + '.far', kick ? 'folded' : shut ? 'shut' : 'rest');
+    if (far) put(wet ? id + '.W.far' : id + '.far', kick ? 'folded' : shut ? 'shut' : 'rest');
     else {
       put(pre + (kick ? 'fold' : 'rest'), kick ? 'half' : way);
       // now and then a lid on her back goes up
@@ -1187,13 +1222,13 @@
         const n = Math.floor(t / 11),
           s = t - n * 11,
           p = places[(n * 3) % places.length];
-        if (s < 3) put(pre + 'young', s < 0.25 || s > 2.75 ? 'peek' : s < 1 || s > 2.4 ? 'look' : Math.floor(s * 6) % 2 ? 'wave' : 'wave2', p[0], p[1], p[2] || 1);
+        if (s < 3) put(id + set + 'young', s < 0.25 || s > 2.75 ? 'peek' : s < 1 || s > 2.4 ? 'look' : Math.floor(s * 6) % 2 ? 'wave' : 'wave2', p[0], p[1] * (wet ? FLAT : 1), p[2] || 1);
       }
     }
     if (pose.holds) glass(c, { id, px, u, z }, pose.holds);
     if (pose.hats && pose.hats.length) {
       const [hx, hy, turn = 0, k = 1] = A.hat;
-      wears(who && mind(who), hats(c, pose.hats, u, hx, hy, turn, k, pose, z, share));
+      wears(who && mind(who), hats(c, pose.hats, u, hx, wet ? hy * FLAT : hy, turn, k, pose, z, share));
     }
     c.restore();
     return true;
