@@ -1953,7 +1953,7 @@
         size: U * (n ? 0.046 + 0.0022 * Math.min(10, n) : 0.036),
         col: n > 4 ? GOLD : CREAM,
         life: 1.2
-      })
+      })._strip = 1
     );
   }
   // Down they come, and there are mouths under every one of them.

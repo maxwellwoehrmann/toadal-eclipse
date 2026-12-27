@@ -753,11 +753,22 @@
       up = Math.max(up, p.y - big.y + big.z * 1.05 + foot);
     return up > 0 && p.y - up > p.top ? up : 0;
   }
-  // And by how much further down, so that it is clear of the slips with the weather. One of them may come while it is there: then it moves over.
+  // And by how much further down, so that it is clear of the slips with the weather (one of them may come while it is there: then it moves over), and of
+  // a sum that waits next to it before it goes to be counted (moments.js): whatever is said in large letters can be read.
   function below(p) {
-    const { slips } = TE.scene,
-      half = (String(p.text).length * 0.27 + 0.4) * p.size + 6;
-    return slips && p.x - half < slips.w ? Math.max(0, slips.h + p.size * 1.1 - p.y) : 0;
+    const V = TE.scene,
+      { slips } = V,
+      half = p.size * (String(p.text).length * 0.27 + 0.4) + 6,
+      top = slips && p.x - half < slips.w ? slips.h + p.size * 1.1 : 0;
+    if (p.y < top) return top - p.y;
+    if (p.rank > 1)
+      for (const q of TE.moments.sums) {
+        if (q.t > q.wait || Math.abs(p.x - q.x) > half + q.size * String(q.text).length * 0.27) continue;
+        const need = (p.size + q.size) * 0.55 + V.U * q.up,
+          d = p.y - p.size * 0.36 - (q.y - q.size * 0.36 - V.U * q.up * 0.5);
+        if (Math.abs(d) < need) return d < 0 && p.y - need - d > Math.max(top, p.top) ? -need - d : need - d;
+      }
+    return 0;
   }
   // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller. strip: across you, across her, a whole line, and what your
   // toads catch, which is written small and was lost among the flies by day. What you catch in a hurry is one number that grows and comes along, so it is asked again.
@@ -768,10 +779,30 @@
       if (!p._strip) p._strip = p.prize || line(p.text, p.y) ? 1 : onYou(p.x, p.y) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
     }
     const z = p.size * TE.cut.size(p.t / p.life),
-      up = above(p) - below(p);
+      aside = below(p),
+      up = above(p);
+    if (aside) p.y += aside * (p._up === undefined ? 1 : 0.25);
     p._up = p._up === undefined ? up : p._up + (up - p._up) * 0.25;
     word(c, p.x + p.dx, p.y + p.dy - p._up, p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
     return true;
+  }
+  // Somebody else's number, next to yours: what an act has to say makes way for whatever is hanging there already. o: whose it is, as it remembers how far.
+  // Says how high it is to be.
+  function aside(o, x, y, text, z) {
+    if (!on) return y;
+    const V = TE.scene,
+      half = String(text).length * z * 0.29,
+      list = [...V.pops.filter(p => p.rank && p.size > z * 0.5).map(p => [p.x + p.dx, p.y + p.dy - (p._up || 0), p.size, p.text]), ...TE.moments.sums.filter(q => q.t < q.wait).map(q => [q.x, q.y - V.U * q.up * 0.5, q.size, q.text])];
+    let to = 0;
+    for (let i = 0; i < 3; i++)
+      for (const [X, Y, Z, T] of list) {
+        if (Math.abs(x - X) > half + String(T).length * Z * 0.29) continue;
+        const d = y + to - z * 0.36 - (Y - Z * 0.36),
+          need = (z + Z) * 0.48;
+        if (Math.abs(d) < need) to += (d < 0 && y + to - need - d > V.clear + z) || (o._aside < 0 && d <= 0) ? -need - d : need - d;
+      }
+    o._aside = o._aside === undefined ? to : o._aside + (to - o._aside) * 0.3;
+    return y + o._aside;
   }
   const spawn = on ? { strip: 1 } : undefined; // how much of it there is, when the evening goes dark all round it (lives.js)
   // Every other line that somebody writes on the pond (scene.js, V.text). edge 0: it lies on a badge, and there it needs neither a shadow nor a strip.
@@ -1198,6 +1229,7 @@
     beside,
     part,
     once,
+    aside,
     told,
     inside,
     spawn,

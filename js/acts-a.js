@@ -626,7 +626,7 @@
       });
       drops.sort((a, b) => a.k - b.k);
       const large = V.U * clamp(0.05 + had.length * 0.0022, 0.05, 0.1);
-      V.pop(V.W / 2, V.hz * V.H * 0.5, word(had.length) + ' at once', { size: large, col: had.length ? GOLD : CREAM, life: 1.5, rise: 0.03 });
+      V.pop(V.W / 2, V.hz * V.H * 0.5, word(had.length) + ' at once', { size: large, col: had.length ? GOLD : CREAM, life: 1.5, rise: 0.03 })._strip = 1; // on a sign (paper-page.js)
     }
     s.step = dt => {
       if (s.time < fire) {
@@ -1506,7 +1506,7 @@
         x = clamp(f.x0, z * 2.2, W - z * 2.2 - 40),
         y = Math.max(V.clear + z, f.y0 - U * 0.045 - up * U * 0.05);
       c.globalAlpha = 1 - ramp(up, 0.55, 0.95);
-      V.text(c, x, y, '+' + TE.fmt(ch.sum), z, ch.n >= MOST ? GOLD : '#d9efff');
+      V.text(c, x, TE.paperPage.aside(ch, x, y, '+' + TE.fmt(ch.sum), z), '+' + TE.fmt(ch.sum), z, ch.n >= MOST ? GOLD : '#d9efff');
     }
     c.globalAlpha = 1;
   });
