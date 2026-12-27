@@ -396,7 +396,7 @@
     }
     if (!s.end && s.last < 0 && (!s.lad || !s.lad.air || s.t > T + 1.4)) {
       s.end = s.t + 0.9;
-      pay(s, 0.5 + Math.min(CHEERS, s.cheers) / (CHEERS * 2), { x, y: Math.max(V.hudH + U * 0.16, y - z * 0.55) });
+      pay(s, 0.5 + Math.min(CHEERS, s.cheers) / (CHEERS * 2), { x, y: Math.max(V.clear + U * 0.16, y - z * 0.55) });
     }
   }
   function out1(s, r, x, y) {
@@ -516,7 +516,7 @@
     const { x, y, z } = s.at,
       k = s.last < 0 ? 1 : s.n / (s.much + 1),
       n = Math.max(s.n, Math.round((s.cast.born || 0) * k * k)),
-      top = Math.max(V.hudH + U * 0.09, y - z * 0.62),
+      top = Math.max(V.clear + U * 0.09, y - z * 0.62),
       zz = clamp(U * 0.062, 22, 56),
       a = s.end ? 1 - ramp(s.t, s.end - 0.95, s.end - 0.75) : 1;
     if (a <= 0) return;
@@ -1014,7 +1014,7 @@
     sfx('ice.crack', { n, pan: pan(x) });
     V.burst(x, y, 7, ['#ffffff', '#eafaff', s.F.ice], 0.9, 1);
     if (!V.calm) V.shake = Math.max(V.shake, 0.22 + n * 0.03);
-    if (n < CRACKS) s.count.push({ x: clamp(x, U * 0.05, V.W - U * 0.05), y: Math.max(y, V.hudH + U * 0.08), n: CRACKS - n, t: s.t });
+    if (n < CRACKS) s.count.push({ x: clamp(x, U * 0.05, V.W - U * 0.05), y: Math.max(y, V.clear + U * 0.08), n: CRACKS - n, t: s.t });
     if (n >= CRACKS) burst(s, 1);
   }
   // It goes, all at once.
@@ -1053,7 +1053,7 @@
     // Everybody is wet. Eyes shut, and a shake
     if (!V.calm) V.after(0.7, () => shut() || [V.hero, ...V.toads.filter(() => Math.random() < 0.2)].forEach(q => TE.water.soak(q)));
     sfx('thaw');
-    pay(s, 0.5 + s.hits.length / (CRACKS * 2), { x: W / 2, y: Math.max(H * 0.34, V.hudH + U * 0.16) });
+    pay(s, 0.5 + s.hits.length / (CRACKS * 2), { x: W / 2, y: Math.max(H * 0.34, V.clear + U * 0.16) });
   }
   let gone = null; // nobody has touched it, so it comes off in one piece, like snow off a roof. (Or it only melts, if things are to be calm.)
   function stepWood(dt) {
@@ -1672,7 +1672,7 @@
     c.save();
     c.translate(x, y);
     c.scale(m, 1);
-    if (!TE.paperActs1.leaf(c, f, m)) c.drawImage(leaf(R), -f * 1.15, -f * 1.15, f * 2.3, f * 2.3);
+    if (!TE.paperActs1.leaf(c, f, m, r)) c.drawImage(leaf(R), -f * 1.15, -f * 1.15, f * 2.3, f * 2.3);
     c.restore();
     if (light && at) part(s.kick < 0.3 && s.round ? 'rgba(255,244,180,.88)' : 'rgba(255,226,122,.62)', '#fff6d6');
     // the heap, and it jumps when the heart does. From the outside in, so that the middle is on top
@@ -1816,7 +1816,7 @@
       }
       if (!s.end && s.t > 1.9) {
         s.end = s.t + 0.6;
-        pay(s, 0.5, { x: s.from.x, y: Math.max(V.hudH + U * 0.16, s.from.y - U * 0.3) });
+        pay(s, 0.5, { x: s.from.x, y: Math.max(V.clear + U * 0.16, s.from.y - U * 0.3) });
       }
       if (s.end && s.t > s.end) delete on.spadefoot;
       return;
@@ -1864,7 +1864,7 @@
       s.end = s.t + 0.6;
       pay(s, Math.min(1, s.got / clamp(Math.round((V.want || 24) * 0.62), 6, 40)), {
         x: s.x,
-        y: Math.max(V.hudH + U * 0.16, Math.min(s.y, V.H * 0.4))
+        y: Math.max(V.clear + U * 0.16, Math.min(s.y, V.H * 0.4))
       });
     }
     if (s.end && s.t > s.end) delete on.spadefoot;
@@ -1949,7 +1949,7 @@
     if (y > V.hz * V.H && TE.water.ground(x, y) === 'water') TE.water.crown(x, y, 1.6);
     const n = hit.length;
     V.after(0.16, () =>
-      V.pop(x, Math.max(y - R * 0.2, V.hudH + U * 0.13), n ? many(n) + (n > 1 && n < 70 ? ' at once' : '') : 'nobody was in', {
+      V.pop(x, Math.max(y - R * 0.2, V.clear + U * 0.13), n ? many(n) + (n > 1 && n < 70 ? ' at once' : '') : 'nobody was in', {
         size: U * (n ? 0.046 + 0.0022 * Math.min(10, n) : 0.036),
         col: n > 4 ? GOLD : CREAM,
         life: 1.2
@@ -2701,10 +2701,11 @@
     c.drawImage(heart(), x - f, y - f, f * 2, f * 2);
     c.globalAlpha = 1;
   };
-  function drawGlassy(c, s) {
+  // just: for whoever only wants to know who they all are (paper-acts1.js)
+  function drawGlassy(c, s, just) {
     const { U, W, H } = V,
       hz = V.hz * H,
-      one = (id, x, y, size, a, key, q, up) => {
+      one = just || ((id, x, y, size, a, key, q, up) => {
         if (a < 0.03) return;
         const b = hearts.get(key),
           p = b ? lub(b.p) : 0;
@@ -2712,7 +2713,7 @@
         c.globalAlpha = a * 0.68;
         blown(c, id, x, y, size, 1 + p * 0.012);
         beating(c, x, y - size * up, size * (q && q.hero ? 0.15 : 0.17), p, a);
-      };
+      });
     // the large ones first, as far as they can be seen over the bank
     const G = TE.giants;
     if (G && G.all) {
@@ -3708,5 +3709,6 @@
   add('cane', deal, 'Tap the leaf to take it');
   add('spadefoot', storm); // it says for itself what there is to do, as that depends on the weather
   add('glass', hold, 'Touch nothing');
-  TE.actsb = { on, kids: () => kids };
+  // frosty and glassy are for whoever cuts all of it ahead: the colours of the ice, and everybody who is going to turn to glass, as if they had.
+  TE.actsb = { on, kids: () => kids, frosty, glassy: fn => drawGlassy(V.c, { t: 0, on: 1, R: -1e5, C: [0, 0], cast: { time: 15 } }, fn) };
 })(typeof window !== 'undefined' ? window : globalThis);

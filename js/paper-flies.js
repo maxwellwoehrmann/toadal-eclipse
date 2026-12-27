@@ -95,7 +95,9 @@
     }
     let full = o.full || size;
     while (size < full * 0.5 && full > 8) full /= 2; // somebody who is only just coming: half as large, then a quarter
-    const px = turn ? snap(full * dot) : full * dot, // whoever keeps upright lies dot on dot
+    const V = scene(),
+      shakes = turn || (Math.abs(dot - V.dpr) > 0.002), // it is turned, or it is on the tongue of somebody who is being squashed, and has another size in every frame
+      px = shakes ? snap(full * dot) : full * dot, // whoever keeps upright lies dot on dot
       // a picture that is turned is a little softer than one that is not, and on a plain screen one can see that: so it has more dots than it needs, if there are any
       more = turn && dot < 1.6 ? clamp((100 * grain(id)) / px, 1, 1.3) : 1,
       s = TE.sheets.cut(id, px * more, frame, 100),
@@ -168,6 +170,7 @@
   /* ---------- the one place where it all comes in ---------- */
   // What drawFly is asked for, and o: whose picture it is, if it is anybody's ({ vx, .. } somebody in the air, anything else is on a tongue), or
   // the name of a pose. Says whether there was anything to lay down.
+  P.part = null; // a canvas that somebody is putting a piece of the pond together on (paper-toads.js)
   P.draw = function (c, id, x, y, size, t, rot, flap, mist, o) {
     if (!TE.sheets.any) return false;
     const q = coat(id);
@@ -175,7 +178,7 @@
     const V = scene(),
       mt = c.getTransform(),
       dot = Math.hypot(mt.a, mt.b) || 1,
-      pond = c === V.c;
+      pond = c === V.c || c === P.part;
     let p = 'arms',
       turn = rot || 0,
       f = held(flap),

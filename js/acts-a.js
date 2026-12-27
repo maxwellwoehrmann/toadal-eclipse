@@ -619,7 +619,7 @@
       had.slice(0, V.W < 500 ? 26 : 40).forEach((f, i) => {
         const k = ((i * 0.618) % 1) * 0.95; // how near it is: large ones come down at the front
         drops.push({
-          ...{ x: clamp(f.x, 44, V.W - 64), y: f.x < V.hudW + 40 ? Math.max(f.y, V.hudH + 26) : f.y },
+          ...{ x: clamp(f.x, 44, V.W - 64), y: f.x < V.hudW + 40 ? Math.max(f.y, V.clear + 26) : f.y },
           ...{ vx: rnd(-0.06, 0.06) * V.U, vy: -rnd(0.1, 0.26) * V.U, to: V.waterY(k) },
           ...{ k: 0.62 + 0.5 * k, wait: 0.24 + 0.4 * Math.random(), t: 0, i }
         });
@@ -674,7 +674,7 @@
       // it gets darker while they hold their breath, and it is light again the moment they do not
       const up = V.calm ? 0.35 : 0.04,
         k = soft(ramp(s.time, cue, cue + 0.4)) * (1 - ramp(s.time, fire - up, fire));
-      if (k <= 0) return;
+      if (k <= 0 || TE.paperActs1.hush(c, W, H, lead, k)) return;
       c.fillStyle = `rgba(6,40,46,${0.3 * k})`;
       c.fillRect(-20, -20, W + 40, H + 40);
     };
@@ -1263,7 +1263,7 @@
       }
       if (burp && !s.last && s.time > burp + 0.34) {
         s.last = true; // what comes now is only good manners
-        t.at = { x: q.x, y: Math.max(q.y - q.size * 0.7, V.hudH + V.U * 0.18) }; // there has to be room for a word above it
+        t.at = { x: q.x, y: Math.max(q.y - q.size * 0.7, V.clear + V.U * 0.18) }; // there has to be room for a word above it
         if (n >= ROOM) t.word = 'pardon';
         done(clamp(n / ROOM, 0, 1));
       }
@@ -1354,7 +1354,7 @@
     s.front = (c, W, H, U) => {
       if (!n || burp) return;
       const z = U * (0.06 + 0.04 * Math.min(1, n / ROOM)) * (1 + 0.3 * Math.max(0, 1 - (V.t - kick) / 0.12));
-      V.text(c, q.x, Math.max(V.hudH + z, q.y - q.size * 1.06), String(n), z, n >= ROOM ? GOLD : CREAM);
+      V.text(c, q.x, Math.max(V.clear + z, q.y - q.size * 1.06), String(n), z, n >= ROOM ? GOLD : CREAM);
     };
   }
 
@@ -1504,7 +1504,7 @@
         z = U * (0.036 + 0.0026 * ch.n) * (1 + 0.25 * Math.max(0, 1 - ch.t / 0.09)),
         up = Math.max(0, ch.go),
         x = clamp(f.x0, z * 2.2, W - z * 2.2 - 40),
-        y = Math.max(V.hudH + z, f.y0 - U * 0.045 - up * U * 0.05);
+        y = Math.max(V.clear + z, f.y0 - U * 0.045 - up * U * 0.05);
       c.globalAlpha = 1 - ramp(up, 0.55, 0.95);
       V.text(c, x, y, '+' + TE.fmt(ch.sum), z, ch.n >= MOST ? GOLD : '#d9efff');
     }

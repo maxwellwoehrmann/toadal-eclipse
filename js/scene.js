@@ -85,6 +85,10 @@
     ptr: { x: 0, y: 0, in: false, down: false, mouse: false, wet: false },
     hudW: 0,
     hudH: 0,
+    slips: null, // { w, h }: how far the slips with the weather go, below the count. Only if they are paper (ui.js)
+    get clear() {
+      return S.slips ? Math.max(S.hudH, S.slips.h) : S.hudH; // below this nobody is in the way
+    },
     hero: null,
     shake: 0,
     calm: false,
@@ -927,6 +931,7 @@
     p.x = clamp(x, half, S.W - half - (S.lane ? 40 : 0)); // nor behind the ruler
     // numbers in the air stay out from behind the count, the two buttons, and how long your run is (powers.js)
     p.top = p.x - half < S.hudW ? S.hudH + p.size : p.x + half > S.W - 108 ? 58 + p.size * 0.75 : 20;
+    if (S.slips && p.x - half < S.slips.w) p.top = Math.max(p.top, S.slips.h + p.size * 1.08);
     const d = S.disc;
     if (d && S.t - d.t < 0.1 && Math.abs(p.x - d.x) < half + d.r && y > d.y - d.r && y < d.y + d.r + p.size * 0.8) y = d.y - d.r - p.size * 0.1;
     p.y = Math.max(p.top, y);

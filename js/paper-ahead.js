@@ -58,6 +58,7 @@
     const t = performance.now(),
       { waits } = TE.sheets;
     let took = 0;
+    dot.canvas.width = 1; // and nothing of the last time is kept
     do {
       dot.save();
       dot.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
@@ -74,6 +75,10 @@
     rest = Math.min(8, Math.floor(took / (2 * LONG)));
   }
   V.join('top', tend);
-  // left: how many steps there still are, and those that could not be done yet count as well. For the tests
-  TE.ahead = { add, left: () => jobs.reduce((n, j) => n + j.todo.length - j.n + (j.short ? 1 : 0), 0) };
+  // left: how many steps there still are, and those that could not be done yet count as well. jobs: whose they are. For the tests
+  TE.ahead = {
+    add,
+    left: () => jobs.reduce((n, j) => n + j.todo.length - j.n + (j.short ? 1 : 0), 0),
+    jobs: () => jobs.filter(j => j.key !== null).map(j => [j.name, j.n, j.todo.length, j.short])
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

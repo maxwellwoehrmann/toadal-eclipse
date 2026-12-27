@@ -199,11 +199,32 @@
   };
 
   /* ---------- the common toad ---------- */
+  // They hold their breath, and it gets dark round whoever has come down in front and round you: three sheets that come in from outside, one after the
+  // other. q: who that is, k: how far they are, 0 to 1
+  P.hush = (c, W, H, q, k) => {
+    if (!on()) return false;
+    const x = q.x,
+      y = q.y - q.size * 0.45,
+      far = corner(x, y, W, H);
+    c.fillStyle = 'rgba(4,22,32,.15)';
+    for (let i = 0; i < 3; i++) {
+      const e = soft(clamp(k * 1.7 - i * 0.35));
+      if (e <= 0) continue;
+      c.beginPath();
+      all(c, W, H);
+      holes(c, [x, y, lerp(far, q.size * [0.72, 1.12, 1.62][i], e)], q.hero ? null : you([0.74, 0.9, 1.08][i]));
+      c.fill('evenodd');
+    }
+    return true;
+  };
   // A star for each of them, in three pictures. had: { x, y, r }, p: how far on, 0 to 1
+  const BURST = [2.2, 2.8, 2.1],
+    // forty of them at once, and no two flies are of one size: so there are only a few sizes of star, a fifth apart
+    star = px => Math.exp(Math.round(Math.log(Math.max(4, px)) / 0.2) * 0.2);
   P.stars = (c, had, p, best) => {
     if (!on() || !TE.paperFx.on) return false;
     const n = p < 0.3 ? 0 : p < 0.66 ? 1 : 2;
-    had.forEach((f, i) => TE.paperFx.stamp(c, best ? 'star.gold' : 'star.hit', (n + i) % 3, f.x, f.y, f.r * [2.2, 2.8, 2.1][n]));
+    had.forEach((f, i) => TE.paperFx.stamp(c, best ? 'star.gold' : 'star.hit', (n + i) % 3, f.x, f.y, star(f.r * BURST[n])));
     return true;
   };
 
@@ -578,16 +599,28 @@
   };
   // The sheet of ice, made once: tracing paper, and round the edge of it two more sheets, each with a hole in it. In every corner a cluster of ferns, and
   // smaller ones all the way round.
+  // It is a large one. So one of them is made ahead, bit by bit, and whoever freezes next takes that one (spare).
+  let spare = null;
+  const paneKey = () => [V.W, V.H, V.dpr, S.has('acts1.frost.tl'), Math.round(V.bg.light().night * 8)].join();
   P.pane = s => {
     if (!on()) return null;
+    const q = spare && spare.key === paneKey() ? spare : frozen(s.F, s.seed);
+    if (q === spare) spare = null;
+    while (q.todo.length) q.todo.shift()();
+    s.bare = !q.full;
+    return q.cv;
+  };
+  // o: { ice, pale, deep }, which colours. { cv, todo: what is still to be done to it }
+  function frozen(F, seed0) {
     const { W, H, U, dpr } = V,
-      F = s.F,
       cv = document.createElement('canvas'),
-      full = S.has('acts1.frost.tl');
+      todo = [],
+      full = S.has('acts1.frost.tl'),
+      key = paneKey();
     cv.width = Math.ceil(W * dpr);
     cv.height = Math.ceil(H * dpr);
     const c = cv.getContext('2d'),
-      r = i => pick(i + s.seed);
+      r = i => pick(i + seed0);
     c.scale(dpr, dpr);
     c.fillStyle = alpha(F.pale, 0.12);
     c.fillRect(0, 0, W, H);
@@ -603,10 +636,7 @@
     ])
       c.fillRect(x * W, -W - H, w * W, (W + H) * 2);
     c.restore();
-    [
-      [0.045, 0.3, 3],
-      [-0.035, 0.36, 11]
-    ].forEach(([inn, a, seed]) => {
+    const hole = ([inn, a, seed]) => {
       // a hole with corners that are only just round, cut in one go
       const pts = Array.from({ length: 34 }, (_, i) => {
           const t = (i / 34) * TAU,
@@ -635,7 +665,8 @@
       c.fill('evenodd');
       rim(0.63, -0.77, U * 0.009, alpha(F.deep, 0.34)); // what the edge of it throws on what lies under it
       rim(-0.63, 0.77, Math.max(1, U * 0.0022), 'rgba(255,255,255,.8)');
-    });
+    };
+    todo.push(() => hole([0.045, 0.3, 3]), () => hole([-0.035, 0.36, 11]));
     if (full) {
       const put = (id, x, y, z, frame) => S.draw(c, id, x, y, z, { units: 100, frame });
       for (const [side, len, x, y, dx, dy] of [
@@ -647,28 +678,29 @@
         const n = Math.max(2, Math.round((len - U * 0.4) / (U * 0.17)));
         for (let i = 0; i < n; i++) {
           const p = U * 0.2 + ((i + 0.25 + 0.5 * r(i + len)) / n) * (len - U * 0.4);
-          put('acts1.tuft.' + side, x + dx * p, y + dy * p, U * (0.17 + 0.1 * r(i * 3 + len)), (i + (dx ? 0 : 1)) % 2);
+          todo.push(() => put('acts1.tuft.' + side, x + dx * p, y + dy * p, U * (0.17 + 0.1 * r(i * 3 + len)), (i + (dx ? 0 : 1)) % 2));
         }
       }
-      put('acts1.frost.tl', 0, 0, U * 0.25);
-      put('acts1.frost.tr', W, 0, U * 0.235);
-      put('acts1.frost.br', W, H, U * 0.26);
-      put('acts1.frost.bl', 0, H, U * 0.24);
-      for (let i = 0; i < 6; i++) put('acts1.flake', W * (0.16 + 0.68 * r(i * 5 + 50)), H * (0.2 + 0.58 * r(i * 5 + 51)), U * (0.07 + 0.06 * r(i * 5 + 52)), i % 3);
-    } else s.bare = true;
-    // and it is as dark in here as it is outside
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.globalCompositeOperation = 'source-atop';
-    c.fillStyle = `rgba(38,92,122,${0.26 * V.bg.light().night})`;
-    c.fillRect(0, 0, cv.width, cv.height);
-    c.globalCompositeOperation = 'source-over'; // it will have cracks in it later on
-    return cv;
-  };
+      todo.push(() => put('acts1.frost.tl', 0, 0, U * 0.25));
+      todo.push(() => put('acts1.frost.tr', W, 0, U * 0.235));
+      todo.push(() => put('acts1.frost.br', W, H, U * 0.26));
+      todo.push(() => put('acts1.frost.bl', 0, H, U * 0.24));
+      for (let i = 0; i < 6; i++) todo.push(() => put('acts1.flake', W * (0.16 + 0.68 * r(i * 5 + 50)), H * (0.2 + 0.58 * r(i * 5 + 51)), U * (0.07 + 0.06 * r(i * 5 + 52)), i % 3));
+    }
+    todo.push(() => {
+      // and it is as dark in here as it is outside
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = `rgba(38,92,122,${0.26 * V.bg.light().night})`;
+      c.fillRect(0, 0, cv.width, cv.height);
+      c.globalCompositeOperation = 'source-over'; // it will have cracks in it later on
+    });
+    return { cv, todo, full, key };
+  }
   // The ferns had not come yet when it froze. Now they have.
   P.ferns = s => {
     if (on() && s.t > 0.3) veil('#47707c', 1); // white frost and a dark night behind the same number: it has to have strips of paper behind it
     if (!s.bare || !on() || !S.has('acts1.frost.tl')) return;
-    s.bare = false;
     s.pane = P.pane(s);
     for (const q of [...s.pieces, ...s.lines]) q.done = false;
   };
@@ -788,15 +820,30 @@
 
   /* ---------- the cane toad ---------- */
   // The leaf. The pen stands in the middle of it, and over there (m = -1) it is held by the other hand, but the lamp stays where it is: so there are two.
-  P.leaf = (c, f, m) => {
+  // f: how large it is just now, r: how large it is when it is there. It is cut twice, at that size and as large as it gets when it jumps, and anything in
+  // between is one of those, made smaller.
+  const LEAP = 1.046,
+    leaf = f => Math.round(f / 3) * 3;
+  P.leaf = (c, f, m, r) => {
     if (!on()) return false;
     if (!S.has('acts1.leaf')) {
       S.want('acts1-large');
       return S.coming('acts1-large');
     }
     c.scale(m, 1); // the pen has been turned over
-    const near = Math.round(f / 3) * 3;
-    return S.draw(c, 'acts1.leaf', 0, 0, near, { units: 100, keep: 1, frame: m < 0 ? 1 : 0 });
+    const size = leaf(f > r * 1.004 ? r * LEAP : r),
+      s = S.cut('acts1.leaf', size * V.dpr, m < 0 ? 1 : 0, 100),
+      k = f / size / V.dpr,
+      at = c.getTransform();
+    if (Math.abs(f / r - 1) < 0.004) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.drawImage(s.cv, Math.round(at.e) + s.x, Math.round(at.f) + s.y);
+    } else {
+      c.scale(k, k);
+      c.drawImage(s.cv, s.x, s.y);
+    }
+    c.setTransform(at);
+    return true;
   };
   // Supper is over, and everybody may put his tongue out again. Whoever sits behind the leaf does not do it in front of the leaf.
   P.late = s => on() && !!s && !!s.end;
@@ -995,12 +1042,22 @@
     });
     return cv;
   }
-  P.roof = (c, s, W, H, U) => {
-    if (!on()) return false;
+  const bankKey = () => {
     const L = V.bg.light(),
       N = TE.paperPond.now,
-      key = [W, H, V.dpr, L.sky[0], L.sky[1], S.has('paper.roll'), N && N.pond].join();
-    if (!banks || banks.key !== key) banks = { key, l: bank(-1, W, H, U, V.dpr), r: bank(1, W, H, U, V.dpr) };
+      about = h => h[1] + h[3] + h[5]; // one sees no difference between two colours that are nearly the same, and they are large sheets
+    return [V.W, V.H, V.dpr, about(L.sky[0]), about(L.sky[1]), S.has('paper.roll'), N && N.pond].join();
+  };
+  // side: only that one of them, if it is not there yet
+  const cloud = (side, key = bankKey()) => {
+    const which = side < 0 ? 'l' : 'r';
+    if (!banks || banks.key !== key) banks = { key };
+    if (!banks[which]) banks[which] = bank(side, V.W, V.H, V.U, V.dpr);
+  };
+  P.roof = (c, s, W, H, U) => {
+    if (!on()) return false;
+    if (!s.sheets) s.sheets = bankKey(); // and as long as it goes on they stay as they are
+    if (!banks || !banks.l || !banks.r || banks.key !== s.sheets) [-1, 1].forEach(side => cloud(side, s.sheets));
     const k = s.end ? soft(ramp(s.roof, 0.3, 0.95)) : s.aim ? soft(clamp(s.roof)) : clamp(s.roof),
       d = V.dpr;
     if (k < 0.01) return true;
@@ -1248,11 +1305,12 @@
   };
   // Somebody made of glass: he himself with his eyes shut, but of blue tracing paper. Painted once for every size, and kept while this goes on.
   // The further back, the darker the paper: 0 over there on the bank, 3 right in front.
-  const ghosts = new Map(),
+  const stands = (c, id, ...how) => TE.paperKin.as(id, () => TE.paperGiants.stands(c, (TE.toads.LOOKS[id] || {}).base || id, ...how)), // somebody very large, from his own drawer
+    ghosts = new Map(),
     TRACE = ['#4f8296', '#6b9eb0', '#84b5c5', '#9ccad8'];
   function ghost(id, size, hero, near) {
-    const px = Math.round(size * V.dpr),
-      key = id + '@' + px + (hero ? 'h' : near);
+    const px = size * V.dpr, // not rounded: then he is made of what there is of him already
+      key = id + '@' + px.toFixed(1) + (hero ? 'h' : near);
     let g = ghosts.get(key);
     if (g) return g;
     const A = fitOf(id);
@@ -1265,8 +1323,11 @@
       base = make(),
       cv = make(),
       c = cv.getContext('2d'),
+      from = base.getContext('2d'),
+      pose = { blink: 1, look: { x: 0, y: 0 }, t: 0 },
       { waits } = S;
-    TE.toads.drawToad(base.getContext('2d'), id, x, y, px, { blink: 1, look: { x: 0, y: 0 }, t: 0 }, 1, hero ? 'hero' : 'near', 1);
+    // a giant is made of what lies in his own drawer. Nobody needs to be in the light of the hour, as all of it is going to be blue
+    if (hero || !stands(from, id, x, y, px, pose, 1, '')) TE.toads.drawToad(from, id, x, y, px, pose, 1, hero ? 'hero' : '', 1);
     c.drawImage(base, 0, 0);
     for (const [how, col] of [
       ['color', '#6fb2c6'],
@@ -1392,4 +1453,124 @@
     if (some > 0.04) pieces(c, put(0, some), whole ? GOLD : day ? '#1c4450' : '#d7e8e6', day ? { edge: '#5d8a90', e: 0.8 } : { e: 0.8 });
     return true;
   };
+
+  /* ---------- cut ahead ---------- */
+  // What each of them is going to want at one and the same moment, cut a little at a time as soon as he sits there and has rested (paper-ahead.js). So
+  // nothing happens for the first time in the middle of it.
+  const giant = kind => (on() && TE.giants && TE.giants.of && TE.giants.of(kind)) || null,
+    rested = kind => {
+      const q = giant(kind);
+      return !!q && !!q.drawer && !q.filling && !((TE.game.state.cool['giga.' + kind] || 0) > 20);
+    },
+    level = [0.2, 0.4, 0.6, 0.8, 1];
+  // Somebody in the pond, as he is going to look in a moment. It is a stranger with the same face, so he himself remembers nothing of it. out: with an
+  // open mouth, and his tongue out of it, or, if it is 'half', only just out of it
+  function rehearse(c, q, pose, out) {
+    if (q.gone || q.away || !TE.toads.cutOut(q)) return;
+    const who = { ...q, sq: 0, breath: 0 },
+      m = TE.paperToads.mind(who),
+      at = V.place(q);
+    if (out) Object.assign(m, { out: m.n, was: out !== 'half', since: -9 });
+    TE.toads.drawToad(
+      ...[c, TE.variants.of(q), at.x, at.y, at.size || q.size],
+      { look: { x: 0, y: 0.2 }, t: V.t, warts: q.hero ? q.warts : 0, full: q.full, who, ...pose },
+      ...[V.dpr, TE.light.zone(at.v === undefined ? q : at), V.sideOf(at)]
+    );
+  }
+  // Your own mouth, as wide as it goes. It is wanted by most of them, and it is large.
+  TE.ahead.add({
+    name: 'mouth',
+    when: () => on() && !!TE.giants && !!TE.giants.all && TE.giants.all().length > 0,
+    of: () => [TE.variants.of(V.hero), V.hero.warts, V.hero.size.toFixed(1)].join(),
+    steps: () => [
+      ...level.map(open => c => rehearse(c, V.hero, { open })),
+      ...['half', true].map(out => c => rehearse(c, V.hero, {}, out)),
+      c => rehearse(c, V.hero, { cheeks: 0.8, awake: true, look: { x: 0, y: -0.9 } })
+    ]
+  });
+  // How each of them holds himself in his own act. First these are cut for his drawer, as long as his sheet is out (the list is paper-giants.js's own,
+  // and only gets longer), and then a copy of them is put into the light of the place where he stands then.
+  const up = { x: 0, y: -0.9 },
+    ahead = { x: 0, y: 0 },
+    HELD = {
+      common: ['mid', { awake: true, look: up }, { awake: true, look: up, cheeks: 0.8 }, { open: 0.4, out: true }, { open: 1, out: true }],
+      peeper: ['mid', { awake: true }, ...[0.3, 0.5, 0.7, 0.85, 1].map(puff => ({ puff, awake: true, blink: puff > 0.7 ? 1 : 0 }))],
+      redeye: ['mid', { blink: 1 }, { wide: 0.3, blink: 0.7 }, { wide: 0.6, blink: 0.4 }, { wide: 1 }],
+      bullfrog: [
+        ...['mid', { awake: true }, { awake: true, open: 0.4 }, { awake: true, open: 1 }, { awake: true, open: 1, full: 3 }, { awake: true, open: 1, full: 6 }],
+        ...[{ awake: true, full: 6, cheeks: 1, blink: 1 }, { awake: true, full: 6, cheeks: 1 }, { awake: true, full: 6, cheeks: 1, look: up }],
+        ...[{ awake: true, full: 3, blink: 1 }, { awake: true, full: 3, open: 0.4, blink: 1 }, { awake: true, full: 3, open: 1, blink: 1 }, { awake: true, full: 3 }]
+      ],
+      dart: ['mid', { awake: true }],
+      surinam: ['near', { look: { x: 0, y: -0.4 } }]
+    },
+    LONG = { redeye: 0.5, bullfrog: 0.44, peeper: 0.4, surinam: 0.38 };
+  V.join('step', () => {
+    const G = on() && TE.giants;
+    if (!G || !G.all) return;
+    for (const kind of G.all()) {
+      const D = (G.of(kind) || {}).filling;
+      if (!D || D.more || !HELD[D.kind] || D.todo.includes(HELD[D.kind][1])) continue;
+      D.todo = [...D.todo, ...HELD[D.kind].slice(1)];
+    }
+  });
+  for (const kind in HELD)
+    TE.ahead.add({
+      name: kind,
+      when: () => rested(kind),
+      of: () => (giant(kind).drawer || {}).key + (kind === 'common' ? V.toads.length : ''),
+      steps: () => {
+        const [z, ...poses] = HELD[kind],
+          list = poses.map(pose => c => stands(c, giant(kind).drawer.name, 0, 0, V.U * (LONG[kind] || 0.42), { look: ahead, ...pose }, V.dpr, z));
+        if (kind === 'common') {
+          for (const q of V.toads) if (!V.NO_TONGUE[q.id]) list.push(c => rehearse(c, q, {}, true));
+          const sizes = new Set(V.flies.filter(V.plain).flatMap(f => BURST.map(k => star(f.size * k))));
+          for (const px of sizes) list.push(c => [0, 1, 2].forEach(n => TE.paperFx.stamp(c, 'star.hit', n, 0, 0, px)));
+        }
+        return list;
+      }
+    });
+  TE.ahead.add({
+    name: 'wood',
+    when: () => rested('wood') && !!TE.actsb,
+    of: () => paneKey() + !spare,
+    steps: () => {
+      if (spare && spare.key === paneKey()) return [];
+      const q = frozen(TE.actsb.frosty(), 1 + Math.floor(Math.random() * 9999)),
+        n = q.todo.length;
+      return Array.from({ length: n }, () => c => {
+        if (!q.todo.length) return;
+        q.todo.shift()();
+        c.drawImage(q.cv, 0, 0);
+        if (!q.todo.length) spare = q;
+      });
+    }
+  });
+  TE.ahead.add({
+    name: 'glass',
+    when: () => rested('glass') && !!TE.actsb,
+    of: () => [V.toads.length, V.hero.id, ...TE.giants.all().map(k => (giant(k).drawer || {}).key)].join(),
+    steps: () => {
+      const list = [];
+      TE.actsb.glassy((id, x, y, size, a, key, q) => list.push(c => void P.ghost(c, id, x, y, size, 1, 0, q && q.hero)));
+      return list;
+    }
+  });
+  TE.ahead.add({
+    name: 'cane',
+    when: () => rested('cane'),
+    steps: () =>
+      [1, LEAP].map(k => c => {
+        S.want('acts1-large');
+        if (!S.has('acts1.leaf')) return false;
+        const s = S.cut('acts1.leaf', leaf(Math.min(V.U * 0.175, V.H * 0.2) * k) * V.dpr, giant('cane').x < V.hero.x ? 1 : 0, 100);
+        if (s) c.drawImage(s.cv, 0, 0);
+      })
+  });
+  TE.ahead.add({
+    name: 'spadefoot',
+    when: () => rested('spadefoot'),
+    of: bankKey,
+    steps: () => [-1, 1].map(side => c => (cloud(side), c.drawImage(banks[side < 0 ? 'l' : 'r'], 0, 0)))
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

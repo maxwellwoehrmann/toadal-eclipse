@@ -208,7 +208,7 @@
   function crown() {
     let tall = 0;
     for (const h of V.hero.hats || []) tall += TE.toads.HAT_TALL[h] || 24;
-    return { x: V.hero.x, y: Math.max(V.hero.y - V.hero.size * (1.05 + tall / 100), V.hudH + V.U * 0.14) };
+    return { x: V.hero.x, y: Math.max(V.hero.y - V.hero.size * (1.05 + tall / 100), V.clear + V.U * 0.14) };
   }
   function over(p) {
     const t = p.cast;

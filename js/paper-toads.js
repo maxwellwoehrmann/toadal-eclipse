@@ -1582,6 +1582,10 @@
       const k = clamp(b.t / 0.17);
       if (b.t > 0 || b.x !== undefined) flies.push([b, len * (1 - k), b.size * dot * (1 - 0.5 * k), 0, 0, b.x === undefined ? null : [...into(c, M, b.x, b.y), 1 - clamp(b.t / 0.07)]]);
     }
+    // as far as it goes, and what hangs on it. If it goes on from one fly to the next, who knows
+    const X = path.line.map(q => path.x + q[0] * path.u),
+      Y = path.line.map(q => path.y + q[1] * path.u + lift),
+      room = [60 * m.u + 0.8 * dot * Math.max(0, wide || 0, ...g.load.map(f => f.size), ...g.riders.map(f => f.size))].map(z => [Math.min(...X) - z, Math.min(...Y) - z, Math.max(...X) + z, Math.max(...Y) + z])[0];
     behind(c, q, m, m.A.mouth.root[0] * m.u, (Math.max(...m.H.rim.map(p => p[1])) - (path.over ? 6 : 0)) * m.u + lift, (c, M) =>
       tongue(c, q, m, M, path, k, load, {
         ink,
@@ -1589,7 +1593,8 @@
         size: lerp(1, Math.min(1, 0.45 / path.fk), Math.pow(gone, 0.8)),
         flies,
         hop
-      })
+      }),
+      g.hops ? undefined : room
     );
     if (load) m.last = coatOf(load);
     return true;
@@ -1614,8 +1619,10 @@
   }
   // Tongues are laid down when everybody has been painted. If somebody sits in front of this mouth, the tongue comes up from behind him, and not out of
   // his forehead: what he looks like is cut out of it, hat and all. paint(c, M) lays it down; rx, ry: where it begins, in the dots of q.
+  // room: how much room it takes up at most, [left, top, right, bottom] in his dots, for whoever knows. There may be forty at once, and then it is only cut
+  // loose as far as somebody is in front of it: everything above their heads goes straight down.
   let loose = null;
-  function behind(c, q, m, rx, ry, paint) {
+  function behind(c, q, m, rx, ry, paint, room) {
     const hit = [],
       [a, b, cx, d, e, f] = m.M,
       x0 = a * rx + cx * ry + e,
@@ -1644,6 +1651,21 @@
     const w = Math.min(c.canvas.width, Math.ceil(r) + 4) - l,
       h = Math.min(c.canvas.height, Math.ceil(z) + 4) - t;
     if (!(w > 0 && h > 0)) return paint(c, m.M);
+    if (room) {
+      const [L, T, R, B] = spot(m.M, room[2] - room[0], room[3] - room[1], room[0], room[1]).map((v, i) => clamp(i < 2 ? Math.floor(v) - 2 : Math.ceil(v) + 2, 0, i & 1 ? c.canvas.height : c.canvas.width)),
+        from = clamp(t, T, B);
+      if (R <= l || L >= l + w || from >= B) return paint(c, m.M);
+      if (from > T) {
+        c.save();
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.beginPath();
+        c.rect(L, T, R - L, from - T);
+        c.clip();
+        paint(c, m.M);
+        c.restore();
+      }
+      return void apart(c, m, paint, hit, L, from, R - L, B - from);
+    }
     // where he is not, as always
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1654,14 +1676,19 @@
     paint(c, m.M);
     c.restore();
     // and where he is, on a sheet of its own
+    apart(c, m, paint, hit, l, t, w, h);
+  }
+  // Somewhere on the canvas: it is laid down on a sheet of its own, whoever sits in front of it is cut out of that, and then it goes in its place.
+  function apart(c, m, paint, hit, l, t, w, h) {
+    if (!(w > 0 && h > 0)) return;
     if (!loose) loose = document.createElement('canvas').getContext('2d');
-    const s = loose;
-    if (s.canvas.width < w) s.canvas.width = w;
-    if (s.canvas.height < h) s.canvas.height = h;
-    const off = ([a, b, c, d, e, f]) => [a, b, c, d, e - l, f - t];
-    s.setTransform(1, 0, 0, 1, 0, 0);
-    s.clearRect(0, 0, w, h);
+    const s = loose,
+      off = ([a, b, c, d, e, f]) => [a, b, c, d, e - l, f - t];
+    s.canvas.width = w; // it is empty again, and no larger than it has to be: each time somebody has copied from it all of it is copied once more
+    s.canvas.height = h;
+    TE.paperFlies.part = s;
     paint(s, off(m.M));
+    TE.paperFlies.part = null;
     s.save();
     s.globalCompositeOperation = 'destination-out';
     for (const o of hit) {
@@ -1677,7 +1704,7 @@
     s.restore();
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(s.canvas, 0, 0, w, h, l, t, w, h);
+    c.drawImage(s.canvas, l, t);
     c.restore();
   }
   // x, y: where it is going, on this canvas. w: half as wide as it is, in pixels.
@@ -1701,18 +1728,23 @@
       ty = lerp(b[1], ey, k),
       cx = b[0] + (tx - b[0]) * 0.15,
       cy = b[1] - (over ? -0.3 : 0.42) * d * k,
-      big = 900;
+      wide = w * V.dpr * 5 + 6,
+      xs = [a[0], b[0], cx, tx],
+      ys = [a[1], b[1], cy, ty],
+      room = [Math.min(...xs) * u - wide, Math.min(...ys) * u - wide, Math.max(...xs) * u + wide, Math.max(...ys) * u + wide]; // in there is all of it
     if (H.slit) w = Math.min(w, (10 * u) / (1.7 * V.dpr)); // never wider than the place it comes out of
     // it comes up from behind the lower lip, or down from behind the upper one
-    const lips = c => {
+    const lips = (c, more = 0) => {
       const L = over ? H.roof : H.rim,
-        end = (over ? big : -big) * u;
+        left = Math.min(L[0][0] * u, room[0]) - 9 - more, // a large piece of scissor work, and there may be forty of them: so no further than there is something
+        right = Math.max(L[n][0] * u, room[2]) + 9 + more,
+        end = over ? Math.max(low * u, room[3]) + 9 + more : Math.min(high * u, room[1]) - 9 - more;
       c.beginPath();
       L.forEach((p, i) => (i ? c.lineTo(p[0] * u, p[1] * u) : c.moveTo(p[0] * u, p[1] * u)));
-      c.lineTo(big * u, L[n][1] * u);
-      c.lineTo(big * u, end);
-      c.lineTo(-big * u, end);
-      c.lineTo(-big * u, L[0][1] * u);
+      c.lineTo(right, L[n][1] * u);
+      c.lineTo(right, end);
+      c.lineTo(left, end);
+      c.lineTo(left, L[0][1] * u);
       c.closePath();
       c.clip();
     };
@@ -1741,11 +1773,12 @@
         c.fillRect(a[0] * u - z, a[1] * u - 1, 2 * z, (b[1] - a[1]) * u * (H.slit ? 0.8 : 0.55) + 1);
       }
       c.restore();
-    });
-    if (g && (g.load || g.riders)) {
+    }, H.slit ? undefined : room);
+    const on = g ? [...(g.load || []), ...((q.hero && g.riders) || [])] : [];
+    if (on.length) {
       c.save();
       c.setTransform(...M);
-      if (!over) lips(c);
+      if (!over) lips(c, Math.max(...on.map(f => f.size)) * V.dpr);
       // the first one at the end of it. On yours the others hang one behind the other, on everybody else's nobody can count them
       const hang = (f, v, z) => {
         const e = 1 - v;

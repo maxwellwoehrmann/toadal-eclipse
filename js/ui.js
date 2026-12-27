@@ -1703,6 +1703,8 @@
         low = $('#rate').textContent ? $('#rate').getBoundingClientRect().bottom : a.bottom;
       TE.scene.hudW = Math.min(a.right - z.left, z.width * 0.8);
       TE.scene.hudH = low - z.top;
+      const l = TE.paperPage.on ? [...$('#buffs').children].map(n => n.getBoundingClientRect()) : [];
+      TE.scene.slips = l.length ? { w: Math.max(...l.map(r => r.right)) - z.left, h: Math.max(...l.map(r => r.bottom)) - z.top } : null;
     }
     flag($('#pond'), 'handful', !!TE.scene.carry || TE.scene.says.length > 0);
     const list = Object.keys(S.buffs)
