@@ -753,6 +753,12 @@
       up = Math.max(up, p.y - big.y + big.z * 1.05 + foot);
     return up > 0 && p.y - up > p.top ? up : 0;
   }
+  // And by how much further down, so that it is clear of the slips with the weather. One of them may come while it is there: then it moves over.
+  function below(p) {
+    const { slips } = TE.scene,
+      half = (String(p.text).length * 0.27 + 0.4) * p.size + 6;
+    return slips && p.x - half < slips.w ? Math.max(0, slips.h + p.size * 1.1 - p.y) : 0;
+  }
   // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller. strip: across you, across her, a whole line, and what your
   // toads catch, which is written small and was lost among the flies by day. What you catch in a hurry is one number that grows and comes along, so it is asked again.
   function pop(c, p) {
@@ -762,7 +768,7 @@
       if (!p._strip) p._strip = p.prize || line(p.text, p.y) ? 1 : onYou(p.x, p.y) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
     }
     const z = p.size * TE.cut.size(p.t / p.life),
-      up = above(p);
+      up = above(p) - below(p);
     p._up = p._up === undefined ? up : p._up + (up - p._up) * 0.25;
     word(c, p.x + p.dx, p.y + p.dy - p._up, p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
     return true;

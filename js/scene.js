@@ -931,7 +931,6 @@
     p.x = clamp(x, half, S.W - half - (S.lane ? 40 : 0)); // nor behind the ruler
     // numbers in the air stay out from behind the count, the two buttons, and how long your run is (powers.js)
     p.top = p.x - half < S.hudW ? S.hudH + p.size : p.x + half > S.W - 108 ? 58 + p.size * 0.75 : 20;
-    if (S.slips && p.x - half < S.slips.w) p.top = Math.max(p.top, S.slips.h + p.size * 1.08);
     const d = S.disc;
     if (d && S.t - d.t < 0.1 && Math.abs(p.x - d.x) < half + d.r && y > d.y - d.r && y < d.y + d.r + p.size * 0.8) y = d.y - d.r - p.size * 0.1;
     p.y = Math.max(p.top, y);

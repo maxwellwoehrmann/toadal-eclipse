@@ -1549,7 +1549,8 @@
   // What the Moon is up to, and what comes of it (data.js, ACTS).
   const ACTS = { off: 'Dark Moon: toads +50%', lamp: 'Lamp Moon: all flies ×2', back: 'Moon turned away: Croak 3× as often' };
   let buffKey = '',
-    measured = 0; // when to look again at how much sky the counter takes up
+    measured = 0, // when to look again at how much sky the counter takes up
+    slips = null; // and those below it
 
   // The count. It runs to where it is going instead of jumping there, and drains when you pay. Small numbers are exact, because
   // you are counting along. What is still in your mouth, or still on its way here, has been counted but is not shown yet.
@@ -1704,8 +1705,9 @@
       TE.scene.hudW = Math.min(a.right - z.left, z.width * 0.8);
       TE.scene.hudH = low - z.top;
       const l = TE.paperPage.on ? [...$('#buffs').children].map(n => n.getBoundingClientRect()) : [];
-      TE.scene.slips = l.length ? { w: Math.max(...l.map(r => r.right)) - z.left, h: Math.max(...l.map(r => r.bottom)) - z.top } : null;
+      slips = l.length ? { w: Math.max(...l.map(r => r.right)) - z.left, h: Math.max(...l.map(r => r.bottom)) - z.top } : null;
     }
+    TE.scene.slips = innerWidth < 980 && /\b(acting|croaking|reaching)\b/.test($('#pond').className) ? null : slips; // on a narrow pond they step aside (style.css)
     flag($('#pond'), 'handful', !!TE.scene.carry || TE.scene.says.length > 0);
     const list = Object.keys(S.buffs)
       .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))
@@ -1722,6 +1724,7 @@
     const k = list.map(b => b.id).join();
     if (k !== buffKey) {
       buffKey = k;
+      measured = 0;
       // whoever was here already stays: their words have been read, and have folded themselves away (style.css)
       const old = {};
       for (const n of $('#buffs').children) old[n.dataset.b] = n;
