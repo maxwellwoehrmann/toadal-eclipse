@@ -336,7 +336,7 @@
         const a = e.falling ? 1 : 1 - ramp(t, 1.05, 1.5),
           p = whereOn(q, 'meal');
         c.globalAlpha = a;
-        if (a > 0) drawFly(c, 'fly', p.x, p.y + q.dropY - q.hop, q.size * 0.42, 1, 0.25, 0.1);
+        if (a > 0 && !TE.paperToads.lunch(c, q)) drawFly(c, 'fly', p.x, p.y + q.dropY - q.hop, q.size * 0.42, 1, 0.25, 0.1);
         c.globalAlpha = 1;
       }
     },
@@ -1044,6 +1044,7 @@
       P.lean = -0.4 * Math.min(1, k * 4);
       if (k < 0.12) P.squash = -1.1;
     }
+    P.part = t >= SLAP && t < OFF ? ['slap', P.blink ? 'down' : P.look.x < 0 ? 'left' : 'right'] : ['glide', P.open > 0.3 ? 'leftopen' : 'left'];
     drawToad(c, 'flying', px, py, z, P, V.dpr, 'hero', px < V.moon.x * W ? 1 : -1);
   }
 

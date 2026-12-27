@@ -2462,7 +2462,7 @@
   }
   function mud(c, q, up, sleepy) {
     const h = q.heap === undefined ? 1 : q.heap; // how much of it there is, while there is not very much yet
-    if (h <= 0) return;
+    if (h <= 0 || TE.paperToads.mud(c, q, up, sleepy, put)) return;
     const z = whereOn(q, 'bulk');
     c.save();
     c.beginPath();
@@ -2686,7 +2686,7 @@
       c.globalAlpha = Math.min(1, (0.2 + 0.16 * n) * lamp);
       c.drawImage(TE.light.glow('water'), x - z * 1.5 * lamp, y - z * (0.4 + 1.5 * lamp), z * 3 * lamp, z * 3 * lamp);
       c.globalAlpha = 1;
-      drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0 }, S.dpr, 'near', sideOf({ x }));
+      drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0, sits: i }, S.dpr, 'near', sideOf({ x }));
     }
   }
   function draw() {
@@ -2845,7 +2845,7 @@
           c.rotate(L.turn);
           c.translate(-mid.x, -mid.y);
         }
-        drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0 }, S.dpr, 'near', sideOf(q));
+        drawToad(c, 'flying', q.x, q.y, q.size, { look: q.look, open: q.open, flip: q.d < 0, part: ['glide', (q.d < 0 ? 'left' : 'right') + (q.open > 0.3 ? 'open' : '')] }, S.dpr, 'near', sideOf(q));
         if (L) c.restore();
       }
       const mist = B.light().sky[1];

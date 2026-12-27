@@ -401,9 +401,10 @@
       down = lv || s < 0.25 ? '' : one ? (F.sink[0] > F.sink[1] ? 'sinkL' : 'sinkR') : s > 0.75 ? 'sink2' : 'sink1';
     put('head', full ? 'cheeks' : down && has(id + '.L.head', down) ? down : 'head' + lv, 0, nod, 1, false, lv);
     for (const i of [0, 1]) eye(c, h, H, i, F, lv, nod);
+    const y0 = helmet(c, id + '.L.helmet', px, pose, null, z, 1, up * u);
     if (pose.hats && pose.hats.length) {
       const [hx, hy, turn = 0, k = 1] = A.hat;
-      hats(c, pose.hats, u, hx, hy + up, turn, k, pose, z, 1);
+      hats(c, pose.hats, u, hx, y0 === null ? hy + up : y0, turn, k, pose, z, 1);
     }
     if (J.out) put('lip', 'lip' + lv, 0, nod);
     if (pose.felt && pose.felt.tip > 0.02 && !lv) tip(c, h, pose.felt, nod);
@@ -571,9 +572,41 @@
     let q = idles.get(id);
     if (!q) {
       const pre = id + '.P.';
-      idles.set(id, (q = ['rest', ...Object.keys(T().things).filter(k => k.startsWith(pre) && !DOES.has(k.slice(pre.length)) && !k.includes('@')).map(k => k.slice(pre.length))]));
+      idles.set(id, (q = ['rest', ...Object.keys(T().things).filter(k => k.startsWith(pre) && !DOES.has(k.slice(pre.length)) && !k.includes('@') && has(k, 'rest')).map(k => k.slice(pre.length))]));
     }
     return q;
+  }
+  // Some have a picture for one thing that only they do. It is used if it is there, whoever it is: [thing, frame], or nothing.
+  function moment(id, pose, who, m, blink, small) {
+    const V = TE.scene,
+      e = who.show && who.show.on ? who.show : null,
+      pre = id + '.P.';
+    if (who.away && e && has(id + '.swim')) return [id + '.swim', 'swim'];
+    if (who.hop > who.size * 0.1 && has(id + '.leap')) return [id + '.leap', 'leap'];
+    if (small || pose.dangle) return null;
+    // the arrival of the first ones
+    if (e && !e.falling) {
+      if (has(pre + 'rest', 'wake1') && e.t > 0.62 && e.t < 0.86) return [pre + 'rest', 'wake' + (1 + Math.floor((e.t - 0.62) / 0.06))];
+      if (e.tap && has('arrive.' + id, 'up') && e.t - e.tap < 0.34) return ['arrive.' + id, e.t - e.tap < 0.07 || e.t - e.tap > 0.2 ? 'down' : 'up'];
+      if (pose.puff > 0.8 && has('arrive.' + id, 'full')) return ['arrive.' + id, 'full'];
+    }
+    // she has no tongue: when she has caught something she eats with both hands
+    if (has(id + '.eats') && !who.hop && !who.at) {
+      if (who.sqv > 2 && V.t - (m.ate || -9) > 2.4 && !e) m.ate = V.t;
+      const s = V.t - (m.ate || -9);
+      if (s < 1.5) return [id + '.eats', s < 0.35 ? 'both' : Math.floor(s / 0.19) % 2 ? 'left' : 'right'];
+    }
+    // asleep, but now and then one eye wants to know what year it is
+    if (blink > 0.5 && who.i !== undefined && has(pre + 'peek', 'peek') && !pose.gulp) {
+      const s = (V.t + who.i * 7.3) % 17;
+      if (s < 1.5) return [pre + 'peek', s < 0.9 ? 'peek' : 'other'];
+    }
+    // gills go back one after the other
+    if (blink <= 0.5 && !V.calm && !(pose.open > 0.06) && !(pose.puff > 0.1) && has(id + '.wave', 'one')) {
+      const s = (V.t + (who.seed || 0)) % 4.6;
+      if (s < 0.48) return [id + '.wave', s < 0.16 || s > 0.32 ? 'one' : 'two'];
+    }
+    return null;
   }
   // Which picture of him: [thing, frame], for what he is doing. small: he is so far away that the few pieces of the small cut are better.
   const pair = [];
@@ -595,6 +628,10 @@
     if (puff > 0.3 && !has(pre + 'puff', 'puff1')) open = Math.max(open, 0.5);
     const busy = out || hangs || open > 0.06 || gulp > 0.1 || puff > 0.1 || (pose.hats && pose.hats.length) || pose.awake || pose.wide > 0.3 || (who && (who.hop > 1 || who.at || who.away || who.show || who.on));
     if (m && busy) m.front = V.t;
+    if (who) {
+      const own = moment(id, pose, who, m, blink, small);
+      if (own) return set(own[0], own[1]);
+    }
     if (hangs && small && has(id + '.far', 'hanging')) return set(id + '.far', 'hanging');
     if (hangs && has(pre + 'hang', 'hang1')) return set(pre + 'hang', Math.sin((pose.t || 0) * 7) < 0 ? 'hang1' : 'hang2');
     if (out && has(pre + 'open', 'lick')) return set(pre + 'open', 'lick');
@@ -603,7 +640,8 @@
     if (puff > 0.1 && has(pre + 'puff', 'puff1')) return set(pre + 'puff', puff < 0.3 ? 'puff1' : puff < 0.55 ? 'puff2' : 'puff3');
     // how he sits: each of them in his own way, and to the front for a while after he has done something
     let how = 'rest';
-    if (m && who.i && V.t - m.front > 1.6) how = idle(id)[who.i % idle(id).length];
+    if (pose.sits) how = idle(id)[pose.sits % idle(id).length];
+    else if (m && who.i && V.t - m.front > 1.6) how = idle(id)[who.i % idle(id).length];
     const thing = pre + how;
     if (how === 'asleep') return set(thing, 'rest');
     if (small && how === 'rest' && has(id + '.far')) return set(id + '.far', blink > 0.5 ? 'shut' : l.y < -0.6 || pose.wide > 0.5 ? 'up' : 'rest');
@@ -619,7 +657,9 @@
       V = TE.scene,
       m = who ? mind(who) : null,
       long = size * fit,
-      [thing, frame] = figure(id, pose, who, m, tiny(id, long * dots));
+      thin = who && !pose.dangle && c.globalAlpha < 0.99 && has(id + '.clear') ? 1 - c.globalAlpha : 0; // it fades, and that has a picture of its own
+    if (thin && m) m.front = V.t;
+    const [thing, frame] = figure(id, pose, who, m, !thin && tiny(id, long * dots));
     if (!has(thing, frame)) return false;
     const px = snug(id, long * dots),
       u = px / 100,
@@ -633,7 +673,15 @@
     c.setTransform(...at.M);
     // He breathes by a dot: his upper part goes up, and the row it stood on is laid down twice. Nothing gets blurred by that.
     const up = !who || !at.plain || frame === 'lick' || pose.dangle || V.calm ? 0 : Math.round(clamp((airs / 0.055 + 1) / 2) * Math.max(1, u * 0.9));
-    if (up) {
+    if (thin && thing === id + '.P.rest') {
+      // what is left of it: an outline, two eyes and its lunch
+      const f = Math.min(1, thin / 0.62),
+        g = TE.sheets.cut(id + '.clear', px, frame === 'shut' ? 'shut' : 'rest', 100);
+      c.globalAlpha = 1 - f;
+      c.drawImage(cv, s.x, s.y);
+      c.globalAlpha = Math.min(1, f * 1.6);
+      c.drawImage(lit(g.key, g.cv, z, share), g.x, g.y);
+    } else if (up) {
       const h = Math.round(cv.height * 0.62);
       c.drawImage(cv, 0, h - up, cv.width, cv.height - h + up, s.x, s.y + h - up, cv.width, cv.height - h + up);
       c.drawImage(cv, 0, 0, cv.width, h, s.x, s.y - up, cv.width, h);
@@ -649,11 +697,23 @@
     if (pose.hats && pose.hats.length) {
       const [hx, hy, turn = 0, k = 1] = A.hat,
         lv = frame === 'half' ? 2 : frame === 'all' || frame === 'open' || frame === 'lick' ? 5 : 0,
-        lift = A.heads && A.heads[lv] ? A.heads[lv].eyes[0][1] - A.heads[0].eyes[0][1] : 0;
-      hats(c, pose.hats, u, hx, hy + lift - up / u, turn, k, pose, z, share);
-    }
+        lift = A.heads && A.heads[lv] ? A.heads[lv].eyes[0][1] - A.heads[0].eyes[0][1] : 0,
+        y0 = helmet(c, id + '.helmet', px, pose, m, z, share, -up);
+      hats(c, pose.hats, u, hx, y0 === null ? hy + lift - up / u : y0, turn, k, pose, z, share);
+    } else helmet(c, id + '.helmet', px, pose, m, z, share, -up);
     c.restore();
     return true;
+  }
+  // One of them has been to space, and wears what one wears there. A hat goes on top of that: says where, in units, or null. She lifts it to eat.
+  function helmet(c, thing, px, pose, m, z, share, dy = 0) {
+    if (!has(thing, 'on')) return null;
+    const u = px / 100,
+      s = TE.sheets.cut(thing, px, 'on', 100),
+      t = m && m.ate ? TE.scene.t - m.ate : 9,
+      off = Math.max(pose.helm || 0, t < 1.6 ? 30 * clamp(t / 0.12) * clamp((1.6 - t) / 0.16) : 0),
+      y = Math.round(dy - off * u);
+    c.drawImage(lit(s.key, s.cv, z, share), s.x, s.y + y);
+    return (s.y + y) / u + 5;
   }
 
   /* ---------- where it all comes in ---------- */
@@ -672,6 +732,7 @@
       const m = c.getTransform();
       dots = Math.hypot(m.a, m.b);
     }
+    if (pose.part && TE.sheets.ready(smallSheet(id)) && part(c, id, x, y, size, pose.part, dots, z)) return true;
     const most = [id + '.P.rest', id + '.far'].find(q => has(q));
     if (hero || !smallSheet(id) || (!z && most && size * dots > TE.sheets.grain(most) * 110)) {
       const k = hero || pose.whole ? size : size * PAGE;
@@ -685,7 +746,6 @@
       return false;
     }
     const fit = hero || pose.whole ? 1 : Math.min(PAGE, T().casts[id].fit);
-    if (pose.part && part(c, id, x, y, size, pose.part, dots, z)) return true;
     return has(id + '.P.open') || !has(id + '.P.fold') ? small(c, id, x, y, size, pose, dots, z, who, fit) : lies(c, id, x, y, size, pose, dots, z, who, '.P.', fit);
   };
 
@@ -774,6 +834,39 @@
     if (has(name + '.far') && long * dots < TE.sheets.grain(name + '.far') * 110) name += '.far';
     return TE.sheets.draw(c, name, x, y - ((p[2] || 0) * size) / 100, long, { units: 100, grow: true, keep: 1, frame: p[1], z, u: TE.scene.W ? clamp(x / TE.scene.W) : 1 });
   }
+  // The heap of mud that two of them live in (mud in scene.js): one half of it behind him, the other one in front, and he is cut off where that
+  // begins. put: paints him, so much lower.
+  P.mud = function (c, q, up, sleepy, put) {
+    if (!TE.sheets || !TE.sheets.any || !has('mud.lip') || !has(q.id + '.P.rest') || !TE.sheets.ready(smallSheet(q.id))) return false;
+    const V = TE.scene,
+      own = Object.values(T().data).map(d => d.mud && d.mud[q.id]).find(Boolean) || {},
+      h = q.heap === undefined ? 1 : q.heap,
+      long = q.size * T().casts[q.id].fit;
+    if (h <= 0) return true;
+    const u = long / 100,
+      x = q.x + (own.x || 0) * u,
+      o = { units: 100, keep: 1, grow: h !== 1, z: TE.light.zone(q), u: clamp(q.x / V.W) },
+      wide = long * (own.heap || 1) * h;
+    TE.sheets.draw(c, 'mud.heap', x, q.y, wide, o);
+    c.save();
+    c.beginPath();
+    c.rect(q.x - long * 2, q.y - long * 4, long * 4, long * 4 + 3 * u);
+    c.clip();
+    put(c, q, (1 - up) * TE.toads.at(q, 'bed'));
+    c.restore();
+    TE.sheets.draw(c, 'mud.lip', x, q.y, wide, o);
+    if (sleepy && up < 0.5 && !q.show)
+      for (let i = 0; i < 2; i++) {
+        const p = (V.t * 0.3 + q.seed + i * 0.5) % 1;
+        TE.sheets.draw(c, 'mud.z', q.x + q.size * (0.42 + p * 0.2), q.y - q.size * (0.5 + p * 0.5), long * (0.8 + 0.5 * p), { units: 100, frame: i, keep: 1, grow: 1, alpha: Math.min(1, (1 - p) * 2.4) });
+      }
+    return true;
+  };
+  // What somebody had for lunch, before there is anything else of him to be seen (arrivals.js).
+  P.lunch = function (c, q) {
+    const name = q.id + '.lunch';
+    return has(name) && TE.sheets.draw(c, name, q.x, q.y + q.dropY - q.hop, q.size * T().casts[q.id].fit, { units: 100, keep: 1, z: TE.light.zone(q), u: clamp(q.x / TE.scene.W) });
+  };
   // On a page there is as much room as a painted toad took up, and he had shorter arms. So by how much is this one smaller there?
   const PAGE = 0.72;
   P.room = id => (TE.toads.cutOut(id) ? PAGE : 1);
