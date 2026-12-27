@@ -1,0 +1,10 @@
+[
+  {"id":"clawed.P.rest","px":362.88,"as":"clawed.P.rest"},
+  {"id":"clawed.P.open","px":362.88,"as":"clawed.P.open"},
+  {"id":"clawed.P.sunk","px":362.88,"as":"clawed.P.sunk"},
+  {"id":"clawed.P.hang","px":362.88,"as":"clawed.P.hang"},
+  {"id":"clawed.eats","px":362.88,"as":"clawed.eats"},
+  {"id":"clawed.helmet","px":151.2,"as":"clawed.helmet"},
+  {"id":"clawed.far","px":77.98,"as":"clawed.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"clawed.head","px":44,"as":"clawed.head","margin":40}
+]

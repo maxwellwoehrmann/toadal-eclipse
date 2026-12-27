@@ -1,0 +1,18 @@
+[
+  {"id":"glass.L.body","px":354.2,"as":"body"},
+  {"id":"glass.L.hung","px":354.2,"as":"hung"},
+  {"id":"glass.L.arms","px":354.2,"as":"arms"},
+  {"id":"glass.L.sac","px":354.2,"as":"sac"},
+  {"id":"glass.L.jaw","px":354.2,"as":"jaw"},
+  {"id":"glass.L.mouth","px":354.2,"as":"mouth"},
+  {"id":"glass.L.shade","px":354.2,"as":"shade"},
+  {"id":"glass.L.head","px":354.2,"as":"head"},
+  {"id":"glass.L.lip","px":354.2,"as":"lip"},
+  {"id":"glass.L.eye0","px":75.9,"as":"eye0"},
+  {"id":"glass.L.eye1","px":75.9,"as":"eye1"},
+  {"id":"glass.L.legs","px":354.2,"as":"legs"},
+  {"id":"glass.L.toeL","px":354.2,"as":"toeL"},
+  {"id":"glass.L.toeR","px":354.2,"as":"toeR"},
+  {"id":"glass.L.last","px":151.8,"as":"last"},
+  {"id":"glass.L.wart","px":22.77,"as":"wart"}
+]

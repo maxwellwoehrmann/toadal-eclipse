@@ -1,0 +1,17 @@
+[
+  {"id":"flying.L.body","px":354.2,"as":"body"},
+  {"id":"flying.L.hung","px":354.2,"as":"hung"},
+  {"id":"flying.L.arms","px":354.2,"as":"arms"},
+  {"id":"flying.L.jaw","px":354.2,"as":"jaw"},
+  {"id":"flying.L.mouth","px":354.2,"as":"mouth"},
+  {"id":"flying.L.shade","px":354.2,"as":"shade"},
+  {"id":"flying.L.head","px":354.2,"as":"head"},
+  {"id":"flying.L.lip","px":354.2,"as":"lip"},
+  {"id":"flying.L.eye0","px":75.9,"as":"eye0"},
+  {"id":"flying.L.eye1","px":75.9,"as":"eye1"},
+  {"id":"flying.L.legs","px":354.2,"as":"legs"},
+  {"id":"flying.L.toeL","px":354.2,"as":"toeL"},
+  {"id":"flying.L.toeR","px":354.2,"as":"toeR"},
+  {"id":"flying.L.last","px":151.8,"as":"last"},
+  {"id":"flying.L.wart","px":22.77,"as":"wart"}
+]

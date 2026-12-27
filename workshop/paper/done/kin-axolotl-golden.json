@@ -1,0 +1,38 @@
+{
+ "key": "kin-axolotl-golden",
+ "passed": false,
+ "state": "First round, handed in by the artist. NOT a pass: nobody but the artist has looked at it. castcheck.js says 'everything fits' for both, from the scissors. Neither can be played, so there is no set L, and castcheck cannot compare with the sheets.",
+ "files": [
+  "things/kin-axolotl-golden-0.js",
+  "things/kin-axolotl-golden.js",
+  "things/kin-axolotl-golden.data.json",
+  "proof/kin-axolotl-golden.page.js",
+  "bake/kin-axolotl-golden.json",
+  "out/kin-axolotl-golden-1.webp",
+  "out/kin-axolotl-golden-2.webp",
+  "out/kin-axolotl-golden.json"
+ ],
+ "proof": [
+  "proof/kin-axolotl-golden-1.jpg",
+  "proof/kin-axolotl-golden-2.jpg"
+ ],
+ "kb": "Pond, far and faces of both 297 KB (density 1) or 579 KB (density 2); six sevenths of it are the axolotl, who sits right in front and is shown at 161 px for 100 units.",
+ "numbers": {
+  "axolotl": {
+   "box": [
+    -140,
+    -138,
+    140,
+    100
+   ],
+   "axolotl.wave": "one, two; whole pictures, before and after them it is at rest",
+   "axolotl.swim": "swim; box -148,-126,144,8; point water 0,-14: cut it off there",
+   "axolotl.leap": "leap; box -160,-162,70,48"
+  },
+  "golden": {
+   "golden.P.side, golden.P.low": "the second and the third one; five patches each"
+  }
+ },
+ "left_out": "The gills and the tail are not parts that turn, but whole pictures.",
+ "weak": "The axolotl cannot shut its eyes: shut are two dimples. The golden toad has a plain body, and is known by its colour before its shape."
+}

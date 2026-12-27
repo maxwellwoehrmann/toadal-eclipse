@@ -1,0 +1,19 @@
+[
+  {"id":"axolotl.P.rest","px":541.8,"as":"axolotl.P.rest"},
+  {"id":"axolotl.P.open","px":541.8,"as":"axolotl.P.open"},
+  {"id":"axolotl.P.sunk","px":541.8,"as":"axolotl.P.sunk"},
+  {"id":"axolotl.P.hang","px":541.8,"as":"axolotl.P.hang"},
+  {"id":"axolotl.wave","px":541.8,"as":"axolotl.wave"},
+  {"id":"axolotl.swim","px":565.02,"as":"axolotl.swim"},
+  {"id":"axolotl.leap","px":445.05,"as":"axolotl.leap"},
+  {"id":"axolotl.far","px":106.33,"as":"axolotl.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"axolotl.head","px":44,"as":"axolotl.head","margin":40},
+  {"id":"golden.P.rest","px":279.72,"as":"golden.P.rest"},
+  {"id":"golden.P.open","px":279.72,"as":"golden.P.open"},
+  {"id":"golden.P.sunk","px":279.72,"as":"golden.P.sunk"},
+  {"id":"golden.P.hang","px":279.72,"as":"golden.P.hang"},
+  {"id":"golden.P.side","px":279.72,"as":"golden.P.side"},
+  {"id":"golden.P.low","px":279.72,"as":"golden.P.low"},
+  {"id":"golden.far","px":138.16,"as":"golden.far","set":{"lift":1.22,"thick":1.31}},
+  {"id":"golden.head","px":44,"as":"golden.head","margin":40}
+]
