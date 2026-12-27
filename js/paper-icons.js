@@ -375,8 +375,9 @@
 
   /* ---------- landmarks ---------- */
   const small = id => ['near', 'far'].map(n => `mark.${id}@marks-${n}`).find(k => T()[k]) || 'mark.' + id;
-  // Out in the pond everything stands in the light of the hour, like the bank it stands on. On a card it is always evening.
-  const air = (c, x) => (c.canvas === TE.scene.cv ? { z: 'far', u: x / TE.scene.W } : {});
+  // Out in the pond everything stands in the light of the hour. On a card it is always evening. The far bank is painted on a canvas of its own first
+  // (scene.js, farBank), as wide as the pond; no card is.
+  const air = (c, x) => (Math.abs(c.canvas.width - TE.scene.cv.width) < 2 ? { z: 'bank', u: Math.max(0, Math.min(1, x / TE.scene.W)) } : {});
   // A small one for the page, the ladder and the far bank, and a large one for a postcard and for when somebody goes up to it (look). It has another
   // one or two pictures of what it feels about that.
   function mark(c, id, x, y, size, t, look) {
@@ -391,7 +392,7 @@
     if (use === big && got(big, c, look ? undefined : 'card' + (TE.data.MARKS.findIndex(m => m.id === id) % 3)) < 2) use = far;
     const g = got(use, c);
     if (g < 2) return !!g;
-    return S.draw(c, use, x, y, size, { units: 40, keep: look ? 0 : 1, frame: use === big ? frame : 0, ...(look ? {} : air(c, x)) });
+    return S.draw(c, use, x, y, size, { units: 40, keep: look ? 0 : 1, frame: use === big ? frame : 0, ...(look || t ? {} : air(c, x)) });
   }
   // From behind: the picture of what he does about a tongue is of him turned round. Until it is there he looks at you a little longer.
   P.gnome = c => {
