@@ -2130,6 +2130,8 @@
     S.mudK = (S.mudK || 0) + ((D.thunder ? 1 : 0) - (S.mudK || 0)) * Math.min(1, dt * 5);
     // sweeping: hold (or hover, if that is switched on) and pass over them
     S.sweepIn = (S.sweepIn || 0) - dt;
+    if (S.keyNext && S.t >= S.keyAt) press();
+    const key = S.keyHeld && (S.whip || !(S.t < S.keyAt)); // the space bar is down, and it is its turn
     if (S.carry) {
       const u = S.carry.up,
         k = Math.min(1, dt * 16),
@@ -2139,13 +2141,13 @@
       u.y += (clamp(S.ptr.y + low - (S.ptr.mouse ? 0 : S.U * 0.07), 40, S.H) - u.y) * k; // above a finger, so that there is a face to see
       u.vx = (u.x - x0) / Math.max(0.001, dt);
       S.carry.sq = -0.35 + Math.sin(S.t * 9) * 0.08;
-    } else if (!D.sweep && S.sweepIn <= 0 && ((S.hover && S.ptr.in && S.ptr.mouse) || (S.keyHeld && !S.egg))) {
-      if (S.keyHeld ? keyLick() : tap(S.ptr.x, S.ptr.y, true)) S.sweepIn = 0.45;
+    } else if (!D.sweep && S.sweepIn <= 0 && ((S.hover && S.ptr.in && S.ptr.mouse) || (key && !S.egg))) {
+      if (key ? keyLick() : tap(S.ptr.x, S.ptr.y, true)) S.sweepIn = 0.45;
     }
     const able = D.sweep && S.sweepIn <= 0 && !S.egg && !S.only && !S.carry && !S.noHero && !S.leaving && !S.strained && g.canLick(),
       finger = S.ptr.down && !S.ptr.wet && !(S.grab && S.grab.q), // a finger in the water is only a finger
       hovering = S.hover && S.ptr.in && S.ptr.mouse && (S.whip ? S.whip.t < 0.7 || S.whip.on.length : near(S.ptr.x, S.ptr.y, reach()).length || lured(S.ptr.x, S.ptr.y, reach()));
-    if (S.whip || able) stepLong(dt, able && (finger || S.keyHeld || hovering));
+    if (S.whip || able) stepLong(dt, able && (finger || key || hovering));
     const A = TE.audio;
     if (!(A.ctx && A.ctx.state === 'running') && S.toads.length && !S.only && !S.noFlies && (S.croakIn = (S.croakIn || 0) - dt) < 0) {
       S.croakIn = rnd(0.5, 1.5) / new Set(S.toads.map(q => q.id)).size;
@@ -3126,6 +3128,18 @@
     return best ? snap(best) : false;
   }
 
+  // One press of the space bar is one lick, and then the tongue has to come home. Whoever presses sooner has it done as soon as it is, once,
+  // so that hammering brings no more than somebody who aims. secs: Enter (main.js) takes longer over it, and remembers nothing.
+  function press(secs) {
+    if (!S.egg && S.t < S.keyAt) {
+      if (!secs) S.keyNext = true;
+      return;
+    }
+    S.keyNext = false;
+    if (keyLick()) S.keyAt = S.t + (secs || 0.36);
+    S.sweepIn = 0.2;
+  }
+
   function init(canvas) {
     S.cv = canvas;
     S.c = canvas.getContext('2d');
@@ -3185,6 +3199,7 @@
     splash,
     ripple,
     keyLick,
+    press,
     snap,
     drawBent,
     near,

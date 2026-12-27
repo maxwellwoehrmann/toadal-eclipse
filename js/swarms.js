@@ -636,7 +636,7 @@
         m.at += (i - m.at) * (1 - Math.exp(-dt * 16));
       });
   }
-  // For Space, and for sweeping without holding: where the nearest of them is.
+  // For the keyboard, and for sweeping without holding: where the nearest of them is.
   function nearest(x, y, far) {
     let best = V.keyHeld || joined(V.whip) ? ofNine(x, y, 1e9) : null; // anybody would
     if (M && !M.done && TE.game.canLick())

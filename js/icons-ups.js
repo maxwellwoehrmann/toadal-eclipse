@@ -1113,6 +1113,28 @@
       eat('you', 6.3, 16.5, 21);
       eat('peeper', -10.2, 17.5, 15);
     },
+    bar(c) {
+      // a wide button, and what goes up when you press it
+      for (const [x, y, r] of [
+        [-9.5, 8.6, 4.6],
+        [9.5, 8.6, 4.6],
+        [-4.2, 6.4, 4.4],
+        [4.4, 6.6, 4.2]
+      ])
+        disc(c, x, y, r, r * 0.86, '#dfe9e6', () => spot(c, x - 1, y + r * 0.6, r, r * 0.5, SHADE), 1.4);
+      tongue(
+        c,
+        [
+          [0, 11],
+          [0.4, 2],
+          [-0.3, -7.5]
+        ],
+        4
+      );
+      bug(c, 0, -11, 16.5);
+      box(c, -17.5, 9.5, 35, 9.5, 2.6, '#8d98a2');
+      box(c, -16, 8, 32, 7.6, 2.4, CREAM, () => spot(c, -4, 16, 18, 2.6, SHADE), 1.6);
+    },
     streak1(c) {
       // all but the wings
       plate(c, 0, 0, 12.5);

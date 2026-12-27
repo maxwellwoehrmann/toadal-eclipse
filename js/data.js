@@ -364,6 +364,20 @@
       joke: 'Everyone chews at once. It is a sound.'
     },
     {
+      id: 'bar',
+      who: 'you',
+      tier: 3,
+      keys: 1, // no use to anybody without a keyboard (core.js, upOpen)
+      name: 'Space programme',
+      need: ['made', 60 * K],
+      cost: 150 * K,
+      fx: [p('bar', 1)],
+      does: 'The space bar catches the nearest fly. Hold it and it goes on catching. You keep this for good.',
+      keep: 1,
+      joke: 'It has one button. It is a wide one.',
+      feel: 0.15
+    },
+    {
       id: 'streak1',
       who: 'you',
       tier: 3,

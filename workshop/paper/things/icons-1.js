@@ -49,6 +49,13 @@ icon('icon.up.share1', h => { // one of the family, and you. Nobody talks with h
   const f = head(h, 7, -8.6, 25, { who: 'common', gaze: [-1, 0] }); wing(h, 14, -4.6, 14, 12, 7.6, 0.25);
   const m = head(h, -3, 7.4, 31, { eyes: 'side', arg: { cheeks: 1 } }), b = m.from([-34, -64]), a = m.from([34, -63]); wing(h, b[0], b[1], 154, 12, 8, -0.05); h.at(a[0], a[1], 1, 0); });
 
+icon('icon.up.bar', h => { // a wide button, and what goes up when it is pressed
+  for (const [x, y, r, t] of [[-10, 8, 5, 10], [10.4, 8.4, 4.8, 50], [-4.8, 5.4, 4.8, 30], [5.4, 5.8, 4.6, 70]]) h.piece(ell(x, y, r, r * 0.86, t, 9), '#c7d0c6', { v: 0.1, lift: 1.2, ...chalk });
+  tongue(h, [[0.2, 13], [0.5, 5], [-0.2, -1], [-0.5, -8]], [6, 5.4, 5.4, 9]);
+  bug(h, -0.4, -11, 18, 4, 'mite0');
+  h.piece([[-19, 11.4], [19, 11], [19.4, 19.4, 1], [-19.4, 19.8, 1]], GREY, { v: 0, lift: 2.2 });
+  const k = h.piece([[-17.4, 8.6, 1], [17.2, 8.2, 1], [17.6, 15.6, 1], [-17.6, 16, 1]], LILY, { v: 0.05, lift: 1.6, ...chalk }); shade(h, k, [[-22, 13.8], [0, 13.4], [22, 13.8], [22, 20], [-22, 20]], LILY, -0.34, chalk); });
+
 icon('icon.up.streak1', h => { // everything has been eaten up but for the wings
   const p = h.piece(ell(0.4, 0, 12.6, 12.8, 0, 18), LILY, { v: 0, lift: 2, turn: 15, soft: 0.4, ...chalk }); h.on(p, () => h.flat(ell(0.2, 0, 11.6, 11.8, 0, 18), LILY, { v: 0.1, ...chalk })); h.piece(ell(0.4, 0.3, 9, 9.2, 0, 16), '#5f958c', { v: 0, lift: 0, edge: 0, turn: 15, soft: 0.4 });
   wing(h, 0.4, 5.4, -122, 11.4, 6.6, 0); wing(h, 0.8, 5.4, -58, 11.8, 6.8, 0.3);
