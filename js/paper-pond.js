@@ -898,7 +898,8 @@
   // Her eyes and her mouth. eyes: { l, r }: 'shut', or 'half' or 'wide' and which of the six ways they look
   function features(c, x, y, r, dpr, eyes, mouth = 0) {
     const z = (r * dpr) / 100,
-      kind = kindOf();
+      { how } = TE.scene.moon,
+      kind = how && how.red && TE.sheets.has('moon.red') ? 'red' : kindOf();
     for (const s of ['l', 'r']) {
       const id = 'moon.eye.' + s,
         n = TE.sheetTable.things[id].names.indexOf(eyes[s]),
@@ -910,7 +911,7 @@
   }
   // her lids are of the same paper as she is
   const lids = new Map(),
-    PAPER = { harvest: '#e6b566', blue: '#bcd6dc', honey: '#f1d596', paper: '#f4eedb' };
+    PAPER = { harvest: ['#d99a45', 0.8, '#e6c49a'], blue: ['#8fb6c4', 0.85, '#d3e2ea'], honey: ['#e6bb66', 0.6, '#fbeed8'], paper: ['#d9c9a4', 0.7, '#f4efe4'], red: ['#c4673c', 0.75, '#dc9474'] };
   function dyedLid(q, kind) {
     const key = q.key + kind;
     let s = lids.get(key);
@@ -918,10 +919,16 @@
       const cv = make(q.cv.width, q.cv.height),
         c = cv.getContext('2d');
       c.drawImage(q.cv, 0, 0);
-      c.globalCompositeOperation = 'source-atop';
-      c.globalAlpha = 0.55;
-      c.fillStyle = PAPER[kind];
+      // as light as it was, and of another colour, so that what is black in it stays black
+      c.globalCompositeOperation = 'color';
+      [c.fillStyle, c.globalAlpha] = PAPER[kind];
       c.fillRect(0, 0, cv.width, cv.height);
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = PAPER[kind][2];
+      c.fillRect(0, 0, cv.width, cv.height);
+      c.globalCompositeOperation = 'destination-in';
+      c.drawImage(q.cv, 0, 0);
       if (lids.size > 60) lids.clear();
       lids.set(key, (s = { cv, x: q.x, y: q.y }));
     }
@@ -960,7 +967,7 @@
     const reach = TE.game.derived.reach,
       awake = reach >= NOTICE,
       act = S.moon.act;
-    if (awake || act || game().life.eclipses) TE.sheets.want('moon-acts');
+    if (awake || act || game().life.eclipses || (S.moon.how && S.moon.how.red)) TE.sheets.want('moon-acts');
     const dpr = P.now.dpr,
       x = S.moon.x * W,
       y = S.moon.y * H,
