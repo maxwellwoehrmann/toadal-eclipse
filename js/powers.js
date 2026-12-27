@@ -1380,13 +1380,14 @@
     const k = dim();
     c.fillStyle = `rgba(6,44,50,${0.34 * k})`;
     c.fillRect(-20, -20, W + 40, H + 40);
+    if (TE.paperFlies.on) return;
     const late = rush.secs - rush.t < 1 && !V.calm ? 0.65 + 0.35 * Math.sin(V.t * 26) : 1;
     for (const f of V.flies)
       if (f.daze > 0 && !f.dead) shine(c, '255,226,122', f.x, f.y, f.size * 1.5, f.size * 1.5, 0.85 * late * Math.min(1, f.daze * 5));
   }
   // They are seeing double. So are you.
   function drawDouble(c, W, H, U) {
-    if (!rush) return;
+    if (!rush || TE.paperFlies.on) return;
     let some = false;
     for (const f of V.flies) {
       if (!(f.daze > 0) || f.dead) continue;

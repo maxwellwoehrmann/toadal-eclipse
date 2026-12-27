@@ -1594,6 +1594,10 @@
         y = cy + p[1] * U + Math.sin(S.t * 1.5 + at.indexOf(p)) * U * 0.003,
         r = U * 0.03;
       S.webAt.push({ x, y, r, i });
+      if (TE.paperFlies.web(c, w.type, x, y, r, Math.sin(S.t * 5 + i) * 0.12)) {
+        silk(c, x, y, r);
+        continue;
+      }
       c.beginPath();
       c.arc(x, y, r * 1.35, 0, TAU);
       c.fillStyle = 'rgba(255,240,170,.22)';

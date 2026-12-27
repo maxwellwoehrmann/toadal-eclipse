@@ -171,12 +171,15 @@
       if (!m) seen.set(o, (m = { since: -9, at: V.t, seed: o.seed === undefined ? Math.random() * 99 : o.seed }));
       const grown = o.vx !== undefined ? size / Math.max(0.02, o.grow === undefined ? 1 : o.grow) : Math.max(size, o.size || 0);
       if (!m.full || Math.abs(m.full / grown - 1) > 0.02) m.full = grown;
-      if (m.small === undefined) m.small = m.full < (data('flies').sheets || {}).smallBelow;
+      if (m.small === undefined) m.small = (m.full * dot) / (pond ? V.dpr : dots()) < 50;
       full = m.full;
     }
     if (size < 1) return !!thing(q, false, 'arms');
-    if (typeof o === 'string') p = o;
-    else if (o && o.vx === undefined) {
+    if (typeof o === 'string') {
+      p = o;
+      deep = 0;
+      f = Math.max(0, f);
+    } else if (o && o.vx === undefined) {
       p = 'caught';
       deep = 0;
     } else if (o) {
@@ -270,6 +273,13 @@
   // Somebody ordinary, and whoever is not like the others paints itself (chase.js, bets.js).
   P.air = (c, f, mist) => TE.sheets.any && !f.paint && P.draw(c, f.look || f.type, f.x, f.y, f.size * f.grow, f.t, f.rot, f.still ? 0.06 : undefined, f.deep < 0 ? mist : '', f);
   // Somebody odd. Behind it there is a ring of straw, and that is as much of it as there is time left. Snips of slate: how often you still have to.
+  // Stuck. r: how large the parcel is going to be.
+  P.web = (c, id, x, y, r, turn) => {
+    if (!TE.sheets.any || !coat(id)) return false;
+    return P.draw(c, id, x, y, r * 1.9, 0, turn, 0, '', id === 'gold' ? 'up' : 'caught');
+  };
+  // Are there paper flies at all, for whoever paints something round them.
+  Object.defineProperty(P, 'on', { get: () => TE.sheets.any && !!coat('fly') });
   P.odd = (c, f, U) => {
     if (!TE.sheets.any || !coat(f.type)) return false;
     const V = scene();
@@ -277,7 +287,7 @@
     const k = f.type === 'dragon' ? 1 + Math.min(0.5, (1 - (f.left || 1)) * 0.6) : 1,
       size = f.size * 1.12 * k,
       x = f.x + (f.hurt ? (Math.random() - 0.5) * 6 : 0),
-      r = f.size * 0.98;
+      r = f.size * (f.type === 'dragon' ? 1.08 : 0.95) * k;
     // it has only just come in from the side, and its picture is on the way: better nobody for a moment than somebody else
     if (!thing(coat(f.type), size < 50, 'arms')) return V.t - (first.get(f) || (first.set(f, V.t), V.t)) < 1.2;
     if (!f.leaving) ring(c, f.x, f.y, r * f.grow, clamp(f.left === undefined ? 1 : f.left, 0, 1), f.seed, U);
@@ -291,7 +301,7 @@
   function ring(c, x, y, r, left, seed, U) {
     if (r < 2) return;
     const n = Math.max(1, Math.round(left * 40)),
-      w = Math.max(2, U * 0.0075),
+      w = Math.max(1.8, U * 0.0062),
       path = (dx, dy) => {
         c.beginPath();
         for (let i = 0; i <= n; i++) {
@@ -310,7 +320,7 @@
     c.stroke();
     c.globalAlpha = a;
     path(0, 0);
-    c.strokeStyle = TE.light.col('#e3cf95');
+    c.strokeStyle = TE.light.veiled('#e3cf95', 'hero', 1);
     c.stroke();
   }
   function snips(c, x, y, n, U) {
@@ -335,6 +345,8 @@
   }
 
   /* ---------- sitting on somebody ---------- */
+  // Small things that lie on the sheet of the story as well as on the one for the rest: that one is always here.
+  const little = id => [id + '@flies-small', id].find(TE.sheets.has);
   // Its feet are where it sits. Now and then a flick of the wings, and in between it rubs its hands.
   function sits(c, q, o, m, x, y, size, t, dot, mist) {
     const edge = o.perch.dy > -0.5,
@@ -344,9 +356,9 @@
     const V = scene(),
       u = (V.t + m.seed) % (2 + (m.seed % 2)),
       f = u < 0.12 ? 1 : Math.floor(V.t * 5 + m.seed) % 2 && u > 0.8 ? 2 : 0,
-      ring = 'fly.sitting.ring';
+      ring = little('fly.sitting.ring');
     m.pose = p;
-    if (TE.sheets.has(ring)) {
+    if (ring) {
       // it stands behind whoever carries the fly, so only what is above its feet is seen
       const k = Math.floor((V.t + m.seed) / 0.25);
       c.save();
@@ -432,18 +444,18 @@
       far = s[0].includes('.far.'),
       d = data('flies').places,
       at = over && d && ((d[far ? 'small' : 'near'][p] || {}).stars || [0, -27, 27, 8]),
-      star = 'fly.dazed.star',
+      star = little('fly.dazed.star'),
       ring = back => {
-        if (!at || !TE.sheets.has(star)) return;
+        if (!at || !star) return;
         for (let i = 0; i < 3; i++) {
           const a = (V.t / 1.4 + i / 3) * TAU + m.seed;
           if (Math.sin(a) < 0 === back) lay(c, star, 0, x + ((at[0] + Math.cos(a) * at[2]) * size) / 100, y + ((at[1] + Math.sin(a) * at[3]) * size) / 100, size * (back ? 0.8 : 1), 0, dot, { full: m.full });
         }
       };
     if (over) {
-      const twin = `fly.${p}.double${far ? '.far' : ''}`,
+      const twin = [`fly.${p}.double${far ? '.far' : ''}`, `fly.${p}.double.far`].find(TE.sheets.has),
         w = V.t * 3 + m.seed;
-      if (TE.sheets.has(twin)) lay(c, twin, 0, x + Math.cos(w) * size * 0.42, y + Math.sin(w * 0.8) * size * 0.17, size, sway, dot, { ...opt, alpha: 0.72 });
+      if (twin) lay(c, twin, 0, x + Math.cos(w) * size * 0.42, y + Math.sin(w * 0.8) * size * 0.17, size, sway, dot, { ...opt, alpha: 0.72 });
     }
     ring(true);
     lay(c, s[0], over ? 0 : beat(q, s[1], t, 0), x, y, size, over ? sway : rot, dot, opt);
