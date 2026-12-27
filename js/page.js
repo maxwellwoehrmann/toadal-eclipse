@@ -110,13 +110,16 @@
   function glass(l) {
     const d = Math.min(innerWidth < 640 ? 2 : 1.5, root.devicePixelRatio || 1),
       a = document.querySelector('#bank').getBoundingClientRect(),
-      [dx, dy] = a.left > 40 ? [5, 0] : [0, 21],
+      z = V.cv.getBoundingClientRect(),
+      under = document.querySelector('#strip.side') && a.left > 40 && z.bottom < a.bottom - 9, // the abilities have the ground under the pond
+      [dx, dy] = under ? [a.left - z.left, 0] : a.left > 40 ? [5, 0] : [0, 21 + Math.max(0, a.top - z.bottom)], // or between it and the bank
       b = l.host ? [0, 0, innerWidth, innerHeight] : [a.left - dx, a.top - dy, a.width + dx, a.height + dy],
       cv = (l.cv = TE.ui.el('canvas', 'over'));
     Object.assign(cv.style, { left: b[0] + 'px', top: b[1] + 'px', width: b[2] + 'px', height: b[3] + 'px' });
     cv.width = Math.ceil(b[2] * d);
     cv.height = Math.ceil(b[3] * d);
     l.at = [b[0], b[1], d];
+    l.hole = under && !l.host ? [0, 0, z.width - 5, z.bottom - b[1]] : null; // what is in the pond is painted there
     (l.host || document.body).append(cv);
   }
   function gone(l) {
@@ -266,7 +269,15 @@
     if (!L.host) paint(c, L, z.left, z.top);
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, L.cv.width / d, L.cv.height / d);
+    g.save();
+    if (L.hole) {
+      g.beginPath();
+      g.rect(0, 0, L.cv.width / d, L.cv.height / d);
+      g.rect(...L.hole);
+      g.clip('evenodd');
+    }
     paint(g, L, x, y);
+    g.restore();
   });
 
   /* ---------- the tongue that fetches the shop ---------- */

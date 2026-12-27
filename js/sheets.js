@@ -130,7 +130,13 @@
   // Is this the edition out of paper? Without a table there is nothing here but the old drawings, and nothing below is ever used.
   const any = () => !off && Object.keys(T().sheets).length > 0;
   const ready = name => !off && !!kept[name] && !!kept[name].pic,
-    has = id => !off && !!T().things[id] && ready(T().things[id].in),
+    has = id => {
+      const t = !off && T().things[id];
+      if (!t) return false;
+      if (!drawer) return ready(t.in);
+      if (ready(t.in)) drawer.knows.add(id);
+      return drawer.knows.has(id);
+    },
     // so many dots there are of it for one of its units. If it is laid down any larger than that it gets blurred
     grain = id => T().things[id].unit * which(T().sheets[T().things[id].in])[1];
 
@@ -207,7 +213,27 @@
   const pile = new Map(); // by key: { cv, base: what it is a copy of, of: the sheet it is from, bytes }
   const room = () => Math.min(160 * MB, Math.max(40 * MB, 100 * across() ** 2));
   let bytes = 0;
+  // Somebody very large behind the pond is cut from the large sheets, and there can be fourteen of those: unpacked they would come to a hundred megabytes.
+  // But he always has the same size, and he only wants the pieces he is made of. So he has a drawer of his own. As long as it is open everything that is cut
+  // goes in there and not on the pile, and it is still there when the sheet has gone. from(drawer, fn): fn, while it is open. drawer.short: there was
+  // something that he has never had cut, and there is no sheet any more to cut it from.
+  let drawer = null;
+  const BLANK = { key: '', cv: null, x: 0, y: 0 },
+    newDrawer = () => ({ all: new Map(), knows: new Set(), short: false });
+  function from(d, fn) {
+    const was = drawer;
+    drawer = d;
+    try {
+      return fn();
+    } finally {
+      drawer = was;
+    }
+  }
+  function letGo(name) {
+    if (kept[name] && kept[name].pic && kept[name].slot === 'giant') drop(name);
+  }
   function get(key) {
+    if (drawer && drawer.all.has(key)) return drawer.all.get(key);
     const s = pile.get(key);
     if (s) {
       pile.delete(key);
@@ -216,6 +242,10 @@
     return s;
   }
   function put(key, s) {
+    if (drawer) {
+      drawer.all.set(key, s);
+      return s;
+    }
     s.bytes = s.cv.width * s.cv.height * 4;
     pile.set(key, s);
     bytes += s.bytes;
@@ -238,9 +268,17 @@
     if (!has(id)) return null;
     const t = T().things[id],
       n = nth(t, frame),
-      key = id + '#' + n + '@' + px.toFixed(2) + (units || ''),
-      s = get(key);
-    if (s) return s;
+      key = id + '#' + n + '@' + px.toFixed(2) + (units || '');
+    if (drawer) {
+      const q = drawer.all.get(key + looks());
+      if (q) return q;
+      if (!ready(t.in)) {
+        drawer.short = true;
+        return (BLANK.cv || (BLANK.cv = document.createElement('canvas'))) && BLANK;
+      }
+    }
+    const s = get(key);
+    if (s) return worn(s, id, n, scale(t, px, units) * t.unit);
     const z = scale(t, px, units),
       d = which(T().sheets[t.in])[1],
       box = i => {
@@ -258,7 +296,17 @@
     const c = cv.getContext('2d');
     c.imageSmoothingQuality = 'high';
     whole(c, t, n, -x, -y, z);
-    return put(key, { key, cv, x, y, of: t.in });
+    return worn(put(key, { key, cv, x, y, of: t.in }), id, n, z * t.unit);
+  }
+  // A rare one is cut like all the others of its kind, and dressed after that (paper-kin.js).
+  const looks = () => (TE.paperKin ? TE.paperKin.now() : '');
+  function worn(s, id, n, u) {
+    const q = TE.paperKin ? TE.paperKin.wear(s, id, n, u) : s;
+    if (drawer) {
+      drawer.all.set(s.key + looks(), q);
+      if (q !== s) drawer.all.delete(s.key);
+    }
+    return q;
   }
 
   /* ---------- things in several parts ---------- */
@@ -358,6 +406,7 @@
     draw,
     cut,
     pile: { get, put, size: () => bytes }, // for the copies in another light
+    ...{ newDrawer, from, letGo },
     puppet,
     shape,
     tint,

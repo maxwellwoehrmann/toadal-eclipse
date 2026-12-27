@@ -101,6 +101,21 @@ html.paper {
   --p-reeds-cat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='200' viewBox='0 0 72 200'%3E%3Cpath d='M40.2 202L31.2 18L32.6 7L34 18L43 202z' fill='%2310292f'/%3E%3Cpath d='M27.6 22L30.4 15.6L34.6 15.4L37.4 21.4L39.2 48.6L36.4 53.4L32 53.6L29.6 49.6z' fill='%237f3c28'/%3E%3Cpath d='M33.4 15.4L34.6 15.4L37.4 21.4L39.2 48.6L36.4 53.4L34.6 53.5z' fill='%23b0693d'/%3E%3Cpath d='M10 202L5.5 167.2L8 142L12.3 173.2L18 202z' fill='%2310292f'/%3E%3Cpath d='M14.6 202L9.3 171.2L8 142L12.3 173.2L18 202z' fill='%2324505a'/%3E%3Cpath d='M20.5 202L8.9 146.3L7 106L16.5 152.3L29.5 202z' fill='%2310292f'/%3E%3Cpath d='M25.6 202L13.1 150.3L7 106L16.5 152.3L29.5 202z' fill='%2324505a'/%3E%3Cpath d='M28 202L22.1 115L22 52L30.4 121L38 202z' fill='%2310292f'/%3E%3Cpath d='M33.6 202L26.6 119L22 52L30.4 121L38 202z' fill='%2324505a'/%3E%3Cpath d='M37.5 202L27 131.2L25 80L34.5 137.2L46.5 202z' fill='%2310292f'/%3E%3Cpath d='M42.6 202L31.1 135.2L25 80L34.5 137.2L46.5 202z' fill='%2324505a'/%3E%3Cpath d='M42 202L48.2 99.9L55 26L56.6 105.9L52 202z' fill='%2310292f'/%3E%3Cpath d='M47.6 202L52.8 103.9L55 26L56.6 105.9L52 202z' fill='%2324505a'/%3E%3Cpath d='M51 202L61.4 148.6L70 110L68.1 154.6L59 202z' fill='%2310292f'/%3E%3Cpath d='M55.6 202L65.2 152.6L70 110L68.1 154.6L59 202z' fill='%2324505a'/%3E%3Cpath d='M58.5 202L64.9 169.5L71 146L70.8 175.5L65.5 202z' fill='%2310292f'/%3E%3Cpath d='M62.6 202L68.3 173.5L71 146L70.8 175.5L65.5 202z' fill='%2324505a'/%3E%3C/svg%3E");
   --p-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='45' viewBox='0 0 44 45'%3E%3Cpath d='M41.4 23.5L40.1 29.8L36.8 37.8L32.5 41.1L26.4 44.4L19.2 45.2L12.5 43.5L5.2 39L2.4 33.9L.3 29.2L-.3 23.1L2.1 16.4L7.1 9.4L13.8 5.1L18.8 4.7L24.9 4.6L32.8 8L35.9 11.5L40.3 18.8z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M43.3 21.1L42 27.4L38.7 35.4L34.4 38.7L28.3 42L21.1 42.8L14.4 41.1L7.1 36.6L4.3 31.5L2.2 26.8L1.6 20.7L4 14L9 7L15.7 2.7L20.7 2.3L26.8 2.2L34.7 5.6L37.8 9.1L42.2 16.4z' fill='%23fbf4dc'/%3E%3Cpath d='M42.8 21.7L41.5 28L38.2 36L33.9 39.3L27.8 42.6L20.6 43.4L13.9 41.7L6.6 37.2L3.8 32.1L1.7 27.4L1.1 21.3L3.5 14.6L8.5 7.6L15.2 3.3L20.2 2.9L26.3 2.8L34.2 6.2L37.3 9.7L41.7 17z' fill='%23e9dcb2'/%3E%3Cpath d='M39.7 22.6L38.1 29.1L35.7 34.2L30.9 37.7L22.8 40.8L18.5 40.5L12.2 38L7.4 33.2L5.3 27.6L4.4 19.4L6.1 14.6L12.8 8.6L16.7 6.1L24.1 5.3L29 7L34.3 10.7L38.1 16.6z' fill='%231f4f5b'/%3E%3C/svg%3E");
   --p-butter: url("data:image/svg+xml,%3Csvg preserveAspectRatio='none' xmlns='http://www.w3.org/2000/svg' width='100' height='44' viewBox='0 0 100 44'%3E%3Cpath d='M-2 -4H102V6C102 14 100 27 97 30C94 32 92 26 91 21C90 15 89 11 85 10C81 11 81 16 78 16C74 16 75 10 70 9H30C26 9 26 14 23 14C19 14 19 10 16 10C12 10 12 19 11 25C10 32 9 40 5 39C1 37 -2 20 -2 8z' fill='%23f8dcaa'/%3E%3Cpath d='M-2 -4H101V4C101 12 99 26 96.400 28C94 29 93 24 92 19C91 14 89 9.500 85 8.500C80 9 80 14.500 77.500 14.500C74.500 14.500 75 8.500 70 7.500H30C25 7.500 25 12.500 22.500 12.500C19.500 12.500 19.500 8.500 16 8.500C11 8.500 11 18 10 24C9 31 8 38 5 37C2 35 -2 20 -2 8z' fill='%23efb137'/%3E%3C/svg%3E");
+  --p-tier-0: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M3.8 5.9L71.4 5.1L101.2 5.5L102.1 57.9L100.7 123.4L71.3 122.8L3.9 122.2L3 71z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.7 3.6L73.3 2.7L103.1 3.2L104 55.6L102.7 121.1L73.2 120.5L5.8 119.9L4.9 68.6z' fill='%23dcecc0'/%3E%3Cpath d='M5.1 4.2L72.7 3.3L102.6 3.8L103.4 56.2L102.1 121.7L72.6 121.1L5.2 120.5L4.3 69.2z' fill='%23a9c97c'/%3E%3C/svg%3E");
+  --p-tier-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M4.5 5.5L34.9 4.3L102.1 4L102.1 59.3L101.4 122.7L53.6 123.7L3.6 122.5L3.2 62.3z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M6.4 3.1L36.8 2L104 1.7L104 57L103.4 120.4L55.5 121.4L5.5 120.2L5.1 60z' fill='%23d3e8f0'/%3E%3Cpath d='M5.9 3.7L36.3 2.6L103.5 2.3L103.5 57.6L102.8 121L54.9 122L4.9 120.8L4.6 60.6z' fill='%2393c1d6'/%3E%3C/svg%3E");
+  --p-tier-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M4.1 5.1L59.2 3.7L101.7 5.2L102.1 57.6L100.7 123.1L33.8 123.7L4.4 122.2L3.5 70z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M6.1 2.8L61.1 1.4L103.6 2.9L104 55.3L102.6 120.8L35.7 121.4L6.3 119.9L5.4 67.7z' fill='%23e2d9f2'/%3E%3Cpath d='M5.5 3.4L60.6 2L103 3.5L103.4 55.9L102.1 121.4L35.1 122L5.7 120.5L4.9 68.3z' fill='%23b9a8dc'/%3E%3C/svg%3E");
+  --p-tier-3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M3.2 4L38.5 5L101 5.8L102.3 79.2L100.8 122.7L70.4 123.7L2.9 122.6L3.1 67.2z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.2 1.7L40.4 2.7L102.9 3.5L104.2 76.9L102.7 120.4L72.3 121.4L4.8 120.3L5 64.9z' fill='%23f8dcaa'/%3E%3Cpath d='M4.6 2.3L39.9 3.3L102.3 4.1L103.6 77.5L102.1 121L71.7 122L4.3 120.9L4.4 65.5z' fill='%23efb137'/%3E%3C/svg%3E");
+  --p-tier-4: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M4.7 5.2L70.5 5.2L102 5.4L102.5 49.7L100.9 123.6L44 123.7L2.8 123.1L3.4 57z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M6.6 2.9L72.4 2.9L103.9 3.1L104.4 47.4L102.8 121.3L45.9 121.4L4.7 120.8L5.3 54.7z' fill='%23f8d2b0'/%3E%3Cpath d='M6.1 3.5L71.8 3.5L103.4 3.7L103.9 48L102.3 121.9L45.3 122L4.2 121.4L4.7 55.3z' fill='%23e7975a'/%3E%3C/svg%3E");
+  --p-tier-5: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M3.2 3.9L64.6 4.3L102.2 4.1L101.9 74.5L100.9 123L39.4 123.7L3.7 123.4L2.9 74.3z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.4 1.2L66.8 1.7L104.4 1.5L104.1 71.9L103.1 120.4L41.6 121.1L5.9 120.8L5.1 71.7z' fill='%23efdfae'/%3E%3Cpath d='M4.5 2.1L66 2.6L103.5 2.4L103.3 72.8L102.3 121.3L40.7 122L5.1 121.7L4.2 72.6z' fill='%23122c33'/%3E%3C/svg%3E");
+  --p-chosen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M3.6 5.3L50.2 3.5L101.6 4.2L102.7 68.4L101 122.9L50.5 123L4 122.9L3.4 49.8z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.4 3.1L52 1.4L103.4 2.1L104.4 66.2L102.8 120.8L52.2 120.8L5.8 120.8L5.2 47.7z' fill='%234d7d7c'/%3E%3Cpath d='M4.8 3.7L51.4 2L102.8 2.7L103.9 66.8L102.2 121.4L51.7 121.4L5.2 121.4L4.6 48.3z' fill='%2317383f'/%3E%3C/svg%3E");
+  --p-chosen-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='106' height='127' viewBox='0 0 106 127'%3E%3Cpath d='M3.6 5.3L50.2 3.5L101.6 4.2L102.7 68.4L101 122.9L50.5 123L4 122.9L3.4 49.8z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.4 3.1L52 1.4L103.4 2.1L104.4 66.2L102.8 120.8L52.2 120.8L5.8 120.8L5.2 47.7z' fill='%23ffb3c2'/%3E%3Cpath d='M4.8 3.7L51.4 2L102.8 2.7L103.9 66.8L102.2 121.4L51.7 121.4L5.2 121.4L4.6 48.3z' fill='%23ff5c7c'/%3E%3C/svg%3E");
+  --p-go: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116' height='47' viewBox='0 0 116 47'%3E%3Cpath d='M4.9 7.3L39.2 6.1L111.1 7.8L111.9 45.2L37.3 45.6L4.8 45.3z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5.8 6.1L40.1 5L112 6.7L112.8 44.1L38.2 44.4L5.7 44.2z' fill='%231a4427'/%3E%3Cpath d='M6.3 2.6L40.5 1.5L112.5 3.2L113.3 40.5L38.7 40.9L6.2 40.6z' fill='%238fc09a'/%3E%3Cpath d='M5.8 3.1L40.1 2L112 3.7L112.8 41.1L38.2 41.4L5.7 41.2z' fill='%23397a49'/%3E%3C/svg%3E");
+  --p-go-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116' height='47' viewBox='0 0 116 47'%3E%3Cpath d='M5.2 3.8L39.5 2.7L111.5 4.4L112.3 41.7L37.7 42.1L5.2 41.8z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M6.1 2.8L40.4 1.6L112.4 3.3L113.2 40.7L38.5 41.1L6.1 40.8z' fill='%237fb08a'/%3E%3Cpath d='M5.8 3.1L40.1 2L112 3.7L112.8 41.1L38.2 41.4L5.7 41.2z' fill='%23316b40'/%3E%3C/svg%3E");
+  --p-large: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='206' height='53' viewBox='0 0 206 53'%3E%3Cpath d='M3.4 6.3L71.4 6.3L202.2 6.5L201.5 52.3L65.7 52.3L4.4 52.1z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M4.5 5L72.4 5L203.2 5.1L202.5 50.9L66.7 51L5.5 50.8z' fill='%23a8761b'/%3E%3Cpath d='M5 1.4L73 1.4L203.8 1.5L203.1 47.3L67.3 47.4L6 47.2z' fill='%23f8dcaa'/%3E%3Cpath d='M4.5 2L72.4 2L203.2 2.1L202.5 47.9L66.7 48L5.5 47.8z' fill='%23efb137'/%3E%3C/svg%3E");
+  --p-large-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='206' height='53' viewBox='0 0 206 53'%3E%3Cpath d='M4 2.7L71.9 2.7L202.7 2.8L202 48.6L66.2 48.7L4.9 48.4z' fill='%23061218' fill-opacity='0.5'/%3E%3Cpath d='M5 1.4L73 1.4L203.8 1.5L203.1 47.3L67.3 47.4L6 47.2z' fill='%23f8dcaa'/%3E%3Cpath d='M4.5 2L72.4 2L203.2 2.1L202.5 47.9L66.7 48L5.5 47.8z' fill='%23e3a42c'/%3E%3C/svg%3E");
+  --p-mat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='160' viewBox='0 0 300 160'%3E%3Cpath fill-rule='evenodd' d='M5 5.8L150 4L295 6.6L296 80L294.4 155L140 156.6L6.2 154.2L4.4 70zM2.6 8.8L147.6 7L292.6 9.6L293.6 83L292 158L137.6 159.6L3.8 157.2L2 73z' fill='%23061218' fill-opacity='.42'/%3E%3Cpath fill-rule='evenodd' d='M0 0H300V160H0zM5 5.8L150 4L295 6.6L296 80L294.4 155L140 156.6L6.2 154.2L4.4 70z' fill='%23e9dcb2'/%3E%3Cpath fill-rule='evenodd' d='M4.1 5.6L150.2 3.8L295.2 6.4L296.2 79.8L294.6 155.9L139.1 157.5L5.3 155.1L3.5 69.8zM5 5.8L150 4L295 6.6L296 80L294.4 155L140 156.6L6.2 154.2L4.4 70z' fill='%23fbf4dc'/%3E%3C/svg%3E");
+  --p-round: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='62' height='60' viewBox='0 0 62 60'%3E%3Cpath fill-rule='evenodd' d='M4.3 3.6L41.2 3.4L57.5 4.6L57.5 55.3L35 55.4L3.5 54.8zM7.7 7L37.8 6.8L54.1 8L54.1 51.9L31.6 52L6.9 51.4z' fill='%23061218' fill-opacity='.45'/%3E%3Cpath fill-rule='evenodd' d='M6 1.6L42.9 1.4L59.2 2.6L59.2 53.3L36.7 53.4L5.2 52.8zM9.4 5L39.5 4.8L55.8 6L55.8 49.9L33.3 50L8.6 49.4z' fill='%23fbf4dc'/%3E%3Cpath fill-rule='evenodd' d='M5.4 2.2L42.3 2L58.6 3.2L58.6 53.9L36.1 54L4.6 53.4zM8.8 5.6L38.9 5.4L55.2 6.6L55.2 50.5L32.7 50.6L8 50z' fill='%23efdfae'/%3E%3C/svg%3E");
+  --p-halo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='62' height='62' viewBox='0 0 62 62'%3E%3Cpath d='M59.9 32.5L53.9 38L56.6 45.4L49.1 47.8L48.7 56.1L40.6 54.7L36.4 61.1L29.9 57.1L23.5 60.7L19.2 54.7L11.6 55.4L10.7 47.8L3.2 45.3L5.9 38L1.3 32.5L5.9 27L3.5 19.8L10.7 17.2L11.7 9.7L19.2 10.3L23.2 3.1L29.9 7.9L36.5 3.6L40.6 10.3L47.8 10L49.1 17.2L55.8 20L53.9 27z' fill='%23061218' fill-opacity='0.45'/%3E%3Cpath d='M61.5 30.4L55.5 35.9L58.2 43.3L50.7 45.7L50.3 54L42.2 52.6L38 59L31.5 55L25.1 58.6L20.8 52.6L13.2 53.3L12.3 45.7L4.8 43.2L7.5 35.9L2.9 30.4L7.5 24.9L5.1 17.7L12.3 15.1L13.3 7.6L20.8 8.2L24.8 1L31.5 5.8L38.1 1.5L42.2 8.2L49.4 7.9L50.7 15.1L57.4 17.9L55.5 24.9z' fill='%23f8dcaa'/%3E%3Cpath d='M61 31L55 36.5L57.7 43.9L50.2 46.3L49.8 54.6L41.7 53.2L37.5 59.6L31 55.6L24.6 59.2L20.3 53.2L12.7 53.9L11.8 46.3L4.3 43.8L7 36.5L2.4 31L7 25.5L4.6 18.3L11.8 15.7L12.8 8.2L20.3 8.8L24.3 1.6L31 6.4L37.6 2.1L41.7 8.8L48.9 8.5L50.2 15.7L56.9 18.5L55 25.5z' fill='%23efb137'/%3E%3C/svg%3E");
 }
 /* << baked */
 
@@ -117,7 +132,7 @@ html.paper {
 }
 /* The two copies under a letter, as long as page/letters-canvas.js makes them: the larger the letter, the higher it lies. They are worked out on the element that wears them, for its own size and its own --cut-edge
    (on :root they would be finished once and for all, with the cream edge). Whoever writes cut letters somewhere else gives the element the class "cut", text-shadow: var(--cut) and, if it is not cream, its --cut-edge */
-html.paper .cut, html.paper #count, html.paper #unit, html.paper #rate, html.paper #voice, html.paper #btnStretch > b, html.paper dialog.roll h1 {
+html.paper .cut, html.paper #count, html.paper #unit, html.paper #rate, html.paper #voice, html.paper #btnStretch > b, html.paper dialog.roll h1, html.paper .boxing .purse {
   --cut: clamp(0px, (1em - 16px) * 0.034, 0.55px) clamp(-0.6px, (16px - 1em) * 0.037, 0px) 0 var(--cut-edge), calc(-0.68px - 0.0187em) calc(0.73px + 0.02em) 0 var(--cut-shade); /* 17 px and more; up to 26 px with letter-spacing: 0.015em */
   --cut-tiny: calc(-0.68px - 0.0187em) calc(0.73px + 0.02em) 0 var(--cut-shade); /* up to 16 px: no pale copy, it would fill the gaps; with letter-spacing: 0.03em */
 }
@@ -563,7 +578,206 @@ html.paper input[type='range']:focus-visible::-moz-range-thumb { outline: 3px so
 html.paper .tick input { -webkit-appearance: none; appearance: none; margin: 0; background: var(--p-square) 50%/30px 31px no-repeat; }
 html.paper .tick input:checked { background: var(--p-hook) 60% 20%/26px 27px no-repeat, var(--p-square) 50%/30px 31px no-repeat; }
 
+/* ---------- somebody is introduced (js/nest.js) ---------- */
+/* its picture stands out over the top of the sheet, so the sheet does not scroll, and what is written on it does */
+html.paper dialog.born { overflow: visible; padding: 0; }
+html.paper .born .up { margin-top: -62px; }
+html.paper .born .up canvas { margin-left: -176px; }
+/* how rare it is: a scrap of coloured paper, stuck on. The shadow is a scrap of its own, because a clipped one has none */
+html.paper :is(.born, .newcomer) .tier { position: relative; isolation: isolate; border-radius: 0; background: none; color: #14313a; }
+html.paper :is(.born, .newcomer) .tier::before, html.paper :is(.born, .newcomer) .tier::after { content: ''; position: absolute; inset: 0; z-index: -1; clip-path: polygon(1% 9%, 34% 2%, 98.5% 6%, 100% 52%, 98% 95%, 52% 100%, 2% 93%, 0 48%); background: var(--p-grain) 0 0/80px 80px, var(--t, var(--c)); box-shadow: inset -2px 2px 0 rgba(255, 250, 225, 0.45); }
+html.paper :is(.born, .newcomer) .tier::before { z-index: -2; translate: -2px 3px; background: rgba(6, 18, 24, 0.5); box-shadow: none; }
+html.paper .born .can { border: 0 solid transparent; border-radius: 0; background: none; border-image: var(--p-straw-2) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; --soft: #27434a; }
+html.paper .born .ask { background: linear-gradient(transparent, #e9dcb2 10px); }
+html.paper :is(.born, .newcomer) .ask .leafy { border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: #fbf3d8; border-image: var(--p-green) 7 12 10 12 fill / 9px 16px 13px 16px / 2px 2px 5px 4px stretch; }
+html.paper .born .ask .leafy:active { translate: -1px 2px; box-shadow: none; }
+
+/* ---------- the box, open in front of you (js/box.js) ---------- */
+/* the odds and what goes in lie on two slips of cream paper, and so does whoever has come out */
+html.paper dialog.boxing { --slip: var(--p-slip-1) 18 24 21 24 fill / 14px 18px 17px 18px / 2px 2px 5px 4px stretch; color: #14313a; --ink: #14313a; --soft: #3d5a5c; --deep: transparent; }
+html.paper .boxing .purse { color: var(--cut-cream); -webkit-text-stroke: 0; text-shadow: var(--cut); }
+html.paper .boxing :is(.odds, .pour) { padding: 14px 18px 15px; border: 0 solid transparent; border-image: var(--slip); }
+html.paper .boxing .pour { border-image-source: var(--p-slip-3); }
+html.paper .boxing :is(h2, .amount b) { text-shadow: none; }
+html.paper .odds li i { border-radius: 0; background: #c3b27c; clip-path: polygon(0 12%, 30% 0, 99.4% 8%, 100% 88%, 62% 100%, 0.4% 92%); }
+html.paper .odds li u { border-radius: 0; background: var(--p-grain) 0 0/80px 80px, var(--c); box-shadow: inset 0 2px 0 rgba(255, 250, 225, 0.4), 2px 0 0 rgba(6, 18, 24, 0.35); }
+html.paper .boxing :is(.note, .amount small, .quiet small, .newcomer h3) { color: #3d5a5c; }
+html.paper .boxing .tell { color: #8c3320; }
+html.paper .boxing .hold { border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: #fff8e8; border-image: var(--p-big) 14 22 16 22 fill / 14px 22px 16px 22px / 2px 2px 5px 4px stretch; overflow: visible; }
+html.paper .boxing .hold i { inset: 4px 3px 5px 3px; background: #8c1f3b; clip-path: polygon(0 3%, 99.2% 0, 100% 50%, 98.8% 100%, 0.4% 96%); }
+html.paper .boxing .hold.on { translate: -1px 2px; border-image-source: var(--p-big-down); }
+html.paper .boxing .hold[aria-disabled='true'] { background: none; color: #14313a; border-image-source: var(--p-big-no); }
+html.paper .boxing .hold[aria-disabled='true'] i { background: rgba(20, 49, 58, 0.16); }
+html.paper .boxing input[type='range'] { width: 100%; }
+html.paper .boxing input[type='range']::-webkit-slider-runnable-track { background: none; border: 0 solid transparent; border-image: var(--p-rail) 9 14 9 14 fill / 8px 14px 8px 14px / 5px 3px 6px 3px stretch; }
+html.paper .boxing input[type='range']::-moz-range-track { background: none; border: 0 solid transparent; border-image: var(--p-rail) 9 14 9 14 fill / 8px 14px 8px 14px / 5px 3px 6px 3px stretch; }
+html.paper .boxing input[type='range']:disabled { opacity: 0.5; }
+html.paper .boxing .gold { border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: #14313a; border-image: var(--p-gold) 10 14 13 14 fill / 10px 14px 13px 14px / 2px 2px 5px 4px stretch; }
+html.paper .boxing .gold small { color: #14313a; }
+html.paper .boxing .gold:active { translate: -1px 2px; border-image-source: var(--p-gold-down); }
+html.paper .boxing .gold:disabled { translate: none; color: rgba(20, 49, 58, 0.62); border-image: var(--p-straw-2) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
+html.paper .boxing .quiet { color: #14313a; }
+html.paper .boxing .quiet:disabled { opacity: 1; color: rgba(20, 49, 58, 0.55); }
+html.paper .boxing .x { color: transparent; border-radius: 0; background: var(--p-sticker) 50%/44px 45px no-repeat; }
+html.paper .boxing .x { right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); }
+@media (max-height: 430px) and (min-width: 600px) { html.paper .boxing .x { right: calc(min(46vw, 390px) + 12px); } }
+html.paper .boxing .x::before { content: ''; position: absolute; inset: 0; background: #efdfae; -webkit-mask: var(--p-cross) 48% 48%/24px 24px no-repeat; mask: var(--p-cross) 48% 48%/24px 24px no-repeat; }
+html.paper .boxing.noroom .pour { color: #14313a; }
+html.paper .newcomer { border: 10px solid transparent; border-radius: 0; background: var(--p-grain) 0 0/80px 80px padding-box, linear-gradient(#e9dcb2, #e9dcb2) padding-box; border-image: var(--p-window) 32 32 30 34 fill / 30px 32px 30px 32px / 2px 2px 5px 4px stretch; padding: 8px 10px 8px; scrollbar-color: #8b7c4b transparent; }
+html.paper .newcomer li::before { border-radius: 0; clip-path: polygon(50% 0, 100% 46%, 54% 100%, 0 52%); width: 11px; height: 11px; left: -1px; }
+html.paper .newcomer .ask { bottom: -8px; margin: 10px -10px -8px !important; padding: 10px 10px 8px; background: linear-gradient(transparent, #e9dcb2 10px); }
+html.paper .newcomer .gold:disabled { color: #1c5231; }
+
 /* ---------- the end ---------- */
 html.paper dialog.roll { background: var(--p-grain) 0 0/80px 80px, #0c1c20; color: #efdfae; }
 html.paper dialog.roll cite { color: #c0dba2; }
 html.paper .skip { opacity: 1; }
+
+/* ---------- the rare ones ---------- */
+/* the paper of a card says how rare whoever is on it is. On all but the darkest one writes with ink */
+html.paper :is(.t0, .t1, .t2, .t3, .t4, .t5) { --paper: var(--p-tier-0); --on-paper: #14313a; }
+html.paper .t1 { --paper: var(--p-tier-1); }
+html.paper .t2 { --paper: var(--p-tier-2); }
+html.paper .t3 { --paper: var(--p-tier-3); }
+html.paper .t4 { --paper: var(--p-tier-4); }
+html.paper .t5 { --paper: var(--p-tier-5); --on-paper: #efdfae; }
+html.paper .leafy { border: 0 solid transparent; border-radius: 0; background: none; color: #fff8e8; box-shadow: none !important; border-image: var(--p-go) 10 14 13 14 fill / 10px 14px 13px 14px / 2px 2px 5px 4px stretch; }
+html.paper .leafy:active { border-image-source: var(--p-go-down); }
+/* somebody to press: the card, and his picture on the evening card */
+html.paper .somebody { isolation: isolate; border: 0; border-image: none; border-radius: 0; background: none; box-shadow: none; color: var(--on-paper); padding: 7px 7px 8px; }
+html.paper .somebody::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border: 0 solid transparent; border-image: var(--paper) 12 14 16 14 fill / 12px 14px 16px 14px / 2px 2px 5px 4px stretch; }
+html.paper .somebody canvas { border: 0 solid transparent; border-image: var(--p-card-1) 0 fill / 0 / 3px stretch; }
+html.paper .somebody:nth-child(4n + 2) canvas { border-image-source: var(--p-card-2); }
+html.paper .somebody:nth-child(4n + 3) canvas { border-image-source: var(--p-card-3); }
+html.paper .somebody:nth-child(4n) canvas { border-image-source: var(--p-card-4); }
+html.paper .somebody b { margin: 5px -5px 0; }
+html.paper .somebody .pips { background: radial-gradient(circle at 3.5px 2.5px, currentColor 2.1px, transparent 2.6px) 0 0/7px 5px; }
+html.paper .somebody .tag { right: -4px; top: -6px; padding: 4px 8px 5px; border: 0 solid transparent; border-radius: 0; background: none; color: #efdfae; border-image: var(--p-plate-1) 12 16 15 16 fill / 8px 11px 10px 11px / 1px 1px 3px 2px stretch; }
+html.paper .somebody[aria-pressed='true'] { border-image: none; background: none; box-shadow: none; color: var(--on-paper); }
+html.paper .somebody[aria-pressed='true']::before { content: ''; position: absolute; inset: -4px; z-index: -1; pointer-events: none; border: 0 solid transparent; border-image: var(--p-chosen) 12 14 16 14 fill / 12px 14px 16px 14px / 2px 2px 5px 4px stretch; }
+html.paper .folk { gap: 13px 12px; padding: 6px 3px 0; }
+
+/* who is in charge: each on a slip of its own, however narrow the page is */
+html.paper #rLead .places { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+html.paper #rLead .place { position: relative; isolation: isolate; grid-template: repeat(7, auto) 1fr / 112px minmax(0, 1fr); gap: 0 15px; justify-items: start; padding: 6px 12px 10px 8px; border: 0 solid transparent; border-radius: 0; text-align: left; border-image: var(--p-slip-1) 18 24 21 24 fill / 14px 18px 17px 18px / 2px 2px 5px 4px stretch; --cut-line: var(--p-slip-1-cut); --ink: #14313a; --soft: #3d5a5c; color: var(--ink); }
+html.paper #rLead .place:nth-child(2) { border-image-source: var(--p-slip-2); --cut-line: var(--p-slip-2-cut); }
+html.paper #rLead .place:nth-child(3n) { border-image-source: var(--p-slip-3); --cut-line: var(--p-slip-3-cut); }
+html.paper #rLead .place::before { content: ''; position: absolute; inset: -2px -2px -5px -4px; z-index: -1; pointer-events: none; background: var(--p-grain) 0 0/80px 80px, var(--veil); clip-path: var(--cut-line); }
+html.paper #rLead .place > :is(button:first-child, .pic) { grid-area: 1 / 1 / 9 / 2; align-self: center; border-radius: 0; }
+html.paper #rLead .place > :not(button:first-child, .pic) { grid-column: 2; }
+html.paper #rLead .place b { margin: 7px 0 2px; font-size: 16px; cursor: pointer; }
+html.paper #rLead .pips { max-width: 220px; margin: 7px 0 3px; background: #c9b87c; }
+html.paper #rLead .pips.full i { background: #e0a02c; }
+html.paper #rLead .golden { margin: 7px 0 2px; padding: 4px 16px; }
+html.paper :is(#rLead .golden, .merge) { border: 0 solid transparent; border-radius: 0; background: none; color: #14313a; box-shadow: none !important; border-image: var(--p-large) 12 18 15 18 fill / 11px 16px 14px 16px / 2px 2px 5px 4px stretch; }
+html.paper :is(#rLead .golden, .merge):active { translate: 0; border-image-source: var(--p-large-down); }
+html.paper #rLead .plate { bottom: 9%; padding: 4px 11px 5px; border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--on-paper, #14313a); border-image: var(--paper, var(--p-straw-1)) 12 14 16 14 fill / 8px 10px 11px 10px / 1px 1px 3px 3px stretch; }
+/* a free one can be given away, and says so on a slip of straw. One that is not open yet lies on the dark bank */
+html.paper #rLead .free > button:not(:disabled) ~ b { padding: 8px 15px 9px; margin: 12px 0 5px; border: 0 solid transparent; font: 400 16px/1.1 var(--fat); border-image: var(--p-straw-1) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
+html.paper #rLead .free > button:not(:disabled) ~ b:active { translate: -1px 2px; }
+html.paper #rLead .locked:nth-child(n) { --ink: #efdfae; --soft: #dfd1a0; align-items: center; align-content: center; min-height: 62px; grid-template: auto / 72px minmax(0, 1fr); padding: 4px 12px 7px 14px; border-image: var(--p-plate-1) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
+html.paper #rLead .locked:nth-child(odd) { border-image-source: var(--p-plate-3); }
+html.paper #rLead .locked::before { clip-path: none; inset: 3px; }
+html.paper #rLead .place.locked > .pic:first-child { grid-area: 1 / 1; aspect-ratio: 132 / 60; }
+html.paper #rLead .locked .on { display: none; }
+html.paper #rLead .locked > .does { font-size: 14.5px; }
+
+/* the boxes and the nest */
+html.paper #rNest .pips { background: #102b31; }
+html.paper #rNest .empty > canvas + p { align-self: end; padding-bottom: 5px; }
+html.paper #rNest .pips i { background: #c0dba2; }
+
+html.paper #rBox .waits { display: flex; flex-wrap: wrap; }
+html.paper #rBox .waits p { flex: 1 1 5.6em; }
+
+/* what one of them can do, line by line */
+html.paper .panel .talents i { background-image: var(--p-knob); color: #14313a; }
+html.paper .talents i { width: 26px; height: 26px; border-radius: 0; background: var(--p-level) 0 0/100% 100% no-repeat; color: #efdfae; line-height: 26px; }
+html.paper .talents .act { border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: #14313a; --soft: #27434a; --ink: #14313a; border-image: var(--p-straw-2) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
+html.paper .talents .act:nth-child(even) { border-image-source: var(--p-straw-3); }
+html.paper .talents .double:nth-child(n) { border-image: var(--p-sold) 12 24 15 24 fill / 12px 20px 15px 20px / 2px 2px 5px 4px stretch; }
+
+/* the card: its picture is behind a window that has been cut into the sheet */
+html.paper :is(.onecard .pic, .couple .tub)::after { content: ''; position: absolute; inset: -1px; pointer-events: none; border: 0 solid transparent; border-image: var(--p-mat) 16 / 16px / 0 stretch; }
+html.paper .onecard .pic { width: 100%; margin: 0; }
+html.paper :is(.onecard .pic, .onecard .pic canvas, .couple .tub canvas, .couple .tub button) { border-radius: 0; }
+html.paper .onecard .plate { left: 11px; top: 12px; z-index: 1; padding: 6px 13px 7px; border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--on-paper); border-image: var(--paper) 12 14 16 14 fill / 10px 12px 13px 12px / 2px 2px 4px 3px stretch; }
+html.paper :is(.onecard, .couple) .x { z-index: 3; }
+html.paper .onecard .x { right: 5px; top: 5px; color: transparent !important; background: var(--p-cross) 50%/24px 24px no-repeat, var(--p-knob) 50%/46px 46px no-repeat; }
+html.paper .onecard .called input { border: 0 solid transparent; border-radius: 0; background: none; color: #14313a; border-image: var(--p-rail) 9 14 12 14 fill / 9px 14px 12px 14px / 2px 2px 5px 4px stretch; }
+html.paper :is(.onecard .acts, .couple .till) { background: var(--p-grain) 0 0/80px 80px, #e9dcb2; box-shadow: 0 4px 0 #e9dcb2; }
+html.paper :is(.onecard .acts, .couple .till)::before { height: 2px; background: rgba(20, 49, 58, 0.16); }
+html.paper dialog.onecard { padding: 12px 12px 10px; }
+html.paper .onecard .acts { bottom: -10px; margin: 12px -12px -10px; padding: 12px 12px 12px; }
+html.paper dialog.couple { padding: 14px 12px 10px; }
+html.paper .couple .till { bottom: -10px; margin: 12px -12px -10px; padding: 10px 12px 10px; }
+html.paper .couple .abreast { margin-inline: -12px; padding: 9px 15px 10px; }
+
+/* two of them */
+html.paper .couple .odds { gap: 6px; border-radius: 0; overflow: visible; }
+html.paper .couple .odds span { padding: 7px 5px 9px; border: 0 solid transparent; background: none; color: var(--on-paper); border-image: var(--paper) 12 14 16 14 fill / 10px 12px 13px 12px / 2px 2px 4px 3px stretch; }
+html.paper .couple .guess { border: 0 solid transparent; border-radius: 0; background: none; --soft: #efdfae; border-image: var(--p-tray) 12 24 15 24 fill / 12px 20px 15px 20px / 2px 2px 5px 4px stretch; }
+html.paper .couple .thrift { border: 0 solid transparent; border-radius: 0; background: none; color: #14313a; border-image: var(--p-save) 7 12 10 12 fill / 7px 12px 10px 12px / 2px 2px 5px 4px stretch; }
+html.paper #p-egg .picks .somebody[aria-pressed='true']::before { border-image-source: var(--p-chosen-2); }
+html.paper :is(.couple .tub button, .onecard .pic):focus-visible { outline-offset: -13px; }
+html.paper #p-egg .picks .somebody { background: none; border-image: none; padding: 7px 7px 8px; }
+html.paper #p-egg .picks .somebody[aria-pressed='true'] { background: none; box-shadow: none; }
+
+/* ---------- the rare ones and the giga frogs, in the Guide ---------- */
+html.paper .sofar > span { border-radius: 0; background: #102b31; }
+html.paper .sofar i { border-radius: 0; background: #c0dba2; }
+html.paper .stickers { gap: 12px 10px; margin: 13px 4px 12px; }
+html.paper .stickers button { overflow: visible; border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; border-image: var(--p-card-1) 0 fill / 0 / 3px stretch; }
+html.paper .stickers button:nth-child(4n + 2) { border-image-source: var(--p-card-2); }
+html.paper .stickers button:nth-child(4n + 3) { border-image-source: var(--p-card-3); }
+html.paper .stickers button:nth-child(4n) { border-image-source: var(--p-card-4); }
+/* whoever has not been met is a pale shape in a hole */
+html.paper .stickers button:is(.no, .bit):nth-child(n) { border-image: var(--p-groove) 10 14 13 14 fill / 8px 11px 10px 11px / 2px 2px 4px 3px stretch; }
+html.paper .stickers button:nth-child(n)[aria-pressed='true'] { box-shadow: none; }
+html.paper .stickers button[aria-pressed='true']::after { content: ''; position: absolute; inset: -4px; pointer-events: none; border: 0 solid transparent; border-image: var(--p-round) 14 / 12px / 2px 2px 3px 2px stretch; }
+html.paper .stickers button:focus-visible { outline-offset: 2px; border-radius: 0; }
+html.paper .set .plaque.not { background: none; box-shadow: none; color: var(--ink); border-image-source: var(--p-plate-1); }
+html.paper .set .plaque:not(.not) .real { color: #27434a; }
+html.paper .thirtysix .stickers { grid-template-columns: 27px repeat(6, minmax(0, 48px)); gap: 7px; margin-inline: 0; }
+html.paper .thirtysix .stickers button { border-radius: 0; }
+
+/* ---------- a giga frog, in the shop ---------- */
+html.paper .merge { padding-left: 3px; }
+html.paper .merge small { color: #3a2c08; }
+html.paper .merge canvas { border: 0 solid transparent; border-image: var(--p-card-2) 0 fill / 0 / 3px stretch; }
+html.paper .row .one { color: #7a4a05; }
+html.paper .ranks i { border-radius: 0; --sheet: linear-gradient(90deg, #0000 calc(100% - 2px), #e9dcb2 0) 0 0/20% 100%; background: var(--sheet), linear-gradient(#e0a02c, #e0a02c) 0 0/var(--w, 0%) 100% no-repeat, #c9b87c; }
+
+/* ---------- the row of abilities ---------- */
+html.paper #game[data-strip]:is([data-strip='band'], [data-strip='side']) #strip { background: var(--p-grain) 0 0/80px 80px, var(--frame); }
+html.paper .abil .dial { filter: none; }
+html.paper .abil .dial::after { inset: 1px; background: rgba(12, 34, 40, 0.66); }
+html.paper .abil.now .dial::before { inset: -4px; border-radius: 0; background: var(--p-halo) 50%/100% 100% no-repeat; animation: halo 1.7s ease-in-out infinite; }
+html.paper .abil.dim .dial::before, html.paper #strip.calm .abil.now .dial::before { animation: none; opacity: 1; }
+html.paper .abil.dim .dial::before { opacity: 0; }
+@keyframes halo { 0%, 100% { scale: 0.94; rotate: 0deg; } 50% { scale: 1.05; rotate: 9deg; } }
+html.paper #strip :is(.edge-l, .edge-r) { width: 23px; background: var(--frame); color: #dfd1a0; clip-path: polygon(0 0, 88% 0, 100% 34%, 84% 70%, 96% 100%, 0 100%); }
+html.paper #strip:is(.gold-l .edge-l, .gold-r .edge-r) { color: #efb137; }
+html.paper #strip :is(.edge-l, .edge-r)::before { border-radius: 0; left: 7px; }
+html.paper .self { border-radius: 0; color: #dfd1a0; }
+html.paper #strip.water .self { border: 0 solid transparent; background: none; border-image: var(--p-plate-3) 12 16 15 16 fill / 10px 14px 13px 14px / 2px 2px 5px 4px stretch; }
+html.paper .self i { width: 38px; height: 20px; border: 0 solid transparent; border-radius: 0; box-shadow: none; background: none; border-image: var(--p-rail-off) 9 12 12 12 fill / 8px 10px 11px 10px / 2px 2px 5px 4px stretch; }
+html.paper .self[aria-checked='true'] { color: #efdfae; }
+html.paper .self[aria-checked='true'] i { background: none; border-image-source: var(--p-rail-on); }
+html.paper .self i::after { left: -2px; top: -2px; width: 24px; height: 24px; border-radius: 0; background: var(--p-knob-off) 50%/100% 100% no-repeat; }
+html.paper .self[aria-checked='true'] i::after { background: var(--p-knob) 50%/100% 100% no-repeat; translate: 17px; scale: 1; }
+html.paper #strip.few .say { color: #efdfae; }
+html.paper #strip.few .say small { color: #dfd1a0; }
+html.paper #strip.few .now .say small { color: #efb137; }
+/* what is said about one of them */
+html.paper #slip { border: 0 solid transparent; border-radius: 0; background: none; color: #14313a; box-shadow: none; border-image: var(--p-slip-1) 18 24 21 24 fill / 14px 18px 17px 18px / 2px 2px 5px 4px stretch; }
+html.paper #slip::after { top: calc(100% - 2px); margin-left: -9px; width: 18px; height: 13px; border: 0; background: #e9dcb2; clip-path: polygon(0 0, 100% 0, 34% 100%); }
+html.paper #slip:is([data-how='word']) { border-image: var(--p-strip-1) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
+html.paper #slip :is(.whose, .soft) { color: #3d5a5c; }
+html.paper #slip .when.gold { color: #7a4a05; }
+html.paper #slip kbd { padding: 3px 7px 4px; border: 0 solid transparent; border-radius: 0; background: none; color: #14313a; border-image: var(--p-straw-2) 12 16 15 16 fill / 6px 8px 8px 8px / 1px 1px 3px 2px stretch; }
+/* while one of them goes on */
+html.paper #acting b { padding: 6px 15px 8px; font: 400 clamp(16px, 2.8vmin, 21px)/1.15 var(--fat); color: #efdfae; -webkit-text-stroke: 0; border: 0 solid transparent; border-image: var(--p-plate-1) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
+html.paper #acting i { height: 13px; padding: 3px; border: 0 solid transparent; border-radius: 0; background: none; border-image: var(--p-groove) 10 14 13 14 fill / 5px 8px 7px 8px / 2px 2px 4px 3px stretch; }
+html.paper #acting u { border-radius: 0; background: #c0dba2; }
+html.paper #acting.best u { background: #efb137; }

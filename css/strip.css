@@ -1,0 +1,530 @@
+/* Toadal Eclipse: the row of abilities, and what is said about them. strip.js says where it is: #game[data-strip] is band, side or water. */
+#strip {
+  display: none;
+}
+#game[data-strip] #strip {
+  display: block;
+  position: relative;
+  z-index: 1;
+}
+#strip .rail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+.abil {
+  position: relative;
+  flex: none;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  -webkit-touch-callout: none;
+}
+.abil .dial {
+  position: relative;
+  flex: none;
+  width: var(--z);
+  height: var(--z);
+  border-radius: 50%;
+}
+.abil canvas {
+  width: 100%;
+  height: 100%;
+}
+.abil:active .dial {
+  scale: 0.93;
+}
+/* somebody else is on: in the shade, and not see-through, because there is a pond behind it */
+.abil .dial::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(6, 34, 36, 0.62);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.abil.dim .dial::after {
+  opacity: 1;
+}
+.abil:focus-visible {
+  border-radius: 99px;
+  outline: 3px solid #fff; /* gold would mean something */
+  outline-offset: 3px;
+}
+/* a good moment: gold, and a light behind it that comes and goes */
+.abil.now .dial::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 211, 90, 0.95) 74%, rgba(255, 211, 90, 0) 100%);
+  z-index: -1;
+  animation: glow 1.7s ease-in-out infinite;
+}
+@keyframes glow {
+  0%,
+  100% {
+    scale: 0.9;
+    opacity: 0.35;
+  }
+  50% {
+    scale: 1.06;
+    opacity: 0.95;
+  }
+}
+.abil.dim .dial::before {
+  opacity: 0;
+  animation: none;
+}
+#strip.calm .abil.now:not(.dim) .dial::before {
+  opacity: 0.8;
+  animation: none;
+}
+#strip.calm i::before {
+  animation: none;
+}
+.abil .say {
+  display: none;
+}
+
+/* On a phone, and on a tablet held upright: dark ground between the pond and the shop. The reeds stand in it. */
+#game[data-strip='band'][data-stage='2']:not(.hushed) {
+  grid-template-rows: minmax(0, 46%) 60px minmax(0, 100fr);
+}
+#game[data-strip]:is([data-strip='band'], [data-strip='side']) #strip {
+  background: var(--frame);
+}
+#strip:is(.band, .side)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 2px);
+  height: 13px;
+  background: var(--frame);
+  -webkit-mask: var(--turf) repeat-x 60px 100%/154px 13px;
+  mask: var(--turf) repeat-x 60px 100%/154px 13px;
+  pointer-events: none;
+  --turf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 154 13'%3E%3Cpath d='M0 13V10H154V13zM2 11Q1 6 -1 3Q4 6 6 11zM9 11Q9 5 12 1Q14 6 13 11zM17 11Q15 7 12 5Q19 7 21 11zM27 11Q28 6 32 3Q32 7 31 11zM36 11Q36 8 38 6Q40 8 40 11zM44 11Q42 5 38 2Q46 5 48 11zM52 11Q53 7 56 4Q57 8 56 11zM62 11Q61 8 59 6Q64 8 66 11zM71 11Q72 5 77 1Q77 6 75 11zM81 11Q80 7 78 5Q83 7 85 11zM90 11Q91 7 94 5Q95 8 94 11zM99 11Q97 5 93 1Q101 5 103 11zM108 11Q109 8 111 6Q113 8 112 11zM117 11Q118 5 122 2Q123 6 121 11zM127 11Q125 7 122 5Q129 7 131 11zM136 11Q137 6 141 3Q141 7 140 11zM145 11Q145 8 146 6Q149 8 149 11z'/%3E%3C/svg%3E");
+}
+#game:is([data-strip='band'], [data-strip='side']) #strip {
+  display: flex;
+}
+#strip:is(.band, .side) .rail {
+  flex: 1;
+  height: 100%;
+  padding: 0 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+#strip.band .rail {
+  padding-bottom: 8px;
+}
+/* the grass of the bank is shorter here, or it would grow over their faces */
+#game[data-strip='band'] #bank::before {
+  height: 13px;
+  -webkit-mask-size: 153px 13px;
+  mask-size: 153px 13px;
+}
+/* in the middle if there is room, and from the left if there is not */
+#strip:is(.band, .side) .abil:first-child {
+  margin-left: auto;
+}
+#strip:is(.band, .side) .abil:last-child {
+  margin-right: auto;
+}
+/* there are more of them on that side, and if the arrow is gold it is worth your while */
+#strip :is(.edge-l, .edge-r) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 26px;
+  background: linear-gradient(90deg, var(--frame) 40%, transparent);
+  color: #b5cbb6;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+#strip .edge-r {
+  left: auto;
+  right: 0;
+  scale: -1 1;
+}
+#strip:has(.self:not([hidden])) .edge-r {
+  right: 66px;
+}
+#strip.side .edge-r {
+  right: var(--reeds);
+}
+#strip.side:has(.self:not([hidden])) .edge-r {
+  right: calc(var(--reeds) + 66px);
+}
+#strip :is(.edge-l, .edge-r)::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: calc(50% - 9px);
+  width: 9px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 0 3px 3px;
+  border-radius: 2px;
+  rotate: 45deg;
+}
+#strip.more-l .edge-l,
+#strip.more-r .edge-r {
+  opacity: 1;
+}
+#strip.gold-l .edge-l,
+#strip.gold-r .edge-r {
+  color: #ffd35a;
+}
+#strip:is(.gold-l .edge-l, .gold-r .edge-r)::before {
+  animation: peek 1.1s ease-in-out infinite;
+}
+@keyframes peek {
+  50% {
+    translate: -4px 0;
+  }
+}
+
+/* whether they go off by themselves: green is on, and an empty outline is off */
+.self {
+  flex: none;
+  width: 60px;
+  min-height: 46px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  border-radius: 14px;
+  color: #b5cbb6;
+  font: 700 12.5px/1 var(--text);
+  white-space: nowrap;
+}
+.self b {
+  font-weight: inherit;
+}
+.self i {
+  position: relative;
+  width: 34px;
+  height: 19px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.self i::after {
+  content: '';
+  position: absolute;
+  left: 4.5px;
+  top: 4.5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: translate 0.16s cubic-bezier(0.3, 1.9, 0.5, 1);
+}
+.self[aria-checked='true'] {
+  color: #fff6d6;
+}
+.self[aria-checked='true'] i {
+  background: #6bb45c;
+  box-shadow: none;
+}
+.self[aria-checked='true'] i::after {
+  translate: 15px;
+  scale: 1.25;
+}
+.self:focus-visible {
+  outline: 3px solid #fff;
+}
+#strip.band .self {
+  margin: 0 6px 8px 0;
+}
+#strip.side .self {
+  margin-right: calc(var(--reeds) + 6px);
+}
+#strip.few .rail {
+  gap: 22px;
+}
+#strip.few .say {
+  display: grid;
+  gap: 2px;
+  color: #fff6d6;
+}
+#strip.few .say b {
+  font: 400 18px/1 var(--fat);
+  white-space: nowrap;
+}
+#strip.few .say small {
+  color: #b5cbb6;
+  font: 600 13.5px/1.1 var(--text);
+  white-space: nowrap;
+}
+#strip.few .say {
+  width: var(--say);
+}
+/* the only one there is has room for a whole sentence */
+#strip.few .abil:only-child .say small {
+  white-space: normal;
+  text-wrap: balance;
+}
+#strip.few .now .say small {
+  color: #ffd35a;
+}
+
+/* A phone held sideways: the same, under the pond. */
+#game[data-strip='side'][data-stage='2']:not(.hushed) {
+  grid-template-rows: minmax(0, 1fr) 54px;
+}
+#game:is([data-strip='side'], [data-strip='water']) > #pond {
+  grid-area: 1 / 1;
+}
+#game:is([data-strip='side'], [data-strip='water']) > #bank {
+  grid-area: 1 / 2;
+}
+#game[data-strip='side'] > #strip {
+  grid-area: 2 / 1;
+}
+#game[data-strip='side'] > #bank {
+  grid-area: 1 / 2 / 3 / 3;
+}
+#strip.side .rail {
+  margin-right: var(--reeds); /* they grow over the end of it */
+}
+#strip.side:has(.self:not([hidden])) .rail {
+  margin-right: 0;
+}
+
+/* Enough room: on the water, to the right of the Croak. */
+#game[data-strip='water'] > #strip {
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: start;
+  margin: 0 0 20px var(--left);
+  pointer-events: none;
+}
+#strip.water .rail {
+  display: grid;
+  grid-template-columns: repeat(var(--per), var(--z));
+}
+#strip.water .abil {
+  pointer-events: auto;
+}
+#game[data-strip='water'] > #strip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#strip.water .self {
+  align-self: flex-end; /* next to the lower line, if there are two */
+  pointer-events: auto;
+  background: rgba(13, 58, 53, 0.8);
+}
+#game[data-strip='water'] #pond #voice {
+  bottom: calc(var(--strip) + 30px);
+}
+
+/* what is said about them */
+#slip {
+  position: fixed;
+  z-index: 6;
+  width: max-content;
+  max-width: min(286px, calc(100vw - 16px));
+  padding: 12px 16px 13px;
+  border-radius: 20px;
+  background: #fff8df;
+  color: #173f38;
+  box-shadow: 0 4px 0 rgba(13, 58, 53, 0.55);
+  pointer-events: none;
+  font-size: 15px;
+  line-height: 1.3;
+  animation: slip 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+#slip::after {
+  content: '';
+  position: absolute;
+  left: var(--tail);
+  top: calc(100% - 1px);
+  margin-left: -8px;
+  border: 8px solid transparent;
+  border-top: 10px solid #fff8df;
+  border-bottom: 0;
+}
+#slip[data-how='off'] {
+  display: none;
+}
+@keyframes slip {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+    scale: 0.94;
+  }
+}
+#slip p + p {
+  margin-top: 4px;
+}
+#slip .top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#slip .top b {
+  flex: 1;
+}
+#slip .top canvas {
+  margin: -4px 0 -3px -4px;
+}
+#slip b {
+  font: 400 19px/1.1 var(--fat);
+}
+#slip kbd {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: #e9dfb6;
+  font: 700 13px/1.2 var(--text);
+  text-align: center;
+}
+#slip .whose,
+#slip .soft {
+  color: #5a7365;
+  font-size: 14px;
+}
+#slip .when {
+  font-weight: 700;
+}
+#slip .when.gold {
+  color: #9a6000;
+}
+#slip[data-how='word'] {
+  padding: 8px 14px;
+  font-weight: 700;
+}
+#slip[data-how='new'] {
+  max-width: min(330px, calc(100vw - 16px));
+  box-shadow:
+    0 0 0 3px #ffd35a,
+    0 4px 0 3px rgba(13, 58, 53, 0.55);
+}
+@media (pointer: coarse) {
+  #slip kbd {
+    display: none;
+  }
+}
+
+/* while one of them goes on: what to do, and what is left of the time */
+#acting {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  translate: -50% 0;
+  width: min(92%, 420px);
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+#acting.off {
+  opacity: 0;
+}
+/* the narrator sits in the same place: he is quick to leave it, and nobody takes it before he has gone */
+#pond:has(#acting:not(.off)) #voice,
+#game:has(#slip:not([data-how='off'], [data-how='over'])) #voice {
+  opacity: 0;
+  transition-duration: 0.12s;
+}
+#acting:not(.off) {
+  transition: opacity 0.2s 0.14s;
+}
+#acting b {
+  font: 800 clamp(17px, 3vmin, 23px)/1.15 var(--text);
+  color: #fff6d6;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px #0d3a35;
+  stroke-linejoin: round;
+  text-align: center;
+  text-wrap: balance;
+}
+#acting i {
+  display: block;
+  width: min(100%, 148px);
+  height: 11px;
+  padding: 2.5px;
+  border-radius: 9px;
+  background: rgba(13, 58, 53, 0.86);
+}
+#acting u {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: #a9dc7c;
+  transform-origin: 0 50%;
+}
+#acting.best u {
+  background: #ffd35a;
+}
+#pond:has(#btnCroak.on) #acting {
+  width: min(calc(100% - 192px), 420px);
+}
+#game[data-strip='water'] #acting {
+  bottom: calc(var(--strip) + 30px);
+}
+
+/* whoever is on has the sky, so these step aside, as they do for the Croak */
+.acting .stop b {
+  visibility: hidden;
+}
+@media (max-width: 979px) {
+  .acting #buffs {
+    opacity: 0;
+  }
+}
+
+/* it goes dark with everything else */
+#game:is(.between, .waking) #strip {
+  transition: opacity var(--dusk, 0.45s);
+}
+#game.dark #strip {
+  opacity: 0;
+  pointer-events: none;
+}
+/* and in the ending it goes down with the shop, at the same speed: that only works if there are as many rows as before */
+#game.hushed #strip {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 1.2s,
+    visibility 1.2s;
+}
+#game.hushed[data-strip='band'][data-stage='2'] {
+  grid-template-rows: minmax(0, 100%) 0px minmax(0, 0fr);
+}
+#game.hushed[data-strip='side'][data-stage='2'] {
+  grid-template-rows: minmax(0, 1fr) 0px;
+  transition:
+    grid-template-columns 2.4s cubic-bezier(0.5, 0, 0.3, 1),
+    grid-template-rows 2.4s cubic-bezier(0.5, 0, 0.3, 1);
+}
+#game.shy #strip.water {
+  opacity: 0.5;
+  transition: opacity 1.4s;
+}
+@media (max-width: 639px) {
+  #game[data-strip='band'][data-stage='2']:not(.hushed) {
+    grid-template-rows: minmax(0, 45%) 60px minmax(0, 100fr);
+  }
+  #acting,
+  #pond:has(#btnCroak.on) #acting {
+    left: calc(50% - 6px);
+    width: calc(100% - 192px);
+  }
+}

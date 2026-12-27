@@ -1,0 +1,96 @@
+/* Toadal Eclipse: giants. What js/giants.js adds to a toad's row in the shop: how many of those who are needed there are, and when there are
+   enough of them, something to press. Gold, because it is rare and large. */
+.row .one {
+  color: var(--gold);
+  font-weight: 700;
+}
+/* five hundreds. Each part is one of them */
+.ranks {
+  display: block;
+  margin-top: 6px;
+  max-width: 220px;
+}
+.ranks i {
+  display: block;
+  height: 8px;
+  border-radius: 9px;
+  --sheet: linear-gradient(90deg, #0000 calc(100% - 2px), var(--card) 0) 0 0 / 20% 100%;
+  background:
+    var(--sheet),
+    linear-gradient(90deg, #e0a92e, #f0c34a) 0 0 / var(--w, 0%) 100% no-repeat,
+    var(--bank);
+  transition: background-size 0.4s ease-out;
+}
+#p-pond .ranks i {
+  --sheet: linear-gradient(90deg, #0000 calc(100% - 2px), var(--card) 0) 0 0 / 20.2% 100%;
+}
+.row .ranks small {
+  margin-top: 1px;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--soft);
+  font-weight: 600;
+}
+.merge {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 0 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  margin: 0 0 12px;
+  padding: 6px 14px 6px 0;
+  text-align: left;
+  color: #173f38;
+  background: #ffd35a;
+  border-radius: 16px;
+  box-shadow:
+    0 4px 0 #b9832a,
+    inset 0 0 0 2px #ffe99a;
+  transition:
+    translate 0.08s,
+    box-shadow 0.08s;
+  animation: enough 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.merge canvas {
+  grid-row: span 2;
+  width: 64px;
+  height: 44px;
+  margin-left: 6px;
+}
+.merge b {
+  font: 400 21px/1.1 var(--fat);
+  align-self: end;
+}
+.merge small {
+  align-self: start;
+  font-size: 13.5px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: #5a4200;
+}
+.merge:active {
+  translate: 0 4px;
+  box-shadow:
+    0 0 0 #b9832a,
+    inset 0 0 0 2px #ffe99a;
+}
+@media (hover: hover) and (pointer: fine) {
+  .merge:hover:not(:active) {
+    translate: 0 -1px;
+    box-shadow:
+      0 5px 0 #b9832a,
+      inset 0 0 0 2px #ffe99a;
+  }
+}
+@keyframes enough {
+  from {
+    opacity: 0;
+    transform: scale(0.94, 0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .merge {
+    animation: none;
+  }
+}

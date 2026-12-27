@@ -311,6 +311,7 @@
     c.fill(S.shade);
     c.restore();
   }
+  P.crown = (c, x, y, wide, age) => on() && (crown(c, { x, y, r: wide / 4.4 }, age, true), true);
   // One that rises behind somebody is painted before they are. That is asked just before, every time, or nobody is there.
   let standing = [],
     hidden = null,

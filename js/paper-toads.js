@@ -199,7 +199,8 @@
     if (h.warts && on !== undefined) s = dotted(h, s, on, lv, limp);
     return { cv: lit(s.key, s.cv, h.z, 1), x: s.x, y: s.y, base: s.cv };
   }
-  const pile = () => TE.sheets.pile;
+  const pile = () => TE.sheets.pile,
+    worn = () => (TE.paperKin ? TE.paperKin.now() : ''); // what a rare one looks like (paper-kin.js)
   // Cut anew for each of the eight steps of his stomach, one row of dots after the other.
   function wider(h, s) {
     const key = s.key + 'g' + h.grow,
@@ -363,7 +364,7 @@
       V = TE.scene,
       only = pose.only || '', // back: him alone. front: whatever lies on him. moon: what shines in him
       m = who && !only ? mind(who) : null,
-      px = snug(id, size * dots),
+      px = pose.cut || snug(id, size * dots), // cut: it is the size it is, and he has a drawer of his own
       u = px / 100,
       h = { id, px, u, z, A, grow: Math.round(clamp((pose.full || 0) / 5) * 8), warts: Math.min(pose.warts || 0, A.warts && A.warts.places ? A.warts.places.length : 0) },
       airs = who ? who.breath || 0 : 0,
@@ -870,7 +871,7 @@
       return name && TE.sheets.cut(name, px, 'rest', 100);
     }
     if (!has(id + '.L.body')) return has(id + '.L.rest') ? TE.sheets.cut(id + '.L.rest', px, 'rest', 100) : null;
-    const key = id + '.L@' + px.toFixed(2) + 'g' + grow,
+    const key = id + '.L@' + px.toFixed(2) + 'g' + grow + worn(),
       old = pile().get(key);
     if (old) return old;
     const x = Math.ceil(px * 1.6),
@@ -885,7 +886,7 @@
     const little = !!whole(id, 40),
       BOX = TE.toads.BOX,
       step = Math.max(24, Math.ceil(px / 24) * 24),
-      key = 'box' + id + '@' + step + 'f' + full,
+      key = 'box' + id + '@' + step + 'f' + full + worn(),
       old = pile().get(key);
     if (old) return old.cv;
     const s = whole(id, step * (little ? T().casts[id].fit : 1), !little, full);
@@ -908,7 +909,7 @@
   P.eyes = function (c, q, at, look, lid, k, one) {
     if (!TE.toads.cutOut(q)) return false;
     const A = T().casts[q.id],
-      { iris, pupil } = TE.toads.LOOKS[q.id].eye,
+      { iris, pupil } = TE.toads.LOOKS[TE.variants.of(q)].eye,
       u = at.size / 100;
     c.save();
     c.globalAlpha = k;
@@ -1190,7 +1191,7 @@
     const A = T().casts[id],
       V = TE.scene,
       long = size * fit,
-      px = snug(id, long * dots),
+      px = pose.cut || snug(id, long * dots),
       u = px / 100,
       airs = who ? who.breath || 0 : 0,
       share = z && V.W ? clamp(x / V.W) : 1,
@@ -1852,4 +1853,8 @@
   P.mind = mind;
   P.want = want;
   Object.assign(P, { has, largeSheet, smallSheet, trace, fly, stand, TAU });
+  // Somebody very large, behind the pond: always the large cut, if there is one. px: dots for 100 of his units
+  P.large = (c, id, px, pose) => (has(id + '.L.body') ? big(c, id, 0, 0, px, pose, 1, '', null) : has(id + '.L.rest') && lies(c, id, 0, 0, px, pose, 1, '', null, '.L.', 1));
+  P.level = level;
+  if (TE.paperKin) TE.paperKin.wrap(P); // from here on they all know the names of the rare ones
 })(typeof window !== 'undefined' ? window : globalThis);

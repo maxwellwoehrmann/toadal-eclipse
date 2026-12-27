@@ -282,6 +282,11 @@
     ['You have been sitting here for some time now. You think you have the hang of it.'],
     ['The water is exactly as wet as it was yesterday.'],
     ['Somebody hummed. It may have been a fly. It was a fly.'],
+    ['There is a box in the reeds. Something in it has sneezed.', S => S.box.reeds > 0],
+    ['The egg has turned over. It is trying to get comfortable.', S => S.eggs.some(e => e.left > 0)],
+    ['Two of the rares are sitting very close together. They both say that it means nothing.', S => S.rares.length >= 2],
+    ['One of the hills has blinked. You have decided not to look again.', S => own(S.giga)],
+    ['The giga frog has moved over a little. The water is still coming back.', S => own(S.giga)],
     ['Somebody came down to the water. They saw you moving about, and thought better of it.', S => S.life.metas && !Object.keys(S.guests).length]
   ];
   // The frogs want a king, and later on a queen. All of it has to do for either of them.
@@ -516,6 +521,22 @@
       'They thought that you were a rock. It is the nicest thing anybody has ever thought about you.'
     ],
     ['v2', 'A good place to sit', 'Be called on by 8 different people, in more than one pond', S => own(S.guests) >= 8, 'It has got round that nothing happens here.'],
+    ['r1', 'Finders keepers', 'Open a box', S => S.life.boxes >= 1, 'They have not been back for it.'],
+    ['r2', 'A standing order', 'Open 10 boxes', S => S.life.boxes >= 10, 'You have started to recognise the handwriting.'],
+    ['r3', 'Living legend', 'Have somebody legendary', S => S.life.tier >= 3, 'It leaves its towel on the lily pad like everybody else.'],
+    ['r4', 'Which came first', 'Hatch the egg of two rares', S => S.life.hatched >= 1, 'The egg. You were there.'],
+    ['r5', 'Never heard of it', 'Hatch somebody nobody has ever heard of', S => S.life.tier >= 5, 'You have now. Nobody believes you.'],
+    [
+      'r6',
+      'It runs in the family',
+      'Hatch somebody with the same thing in its blood twice',
+      S => S.rares.some(r => r.e.length > 1 && r.e[0] === r.e[1]),
+      'On both sides. It is best not to bring it up.'
+    ],
+    ['r7', 'There was a vote', 'Have a kind become one giga frog', S => S.life.gigas >= 1, 'It was unanimous, afterwards.'],
+    ['r8', 'A mountain range', 'Have 5 different giga frogs in one life', S => own(S.giga) >= 5, 'They have started to appear on maps.'],
+    ['r9', 'They managed without you', 'Come back to a kind that is ready to become one', S => S.life.asleep >= 1, 'Nobody had told them that you were out.'],
+    ['r10', 'Showing off', 'Use 100 abilities', S => S.life.casts >= 100, 'Nobody has asked to see it again.'],
     [
       'z1',
       'Eaten by the toad',

@@ -1471,7 +1471,7 @@
     if (q) blow(q, x);
     else if (i >= 0) pluck(i, 1, x, y);
     else return false;
-    return !V.near(x, y, r).length;
+    return !V.near(x, y, r).length && !(TE.nest && TE.nest.at(x, y)); // and so does an egg that is behind it
   });
   V.join('miss', (x, y) => {
     const g = ground(x, y),

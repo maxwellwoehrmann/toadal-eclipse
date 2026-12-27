@@ -1162,6 +1162,7 @@
     const a = [];
     if (live.fire) a.push({ k: live.fire.left / live.fire.full, col: '#ffb13d', hot: true });
     if (rush) a.push({ k: 1 - rush.t / rush.secs, col: GOLD });
+    for (const id in live) if (SHOW[id].fuse) a.push({ k: live[id].left / live[id].full, col: SHOW[id].fuse }); // a row of SHOW may ask for one, by its colour
     return a;
   }
   // behind: how much of the far side cannot be seen, because you are sitting in front of it
@@ -1453,7 +1454,7 @@
       k = 1 - Math.exp(-7 * Math.max(0, V.t - hung.t));
     hung = { t: V.t, x: hung.x + (dx - hung.x) * k, y: hung.y + (dy - hung.y) * k };
     const x = q.x - q.size * hung.x,
-      y = q.y - q.size * hung.y;
+      y = TE.paperRares.above(q.y - q.size * hung.y, Math.max(24, U * 0.046) * 1.17);
     if (n !== badge.n) badge = { n, at: V.t };
     const kick = Math.max(0, 1 - (V.t - badge.at) / 0.14),
       thump = V.calm ? 0 : Math.max(0, 1 - (V.t - beatAt) / 0.2),

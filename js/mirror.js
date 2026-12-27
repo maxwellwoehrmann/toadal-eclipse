@@ -66,30 +66,39 @@
     k.beginPath();
     k.rect(0, -D * 1.25, W, D * 1.25);
     k.clip();
+    if (V.paint) {
+      k.save();
+      k.translate(0, -hz);
+      V.paint('mirror', k);
+      k.restore();
+    }
     if (bank && bank.cv) k.drawImage(bank.cv, 0, bank.top - hz, W, bank.tall);
     k.restore();
     for (const q of [...V.toads, V.hero].sort((a, b) => a.v - b.v)) {
       if (q.gone || q.away || (V.NO_PAD[q.id] && !q.hero) || q.up || q.on || q.home || (q.hero && V.noHero)) continue;
       const z = M.zone(q),
-        L = TE.toads.LOOKS[q.id];
+        id = TE.variants.of(q), // in the colours it is wearing
+        L = TE.toads.LOOKS[id];
       if (TE.paperToads.mirrored(k, q, z, z0, q.y - hz + q.hop - q.dropY)) continue;
       const full = L.custom ? 0 : q.full,
-        B = TE.toads.bodySprite(q.id, q.size * V.dpr, full),
+        shut = !!L.mouth && !L.custom, // the picture that is there already, from when it was above the water
+        B = TE.toads.bodySprite(id, q.size * V.dpr, full, shut),
+        box = TE.toads.boxOf(id),
         f = (q.size / 100) * z0;
       k.setTransform(f, 0, 0, -f * 0.8, q.x * z0, (q.y - hz + q.hop - q.dropY) * z0);
-      k.drawImage(M.lit(q.id + full, B, z, V.sideOf(q), B.width / BOX.w, { eye: L.custom ? null : L.eye, own: L.own }), BOX.x, BOX.y, BOX.w, BOX.h);
+      TE.draw.part(k, M.lit(id + full + (shut ? 'm' : ''), B, z, V.sideOf(q), B.width / BOX.w, { eye: L.custom ? null : L.eye, own: L.own, box }), box, BOX.x, BOX.y, BOX.w, BOX.h);
       if (L.custom) continue;
       // their eyes as well, which at night is most of what there is to see
-      const shut = Math.max(L.eye.lid, q.blink);
-      if (shut > 0.9) continue;
+      const lid = Math.max(L.eye.lid, q.blink);
+      if (lid > 0.9) continue;
       k.beginPath();
       for (const e of whereOn(q, 'eyes', UNITS)) {
         const r = e.rx * 0.8,
-          y = e.y + r * shut;
+          y = e.y + r * lid;
         k.moveTo(e.x + r, y);
-        k.ellipse(e.x, y, r, r * (1 - shut), 0, 0, TAU);
+        k.ellipse(e.x, y, r, r * (1 - lid), 0, 0, TAU);
       }
-      k.fillStyle = mix(M.look(q.id, z).eye.iris, M.water[1], 0.35);
+      k.fillStyle = mix(M.look(id, z).eye.iris, M.water[1], 0.35);
       k.fill();
     }
   }
