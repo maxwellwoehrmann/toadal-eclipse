@@ -586,7 +586,7 @@
     c.clearRect(0, 0, cv.width, cv.height);
     c.translate(cv.width / 2, cv.height / 2);
     TE.props.drawMark(c, L.mark.id, 0, 0, z, 0, { much: secs ? 1 : 0, secs });
-    if (L.view.dark) halo(L, c);
+    if (L.view.dark && !TE.sheets.any) halo(L, c);
     if (!far) return;
     // from now on it is wet down one side
     const P = through(
@@ -598,6 +598,7 @@
           j = Math.min(15, Math.floor(at));
         return [lerp(P[j][0], P[j + 1][0], at - j), lerp(P[j][1], P[j + 1][1], at - j)];
       });
+    if (TE.paperIcons.wet(c, way, z * 0.16, far)) return;
     c.globalCompositeOperation = 'source-atop';
     line(c, way, z * 0.16, 'rgba(24,104,134,.2)');
     const off = (d, i0, i1) => way.slice(i0, i1).map((p, i) => [p[0] + d * z + Math.sin((i + i0) * 1.7) * z * 0.005, p[1]]);

@@ -2208,6 +2208,7 @@
     const t = S.t - (S.nudged === undefined ? -9 : S.nudged),
       now = S.parcel === 'now' && !S.calm ? Math.max(0, Math.sin(S.t * 1.9)) ** 6 * Math.sin(S.t * 31) * 0.09 : 0,
       fuss = t < 0.5 ? Math.sin(t * 34) * 0.16 * (1 - t * 2) : now; // it has been touched
+    if (TE.paperIcons.parcel(c, ...parcelAt(), 0.05 + Math.sin(S.t * 1.7) * 0.012 + fuss)) return;
     thing(c, 'parcel', ...parcelAt(), [-0.65, -1.15, 1.5, 1.45], parcel, { z: 'hero', rot: 0.05 + Math.sin(S.t * 1.7) * 0.012 + fuss });
   }
   function parcel(c, z) {

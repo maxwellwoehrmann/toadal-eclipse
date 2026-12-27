@@ -77,6 +77,7 @@
   const FIT = { goliath: 0.74, bullfrog: 0.82, cane: 0.86, flying: 0.78, surinam: 0.9, axolotl: 0.82, clawed: 0.8, purple: 0.86 };
   function face(cv, id, w, h, pose = {}) {
     paint(cv, w, h, c => {
+      if (TE.paperIcons.face(c, id, w, h, pose)) return;
       const k = h * 0.74 * (FIT[id] || 1),
         y = id === 'surinam' ? h * 0.62 : id === 'flying' ? h * 0.74 : h * 0.84;
       TE.backdrop.pad(c, w / 2, h * 0.86, w * 0.46, null, { notch: -0.5 });
@@ -90,6 +91,7 @@
   };
   const shadow = cv => {
     const c = cv.getContext('2d');
+    TE.paperIcons.thin(cv);
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-in';
@@ -104,6 +106,7 @@
       const f = I().UPS && I().UPS[u.id];
       if (f) return icon(cv, size, f);
       paint(cv, size, size, c => {
+        if (TE.paperIcons.ticket(c, size, u)) return;
         drawToad(
           c,
           X.TOAD[u.who] ? u.who : 'you',
