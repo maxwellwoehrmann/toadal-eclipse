@@ -493,7 +493,7 @@
     if (now(D.mouth, t)) {
       const w = (p.size || q.size) * 0.2;
       c.beginPath();
-      [[-1, -0.14], [-0.7, -0.24], [0.1, -0.27], [0.8, -0.22], [1, -0.1], [0.76, 0.16], [0, 0.24], [-0.8, 0.18]].forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](m.x + a * w, m.y + b * w));
+      [[-1, 0.2], [-0.72, -0.14], [-0.1, -0.25], [0.74, -0.16], [1, 0.16], [0.7, 0.24], [0, 0.17], [-0.7, 0.26]].forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](m.x + a * w, m.y + b * w));
       c.closePath();
       c.fillStyle = D.slot;
       c.fill();
