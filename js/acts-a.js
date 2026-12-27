@@ -522,6 +522,7 @@
       TE.toads.drawToad(c, at.id, 0, 0, q.size, p, V.dpr, at.z, at.side);
       c.restore();
       q.drawn = { ...at, at: V.t, t: V.t, frame: V.frame, a: 1, alpha: 1 }; // its lower lip goes in front of its tongue, later on (scene.js)
+      if (o.kind === 'redeye') TE.paperActs1.rung(c, q, p.wide || 0);
       if (!o.deep || !o.wet || TE.paperActs1.lip(c, q.x, o.line, rx, ry, U)) continue;
       for (let i = 0; i < 2; i++) {
         c.beginPath();
@@ -1435,6 +1436,7 @@
     });
     for (const p of ch.from) Object.assign(p, m);
     if (left) q.busy = Math.max(q.busy, 0.06);
+    if (left) TE.paperActs1.eats(q);
     else if (!ch.done) {
       ch.done = V.t;
       if (q.hero) TE.game.emit('swallow');

@@ -3246,8 +3246,11 @@
     drawFrosts(c, W, H, U);
     drawWet(c, W, H, U);
   });
+  // Cut out of paper she lies behind you, and not across your face.
+  const flat = () => TE.paperActs1.on && !V.only && !V.egg && !V.noHero;
+  V.join('among', () => (on.surinam && flat() ? [{ v: V.hero.v - 1e-3, draw: drawHer }] : []));
   V.join('middle', (c, W, H, U) => {
-    drawHer(c, W, H, U);
+    if (!flat()) drawHer(c, W, H, U);
     drawDark(c, W, H, U);
   });
   V.join('flies', (c, W, H, U) => {

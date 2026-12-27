@@ -353,7 +353,7 @@
     } else {
       if (m.was) m.home = V.t;
       if (part >= 0) m.open = 0.2 + 0.3 * part;
-      else m.open = m.home && V.t - m.home < SHUT ? Math.max(0, Math.min(m.open, 0.5) - 15 * dt) : open;
+      else m.open = m.home && V.t - m.home < SHUT && !(who.eats > V.t) ? Math.max(0, Math.min(m.open, 0.5) - 15 * dt) : open;
     }
     m.was = out;
     return { open: m.open, out };
@@ -715,7 +715,7 @@
       if (m.was && !out) m.home = V.t;
       m.was = out;
       if (j.part >= 0) open = 0.4;
-      else if (!out && m.home && V.t - m.home < SHUT) open = V.t - m.home < 0.03 ? 0.3 : 0;
+      else if (!out && m.home && V.t - m.home < SHUT && !(who.eats > V.t)) open = V.t - m.home < 0.03 ? 0.3 : 0;
     }
     if (puff > 0.3 && !has(pre + 'puff', 'puff1')) open = Math.max(open, 0.5);
     const busy = out || hangs || open > 0.06 || gulp > 0.1 || puff > 0.1 || (pose.hats && pose.hats.length) || pose.awake || pose.wide > 0.3 || (who && (who.hop > 1 || who.at || who.away || who.show || who.on));

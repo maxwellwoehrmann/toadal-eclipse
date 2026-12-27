@@ -307,7 +307,7 @@
     c.restore();
     const hung = V.flies.filter(f => f.hung && !f.dead);
     if (hung.length) pools(c, hung.map((f, i) => [f.x, f.y, f.size * 0.62, i]), 'rgba(250,214,160,.62)');
-    eyes(c, [o.q], o.open, o.late);
+    if (o.q.rung !== V.frame) eyes(c, [o.q], o.open, o.late); // it is one of those in the pond, or it is you
     return true;
   };
   // Two rings of red paper round each eye, as if it had opened them that much further.
@@ -328,6 +328,12 @@
     }
   }
   const e1 = E => E[0].ry;
+  // The one that has come forward is a long way behind you, and its rings are too.
+  P.rung = (c, q, open) => {
+    if (!on()) return;
+    q.rung = V.frame;
+    eyes(c, [q], open, (TE.game.state.buffs.stare || 0) < 2 && !V.calm);
+  };
   // What a few ordinary ones can do: the same, but only over there. k: 0 to 1
   P.glance = (c, x, y, U, k, list, had) => {
     if (!on()) return false;
@@ -807,6 +813,12 @@
     const k = 0.86 + 0.24 * clamp((much - 0.3) / 0.4);
     if (much > 0.05) for (const [z, a] of [[1.72, 0.1], [1.42, 0.13], [1.2, 0.17]]) pools(c, [[x, y, r * z * k, 3]], `rgba(240,200,110,${a})`);
     return true;
+  };
+  // Somebody is drawing a string of flies in. His tongue has only just come home, and as a rule his mouth is shut then (paper-toads.js), but not now.
+  P.eats = q => {
+    if (!on()) return;
+    q.eats = V.t + 0.05;
+    q.open = Math.max(q.open || 0, 0.7);
   };
   // Somebody runs his tongue along his lips. It comes out of his mouth, which stays shut, and goes up over the upper one, from the left to the right.
   // foot: where he is, and how large. u: 0 to 1
