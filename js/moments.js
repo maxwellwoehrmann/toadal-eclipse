@@ -424,7 +424,7 @@
     // what it has caught in the meantime goes the same way home
     for (const b of L.down) {
       const [x, y] = brow(k * (1 - b.t / BROW.down)).pop();
-      TE.flies.drawFly(c, b.id, x, y, b.size * 0.6, V.t, 0);
+      TE.flies.drawFly(c, b.id, x, y, b.size * 0.6, V.t, 0, undefined, '', b);
     }
   }
   // Something that has just been hit: a wobble that dies away. An exact curve, so a slow frame cannot make it explode.

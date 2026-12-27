@@ -311,6 +311,7 @@
   // Under them a tall piece of dust, once in the dusk and once in the sun: the ones too far away to be anything else. And the haze.
   // It is painted a little in each frame, while there are still only rings on the water.
   function sheetFor() {
+    if (TE.paperFlies.dusty()) return (sheetKey = ''), (sheet = { Z: clamp(V.U * 0.028, 12, 22), jobs: [] });
     const key = [V.U, V.dpr, M.born].join();
     if (key !== sheetKey) {
       sheetKey = key;
@@ -382,6 +383,7 @@
     slice = v => 1 - Math.pow(1 - v, 1.4); // thinner towards the top, where they fade
   // A column is drawn in strips, each leaning the way the column leans just there, and the dust slides up through all of them.
   function drawSmoke(c, s, out) {
+    if (TE.paperFlies.smoke(c, M, out, { middle, spire })) return;
     const t = Math.max(0, M.t),
       U = V.U,
       up = Math.max(0, t - M.go),
@@ -468,7 +470,7 @@
   }
   const SIZES = [0.5, 0.74, 1.05], // far away, not far, and quite near
     stamp = (c, m, beat, lit, x, y, z) =>
-      c.drawImage(sheet.cv, (m.face * 2 + (beat & 1)) * sheet.cell, lit * sheet.cell, sheet.cell, sheet.cell, x - z / 2, y - z / 2, z, z);
+      TE.paperFlies.midge(c, m.face, beat, lit, x, y, z) || c.drawImage(sheet.cv, (m.face * 2 + (beat & 1)) * sheet.cell, lit * sheet.cell, sheet.cell, sheet.cell, x - z / 2, y - z / 2, z, z);
 
   /* ---------- licking them ---------- */
   // They are too small to be caught one at a time. A lick takes whatever is in the ring, up to a mouthful: sixteen, or ten on a phone.
@@ -875,7 +877,7 @@
   }
   // The smoke hangs about after they have gone, and gets wider, and thinks about something else.
   function drawPast(c, W, H, U) {
-    if (!P) return;
+    if (!P || TE.paperFlies.ribbons(c, P, U)) return;
     for (const s of P.smoke) {
       const n = s.at.length;
       if (n < 3) continue;
@@ -1012,6 +1014,7 @@
     }
   }
   Object.assign(TE.flies.FLIES, { ace: ace(1), ace2: ace(-1), midges: clump });
+  TE.paperFlies.dress(TE.flies.FLIES);
   for (const id of ['ace', 'ace2', 'midges']) TE.flies.CROWD.add(id);
 
   /* ---------- what it sounds like ---------- */

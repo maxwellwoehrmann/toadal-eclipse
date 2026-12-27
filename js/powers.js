@@ -906,7 +906,7 @@
           y = lerp(y0, r.y, k),
           w = V.U * 0.011;
         // three lengths of tube, one inside the other
-        for (const [thick, col, cap] of [
+        if (!TE.paperFlies.reach(c, x0, y0, x, y, w)) for (const [thick, col, cap] of [
           [1.8, STEEL[0], 'round'],
           [1, STEEL[1], 'butt']
         ])
@@ -920,6 +920,7 @@
             c.stroke();
           }
         if (r.hit && r.look) TE.flies.drawFly(c, r.look, x, y, r.z * (0.5 + 0.5 * k), 0, 0, 0.1);
+        if (TE.paperFlies.hand(c, x0, y0, x, y, w)) continue;
         oval(c, x, y, w * 1.25, w * 1.25);
         c.fillStyle = STEEL[2];
         c.fill();
@@ -931,6 +932,7 @@
     if (wreck) body(c, wreck.x, wreck.y, wreck.size, wreck.a, true);
   }
   function body(c, x, y, size, a, dark) {
+    if (TE.paperFlies.helper(c, x, y, size, a, dark)) return;
     const k = size / 40;
     TE.flies.drawFly(c, 'bot', x, y, size, dark ? 0 : V.t, a, dark ? 0.2 : undefined);
     c.save();
@@ -1383,13 +1385,14 @@
     const k = dim();
     c.fillStyle = `rgba(6,44,50,${0.34 * k})`;
     c.fillRect(-20, -20, W + 40, H + 40);
+    if (TE.paperFlies.on) return;
     const late = rush.secs - rush.t < 1 && !V.calm ? 0.65 + 0.35 * Math.sin(V.t * 26) : 1;
     for (const f of V.flies)
       if (f.daze > 0 && !f.dead) shine(c, '255,226,122', f.x, f.y, f.size * 1.5, f.size * 1.5, 0.85 * late * Math.min(1, f.daze * 5));
   }
   // They are seeing double. So are you.
   function drawDouble(c, W, H, U) {
-    if (!rush) return;
+    if (!rush || TE.paperFlies.on) return;
     let some = false;
     for (const f of V.flies) {
       if (!(f.daze > 0) || f.dead) continue;

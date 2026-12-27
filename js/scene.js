@@ -784,7 +784,7 @@
     for (const b of g.riders) {
       const u = 1 - clamp(b.t / 0.17, 0, 1),
         v = 1 - u;
-      drawFly(c, b.id, v * v * m.x + 2 * v * u * cx + u * u * g.x, v * v * m.y + 2 * v * u * cy + u * u * g.y, b.size * (0.6 + 0.4 * u), S.t + b.seed, 0);
+      drawFly(c, b.id, v * v * m.x + 2 * v * u * cx + u * u * g.x, v * v * m.y + 2 * v * u * cy + u * u * g.y, b.size * (0.6 + 0.4 * u), S.t + b.seed, 0, undefined, '', b);
     }
     if (!g.load.length) return;
     // squashed flat by the landing, pulled long by the journey, and smaller as it goes in
@@ -802,7 +802,7 @@
         c.fill();
       }
       if (!g.q.hero) {
-        drawFly(c, f.id, x, y, z, f.t + g.t, f.rot);
+        drawFly(c, f.id, x, y, z, f.t + g.t, f.rot, undefined, '', f);
         continue;
       }
       c.save();
@@ -810,7 +810,7 @@
       c.rotate(a);
       c.scale(1 + far - flat, 1 - far * 0.55 + flat);
       c.rotate(f.rot - a);
-      drawFly(c, f.id, 0, 0, z, f.t + g.t);
+      drawFly(c, f.id, 0, 0, z, f.t + g.t, 0, undefined, '', f);
       if (f.silk) silk(c, 0, 0, z * 0.5);
       c.restore();
       // the end of the tongue is flat against it at first, and then it is wrapped round it
@@ -1450,7 +1450,7 @@
       const b = w.on[i],
         [x, y] = onTongue(w, b, i),
         shy = Math.hypot(x - w.m.x, y - w.m.y) < S.hero.size * 0.12 ? 0.7 : 1;
-      drawFly(c, b.id, x, y, b.size * 0.9 * shy, S.t + b.seed, Math.sin(i * 1.7) * 0.9, 0.15 + 0.2 * Math.sin(S.t * 30 + i));
+      drawFly(c, b.id, x, y, b.size * 0.9 * shy, S.t + b.seed, Math.sin(i * 1.7) * 0.9, 0.15 + 0.2 * Math.sin(S.t * 30 + i), '', b);
     }
   }
   // The circle that counts as touching yourself. Inside it, a press is a poke, a tickle or a stroke. Dragged out of it, it is your tongue.
@@ -1597,6 +1597,10 @@
         y = cy + p[1] * U + Math.sin(S.t * 1.5 + at.indexOf(p)) * U * 0.003,
         r = U * 0.03;
       S.webAt.push({ x, y, r, i });
+      if (TE.paperFlies.web(c, w.type, x, y, r, Math.sin(S.t * 5 + i) * 0.12)) {
+        silk(c, x, y, r);
+        continue;
+      }
       c.beginPath();
       c.arc(x, y, r * 1.35, 0, TAU);
       c.fillStyle = 'rgba(255,240,170,.22)';
@@ -2857,8 +2861,10 @@
         if (L) c.restore();
       }
       const mist = B.light().sky[1];
+      TE.paperFlies.ahead();
       for (const f of S.flies.length > 1 ? [...S.flies].sort((a, b) => (a.deep || 0) - (b.deep || 0)) : S.flies)
         if (!f.special) {
+          if (TE.paperFlies.air(c, f, mist)) continue;
           if (f.still) {
             c.beginPath();
             c.arc(f.x, f.y, f.size * 0.72, 0, TAU);
@@ -2886,6 +2892,7 @@
       drawLong(c);
       for (const f of S.flies)
         if (f.special) {
+          if (TE.paperFlies.odd(c, f, U)) continue;
           const r = f.size * (0.95 + Math.sin(S.t * 4) * 0.06);
           c.beginPath();
           c.arc(f.x, f.y, r, 0, TAU);
@@ -3013,6 +3020,7 @@
   }
   // The one with the bent wing.
   function drawBent(c, x, y, size, t, rot = 0, still) {
+    if (TE.paperFlies.bent(c, x, y, size, t, rot, still)) return;
     const f = still ? 0.05 : (Math.sin(t * 55) + 1) / 2,
       k = size / 40;
     drawFly(c, 'fly', x, y, size, t, rot, f);

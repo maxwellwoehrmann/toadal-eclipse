@@ -747,6 +747,7 @@
   let gold = null;
   // One of the two, wherever the play wants it. gilt: how much of it has turned to gold.
   const actor = (c, id, T, px) => (x, y, o = {}) => {
+    if (TE.paperPairs.actor(c, id, T, px, x, y, o)) return;
     const s = (o.s || 1) * (id === 'dragon' ? 1.06 : 1);
     c.save();
     c.translate(x, y);
@@ -770,6 +771,7 @@
     c.restore();
   };
   function play(c, p, t, z, T, dpr = 1) {
+    if (TE.paperPairs.play(c, p, t, z, T, dpr)) return;
     c.save();
     c.scale(z, z);
     PLAYS[p.id](c, t, actor(c, p.a, T, z * dpr), actor(c, p.b, T + 3.3, z * dpr));
@@ -907,6 +909,7 @@
       k1 = V.calm ? 1 : spring(clamp((t - 0.04) / 0.22, 0, 1)),
       k2 = clamp((t - 0.24) / 0.16, 0, 1),
       tag = paid(L.r);
+    if (TE.paperPairs.title(c, L, hush, y, L.p.name, fit(L.p.name, big) * k1, tag, fit(tag, small), k2, small)) return;
     c.globalAlpha = clamp((t - 0.04) / 0.08, 0, 1) * hush;
     V.text(c, L.x, y, L.p.name, fit(L.p.name, big) * k1, '#ffe27a');
     if (k2 > 0) {
@@ -918,6 +921,7 @@
   // A cobweb opens behind them like a small firework, on something dark enough to see it by.
   let shade = null;
   function web(c, x, y, z, t, k) {
+    if (TE.paperPairs.stage(c, x, y, z, t, k)) return;
     if (!shade) {
       shade = document.createElement('canvas');
       shade.width = shade.height = 128;
