@@ -36,17 +36,19 @@
     const L = TE.toads.LOOKS[name];
     return on && T().casts && T().casts[(L && L.base) || name];
   };
+  const fit = q => Math.min(0.72, q.fit || 1); // on a page he is drawn as large as in the pond (paper-toads.js)
   P.frame = name => {
     if (TE.paperKin) return null; // he measures them himself, with their horns on
     const q = castOf(name);
-    return q ? { x: 0, w: q.half * 2, h: q.low - q.top[1], foot: q.low } : null;
+    return q ? { x: 0, w: q.half * 2 * fit(q), h: (q.low - q.top[1]) * fit(q), foot: q.low * fit(q) } : null;
   };
   P.features = name => {
     const q = castOf(name);
-    if (!q) return null;
-    const top = Math.min(...q.eyes.map(e => e[1] - e[3])),
-      chin = Math.max(...q.mouth.corners.map(p => p[1])) + 9;
-    return { top, chin, wide: Math.max(Math.abs(q.mouth.corners[1][0]) * 1.12, ...q.eyes.map(e => Math.abs(e[0]) + e[2]), (chin - top) * 0.62) };
+    if (!q || TE.paperKin) return q ? TE.paperKin.face(name) : null;
+    const k = fit(q),
+      top = Math.min(...q.eyes.map(e => e[1] - e[3])) * k,
+      chin = Math.max(...q.mouth.corners.map(p => p[1])) * k;
+    return { top, chin, wide: Math.max(Math.abs(q.mouth.corners[1][0]) * k * 1.12, ...q.eyes.map(e => (Math.abs(e[0]) + e[2]) * k), (chin - top) * 0.62) };
   };
 
   /* ---------- small things ---------- */
@@ -107,14 +109,13 @@
     let cv = holes.get(s);
     if (!cv) {
       const { waits } = TE.sheets,
-        q = P.features('common'),
         m = castOf('common'),
-        k = (r * 0.86) / m.half;
+        k = (r * 0.86) / (m.half * fit(m));
       cv = document.createElement('canvas');
       cv.width = cv.height = s;
       const b = cv.getContext('2d');
       b.scale(d, d);
-      if (q) TE.toads.drawToad(b, 'common', r * 1.3, r * 2.2 - m.low * k, k * 100, {}, d);
+      TE.toads.drawToad(b, 'common', r * 1.3, r * 2.2 - m.low * fit(m) * k, k * 100, {}, d);
       P.shape(cv, '#1d4a50');
       if (TE.sheets.waits === waits) holes.set(s, cv);
     }

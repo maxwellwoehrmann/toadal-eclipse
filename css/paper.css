@@ -637,7 +637,7 @@ html.paper #rNest .empty > canvas + p { align-self: end; padding-bottom: 5px; }
 html.paper #rNest .pips i { background: #c0dba2; }
 
 html.paper #rBox .waits { display: flex; flex-wrap: wrap; }
-html.paper #rBox .waits p { flex: 1 1 8em; }
+html.paper #rBox .waits p { flex: 1 1 5.6em; }
 
 /* what one of them can do, line by line */
 html.paper .panel .talents i { background-image: var(--p-knob); color: #14313a; }
