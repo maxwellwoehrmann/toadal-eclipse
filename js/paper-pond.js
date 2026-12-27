@@ -2100,6 +2100,27 @@
       p.globalCompositeOperation = 'source-over';
       c.drawImage(paper, x / d, y / d, z / d, z / d);
     }
+    // These clouds are of paper, and nobody looks through them. One that would go by in front of her face goes by over her forehead, all the way.
+    const lift = [0, 0, 0, 0];
+    let lifted = -9;
+    function above(i, W, H, s) {
+      if (s.moon.gone || s.moon.up) return 0;
+      const [, y, cw] = old.cloudAt(i, W, H, s),
+        r = s.moon.r * g.U,
+        eyes = s.moon.y * H - r * 0.42,
+        chin = s.moon.y * H + r * 0.32;
+      return y - cw * 0.36 < chin ? Math.max(0, y + cw * 0.1 - eyes) : 0;
+    }
+    function rise(W, H, s) {
+      const dt = s.t - lifted,
+        k = dt < 0 || dt > 1 ? 1 : 1 - Math.exp(-dt * 1.5); // slowly, when the window is another one
+      lifted = s.t;
+      lift.forEach((v, i) => (lift[i] = v + (above(i, W, H, s) - v) * k));
+    }
+    function cloudAt(i, W, H, s) {
+      const [x, y, cw] = old.cloudAt(i, W, H, s);
+      return [x, on ? y - lift[i] : y, cw];
+    }
     // Four clouds, torn, in the paint of the hour. They move by whole dots.
     const wool = [];
     function sky(c, W, H, s) {
@@ -2113,7 +2134,9 @@
         col = q.b ? mix(woolly(q.a), woolly(q.b), k) : woolly(q.a),
         dye = hex(rgb(col).map((v, i) => (v * rgb(wet)[i]) / 255));
       let one = true;
-      const hole = g.kind.mouth && g.kind.mouth(g);
+      const hole = g.kind.mouth && g.kind.mouth(g),
+        here = c === TE.scene.c;
+      if (here) rise(W, H, s);
       if (hole) {
         // there is only as much sky as the end of the tunnel lets in
         c.save();
@@ -2121,7 +2144,8 @@
         c.clip();
       }
       old.clouds.forEach((n, i) => {
-        const [x, y, cw] = old.cloudAt(i, W, H, s),
+        const [x, low, cw] = old.cloudAt(i, W, H, s),
+          y = low - (here ? lift[i] : above(i, W, H, s)),
           flat = TE.backdrop.touched.clouds[i],
           size = cw * s.dpr,
           key = [dye, size].join();
@@ -2173,6 +2197,7 @@
       moon,
       hang,
       sky,
+      cloudAt,
       travel,
       glints,
       shade: (c, w, h, s) => on || old.shade(c, w, h, s),
