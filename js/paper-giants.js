@@ -149,7 +149,7 @@
     calm = 0;
     const { q, D, as } = busy,
       to = as === 'rising' ? 'tall' : 'drawer',
-      long = q[to] ? 2.5 : 6; // he is there already, and has only got the small sheet
+      long = q[to] ? 1.5 : 4; // milliseconds a frame. He is there already, and has only got the small sheet
     if (!TE.sheets.sharp(D.sheet, D.need, 'giant') && !(t - D.asked > 5000 && TE.sheets.ready(D.sheet))) {
       // a coarser one of it may be out for somebody else. He waits for his own, but not for ever
       if (!D.asked || (t - D.again > 500 && !TE.sheets.coming(D.sheet))) {
