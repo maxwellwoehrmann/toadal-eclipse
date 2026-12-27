@@ -175,9 +175,10 @@
   // Whatever has been cut to size lies on one pile, and so does every copy of it in another light (light.js), which is half of it at night. What
   // has not been wanted for longest goes first, and the copies of a picture go when it goes. There has to be room for everything a large toad
   // does, by day and by night, or he would be cut anew with every lick. That came to 8 MB on a telephone and to 79 on 1920 by 1080 at two dots
-  // a pixel, because it goes by the number of dots: so that is what the room goes by as well, and there is half as much again.
+  // a pixel, because it goes by the number of dots: so that is what the room goes by as well. With all seventeen kinds, their young and flies in
+  // every coat there is five times as much to lie about: 82 MB at 1280 by 800, 58 on a telephone. With less, pictures are thrown away and cut again.
   const pile = new Map(); // by key: { cv, base: what it is a copy of, of: the sheet it is from, bytes }
-  const room = () => Math.min(128 * MB, Math.max(24 * MB, 20 * across() ** 2));
+  const room = () => Math.min(160 * MB, Math.max(40 * MB, 100 * across() ** 2));
   let bytes = 0;
   function get(key) {
     const s = pile.get(key);
