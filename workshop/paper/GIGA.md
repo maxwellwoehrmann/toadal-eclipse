@@ -38,6 +38,16 @@ for cutting it, and what is there now is written under each part. The branches `
 - `P.eats`: a mouth stays open for as long as a string of flies is on its way into it (paper-toads.js asks for that).
 - Film strips: `proof/acts1-*.jpg`, each with the giants of giga-kin.
 
+## acts 2: what is there
+- `js/paper-acts2.js` cuts all of it while the game runs, with the scissors of `js/paper-nest.js`. No files: 0 of the 10.
+- `box` of a picture is exactly as large as what is in it, shadow and all. What is empty costs as much as the rest as soon as it is turned. `node workshop/paper/snug.js <edition folder>` says how much room each has.
+- Cut ahead (`js/paper-ahead.js`): whatever is large in the abilities that are there to be used is cut in strips of 30,000 dots and lies on `shelf`. If only half of it is done when it is wanted, the rest is cut at once.
+  A new large picture goes into `LARGE` or `MODS` at the end of the file, or the first use of that ability has one long picture again.
+- An edge that has come all the way in (flames, dark, rays, leaves) is four strips and is not cut in every frame.
+- What stands in front of a mouth says so with `P.inFront` or `P.stands`, or a tongue starts in front of it: lumps, half a lump, the wall of water, stones.
+- `P.above`, `P.snow`, `P.top`, `P.over`: what hangs behind the count and behind a number that rises. On clouds, and on snow where it is dark otherwise, both get a strip.
+- The turf on the lumps goes by the pond (`TURF`).
+
 ## What it costs
 Processor time of a frame, public version before it against this one (`cost.js`): level in ponds that have no giants. With every giant in the pond it is cheaper than the old look
 (33.5 against 38.4 ms at 390x844@2). Two things had made it dearer: `TE.sheets.any` counted all sheets every time it was asked, and three boxes were 16 large pictures and twelve
