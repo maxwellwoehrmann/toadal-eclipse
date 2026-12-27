@@ -230,22 +230,31 @@
       sponge: [14, 0, 0, null],
       chalk: [17, 14, 60, [250, 45]]
     };
-  function tile(id) {
+  // How one of them is made, bit by bit: making(id) is what there still is to be done, one after the other, and .cv what it is done to. It takes 80 ms in all,
+  // so whoever knows beforehand that he is going to cut something does a few of them at a time (paper-acts2.js).
+  function making(id) {
     if (tiles[id]) return tiles[id];
-    const cv = (tiles[id] = canvas(T, T)),
+    const cv = canvas(T, T),
+      todo = (tiles[id] = Object.assign([], { cv })),
       g = cv.getContext('2d'),
       r = rng(77 + id.length),
       [tooth, n, way, wide] = MAKE[id],
       d = g.createImageData(T, T),
-      w = new Float32Array(T * T);
-    for (let i = 0; i < w.length; i++) w[i] = r() + r() - 1;
-    for (let i = 0; i < w.length; i++) {
+      w = new Float32Array(T * T),
+      eighths = fn => {
+        for (let j = 0; j < 8; j++)
+          todo.push(() => {
+            for (let i = (j * w.length) / 8; i < ((j + 1) * w.length) / 8; i++) fn(i);
+          });
+      };
+    eighths(i => void (w[i] = r() + r() - 1));
+    eighths(i => {
       const v = (w[i] + 0.5 * w[(i + 1) % w.length] + 0.5 * w[(i + T) % w.length]) * tooth,
         z = 128 + v + (Math.abs(v) > 14 ? (v - 14 * Math.sign(v)) * 1.6 : 0);
       d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = z;
       d.data[i * 4 + 3] = 255;
-    }
-    g.putImageData(d, 0, 0);
+    });
+    todo.push(() => g.putImageData(d, 0, 0));
     // the tile goes on where it ends
     const all = fn => {
       for (const dx of [-T, 0, T])
@@ -256,33 +265,40 @@
           g.restore();
         }
     };
-    for (let i = 0; i < n; i++) {
-      const [x, y, a, l, b, lit, k] = [r() * T, r() * T, (r() - 0.5) * way * RAD, wide[0] * (0.5 + r()), wide[1] * (0.5 + r()), r() > 0.5 ? 255 : 0, 0.034 * (0.4 + r())],
-        hair = [];
-      for (let v = -b / 2; v < b / 2; v += 1.4 + r() * 1.6) hair.push([v, r() * l * 0.16, l * (1 - r() * r() * 0.4), 1 + r() * 1.4, k * (0.55 + 0.6 * r())]);
-      all(() => {
-        g.translate(x, y);
-        g.rotate(a);
-        for (const [v, from, to, thick, o] of hair) {
-          g.fillStyle = `rgba(${lit},${lit},${lit},${o})`;
-          g.fillRect(from, v, to - from, thick);
-        }
-      });
-    }
-    if (id === 'sponge')
-      for (let i = 0; i < 520; i++) {
-        const z = (i < 60 ? 42 : i < 250 ? 13 : 5) * (0.4 + r()),
-          [x, y, lit, k] = [r() * T, r() * T, r() > 0.5 ? 255 : 0, 0.055 * (0.4 + r())],
-          p = ell(0, 0, z, z * (0.4 + 0.5 * r()), r() * 180, 13).map(q => q.map(v => v * (0.7 + 0.6 * r())));
+    for (let i = 0; i < n; i++)
+      todo.push(() => {
+        const [x, y, a, l, b, lit, k] = [r() * T, r() * T, (r() - 0.5) * way * RAD, wide[0] * (0.5 + r()), wide[1] * (0.5 + r()), r() > 0.5 ? 255 : 0, 0.034 * (0.4 + r())],
+          hair = [];
+        for (let v = -b / 2; v < b / 2; v += 1.4 + r() * 1.6) hair.push([v, r() * l * 0.16, l * (1 - r() * r() * 0.4), 1 + r() * 1.4, k * (0.55 + 0.6 * r())]);
         all(() => {
           g.translate(x, y);
-          g.fillStyle = `rgba(${lit},${lit},${lit},${k})`;
-          g.beginPath();
-          p.forEach(q => g.lineTo(q[0], q[1]));
-          g.fill();
+          g.rotate(a);
+          for (const [v, from, to, thick, o] of hair) {
+            g.fillStyle = `rgba(${lit},${lit},${lit},${o})`;
+            g.fillRect(from, v, to - from, thick);
+          }
         });
-      }
-    return cv;
+      });
+    if (id === 'sponge')
+      for (let i = 0; i < 520; i++)
+        todo.push(() => {
+          const z = (i < 60 ? 42 : i < 250 ? 13 : 5) * (0.4 + r()),
+            [x, y, lit, k] = [r() * T, r() * T, r() > 0.5 ? 255 : 0, 0.055 * (0.4 + r())],
+            p = ell(0, 0, z, z * (0.4 + 0.5 * r()), r() * 180, 13).map(q => q.map(v => v * (0.7 + 0.6 * r())));
+          all(() => {
+            g.translate(x, y);
+            g.fillStyle = `rgba(${lit},${lit},${lit},${k})`;
+            g.beginPath();
+            p.forEach(q => g.lineTo(q[0], q[1]));
+            g.fill();
+          });
+        });
+    return todo;
+  }
+  function tile(id) {
+    const q = making(id);
+    for (const fn of q.splice(0)) fn();
+    return q.cv;
   }
   const pats = {},
     pattern = (c, id) => pats[id] || (pats[id] = c.createPattern(tile(id), 'repeat'));
@@ -1052,7 +1068,7 @@
     s.used = ++turn;
     return s;
   }
-  P.scissors = { Hand, ell, band, many, holed, canvas, css, tone, mix, hash, rng }; // for whoever else cuts while the game runs (paper-acts2.js)
+  P.scissors = { making, Hand, ell, band, many, holed, canvas, css, tone, mix, hash, rng }; // for whoever else cuts while the game runs (paper-acts2.js)
   // The light of the hour lies on it as it does on everything else (light.js): a veil, and the grain stays.
   const lit = (s, z, side = 1, far = 0) => (z ? TE.light.lit(s.key, s.cv, z, side, 0, { paper: far }) : s.cv);
   const eggPart = (Q, part, dots, dpr, o) => {

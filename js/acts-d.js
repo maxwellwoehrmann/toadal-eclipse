@@ -91,7 +91,7 @@
   // Something the size of the whole pond: painted once for each size, at no more than one and a half times as many points as it has.
   function sheet(id, fn, sharp = 1.5) {
     const key = 'sheet.' + id;
-    let cv = made.get(key);
+    let cv = made.get(key) || (OUT.sheet && OUT.sheet(id));
     if (!cv) {
       const k = Math.min(sharp, V.dpr);
       cv = paper(V.W * k, V.H * k);
@@ -639,7 +639,7 @@
   V.join('among', () => {
     if (!rests.length && !hops.length) return NOBODY;
     const list = [];
-    for (const r of rests) list.push({ v: r.v, draw: (c, W, H, U) => (r.draw ? r.draw(c, r, U) : stamp(c, pic(r.id, r.m, r.i), r.x, r.y, r.z * U * swell(r.t, r.life), 0)) });
+    for (const r of rests) list.push({ v: r.v, draw: (c, W, H, U) => (r.draw ? r.draw(c, r, U) : OUT.stands(c, stamp, pic(r.id, r.m, r.i), r.x, r.y, r.z * U * swell(r.t, r.life)) || stamp(c, pic(r.id, r.m, r.i), r.x, r.y, r.z * U * swell(r.t, r.life), 0)) });
     for (const h of hops) if (h.v !== undefined) list.push({ v: h.v, draw: (c, W, H, U) => drawHop(c, h, U) });
     return list;
   });
@@ -1200,7 +1200,7 @@
     }
   };
   function roofOf(s, W, U) {
-    const k = Math.min(1.5, V.dpr),
+    const k = OUT.on ? V.dpr : Math.min(1.5, V.dpr),
       cv = paper((W + U * 0.04) * k, U * 0.4 * k),
       c = cv.getContext('2d');
     c.scale(k, k);
@@ -2433,6 +2433,7 @@
       for (const r of s.ice.splice(0)) thaw(s, r);
     },
     flies(s, c, W, H, U) {
+      if (!s.grand) OUT.snow(s.k); // they are lighter than the sky at night, and there may be some behind the count
       for (const r of s.shocks) {
         const k = r.t / 0.4,
           R = U * (0.05 + 0.24 * eOut(k));
@@ -3158,6 +3159,7 @@
       }
     },
     flies(s, c, W, H, U) {
+      if (s.grand) OUT.snow(s.k);
       drawBall(s, c, U);
     },
     pose(s, q, p) {
@@ -3602,7 +3604,7 @@
         if (p.faint) continue;
         c.globalAlpha = k;
         for (let i = 1; i < 4; i++) {
-          const u = i / 4,
+          const u = lerp(p.off || 0, 1, i / 4),
             x = (1 - u) * (1 - u) * p.m.x + 2 * u * (1 - u) * cx + u * u * p.x,
             y = (1 - u) * (1 - u) * p.m.y + 2 * u * (1 - u) * cy + u * u * p.y;
           glint(c, x + Math.sin(i * 7 + p.x) * U * 0.012, y + p.t * U * 0.03, U * 0.012 * k * (1 + (i & 1)), '#fffce4');

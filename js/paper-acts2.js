@@ -11,7 +11,7 @@
     S = TE.sheets,
     V = TE.scene,
     P = (TE.paperActs2 = {}),
-    { Hand, ell, band, many, holed, canvas, css, tone, mix, hash } = TE.paperNest.scissors,
+    { making, Hand, ell, band, many, holed, canvas, css, tone, mix, hash } = TE.paperNest.scissors,
     TAU = Math.PI * 2,
     RAD = Math.PI / 180;
   const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
@@ -113,29 +113,67 @@
 
   /* ---------- the small pictures ---------- */
   // 100 units is what acts-d.js calls its size. (0, 0) is the middle of it, or the ground if it stands on some. at: how large it gets at the most, as a
-  // share of the pond. box: [left, top, right, bottom], with room for its shadow
+  // share of the pond. box: [left, top, right, bottom], with room for its shadow and none for anything else (workshop/paper/snug.js says how much): what is
+  // empty costs as much as the rest as soon as it is turned. There can be one box for each number of it, and for each blood.
   const PIC = (P.PIC = {});
-  P.pic = (id, m = 'storm', i = 0) => {
-    const q = PIC[id];
-    if (!q || !on()) return null;
-    const [l, t, r, b] = q.box,
+  const wants = (id, m = 'storm', i = 0) => {
+    const q = PIC[id],
+      own = q.box[m] || q.box,
+      [l, t, r, b] = own[0].length ? own[Math.min(i, own.length - 1)] : own,
       k = clamp((q.at * V.U * V.dpr) / 100, 0.12, 5);
-    return cut(id + '.' + m + '.' + i, l, t, r - l, b - t, k, h => q.fn(h, i, m), 11 + i * 7);
+    return [id + '.' + m + '.' + i, l, t, r - l, b - t, k, h => q.fn(h, i, m), 11 + i * 7];
   };
-  function cut(key, l, t, w, h, k, fn, seed = 3) {
+  P.pic = (id, m = 'storm', i = 0) => (!PIC[id] || !on() ? null : ahead(id + '.' + m + '.' + i) || cut(...wants(id, m, i)));
+  // A piece of paper, and how it is cut: all of it at once, or a strip at a time, if nobody is waiting for it. step() says whether there is any more to do.
+  const STRIP = 3e4; // dots
+  function piece(key, l, t, w, h, k, fn, seed = 3) {
     const cv = canvas(w * k, h * k),
       c = cv.getContext('2d'),
-      u = k / V.dpr;
-    c.scale(V.dpr, V.dpr);
-    fn(new Hand(c, u * 100, seed).at(-l * u, -t * u, u, 0));
-    return { cv, l, t, w: cv.width / k, h: cv.height / k, k, key, paper: true };
+      u = k / V.dpr,
+      n = Math.max(1, Math.round((cv.width * cv.height) / STRIP));
+    let i = 0;
+    return {
+      p: { cv, l, t, w: cv.width / k, h: cv.height / k, k, key, paper: true },
+      n,
+      step(all) {
+        if (i >= n) return false;
+        const from = Math.floor((cv.height * i) / n),
+          to = all ? cv.height : Math.floor((cv.height * (i + 1)) / n);
+        c.save();
+        if (to - from < cv.height) {
+          c.beginPath();
+          c.rect(0, from, cv.width, to - from);
+          c.clip();
+        }
+        c.scale(V.dpr, V.dpr);
+        fn(new Hand(c, u * 100, seed).at(-l * u, -t * u, u, 0));
+        c.restore();
+        i = all ? n : i + 1;
+        return i < n;
+      }
+    };
+  }
+  function cut(...a) {
+    const q = piece(...a);
+    q.step(true);
+    return q.p;
+  }
+  // What has been cut ahead for an ability that nobody has used yet (at the end of this file). If only half of it is there, the rest is cut now.
+  const shelf = new Map(),
+    size = () => [V.W, V.H, V.U, V.dpr].join();
+  P.shelf = shelf; // for the tests
+  function ahead(key) {
+    const q = shelf.get(key);
+    if (!q || q.at !== size()) return null;
+    q.step(true);
+    return q.p;
   }
   // The hour lies over it like over everything else.
   P.lit = p => TE.light.lit('acts2.' + p.key, p.cv, 'near', 1, 0, { paper: 1 });
 
   // The weather. Three sheets of cloud, each of them cut from the same few discs
   PIC.cloud = {
-    box: [-116, -78, 114, 54],
+    box: [[-101, -65, 99, 41], [-91, -66, 99, 44], [-98, -59, 101, 42]],
     at: 0.5,
     fn(h, i, m, sky = SKY[m]) {
       const r = n => hash(n + i * 31, 5),
@@ -171,10 +209,10 @@
       h.slit([[(d * 4.1 - 2.9) * z, -8.6 * z], [d * 4.1 * z, -7 * z], [(d * 4.1 + 2.9) * z, -8.8 * z]], 1.3 * z);
     }
   };
-  PIC.roast = { box: [-62, -60, 60, 66], at: 0.09, fn: (h, i, m) => toasted(h, m === 'gold') };
+  PIC.roast = { box: [-42, -37, 42, 47], at: 0.09, fn: (h, i, m) => toasted(h, m === 'gold') };
   // For one blink you can see right through it. Flies do not have bones. Nobody has told this one.
   PIC.bones = {
-    box: [-62, -60, 62, 66],
+    box: [-56, -41, 55, 47],
     at: 0.1,
     fn(h) {
       const D = '#1a2740',
@@ -191,7 +229,7 @@
   };
   // The same one, on ice: a block of tracing paper, and two sides of it folded back
   PIC.cube = {
-    box: [-60, -62, 62, 60],
+    box: [-51, -52, 52, 51],
     at: 0.1,
     fn(h) {
       const ICE = '#a9d0d8';
@@ -205,7 +243,7 @@
     }
   };
   PIC.hail = {
-    box: [-54, -52, 52, 56],
+    box: [-57, -53, 54, 57],
     at: 0.036,
     fn(h) {
       const p = h.piece([[-44, 4], [-32, -34], [2, -44], [38, -28], [45, 8], [26, 38], [-14, 42]], '#dfeeee', { lift: 2.4, edge: 1 });
@@ -213,7 +251,7 @@
     }
   };
   PIC.petal = {
-    box: [-46, -56, 46, 58],
+    box: [-46, -54, 43, 55],
     at: 0.034,
     fn(h, i, m) {
       const col = { storm: '#8ba3d6', frost: LILY, ember: '#df7634', moon: '#c4b7df', gold: '#e7b53b', moss: '#f0dcc0' }[m],
@@ -222,10 +260,10 @@
     }
   };
   // A coin. There is a fly on it, because that is what money is here.
-  PIC.coin = { box: [-54, -52, 52, 56], at: 0.062, fn: (h, i, m) => money(h, 0, 0, 1, m) };
+  PIC.coin = { box: [-54, -53, 53, 55], at: 0.062, fn: (h, i, m) => money(h, 0, 0, 1, m) };
   // Somebody has put it up on your lily pad, to be on the safe side.
   PIC.rod = {
-    box: [-30, -242, 28, 12],
+    box: [-23, -240, 22, 10],
     at: 0.3,
     fn(h) {
       const D = '#a8701f';
@@ -242,7 +280,7 @@
 
   // Fire: three sheets, and four ways of standing there
   PIC.flame = {
-    box: [-46, -124, 48, 16],
+    box: [[-38, -115, 38, 12], [-38, -107, 37, 12], [-38, -121, 39, 12], [-37, -103, 38, 12]],
     at: 0.13,
     fn(h, i, m) {
       const [tx, ty, side] = [[6, -112, -22], [-10, -104, 18], [2, -118, -26], [12, -100, 24]][i],
@@ -271,7 +309,7 @@
 
   /* ---------- what grows ---------- */
   PIC.bloom = {
-    box: [-54, -120, 54, 12],
+    box: [[-40, -116, 45, 7], [-40, -104, 37, 7], [-40, -106, 51, 7]],
     at: 0.17,
     fn(h, i, m) {
       const G = GREEN[m],
@@ -299,7 +337,7 @@
     }
   };
   PIC.green = {
-    box: [-54, -100, 54, 12],
+    box: [[-43, -68, 44, 9], [-42, -88, 47, 7], [-43, -72, 45, 7], [-36, -96, 39, 7]],
     at: 0.16,
     fn(h, i, m) {
       const col = GREEN[m].leaf;
@@ -335,7 +373,7 @@
   };
   // Some people call them toadstools. Nobody here has ever sat on one.
   PIC.shroom = {
-    box: [-54, -88, 54, 12],
+    box: [[-43, -82, 46, 11], [-50, -74, 58, 11]],
     at: 0.15,
     fn(h, i, m) {
       const cap = GREEN[m].cap,
@@ -357,7 +395,7 @@
   };
   // The one thing that grows only there.
   PIC.rare = {
-    box: [-62, -136, 60, 14],
+    box: { storm: [-49, -133, 51, 7], frost: [-43, -116, 47, 7], ember: [-44, -128, 43, 14], moon: [-48, -133, 51, 7], gold: [-52, -131, 53, 8], moss: [-48, -134, 47, 10] },
     at: 0.18,
     fn(h, i, m) {
       const G = GREEN[m].leaf;
@@ -430,7 +468,7 @@
   };
   // The leaf of something that has been told not to grow any further, and half of a palm.
   PIC.big = {
-    box: [-96, -194, 92, 12],
+    box: [[-92, -192, 90, 11], [-55, -183, 71, 12]],
     at: 0.24,
     fn(h, i, m) {
       const G = GREEN[m].leaf;
@@ -468,7 +506,7 @@
   };
   // Hanging in from the top, and at the end of it a flower.
   PIC.vine = {
-    box: [-48, -8, 46, 246],
+    box: [[-35, -9, 41, 247], [-42, -9, 43, 183]],
     at: 0.18,
     fn(h, i, m) {
       const { leaf: G, petal, eye } = GREEN[m],
@@ -488,7 +526,7 @@
   };
   // A piece of the bank, once it has let itself go.
   PIC.turf = {
-    box: [-64, -46, 64, 18],
+    box: [-65, -44, 67, 19],
     at: 0.22,
     fn(h, i, m) {
       const { leaf: G, petal } = GREEN[m],
@@ -505,7 +543,7 @@
   };
   // It does grow on trees after all.
   PIC.tree = {
-    box: [-98, -202, 98, 12],
+    box: [-90, -199, 89, 10],
     at: 0.22,
     fn(h) {
       const G = '#6f8f34',
@@ -525,7 +563,7 @@
   // Tracing paper, folded into a stone: whoever is inside is painted by the pond itself, and one sees them through it. How it is cut says whose it is.
   const PANE = { storm: ['#c4dbe6', '#6f94b4'], frost: ['#dcedee', '#6fa3b4'], ember: ['#efb474', '#a8442a'], moon: ['#dcd2e6', '#8279b0'], gold: ['#f0cc68', '#b0761f'], moss: ['#d6e8d8', '#6f9f8c'] };
   PIC.crystal = {
-    box: [-82, -82, 80, 84],
+    box: { storm: [-79, -70, 49, 67], frost: [[-78, -77, 78, 78], [-65, -67, 65, 67], [-80, -79, 80, 80]], ember: [-48, -70, 49, 67], moon: [-48, -70, 49, 67], gold: [-55, -61, 53, 63], moss: [-79, -79, 78, 80] },
     at: 0.12,
     fn(h, i, m) {
       const [pane, dark] = PANE[m];
@@ -568,7 +606,7 @@
   };
   const star = (x, y, r, slim = 0.24) => round(8, (a, i) => [x + Math.sin(a) * (i & 1 ? r * slim : r), y - Math.cos(a) * (i & 1 ? r * slim : r), 1]);
   PIC.shard = {
-    box: [-52, -56, 54, 56],
+    box: [[-49, -54, 49, 40], [-42, -36, 46, 53], [-34, -53, 34, 53]],
     at: 0.05,
     fn(h, i, m) {
       const [pane, dark] = PANE[m],
@@ -577,7 +615,7 @@
     }
   };
   PIC.flake = {
-    box: [-54, -54, 52, 56],
+    box: [[-57, -53, 54, 56], [-45, -41, 43, 46]],
     at: 0.03,
     fn(h, i) {
       if (i) return void h.piece(ell(0, 0, 34, 33, 0, 9), LILY, { lift: 2 });
@@ -588,7 +626,7 @@
 
   /* ---------- what is left afterwards ---------- */
   PIC.cinder = {
-    box: [-46, -46, 46, 48],
+    box: [-45, -45, 46, 48],
     at: 0.042,
     fn(h) {
       h.piece([[-34, 6], [-22, -30], [10, -38], [38, -10], [28, 28], [-10, 36]], '#4a2a22', { lift: 2.4 });
@@ -598,7 +636,7 @@
   };
   PIC.meringue = {
     // sponge, ice, and a hat that has seen a flame
-    box: [-60, -86, 58, 38],
+    box: [-60, -86, 58, 43],
     at: 0.07,
     fn(h) {
       const s = h.piece([[-45, 4, 1], [-38, 26], [-20, 32], [22, 32], [38, 25], [45, 4, 1]], '#c08a4a', { lift: 2.4 });
@@ -611,7 +649,7 @@
   };
   PIC.candle = {
     // on a leaf, because it has to get home by itself
-    box: [-72, -56, 68, 30],
+    box: [-68, -56, 67, 32],
     at: 0.082,
     fn(h) {
       const G = '#4f8463',
@@ -624,7 +662,7 @@
     }
   };
   PIC.toast = {
-    box: [-58, -62, 56, 62],
+    box: [-61, -58, 57, 57],
     at: 0.072,
     fn(h) {
       const slice = k => [[-36 * k, 49 * k, 1], [-39 * k, -6 * k, 1], [-53 * k, -26 * k], [-42 * k, -48 * k], [-18 * k, -51 * k], [0, -55 * k], [20 * k, -51 * k], [43 * k, -47 * k], [53 * k, -25 * k], [39 * k, -6 * k, 1], [37 * k, 48 * k, 1], [0, 52 * k]];
@@ -638,7 +676,7 @@
   };
   PIC.drop = {
     // it is going up, so the tail of it is underneath
-    box: [-42, -46, 40, 62],
+    box: [-44, -46, 41, 70],
     at: 0.03,
     fn(h) {
       const p = h.piece([[0, 56, 1], [-12, 28], [-32, 6], [-28, -26], [0, -39], [28, -26], [32, 6], [12, 28]], '#9fcbd6', { lift: 2.2 });
@@ -646,7 +684,7 @@
     }
   };
   PIC.leaf = {
-    box: [-40, -62, 40, 66],
+    box: [-38, -62, 36, 71],
     at: 0.05,
     fn(h, i) {
       const col = i ? '#d98a2e' : '#e2bb4c',
@@ -703,7 +741,7 @@
     },
     ROUND = { storm: '#35456a', frost: '#8fc0d0', ember: '#ee9032', moon: '#e6deea', gold: '#e4a836', moss: '#66b0a6' };
   PIC.core = {
-    box: [-58, -56, 56, 60],
+    box: [-53, -52, 53, 53],
     at: 0.38,
     fn(h, i, m) {
       const p = h.piece(disc, ROUND[m], { lift: 2.6, edge: 0.8, turn: 11, soft: 0.4 });
@@ -713,7 +751,7 @@
   };
   // The side of it that is away from the light: a flat shadow, and it has an edge.
   PIC.dusk = {
-    box: [-56, -56, 56, 56],
+    box: [-52, -22, 33, 52],
     at: 0.38,
     fn(h) {
       const p = h.path(h.outline(ell(0, 0, 50.6, 50.6, 0, 30), { cut: 0 }));
@@ -863,6 +901,7 @@
     const deep = U * { fire: [0.092, 0.058, 0.026], night: [0.15, 0.1, 0.05], rays: [0.034, 0.018, 0], leaves: [0.056, 0.034, 0] }[kind][j],
       r = n => hash(n + frame * 97, 70 + j),
       L = [],
+      far = [], // how far in it comes: below, on the right, above, on the left
       wide = { fire: 0.075, night: 0.21, rays: 0.036, leaves: 0.068 }[kind] * U * (1 - j * 0.1),
       f = kind === 'fire',
       // once round: where, which way it goes there, how far that side comes in
@@ -870,7 +909,8 @@
     let m = 0;
     for (const [x, y, dx, dy, l, nx, ny, k] of sides) {
       const n = Math.max(3, Math.round(l / wide)),
-        at = (u, d) => [x + dx * l * u + nx * d * deep * k, y + dy * l * u + ny * d * deep * k];
+        side = far.length,
+        at = (u, d) => ((far[side] = Math.max(far[side] || 0, d * deep * k)), [x + dx * l * u + nx * d * deep * k, y + dy * l * u + ny * d * deep * k]);
       for (let i = 0; i < n; i++, m++) {
         const u = i / n,
           v = (i + 1) / n;
@@ -887,23 +927,56 @@
     }
     p = way(L);
     p.rect(-W, -H, 3 * W, 3 * H);
+    p.far = far;
     edges.set(key, p);
     return p;
+  }
+  // Once they are all the way in they stay as they are. Then there are four strips of it, and what is in the middle of the pond costs nothing.
+  let still = { of: '', at: new Map() };
+  function strips(kind, W, H, U, f, sheets) {
+    const of = [kind, W, H, V.dpr].join();
+    if (still.of !== of) still = { of, at: new Map() };
+    if (!still.at.has(f)) {
+      const far = [0, 1, 2, 3].map(i => Math.min(Math.ceil(Math.max(...RIMS[kind].map((_, j) => edge(kind, W, H, U, j, kind === 'fire' ? (f + j) % 3 : 0).far[i])) + 4), i & 1 ? W / 2 : H / 2) | 0),
+        [low, right, top, left] = far;
+      still.at.set(f, [[0, 0, W, top], [0, H - low, W, low], [0, top, left, H - top - low], [W - right, top, right, H - top - low]].filter(q => q[2] > 0 && q[3] > 0).map(([x, y, w, h]) => {
+        // from one whole dot to another, or it would be blurred
+        const D = V.dpr,
+          [x0, y0, x1, y1] = [Math.floor(x * D), Math.floor(y * D), Math.ceil((x + w) * D), Math.ceil((y + h) * D)],
+          cv = Object.assign(document.createElement('canvas'), { width: x1 - x0, height: y1 - y0 }),
+          c = cv.getContext('2d');
+        // two of them never have the same dot
+        c.beginPath();
+        c.rect(0, y ? Math.round(y * D) - y0 : 0, x1 - x0, Math.round((y + h) * D) - Math.round(y * D));
+        c.clip();
+        c.setTransform(D, 0, 0, D, -x0, -y0);
+        sheets(c, f);
+        return { cv, x: x0, y: y0 };
+      }));
+    }
+    return still.at.get(f);
   }
   const RIM = { '255,112,30': 'fire', '255,72,24': 'fire', '14,18,64': 'night', '255,190,50': 'rays', '110,190,60': 'leaves' },
     RIMS = { fire: ['#c8472a', '#e8883a', '#f6d68a'], night: ['#1c2650', '#172045', '#131a3a'], rays: ['#c8902c', GOLD], leaves: ['#5b8f3a', '#86a94a'] };
   // What lies behind the count while clouds or an evening have come over it: it chooses its paper by that (ground in paper-page.js).
   let above = null,
-    snowed = -9;
+    snowed = -9,
+    gilded = -9;
   const NEITHER = '#47707c';
   P.above = (m, k) => {
     above = { t: V.t, m, k };
-    if (m === 'gold' && k > 0.4) snowed = V.t; // a golden count on golden clouds
+    // On clouds the count is a light one, and there is a strip behind the letters: one of the three always has a light in it, or is a light one
+    if (m && m !== 'snow' && k > 0.4) snowed = V.t;
   };
+  // A number that rises in front of those clouds, or of an evening that has come out of turn. Some of what is behind it is dark and some is not, so it gets a strip.
+  P.over = p =>
+    on() && ((!!above && !!above.m && above.k > 0.4 && Math.abs(V.t - above.t) < 0.1 && p.y < V.U * 0.36) || (Math.abs(V.t - gilded) < 0.1 && p.y < V.hz * V.H));
   P.top = sky => {
     if (!on() || !above || Math.abs(V.t - above.t) > 0.1 || above.k < 0.4) return sky;
-    // under those two it is neither one nor the other as soon as the lightning is in them: strips behind the letters
-    return above.m === 'gold' || above.m === 'moon' ? NEITHER : above.m ? SKY[above.m][1] : both(sky, '#262a4c', above.k * 0.72);
+    if (!above.m) return both(sky, '#262a4c', above.k * 0.72);
+    // On snow it is a dark one. But where it is dark otherwise (at night, and under the trees of the forest all day long) some of that is always behind it as well
+    if (above.m === 'snow') return TE.cut && !TE.cut.ink(sky) ? ((snowed = V.t), NEITHER) : SKY.frost[1];
+    return above.m === 'storm' || above.m === 'ember' ? SKY[above.m][1] : NEITHER;
   };
   // Snow right round the edge, and the count lies across that and whatever is dark behind it. Then the figures get a strip as well.
   // grand: so much of it that there is nothing else.
@@ -911,7 +984,7 @@
     if (!on() || k < 0.4) return;
     const T = TE.cut,
       sky = T && T.ground && T.ground.light.sky[0];
-    if (grand || !sky || T.ink(P.top(sky))) return void (grand && P.above('frost', k));
+    if (grand || !sky || T.ink(P.top(sky))) return void (grand && P.above('snow', k));
     P.above('gold', k);
   };
   P.snowed = () => on() && Math.abs(V.t - snowed) < 0.1;
@@ -930,21 +1003,29 @@
       c.fillRect(-10, -10, W + 20, H + 20);
       c.globalAlpha = 1;
     }
-    RIMS[kind].forEach((col, j) => {
-      const q = 1 - soft(clamp(k * 1.3 - j * 0.15)),
-        f = kind === 'fire' ? (beat(3, 5) + j) % 3 : 0;
-      c.save();
-      c.translate(W / 2, H / 2 + (kind === 'fire' ? far * q : 0));
-      c.scale(1 + (2 * far * q) / W, 1 + (kind === 'fire' ? 0 : (2 * far * q) / H));
-      c.translate(-W / 2, -H / 2);
-      const p = edge(kind, W, H, V.U, j, f);
-      if (night) {
-        c.globalAlpha = 0.24;
-        c.fillStyle = col;
-        c.fill(p, 'evenodd');
-      } else lay(c, p, col, thick() * 1.2, { rule: 'evenodd' });
-      c.restore();
-    });
+    const sheets = (c, beat, q = () => 0) =>
+        RIMS[kind].forEach((col, j) => {
+          const d = far * q(j);
+          c.save();
+          c.translate(W / 2, H / 2 + (kind === 'fire' ? d : 0));
+          c.scale(1 + (2 * d) / W, 1 + (kind === 'fire' ? 0 : (2 * d) / H));
+          c.translate(-W / 2, -H / 2);
+          const p = edge(kind, W, H, V.U, j, kind === 'fire' ? (beat + j) % 3 : 0);
+          if (night) {
+            c.globalAlpha = 0.24;
+            c.fillStyle = col;
+            c.fill(p, 'evenodd');
+          } else lay(c, p, col, thick() * 1.2, { rule: 'evenodd' });
+          c.restore();
+        }),
+      out = j => 1 - soft(clamp(k * 1.3 - j * 0.15)),
+      f = kind === 'fire' ? beat(3, 5) : 0,
+      m = c.getTransform();
+    if (RIMS[kind].some((_, j) => out(j) > 0.001) || m.a !== V.dpr || m.b || m.e % 1 || m.f % 1) sheets(c, f, out);
+    else {
+      c.setTransform(1, 0, 0, 1, m.e, m.f);
+      for (const q of strips(kind, W, H, V.U, f, sheets)) c.drawImage(q.cv, q.x, q.y);
+    }
     c.restore();
     return true;
   };
@@ -983,9 +1064,15 @@
   // in the middle of it.
   P.rime = (c, W, H, U, much) => {
     if (!on()) return false;
+    for (const fn of rime(c, W, H, U, much)) fn();
+    return true;
+  };
+  // A list of what there is to be cut for it, one after the other
+  function rime(c, W, H, U, much) {
     const e = U * (much ? 0.3 : 0.18),
       h = new Hand(c, U * 0.1, 21),
-      at = [];
+      at = [],
+      todo = [];
     // where along the edge, which way is in, and how far one may go there
     const go = (x, y, dx, dy, l, a) => {
       const n = Math.max(3, Math.round(l / (U * 0.115)));
@@ -1022,15 +1109,15 @@
           b = 0.75 + 0.5 * hash(i, 31 + d * 100);
         L.push([x + o * l * 0.55, y + s * l * 0.55, 1], [mx + o * l * b * 1.25, my + s * l * b * 1.25, 1]);
       });
-      h.piece(holed([[-90, -90, 1], [W + 90, -90, 1], [W + 90, H + 90, 1], [-90, H + 90, 1]], L), col, { v, lift: 2.2, edge: 1, cut: 0, tex: 'chalk' });
+      todo.push(() => h.piece(holed([[-90, -90, 1], [W + 90, -90, 1], [W + 90, H + 90, 1], [-90, H + 90, 1]], L), col, { v, lift: 2.2, edge: 1, cut: 0, tex: 'chalk' }));
     }
     at.forEach(([x, y, a, k], i) => {
       if (k === 1 && i % 2 === 0 && at[(i + 1) % at.length][2] !== a) return; // the corner has got one already
       if (!much && k < 0.6 && hash(i, 41) < 0.4) return;
-      flake(x, y, e * k * (0.8 + 0.18 * hash(i, 42)) * (k === 1 ? 1 : 0.95), a + 30 * hash(i, 43), i % 3 ? '#f1f5ec' : '#cfe3e8', 0.1, k === 1 ? 3 : 2.2);
+      todo.push(() => flake(x, y, e * k * (0.8 + 0.18 * hash(i, 42)) * (k === 1 ? 1 : 0.95), a + 30 * hash(i, 43), i % 3 ? '#f1f5ec' : '#cfe3e8', 0.1, k === 1 ? 3 : 2.2));
     });
-    return true;
-  };
+    return todo;
+  }
 
   /* ---------- storm ---------- */
   // A cloud with a light in it, for a blink.
@@ -1043,11 +1130,11 @@
     return true;
   };
   const kept = new Map();
-  let size = '';
+  let was = '';
   P.keep = (id, m, i = 0) => {
     const now = [V.U, V.dpr].join();
-    if (now !== size) kept.clear();
-    size = now;
+    if (now !== was) kept.clear();
+    was = now;
     const key = id + m + i;
     if (!kept.has(key)) kept.set(key, P.pic(id, m, i));
     return kept.get(key);
@@ -1256,6 +1343,7 @@
   // Five long strips of light from there, and what is left of it on the water.
   P.evening = (c, W, H, U, red, k) => {
     if (!on()) return false;
+    if (k > 0.4) gilded = V.t;
     const y0 = V.hz * H,
       col = red ? ['#d9622c', '#ea8a3c', '#f3b566'] : ['#dfa236', '#efc05a', '#f7dc97'],
       x = 0,
@@ -1287,11 +1375,12 @@
     c.restore();
     return true;
   };
-  // Every tongue leaves a strip of it behind.
+  // Every tongue leaves a strip of it behind. It is in the air: yours begins where your face ends, and not on it (off).
   P.gilt = (c, p, cx, cy, k, U, pale) => {
     if (!on()) return false;
+    if (p.off === undefined) p.off = p.hero ? Math.min(0.6, (V.hero.size * 0.5) / (Math.hypot(p.x - p.m.x, p.y - p.m.y) || 1)) : 0;
     const w = p.w * (p.faint ? 0.7 : 1),
-      from = (1 - k) * 0.85,
+      from = lerp(p.off, 1, (1 - k) * 0.85),
       e = thick() * 0.8,
       cut = z => way(along(bow(p.m.x, p.m.y, cx, cy, p.x, p.y, 12, from), w * z * 0.3, w * z * (0.4 + 0.6 * k)));
     lay(c, cut(1.5), pale ? '#a79bd0' : '#d9992e', e, { shade: p.faint ? 0 : SHADE });
@@ -1490,11 +1579,13 @@
       },
       [light, dark] = of,
       ground = both(dark, '#2f6a6d', s.of === 'water' ? 0.3 : 0);
+    const whole = sheet(1, front ? 1 : 1.1);
+    P.inFront(c, [s.x - R * 1.3, s.y - up * 1.05, s.x + R * 1.3, s.y + R * 0.33], c => c.fill(whole));
     if (!front) {
-      lay(c, sheet(1, 1.1), ground, e);
+      lay(c, whole, ground, e);
       return true;
     }
-    lay(c, sheet(1, 1), both(light, dark, 0.45), e);
+    lay(c, whole, both(light, dark, 0.45), e);
     lay(c, sheet(0.62, 0.62), light, e * 0.7);
     return true;
   };
@@ -1582,7 +1673,15 @@
   /* ---------- the purple frog ---------- */
   // A lump of mud, about a hundred across, with whatever was growing on it still growing on it, and a number cut out of paper: by somebody who has only got
   // the one finger, and scissors.
-  const TURF = { frozen: ['#cddde0', '#eef4ee', '#b2ccd4'], desert: ['#c0a057', '#d9bf7c', '#a08345'], other: ['#6f9a3d', '#8db04c', '#4f7c36'] },
+  const TURF = {
+      frozen: ['#cddde0', '#eef4ee', '#b2ccd4'],
+      desert: ['#c0a057', '#d9bf7c', '#a08345'],
+      drain: ['#6b7558', '#8b9169', '#4d5a4a'], // what grows down there has not got a name yet
+      moat: ['#5f9478', '#86b193', '#456f60'],
+      other: ['#6f9a3d', '#8db04c', '#4f7c36']
+    },
+    here = () => TE.game.state.pond,
+    turfOf = id => TURF[here()] || TURF[id] || TURF.other,
     DIGIT = {
       1: h => [band([[-9, -20], [3, -31], [2, 2]], [6, 9, 10])],
       2: h => [band([[-12, -21], [-6, -31], [5, -32], [12, -23], [6, -12], [-10, -1]], [7, 9, 9, 10, 9, 8]), [[-14, -6, 1], [14, -7, 1], [14, 3, 1], [-14, 4, 1]]],
@@ -1614,13 +1713,16 @@
     });
     if (sign) for (const l of DIGIT[sign](h)) h.piece(l, '#e6d3a4', { lift: 1.4, edge: 0.7, v: 0.1 });
   }
+  const lump = (id, px) => {
+    const [, n, m, turf] = /^lump(\d)(\d?)(frozen|desert|other)$/.exec(id),
+      k = Math.max(0.2, Math.ceil(px * V.dpr * 8 - 0.01) / 8);
+    return [id + here() + '@' + k, -70, -102, 140, 126, k, h => sod(h, +n, m, turfOf(turf)), +n];
+  };
   P.print = (c, id, px) => {
-    const m = on() && /^lump(\d)(\d?)(frozen|desert|other)$/.exec(id);
-    if (!m) return false;
-    const k = Math.max(0.2, Math.ceil(px * V.dpr * 8 - 0.01) / 8),
-      key = id + '@' + k;
-    if (!kept.has(key)) kept.set(key, cut(key, -70, -102, 140, 126, k, h => sod(h, +m[1], m[2], TURF[m[3]]), +m[1]));
-    const p = kept.get(key);
+    if (!on() || !/^lump\d/.test(id)) return false;
+    const q = lump(id, px);
+    if (!kept.has(q[0])) kept.set(q[0], ahead(q[0]) || cut(...q));
+    const p = kept.get(q[0]);
     c.drawImage(P.lit(p), p.l * px, p.t * px, p.w * px, p.h * px);
     return true;
   };
@@ -1628,7 +1730,7 @@
   P.mole = (c, x, y, w, h, n, b, U, turf, light) => {
     if (!on()) return false;
     const e = thick(),
-      col = TURF[turf] || TURF.other,
+      col = turfOf(turf),
       L = q => light(q);
     if (n > 1) {
       const line = Array.from({ length: n + 1 }, (_, i) => [x - b * i * U * 0.03, y + (i % 2 ? -1 : 1) * U * 0.0045]);
@@ -1652,6 +1754,14 @@
   };
   // Whatever stands in front of the toads for a while: their tongues come up from behind it, and not out of it (paper-toads.js).
   P.inFront = (c, box, paint) => on() && TE.paperToads.inFront && c === TE.scene.c && TE.paperToads.inFront(c, box, paint);
+  P.stands = (c, stamp, p, x, y, z) => {
+    if (!on()) return false;
+    const k = z / 100,
+      draw = c => stamp(c, p, x, y, z);
+    draw(c);
+    P.inFront(c, [x + p.l * k, y + p.t * k, x + (p.l + p.w) * k, y + (p.t + p.h) * k], draw);
+    return true;
+  };
   // The crack begins in the grass, and not in the air above that.
   const inTurf = L => {
     const i = L.findIndex(p => p[1] > -71);
@@ -1687,7 +1797,9 @@
       e = thick();
     if (!k) return true;
     const ring = (n, R, q) => way(round(n * 2, (g, i) => [x + Math.cos(g + 0.2) * R * (i & 1 ? q : 1), y + Math.sin(g + 0.2) * R * (i & 1 ? q : 1)]));
-    lay(c, ring(13, r * 0.6 * k, 0.72), '#e6d2a0', e);
+    const sun = ring(13, r * 0.6 * k, 0.72);
+    lay(c, sun, '#e6d2a0', e);
+    P.inFront(c, [x - r * 0.6, y - r * 0.6, x + r * 0.6, y + r * 0.6], c => c.fill(sun));
     lay(c, ring(11, r * 0.4 * k, 0.78), '#f6efd4', e);
     return true;
   };
@@ -1704,7 +1816,9 @@
       n = L.length - 1,
       [x, y] = L[n],
       e = 1.3;
-    lay(c, way([...along(L, 22, 16)]), S, e);
+    const all = way([...along(L, 22, 16)]);
+    lay(c, all, S, e);
+    P.inFront(c, [Math.min(...L.map(q => q[0])) - 14, Math.min(...L.map(q => q[1])) - 12, Math.max(...L.map(q => q[0])) + 14, Math.max(...L.map(q => q[1]))], c => (c.fill(all), c.beginPath(), c.arc(x, y, 9.6, 0, TAU), c.fill()));
     c.fillStyle = light('#8a5038');
     c.fill(way([...L.map(([a, b], i) => [a - 11 + i * 0.3, b]), ...L.slice().reverse().map(([a, b]) => [a - 3.4, b])]));
     // it is a grown worm
@@ -1838,4 +1952,104 @@
     TE.paperToads.twin(c, q, f, M);
     return true;
   };
+
+  /* ---------- cut ahead ---------- */
+  // As soon as somebody is there who can do one of the thirty-six, whatever is large in it is cut, a strip at a time while nothing is going on
+  // (paper-ahead.js), and waits on the shelf until it is asked for. What is small can be cut when it is wanted.
+  const three = id => m => [0, 1, 2].map(i => [id, m, i]),
+    four = id => m => [0, 1, 2, 3].map(i => [id, m, i]),
+    LARGE = {
+      storm: m => [...three('cloud')(m), ...three('lightcloud')(m), ['bones'], m === 'frost' ? ['cube'] : ['roast', m === 'gold' ? 'gold' : 'storm'], ...(m === 'gold' ? [['rod']] : [])],
+      frost: three('crystal'),
+      ember: m => [...four('flame')(m), ...({ frost: [['meringue']], moon: [['candle']], gold: [['toast']], moss: [['green', m], ['green', m, 1], ['shroom', m], ['shroom', m, 1], ['bloom', m, 1]] }[m] || [])],
+      moon: m => [['core', m], ['dusk'], ...(m === 'storm' ? three('cloud')(m) : m === 'moss' ? [['bloom', m], ['bloom', m, 2], ['green', m, 1], ['green', m, 2], ['shroom', m]] : [])],
+      gold: m => [['coin', m]],
+      moss: m => [...three('turf')(m), ...three('bloom')(m), ...four('green')(m), ['shroom', m], ['shroom', m, 1], ['rare', m], ...(m === 'gold' ? [['tree']] : [])]
+    },
+    MODS = {
+      storm: () => [['cloud', 'storm', 1]],
+      frost: grand => [['rime', grand ? 1 : 0]],
+      moss: grand => [['vine', 'moss'], ['vine', 'moss', 1], ['big', 'moss'], ...(grand ? [['big', 'moss', 1]] : [])]
+    },
+    DIM = /^(cloud|turf|bloom|green|shroom|rare|tree|vine|big)$/, // the others have a light of their own
+    MOST = 5e7; // bytes. A pond has got other things to keep as well
+  // The frost, in the same steps in which it is cut: a strip, and then one flake after the other
+  function frosted(grand) {
+    const k = V.dpr,
+      cv = canvas(V.W * k, V.H * k),
+      c = cv.getContext('2d');
+    c.scale(k, k);
+    const todo = rime(c, V.W, V.H, V.U, grand),
+      n = todo.length;
+    return { p: { cv }, n, step: all => (all ? todo.splice(0) : todo.splice(0, 1)).map(fn => fn()).length > 0 && todo.length > 0 };
+  }
+  // For sheet() in acts-d.js: it lies there already, or nobody has had the time
+  P.sheet = id => {
+    const p = ahead(id);
+    return p && p.cv;
+  };
+  // whose: which of the two below. list: [what it is called on the shelf, how it is begun, whether it wants the light of the hour as well]
+  function steps(whose, list, grain = ['brush']) {
+    const now = size(),
+      todo = [],
+      names = new Set(list.map(q => q[0]));
+    for (const [key, q] of shelf) if (q.whose === whose && (q.at !== now || !names.has(key))) shelf.delete(key);
+    // the grain comes first, four bits of it at a time
+    if (list.length) for (const id of grain) for (let i = making(id).length; i > 0; i -= 4) todo.push(c => making(id).length && (making(id).splice(0, 4).forEach(fn => fn()), c.drawImage(making(id).cv, 0, 0, 1, 1)));
+    let bytes = 0;
+    for (const [key, begin, dim] of list) {
+      const q = shelf.get(key) || Object.assign(begin(), { whose, at: now }),
+        { cv } = q.p;
+      bytes += cv.width * cv.height * 4;
+      if (bytes > MOST) break;
+      shelf.set(key, q);
+      let more = true;
+      // it is only painted when somebody has a look at it
+      for (let j = 0; j < q.n; j++) todo.push(c => void (more && ((more = q.step()), c.drawImage(cv, 0, 0, 1, 1))));
+      if (dim) todo.push(c => c.drawImage(P.lit(q.p), 0, 0, 1, 1)); // and once in the light of the hour
+    }
+    return todo;
+  }
+  const can = () => TE.game.rares.abilities(),
+    soon = () => can().filter(q => q.verb);
+  if (TE.ahead) {
+    TE.ahead.add({
+      name: 'thirty-six',
+      when: () => on() && (soon().length > 0 || (steps('thirty-six', []), false)), // or away with it
+      of: () => soon().map(q => q.verb + '.' + q.mod).sort().join(),
+      steps: () =>
+        steps(
+          'thirty-six',
+          [
+            ...new Map(
+              soon()
+                .flatMap(({ verb, mod }) => [...LARGE[verb](mod), ...(MODS[mod] ? MODS[mod](verb === mod) : [])])
+                .map(([id, m = 'storm', i = 0]) => (id === 'rime' ? [id + m, [id + m, () => frosted(m)]] : [[id, m, i].join('.'), [[id, m, i].join('.'), () => piece(...wants(id, m, i)), DIM.test(id)]]))
+            ).values()
+          ],
+          soon().some(q => q.verb === 'frost' || q.mod === 'frost') ? ['brush', 'chalk'] : ['brush'] // ice is of another paper
+        )
+    });
+    const has = id => () => on() && can().some(q => q.kind === id && q.from === 'giga');
+    TE.ahead.add({
+      name: 'lumps',
+      when: has('purple'),
+      steps: () => steps('lumps', [1, 2, 3].map(n => lump('lump' + n + n + (/frozen|desert/.test(here()) ? here() : 'other'), (V.U * 0.156) / 100)).map(q => [q[0], () => piece(...q), true]))
+    });
+    // They themselves. All that he is made of lies in his drawer; this is a copy of it in the light of the two places where he is in the first moments, one
+    // for each place, and only if there is room for them.
+    const seat = id => (TE.giants && TE.giants.of && TE.giants.of(id)) || {};
+    for (const id of ['purple', 'flying', 'goliath', 'clawed'])
+      TE.ahead.add({
+        name: id,
+        when: () => has(id)() && !!seat(id).drawer && !seat(id).filling && TE.sheets.roomy,
+        of: () => seat(id).drawer.key + seat(id).size.toFixed(1),
+        steps: () => ['far', 'mid'].flatMap(zone => [0, 1].map(open => c => TE.toads.drawToad(c, TE.variants.dress(id), 0, 0, seat(id).size, { look: { x: 0, y: 0 }, open }, V.dpr, zone)))
+      });
+    TE.ahead.add({
+      name: 'stone',
+      when: has('goliath'),
+      steps: () => Array.from({ length: 8 }, (_, i) => c => P.stone(c, 0, 0, V.U * 0.042, ((i + 0.5) / 8) * TAU, 0, false))
+    });
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

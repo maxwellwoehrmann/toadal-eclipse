@@ -782,7 +782,7 @@
     if (!on) return false;
     if (p._for !== p.text) {
       p._for = p.text;
-      if (!p._strip) p._strip = p.prize || line(p.text, p.y) ? 1 : onYou(p.x, p.y) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
+      if (!p._strip) p._strip = p.prize || line(p.text, p.y) || (TE.paperActs2 && TE.paperActs2.over(p)) ? 1 : onYou(p.x, p.y) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
     }
     const z = p.size * TE.cut.size(p.t / p.life),
       aside = below(p),

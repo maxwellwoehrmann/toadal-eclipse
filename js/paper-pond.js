@@ -973,6 +973,7 @@
   const wet = { now: 0, till: -1 };
   function busy(s) {
     const { b, k } = P.now.q;
+    if (TE.acts && TE.acts.now) return false; // that is enough to paint, and most of them bring some rain of their own
     return (b && k > 0.02 && k < 0.9) || (s.t < wet.till && s.t > wet.till - 1) || !!(TE.moments && TE.moments.now) || !!document.querySelector('dialog[open]');
   }
   // paint(c): the front of this pond, on whatever canvas that is.
