@@ -981,6 +981,7 @@
         y = a.y + Math.sin(V.t * 4 + q.seed) * s * 0.012;
       if (a.sunk > 1.1) return;
       const wide = s * 0.5 * clamp((1.1 - a.sunk) * 2.4, 0.3, 1);
+      if (TE.paperCourt.swimmer(c, q, x, y, s, wide, a.sunk * a.size + y - a.y, draw)) return;
       if (!TE.paperPowers.sunk(c, x, y, wide, true)) {
         oval(c, x, y + s * 0.05, wide * 1.12, wide * 0.3);
         c.fillStyle = 'rgba(3,40,42,.3)';
@@ -1315,6 +1316,7 @@
   });
   // Two smooth lines that open behind him, in three strokes each, by age.
   function wake(c, a, U) {
+    if (TE.paperCourt.wake(c, a, U)) return;
     const ice = a.kind === 'ice',
       life = ice ? 1.6 : 0.95;
     if (TE.paperPowers.wake(c, a.trail, a.size, U, ice)) return;
