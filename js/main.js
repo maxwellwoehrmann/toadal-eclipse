@@ -929,6 +929,14 @@
       dt = Math.max(0, Math.min(0.1, (now - lastFrame) / 1000)); // the first one can be a moment before it all began
     lastFrame = now;
     if (document.hidden || dead) return;
+    // Nothing goes on before you are awake, and whatever that comes to is added to the time you were gone.
+    if (TE.title && TE.title.on) {
+      safely(() => TE.title.step(dt));
+      return safely(
+        () => V.draw(),
+        () => V.mend(V.c)
+      );
+    }
     const still = S.flags.egg || TE.lives.on || (TE.finale && TE.finale.on);
     if (real > 8 && (!still || S.flags.ending)) back(real); // the ending may be left open for a night as well
     else if (!still) g.tick(Math.min(real > 0 ? real : dt, 8));
@@ -1055,6 +1063,8 @@
     V.syncToads(true);
     V.moon.gone = !!S.flags.moonless;
     V.moon.act = S.act.left > 0 ? S.act.id : '';
+    // First the title, with you asleep in it; and once you are awake it goes on from where it was.
+    const begin = () => {
     startT = performance.now();
     if (S.flags.card) cardAt = startT + 20000;
     if (S.flags.egg) {
@@ -1071,6 +1081,9 @@
       if (gap > 8) back(gap);
     }
     if (S.flags.ending && TE.finale) TE.finale.resume();
+    };
+    if (TE.title && Object.keys(TE.title.looks).length && !S.flags.ending) TE.title.open({ fresh: !S.life.caught && !S.life.metas, begin, settings: options, guide: () => {} });
+    else begin();
     g.on('catch', () => {
       // The joke is on the swallow, and not before it.
       if (S.life.caught === 1)

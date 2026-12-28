@@ -1,0 +1,21 @@
+/* Before you are awake (js/title.js): there is only the pond, and what the menu puts over it. */
+#title {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none; /* only its buttons are there to be pressed: a tap on the pond is a tap on the pond */
+}
+#title button {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#title.gone button {
+  pointer-events: none;
+}
+html.titled :is(#hud, #corner, #climb, #btnCroak, #btnStretch, #voice, #bank, #strip) {
+  visibility: hidden !important;
+  pointer-events: none;
+}
+html.titled #scene {
+  cursor: auto;
+}
