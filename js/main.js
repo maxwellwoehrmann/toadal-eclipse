@@ -723,19 +723,13 @@
     if (document.querySelector('dialog')) return;
     const { per, each, need } = X.GOLD,
       WORDS = { 5: 'five' },
-      so = S.golden >= need ? `You have ${fmt(S.golden)}. They would like to: see the end of Toads in the Guide.` : `You have ${fmt(S.golden)}.`;
+      so = S.golden >= need ? `You have ${fmt(S.golden)}, and they would like to. The button is in the shop, above the other toads.` : `You have ${fmt(S.golden)}.`;
     const d = U.dialog(
       `<h2>Put the Moon back?</h2><p>It is a bit damp. It will weigh more this time, and land a very long way out. Then it dries, and drifts back a little.</p><p>Eat it again for another ${WORDS[per] || per} golden toads. Each of them makes all flies count ${Math.round(each * 100)}% more, for good. ${need === 100 ? 'A hundred' : fmt(need)} can become one giga golden frog. ${so}</p><p class="soft">Whichever you choose works for as long as it is up there.</p><div class="moons">${X.MOONS.map(m => `<button data-m="${m.id}"><canvas aria-hidden="true"></canvas><b>${m.name}</b><small>${m.does}</small><em>${m.joke}</em></button>`).join('')}</div>`
     );
     d.querySelectorAll('[data-m]').forEach(b => {
-      const kind = b.dataset.m,
-        [x, y, r] = [32.5, 33, 27];
-      // each of them with her own eyes, so that one knows whom one is going to have up there
-      U.paint(b.firstChild, 68, 66, c => {
-        if (TE.paperIcons.lay(c, 'moon.pick.' + kind, { x, y, size: r / 100 })) return;
-        c.drawImage(TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
-        V.herEyes(c, kind, x, y, r);
-      });
+      const kind = b.dataset.m;
+      U.moonFace(b.firstChild, kind, 68, 66, 27); // each of them with her own eyes, so that one knows whom one is going to have up there
       b.onclick = () => {
         d.close();
         g.putBack(kind);

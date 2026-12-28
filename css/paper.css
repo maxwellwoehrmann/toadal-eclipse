@@ -677,10 +677,10 @@ html.paper #rLead .place > :is(button:first-child, .pic) { grid-area: 1 / 1 / 9 
 html.paper #rLead .place > :not(button:first-child, .pic) { grid-column: 2; }
 html.paper #rLead .place b { margin: 7px 0 2px; font-size: 16px; cursor: pointer; }
 html.paper #rLead .pips { max-width: 220px; margin: 7px 0 3px; background: #c9b87c; }
-html.paper :is(#rLead, .leaf) .pips.full i { background: #e0a02c; }
-html.paper :is(#rLead, .leaf) .golden { margin: 7px 0 2px; padding: 4px 16px; }
-html.paper :is(#rLead .golden, .leaf .golden, .merge) { border: 0 solid transparent; border-radius: 0; background: none; color: #14313a; box-shadow: none !important; border-image: var(--p-large) 12 18 15 18 fill / 11px 16px 14px 16px / 2px 2px 5px 4px stretch; }
-html.paper :is(#rLead .golden, .leaf .golden, .merge):active { translate: 0; border-image-source: var(--p-large-down); }
+html.paper #rLead .pips.full i { background: #e0a02c; }
+html.paper #rLead .golden { margin: 7px 0 2px; padding: 4px 16px; }
+html.paper :is(#rLead .golden, .merge) { border: 0 solid transparent; border-radius: 0; background: none; color: #14313a; box-shadow: none !important; border-image: var(--p-large) 12 18 15 18 fill / 11px 16px 14px 16px / 2px 2px 5px 4px stretch; }
+html.paper :is(#rLead .golden, .merge):active { translate: 0; border-image-source: var(--p-large-down); }
 html.paper #rLead .plate { bottom: 9%; padding: 4px 11px 5px; border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--on-paper, #14313a); border-image: var(--paper, var(--p-straw-1)) 12 14 16 14 fill / 8px 10px 11px 10px / 1px 1px 3px 3px stretch; }
 /* a free one can be given away, and says so on a slip of straw. One that is not open yet lies on the dark bank */
 html.paper #rLead .free > button:not(:disabled) ~ b { padding: 8px 15px 9px; margin: 12px 0 5px; border: 0 solid transparent; font: 400 16px/1.1 var(--fat); border-image: var(--p-straw-1) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
@@ -756,6 +756,10 @@ html.paper .merge { padding-left: 3px; }
 html.paper .merge small { color: #3a2c08; }
 html.paper .merge canvas { border: 0 solid transparent; border-image: var(--p-card-2) 0 fill / 0 / 3px stretch; }
 html.paper .row .one { color: #7a4a05; }
+/* the golden toads. What the Moon has to say is on a dark slip, like everything that is said */
+html.paper .goldrow .n { color: #7a4a05; }
+html.paper .goldrow .tell { border: 0 solid transparent; border-radius: 0; background: none; color: #efdfae; border-image: var(--p-plate-1) 12 16 15 16 fill / 12px 16px 15px 16px / 2px 2px 5px 4px stretch; }
+html.paper .goldrow .ranks i { --sheet: linear-gradient(90deg, #0000 calc(100% - 1px), #e9dcb2 0) 0 0/5% 100%; }
 html.paper .ranks i { border-radius: 0; --sheet: linear-gradient(90deg, #0000 calc(100% - 2px), #e9dcb2 0) 0 0/20% 100%; background: var(--sheet), linear-gradient(#e0a02c, #e0a02c) 0 0/var(--w, 0%) 100% no-repeat, #c9b87c; }
 
 /* ---------- the row of abilities ---------- */

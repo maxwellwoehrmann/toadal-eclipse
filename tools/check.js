@@ -433,7 +433,29 @@ const fresh = () => {
   ok(plain(P.aside) && P.aside.length <= 76, 'there is something to be said afterwards');
   ok(!X.ABILITY.golden && !X.TOAD.golden && ![...X.ABILITIES, ...X.UPGRADES, ...X.GENES, ...X.MOONS, ...X.PAIRS].some(q => q.name === P.name), 'it is not for sale, and nothing else is called that');
   const ui = read('ui.js');
-  ok(/const \{ each, per, worth \} = X\.GOLD/.test(ui) && /g\.gild\(\)/.test(ui) && /S\.gild\.told = lv \+ 1/.test(ui), 'the last leaf about toads works its numbers out');
+  const cut = (a, b) => ui.slice(ui.indexOf(a), ui.indexOf(b, ui.indexOf(a))),
+    shop = cut('function drawGold(', 'const goldNews'),
+    leaf = cut('function goldLeaf()', 'function postcard(');
+  ok(/g\.gild\(\)/.test(shop) && /S\.gild\.told = lv \+ 1/.test(shop) && /X\.GOLD/.test(shop) && !/\d\d+%/.test(shop), 'the golden toads are in the shop, with the button, and work their numbers out');
+  ok(leaf.length > 100 && !/button|gild\(\)/.test(leaf), 'and in the Guide there is nothing to press');
+  ok(/To get more golden toads, eat more Moons\./.test(shop), 'the Moon next to them says where they come from');
+  ok(![read('tales.js'), read('main.js')].some(t => /(button|like to)[^'`]*in the Guide/.test(t)), 'and nobody sends anybody to the Guide for it');
+  // what the row says they bring is what the pond would go without
+  {
+    const g = fresh(),
+      S = g.state;
+    Object.assign(S.toads, { common: 60, peeper: 40, wood: 12, goliath: 9 });
+    S.golden = 35;
+    S.gild = { lv: 1, m: 100, told: 1 };
+    const D = g.recalc() && g.derived,
+      all = D.perSecAll,
+      said = all * (1 - 1 / D.goldenBonus);
+    ok(Math.abs(D.goldenBonus - 4.7) < 1e-9, 'every toad +370%: ' + D.goldenBonus);
+    S.golden = 0;
+    S.gild = { lv: 0, m: 0, told: 0 };
+    g.recalc();
+    ok(said > 0 && Math.abs((all - g.derived.perSecAll) / said - 1) < 1e-9, 'so much more a second is so much more a second');
+  }
   ok(/your golden toads, /.test(read('main.js')) && /the giga golden frog, /.test(read('main.js')), 'whoever starts again is told that they stay');
 }
 // One name brings a drum machine. It plays under the song, and the song itself knows nothing about it.

@@ -41,7 +41,7 @@
     // the golden ones. goal: said once, some time after you have put a Moon back, and only then
     goal: n => `A hundred golden toads could become one. You have ${n}.`,
     gold: n => `There are ${n} golden toads. They have been talking. They would like to become one.`,
-    goldWhere: 'The button for that is in the Guide, under Toads, at the very end.',
+    goldWhere: 'The button for that is in the shop, above the other toads.',
     goldMore: n => `There are ${n} golden toads again. They would like to climb on.`,
     gilded: 'There were a hundred golden toads, and now there is one. This time that is good news.',
     gildedStays: 'It is staying. In this life, and in all the others.',

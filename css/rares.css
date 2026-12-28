@@ -318,11 +318,11 @@
   max-width: 130px;
   margin: 5px 0 6px;
 }
-:is(#rLead, .leaf) .pips.full i {
+#rLead .pips.full i {
   background: #ffd35a;
 }
 /* large things are gold, and it is about to be a large thing */
-:is(#rLead, .leaf) .golden {
+#rLead .golden {
   min-height: 40px;
   margin: 2px 0 8px;
   padding: 4px 12px;
@@ -333,7 +333,7 @@
   white-space: nowrap;
   box-shadow: 0 3px 0 #b98a1c;
 }
-:is(#rLead, .leaf) .golden:active {
+#rLead .golden:active {
   translate: 0 3px;
   box-shadow: 0 0 0 #b98a1c;
 }
@@ -711,7 +711,7 @@ dialog.couple {
     translate: 0 -1px;
     box-shadow: 0 4px 0 rgba(8, 40, 32, 0.45);
   }
-  :is(#rLead, .leaf) .golden:hover:not(:active) {
+  #rLead .golden:hover:not(:active) {
     translate: 0 -1px;
     box-shadow: 0 4px 0 #b98a1c;
   }

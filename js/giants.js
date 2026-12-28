@@ -2703,7 +2703,7 @@
     });
   }
 
-  TE.giants = { row, lick, seat, all, of, watch, pose, away, thud, bed, offer, places, blind, sitting, outline, standing, grownBy, shape };
+  TE.giants = { row, together, lick, seat, all, of, watch, pose, away, thud, bed, offer, places, blind, sitting, outline, standing, grownBy, shape };
   // Is one of them behind this place? It may sit behind the bank, or have stepped out in front of it for a while (acts-a.js).
   TE.giants.behind = (x, y) => {
     const inside = (id, X, foot, z) => {

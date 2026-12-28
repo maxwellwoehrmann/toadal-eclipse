@@ -714,6 +714,8 @@
     // On a phone there is room for one of them and a bit. The newest you have goes first there, because that is the one you can pay for, then
     // whoever you have none of yet, the cheapest of them first, and then everybody else.
     if (short) rows.unshift(...rows.splice(0, mine < 0 ? rows.length : mine + 1).reverse());
+    // The golden ones come before everybody else. On a phone they leave the one place there is to whoever you can pay for, until there are enough of them
+    if (S.golden || S.gild.lv) rows.splice(short && S.golden < g.goldNeed() ? 1 : 0, 0, GOLDEN);
     const ids = rows.map(q => q.id),
       tk = ids.join() + '|' + (next && vis.length ? next.id : ''),
       // So when you have bought the first of a new kind they change places. Not under your thumb, though
@@ -734,6 +736,7 @@
       };
       for (const q of rows) {
         let n = old[q.id];
+        if (!n && q === GOLDEN) n = goldRow();
         if (!n) {
           n = el(
             'button',
@@ -766,12 +769,16 @@
         }
       });
       $('#many').hidden = vis.length < 2;
-      $('#many').parentNode.hidden = !vis.length;
+      $('#many').parentNode.hidden = !rows.length;
     }
     for (const o of $('#toads').children) {
       const id = o.dataset.id,
         n = o.firstChild;
       if (!id || id[0] === '?') continue; // somebody in the mist
+      if (id === GOLDEN.id) {
+        drawGold(o);
+        continue;
+      }
       const d = id === 'axolotl' ? { n: S.axo, own: S.axo, next: S.axo + 1 } : D.toad[id],
         k = howMany(id),
         c = g.toadCost(id, k),
@@ -802,6 +809,109 @@
       }
     }
   }
+  // The golden toads have a row as well, but nobody can buy one. Where the price would be there is a Moon, and when there are a hundred of them
+  // there is something to press underneath, as with everybody else (giants.js).
+  const GOLDEN = { id: 'golden' },
+    COUNT = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
+    gilt = k => `+${fmt(Math.round(k * X.GOLD.each * 100))}%`; // what so many of them are worth
+  // A Moon to press, with the eyes that belong to it. As long as there has been no other it is the one that has always been there.
+  function moonFace(cv, kind, w, h, r) {
+    if (!kind && TE.sheets.any) return mark(cv, w, 'moon');
+    const x = w * 0.478,
+      y = h / 2;
+    paint(cv, w, h, c => {
+      if (kind && TE.paperIcons.lay(c, 'moon.pick.' + kind, { x, y, size: r / 100 })) return;
+      c.drawImage(TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
+      TE.scene.herEyes(c, kind, x, y, r);
+    });
+  }
+  function goldRow() {
+    const n = el(
+        'div',
+        'row goldrow',
+        `<canvas></canvas><span><span class="name"><b>Golden toad</b><span class="n"></span></span><small class="live"><b></b><i></i></small><small class="one" hidden></small><small class="rule"></small><span class="ranks"><i></i><small></small></span></span><span class="pay"><button type="button" class="moonly"><canvas></canvas></button><small></small></span><small class="tell" aria-hidden="true"></small>`
+      ),
+      box = el('div', 'offer'),
+      b = n.querySelector('.moonly');
+    box.dataset.id = GOLDEN.id;
+    box.append(n);
+    face(n.firstChild, 'golden', 64, 56);
+    // a mouse only has to point at it. A finger cannot, so it stays open for a while
+    b.onclick = e => {
+      TE.audio.sfx('tick');
+      clearTimeout(n._shut);
+      n.classList.add('asked');
+      n._shut = setTimeout(() => n.classList.remove('asked'), 6000);
+      if (!still()) b.firstChild.animate([{ transform: 'none' }, { transform: 'translateY(-5px) rotate(-7deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+      if (e.detail) b.blur(); // so that the space bar goes back to catching flies
+    };
+    return box;
+  }
+  function drawGold(box) {
+    const n = box.firstChild,
+      { per, worth: larger } = X.GOLD,
+      { lv, m } = S.gild,
+      need = g.goldNeed(),
+      enough = S.golden >= need,
+      extra = D.perSecAll * (1 - 1 / D.goldenBonus), // the pond would make so much less without them
+      moons = Math.ceil((need - S.golden) / per),
+      moon = S.flags.moonless ? 'in' : S.moonType || '',
+      b = n.querySelector('.moonly'),
+      tell = S.flags.moonless
+        ? `The Moon is in your stomach. Put it back, and you can eat it again. ${COUNT[per] || per} more golden toads come every time.`
+        : `To get more golden toads, eat more Moons. ${COUNT[per] || per} come with each of them.`;
+    set(n.querySelector('.n'), S.golden ? fmt(S.golden) : '');
+    set(n.querySelector('.live b'), `Every toad +${fmt(Math.round((D.goldenBonus - 1) * 100))}%`);
+    set(n.querySelector('.live i'), extra > 0 ? `, or ${fmt(extra)} a second` : '');
+    const one = n.querySelector('.one');
+    if (one.hidden === !!lv) one.hidden = !lv;
+    if (lv) set(one, `The giga golden frog: ${gilt(m * larger)}`);
+    set(n.querySelector('.rule'), `They catch nothing. Each of them adds ${Math.round(X.GOLD.each * 100)}% to every other toad and to your own tongue, in every life.`);
+    const bar = n.querySelector('.ranks');
+    prop(bar.firstChild, '--w', Math.min(100, (S.golden / need) * 100).toFixed(1) + '%');
+    set(bar.lastChild, enough ? 'That is enough of them.' : `${fmt(S.golden)} of ${fmt(need)}. ${moons === 1 ? 'One more Moon' : moons + ' more Moons'} ${lv ? 'until they can climb on' : 'for a giga golden frog'}`);
+    if (b._moon !== moon) {
+      b._moon = moon;
+      moonFace(b.firstChild, moon === 'in' ? '' : moon, 56, 54, 23);
+    }
+    flag(b, 'eaten', !!S.flags.moonless);
+    set(n.querySelector('.pay small'), S.flags.moonless ? 'in your stomach' : `${per} a Moon`);
+    if (n._tell !== tell) {
+      set(n.querySelector('.tell'), (n._tell = tell));
+      b.setAttribute('aria-label', tell);
+    }
+    // a hundred of them
+    let up = box.querySelector('.merge');
+    if (!enough) return up && up.remove();
+    if (!up) {
+      up = el('button', 'merge', '<canvas></canvas><b></b><small></small>');
+      up.type = 'button';
+      up.dataset.b = 'gild';
+      up.onclick = () => g.gild();
+      box.append(up);
+    }
+    if (up._lv !== lv) {
+      up._lv = lv;
+      TE.giants.together(up.firstChild, 'golden');
+      up.children[1].textContent = lv ? 'Climb on' : 'Become one';
+    }
+    const instead = `${gilt(need * larger)} instead of ${gilt(need)}`;
+    set(
+      up.lastChild,
+      lv
+        ? `A hundred of them. They are worth ${instead} up there, and ${X.SPRING.name} lasts ${X.SPRING.lasts(lv + 1) - X.SPRING.lasts(lv)} seconds longer.`
+        : `A hundred of them. One giga golden frog is worth ${instead}, has an ability, and stays in every life.`
+    );
+    if (S.gild.told > lv) return;
+    // you have been to look, once it has been in sight for long enough to be read
+    const r = up.getBoundingClientRect(),
+      P = $('#p-pond').getBoundingClientRect(),
+      seen = r.height > 0 && r.top >= P.top && r.bottom <= P.bottom && !document.querySelector('dialog[open]');
+    if (!seen) up._seen = 0;
+    else if (!up._seen) up._seen = performance.now();
+    else if (performance.now() - up._seen > 4000) S.gild.told = lv + 1;
+  }
+  const goldNews = () => S.golden >= g.goldNeed() && S.gild.told <= S.gild.lv; // there are enough of them, and you have not been to look
   // Under the bar: how many more until all of them are twice as good. The best thing in the shop used to look like the worst, because one
   // more common toad is next to nothing, and two more are twenty-five times two. As soon as you can pay for all of it, it says so.
   function until(box, id, to) {
@@ -1284,8 +1394,7 @@
         g.kinds(),
         Object.keys(S.marks).length,
         S.cards.length,
-        S.golden,
-        S.gild.lv,
+        S.golden > 0 || S.gild.lv > 0,
         D.share,
         TE.guests ? TE.guests.key() : '',
         TE.pairs ? TE.pairs.key() : '',
@@ -1379,7 +1488,7 @@
       sums(d);
     }
   }
-  // The last page about toads. It is blank until the first Moon has been eaten, and after that it is where a hundred of them can become one.
+  // The last page about toads. It is blank until the first Moon has been eaten. What they do and what a hundred of them can do is in the shop.
   function goldLeaf() {
     const has = S.golden > 0 || S.gild.lv > 0,
       n = el('article', 'leaf gold' + (has ? '' : ' blank'), '<canvas></canvas><div><h3></h3></div>'),
@@ -1389,40 +1498,14 @@
       at.append(el('p', 'soft', 'This page has been left blank.'));
       return n;
     }
-    const { each, per, worth } = X.GOLD,
-      WORDS = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
-      { lv, m } = S.gild,
-      need = g.goldNeed(),
-      pc = k => `+${fmt(Math.round(k * each * 100))}%`,
-      here = S.golden === 1 ? 'There is one here' : S.golden ? `There are ${fmt(S.golden)} here` : '';
     face(n.firstChild, 'golden', 96, 84);
     at.firstChild.textContent = 'Golden toad';
     at.append(
       el('i', '', 'Incilius periglenes'),
-      el('p', 'rule', `All flies ${pc(1)} for each of them, for good, in every life.`),
-      el('p', '', 'In 1987 somebody counted about fifteen hundred of them, in a cloud forest in Costa Rica. On 15 May 1989 there was one, by himself. Nobody has seen one since.')
+      el('p', 'rule', `All flies ${gilt(1)} for each of them, for good, in every life.`),
+      el('p', '', 'In 1987 somebody counted about fifteen hundred of them, in a cloud forest in Costa Rica. On 15 May 1989 there was one, by himself. Nobody has seen one since.'),
+      el('p', 'soft', `${COUNT[X.GOLD.per] || X.GOLD.per} come with every Moon. You will find them in the shop, above the other toads.`)
     );
-    if (here) at.append(el('p', 'soft', `${here}: all flies ${pc(S.golden)}.`));
-    if (lv) at.append(el('p', 'rule', `${here ? 'And there' : 'There'} is one giga golden frog, who used to be ${fmt(m)} of them: all flies ${pc(m * worth)}.`));
-    at.append(
-      el(
-        'p',
-        'soft',
-        lv
-          ? `Another ${fmt(need)} can climb on. They are worth ${pc(need * worth)} then instead of ${pc(need)}, and ${X.SPRING.name} lasts ${X.SPRING.lasts(lv + 1) - X.SPRING.lasts(lv)} seconds longer.`
-          : `${WORDS[per] || per} come with every Moon. A hundred of them can become one giga golden frog, which is worth ${pc(need * worth)} instead of ${pc(need)}, has an ability, and stays as well.`
-      ),
-      el('p', 'count', `<b>${fmt(S.golden)}</b> of ${fmt(need)}`),
-      el('span', 'pips' + (S.golden < need ? '' : ' full'), '<i></i>')
-    );
-    at.lastChild.firstChild.style.setProperty('--w', Math.min(100, (S.golden / need) * 100).toFixed(1) + '%');
-    if (S.golden < need || document.documentElement.classList.contains('reading')) return n; // on the title you are asleep, and would miss it
-    S.gild.told = lv + 1; // you have been to look
-    const b = el('button', 'golden', lv ? 'Climb on' : 'Become one');
-    b.dataset.b = 'gild';
-    b.setAttribute('aria-label', `${fmt(need)} golden toads: ${lv ? 'climb on the giga golden frog' : 'become one giga golden frog'}`);
-    b.onclick = () => g.gild();
-    at.append(b);
     return n;
   }
   function postcard(card) {
@@ -1895,7 +1978,7 @@
       T.classList.toggle('one', vis.length < 2);
       sig.fit = '';
     }
-    flag($('#tabs [data-tab=pond]'), 'new', TE.court.waiting() && (tab !== 'pond' || TE.court.unseen()));
+    flag($('#tabs [data-tab=pond]'), 'new', (TE.court.waiting() && (tab !== 'pond' || TE.court.unseen())) || (tab !== 'pond' && goldNews()));
     const b = $('#tabs [data-tab=genes]'),
       r = $('#tabs [data-tab=rares]');
     if (b) {
@@ -1903,7 +1986,6 @@
       set(b.lastElementChild, D.canMeta ? '+' + fmt(D.spawnNow) : S.life.metas ? '' : Math.floor(g.ripe() * 100) + '%'); // how far the first life has come
     }
     if (r) flag(r, 'new', tab !== 'rares' && TE.rarepage.news());
-    if (!fresh && S.golden >= g.goldNeed() && S.gild.told <= S.gild.lv) news('gold'); // there are enough of them, and you have not been to look
     fitTabs(key, b ? b.textContent : '');
     if (b)
       flag(
@@ -1929,7 +2011,7 @@
     }
   }
   let fresh = '';
-  // Something new in the Guide: a dot on the tab, and it opens at that page. 'gold' is the last leaf about toads.
+  // Something new in the Guide: a dot on the tab, and it opens at that page.
   function news(p) {
     const b = $('#tabs [data-tab=guide]');
     if (!b || tab === 'guide') return;
@@ -1937,10 +2019,10 @@
     b.classList.add('new');
   }
   function show(id) {
+    const gold = id === 'pond' && tab !== id && goldNews(); // and the shop opens at the golden toads, if that is what the dot was about
     tab = id;
-    const gold = id === 'guide' && fresh === 'gold';
     if (id === 'guide' && fresh) {
-      page = gold ? 'toads' : fresh;
+      page = fresh;
       fresh = '';
     }
     for (const p of $('#panels').children) p.hidden = p.id !== 'p-' + id;
@@ -1952,7 +2034,7 @@
     $('#bank').dataset.tab = id;
     if (id === 'rares') TE.rarepage.turn(); // it opens where the news is, like the Guide
     refresh(true);
-    if (gold) $('#leaf .gold').scrollIntoView({ block: 'end' });
+    if (gold && $('#toads .goldrow')) $('#toads .goldrow').parentNode.scrollIntoView({ block: 'center' });
   }
   const DRAW = {
     pond: drawShop,
@@ -2652,6 +2734,7 @@
     odd,
     icon,
     mark,
+    moonFace,
     LARGE,
     set,
     stage: n => {

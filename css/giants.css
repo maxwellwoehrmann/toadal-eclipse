@@ -31,6 +31,85 @@
   color: var(--soft);
   font-weight: 600;
 }
+/* The golden toads. They are not for sale, so where the price would be there is a Moon, and it says where they come from. Each part of the bar
+   is one Moon. */
+.goldrow {
+  position: relative;
+}
+.offer:has(> .goldrow) {
+  z-index: 2; /* what the Moon says lies on top of whoever is underneath */
+}
+.goldrow .n {
+  color: var(--gold);
+}
+.goldrow .live i {
+  display: inline; /* there is room for it, and it is what they do */
+}
+.goldrow .ranks {
+  max-width: none;
+}
+#p-pond .goldrow .ranks i {
+  --sheet: linear-gradient(90deg, #0000 calc(100% - 1px), var(--card) 0) 0 0 / 5% 100%;
+}
+.goldrow .moonly {
+  display: block;
+  padding: 0;
+  background: none;
+  border-radius: 50%;
+}
+.goldrow .moonly canvas {
+  display: block;
+  width: 56px !important;
+  height: 54px !important;
+}
+.goldrow .eaten canvas {
+  opacity: 0.5;
+}
+.goldrow .pay {
+  gap: 0;
+}
+.goldrow .pay > small {
+  opacity: 1;
+}
+#p-pond .goldrow .tell {
+  position: absolute;
+  z-index: 3;
+  top: 74px;
+  right: 0;
+  width: min(250px, 100%);
+  padding: 9px 14px 11px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--card);
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 600;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 -4px;
+  transition:
+    opacity 0.12s,
+    translate 0.12s,
+    visibility 0s 0.12s;
+  pointer-events: none;
+}
+#p-pond .goldrow:is(.asked, :has(.moonly:focus-visible)) .tell {
+  opacity: 1;
+  visibility: visible;
+  translate: none;
+  transition-delay: 0s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .goldrow .moonly:hover canvas {
+    translate: 0 -2px;
+  }
+  #p-pond .goldrow:has(.moonly:hover) .tell {
+    opacity: 1;
+    visibility: visible;
+    translate: none;
+    transition-delay: 0s;
+  }
+}
 .merge {
   display: grid;
   grid-template-columns: 64px 1fr;
