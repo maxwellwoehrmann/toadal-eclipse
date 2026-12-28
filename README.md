@@ -28,6 +28,7 @@ Rares, boxes, eggs, armies and giga frogs, from the inside to the outside:
 | `js/box.js` | The box: how it floats by, how flies are poured in, and who is in it. |
 | `js/rarepage.js` | The Rares page: who is in charge, who might get on with whom, letting go, and being one of them yourself. |
 | `js/eggs.js`, `nest.js` | The eggs, no two of them alike, and the nest: laying, keeping warm, hatching. |
+| `js/gild.js` | The giga golden frog: where it sits, who sits round it, how a hundred golden toads become one, and what it does when it is touched. |
 | `js/giants.js` | Recruits, armies on their hills, five hundred becoming one, and the giga frogs behind the far bank. |
 | `js/strip.js`, `acts.js` | The row of abilities and its keys; and who shows an ability, one at a time. |
 | `js/acts-a.js`, `-b`, `-c`, `-d` | What each of them does, and how you can play along: fourteen giga frogs, and the six times six that come out of eggs. |

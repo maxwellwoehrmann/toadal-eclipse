@@ -97,6 +97,17 @@
     if (Math.abs(x - m.x * V.W) < r * 1.12 + half) y = Math.max(y, m.y * V.H + r * 1.1 + V.U * 0.012);
     return y;
   }
+  // The golden one sits in the water in front of them (gild.js), and nobody sees through it. So whoever would be behind it goes to one side of it or to
+  // the other, as many to each as there is room for.
+  const golden = () => (TE.gild && TE.gild.at) || null;
+  function aside(at, n, i) {
+    const g = golden();
+    if (!g) return at;
+    const a = (g.x - g.size * 0.8) / V.W,
+      b = 1 - (g.x + g.size * 0.8) / V.W,
+      left = clamp(Math.round((n * a) / (a + b)), n > 1 && b > 0.1 ? 1 : 0, n);
+    return i < left ? (a * (i + 0.5)) / left : 1 - (b * (n - i - 0.5)) / (n - left);
+  }
   // list: [{ id, spot, k, hill }], k: how much larger than usual. Says for each where its feet are, how large it is (z), and how much of it is
   // behind the bank (hide, a share of its size). Whoever would be too tall for its place sits lower down, and only if that is not enough it is smaller.
   function places(list) {
@@ -121,7 +132,7 @@
       const { top: up, deep } = hill ? { top: TALL, deep: 0.34 } : shape(id),
         front = rows[1].includes(spot),
         row = rows[front ? 1 : 0],
-        at = across(front ? TWO : ONE, row.length, row.indexOf(spot)),
+        at = aside(across(front ? TWO : ONE, row.length, row.indexOf(spot)), row.length, row.indexOf(spot)),
         x = at * (W - room * at),
         base = ground - U * (two ? (front ? 0.012 : 0.086) : 0.004),
         want = U * (LARGE[n] || 0.262 - 0.0095 * (n - 6)) * k * (hill ? 1 : beside(id)),
@@ -164,12 +175,13 @@
     const e = LOOKS[id].eye || { x: 27, y: -80 };
     return shape(id).eyes || [[-e.x / 100, e.y / 100], [e.x / 100, e.y / 100]];
   };
-  const before = (P, a, b, hill) => eyesOf(a).some(e => within(b, (P[a].x + e[0] * P[a].z - P[b].x) / P[b].z, (P[a].y + e[1] * P[a].z - P[b].y) / P[b].z, hill && P[b]));
+  const gilded = (P, a) => !!golden() && eyesOf(a).some(e => TE.gild.hides(P[a].x + e[0] * P[a].z, P[a].y + e[1] * P[a].z)),
+    before = (P, a, b, hill) => eyesOf(a).some(e => within(b, (P[a].x + e[0] * P[a].z - P[b].x) / P[b].z, (P[a].y + e[1] * P[a].z - P[b].y) / P[b].z, hill && P[b]));
   // Who cannot see out, for the tests. list: [{ id, hill }], P: what places() has said.
   function blind(list, P) {
     const up = q => ((q.hill ? TALL : shape(q.id).top) - P[q.id].hide) * P[q.id].z,
       line = list.slice().sort((a, b) => (P[a.id].front ? 1 : 0) - (P[b.id].front ? 1 : 0) || up(b) - up(a));
-    return line.filter((q, i) => !q.hill && line.slice(i + 1).some(o => before(P, q.id, o.id, o.hill))).map(q => q.id);
+    return line.filter((q, i) => !q.hill && (gilded(P, q.id) || line.slice(i + 1).some(o => before(P, q.id, o.id, o.hill)))).map(q => q.id);
   }
   // Everybody can see out. Whoever sits in front of somebody's eyes moves over a little, and so does the other, and he keeps his head down; and if
   // that is not enough he is a little smaller, but not by much.
@@ -187,7 +199,12 @@
     for (let pass = 0; pass < 24; pass++) {
       const line = who.slice().sort((a, b) => (out[a].front ? 1 : 0) - (out[b].front ? 1 : 0) || high(b) - high(a));
       let clear = true;
-      for (let i = 0; i < line.length; i++)
+      for (let i = 0; i < line.length; i++) {
+        const o = out[line[i]];
+        if (!hill[line[i]] && gilded(out, line[i])) {
+          clear = false;
+          o.x = clamp(o.x + (Math.sign(o.x - golden().x) || -1) * U * 0.011, o.z * 0.4, W - o.z * 0.4);
+        }
         for (let j = i + 1; j < line.length; j++) {
           const a = out[line[i]],
             b = out[line[j]];
@@ -207,6 +224,7 @@
           if (pass > 2) b.z = Math.max(first[line[j]].z * 0.7, b.z * 0.975);
           b.y = b.base + b.hide * b.z;
         }
+      }
       if (clear) break;
     }
     // and still nobody is in front of the Moon, or behind the count
@@ -235,7 +253,7 @@
       gigas = Object.keys(s.giga).filter(id => BUILD[id]),
       list = [...gigas, ...flags.filter(id => !s.giga[id]).slice(0, Math.max(0, 14 - gigas.length))],
       size = [V.W, V.H, V.lane].join(),
-      key = [size, Math.ceil((V.hudW || 0) / 70), Math.round(V.hudH), V.moon.y, ...list.map(id => id + (s.giga[id] ? s.giga[id].lv : 'h'))].join();
+      key = [size, Math.ceil((V.hudW || 0) / 70), Math.round(V.hudH), V.moon.y, TE.gild ? TE.gild.key : '', ...list.map(id => id + (s.giga[id] ? s.giga[id].lv : 'h'))].join();
     for (const id of list) {
       const q = sitting.get(id);
       if (q) q.flag = flags.includes(id);

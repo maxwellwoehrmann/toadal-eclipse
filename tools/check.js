@@ -2216,16 +2216,19 @@ seed = dice;
 // everybody are in the picture, nobody has the place of somebody else, and an army has room on its hill, or on its giga frog.
 {
   const none = () => {},
-    had = { scene: TE.scene, audio: TE.audio, answers: TE.answers, giants: TE.giants },
+    had = { scene: TE.scene, audio: TE.audio, answers: TE.answers, giants: TE.giants, gild: TE.gild },
     files = [...fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').matchAll(/src="js\/([\w-]+)\.js"/g)].map(m => m[1]);
-  TE.scene = { join: none, stage: {}, puffUp: none, dpr: 1 };
+  TE.scene = { join: none, stage: {}, puffUp: none, dpr: 1, somebody: q => q, SEATS: { common: [[0.39, -0.02], [0.64, -0.02], [0.84, -0.02]] }, toads: [], t: 0 };
   TE.audio = { SFX: {}, kit: {} };
   TE.answers = { THINGS: [], inOrder: none };
-  for (const f of [...files.slice(0, files.indexOf('light')), 'paper-giants', 'giants']) require(J(f + '.js')); // everybody who draws a toad
+  for (const f of [...files.slice(0, files.indexOf('light')), 'paper-giants', 'gild', 'giants']) require(J(f + '.js')); // everybody who draws a toad
   const V = TE.scene,
     kinds = X.ABILITIES.map(q => q.id);
+  V.waterY = v => V.H * (V.hz + (1 - V.hz) * (0.05 + 0.9 * v));
+  V.depthOf = y => ((y / V.H - V.hz) / (1 - V.hz) - 0.05) / 0.9;
   let seen = 0,
-    hidden = 0;
+    hidden = 0,
+    lost = 0;
   for (const [W, H, hudW, hudH] of [[390, 380, 230, 62], [360, 300, 240, 62], [840, 800, 390, 93], [760, 414, 390, 93], [476, 390, 300, 62], [1400, 1100, 420, 93]]) {
     const U = Math.min(W, H * 1.15),
       at = `${W} by ${H}`;
@@ -2233,6 +2236,22 @@ seed = dice;
     const mx = 0.79 * W,
       my = V.moon.y * H,
       mr = 0.1 * U;
+    V.hero = { x: W / 2, size: U * 0.215 };
+    // And with the golden one in front of them, which is a large thing to see past: not in front of the Moon either, all of it in the picture, not much
+    // smaller than it ought to be, and nearly everybody still sees out. The small ones have room at its feet.
+    for (const n of [1, 3, 20]) {
+      const q = TE.gild.put(n);
+      ok(q.x - q.z * 0.8 > 0 && q.x + q.z * 0.98 <= W - 40 && q.z > U * 0.13, `${at}: the ${n}th golden one is in the picture, and large (${Math.round(q.x)}, ${(q.z / U).toFixed(2)})`);
+      ok(Math.hypot(Math.max(0, Math.abs(q.x - mx) - q.z * 0.6), Math.max(0, q.y - q.z * 1.1 - my)) >= mr, `${at}: and not in front of the Moon`);
+      ok(TE.gild.small(33) && TE.gild.small(33).every(isFinite), `${at}: thirty-four small ones have room round it`);
+      for (let k = 1; k <= 14; k++) {
+        const list = kinds.slice(0, k).map((id, spot) => ({ id, spot, k: 1.1 })),
+          P = TE.giants.places(list);
+        lost += TE.giants.blind(list, P).length;
+        ok(Object.values(P).every(p => [p.x, p.y, p.z].every(isFinite) && p.z >= U * 0.08), `${at}: ${k} giga frogs have a place beside it`);
+      }
+    }
+    TE.gild.put(0);
     for (let k = 1; k <= 14; k++)
       for (const lv of [1, 2, 9]) {
         const P = TE.giants.places(kinds.slice(0, k).map((id, spot) => ({ id, spot, hill: spot % 4 === 3, k: spot % 4 === 3 ? 1 : 1.2 * TE.giants.grownBy(lv) }))),
@@ -2260,6 +2279,7 @@ seed = dice;
     }
   }
   ok(hidden <= seen * 0.02, `somebody sits in front of the eyes of ${hidden} of ${seen} giga frogs`);
+  ok(lost <= seen * 0.03, `with a golden one it is ${lost} of ${seen}`);
   Object.assign(TE, had);
 }
 // 10a. The shop. What it says about a doubling, a stretch or a wait is true to the last fly.
