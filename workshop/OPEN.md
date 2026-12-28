@@ -239,9 +239,8 @@ Boxes, breeding and giga frogs, on the page since the evening of 27 December:
 - With all the giants out the first seconds after opening cost 5 to 10 % more than in the version before (what an ability will need is cut then); settled it is the same.
 - Lines in the air: three bubbles close together on a telephone still touch, "you have done this before" can stand without a strip on pale ice, numbers you tap out of the ice can lie on the slips, and single frames overlap when several things arrive at once.
 
-"Words on the pond" (Settings), on the page since 28 December:
+"Words on the pond" (Settings), on the page since 28 December, for the other tabs and windows as well:
 
-- The other tabs (Rares, Genes, You, Guide), dialogs and the cards of new arrivals are as large as ever in all three stages.
-- Switched while the sum of an ability is up, the sum gets smaller where it is and can lie across your eyes on a telephone for a second.
-- The letters of the Big Croak only take the small size from the next one on.
-- Nobody has looked at pictures of it for the long lick, bets, the names of landmarks and Calm, nor tried it with a screen reader.
+- Nobody has opened the ending or the window for answering a letter with the small letters, nor seen the dial of a bet, nor tried it with a screen reader.
+- In a wide window the slips at the top left lie over the first line of the Big Croak, and on a telephone the number of a lick can slide behind the croak button. Both in all three stages.
+- On a telephone in Calm there is one picture (`+113Sx`, "×2 at night") with the sum of an ability across your eyes. Seven night abilities pressed afterwards kept clear of them, so it needs something else that is up at that moment.
