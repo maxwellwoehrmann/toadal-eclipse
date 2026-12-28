@@ -11,7 +11,7 @@
                                      When it has changed everything is cut again
        steps: () => [c => { ... }],  what there is to be done, in pieces that take 3 ms at most. Asked again whenever any of that has changed
        ripe: () => true or false,    (or nothing) somebody could use it this moment, and nobody else has to be there for it. Then it does not wait until
-                                     the pond has been open for a while, nor for the giant frogs. Asked about once a second until then
+                                     the pond has been open for a while, only for the giant frogs. Asked about once a second until then
        act: t => true or false       (or nothing) this is what is on, and it is not done yet: is it wanted for that?
      })
      TE.ahead.room                   how many ms there still are in this frame for what an act cannot wait for. Whoever has taken some of it says so
@@ -42,13 +42,14 @@
   const add = o => void jobs.push({ ...o, key: null, todo: [], n: 0, look: 0, early: 0, go: false, again: 0, short: false });
   // Nobody is waiting for anything else just now.
   const free = () => !!TE.sheets && TE.sheets.any && V.t > SOON && !V.only && !V.egg && !V.leaving && !V.noHero && !(TE.acts && TE.acts.now),
-    // all the giants there are have been cut
-    quiet = () => {
+    // the giants there are are being cut, and that is enough at a time
+    busy = () => {
       const G = TE.giants;
-      return V.t > FIRST && !(G && G.all && G.all().some(k => (G.of(k) || {}).filling));
+      return !!(G && G.all && G.all().some(k => (G.of(k) || {}).filling));
     };
   function next() {
-    const all = quiet();
+    if (busy()) return null;
+    const all = V.t > FIRST;
     for (const j of jobs) {
       if (!all) {
         if (!j.ripe) continue;

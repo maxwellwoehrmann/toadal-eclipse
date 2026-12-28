@@ -109,6 +109,7 @@
     jig: { x: 0, y: 0, lx: 0, ly: 0 }, // Susan, when something is pulling at her, and where she is looking
     hover: false,
     bigFlies: 1,
+    words: 0, // how much is written on the pond (main.js, comfort)
     busyUI: false,
     seen: 1, // how much there is to see of what stays from life to life: the far bank, Susan, the flower. It comes back a little after you do.
     tied: false,

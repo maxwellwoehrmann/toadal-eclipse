@@ -887,6 +887,9 @@
     document.documentElement.classList.toggle('calm', V.calm);
     V.hover = !!o.hover;
     V.bigFlies = o.bigFlies ? 1.45 : 1;
+    // How much is written on the pond: 0 all of it, 1 the same in small, 2 only what somebody who knows the game still needs.
+    V.words = o.words === 1 || o.words === 2 ? o.words : 0;
+    document.documentElement.dataset.words = ['all', 'small', 'few'][V.words];
     if (o.vol) Object.assign(A.vol, o.vol);
     A.muted = !!o.mute;
     A.applyVolume();
