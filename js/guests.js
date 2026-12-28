@@ -220,7 +220,7 @@
     fear = 0,
     last = '',
     listening = false;
-  const say = (t, p = 3, secs) => TE.ui.voice(typeof t === 'function' ? t(S) : t, { p, secs }),
+  const say = (t, p = 3, secs, need) => TE.ui.voice(typeof t === 'function' ? t(S) : t, { p, secs, need }),
     once = k => (S.flags[k] ? false : (S.flags[k] = 1));
   const here = w => (!w.at || w.at.includes(S.pond)) && (!w.when || (w.when === 'night') === !!D.night),
     busy = () => S.flags.egg || TE.lives.on || (TE.finale && TE.finale.on) || V.carry || document.querySelector('dialog') || S.life.caught < 60;
@@ -334,7 +334,7 @@
     const t = n.t;
     if (t > 0.8 && n.said < 1) {
       n.said = 1;
-      if (once('g_still')) say('Do not move.', 6, 3);
+      if (once('g_still')) say('Do not move.', 6, 3, 1);
     }
     if (t > (S.flags['g_' + w.id] ? 1e9 : 2.6) && n.said < 2) {
       n.said = 2;

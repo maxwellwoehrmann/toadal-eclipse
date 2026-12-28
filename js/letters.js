@@ -178,7 +178,7 @@
         if (TE.game.canLick()) TE.main.lickPage(r.left + r.width / 2, r.top + r.height / 2, hit, d);
         else {
           TE.audio.sfx('plop');
-          TE.main.voice('You have no tongue. You dipped it in the pond.', { p: 5 });
+          TE.main.voice('You have no tongue. You dipped it in the pond.', { p: 5, need: 1 });
           hit();
         }
       };

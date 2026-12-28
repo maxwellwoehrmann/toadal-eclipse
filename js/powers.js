@@ -799,7 +799,7 @@
       },
       off(p, cut) {
         if (cut || TE.game.derived.raining || !V.toads.some(q => q.id === 'spadefoot')) return;
-        if (TE.main.once('noRain')) TE.main.voice('There was no rain. They have gone back down without a word.', { p: 3 });
+        if (TE.main.once('noRain')) TE.main.voice('There was no rain. They have gone back down without a word.', { p: 3, need: 1 });
       }
     }
   };

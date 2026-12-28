@@ -272,7 +272,7 @@
     const pond = V.cv.getBoundingClientRect().width,
       croak = $('#btnCroak').classList.contains('on'),
       own = g.derived.add('auto.power') > 0,
-      key = [n, Math.round(pond), innerWidth, innerHeight, croak, V.lane, own].join();
+      key = [n, Math.round(pond), innerWidth, innerHeight, croak, V.lane, own, V.words].join();
     if (key === fit) return;
     fit = key;
     hide(); // it would be pointing at where somebody was
@@ -301,7 +301,7 @@
       const most = mode === 'side' ? (low ? 42 : 44) : innerWidth < 640 ? 46 : 50,
         least = mode === 'side' ? 40 : 44,
         room = pond - 20 - reeds - (own ? 60 : 0);
-      few = n < 5 && named(room, most);
+      few = n < 5 && V.words !== 2 && named(room, most);
       z = few ? most : Math.min(most, line(room, (gap = 6)));
       if (z < least) z = Math.min(most, line(room, (gap = 3)));
       if (z < least) {
@@ -890,6 +890,7 @@
     const b = B.get(q.key);
     if (!b) return;
     bring(b, 'auto', true);
+    if (V.words === 2) return; // it is there, and whoever wants to know more points at it (Settings)
     const tell = () => {
       if (!B.has(q.key)) return;
       const first = !S.told.ab;

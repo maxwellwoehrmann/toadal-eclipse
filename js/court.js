@@ -523,7 +523,7 @@
     }
     agree();
     // The first time ever it is explained, in few words, unless the card about last night is just saying so. After that they only turn up.
-    if (asks && !told && TE.main.once('court_' + asks.who)) TE.main.voice(T.WANTED[asks.who], { p: 4, keep: 1 });
+    if (asks && !told && TE.main.once('court_' + asks.who)) TE.main.voice(T.WANTED[asks.who], { p: 4, keep: 1, need: 1 });
     asks = told = null;
     if (!shut()) moveOver(!show);
     for (const q of [...V.others, ...V.toads]) {

@@ -917,7 +917,7 @@
       q.tap = V.t;
       if (!V.calm) q.leanv += 3;
       sfx('no');
-      TE.main.voice('There is no room for another rare. Somebody has to go first.', { p: 5, cue: 1 });
+      TE.main.voice('There is no room for another rare. Somebody has to go first.', { p: 5, cue: 1, need: 1 });
       return false;
     }
     if (show && show.q === q) over();

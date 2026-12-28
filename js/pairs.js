@@ -185,7 +185,7 @@
     if (!F.susan || F.b_fetch || F.b_offer || S.life.specials < 8 || S.web.length >= g.derived.webSlots || V.whip || quiet()) return;
     // it has been here for a second, and will be for a while
     const f = V.flies.find(f => f.uid && !f.dead && !f.leaving && !f.held && (1 - f.left) * f.life > 1 && f.left * f.life > 7);
-    if (f && TE.main.voice('Susan says that she could get that one, if you tapped her.', { p: 2 })) TE.main.once('offer');
+    if (f && TE.main.voice('Susan says that she could get that one, if you tapped her.', { p: 2, need: 1 })) TE.main.once('offer');
   }
   // The rules have given it to her, because you asked or because its time was up.
   function wrapped(p) {
