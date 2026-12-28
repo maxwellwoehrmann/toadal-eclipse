@@ -1,30 +1,23 @@
 /* Only for choosing (workshop/title/preview.js): a row underneath the picture, with the menus by name, and whether the pond is new or has been played.
-   What has been chosen is remembered in this tab, and the page begins again. TE.trial.save: a played pond (preview.js puts it in front of this file). */
+   What has been chosen is in the address, and the page begins again. TE.trial.save: a played pond (preview.js puts it in front of this file). */
 (function (root) {
   'use strict';
   const T = root.TE.title,
     NAMES = { mirage: 'Mirage', pads: 'Lily pads', tongue: 'Tongue', moon: 'Moon', threads: 'Threads' },
     names = Object.keys(NAMES).filter(n => T.looks[n]),
-    asked = k => (root.location.search.match(new RegExp('[?&]' + k + '=([\\w-]+)')) || [])[1],
-    kept = k => {
-      try {
-        return sessionStorage.getItem('title-' + k);
-      } catch (e) {
-        return null;
-      }
-    },
-    keep = (k, v) => {
-      try {
-        sessionStorage.setItem('title-' + k, v);
-      } catch (e) {}
-    };
-  T.look = [asked('look'), kept('look'), names[0]].find(n => T.looks[n]) || '';
-  const next = kept('pond');
-  if (next && root.TE.trial) {
-    keep('pond', '');
+    hash = root.location.hash,
+    asked = k => ((root.location.search + '&' + hash).match(new RegExp('[?&#]' + k + '=([\\w-]+)')) || [])[1];
+  T.look = [asked('look'), names[0]].find(n => T.looks[n]) || '';
+  // It has a place of its own for what it keeps (preview.js), so nobody's pond is touched.
+  const pond = asked('pond'),
+    KEY = 'toadal-trial';
+  if (pond) {
     try {
-      for (const k of ['', '-b', '-c', '-paper']) localStorage.removeItem('toadal-eclipse' + k);
-      if (next === 'played') localStorage.setItem('toadal-eclipse', root.TE.trial.save);
+      for (const k of ['', '-b', '-c', '-paper']) localStorage.removeItem(KEY + k);
+    } catch (e) {}
+    root.name = pond === 'played' ? root.TE.trial.save : ''; // main.js looks there first
+    try {
+      history.replaceState(null, '', '#look=' + T.look); // once is enough
     } catch (e) {}
   }
   if (names.length < 2) return;
@@ -45,14 +38,17 @@
     b.onclick = fn;
     row.append(b);
   };
-  const go = () => root.location.reload();
-  for (const n of names) add(NAMES[n], n === T.look, () => (keep('look', n), go()));
+  const go = (look, pond) => {
+    root.location.hash = 'look=' + look + (pond ? '&pond=' + pond : '');
+    root.location.reload();
+  };
+  for (const n of names) add(NAMES[n], n === T.look, () => go(n));
   row.append(document.createElement('i'));
-  let isNew = true; // as it was when the page began: once you have woken up there is always a save
+  let isNew = pond !== 'played'; // as it was when the page began: once you have woken up there is always a save
   try {
-    const l = root.TE.loadText(localStorage.getItem('toadal-eclipse')).life;
-    isNew = !l.caught && !l.metas; // the same as in main.js
+    const l = root.TE.loadText(localStorage.getItem(KEY)).life;
+    if (!pond) isNew = !l.caught && !l.metas; // the same as in main.js
   } catch (e) {}
-  add(isNew ? 'Try a saved game' : 'Try a new game', false, () => (keep('pond', isNew ? 'played' : 'new'), go()));
+  add(isNew ? 'Try a saved game' : 'Try a new game', false, () => go(T.look, isNew ? 'played' : 'new'));
   document.querySelector('#game').after(row);
 })(typeof window !== 'undefined' ? window : globalThis);

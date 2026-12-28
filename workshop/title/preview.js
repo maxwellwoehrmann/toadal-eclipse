@@ -14,6 +14,11 @@ for (const f of fs.readdirSync(from)) if (f !== 'out') fs.symlinkSync(path.join(
 fs.cpSync(path.join(from, 'out'), path.join(paper, 'out'), { recursive: true });
 for (const n of names) { const d = path.join(__dirname, n, 'out'); if (fs.existsSync(d)) fs.cpSync(d, path.join(paper, 'out'), { recursive: true }); }
 process.stdout.write(execFileSync('node', [path.join(root, 'workshop', 'paper', 'edition.js'), out], { env: { ...process.env, PAPER: paper }, encoding: 'utf8' }));
+// A trial has a place of its own for what it keeps, and does not ask for anybody's account.
+const main = path.join(out, 'js', 'main.js'), text = fs.readFileSync(main, 'utf8'),
+  mine = text.replace("const KEY = 'toadal-eclipse'", "const KEY = 'toadal-trial'").replace('if (!root.claude || !root.claude.use) return;', 'return;');
+if (mine.length !== text.length - 2 - 'if (!root.claude || !root.claude.use) '.length) throw new Error('main.js keeps its ponds in another way now');
+if (names.length > 1) fs.writeFileSync(main, mine);
 let html = fs.readFileSync(path.join(out, 'index.html'), 'utf8'), js = '', css = '';
 for (const n of names) {
   fs.copyFileSync(path.join(__dirname, n, 'look.js'), path.join(out, 'js', 'title-' + n + '.js'));
