@@ -2401,7 +2401,7 @@ seed = dice;
         throw e;
       }
     },
-    page = { TE: { ...TE, scene: V, audio: { sfx() {} }, draw: {}, toads: { HAT_TALL: {} }, ui: { el: () => nobody, set() {}, owe: () => () => {} }, strip: { use: k => (asked.push(k), false) } } },
+    page = { TE: { ...TE, scene: V, audio: { sfx() {} }, draw: {}, toads: { HAT_TALL: {} }, ui: { el: () => nobody, set() {}, owe: () => () => {} }, paperPage: { on: false, bound() {} }, strip: { use: k => (asked.push(k), false) } } },
     text = fs.readFileSync(J('acts-a.js'), 'utf8'),
     turns = text.slice(text.indexOf('  // What is on just now, one of each sort'), text.indexOf('/* ---------- who is who'));
   new Function('window', 'document', fs.readFileSync(J('acts.js'), 'utf8'))(page, { querySelector: () => ({ classList: { add() {}, remove() {} }, matches: () => false, append() {} }) });

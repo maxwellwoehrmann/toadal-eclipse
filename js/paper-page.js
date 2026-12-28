@@ -817,16 +817,16 @@
       z = q.size;
     return [m.x - z * 0.36, m.y - z * (eyes ? 0.5 : 0.12), m.x + z * 0.36, m.y + z * 0.22];
   };
-  const yours = () => (TE.scene.hero && !TE.scene.egg ? [face(TE.scene.hero)] : []);
-  // The place that is nearest to y and clear of all of them. a, b: how far it goes up and down from there. No room at all: where it is.
-  function nearest(list, y, l, r, a, b, top, low) {
+  const yours = eyes => (TE.scene.hero && !TE.scene.egg ? [face(TE.scene.hero, eyes)] : []);
+  // The place that is nearest to y and clear of all of them. a, b: how far it goes up and down from there. No room at all: where it is, or none.
+  function nearest(list, y, l, r, a, b, top, low, none = y) {
     const not = [];
     for (const q of list) if (r > q[0] && l < q[2]) not.push([q[1] - b, q[3] + a]);
     const free = y => !not.some(([s, e]) => y > s + 0.01 && y < e - 0.01);
     if (free(y)) return y;
     let to = null;
     for (const [s, e] of not) for (const v of [s, e]) if (v >= top && v <= low && free(v) && (to === null || Math.abs(v - y) < Math.abs(to - y))) to = v;
-    return to === null ? y : to;
+    return to === null ? none : to;
   }
   // By how much further down (or up) somebody's line has to be than y. text, z, sign: how large it is. o: nobody but the slips and the like is asked (what you catch yourself, scene.js
   // looks after that), and it is not in anybody's way either.
@@ -841,7 +841,7 @@
       own = lines.get(who),
       first = who._no === undefined;
     if (first) who._no = alone ? 0 : ++born;
-    for (const [k, q] of lines) if (k !== who && !q.going && !q.soon && (q.no < who._no || alone)) list.push([q.l, q.t, q.r, q.b]);
+    for (const [k, q] of lines) if (k !== who && !q.going && !q.soon && (q.no < who._no || alone) && (q.no || !who._bound)) list.push([q.l, q.t, q.r, q.b]);
     const low = TE.scene.H - b - 4,
       mouth = who._bound ? [] : yours(); // nor across your mouth, if there is anywhere else
     let d = nearest([...list, ...mouth], y, l, r, a, b, top, low) - y;
@@ -853,19 +853,28 @@
     return d;
   }
   // Whatever an act says about itself is said together, a word, a sum and a reason. How far down all of that goes, so that it is clear of the rest. up, down: how far it goes from y.
-  function clear(x, y, half, a, b) {
+  // must: none, rather than across your mouth.
+  function clear(x, y, half, a, b, must) {
     if (!on) return y;
     const at = now(),
       c = TE.scene.cv.getContext('2d'),
-      list = [...hud(), ...[...lines.values()].filter(q => !q.going && !q.soon && q.at >= at - 1).map(q => [q.l, q.t, q.r, q.b])],
-      find = l => nearest(l, y, x - half, x + half, a, b, TE.scene.clear + a, TE.scene.H - b),
+      there = [...lines.values()].filter(q => !q.going && !q.soon && q.at >= at - 1),
+      box = q => [q.l, q.t, q.r, q.b],
+      said = [],
+      find = l => nearest(l, y, x - half, x + half, a, b, TE.scene.clear + a, TE.scene.H - b, null),
       fresh = TE.scene.pops.filter(p => p.rank > 1 && p._no === undefined); // whatever has been said just now, and has not been painted yet
     for (const { x, y, text, size: z } of fresh) {
       const w = across(c, String(text), z) + IN * z + 3;
-      list.push([x - w, y - z * 0.98, x + w, y + z * 0.32]);
+      said.push([x - w, y - z * 0.98, x + w, y + z * 0.32]);
     }
-    const to = find([...list, ...yours()]);
-    return to === y ? find(list) : to;
+    // Not across your eyes, and if that cannot be, not across your mouth. What you catch yourself makes way for it (place), so that comes last.
+    const all = [...hud(), ...said, ...there.map(box)],
+      large = [...hud(), ...said, ...there.filter(q => q.no).map(box)];
+    for (const l of [[...all, ...yours(true)], [...large, ...yours(true)], [...large, ...yours()], [...hud(), ...yours()], ...(must ? [] : [all])]) {
+      const to = find(l);
+      if (to !== null) return to;
+    }
+    return must ? null : y;
   }
   // And then they stay together, whatever your mouth does meanwhile. The sum is the last one that has been sent off.
   const bound = (...l) => on && [...l, TE.moments.sums[TE.moments.sums.length - 1]].forEach(q => q && (q._bound = true));
