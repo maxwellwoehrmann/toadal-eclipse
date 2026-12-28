@@ -2179,7 +2179,8 @@ body:has(#game.dark) {
 .hat.on {
   box-shadow: 0 0 0 3px var(--tongue);
 }
-.hat.no {
+.hat.no,
+.hat.kept {
   cursor: default;
 }
 .hat.no canvas {

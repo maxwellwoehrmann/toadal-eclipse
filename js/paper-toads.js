@@ -435,6 +435,7 @@
       swing = hangs ? Math.sin((pose.t || 0) * 7) : 0,
       side = swing < 0 ? 0 : 1,
       aloft = hangs && has(id + '.L.hung', 'hung'),
+      lamp = !!who && who.hero && V.lampK > 0 && V.lit,
       nod = (pose.nod || 0) - 0.9 * (hangs ? 0 : breath),
       up = nod + H.eyes[0][1] - A.heads[0].eyes[0][1],
       lay = (s, dx = 0, dy = 0) => s && c.drawImage(s.cv, Math.round(dx * u) + s.x, Math.round(dy * u) + s.y),
@@ -484,7 +485,7 @@
     c.setTransform(...at.M);
     if (only !== 'front') {
       if (only !== 'moon') trunk();
-      if (only || (who && who.hero && V.lampK > 0 && V.lit)) moon(c, h, aloft, breath);
+      if (only || (lamp && !before(id))) moon(c, h, aloft, breath, 0);
     }
     if (only && only !== 'front') return void c.restore();
     cape('front', nod);
@@ -520,6 +521,7 @@
     if (J.out) put('lip', 'lip' + lv, 0, nod);
     if (sits && !hangs) glass(c, h, pose.holds);
     if (pose.felt && pose.felt.tip > 0.02 && !lv) tip(c, h, pose.felt, nod);
+    if (lamp && !only && before(id)) moon(c, h, aloft, breath, lv);
     if (pose.glow > 0.02) glint(c, h, pose.glow, lv, nod, breath, puff);
     c.restore();
     return true;
@@ -609,7 +611,7 @@
   // Where she lies in him. Somebody measured that before most of them had been cut, so it only counts if it is still in his belly.
   function placeOf(h, places) {
     let p = seats.get(h.A);
-    if (p) return p;
+    if (p) return (h.hats && p.beside) || p; // whoever has her on their back has hats in front of her
     const [x, y, rx, ry] = h.A.belly;
     p = places[h.id];
     if (!p || (p.from !== 'cut' && Math.hypot((p.at[0] - x) / rx, (p.at[1] - y) / ry) > 0.6)) {
@@ -621,13 +623,19 @@
     return p;
   }
   const seats = new Map();
+  // One of them has nothing below her chin. There she shines through that, and through everything else in front of it.
+  const before = id => {
+    const Q = T().data.light && T().data.light.belly,
+      p = Q && Q.places[id];
+    return !!(p && p.front);
+  };
   // What shines through his skin round about her: two sheets that let the light through, if nobody has cut any for him.
   function shine(h, aloft, p, touched) {
     const part = aloft ? 'hung' : 'body',
-      key = 'shine' + [h.id, part, +touched, h.px.toFixed(2)],
+      key = 'shine' + [h.id, part, +touched, h.px.toFixed(2), p.r],
       old = pile().get(key);
     if (old) return old;
-    const s = TE.sheets.cut(h.id + '.L.' + part, h.px, 0, 100),
+    const s = has(h.id + '.L.' + part) ? TE.sheets.cut(h.id + '.L.' + part, h.px, 0, 100) : TE.sheets.cut(h.id + '.L.rest', h.px, 'rest', 100),
       [x, y] = aloft ? p.hung : p.at,
       cv = canvas(s.cv.width, s.cv.height),
       k = cv.getContext('2d');
@@ -649,13 +657,14 @@
     k.drawImage(s.cv, 0, 0);
     return pile().put(key, { key, cv, x: s.x, y: s.y, of: s.of });
   }
-  function moon(c, h, aloft, breath) {
+  function moon(c, h, aloft, breath, lv) {
     const { u } = h,
       Q = T().data.light && T().data.light.belly;
     if (!Q || !TE.sheets.has('belly.moon')) return;
     const V = TE.scene,
       p = placeOf(h, Q.places),
-      at = aloft ? p.hung : p.at,
+      [mx, my] = aloft ? p.hung : p.at,
+      at = [mx, my + (p.front ? lv * 3.4 : 0)], // out of the way of an open mouth
       touched = V.t - (V.pressed || -9) < 0.26,
       glow = TE.sheets.cut('belly.glow' + (h.id === 'you' ? '' : '.' + h.id), h.px, aloft ? 4 : touched ? 2 : breath > 0.6 ? 1 : 0, 100), // there may be none for this one yet
       G = glow ? (h.grow ? wider(h, glow) : glow) : shine(h, aloft, p, touched);
@@ -668,7 +677,8 @@
   const spare = [];
   P.belly = function (c, q, at, k, bare) {
     const m = TE.toads.cutOut(q) && minds.get(q);
-    if (!m || !m.pose || !has(q.id + '.L.body')) return false;
+    const flat = !has(q.id + '.L.body'); // she who is only one piece
+    if (!m || !m.pose || (flat && !has(q.id + '.L.rest'))) return false;
     if (!bare || k < 0.3) return true;
     const w = Math.ceil(m.u * 170),
       y = Math.ceil(m.u * 150),
@@ -678,15 +688,19 @@
         cv.width = w * 2; // which empties it as well
         cv.height = y + Math.ceil(m.u * 60);
         g.setTransform(m.dots, 0, 0, m.dots, 0, 0);
-        for (let n = 0; n < times; n++) big(g, q.id, w / m.dots, y / m.dots, m.size, { ...m.pose, squash: 0, lean: 0, only }, m.dots, '', q);
+        const pose = { ...m.pose, squash: 0, lean: 0, only };
+        for (let n = 0; n < times; n++)
+          flat ? lies(g, q.id, w / m.dots, y / m.dots, m.size, pose, m.dots, '', q, '.L.', 1) : big(g, q.id, w / m.dots, y / m.dots, m.size, pose, m.dots, '', only ? q : null);
         g.setTransform(1, 0, 0, 1, 0, 0);
         return [cv, g];
       },
-      [cv, g] = sheet(0, 'back');
+      through = before(q.id),
+      [cv, g] = sheet(0, through ? '' : 'back');
+    if (through) g.drawImage(sheet(1, 'moon')[0], 0, 0);
     g.globalCompositeOperation = 'destination-in';
     g.drawImage(sheet(1, 'moon', 6)[0], 0, 0);
     g.globalCompositeOperation = 'destination-out';
-    g.drawImage(sheet(1, 'front')[0], 0, 0);
+    if (!through) g.drawImage(sheet(1, 'front')[0], 0, 0);
     c.save();
     c.setTransform(1, 0, 0, 1, Math.round(m.M[4]), Math.round(m.M[5]));
     c.drawImage(cv, -w, -y);
@@ -1282,6 +1296,8 @@
   function lies(c, id, x, y, size, pose, dots, z, who, set, fit) {
     const A = T().casts[id],
       V = TE.scene,
+      only = pose.only || '', // as in big
+      lamp = set === '.L.' && (only || (who && who.hero && V.lampK > 0 && V.lit)),
       long = size * fit,
       px = pose.cut || snug(id, long * dots),
       u = px / 100,
@@ -1301,13 +1317,14 @@
         const s = TE.sheets.cut(thing, px * k, frame, 100),
           cv = lit(s.key, s.cv, z, share);
         c.drawImage(cv, Math.round(dx * u) + s.x, Math.round(dy * u) + s.y);
-        if (who && !dx) sits(c, mind(who), { q: who, M: at.M, cv, x: s.x, y: s.y, up: 0, clear: c.globalAlpha < 0.95 });
+        if (who && !only && !dx) sits(c, mind(who), { q: who, M: at.M, cv, x: s.x, y: s.y, up: 0, clear: c.globalAlpha < 0.95 });
       };
-    if (who) Object.assign(mind(who), { id, u, lv: 0, H: A.heads && A.heads[0], A, nod: 0, z, M: at.M, plain: at.plain, seen: V.t });
+    if (who && !only) Object.assign(mind(who), { id, u, lv: 0, H: A.heads && A.heads[0], A, nod: 0, z, M: at.M, plain: at.plain, seen: V.t, pose, size, dots });
     c.save();
     c.setTransform(...at.M);
-    if (far) put(wet ? id + '.W.far' : id + '.far', kick ? 'folded' : shut ? 'shut' : 'rest');
-    else {
+    const herself = only !== 'moon' && only !== 'front';
+    if (herself && far) put(wet ? id + '.W.far' : id + '.far', kick ? 'folded' : shut ? 'shut' : 'rest');
+    else if (herself) {
       put(pre + (kick ? 'fold' : 'rest'), kick ? 'half' : way);
       // now and then a lid on her back goes up
       const places = Object.values(T().data)
@@ -1315,17 +1332,19 @@
           .find(Boolean),
         t = who ? V.t + (who.seed || 0) * 7 : 0;
       if (pose.cape) TE.cape.paper(c, { id, px, u, z }, 'over');
-      else if (places && who && !V.calm) {
+      else if (places && who && !V.calm && !lamp) {
         const n = Math.floor(t / 11),
           s = t - n * 11,
           p = places[(n * 3) % places.length];
         if (s < 3) put(id + set + 'young', s < 0.25 || s > 2.75 ? 'peek' : s < 1 || s > 2.4 ? 'look' : Math.floor(s * 6) % 2 ? 'wave' : 'wave2', p[0], p[1] * (wet ? FLAT : 1), p[2] || 1);
       }
     }
+    if (lamp && only !== 'front') moon(c, { id, px, u, z, A, grow: 0, hats: !!(pose.hats && pose.hats.length) }, false, 0.3, 0);
+    if (only && only !== 'front') return void c.restore();
     if (pose.holds) glass(c, { id, px, u, z }, pose.holds);
     if (pose.hats && pose.hats.length) {
       const [hx, hy, turn = 0, k = 1] = A.hat;
-      wears(who && mind(who), hats(c, pose.hats, u, hx, wet ? hy * FLAT - 15 : hy, turn, k, pose, z, share)); // wet: further back, or it is in front of her eyes
+      wears(who && !only && mind(who), hats(c, pose.hats, u, hx, wet ? hy * FLAT - 15 : hy, turn, k, pose, z, share)); // wet: further back, or it is in front of her eyes
     }
     c.restore();
     return true;

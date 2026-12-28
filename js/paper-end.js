@@ -278,8 +278,13 @@
       up = Math.max(1.45, TE.paperToads.high(id, hats) + 0.1) * big,
       cv = make(half * 2 * V.dpr, (up + big * 0.3) * V.dpr),
       c = cv.getContext('2d');
-    c.scale(V.dpr, V.dpr);
-    TE.toads.drawToad(c, id, half, up, big, { hats, warts: TE.game.derived.warts, look: { x: 0, y: -1 }, whole: true }, V.dpr);
+    const pose = { hats, warts: TE.game.derived.warts, look: { x: 0, y: -1 }, whole: true };
+    // out of the large sheet, which is here because you are in the pond. The small one may still be on its way, and then there would be nobody
+    c.translate(half * V.dpr, up * V.dpr);
+    if (!TE.paperToads.large(c, id, big * V.dpr, pose)) {
+      c.scale(V.dpr, V.dpr);
+      TE.toads.drawToad(c, id, 0, 0, big, pose, V.dpr);
+    }
     you = { key, cv: S.shape(cv, col) || cv, x: half, y: up };
     if (hats.length) {
       // No light comes through between a hat and the head under it: the Moon in that gap is a mouth, and it grins.
@@ -331,7 +336,10 @@
       y = H * 0.43,
       r = U * E.R,
       far = TE.paperToads.high(id, hats),
-      big = r * Math.min(E.size, 2.1 / far), // with a pile of hats he is a bit smaller, or there would be no Moon to be seen
+      bulk = TE.toads.at(id, 'bulk') / 100,
+      foot = y + r * E.foot,
+      // she is round, and one sees that she is: he stays inside her, with a pile of hats and with his feet
+      big = r * Math.min(E.size, (E.foot + 0.86) / far, E.wide / bulk),
       floor = y + r * E.ground,
       col = E.black;
     c.fillStyle = col;
@@ -340,7 +348,7 @@
     rays(c, x, y, r, U, t);
     if (!P.moon(c, x, y, r, 3)) TE.paperPond.disc(c, x, y, r, V.dpr);
     const q = black(id, hats, big, col);
-    c.drawImage(q.cv, x - q.x, y + r - q.y, q.cv.width / V.dpr, q.cv.height / V.dpr);
+    c.drawImage(q.cv, x - q.x, foot - q.y, q.cv.width / V.dpr, q.cv.height / V.dpr);
     c.fillStyle = col;
     c.beginPath();
     c.moveTo(-9, H + 9);
@@ -358,14 +366,20 @@
     c.lineTo(W + 9, floor);
     c.lineTo(W + 9, H + 9);
     c.closePath();
-    // your leaf, seen from the side: it stands up a little at both ends
-    const w = (TE.toads.at(id, 'bulk') / 100) * big * 1.28;
-    c.moveTo(x - w, floor + U * 0.02);
-    c.lineTo(x - w * 1.02, floor - U * 0.018);
-    c.quadraticCurveTo(x - w * 0.8, floor - U * 0.001, x - w * 0.5, floor - U * 0.004);
-    c.lineTo(x + w * 0.62, floor - U * 0.004);
-    c.quadraticCurveTo(x + w * 0.86, floor - U * 0.004, x + w * 1.03, floor - U * 0.022);
-    c.lineTo(x + w * 0.98, floor + U * 0.02);
+    // Your leaf, seen from the side: it stands up a little at both ends. It is one of those that grow out of the water, on a stalk
+    const w = bulk * big * 1.28,
+      e = U * 0.004;
+    c.moveTo(x - w * 0.9, foot + e * 3);
+    c.lineTo(x - w * 1.02, foot - e * 4);
+    c.quadraticCurveTo(x - w * 0.8, foot, x - w * 0.5, foot - e);
+    c.lineTo(x + w * 0.62, foot - e);
+    c.quadraticCurveTo(x + w * 0.86, foot - e, x + w * 1.03, foot - e * 5);
+    c.lineTo(x + w * 0.92, foot + e * 3);
+    c.quadraticCurveTo(x + w * 0.4, foot + e * 9, x + e * 4, foot + e * 10);
+    c.quadraticCurveTo(x + r * 0.1, lerp(foot, floor, 0.55), x + r * 0.02, floor + e * 4);
+    c.lineTo(x - r * 0.07, floor + e * 4);
+    c.quadraticCurveTo(x + r * 0.025, lerp(foot, floor, 0.55), x - e * 4, foot + e * 10);
+    c.quadraticCurveTo(x - w * 0.5, foot + e * 9, x - w * 0.9, foot + e * 3);
     c.closePath();
     c.fill();
   }

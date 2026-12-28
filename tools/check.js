@@ -261,6 +261,7 @@ const fresh = () => {
   ok(g.wish('giga') && X.ABILITIES.every(q => g.rares.mass(q.id) === g.rares.need(q.id)), 'a wish for giants brings five hundred of every kind, and not one more');
   ok(!g.wish('giga') && X.ABILITIES.every(q => g.rares.merge(q.id)) && Object.keys(S.giga).length === X.ABILITIES.length, 'and then each of them can become one');
   ok(g.wish('giga') && X.ABILITIES.every(q => g.rares.mass(q.id) === X.NEED * X.MORE), 'and the next one takes as many as it always does');
+  ok(g.wish('warts') && X.ACH.every(a => S.ach[a.id]) && g.derived.warts === X.ACH.length && !g.wish('warts'), 'a wish for looks gives every wart there is, once');
 }
 // One name brings a drum machine. It plays under the song, and the song itself knows nothing about it.
 {
@@ -509,6 +510,7 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     S = g.state;
   S.life.made = 1e14;
   S.genes.hat1 = 1;
+  S.flags.egg = 1; // hats are put on in the egg
   g.giveHat('top');
   g.wear('top', true);
   g.recalc();
@@ -2124,7 +2126,7 @@ seed = dice;
       () => Math.random() < 0.2 && (g.metamorphose(), g.hatch(one(['you', 'surinam', 'glass']), one(['garden', 'desert', 'frozen']), one([0, some()]))),
       () => Math.random() < 0.2 && g.refund(),
       () => (S.cool = {}),
-      () => g.wear(one(['top', 'snail']), Math.random() < 0.5)
+      () => ((S.flags.egg = 1), g.wear(one(['top', 'snail']), Math.random() < 0.5), (S.flags.egg = 0))
     ];
     for (let i = 0; i < 700 && !said; i++) {
       const f = one(ACTS);
@@ -3402,8 +3404,10 @@ seed = dice;
   ok(S.hats.propeller && head() === 'propeller' && g.derived.hatSlots === 0, 'a propeller after 250, and it is on your head although there is no room for a hat');
   const sums = () => ['income', 'click', 'all', 'toadMul', 'specialEvery', 'offRate'].map(k => g.recalc()[k]).join(),
     was = sums();
+  ok(g.wear('propeller', false) === false && on(), 'hats are for life: not even this one comes off before you are an egg');
+  S.flags.egg = 1;
   g.wear('propeller', false);
-  ok(!on() && S.hats.propeller, 'you can take it off');
+  ok(!on() && S.hats.propeller, 'there you can take it off');
   ok(sums() === was, 'it changes no number');
   g.wear('propeller', true);
   for (let i = 0; i < 4; i++) g.tick(1);
@@ -3419,6 +3423,11 @@ seed = dice;
     ok(on() && S.worn.filter(q => q !== 'propeller').length === Math.min(2, S.worn.length - 1) && S.worn.includes(h), 'it is never pushed off and never pushes another one off: ' + head());
   }
   ok(S.worn.length === 3, 'two hats and a propeller');
+  S.flags.egg = 0;
+  const kept = head(),
+    all = sums();
+  for (const h of Object.keys(S.hats)) ok(g.wear(h, !S.worn.includes(h)) === false, 'nobody changes hats in the middle of a life: ' + h);
+  ok(g.giveHat('bowl') && head() === kept && sums() === all, 'and a new one waits for the next: ' + head());
   S.life.made = S.run.made = 1e12;
   ok(g.metamorphose(), 'a new life');
   g.hatch('you', 'garden');

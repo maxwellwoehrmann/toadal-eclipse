@@ -1,6 +1,7 @@
 /* The menu on three lily pads (js/title.js has the contract).
    Three leaves float in front of him, each with its word cut out and laid on it. Behind him, on the far side, the name of the game stands in the water: the lower word has
    a leaf under every letter, as everybody has here, and the upper one stands on the lower one's heads, as they do as well when there are too many of them.
+   Nowhere but in the garden are there lily pads: in every other pond the three are whatever one sits on there (KINDS), the same as in the life he is living.
    What is painted: workshop/paper/things/title-pads.js. The letters of the name are the ones the game writes it with (TE.cut), each painted once. */
 (function (root) {
   'use strict';
@@ -20,6 +21,18 @@
     [['T', 0, -1.6, 0, 1.06], ['o', -7, 1.4, 0, 1], ['a', 6, -1.4, 0, 1], ['d', 5, 1.2, 0, 1], ['\ue061', 6, 1.5, 0, 1], ['l', 7, -1.5, 0, 1]],
     [['E', 0, 1.2, 0, 1.06], ['c', 6.5, -1.6, 0, 1], ['\ue06c', 5, 1.3, 0, 1], ['\u0131', 6, -0.8, 0, 1], ['p', 6, 1.4, -26, 1], ['s', 7, -1.5, 0, 1], ['e', 5, 1.4, 0, 1]]
   ];
+
+  // In the other places: which of the things there it is (a pond cuts them by a number, V.pad), and whether its word is of dark paper
+  const KINDS = {
+    drain: { play: [0.9, 0], settings: [0.34, 0], guide: [-0.5, 0] },
+    golf: { play: [-0.5, 0], settings: [0.34, 0], guide: [0.9, 0] },
+    forest: { play: [0.3, 1], settings: [0.34, 1], guide: [0.6, 1] },
+    desert: { play: [0.28, 1], settings: [-0.5, 1], guide: [0.6, 1] },
+    moat: { play: [-0.5, 0], settings: [0.34, 0], guide: [0, 0] },
+    frozen: { play: [-0.5, 1], settings: [0, 1], guide: [0.9, 1] },
+    tarn: { play: [0.28, 0], settings: [-0.5, 0], guide: [0.34, 0] }
+  };
+  const kind = p => (KINDS[TE.game.state.pond] || {})[p.id];
 
   const PLAIN = { '\ue061': 'a', '\ue06c': 'l', '\u0131': 'i' }; // the old look has another font, and that knows nothing of these
   // The leaves are the first thing anybody sees, and so is the Moon on the i
@@ -193,17 +206,38 @@
     if (going) c.restore();
   }
 
+  // What one sits on in this pond, with the word on it, all on one canvas: { key, cv, z }. Nothing in the garden, that has leaves of its own.
+  function made(p) {
+    const N = TE.paperPond.now,
+      it = kind(p);
+    if (!it || !N || !N.kind.pad || !TE.cut.ground) return null;
+    const z = Math.ceil(p.s / 8) * 8,
+      half = N.q.b && N.q.k > 0.5 ? N.q.b : N.q.a,
+      key = [N.pond, half, z, V.dpr, font, p.text, !!TE.cut.paper].join();
+    if (p.own && p.own.key === key) return p.own;
+    const cv = document.createElement('canvas'),
+      c = cv.getContext('2d');
+    cv.width = Math.ceil(z * 2.6 * V.dpr);
+    cv.height = Math.ceil(z * 1.5 * V.dpr);
+    c.setTransform(V.dpr, 0, 0, V.dpr, cv.width / 2, z * 0.78 * V.dpr);
+    V.pad(c, 0, 0, z, it[0], 'near');
+    const high = Math.min(z * 0.44, (z * 136) / TE.cut.width(c, p.text, 100));
+    c.scale(1, 0.86); // it lies there
+    TE.cut.text(c, 0, high * 0.36, p.text, high, 'cream', { pale: it[1] });
+    return (p.own = { key, cv, z });
+  }
   // The same leaf with some water over it: its own picture, dyed with what lies on top. Kept until the hour or the size is another.
-  function drowned(p, id, s) {
-    const [z, col] = [Math.ceil(s / 8) * 8, TE.paperPond.now ? TE.paperPond.now.key : ''],
-      key = [id, z, V.dpr, Math.round(V.t / 90), col].join();
+  function drowned(p, id, s, own) {
+    const [z, col] = [own ? own.z : Math.ceil(s / 8) * 8, TE.paperPond.now ? TE.paperPond.now.key : ''],
+      key = [own ? own.key : id, z, V.dpr, Math.round(V.t / 90), col].join();
     if (p.wet && p.wet.key === key) return p.wet;
     const cv = document.createElement('canvas'),
       c = cv.getContext('2d');
-    cv.width = Math.ceil(z * 2.3 * V.dpr);
-    cv.height = Math.ceil(z * 1.3 * V.dpr);
+    cv.width = own ? own.cv.width : Math.ceil(z * 2.3 * V.dpr);
+    cv.height = own ? own.cv.height : Math.ceil(z * 1.3 * V.dpr);
     c.setTransform(V.dpr, 0, 0, V.dpr, cv.width / 2, z * 0.78 * V.dpr);
-    if (!TE.sheets.draw(c, id, 0, 0, z, { units: 100, z: 'hero', u: 0.5 })) return null;
+    if (own) laid(c, own);
+    else if (!TE.sheets.draw(c, id, 0, 0, z, { units: 100, z: 'hero', u: 0.5 })) return null;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'source-atop';
     c.globalAlpha = 0.74;
@@ -212,12 +246,15 @@
     return (p.wet = { key, cv, z });
   }
 
+  const laid = (c, q) => c.drawImage(q.cv, -q.cv.width / 2 / V.dpr, -q.z * 0.78, q.cv.width / V.dpr, q.cv.height / V.dpr);
+
   // The leaves, in front of everything, the reeds as well.
   function leaves(c, W, H, U) {
     if (!L || !T.on || T.stage === '' || !pads.length) return;
     for (const p of pads) {
       if (p.gone) continue;
       const id = 'title.pads.' + p.art,
+        own = made(p),
         b = bob(p, V.t),
         s = p.s * (1 + 0.035 * p.tip - 0.06 * clamp(p.dip)),
         x = p.x + p.dx + (V.calm ? 0 : Math.sin(V.t * p.beat * 0.43 + p.off * 2) * p.s * 0.012),
@@ -227,11 +264,12 @@
         deep = soft(ramp(p.dip, 0.28, 1.35)),
         o = { units: 100, z: 'hero', u: x / W },
         w = p.s * 0.018 + 1;
-      if (!TE.sheets.has(id)) {
+      if (!own && !TE.sheets.has(id)) {
         // it is on its way, or it never comes: then one like all the others, with the word on it
-        if (TE.sheets.coming(id)) continue;
-        V.pad(c, x, y, rx, 0.3 * p.beat, 'near');
-        TE.cut.text(c, x, y + p.s * 0.1, p.text, p.s * 0.36, 'cream', { pale: 0 });
+        const it = kind(p);
+        if (!it && TE.sheets.coming(id)) continue;
+        V.pad(c, x, y, rx, it ? it[0] : 0.3 * p.beat, 'near');
+        TE.cut.text(c, x, y + p.s * 0.1, p.text, p.s * 0.36, 'cream', { pale: it ? it[1] : 0 });
         continue;
       }
       // where it touches the water
@@ -242,20 +280,20 @@
         c.fillStyle = '#efdfae';
         for (const [m, l, far] of [[1.75, 1.02, 0], [0.12, 0.44, 0.03], [3.5, 0.46, 0.02], [4.75, 0.5, 0.02]]) sliver(c, x, y + p.s * 0.015, rx * (1.06 + 0.07 * p.lit + far), ry * (1.1 + 0.13 * p.lit + far), m - l * p.lit, m + l * p.lit, w * 1.15);
       }
-      TE.sheets.draw(c, id + '.shadow', x - p.s * 0.02 * (1 - deep), y + p.s * 0.034 * (1 - deep), s, { ...o, alpha: 0.5 * (1 - deep) });
+      if (!own) TE.sheets.draw(c, id + '.shadow', x - p.s * 0.02 * (1 - deep), y + p.s * 0.034 * (1 - deep), s, { ...o, alpha: 0.5 * (1 - deep) });
       c.save();
       c.translate(x, y);
       c.rotate(p.tilt + (V.calm ? 0 : Math.sin(V.t * p.beat * 0.8 + p.off + 1) * 0.011));
       const tall = 1 + 0.02 * b + 0.1 * p.tip;
       if (deep > 0.01) {
         // somebody is standing on it: the water comes over it from the front, and as far as it has come one sees the leaf through it
-        const q = drowned(p, id, s),
+        const q = drowned(p, id, s, own),
           k = s / (q ? q.z : 1),
           line = ry * (1.25 - 2.5 * deep);
         if (q) {
           c.save();
           c.scale(k, k * tall);
-          c.drawImage(q.cv, -q.cv.width / 2 / V.dpr, -q.z * 0.78, q.cv.width / V.dpr, q.cv.height / V.dpr);
+          laid(c, q);
           c.restore();
         }
         const side = Math.sqrt(Math.max(0, 1 - Math.pow(Math.min(0, line / ry), 2))) * rx,
@@ -278,7 +316,10 @@
         c.clip();
       }
       c.scale(1, tall);
-      if (deep < 1) TE.sheets.draw(c, id, 0, 0, s, o);
+      if (deep < 1 && own) {
+        c.scale(s / own.z, s / own.z);
+        laid(c, own);
+      } else if (deep < 1) TE.sheets.draw(c, id, 0, 0, s, o);
       c.restore();
     }
   }

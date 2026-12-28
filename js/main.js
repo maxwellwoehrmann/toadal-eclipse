@@ -579,10 +579,13 @@
         if (D.warts < 3) U.refresh();
       })
       .on('hat', h => {
-        voice(h.say || (h.id === 'leaf' ? 'You have a leaf on your head. It is a hat now.' : `You have a new hat. ${h.name}.`), { p: 3 });
+        voice(h.say || (h.id === 'leaf' ? 'You have a leaf on your head. It is a hat now.' : `You have a new hat. ${h.name}.${!S.flags.egg && D.hatSlots && once('hatlife') ? ' It is for the next life.' : ''}`), { p: 3 });
       })
       .on('wear', () => {
         V.hero.hats = S.worn;
+      })
+      .on('wish', what => {
+        if (what === 'warts') V.hero.warts = D.warts;
       })
       .on('star', p => voice(`A star, for ${p.pond.name.toLowerCase()}. ${p.pond.stars[p.i].does}.`, { p: 2 }))
       .on('parcel', openParcel)

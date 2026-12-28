@@ -414,6 +414,13 @@
         checkMarks();
         return true;
       }
+      if (what === 'warts') {
+        const left = X.ACH.filter(a => !S.ach[a.id]);
+        for (const a of left) S.ach[a.id] = 1;
+        recalc();
+        if (left.length) emit('wish', what);
+        return !!left.length;
+      }
       if (what === 'giga') return R.armies();
     }
     const noWeather = () => x('never.rain') > 1 || wetPond(); // where it never rains, or never stops, nobody sells you more of it
@@ -890,7 +897,9 @@
     function squeeze() {
       while (S.worn.filter(h => !free(h)).length > D.hatSlots) S.worn.splice(S.worn.findIndex(h => !free(h)), 1);
     }
+    // Hats are for life: what you hatch in stays on until you are an egg again. Or one would put on the cone to buy toads, and the bobble hat to go to bed.
     function wear(id, onHead) {
+      if (!S.flags.egg) return false;
       S.worn = S.worn.filter(h => h !== id);
       if (onHead && S.hats[id]) {
         S.worn.push(id);
@@ -898,6 +907,7 @@
       }
       recalc();
       emit('wear');
+      return true;
     }
 
     /* ---------- the king, and a little later the queen ---------- */

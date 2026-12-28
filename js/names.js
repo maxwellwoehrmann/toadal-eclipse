@@ -29,7 +29,8 @@
     __proto__: null,
     toadlikefly: [g => g.wish('flies'), 'There. Nobody has counted them.', 'You have that many already.'],
     toadstretchtongue: [g => g.wish('stretch'), 'Something has clicked. It is probably fine.', 'It does not go any further.'],
-    toadgogiga: [g => g.wish('giga'), 'They have all brought friends.', 'They are all here already.']
+    toadgogiga: [g => g.wish('giga'), 'They have all brought friends.', 'They are all here already.'],
+    toadispretty: [g => g.wish('warts'), 'All of them, at once. They suit you.', 'There is no room for any more.']
   };
   let last = [null, ''];
   // It is asked in every frame.

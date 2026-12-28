@@ -1095,7 +1095,7 @@
     } else P.innerHTML = '';
     H.innerHTML = '';
     if (D.hatSlots) {
-      H.append(el('h2', '', 'And on your head?'), hatPicker(true));
+      H.append(el('h2', '', 'And on your head? <small>It stays on for the whole life</small>'), hatPicker(true));
     }
     rows().forEach((r, i) => {
       if (was[i] >= 0) r.scrollLeft = was[i];
@@ -1119,11 +1119,12 @@
       const own = S.hats[h.id],
         on = S.worn.includes(h.id);
       if (small && !own) continue;
-      const n = el(
-        'button',
-        'hat' + (on ? ' on' : '') + (own ? '' : ' no'),
-        `<canvas></canvas><b>${own ? esc(h.name) : 'Not yet'}</b><small>${esc(own ? h.does : h.from || HAT_FROM[h.id] || '')}</small>${own && !small ? `<em>${esc(h.joke)}</em>` : ''}`
-      );
+      const kept = own && !S.flags.egg, // it is on for life, or it is not
+        n = el(
+          'button',
+          'hat' + (on ? ' on' : '') + (own ? '' : ' no') + (kept ? ' kept' : ''),
+          `<canvas></canvas><b>${own ? esc(h.name) : 'Not yet'}</b><small>${esc(own ? h.does : h.from || HAT_FROM[h.id] || '')}</small>${own && !small ? `<em>${esc(h.joke)}</em>` : ''}`
+        );
       n.setAttribute('aria-pressed', on);
       n.dataset.h = h.id;
       paint(n.firstChild, 64, 54, c => {
@@ -1140,8 +1141,16 @@
       });
       if (!own) shadow(n.firstChild);
       n.onclick = () => {
-        if (!own) return TE.audio.sfx('no');
-        g.wear(h.id, !on);
+        if (!own || !g.wear(h.id, !on)) {
+          TE.audio.sfx('no');
+          const t = n.querySelector('small'); // said on the hat itself: on a busy evening the voice would come to it far too late
+          if (kept && !n.told) {
+            const was = t.textContent;
+            t.textContent = on ? 'It stays on. Hats are for life.' : 'Hats are for life. You can wear it in the next one.';
+            n.told = setTimeout(() => ((t.textContent = was), (n.told = 0)), 2600);
+          }
+          return;
+        }
         TE.audio.sfx('plop', { size: 0.7 });
         sig.you = '';
         sig.egg = '';
@@ -1188,7 +1197,7 @@
           el(
             'h2',
             '',
-            `Hats <small>${D.hatSlots ? 'you may wear ' + ['none', 'one', 'two', 'three', 'four'][D.hatSlots] : Object.keys(S.hats).every(h => X.HAT[h] && X.HAT[h].free) ? 'this one needs no room' : S.hats.propeller ? 'no room for them yet. The beanie needs none' : 'you have nowhere to put them yet'}</small>`
+            `Hats <small>${D.hatSlots ? 'room for ' + ['none', 'one', 'two', 'three', 'four'][D.hatSlots] + '. Chosen in the egg, worn for life' : Object.keys(S.hats).every(h => X.HAT[h] && X.HAT[h].free) ? 'this one needs no room' : S.hats.propeller ? 'no room for them yet. The beanie needs none' : 'you have nowhere to put them yet'}</small>`
           ),
           hatPicker()
         );
