@@ -81,7 +81,10 @@
   const shapes = {},
     shape = id => cutOut.shape(id) || shapes[id] || (shapes[id] = { top: Math.max(...outline(id)), deep: clamp(-(LOOKS[id].eye || { y: -80 }).y / 100 - 0.22, 0.04, 0.34) }),
     tall = q => (q.giga ? shape(q.id).top : TALL),
-    stout = id => clamp(Math.pow(TALL / shape(id).top, 0.8), 0.9, 1.3); // whoever is low and broad may be a little larger for it
+    stout = id => clamp(Math.pow(TALL / shape(id).top, 0.8), 0.9, 1.3), // whoever is low and broad may be a little larger for it
+    // But one who lies on top of the rise has her feet up there as well, and so all of her is to be seen, and hers go a long way: beside the others she
+    // is no broader than they are at the shoulders.
+    beside = id => (shape(id).lies ? 0.68 / shape(id).wide : stout(id));
   // How high up somebody may reach just there: never in front of the Moon, and never behind the count.
   function roof(x, half) {
     const m = V.moon,
@@ -100,19 +103,28 @@
     const n = list.length,
       { W, U } = V,
       room = V.lane ? 24 : 0,
-      here = list.map(q => q.spot),
-      rows = [BACK, FRONT].map(row => row.filter(i => here.includes(i))),
-      two = rows[1].length > 0,
+      two = list.some(q => FRONT.includes(q.spot)),
+      flat = q => !q.hill && !!shape(q.id).lies,
+      rows = [BACK, FRONT].map(row => row.filter(i => list.some(q => q.spot === i && !flat(q)))),
       ground = V.hz * V.H,
       out = {};
+    // Whoever lies there is so flat that nobody behind them minds, so they are in front if there are two rows. And they do not mind being under the
+    // Moon, where there is no room for anybody tall.
+    for (const q of list.filter(flat)) {
+      const row = rows[two ? 1 : 0],
+        far = i => Math.abs(across(two ? TWO : ONE, row.length + 1, i) - V.moon.x);
+      let at = 0;
+      for (let i = 1; i <= row.length; i++) if (far(i) < far(at)) at = i;
+      row.splice(at, 0, q.spot);
+    }
     for (const { id, spot, k, hill } of list) {
       const { top: up, deep } = hill ? { top: TALL, deep: 0.34 } : shape(id),
-        front = FRONT.includes(spot),
+        front = rows[1].includes(spot),
         row = rows[front ? 1 : 0],
         at = across(front ? TWO : ONE, row.length, row.indexOf(spot)),
         x = at * (W - room * at),
         base = ground - U * (two ? (front ? 0.012 : 0.086) : 0.004),
-        want = U * (LARGE[n] || 0.262 - 0.0095 * (n - 6)) * k * (hill ? 1 : stout(id)),
+        want = U * (LARGE[n] || 0.262 - 0.0095 * (n - 6)) * k * (hill ? 1 : beside(id)),
         top = roof(x, want * 0.4) + (front ? U * 0.066 : 0),
         high = Math.max(U * 0.08, base - top);
       let z = want,
@@ -122,8 +134,88 @@
       out[id] = { x: clamp(x, z * 0.4, W - z * 0.4), y: base + hide * z, z, hide, front, base, broad: z * 0.84 };
     }
     // and nobody has more than its share of the horizon
-    for (const a in out) for (const b in out) if (a !== b && out[a].front === out[b].front) out[a].broad = Math.min(out[a].broad, Math.max(U * 0.1, Math.abs(out[a].x - out[b].x) * 0.62));
+    const share = () => {
+      for (const a in out) for (const b in out) if (a !== b && out[a].front === out[b].front) out[a].broad = Math.min(out[a].broad, Math.max(U * 0.1, Math.abs(out[a].x - out[b].x) * 0.62));
+    };
+    share();
+    apart(list, out);
+    share();
     return out;
+  }
+  // Is somebody of this kind there, so far from its middle and its feet, in shares of its size?
+  function within(id, x, y, hill) {
+    if (hill) {
+      const { a, b } = dome(hill.z, hill.hide, hill.broad),
+        up = -(y + hill.hide) * hill.z; // over the edge of the bank
+      return up > 0 && up < b && Math.abs(x * hill.z) < a * 1.04 * Math.sqrt(1 - (up / b) ** 2);
+    }
+    const { rim, wide, top } = shape(id);
+    if (rim && (Math.abs(x) > wide || y > 0.3 || -y > top)) return false;
+    if (!rim) return Math.abs(x) < 0.6 && y < 0 && -y < outline(id)[Math.round(x * 50) + 30];
+    let is = false;
+    for (let i = 0, j = rim.length - 1; i < rim.length; j = i++) {
+      const [ax, ay] = rim[i],
+        [bx, by] = rim[j];
+      if (ay <= y !== by <= y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) is = !is;
+    }
+    return is;
+  }
+  const eyesOf = id => {
+    const e = LOOKS[id].eye || { x: 27, y: -80 };
+    return shape(id).eyes || [[-e.x / 100, e.y / 100], [e.x / 100, e.y / 100]];
+  };
+  const before = (P, a, b, hill) => eyesOf(a).some(e => within(b, (P[a].x + e[0] * P[a].z - P[b].x) / P[b].z, (P[a].y + e[1] * P[a].z - P[b].y) / P[b].z, hill && P[b]));
+  // Who cannot see out, for the tests. list: [{ id, hill }], P: what places() has said.
+  function blind(list, P) {
+    const up = q => ((q.hill ? TALL : shape(q.id).top) - P[q.id].hide) * P[q.id].z,
+      line = list.slice().sort((a, b) => (P[a.id].front ? 1 : 0) - (P[b.id].front ? 1 : 0) || up(b) - up(a));
+    return line.filter((q, i) => !q.hill && line.slice(i + 1).some(o => before(P, q.id, o.id, o.hill))).map(q => q.id);
+  }
+  // Everybody can see out. Whoever sits in front of somebody's eyes moves over a little, and so does the other, and he keeps his head down; and if
+  // that is not enough he is a little smaller, but not by much.
+  function apart(list, out) {
+    const { W, U } = V,
+      who = list.map(q => q.id),
+      hill = {},
+      first = {},
+      up = id => (hill[id] ? TALL : shape(id).top) - out[id].hide,
+      high = id => up(id) * out[id].z,
+      // in front of the Moon there is no room, and none behind the count
+      room = (id, x) => Math.max(U * 0.08, out[id].base - roof(x, out[id].z * 0.4) - (out[id].front ? U * 0.066 : 0));
+    for (const q of list) hill[q.id] = q.hill;
+    for (const id of who) first[id] = { z: out[id].z, x: out[id].x };
+    for (let pass = 0; pass < 24; pass++) {
+      const line = who.slice().sort((a, b) => (out[a].front ? 1 : 0) - (out[b].front ? 1 : 0) || high(b) - high(a));
+      let clear = true;
+      for (let i = 0; i < line.length; i++)
+        for (let j = i + 1; j < line.length; j++) {
+          const a = out[line[i]],
+            b = out[line[j]];
+          if (hill[line[i]] || !before(out, line[i], line[j], hill[line[j]])) continue;
+          clear = false;
+          const way = Math.sign(b.x - a.x || first[line[j]].x - W / 2 || 1),
+            step = U * 0.011,
+            move = (id, by) => {
+              const o = out[id],
+                x = clamp(clamp(o.x + by, first[id].x - U * 0.09, first[id].x + U * 0.09), o.z * 0.4, W - o.z * 0.4);
+              if (room(id, x) >= Math.min(high(id), up(id) * first[id].z * 0.8)) o.x = x; // but not to where it would have to be a dwarf
+            };
+          move(line[j], way * step);
+          move(line[i], -way * step);
+          if (hill[line[j]]) continue; // there have to be five hundred of them on it
+          b.hide = Math.max(b.hide, Math.min(shape(line[j]).deep * 0.6, b.hide + 0.01)); // his face is still to be seen himself
+          if (pass > 2) b.z = Math.max(first[line[j]].z * 0.7, b.z * 0.975);
+          b.y = b.base + b.hide * b.z;
+        }
+      if (clear) break;
+    }
+    // and still nobody is in front of the Moon, or behind the count
+    for (const id of who) {
+      const o = out[id];
+      if (high(id) > room(id, o.x)) o.z = room(id, o.x) / up(id);
+      o.y = o.base + o.hide * o.z;
+      o.broad = o.z * 0.84;
+    }
   }
   // Which kinds have a hill: those that somebody is in charge of. Its own kind first; of the other one it has in it there is only half.
   const inCharge = {}; // kind: the rare that is in charge of it
@@ -2593,7 +2685,7 @@
     });
   }
 
-  TE.giants = { row, lick, seat, all, of, watch, pose, away, thud, bed, offer, places, sitting, outline, standing, grownBy, shape };
+  TE.giants = { row, lick, seat, all, of, watch, pose, away, thud, bed, offer, places, blind, sitting, outline, standing, grownBy, shape };
   // Is one of them behind this place? It may sit behind the bank, or have stepped out in front of it for a while (acts-a.js).
   TE.giants.behind = (x, y) => {
     const inside = (id, X, foot, z) => {

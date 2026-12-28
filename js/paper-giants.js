@@ -43,7 +43,9 @@
       chin = (-Math.max(...A.mouth.corners.map(q => q[1])) * k) / 100,
       // she lies there, and her face is what is furthest down. So she lies on top of the rise, and not behind it
       deep = TE.sheetTable.things[id + '.L.body'] ? clamp(chin - 0.09, 0.04, 0.34) : (-(A.mouth.root[1] + 8) * k) / 100;
-    return (shapes[id] = { line, top: Math.max(...line), deep, wide: (Math.max(...L.map(q => Math.abs(q[0]))) * k) / 100 });
+    const rim = L.map(q => [(q[0] * k) / 100, (q[1] * k) / 100]),
+      eyes = A.eyes.flatMap(e => [-0.8, 0, 0.8].map(u => [((e[0] + u * (e[2] || 10)) * k) / 100, (e[1] * k) / 100]));
+    return (shapes[id] = { line, rim, eyes, lies: deep < 0, top: Math.max(...line), deep, wide: Math.max(...rim.map(q => Math.abs(q[0]))) });
   };
 
   /* ---------- the large sheet ---------- */

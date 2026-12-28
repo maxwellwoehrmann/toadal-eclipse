@@ -2216,6 +2216,8 @@ seed = dice;
   for (const f of [...files.slice(0, files.indexOf('light')), 'paper-giants', 'giants']) require(J(f + '.js')); // everybody who draws a toad
   const V = TE.scene,
     kinds = X.ABILITIES.map(q => q.id);
+  let seen = 0,
+    hidden = 0;
   for (const [W, H, hudW, hudH] of [[390, 380, 230, 62], [360, 300, 240, 62], [840, 800, 390, 93], [760, 414, 390, 93], [476, 390, 300, 62], [1400, 1100, 420, 93]]) {
     const U = Math.min(W, H * 1.15),
       at = `${W} by ${H}`;
@@ -2228,6 +2230,9 @@ seed = dice;
         const P = TE.giants.places(kinds.slice(0, k).map((id, spot) => ({ id, spot, hill: spot % 4 === 3, k: spot % 4 === 3 ? 1 : 1.2 * TE.giants.grownBy(lv) }))),
           list = Object.entries(P).map(([id, p]) => ({ ...p, up: kinds.indexOf(id) % 4 === 3 ? 0.985 : TE.giants.shape(id).top }));
         ok(list.length === k, `${at}: there is a place for each of ${k}`);
+        const blind = TE.giants.blind(kinds.slice(0, k).map((id, spot) => ({ id, hill: spot % 4 === 3 })), P);
+        seen += k;
+        hidden += blind.length;
         ok(new Set(list.map(p => Math.round(p.x) + (p.front ? 'f' : 'b'))).size === k, `${at}: ${k} giga frogs, and no two in one place`);
         for (const p of list) {
           const top = p.base - (p.up - p.hide) * p.z,
@@ -2246,6 +2251,7 @@ seed = dice;
       ok(room.every(q => q.every(isFinite) && q[1] < 1), `${at}: and all of them above the ground`);
     }
   }
+  ok(hidden <= seen * 0.02, `somebody sits in front of the eyes of ${hidden} of ${seen} giga frogs`);
   Object.assign(TE, had);
 }
 // 10a. The shop. What it says about a doubling, a stretch or a wait is true to the last fly.
