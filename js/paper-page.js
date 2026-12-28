@@ -862,9 +862,10 @@
       box = q => [q.l, q.t, q.r, q.b],
       said = [],
       find = (l, q) => nearest(q ? [...l, q] : l, y, x - half, x + half, a, b, TE.scene.clear + a, (q && y < q[3] ? q[1] : TE.scene.H) - b, null), // q: your face, and further down than that there are buttons
-      fresh = TE.scene.pops.filter(p => p.rank > 1 && p._no === undefined); // whatever has been said just now, and has not been painted yet
-    for (const { x, y, text, size: z } of fresh) {
-      const w = across(c, String(text), z) + IN * z + 3;
+      fresh = TE.scene.pops.filter(p => p.rank > 1 && p._no === undefined && !TE.scene.spare(p)); // whatever has been said just now, and has not been painted yet
+    for (const { x, y, text, size } of fresh) {
+      const z = TE.scene.small(size),
+        w = across(c, String(text), z) + IN * z + 3;
       said.push([x - w, y - z * 0.98, x + w, y + z * 0.32]);
     }
     // Not across your eyes, and if that cannot be, not across your mouth. What you catch yourself makes way for it (place), so that comes last.
@@ -900,14 +901,15 @@
   // toads catch, which is written small and was lost among the flies by day. What you catch in a hurry is one number that grows and comes along, so it is asked again.
   function pop(c, p) {
     if (!on) return false;
+    const large = TE.scene.small(p.size);
     if (p._for !== p.text) {
       p._for = p.text;
-      if (!p._strip) p._strip = p.prize || line(p.text, p.y) || (TE.paperActs2 && TE.paperActs2.over(p)) ? 1 : onYou(p.x, p.y) || onThem(p) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
+      if (!p._strip) p._strip = p.prize || line(p.text, p.y) || (TE.paperActs2 && TE.paperActs2.over(p)) ? 1 : onYou(p.x, p.y) || onThem(p) ? 2 : large < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
     }
-    const z = p.size * TE.cut.size(p.t / p.life),
+    const z = large * TE.cut.size(p.t / p.life),
       sign = p._strip !== null;
     const alone = p.rank < 2,
-      off = place(c, p, p.x + p.dx, p.y + p.dy, String(p.text), p.size, sign, p.top || 0, alone);
+      off = place(c, p, p.x + p.dx, p.y + p.dy, String(p.text), large, sign, p.top || 0, alone);
     if (!alone) p.y += off;
     word(c, p.x + p.dx, p.y + p.dy + (alone ? off : 0), p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
     if (p.t > p.life * 0.9 && lines.has(p)) lines.get(p).soon = true; // it is as good as gone, so nobody has to make way for it any more
@@ -918,6 +920,7 @@
   function aside(o, x, y, text, z) {
     if (!on) return y;
     const V = TE.scene;
+    z = V.small(z);
     o._aside = (o._aside || 0) + place(V.cv.getContext('2d'), o, x, y + (o._aside || 0), text, z, false, V.clear + z);
     asked = lines.get(o);
     return y + o._aside;
@@ -960,7 +963,8 @@
     asked = null;
     if (s) {
       if (o.going) return lines.delete(s), 0;
-      s.y += d = place(c, s, x, y, text, s.size, false, x - across(c, text, s.size) < V.hudW ? V.hudH + s.size : s.size);
+      const large = V.small(s.size);
+      s.y += d = place(c, s, x, y, text, large, false, x - across(c, text, large) < V.hudW ? V.hudH + large : large);
       q = lines.get(s);
     } else if (!q && !o.going && z >= 22 && o.lift !== 0 && o !== spawn && c.globalAlpha > 0.3) {
       const m = c.getTransform(),
@@ -1176,7 +1180,7 @@
     if (!on) return false;
     const { W, H, U } = TE.scene;
     if (t <= 0 || gone >= RIP) return true;
-    let z = clamp(U * 0.056, 20, 46),
+    let z = TE.scene.small(clamp(U * 0.056, 20, 46)),
       ty = top + z * 0.7,
       words,
       s;
@@ -1204,7 +1208,8 @@
       open = clamp(t / 0.13),
       write = () => {
         words.forEach((q, i) => word(c, L.x, ty + i * z * s, q, z * s, '#fff6d6', { strip: 2 })); // your tongue may be behind it
-        word(c, L.x, ty + (words.length - 1) * z * s + z * 0.76, TE.dist(L.mark.m), z * 0.62, '#fff6d6', { strip: 2 });
+        const far = TE.scene.words ? Math.max(11, z * 0.62) : z * 0.62;
+        word(c, L.x, ty + (words.length - 1) * z * s + (TE.scene.words ? far * 1.3 : z * 0.76), TE.dist(L.mark.m), far, '#fff6d6', { strip: 2 });
       };
     c.globalAlpha = 1;
     if (gone <= 0 || TE.scene.calm) {

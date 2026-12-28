@@ -693,7 +693,8 @@
         c.globalAlpha = 1;
       }
       if (!drops.length) return;
-      const cv = label(each, z, t.best ? GOLD : CREAM);
+      if (V.words > 1) return;
+      const cv = label(each, V.small(z), t.best ? GOLD : CREAM);
       for (const d of drops) if (d.wait <= 0) stamp(c, cv, d.x, d.y, d.k * (0.5 + 0.5 * eOut(Math.min(1, d.t / 0.12))));
     };
   }
@@ -900,8 +901,8 @@
       // a count, so that nobody has to jump in; and what to do, for whoever has not done it yet
       const l = left(list[0]),
         z = clamp(U * 0.05, 18, 40),
-        say = (text, z, col) => V.text(c, clamp(x, text.length * z * 0.28 + 8, W - text.length * z * 0.28 - 8), y + r * 1.38 + z, text, z, col);
-      const told = TE.acts.speaking && TE.acts.speaking(); // it says so on the water already (acts.js)
+        say = (text, z, col) => V.text(c, clamp(x, text.length * z * 0.28 + 8, W - text.length * z * 0.28 - 8), y + r * 1.38 + V.small(z), text, z, col);
+      const told = V.words > 1 || (TE.acts.speaking && TE.acts.speaking()); // it says so on the water already (acts.js)
       if (note && V.t - note.t < 0.45) say(note.text, z * 0.8, '#bfe0d3');
       else if (green && !told && !hits && !closed && left(list[4]) > 0) say('tap on the beat', z, CREAM);
       else if (l > 0 && l < gap * 2) say(l > gap ? 'three' : 'four', z * (1 + 0.15 * ((l / gap) % 1)), CREAM);
@@ -1503,6 +1504,7 @@
   });
   // One number for each of them, and it grows.
   V.join('front', (c, W, H, U) => {
+    if (V.words > 1) return;
     for (const ch of strands) {
       if (!ch.n || !ch.sum) continue;
       const f = ch.list[ch.list.length - 1],

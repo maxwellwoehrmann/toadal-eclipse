@@ -1211,6 +1211,7 @@
   /* ---------- the writing in the air ---------- */
   // The big ones have their place. The small ones make room for them, and for each other.
   function write(c, W, H, U) {
+    if (V.words > 1) return;
     const taken = [];
     function room(x, y, w, h, first) {
       x = clamp(x, w / 2 + 8, W - w / 2 - (V.lane ? 48 : 12));

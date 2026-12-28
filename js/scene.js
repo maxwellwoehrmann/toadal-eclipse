@@ -919,6 +919,8 @@
         weight: o.weight || 0, // 0: the fat letters. For whole sentences: 700
         prize: o.prize || 0, // what a landmark is worth. Nobody else says a number until it has been read
         rank: o.rank === undefined ? 2 : o.rank,
+        lick: !!o.lick, // it says what you have caught
+        need: o.need, // whether somebody who knows the game still wants to read it, where spare() would get that wrong
         dx: 0, // how far it still is from where it belongs
         dy: 0,
         vy: -S.U * (o.rise || 0.12)
@@ -945,6 +947,11 @@
     return Math.abs(d) > need ? 0 : d < 0 ? -need - d : need - d;
   }
   const prized = () => S.pops.some(p => p.prize);
+  // HOW MUCH IS WRITTEN (S.words). It is all there in any case, and paid, and only painted smaller or not at all, so it can be changed at any moment.
+  // small(z): how tall a letter of z is then. Every line on the pond goes through it here (pop1, bubble), so only whoever puts one line under another has to ask.
+  const small = z => (S.words ? Math.max(Math.min(z, 11), z * 0.65) : z),
+    // Somebody who knows the game does without whatever is not a sum, and without what each lick was worth.
+    spare = p => S.words > 1 && !(p.need === undefined ? p.rank > 1 && !p.lick && /^\+\d/.test(p.text) : p.need);
   function burst(x, y, n, cols, sp = 1, sz = 1) {
     if (S.calm) n = Math.ceil(n / 3);
     for (let i = 0; i < n && S.bits.length < 260; i++) {
@@ -977,10 +984,11 @@
     for (let n = 0; q && q.on && n < 12; n++) q = q.on;
     return q;
   };
-  function say(q, text, name, dur = 1.5) {
+  // asks: he wants an answer, so he is heard however little is written
+  function say(q, text, name, dur = 1.5, asks) {
     if (!text) return;
     S.says = S.says.filter(s => under(s.q) !== under(q)); // one at a time for everybody in a pile, or none of it can be read
-    S.says.push({ q, text, name, t: 0, dur });
+    S.says.push({ q, text, name, t: 0, dur, asks });
   }
 
   /* ---------- catching ---------- */
@@ -1161,7 +1169,7 @@
       col = r.gold || o.crit ? '#ffe27a' : o.still ? '#d6f7c0' : '#fff6d6',
       x = f.x,
       y = above(f, size);
-    if (r.gold) return TE.ui.travel(r.n, x, y, { size });
+    if (r.gold) return TE.ui.travel(r.n, x, y, { size, lick: r });
     after(BEAT, () => {
       const how = mine({ size: o.crit ? Math.max(size * 1.25, S.U * 0.068) : size, col, life: o.crit ? 1.1 : 0.85, lick: o });
       if (!o.crit) return addUp(x, y, r.n, how);
@@ -2986,14 +2994,14 @@
     }
     if (S.over) S.over(c, W, H, U);
     for (const p of S.pops) {
-      if (TE.paperPage.pop(c, p)) continue;
+      if (spare(p) || TE.paperPage.pop(c, p)) continue;
       const k = p.t / p.life,
         z = p.size * (k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : 1.1 - Math.min(0.1, (k - 0.12) * 0.5));
       c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
       pop1(c, p.x + p.dx, p.y + p.dy, p.text, z, p.col, 0.24, p.weight);
     }
     c.globalAlpha = 1;
-    for (const s of S.says) bubble(c, s);
+    for (const s of S.says) if (S.words < 2 || s.asks) bubble(c, s);
     if (!S.over) paint('top', c);
     if (S.ptr.in && S.ptr.mouse && !hidden) {
       const r = S.carry || S.strained || (S.whip && S.whip.by) ? 0 : S.whip ? stickAt() : reach(), // a hand that is full does not catch flies
@@ -3013,7 +3021,9 @@
     }
     c.restore();
   }
+  // keep.whole: it is as large as ever, however little is written
   function pop1(c, x, y, text, z, col, edge = 0.24, weight = 0, keep) {
+    if (S.words && c === S.c && edge && !(keep && keep.whole)) z = small(z); // what lies on a badge is as large as the badge
     if (TE.paperPage.on) return TE.paperPage.word(c, x, y, text, z, col, keep || edge);
     c.font = weight ? `${weight} ${z}px "Baloo 2",sans-serif` : `${z}px "Bagel Fat One","Baloo 2",sans-serif`;
     c.textAlign = 'center';
@@ -3031,7 +3041,7 @@
       at = place(q0),
       q = at !== q0 ? { ...q0, x: at.x, y: at.y, dropY: 0, size: (at.size || q0.size) * (at.tall || 1) } : q0,
       rider = S.toads.find(t => t.on === q0), // whoever is sitting on its head is not to be covered up
-      z = Math.max(13, S.U * 0.03),
+      z = small(Math.max(13, S.U * 0.03)),
       k = clamp(s.t / 0.1, 0, 1) * (s.t > s.dur - 0.2 ? (s.dur - s.t) / 0.2 : 1);
     c.font = `700 ${z}px "Baloo 2",sans-serif`;
     let w = c.measureText(s.text).width;
@@ -3225,6 +3235,8 @@
     birth,
     puffUp,
     pop,
+    small,
+    spare,
     text: pop1,
     smack,
     hit,

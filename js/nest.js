@@ -338,6 +338,7 @@
     s = Math.max(1, Math.ceil(s));
     return s >= 3600 ? TE.span(s) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
+  const WHOLE = { whole: true }; // it is as small as it is to be already
   function label(c, q) {
     const e = q.e,
       p = spot(q.i),
@@ -349,7 +350,8 @@
     if (a <= 0) return;
     let tall = 0;
     if (on) for (const h of V.hero.hats) tall += TE.toads.HAT_TALL[h] || 24;
-    const z = clamp(V.U * 0.036, 15, 26),
+    const large = clamp(V.U * 0.036, 15, 26),
+      z = V.words ? Math.max(12, large * (e.left ? 0.65 : 0.8)) : large, // what can be pressed stays larger
       y = on ? p.y - p.z * 0.3 - V.hero.size * (1.08 + tall / 100) : p.y - p.z * 1.12 - (q.i % 2 && [...eggs.values()].some(o => o.i === q.i - 1) ? z * 1.25 : 0), // two of them side by side do not say it on top of each other
       full = !e.left && R.full();
     if (
@@ -358,22 +360,22 @@
         ripe: !e.left,
         full,
         knock: V.t - (q.knockT || -9),
-        warm: q.done && V.t - q.done < 3,
+        warm: q.done && V.t - q.done < 3 && V.words < 2,
         saved: `−${+q.saved.toFixed(1)} s`,
-        since: V.t - q.savedAt
+        since: V.words < 2 ? V.t - q.savedAt : 99
       })
     )
       return;
     c.globalAlpha = a * V.seen;
     if (!e.left) {
       const beat = V.calm ? 0 : Math.max(0, 1 - (V.t - (q.knockT || -9)) / 0.4);
-      V.text(c, p.x, y, full ? 'No room' : 'Hatch', z * 1.16 * (1 + 0.12 * beat), full ? '#fff6d6' : '#ffe27a');
+      V.text(c, p.x, y, full ? 'No room' : 'Hatch', z * 1.16 * (1 + 0.12 * beat), full ? '#fff6d6' : '#ffe27a', undefined, 0, WHOLE);
     } else {
       const top = Math.max(z * 2, y),
         t = V.t - q.savedAt;
-      V.text(c, p.x, top, clock(left(e)), z, '#fff6d6');
-      if (q.done && V.t - q.done < 3) V.text(c, p.x, top - z * 1.05, 'as warm as it gets', z * 0.78, '#d6f7c0', 0.24, 700);
-      else if (t < 1.4) {
+      V.text(c, p.x, top, clock(left(e)), z, '#fff6d6', undefined, 0, WHOLE);
+      if (V.words < 2 && q.done && V.t - q.done < 3) V.text(c, p.x, top - z * 1.05, 'as warm as it gets', z * 0.78, '#d6f7c0', 0.24, 700, WHOLE);
+      else if (V.words < 2 && t < 1.4) {
         // and this is what your sitting on it has been good for
         c.globalAlpha = a * (1 - ramp(t, 1.05, 1.4));
         V.text(
@@ -382,7 +384,10 @@
           top - z * (1.05 + 0.25 * ramp(t, 0.9, 1.4)),
           `−${+q.saved.toFixed(1)} s`,
           z * 0.92 * (V.calm ? 1 : 1 + 0.3 * Math.max(0, 1 - t / 0.14)),
-          '#d6f7c0'
+          '#d6f7c0',
+          undefined,
+          0,
+          WHOLE
         );
       }
     }

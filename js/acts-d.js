@@ -2746,6 +2746,7 @@
         for (const b of s.burnt) shine(c, '255,190,96', b.x, b.y, U * 0.1, U * 0.1, 0.3);
         c.globalCompositeOperation = 'source-over';
       }
+      if (V.words > 1) return;
       for (let i = Math.max(0, s.chains.length - 3); i < s.chains.length; i++) {
         // the last three of them. More than that and nobody can read any
         const ch = s.chains[i];

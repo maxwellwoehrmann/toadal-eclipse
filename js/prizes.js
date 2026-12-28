@@ -263,7 +263,7 @@
   function land(p) {
     const q = p.q;
     if (!q || quiet()) return;
-    V.pop(q.x, whereOn(q, 'top', q, 10).y, '+1', { size: V.U * 0.05, col: '#d6f7c0', life: 1.2 });
+    V.pop(q.x, whereOn(q, 'top', q, 10).y, '+1', { size: V.U * 0.05, col: '#d6f7c0', life: 1.2, need: false });
     if (!p.fresh) return TE.arrivals.drop(p.id, 1, q); // there is somebody sitting there
     q.sqv = 12;
     q.happy = 0.3;

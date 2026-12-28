@@ -130,7 +130,7 @@
     V.text(c, 0, -999, L.far, z * punch, '#fff6d6'); // the letters have to be measured before they can be put on the right
     const x = L.x - 13 - c.measureText(L.far).width / 2;
     V.text(c, x, y, L.far, z * punch, '#fff6d6');
-    V.text(c, x, y + z * 0.86, L.more, z * 0.72, '#d6f7c0');
+    if (V.words < 2) V.text(c, x, y + V.small(z) * (V.words ? 1.05 : 0.86), L.more, z * 0.72, '#d6f7c0');
     c.globalAlpha = 1;
   }
   // You have been past this one before. It gets a nudge for old times' sake.
@@ -376,7 +376,7 @@
       TE.audio.sfx('longlap', { secs: BROW.along - BROW.hit });
       L.say(true);
       L.said = true;
-      V.pop(x, y - V.U * 0.05, bonus(), { size: V.U * 0.05, col: '#ffe27a', life: 1.7 });
+      V.pop(x, y - V.U * 0.05, bonus(), { size: V.U * 0.05, col: '#ffe27a', life: 1.7, need: true });
     }
   }
   function faceOver(L, q) {
@@ -500,7 +500,7 @@
     if (crossed(L, was, T.land)) {
       const [x, y, z] = L.home;
       delete V.coming[L.mark.id];
-      V.pop(x, L.star ? y + z * 2 + V.U * 0.05 : y - z * 1.1 - V.U * 0.055, bonus(), { size: V.U * 0.052, col: '#ffe27a', life: 2.6, rise: 0.02, prize: 1 });
+      V.pop(x, L.star ? y + z * 2 + V.U * 0.05 : y - z * 1.1 - V.U * 0.055, bonus(), { size: V.U * 0.052, col: '#ffe27a', life: 2.6, rise: 0.02, prize: 1, need: true });
       if (L.mark.does) V.pop(x, y - z * 1.1, L.mark.does, { size: clamp(V.U * 0.031, 14, 21), col: '#d6f7c0', life: 2.8, rise: 0.02, weight: 700, prize: 1 });
       if (L.star || V.aloft(TE.data.MARKS.indexOf(L.mark))) TE.audio.sfx('appear'); // it stays up there
       else {
@@ -705,8 +705,9 @@
         s = (V.calm ? 1 : 0.7 + 0.3 * spring(told)) * Math.min(1, ...words.map(q => room / width(c, q, z)));
       c.globalAlpha = told;
       if (TE.paperIcons.named(c, words, TE.dist(L.mark.m), L.x, ty, z, s)) return c.restore();
-      words.forEach((q, i) => V.text(c, L.x, ty + i * z * s, q, z * s, '#fff6d6'));
-      V.text(c, L.x, ty + (words.length - 1) * z * s + z * 0.76, TE.dist(L.mark.m), z * 0.62, '#fff6d6');
+      const low = V.small(z * s);
+      words.forEach((q, i) => V.text(c, L.x, ty + i * low, q, z * s, '#fff6d6'));
+      V.text(c, L.x, ty + (words.length - 1) * low + (V.words ? V.small(z * 0.62) * 1.3 : z * 0.76), TE.dist(L.mark.m), z * 0.62, '#fff6d6');
     }
     c.restore();
   }
@@ -974,14 +975,14 @@
     x = clamp(x, half, V.W - half);
     y = Math.max(y, x - half < V.hudW ? V.hudH + size : size);
     if (V.calm) {
-      if (wait > 0.2) V.pop(x, y, o.text, { size, col: o.col || '#ffe27a', life: 1.6 });
+      if (wait > 0.2) V.pop(x, y, o.text, { size, col: o.col || '#ffe27a', life: 1.6, lick: o.lick });
       return false;
     }
     const first = wait > 0.2 && M.sums.length < 6,
       one = ((o.sum || 0) * (first ? 0.6 : 1)) / n;
     if (first)
       M.sums.push({
-        ...{ t: 0, x, y, to, wait, land, size, rich },
+        ...{ t: 0, x, y, to, wait, land, size, rich, lick: o.lick },
         up: o.up === undefined ? 0.05 : o.up,
         text: o.text,
         col: o.col || '#ffe27a',
@@ -1063,7 +1064,7 @@
         const [x, y] = flyAt(f);
         TE.flies.drawFly(c, f.id, x, y, f.z * 1.6, V.t + f.i, 0);
       }
-    for (const q of M.sums) drawSum(c, U, q);
+    for (const q of M.sums) if (V.words < 2 || !q.lick) drawSum(c, U, q);
   }
   V.join('step', step);
   V.join('swallow', load => {
