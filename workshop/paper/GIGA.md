@@ -42,8 +42,13 @@ for cutting it, and what is there now is written under each part. The branches `
   Nothing in there may ask `P.stands` for a giant who is larger out there than behind the bank: that fills his second drawer to the top, and 8 seconds later it is thrown away (`same`).
   A new pose of a giant in an act belongs into that list, or the first picture of it is a long one.
 - `dusk` is for everybody: three sheets round one place and round you. `P.hush` is the same round the common toad. `P.sum`: a sum that comes and goes by its size, and never gets paler.
-- What is said in large letters stays clear of the count, of the slips with the weather, of how far you have got and of a sum that waits: `V.clear` (how low the count and the slips go),
-  `below` and `aside` in `paper-page.js`. `p._strip = 1` on what `V.pop` gives back puts it on a sign.
+- **Nothing that can be read lies on anything else that can be read** (`WHO MAKES WAY` in `js/paper-page.js`). Every line written with `V.text` or `V.pop` is known there with its box, frame by frame.
+  Whoever was there first stays; a new line goes to the nearest place that is clear of the others, of the slips with the weather (also while a telephone hides them), of how far you have got, of the
+  run, of the narrator and of your mouth. Numbers you catch yourself (`rank: 1`) make way for all of them. For your own things: `V.pop` needs nothing; before `V.text` ask `aside(who, x, y, text, z)`;
+  `clear(x, y, half, up, down)` finds room for a few lines that belong together (`over` in acts.js); `hang` and `hold` are for a sign that can wait (giants.js).
+- A sum on its way to the count passes behind the lines and the bubbles (`passes` lays them on top once more). A bubble goes beside, waits 2.5 seconds at most, and is dropped then, unless it is one of
+  those that ask you something (longer than 2.2 seconds). It keeps off the mouth of whoever stands out in front (`gape`).
+- `p._strip = 1` on what `V.pop` gives back puts it on a sign. In front of a giant (`TE.giants.behind`) a number has a strip at any hour.
 - Forty tongues at once: `behind` in `paper-toads.js` cuts a tongue loose only as far as somebody sits in front of it, so tell it how much room it takes (`room`).
 
 ## acts 2: what is there

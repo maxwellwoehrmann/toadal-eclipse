@@ -226,8 +226,8 @@
       paper = TE.paperPage.on, // there the words are on strips, which take more room, and all three go where nothing else is
       y = paper ? TE.paperPage.clear(at.x, at.y, Math.max(size * 1.8, (word || '').length * U * 0.0145 + U * 0.03), word ? size * 1.5 + U * 0.075 : size, why ? size * 1.1 : size * 0.2) : at.y;
     TE.ui.owe(p.n)(at.x, y, { size, wait: 0.62, up: 0.03 });
-    if (word) V.pop(at.x, y - size * (paper ? 1.5 : 1.05), word, { size: U * 0.05, col: GOLD, life: V.calm ? 1.6 : 1.9, rise });
-    if (why) V.pop(at.x, y + size * (paper ? 0.86 : 0.72), '×2 ' + why, { size: Math.max(14, U * 0.036), col: CREAM, life: 1.5, rise });
+    const said = word && V.pop(at.x, y - size * (paper ? 1.5 : 1.05), word, { size: U * 0.05, col: GOLD, life: V.calm ? 1.6 : 1.9, rise });
+    TE.paperPage.bound(said, why && V.pop(at.x, y + size * (paper ? 0.86 : 0.72), '×2 ' + why, { size: Math.max(14, U * 0.036), col: CREAM, life: 1.5, rise }));
   }
 
   /* ---------- small tricks ---------- */

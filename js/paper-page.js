@@ -724,11 +724,11 @@
     const f = !!TE.paperActs2 && TE.paperActs2.snowed();
     if (f !== snow) doc.getElementById('hud').classList.toggle('snow', (snow = f));
     if (b !== water) doc.getElementById('btnStretch').classList.toggle('ink', (water = b));
-    const w = S.slips && W < 640 ? Math.round(S.slips.w) : 0;
-    if (w !== wide) names((wide = w));
+    const l = S.slips && W < 640 ? Math.round(S.slips.w) + '|' + Math.round(S.slips.h) : '';
+    if (l !== hangs) names((hangs = l));
   }
   let names = () => {}, // the name of what is next, up the side of the pond, is as wide as there is room for beside the slips
-    wide = 0; // and that is how far they come over, on a telephone
+    hangs = ''; // and that is how far they reach, on a telephone
   const low = () => TE.cut.ground && TE.cut.ground.hz - TE.cut.ground.W * 0.12; // from here down there are hills, cows and toads behind a line
   // And across you there is a cream belly in the middle of the night.
   const onYou = (x, y) => {
@@ -817,6 +817,7 @@
       z = q.size;
     return [m.x - z * 0.36, m.y - z * (eyes ? 0.5 : 0.12), m.x + z * 0.36, m.y + z * 0.22];
   };
+  const yours = () => (TE.scene.hero && !TE.scene.egg ? [face(TE.scene.hero)] : []);
   // The place that is nearest to y and clear of all of them. a, b: how far it goes up and down from there. No room at all: where it is.
   function nearest(list, y, l, r, a, b, top, low) {
     const not = [];
@@ -842,7 +843,7 @@
     if (first) who._no = alone ? 0 : ++born;
     for (const [k, q] of lines) if (k !== who && !q.going && (q.no < who._no || alone)) list.push([q.l, q.t, q.r, q.b]);
     const low = TE.scene.H - b - 4,
-      mouth = TE.scene.hero && !TE.scene.egg ? [face(TE.scene.hero)] : []; // nor across your mouth, if there is anywhere else
+      mouth = who._bound ? [] : yours(); // nor across your mouth, if there is anywhere else
     let d = nearest([...list, ...mouth], y, l, r, a, b, top, low) - y;
     if (!d && mouth.length) d = nearest(list, y, l, r, a, b, top, low) - y;
     if (alone) return (who._off = first ? d : who._off + (d - who._off) * 0.5); // scene.js moves it as well, so this is only how far it is painted from there
@@ -852,7 +853,16 @@
     return d;
   }
   // Whatever an act says about itself is said together, a word, a sum and a reason. How far down all of that goes, so that it is clear of the rest. up, down: how far it goes from y.
-  const clear = (x, y, half, a, b) => (on ? nearest([...hud(), ...[...lines.values()].filter(q => !q.going && q.at >= now() - 1).map(q => [q.l, q.t, q.r, q.b])], y, x - half, x + half, a, b, TE.scene.clear + a, TE.scene.H - b) : y);
+  function clear(x, y, half, a, b) {
+    if (!on) return y;
+    const at = now(),
+      list = [...hud(), ...[...lines.values()].filter(q => !q.going && q.at >= at - 1).map(q => [q.l, q.t, q.r, q.b])],
+      find = l => nearest(l, y, x - half, x + half, a, b, TE.scene.clear + a, TE.scene.H - b),
+      to = find([...list, ...yours()]);
+    return to === y ? find(list) : to;
+  }
+  // And then they stay together, whatever your mouth does meanwhile. The sum is the last one that has been sent off.
+  const bound = (...l) => on && [...l, TE.moments.sums[TE.moments.sums.length - 1]].forEach(q => q && (q._bound = true));
   // Where a sign over somebody hangs, so that it is not under the slips (giants.js): y is its lower edge.
   const hang = (x, y, w, h) => (on ? nearest(hud(), y, x - w / 2, x + w / 2, h, h * 0.3, h + 4, TE.scene.H) : y);
   // And it hangs there for as long as it likes: it is taken in while there are words in that place, and is not up for any shorter for that. Says how much of it there is, 0 to 1.
@@ -955,7 +965,7 @@
     LONG = 2.2, // whoever talks for longer than that has something to ask you (bets.js), and is heard
     UP = [0, -0.25, -0.5, -0.8, -1.1, 0.2],
     OVER = [0, 0.35, -0.35, 0.7, -0.7, 1, -1];
-  let gaping = []; // who has his mouth open, and is no toad in the row
+  let gaping = []; // who has stepped out in front of everybody (acts-a.js), so that his mouth is the one to look at
   const gape = q => on && gaping.push({ q, at: now() });
   // Where there is none of it. The last one is yours, eyes and all, and that is only kept clear if it can be.
   function mouths() {
@@ -980,7 +990,7 @@
       if (o === s) break;
       if (o._at) others.push([o._at[0] - o._at[2] / 2, o._at[1] - o._at[3], o._at[0] + o._at[2] / 2, o._at[1], o]);
     }
-    const [open, yours] = V.egg ? [[], []] : mouths(),
+    const [open, own] = V.egg ? [[], []] : mouths(),
       hard = V.egg ? [] : [...hud(), [0, 0, V.hudW, V.hudH], ...open, ...[...lines.values()].filter(q => !q.going && q.at >= at - 1).map(q => [q.l, q.t, q.r, q.b])],
       free = (dx, dy) => !hit(hard, dx, dy, 2) && !hit(others, dx, dy, 8);
     let off = s._off;
@@ -994,7 +1004,7 @@
           for (const u of OVER) {
             const dx = u * (u > 0 ? Math.max(0, tail + far) : Math.max(0, far - tail)),
               dy = v * h,
-              cost = Math.abs(dx) * 0.7 + Math.abs(dy) * (dy > 0 ? 2 : 1) + (hit(yours, dx, dy, 2) ? h * 0.8 : 0);
+              cost = Math.abs(dx) * 0.7 + Math.abs(dy) * (dy > 0 ? 2 : 1) + (hit(own, dx, dy, 2) ? h * 0.8 : 0);
             if (cost >= best || (dy && y + dy - h < 4) || (dx < 0 && x + dx - w / 2 < (V.phone ? 88 : 6)) || (dx > 0 && x + dx + w / 2 > V.W - (V.lane ? 48 : 6)) || !free(dx, dy)) continue;
             best = cost;
             off = [dx, dy];
@@ -1232,8 +1242,11 @@
       both = () => (voice(), names());
     // and so is the name of what is next
     names = () => {
+      const { W, slips, cv } = TE.scene;
       for (const b of climb.querySelectorAll('.next b')) {
-        b.style.maxWidth = TE.scene.W - (wide ? Math.min(wide + 66, TE.scene.W - 84) : 80) + 'px';
+        const r = b.parentNode.getBoundingClientRect(),
+          low = hangs && slips && slips.h > (r.top + r.bottom) / 2 - cv.getBoundingClientRect().top - 34; // they come down that far
+        b.style.maxWidth = (low ? Math.max(W - slips.w - 66, 84) : hangs && doc.querySelector('#buffs > li:nth-child(2)') ? 150 : W - 80) + 'px';
         snug(b);
       }
     };
@@ -1419,6 +1432,7 @@
     once,
     aside,
     clear,
+    bound,
     hang,
     hold,
     gape,
