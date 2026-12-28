@@ -72,6 +72,7 @@
       act: { id: '', left: 0, next: 45 },
       moonType: '',
       golden: 0,
+      gild: { lv: 0, m: 0 }, // how many giga golden frogs there are, and how many golden toads went into them. They stay, like the golden toads, in every life
       mum: null,
       uid: 1,
       streak: { n: 0, left: 0 },
@@ -224,7 +225,7 @@
       D.reach = X.STRETCH.start * Math.pow(D.ratio, D.stretches);
       D.stretchBonus = Math.pow(1 + X.STRETCH.bonus + add('stretch.power'), D.stretches);
       D.markBonus = Math.pow(X.MARK_BONUS, S.run.marks);
-      D.goldenBonus = 1 + S.golden * 0.02;
+      D.goldenBonus = 1 + X.GOLD.each * (S.golden + X.GOLD.worth * S.gild.m);
       D.moonBonus = Math.pow(1.5, S.life.eclipses);
       D.touching = D.reach >= moonM() && !S.flags.moonless;
       const all =
@@ -878,6 +879,18 @@
       emit('eclipse', { golden: a });
       return a;
     }
+    // A hundred golden toads become one giga golden frog. It takes exactly as many as it needs, and leaves the others where they are.
+    const goldNeed = () => X.GOLD.need * Math.pow(X.MORE, S.gild.lv);
+    function gild() {
+      const n = goldNeed();
+      if (S.golden < n) return false;
+      S.golden -= n;
+      S.gild.m += n;
+      S.gild.lv++;
+      recalc();
+      emit('gilded', { n, lv: S.gild.lv, first: S.gild.lv === 1 });
+      return true;
+    }
     function putBack(type) {
       S.flags.moonless = 0;
       S.moonType = X.MOON[type] ? type : '';
@@ -1395,6 +1408,8 @@
       ripe,
       hatch,
       eatMoon,
+      gild,
+      goldNeed,
       seconds,
       gain,
       checkMarks,

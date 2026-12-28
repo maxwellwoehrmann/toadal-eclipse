@@ -35,6 +35,9 @@
     MARK_BONUS: 1.26,
     SETTLED: 3,
     MOON_FLIES: 6.12e27,
+    // What the golden toads that come with every Moon are worth: so much of all flies each. A hundred of them can become one, which is worth half as much again as
+    // they were together and stays for good; the next one takes five times as many (X.MORE).
+    GOLD: { each: 0.02, need: 100, worth: 1.5 },
     WISH: 1e26, // a hundred septillion flies (names.js)
     STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032 }
   };

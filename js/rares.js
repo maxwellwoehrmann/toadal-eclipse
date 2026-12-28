@@ -1276,6 +1276,7 @@
       if (!has(AB, k)) delete S.giga[k];
       else S.giga[k] = { ...q, n: num(q.n, 0, LOTS), m: num(q.m, 0, LOTS), o: whole(q.o, 0, LOTS), k: whole(q.k, 0, 999), lv: whole(q.lv, 1, 999) };
     }
+    S.gild = { lv: whole(table(S.gild).lv, 0, 99), m: num(table(S.gild).m, 0, LOTS) };
     S.cool = table(S.cool);
     for (const k in S.cool) if (!((S.cool[k] = num(S.cool[k], 0, 1e3)) > 0)) delete S.cool[k];
     S.toads = table(S.toads);
