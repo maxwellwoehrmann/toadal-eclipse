@@ -861,7 +861,7 @@
       there = [...lines.values()].filter(q => !q.going && !q.soon && q.at >= at - 1),
       box = q => [q.l, q.t, q.r, q.b],
       said = [],
-      find = l => nearest(l, y, x - half, x + half, a, b, TE.scene.clear + a, TE.scene.H - b, null),
+      find = (l, q) => nearest(q ? [...l, q] : l, y, x - half, x + half, a, b, TE.scene.clear + a, (q && y < q[3] ? q[1] : TE.scene.H) - b, null), // q: your face, and further down than that there are buttons
       fresh = TE.scene.pops.filter(p => p.rank > 1 && p._no === undefined); // whatever has been said just now, and has not been painted yet
     for (const { x, y, text, size: z } of fresh) {
       const w = across(c, String(text), z) + IN * z + 3;
@@ -870,8 +870,10 @@
     // Not across your eyes, and if that cannot be, not across your mouth. What you catch yourself makes way for it (place), so that comes last.
     const all = [...hud(), ...said, ...there.map(box)],
       large = [...hud(), ...said, ...there.filter(q => q.no).map(box)];
-    for (const l of [[...all, ...yours(true)], [...large, ...yours(true)], [...large, ...yours()], [...hud(), ...yours()], ...(must ? [] : [all])]) {
-      const to = find(l);
+    const [eyes] = yours(true),
+      [mouth] = yours();
+    for (const [l, q] of [[all, eyes], [large, eyes], [large, mouth], [hud(), mouth], ...(must ? [] : [[all], [hud()]])]) {
+      const to = find(l, q);
       if (to !== null) return to;
     }
     return must ? null : y;
