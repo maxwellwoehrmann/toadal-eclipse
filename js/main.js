@@ -675,7 +675,7 @@
     if (g.canLick()) V.shoot(V.hero, { x, y, dead: true });
     A.sfx('miss');
     const up = $('#game').dataset.stage < 2 ? V.U * 0.08 : 10; // before there is a shop he speaks from just above your head, and in larger letters
-    if (D.reach < g.moonM()) V.pop(x, y - up, TE.chase.short(D.reach, g.moonM()), { size: V.U * 0.036, life: 2.2 });
+    if (D.reach < g.moonM()) V.pop(x, y - up, TE.chase.short(D.reach, g.moonM()), { size: V.U * 0.036, life: 2.2, need: true });
     else voice('You are not heavy enough yet. You would go up.', { p: 4, need: 1 });
     voice(moonSays(n), { p: 3, cue: 1, now: 1 });
   }

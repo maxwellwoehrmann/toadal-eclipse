@@ -1298,7 +1298,7 @@
       V.stir(k);
       for (let i = 0; i < 2 + Math.round(k * 6); i++)
         puff(m.x + rnd(-0.02, 0.02) * V.U, m.y, rnd(-0.07, 0.07), rnd(0.09, 0.2), rnd(0.012, 0.02) * (1 + k), { t: -i * 0.05, life: rnd(0.8, 1.3) });
-      if (b.pay) V.pop(m.x, crown(), '+' + TE.fmt(b.pay), { size: V.U * (0.044 + 0.03 * k), col: MINT, life: 1.4 });
+      if (b.pay) V.pop(m.x, crown(), '+' + TE.fmt(b.pay), { size: V.U * (0.044 + 0.03 * k), col: MINT, life: 1.4, need: !!b.great });
       // everybody gets some of it
       for (const o of V.toads) {
         const d = clamp(1 - Math.hypot(o.x - q.x, o.y - q.y) / V.U, 0, 1);
