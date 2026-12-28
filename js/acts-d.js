@@ -1157,7 +1157,7 @@
         still = s.time > 1.1 && s.roofed;
       OUT.above(s.mod, s.roof);
       // once they are all there it is one roof, and one picture
-      if (s.time > 1.1 && !s.roofed) s.roofed = roofOf(s, W, U);
+      if (s.time > 1.1 && !s.roofed && !OUT.late()) s.roofed = roofOf(s, W, U);
       c.globalAlpha = thin;
       if (still) c.drawImage(s.roofed, Math.sin(V.t * 0.5) * U * 0.008 - U * 0.02, up, W + U * 0.04, U * 0.4);
       for (const front of [0, 1])
@@ -2004,7 +2004,7 @@
       OUT.snow(s.k, s.grand);
       // only the edges of the sheet: there is nothing in the middle of it
       const cv = rime(s.grand ? 1 : 0),
-        far = (1 - eOut(s.k)) * V.U * 0.12,
+        far = (1 - eOut(Math.min(s.k, OUT.slid(cv)))) * V.U * 0.12,
         k = cv.width / W,
         e = V.U * (s.grand ? 0.3 : 0.18),
         e2 = H - e * 2;

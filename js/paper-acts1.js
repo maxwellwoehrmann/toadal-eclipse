@@ -1471,6 +1471,10 @@
       const q = giant(kind);
       return !!q && !!q.drawer && !q.filling && !q.rising && !((TE.game.state.cool['giga.' + kind] || 0) > 20);
     },
+    // his own act has begun, and all of him is there, but not everything he is going to need
+    now = kind => t => t.kind === kind && !t.verb && !!(giant(kind) || {}).drawer,
+    // it is you who does it, or everybody
+    wide = t => (t.verb ? !t.rare || TE.game.state.me === t.rare.u : t.kind === 'common' || t.kind === 'spadefoot'),
     level = [0.2, 0.4, 0.6, 0.8, 1];
   // Somebody in the pond, as he is going to look in a moment. It is a stranger with the same face, so he himself remembers nothing of it. out: with an
   // open mouth, and his tongue out of it, or, if it is 'half', only just out of it
@@ -1489,6 +1493,8 @@
   // Your own mouth, as wide as it goes. It is wanted by most of them, and it is large.
   TE.ahead.add({
     name: 'mouth',
+    act: wide,
+    ripe: () => on() && TE.game.rares.abilities().some(q => q.left <= 0 && wide(q)),
     when: () => on() && !!TE.giants && !!TE.giants.all && TE.giants.all().length > 0,
     of: () => [TE.variants.of(V.hero), V.hero.warts, V.hero.size.toFixed(1)].join(),
     steps: () => [
@@ -1532,6 +1538,7 @@
   for (const kind in HELD)
     TE.ahead.add({
       name: kind,
+      act: now(kind),
       when: () => rested(kind),
       of: () => (giant(kind).drawer || {}).key + (kind === 'common' ? V.toads.length : ''),
       steps: () => {
@@ -1573,6 +1580,7 @@
   });
   TE.ahead.add({
     name: 'glass',
+    act: now('glass'),
     when: () => rested('glass') && !!TE.actsb,
     of: () => [V.toads.length, V.hero.id, ...TE.giants.all().map(k => (giant(k).drawer || {}).key)].join(),
     steps: () => {
@@ -1583,6 +1591,7 @@
   });
   TE.ahead.add({
     name: 'cane',
+    act: now('cane'),
     when: () => rested('cane'),
     steps: () =>
       [1, LEAP].map(k => c => {
