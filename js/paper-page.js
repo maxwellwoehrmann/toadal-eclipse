@@ -778,13 +778,13 @@
   }
   // On a narrow pond the slips step aside while an act goes on, and they are back as soon as it is over, which is when it has something to say. So there is room for
   // them all along. And where the narrator speaks, if he does: that is measured now and then.
-  const away = { at: -9, slips: null, voice: null };
+  const away = { at: -9, slips: null, voice: null, knobs: [] }; // knobs: the round button and Stretch, which lie on top of whatever is written
   function measured() {
     const V = TE.scene;
     if (V.t >= away.at && V.t < away.at + 0.3) return away;
     away.at = V.t;
     away.slips = away.voice = null;
-    if (!V.slips) {
+    if (!V.slips && !(V.telling > V.t)) {
       const z = V.cv.getBoundingClientRect(),
         l = [...doc.querySelectorAll('#buffs > li')].map(n => n.getBoundingClientRect()),
         { buffs } = TE.game.state,
@@ -793,6 +793,7 @@
     }
     const n = doc.querySelector('#acting:not(.off)') || doc.querySelector('#voice:not(.off, :empty)');
     if (n) away.voice = [n.offsetLeft - n.offsetWidth / 2, n.offsetTop, n.offsetLeft + n.offsetWidth / 2, n.offsetTop + n.offsetHeight];
+    away.knobs = [...doc.querySelectorAll('#btnCroak.on, #btnStretch.on')].filter(b => b.offsetWidth).map(b => [b.offsetLeft, b.offsetTop, b.offsetLeft + b.offsetWidth, b.offsetTop + b.offsetHeight]);
     return away;
   }
   // [left, top, right, bottom] of whatever is there anyway
@@ -814,8 +815,9 @@
   // Where somebody's mouth is, open or not.
   const face = (q, eyes) => {
     const m = TE.scene.mouthOf(q),
-      z = q.size;
-    return [m.x - z * 0.36, m.y - z * (eyes ? 0.5 : 0.12), m.x + z * 0.36, m.y + z * 0.22];
+      z = q.size,
+      top = eyes && TE.scene.partOf(q, 'eyes');
+    return [m.x - z * 0.36, top && top.length ? Math.min(...top.map(e => e.y - e.ry)) : m.y - z * (eyes ? 0.5 : 0.12), m.x + z * 0.36, m.y + z * 0.22];
   };
   const yours = eyes => (TE.scene.hero && !TE.scene.egg ? [face(TE.scene.hero, eyes)] : []);
   // The place that is nearest to y and clear of all of them. a, b: how far it goes up and down from there. No room at all: where it is, or none.
@@ -837,15 +839,15 @@
       b = z * (sign ? 0.32 : 0.08),
       l = x - half,
       r = x + half,
-      list = [...hud()],
+      list = [...hud(), ...measured().knobs],
       own = lines.get(who),
       first = who._no === undefined;
     if (first) who._no = alone ? 0 : ++born;
     for (const [k, q] of lines) if (k !== who && !q.going && !q.soon && (q.no < who._no || alone) && (q.no || !who._bound)) list.push([q.l, q.t, q.r, q.b]);
-    const low = TE.scene.H - b - 4,
-      mouth = who._bound ? [] : yours(); // nor across your mouth, if there is anywhere else
-    let d = nearest([...list, ...mouth], y, l, r, a, b, top, low) - y;
-    if (!d && mouth.length) d = nearest(list, y, l, r, a, b, top, low) - y;
+    const low = TE.scene.H - b - 4;
+    let d = 0;
+    // nor across your eyes, or at least not your mouth, if there is anywhere else
+    for (const q of who._bound ? [[]] : [yours(true), yours(), []]) if ((d = nearest([...list, ...q], y, l, r, a, b, top, low) - y)) break;
     if (alone) return (who._off = first ? d : who._off + (d - who._off) * 0.5); // scene.js moves it as well, so this is only how far it is painted from there
     if (!first && Math.abs(d) > z * 0.5 && Math.abs(x - who._x) < z * 0.5) d *= 0.5; // it goes there, it does not jump, unless it has jumped already
     who._x = x;
@@ -853,7 +855,7 @@
     return d;
   }
   // Whatever an act says about itself is said together, a word, a sum and a reason. How far down all of that goes, so that it is clear of the rest. up, down: how far it goes from y.
-  // must: none, rather than across your mouth.
+  // must: none, rather than across your eyes.
   function clear(x, y, half, a, b, must) {
     if (!on) return y;
     const at = now(),
@@ -873,14 +875,23 @@
       large = [...hud(), ...said, ...there.filter(q => q.no).map(box)];
     const [eyes] = yours(true),
       [mouth] = yours();
-    for (const [l, q] of [[all, eyes], [large, eyes], [large, mouth], [hud(), mouth], ...(must ? [] : [[all], [hud()]])]) {
+    for (const [l, q] of [[all, eyes], [large, eyes], ...(must ? [] : [[large, mouth], [hud(), mouth], [all], [hud()]])]) {
       const to = find(l, q);
       if (to !== null) return to;
     }
     return must ? null : y;
   }
-  // And then they stay together, whatever your mouth does meanwhile. The sum is the last one that has been sent off.
-  const bound = (...l) => on && [...l, TE.moments.sums[TE.moments.sums.length - 1]].forEach(q => q && (q._bound = true));
+  // On a narrow pond the slips stay away until that has been read (ui.js brings them back): what it was worth, and why, needs their room.
+  function aloud(secs) {
+    const V = TE.scene;
+    if (!on || innerWidth >= 980) return;
+    V.telling = V.t + secs;
+    V.slips = frame.hud = null;
+    away.at = -9;
+    doc.querySelector('#pond').classList.add('telling');
+  }
+  // And then they stay together, whatever your mouth does meanwhile. The sum is the last one that has been sent off, or, in Calm, that hangs there like any other number.
+  const bound = (...l) => on && [...l, TE.scene.calm ? TE.scene.pops.filter(p => p.sum && !p.t).pop() : TE.moments.sums[TE.moments.sums.length - 1]].forEach(q => q && (q._bound = true));
   // Where a sign over somebody hangs, so that it is not under the slips (giants.js): y is its lower edge.
   const hang = (x, y, w, h) => (on ? nearest(hud(), y, x - w / 2, x + w / 2, h, h * 0.3, h + 4, TE.scene.H) : y);
   // And it hangs there for as long as it likes: it is taken in while there are words in that place, and is not up for any shorter for that. Says how much of it there is, 0 to 1.
@@ -1472,6 +1483,7 @@
     aside,
     clear,
     bound,
+    aloud,
     hang,
     hold,
     gape,

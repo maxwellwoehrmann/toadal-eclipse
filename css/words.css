@@ -382,6 +382,12 @@ html[data-words='few'] #pond #voice:not(.need) {
   transition: none;
 }
 /* who it is, and how much longer */
+/* without its letters the Big Croak needs no room */
+@media (min-width: 980px) {
+  html[data-words='few'] .croaking #buffs {
+    opacity: 1;
+  }
+}
 html[data-words='few'] #buffs li {
   gap: 4px;
   padding: 1px 9px 1px 3px;

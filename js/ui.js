@@ -1716,7 +1716,9 @@
         t = f && f.getBoundingClientRect();
       TE.scene.tag = t && t.width && getComputedStyle(f).visibility === 'visible' ? [t.left - z.left, t.top - z.top, t.right - z.left, t.bottom - z.top] : null;
     }
-    TE.scene.slips = innerWidth < 980 && /\b(acting|croaking|reaching)\b/.test($('#pond').className) ? null : slips; // on a narrow pond they step aside (style.css)
+    const said = TE.scene.telling - TE.scene.t; // an act has just said what it was worth, and that is to be read first (paper-page.js)
+    flag($('#pond'), 'telling', said > 0 && said < 3);
+    TE.scene.slips = innerWidth < 980 && /\b(acting|telling|croaking|reaching)\b/.test($('#pond').className) ? null : slips; // on a narrow pond they step aside (style.css)
     flag($('#pond'), 'handful', !!TE.scene.carry || TE.scene.says.length > 0);
     const list = Object.keys(S.buffs)
       .map(b => ({ id: b, q: X.BUFF[b], left: S.buffs[b] }))

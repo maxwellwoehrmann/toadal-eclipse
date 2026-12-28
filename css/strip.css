@@ -484,7 +484,8 @@
   visibility: hidden;
 }
 @media (max-width: 979px) {
-  .acting #buffs {
+  .acting #buffs,
+  .telling #buffs {
     opacity: 0;
   }
 }

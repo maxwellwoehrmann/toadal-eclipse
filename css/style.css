@@ -1581,9 +1581,11 @@ em {
 #bank {
   transition: opacity 0.4s;
 }
-/* on a narrow pond there is no room for these next to something large. On a wide one they stay */
+/* there is no room for these next to the letters of the Big Croak, and on a narrow pond not next to anything large */
+.croaking #buffs {
+  opacity: 0;
+}
 @media (max-width: 979px) {
-  .croaking #buffs,
   .reaching #buffs {
     opacity: 0;
   }

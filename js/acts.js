@@ -218,7 +218,7 @@
     if (!p.n || t.told || t.away || p.away || shut()) return;
     const at = t.at || crown(),
       U = V.U;
-    if (t.auto) return V.pop(at.x, at.y, '+' + TE.fmt(p.n), { size: U * 0.045, col: GOLD, life: 1.4 });
+    if (t.auto) return V.pop(at.x, at.y, '+' + TE.fmt(p.n), { size: U * 0.045, col: GOLD, life: 1.4, rank: 0, need: true }); // it makes way for whatever you do yourself
     const rise = V.calm ? 0.12 : 0.02, // in Calm the sum goes up instead of away, and the words go with it
       large = U * 0.078,
       size = V.words ? V.small(large) : large,
@@ -229,9 +229,10 @@
       why = t.best && t.q.best && WHY[t.q.best] ? '×2 ' + WHY[t.q.best] : '',
       col = GOLD;
     if (V.words > 1) word = why = ''; // the sum, and that is all
-    let y = paper ? room(word, size * (V.words ? (why ? 1.3 : 0.4) : why ? 1.1 : 0.2), !!(word && why)) : at.y;
+    if (paper) TE.paperPage.aloud(V.calm ? 1.6 : word || why ? 1.9 : 0.8);
+    let y = paper ? room(word, size * (V.words ? (why ? 1.3 : 0.4) : why ? 1.1 : 0.2), !!word) : at.y;
     if (y === null) {
-      // no room for all three above your mouth: the reason is worth more than the praise
+      // no room for all of that above your eyes: the reason is worth more than the praise
       [word, why, col] = [why, '', CREAM];
       y = room(word, size * 0.2);
     }
