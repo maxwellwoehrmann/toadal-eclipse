@@ -1286,7 +1286,7 @@
       if (g.on) for (const f of g.on) TE.flies.drawFly(c, f.id, x1 + f.dx * k, y1 + f.dy * k, f.size * (0.55 + 0.45 * Math.min(1, k * 1.6)), V.t + f.seed, f.rot, 0.1);
     }
   }
-  const tell = (x, y, n) => n >= 1 && V.pop(x, y, '+' + TE.fmt(n), { size: V.U * 0.043, col: '#fff6d6', life: 1.3 });
+  const tell = (x, y, n) => n >= 1 && V.pop(x, y, '+' + TE.fmt(n), { size: V.U * 0.043, col: '#fff6d6', life: 1.3, need: false });
   // One eye, and then the other. There is no hurry.
   function swallow(q) {
     q.busy = 0;
