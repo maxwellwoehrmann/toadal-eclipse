@@ -27,7 +27,7 @@
       say: 'Your tongue is longer than it was. This is not how tongues work.'
     },
     { id: 'ten', when: (S, D) => D.total >= 10, until: (S, D) => D.total > 30, say: 'There are ten of you now. Somebody has suggested a rota.' },
-    { id: 'croak', when: S => S.up.croak1, until: S => S.life.croaks > 0, say: 'There is a button on the water. You feel you should press it.' },
+    { id: 'croak', need: 1, when: S => S.up.croak1, until: S => S.life.croaks > 0, say: 'There is a button on the water. You feel you should press it.' },
     {
       id: 'night',
       when: S => S.life.nights === 1 && S.time > 0.64, // it begins at 0.56 by the clock, but it takes its time to get dark
@@ -55,7 +55,7 @@
       when: S => S.life.metas === 0 && S.run.made >= X.META_AT * 0.35,
       say: 'Something is about to happen to you. It has happened before.'
     },
-    { id: 'meta', when: (S, D) => S.life.metas === 0 && D.canMeta, say: 'You could go on. You could also be an egg.' },
+    { id: 'meta', need: 1, when: (S, D) => S.life.metas === 0 && D.canMeta, say: 'You could go on. You could also be an egg.' },
     { id: 'thousand', when: (S, D) => D.flyTier >= 1, say: 'That one counted as a thousand flies. It was a very good fly.' },
     { id: 'log', when: S => S.up.log, say: 'A log floats into the middle of the pond. It is a very calm coronation.' },
     { id: 'stork', when: S => S.up.stork, say: 'He is tall, and very well dressed. Everyone is thrilled.' },
@@ -68,6 +68,7 @@
     { id: 'third', when: S => S.life.metas >= 2 && S.run.secs > 5, say: 'You are getting quite good at hatching.' },
     {
       id: 'shopping',
+      need: 1, // where the switch is
       when: (S, D, g) => g.instincts().length > 0 && S.run.secs > 15,
       say: 'They do some of the shopping without you. The switch for that is at the top of the shop.'
     },

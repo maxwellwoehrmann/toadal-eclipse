@@ -777,7 +777,7 @@
     if (F.long) {
       U.hush();
       U.voice('There are a great many stars. They look a lot like flies.', { p: 6, secs: 6 });
-      U.voice('When you are ready, press on your stomach.', { p: 5, secs: 7 });
+      U.voice('When you are ready, press on your stomach.', { p: 5, secs: 7, need: 1 });
     }
     TE.main.save();
     U.refresh(true);

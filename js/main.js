@@ -121,7 +121,7 @@
   function save() {
     if (!S || dead) return;
     const t = TE.saveText(S); // S.last stays when you were last seen (frame). A tab that closes after a night out of sight still owes you that night
-    if (!store.set(KEY, t) && !cloud.doc && once('nosave')) voice('This browser will not keep the pond. Take a copy from Settings.', { p: 4 });
+    if (!store.set(KEY, t) && !cloud.doc && once('nosave')) voice('This browser will not keep the pond. Take a copy from Settings.', { p: 4, need: 1 });
     if (++turn % 8 === 0) store.set(KEY + (turn % 16 ? '-b' : '-c'), t);
   }
   const cloud = {
@@ -247,6 +247,7 @@
   }
   function adopt(s) {
     dead = true;
+    if (s.set && s.set.words === undefined && S.set.words) s.set.words = S.set.words; // whoever has read it all here has read it all there
     const t = TE.saveText(s);
     if (!store.set(KEY, t)) root.name = t; // a browser that keeps nothing still keeps the name of the window
     location.reload();
@@ -298,7 +299,7 @@
       A.sfx('tick');
       S.flags.parcelRead = 1;
       V.nudged = V.t;
-      return voice('There is a label on it. It says not until tomorrow.', { p: 4, cue: 1 });
+      return voice('There is a label on it. It says not until tomorrow.', { p: 4, cue: 1, need: 1 });
     }
     S.flags.parcel = season();
     delete S.flags.parcelDay;
@@ -348,7 +349,7 @@
       if (!S.flags['b_' + b.id] && b.when(S, D, g) && !TE.deliveries.coming(b.id)) {
         S.flags['b_' + b.id] = 1;
         if (b.until && b.until(S, D)) continue;
-        voice(b.say, { p: b.p || 2, keep: 1, tag: b.tag, until: b.until && (() => b.until(S, D)), on: b.art === 'tadpole' ? U.tadpole : null });
+        voice(b.say, { p: b.p || 2, keep: 1, tag: b.tag, need: b.need, until: b.until && (() => b.until(S, D)), on: b.art === 'tadpole' ? U.tadpole : null });
         break;
       }
     TE.chase.look(); // is it time for the one with the bent wing?
@@ -555,7 +556,7 @@
         if (p.isNew && p.byHand) V.after(0.05, () => V.after(TE.pairs ? TE.pairs.busy() : 0, tell));
       })
       .on('wrapped', p => {
-        if (p.first) voice('This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.', { p: 4 });
+        if (p.first) voice('This is Susan. She came with the pond. She will keep that one for you. Tap it when you want it.', { p: 4, need: 1 });
       })
       .on('croak', p => V.bigCroak(p))
       .on('thaw', p => TE.prizes.thaw(p.n))
@@ -631,7 +632,7 @@
       .on('noTongue', () => {
         if (performance.now() - idleT > 6000) {
           idleT = performance.now();
-          voice(SAY.noTongue);
+          voice(SAY.noTongue, { need: 1 });
         }
       })
       .on('act', p => {
@@ -649,7 +650,7 @@
         V.moon.act = '';
       })
       .on('touch', () => {
-        voice('You are touching the Moon.', { p: 6 });
+        voice('You are touching the Moon.', { p: 6, need: 1 });
         if (S.flags.card) {
           cardAt = 0;
           deliver();
@@ -675,7 +676,7 @@
     A.sfx('miss');
     const up = $('#game').dataset.stage < 2 ? V.U * 0.08 : 10; // before there is a shop he speaks from just above your head, and in larger letters
     if (D.reach < g.moonM()) V.pop(x, y - up, TE.chase.short(D.reach, g.moonM()), { size: V.U * 0.036, life: 2.2 });
-    else voice('You are not heavy enough yet. You would go up.', { p: 4 });
+    else voice('You are not heavy enough yet. You would go up.', { p: 4, need: 1 });
     voice(moonSays(n), { p: 3, cue: 1, now: 1 });
   }
   // The box with your name in it has heard some of them before.
@@ -695,7 +696,7 @@
   function named(t) {
     const w = TE.names.tried(t);
     if (w) {
-      voice(w.say, { p: 4, now: 1 });
+      voice(w.say, { p: 4, now: 1, need: 1 });
       if (w.wish) V.hero.sqv = 9;
       return w.wish;
     }
@@ -806,6 +807,9 @@
       still = matchMedia('(prefers-reduced-motion:reduce)').matches,
       tick = (k, t, h, on) =>
         `<label class="tick"><input type="checkbox" data-o="${k}" id="o-${k}" ${on ? 'checked disabled' : o[k] ? 'checked' : ''}><span><b>${t}</b><small>${h}</small></span></label>`,
+      words = `<div class="words" role="radiogroup" aria-labelledby="wordsName" aria-describedby="wordsSay"><b id="wordsName">Words on the pond</b><small id="wordsSay">For whoever has heard it all before. Prices stay, and so does what you have to know.</small><span class="seg">${['All of them', 'Small', 'Only the useful ones']
+        .map((t, i) => `<label><input type="radio" name="words" value="${i}" id="o-words${i}"${TE.wordy(o) === i ? ' checked' : ''}><span>${t}</span></label>`)
+        .join('')}</span></div>`,
       buys = g.instincts(),
       rest = ['croak'].filter(k => D.add('auto.' + k)), // what does itself, but does not buy anything
       inst = [...(buys.length ? ['', ...buys] : []), ...rest],
@@ -817,7 +821,7 @@
         croak: ['Croaks by itself', 'whenever it can']
       };
     const d = U.dialog(
-      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}<h3 class="keys">Keys</h3><p class="soft keys">${D.bar ? 'Space catches the nearest fly, and goes on catching for as long as you hold it.' : `Space catches nothing until you have bought ${X.UP.bar.name}.`} If you have no mouse, go to the pond with Tab, and Enter catches one fly at a time. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it.</p><h3>Your pond, as text</h3><p class="soft">${where} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
+      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}${words}<h3 class="keys">Keys</h3><p class="soft keys">${D.bar ? 'Space catches the nearest fly, and goes on catching for as long as you hold it.' : `Space catches nothing until you have bought ${X.UP.bar.name}.`} If you have no mouse, go to the pond with Tab, and Enter catches one fly at a time. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it.</p><h3>Your pond, as text</h3><p class="soft">${where} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
     );
     const box = d.querySelector('#saveText');
     box.value = TE.saveText(S);
@@ -835,6 +839,14 @@
         (i.onchange = () => {
           o[i.dataset.o] = i.checked ? 1 : 0;
           comfort();
+        })
+    );
+    d.querySelectorAll('[name="words"]').forEach(
+      i =>
+        (i.onchange = () => {
+          o.words = +i.value;
+          comfort();
+          U.refresh();
         })
     );
     // They always show what is really going on, and so does the bar in the shop, so when one of them changes they all have another look.
@@ -887,6 +899,8 @@
     document.documentElement.classList.toggle('calm', V.calm);
     V.hover = !!o.hover;
     V.bigFlies = o.bigFlies ? 1.45 : 1;
+    V.words = TE.wordy(o); // how much is written (core.js). What that means for the page is in css/words.css
+    document.documentElement.dataset.words = ['all', 'small', 'few'][V.words];
     if (o.vol) Object.assign(A.vol, o.vol);
     A.muted = !!o.mute;
     A.applyVolume();
@@ -1120,7 +1134,7 @@
           if (end) TE.finale.key();
           else if (can) V.press();
           else if (g.canLick() && once('bar'))
-            voice((g.upgradesOpen().some(u => u.id === 'bar') ? SAY.barNow : SAY.bar) + (alone(e) ? ' ' + SAY.barEnter : ''), { p: 4, tag: 'bar', cue: 1 });
+            voice((g.upgradesOpen().some(u => u.id === 'bar') ? SAY.barNow : SAY.bar) + (alone(e) ? ' ' + SAY.barEnter : ''), { p: 4, tag: 'bar', cue: 1, need: 1 });
         }
         V.keyHeld = !!can;
         return;
@@ -1140,7 +1154,7 @@
       else if (k === 'a') {
         if (e.repeat) return; // held a little too long is still one press
         const on = U.flip('');
-        if (on !== undefined && U.tab !== 'pond') voice(on && S.save ? `Auto-buy is on again once you have ${U.goal(S.save, 'a')}.` : `Auto-buy is ${on ? 'on' : 'off'}.`, { p: 4, tag: 'auto', cue: 1 }); // or else you can see it
+        if (on !== undefined && U.tab !== 'pond') voice(on && S.save ? `Auto-buy is on again once you have ${U.goal(S.save, 'a')}.` : `Auto-buy is ${on ? 'on' : 'off'}.`, { p: 4, tag: 'auto', cue: 1, need: 1 }); // or else you can see it
       } else if (k === 's') {
         if (S.flags.bent || S.life.metas) g.buyStretch();
       } else if (k === 'm') {

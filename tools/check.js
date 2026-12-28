@@ -376,6 +376,19 @@ const fresh = () => {
     }
     ok(threw, 'refuses: ' + junk.slice(0, 24));
   }
+  // How much is written (Settings): it goes with the pond, and what nobody has heard of is all of it.
+  for (const k of [0, 1, 2]) {
+    g.state.set.words = k;
+    const { set } = TE.createGame(TE.loadText(TE.saveText(g.state)), 0).state;
+    ok(set.words === k && TE.wordy(set) === k, `the words on the pond are ${k}, and still are after a save`);
+  }
+  for (const junk of [undefined, null, 3, -1, 1.5, NaN, '1', 'few', true, {}]) ok(TE.wordy({ words: junk }) === 0, 'and then everything is written: ' + junk);
+  ok(TE.wordy() === 0 && TE.wordy({}) === 0, 'an old pond says everything');
+  delete g.state.set.words;
+  const words = fs.readFileSync(path.join(__dirname, '..', 'css', 'words.css'), 'utf8'),
+    sheets = [...fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').matchAll(/href="css\/(\w+)\.css"/g)].map(m => m[1]);
+  ok(sheets.pop() === 'words', 'css/words.css has the last word');
+  for (const [, px] of words.matchAll(/font(?:-size)?:[^;]*?([\d.]+)px/g)) ok(px >= 11, `small is not too small to be read: ${px} px`);
   const old = JSON.parse(JSON.stringify(g.state));
   delete old.web;
   delete old.act;
@@ -3581,6 +3594,24 @@ seed = dice;
     him.go(20);
     ok(him.said() === [TE.text.SAY.daisy, 'Look.', TE.text.SAY.daisy, 'That was you.'].join(' | '), 'nor is anything cut short twice: ' + him.said());
     ok(talk([['That was air.', { p: 0.9 }, 0.2], ['Look.', { p: 3, cue: 1 }, 0]]) === 'That was air. | Look.', 'and small talk is not repeated');
+  }
+  {
+    // Only the useful ones (Settings, Words on the pond): he still makes his remarks, but nobody sees them, and what matters does not wait for them
+    for (const wide of [390, 1280]) {
+      const him = narrator(wide),
+        no = 'You are not heavy enough yet. You would go up.';
+      him.W.scene.words = 2;
+      him.voice('Taller than anyone who has ever trodden on you. ' + TE.text.SAY.daisy, { p: 4 });
+      him.go(0.5);
+      ok(him.said() === '', 'a remark is not to be seen: ' + him.said());
+      him.voice(no, { p: 4, need: 1 });
+      him.go(0.5);
+      ok(him.said() === no, 'and why something does not work is, at once: ' + him.said());
+      him.go(20);
+      him.voice(TE.text.SAY.ready, { p: 8 });
+      him.go(20);
+      ok(him.said() === no + ' | ' + TE.text.SAY.ready, 'and so is the Moon: ' + him.said());
+    }
   }
   {
     // a remark that is no longer true by the time there is room for it

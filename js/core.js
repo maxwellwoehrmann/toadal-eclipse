@@ -1443,5 +1443,8 @@
     );
   }
 
-  Object.assign(TE, { createGame, freshState, saveText: toText, loadText: fromText, soundSave: sound });
+  // How much is to be written on the pond (Settings): 0 all of it, 1 the same in small, 2 only what somebody who knows the game still needs.
+  const wordy = set => (set && (set.words === 1 || set.words === 2) ? set.words : 0);
+
+  Object.assign(TE, { createGame, freshState, saveText: toText, loadText: fromText, soundSave: sound, wordy });
 })(typeof window !== 'undefined' ? window : globalThis);

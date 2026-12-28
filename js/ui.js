@@ -150,6 +150,8 @@
   // belong to what you are looking at take turns, unless they are about the same thing (tag): then only the later one is of any interest.
   // Nobody gets in between the two halves of a remark, and nothing is cut short twice, but for what cannot wait (now): a landmark, say, is
   // only there for a moment.
+  // need: whoever knows the game has to be told this as well. If only the useful words are wanted (Settings) the rest of it is still said, for
+  // whoever has it read out, but it is not on the water, and nothing waits for it.
   // until: a function that says when it would no longer be true, or no longer news. If nobody has got round to it by then it is not said.
   function voice(text, o = {}) {
     const p = o.p === undefined ? 1 : o.p;
@@ -174,6 +176,7 @@
       until: o.until,
       on: o.on, // something that belongs to it, and happens when it is said
       grand: !!o.grand,
+      need: p >= 8 || !!o.need,
       at: performance.now(),
       secs: bits.map(t => (bits.length < 2 && o.secs) || clamp(t.length * 0.062, 2.4, 7))
     });
@@ -246,18 +249,20 @@
     if (talk[i]) {
       const [q] = talk.splice(i, 1),
         text = q.bits[q.i],
-        secs = q.secs[q.i];
+        secs = q.secs[q.i],
+        seen = q.need || TE.scene.words !== 2;
       if (q.cue) for (const o of talk) o.at += secs * 1000; // nor is it, if somebody has pushed in
       if (q.i + 1 < q.bits.length) talk.unshift({ ...q, i: q.i + 1, on: null, until: null, at: now }); // the second breath comes straight after the first
       if (q.on) q.on();
       saying = q;
       v.textContent = text;
-      spokeAt = now + secs * 1000;
+      spokeAt = now + (seen ? secs * 1000 : 0);
       v.classList.toggle('grand', q.grand);
-      v.classList.remove('off');
+      v.classList.toggle('need', q.need);
+      v.classList[seen ? 'remove' : 'add']('off');
       talkP = q.p;
-      talkMin = q.min = Math.min(secs, 0.8 + text.length * 0.042);
-      talkT = talk.some(o => o.cue) ? q.min : secs; // if there is something to look at it stays no longer than it takes to read
+      talkMin = q.min = seen ? Math.min(secs, 0.8 + text.length * 0.042) : 0;
+      talkT = talk.some(o => o.cue || (o.need && !seen)) ? q.min : secs; // if there is something to look at it stays no longer than it takes to read
     } else if (talkP < 9) v.classList.add('off');
   }
 
@@ -406,7 +411,7 @@
     if (!on) g.stopSaving();
     TE.audio.sfx(on ? 'plop' : 'tick', { size: 0.7 });
     refresh();
-    if (on && TE.main.once('saveup')) voice('Nobody buys anything else until you have that.', { p: 4 });
+    if (on && TE.main.once('saveup')) voice('Nobody buys anything else until you have that.', { p: 4, need: 1 });
   }
   const LONG = 86400 * 30,
     brief = s => (s < 3600 || s > 36000 ? span(Math.max(1, s)) : Math.round(s / 3600) + ' h');
@@ -613,6 +618,7 @@
           ? 'You can reach it.'
           : `You are touching the Moon. It weighs ${say(g.moonW())} flies and you weigh ${say(S.run.made)}. If you pull now, you will go up.`;
       if (!below) set($('#stSay'), line);
+      flag($('#stSay'), 'need', !!(D.touching || S.flags.moonless)); // the rest of it is only a story (words.css)
     }
   }
   function drawShop(force) {
@@ -1734,7 +1740,7 @@
       $('#buffs').replaceChildren(
         ...list.map(b => {
           if (old[b.id]) return old[b.id];
-          const n = el('li', '', `${b.q.fly ? '<canvas></canvas>' : ''}<span>${esc(b.q.name)}</span> <b></b>`);
+          const n = el('li', '', `${b.q.fly ? '<canvas></canvas>' : ''}<span>${b.q.fly ? esc(b.q.name) : esc(b.q.name).replace(/:.*/, '<span>$&</span>')}</span> <b></b>`);
           n.dataset.b = b.id;
           n._since = tick;
           if (b.q.fly) odd(n.firstChild, 28, b.q.fly);
@@ -2374,7 +2380,7 @@
     const n = el(
       'div',
       'back',
-      `<b>You were gone ${esc(span(r.secs))}.</b> ${who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.spent > r.flies * 0.1 ? (r.more ? ` They have spent ${say(r.spent)} of it in the shop.` : ' They have spent all of it in the shop.') : ''}${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
+      `<b>You were gone ${esc(span(r.secs))}.</b> ${TE.scene.words === 2 ? '' : who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.spent > r.flies * 0.1 ? (r.more ? ` They have spent ${say(r.spent)} of it in the shop.` : ' They have spent all of it in the shop.') : ''}${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
     );
     (innerWidth < 640 ? $('#game') : $('#pond')).append(n); // on a small phone it is taller than the pond
     n.setAttribute('role', 'status');
