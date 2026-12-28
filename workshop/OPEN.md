@@ -238,3 +238,10 @@ Boxes, breeding and giga frogs, on the page since the evening of 27 December:
 - The abilities of acts 1 (acts-a.js, acts-b.js) have been looked at in all eight ponds, on both sizes, and in calm mode in the usual one. Those of acts 2: in the usual pond.
 - With all the giants out the first seconds after opening cost 5 to 10 % more than in the version before (what an ability will need is cut then); settled it is the same.
 - Lines in the air: three bubbles close together on a telephone still touch, "you have done this before" can stand without a strip on pale ice, numbers you tap out of the ice can lie on the slips, and single frames overlap when several things arrive at once.
+
+"Words on the pond" (Settings), on the page since 28 December:
+
+- The other tabs (Rares, Genes, You, Guide), dialogs and the cards of new arrivals are as large as ever in all three stages.
+- Switched while the sum of an ability is up, the sum gets smaller where it is and can lie across your eyes on a telephone for a second.
+- The letters of the Big Croak only take the small size from the next one on.
+- Nobody has looked at pictures of it for the long lick, bets, the names of landmarks and Calm, nor tried it with a screen reader.

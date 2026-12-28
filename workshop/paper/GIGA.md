@@ -12,7 +12,7 @@ for cutting it, and what is there now is written under each part. The branches `
 - Never slower than the old look of the same scene (`cost.js`). Nothing may read pixels back (`getImageData`): the game also runs from a folder, and there a
   picture out of a file cannot be read. Whoever still does (`rarepage.js` frame) gets another way.
 - Sheets: fetched when needed, first come first drawn: `want`, `soon` (all sheets are fetched quietly once the pond is open), `coming` (paint nothing, not
-  the old drawing). **An online page holds 512 files and 490 are taken.** Each part below has a budget of files; one sheet is two files. Put many small things on one sheet.
+  the old drawing). **An online page holds 512 files and 491 are taken.** Each part below has a budget of files; one sheet is two files. Put many small things on one sheet.
 - Mouths: look at every one, shut, open, in between, and at every tongue: it comes out of the mouth. The owner has complained about mouths five times.
 - One file per part, `js/paper-<part>.js`, and one line in the old file where a thing is painted (`if (TE.paperNest.egg(c, ...)) return;`).
 - Ponds to test with: `g-the-giants`, `g-two-to-breed`, `g-five-hundred`, `g-eighth-life`, `g-twentieth-life` in `workshop/kit/saves` (shot.js takes them by name).
