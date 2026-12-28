@@ -724,7 +724,11 @@
     const f = !!TE.paperActs2 && TE.paperActs2.snowed();
     if (f !== snow) doc.getElementById('hud').classList.toggle('snow', (snow = f));
     if (b !== water) doc.getElementById('btnStretch').classList.toggle('ink', (water = b));
+    const l = S.slips && W < 640 ? Math.round(S.slips.w) + '|' + Math.round(S.slips.h) : '';
+    if (l !== hangs) names((hangs = l));
   }
+  let names = () => {}, // the name of what is next, up the side of the pond, is as wide as there is room for beside the slips
+    hangs = ''; // and that is how far they reach, on a telephone
   const low = () => TE.cut.ground && TE.cut.ground.hz - TE.cut.ground.W * 0.12; // from here down there are hills, cows and toads behind a line
   // And across you there is a cream belly in the middle of the night.
   const onYou = (x, y) => {
@@ -738,53 +742,148 @@
       far = p.size * (0.3 + 0.27 * String(p.text).length);
     return !!m && Math.abs(p.x - m[0]) < m[2] + far && p.y > m[1] - m[2] - p.size * 0.4 && p.y < m[1] + m[2] + p.size * 3;
   };
+  // And a giga frog has whatever colour it has, whichever paper the sky asks for.
+  const onThem = p => {
+    const half = String(p.text).length * p.size * 0.2;
+    return !!TE.giants && [0, -half, half].some(d => TE.giants.behind(p.x + d, p.y - p.size * 0.36));
+  };
   // More than a word or two, and low over the pond: there are the evening clouds, a house and a forest behind it.
   const line = (text, y) => TE.cut.ground && y > TE.cut.ground.hz - TE.cut.ground.W * 0.3 && /\S\s.{8}/.test(text);
-  // By how much a number has to be further up, so that it is not on top of how long your run is (powers.js), or of how much spawn there is.
-  let big = null; // the spawn: { x, y, z, half, t }
-  function above(p) {
-    const V = TE.scene,
-      half = String(p.text).length * p.size * 0.27 + 6,
-      d = V.disc,
-      foot = p.size * (p._strip === 1 || p._strip === 2 ? 0.45 : 0.1);
-    let up = 0;
-    if (d && V.t - d.t < 0.1 && Math.abs(p.x - d.x) < half + d.r && p.y < d.y + d.r + p.size * 0.8) up = p.y - d.y + d.r + foot;
-    if (big && Math.abs(V.t - big.t) < 0.1 && Math.abs(p.x - big.x) < half + big.half && p.y < big.y + big.z * 0.3 + p.size)
-      up = Math.max(up, p.y - big.y + big.z * 1.05 + foot);
-    return up > 0 && p.y - up > p.top ? up : 0;
+  /* ---------- WHO MAKES WAY ----------
+     Large lines (a word, what an act has been worth, a sum that waits before it goes to be counted) never lie on each other, nor under the slips with the weather, how far
+     you have got, or what the narrator says, nor on how long your run is. Whoever was there first stays. Whoever comes later goes to the nearest place that is free and
+     stays there for as long as it is. A sum that has left for the count goes behind all of them, and so does whatever somebody in the pond says: that waits. */
+  const lines = new Map(), // whose it is -> { l, t, r, b, no: who came first, at: in which frame, going, soon: will be gone, again: writes it once more }
+    frame = { t: -1, n: 0, hud: null, said: [], sign: null }, // sign: the one over a giant
+    IN = 0.42, // how far a strip goes on beyond its letters
+    long = new Map();
+  let born = 0,
+    asked = null, // whose place has just been found, and is going to be written now
+    big = null; // the spawn: { x, y, z, half, t }
+  const across = (c, text, z) => {
+    const key = text + '|' + (z > 30 ? 30 : Math.round(z)); // below that they stand further apart
+    let w = long.get(key);
+    if (w === undefined) {
+      if (long.size > 300) long.clear();
+      long.set(key, (w = TE.cut.width(c, text, z) / z));
+    }
+    return (w * z) / 2;
+  };
+  function now() {
+    const { t } = TE.scene;
+    if (t === frame.t) return frame.n;
+    Object.assign(frame, { t, n: frame.n + 1, hud: null, said: [] });
+    for (const [k, q] of lines) if (q.at < frame.n - 1) lines.delete(k);
+    return frame.n;
   }
-  // And by how much further down, so that it is clear of the slips with the weather (one of them may come while it is there: then it moves over), and of
-  // a sum that waits next to it before it goes to be counted (moments.js): whatever is said in large letters can be read.
-  function below(p) {
+  // On a narrow pond the slips step aside while an act goes on, and they are back as soon as it is over, which is when it has something to say. So there is room for
+  // them all along. And where the narrator speaks, if he does: that is measured now and then.
+  const away = { at: -9, slips: null, voice: null };
+  function measured() {
+    const V = TE.scene;
+    if (V.t >= away.at && V.t < away.at + 0.3) return away;
+    away.at = V.t;
+    away.slips = away.voice = null;
+    if (!V.slips) {
+      const z = V.cv.getBoundingClientRect(),
+        l = [...doc.querySelectorAll('#buffs > li')].map(n => n.getBoundingClientRect()),
+        { buffs } = TE.game.state,
+        more = Object.keys(buffs).filter(k => buffs[k] > 0 && TE.data.BUFF[k] && TE.data.BUFF[k].by === 'ability').length; // and one for the act itself, if it leaves something behind
+      if (l.length || more) away.slips = { w: Math.max(more ? 236 : 0, ...l.map(r => r.right - z.left)), h: Math.max(V.hudH + 6, ...l.map(r => r.bottom - z.top)) + more * 38 };
+    }
+    const n = doc.querySelector('#acting:not(.off)') || doc.querySelector('#voice:not(.off, :empty)');
+    if (n) away.voice = [n.offsetLeft - n.offsetWidth / 2, n.offsetTop, n.offsetLeft + n.offsetWidth / 2, n.offsetTop + n.offsetHeight];
+    return away;
+  }
+  // [left, top, right, bottom] of whatever is there anyway
+  function hud() {
+    now();
+    if (frame.hud) return frame.hud;
     const V = TE.scene,
-      { slips, tag } = V,
-      half = p.size * (String(p.text).length * 0.27 + 0.4) + 6,
-      not = []; // [from, to]: where its foot must not be
-    if (slips && p.x - half < slips.w) not.push([-1e4, slips.h + p.size * 1.1]);
-    // nor behind how far you have got
-    if (tag && p.rank && p.x + half > tag[0] && p.x - half < tag[2]) not.push([tag[1] - p.size * 0.35, tag[3] + p.size * 1.1]);
-    if (p.rank > 1)
-      for (const q of TE.moments.sums) {
-        if (q.t > q.wait || Math.abs(p.x - q.x) > half + q.size * String(q.text).length * 0.27) continue;
-        const need = (p.size + q.size) * 0.55 + V.U * q.up,
-          at = q.y - q.size * 0.36 - V.U * q.up * 0.5 + p.size * 0.36;
-        not.push([at - need, at + need]);
-      }
-    // whoever was there first stays, and the next line is below it: under the slips they would all end up in the same place
-    const tall = q => q.size * (q._strip === 1 ? 0.66 : 0.5);
-    if (p.rank > 1)
-      for (const q of V.pops) {
-        if (q === p) break;
-        if (q.rank < 2 || q.t > q.life * 0.9 || Math.abs(p.x + p.dx - q.x - q.dx) > half + q.size * String(q.text).length * 0.27) continue;
-        const at = q.y + q.dy - (q._up || 0) - p.dy + (p.size - q.size) * 0.36;
-        not.push([at - tall(p) - tall(q), at + tall(p) + tall(q)]);
-      }
-    const free = y => !not.some(([a, b]) => y > a + 0.01 && y < b - 0.01);
-    if (free(p.y)) return 0;
-    // the nearest place where it is clear of all of them, or below them
-    let to = Math.max(...not.map(q => q[1]));
-    for (const [a, b] of not) for (const y of [a, b]) if ((y === b || y > p.top) && free(y) && Math.abs(y - p.y) < Math.abs(to - p.y)) to = y;
-    return to - p.y;
+      { voice, slips } = measured(),
+      w = V.slips || slips,
+      d = V.disc,
+      l = (frame.hud = []);
+    if (w) l.push([-1e4, -1e4, w.w + 4, w.h + 3]);
+    if (V.tag) l.push(V.tag);
+    if (voice) l.push([voice[0], voice[1] - 2, voice[2], voice[3] + 60]);
+    if (d && Math.abs(V.t - d.t) < 0.1) l.push([d.x - d.r - 3, d.y - d.r - 3, d.x + d.r + 3, d.y + d.r + 3]);
+    if (big && Math.abs(V.t - big.t) < 0.1) l.push([big.x - big.half, big.y - big.z * 1.05, big.x + big.half, big.y + big.z * 0.3]);
+    return l;
+  }
+  // Where somebody's mouth is, open or not.
+  const face = (q, eyes) => {
+    const m = TE.scene.mouthOf(q),
+      z = q.size;
+    return [m.x - z * 0.36, m.y - z * (eyes ? 0.5 : 0.12), m.x + z * 0.36, m.y + z * 0.22];
+  };
+  const yours = () => (TE.scene.hero && !TE.scene.egg ? [face(TE.scene.hero)] : []);
+  // The place that is nearest to y and clear of all of them. a, b: how far it goes up and down from there. No room at all: where it is.
+  function nearest(list, y, l, r, a, b, top, low) {
+    const not = [];
+    for (const q of list) if (r > q[0] && l < q[2]) not.push([q[1] - b, q[3] + a]);
+    const free = y => !not.some(([s, e]) => y > s + 0.01 && y < e - 0.01);
+    if (free(y)) return y;
+    let to = null;
+    for (const [s, e] of not) for (const v of [s, e]) if (v >= top && v <= low && free(v) && (to === null || Math.abs(v - y) < Math.abs(to - y))) to = v;
+    return to === null ? y : to;
+  }
+  // By how much further down (or up) somebody's line has to be than y. text, z, sign: how large it is. o: nobody but the slips and the like is asked (what you catch yourself, scene.js
+  // looks after that), and it is not in anybody's way either.
+  function place(c, who, x, y, text, z, sign, top, alone) {
+    const at = now(),
+      half = across(c, text, z) + (sign ? IN * z : 0) + 3,
+      a = z * (sign ? 0.98 : 0.76),
+      b = z * (sign ? 0.32 : 0.08),
+      l = x - half,
+      r = x + half,
+      list = [...hud()],
+      own = lines.get(who),
+      first = who._no === undefined;
+    if (first) who._no = alone ? 0 : ++born;
+    for (const [k, q] of lines) if (k !== who && !q.going && !q.soon && (q.no < who._no || alone)) list.push([q.l, q.t, q.r, q.b]);
+    const low = TE.scene.H - b - 4,
+      mouth = who._bound ? [] : yours(); // nor across your mouth, if there is anywhere else
+    let d = nearest([...list, ...mouth], y, l, r, a, b, top, low) - y;
+    if (!d && mouth.length) d = nearest(list, y, l, r, a, b, top, low) - y;
+    if (alone) return (who._off = first ? d : who._off + (d - who._off) * 0.5); // scene.js moves it as well, so this is only how far it is painted from there
+    if (!first && Math.abs(d) > z * 0.5 && Math.abs(x - who._x) < z * 0.5) d *= 0.5; // it goes there, it does not jump, unless it has jumped already
+    who._x = x;
+    lines.set(who, Object.assign(own || {}, { l, t: y + d - a, r, b: y + d + b, no: who._no, at, going: false, again: null }));
+    return d;
+  }
+  // Whatever an act says about itself is said together, a word, a sum and a reason. How far down all of that goes, so that it is clear of the rest. up, down: how far it goes from y.
+  function clear(x, y, half, a, b) {
+    if (!on) return y;
+    const at = now(),
+      c = TE.scene.cv.getContext('2d'),
+      list = [...hud(), ...[...lines.values()].filter(q => !q.going && !q.soon && q.at >= at - 1).map(q => [q.l, q.t, q.r, q.b])],
+      find = l => nearest(l, y, x - half, x + half, a, b, TE.scene.clear + a, TE.scene.H - b),
+      fresh = TE.scene.pops.filter(p => p.rank > 1 && p._no === undefined); // whatever has been said just now, and has not been painted yet
+    for (const { x, y, text, size: z } of fresh) {
+      const w = across(c, String(text), z) + IN * z + 3;
+      list.push([x - w, y - z * 0.98, x + w, y + z * 0.32]);
+    }
+    const to = find([...list, ...yours()]);
+    return to === y ? find(list) : to;
+  }
+  // And then they stay together, whatever your mouth does meanwhile. The sum is the last one that has been sent off.
+  const bound = (...l) => on && [...l, TE.moments.sums[TE.moments.sums.length - 1]].forEach(q => q && (q._bound = true));
+  // Where a sign over somebody hangs, so that it is not under the slips (giants.js): y is its lower edge.
+  const hang = (x, y, w, h) => (on ? nearest(hud(), y, x - w / 2, x + w / 2, h, h * 0.3, h + 4, TE.scene.H) : y);
+  // And it hangs there for as long as it likes: it is taken in while there are words in that place, and is not up for any shorter for that. Says how much of it there is, 0 to 1.
+  function hold(o, l, t, r, b) {
+    if (!on) return 1;
+    const at = now(),
+      past = clamp(TE.scene.t - (o._seen === undefined ? TE.scene.t : o._seen), 0, 0.1);
+    let shut = false;
+    for (const q of lines.values()) shut = shut || (q.at >= at - 1 && !q.going && r > q.l && l < q.r && b > q.t && t < q.b);
+    shut = shut || !!doc.querySelector('#pond.croaking');
+    o._seen = TE.scene.t;
+    o._out = o._out === undefined ? (shut ? 0 : 1) : clamp(o._out + (shut ? -past : past) / 0.15);
+    if (o._out < 1) o.secs += past;
+    if (o._out > 0) frame.sign = [l, t, r, b, at];
+    return o._out;
   }
   // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller. strip: across you, across her, a whole line, and what your
   // toads catch, which is written small and was lost among the flies by day. What you catch in a hurry is one number that grows and comes along, so it is asked again.
@@ -792,76 +891,167 @@
     if (!on) return false;
     if (p._for !== p.text) {
       p._for = p.text;
-      if (!p._strip) p._strip = p.prize || line(p.text, p.y) || (TE.paperActs2 && TE.paperActs2.over(p)) ? 1 : onYou(p.x, p.y) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
+      if (!p._strip) p._strip = p.prize || line(p.text, p.y) || (TE.paperActs2 && TE.paperActs2.over(p)) ? 1 : onYou(p.x, p.y) || onThem(p) ? 2 : p.size < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
     }
     const z = p.size * TE.cut.size(p.t / p.life),
-      aside = below(p),
-      up = above(p);
-    if (aside) p.y += aside * (p._up === undefined ? 1 : 0.25);
-    p._up = p._up === undefined ? up : p._up + (up - p._up) * 0.25;
-    word(c, p.x + p.dx, p.y + p.dy - p._up, p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
+      sign = p._strip !== null;
+    const alone = p.rank < 2,
+      off = place(c, p, p.x + p.dx, p.y + p.dy, String(p.text), p.size, sign, p.top || 0, alone);
+    if (!alone) p.y += off;
+    word(c, p.x + p.dx, p.y + p.dy + (alone ? off : 0), p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
+    if (p.t > p.life * 0.9 && lines.has(p)) lines.get(p).soon = true; // it is as good as gone, so nobody has to make way for it any more
     return true;
   }
   // Somebody else's number, next to yours: what an act has to say makes way for whatever is hanging there already. o: whose it is, as it remembers how far.
   // Says how high it is to be.
-  const earlier = { t: 0, list: [] }; // and those in this frame that have had their say before
   function aside(o, x, y, text, z) {
     if (!on) return y;
-    const V = TE.scene,
-      wide = (t, z) => String(t).length * z * 0.29,
-      box = (x, y, z, t, sign) => [x, y - z * 0.36, wide(t, z), z * (sign ? 0.7 : 0.48)], // its middle, and how far it goes from there
-      list = [...V.pops.filter(p => p.rank && p.size > z * 0.5).map(p => box(p.x + p.dx, p.y + p.dy - (p._up || 0), p.size, p.text, p._strip)), ...TE.moments.sums.filter(q => q.t < q.wait).map(q => box(q.x, q.y - V.U * q.up * 0.5, q.size, q.text))];
-    if (V.tag) list.push([(V.tag[0] + V.tag[2]) / 2, (V.tag[1] + V.tag[3]) / 2, (V.tag[2] - V.tag[0]) / 2, (V.tag[3] - V.tag[1]) / 2]);
-    if (earlier.t !== V.t) Object.assign(earlier, { t: V.t, list: [] });
-    list.push(...earlier.list);
-    let to = 0;
-    for (let i = 0; i < 3; i++)
-      for (const [X, Y, w, h] of list) {
-        if (Math.abs(x - X) > wide(text, z) + w) continue;
-        const d = y + to - z * 0.36 - Y,
-          need = z * 0.48 + h;
-        if (Math.abs(d) < need) to += (d < 0 && y + to - need - d > V.clear + z) || (o._aside < 0 && d <= 0) ? -need - d : need - d;
-      }
-    o._aside = o._aside === undefined ? to : o._aside + (to - o._aside) * 0.3;
-    earlier.list.push(box(x, y + o._aside, z, text));
+    const V = TE.scene;
+    o._aside = (o._aside || 0) + place(V.cv.getContext('2d'), o, x, y + (o._aside || 0), text, z, false, V.clear + z);
+    asked = lines.get(o);
     return y + o._aside;
   }
   const spawn = on ? { strip: 1 } : undefined; // how much of it there is, when the evening goes dark all round it (lives.js)
   // Every other line that somebody writes on the pond (scene.js, V.text). edge 0: it lies on a badge, and there it needs neither a shadow nor a strip.
   function word(c, x, y, text, z, col, o) {
     if (typeof o !== 'object') o = o === 0 ? { lift: 0 } : {};
+    text = String(text);
     if (o === spawn) big = { x, y, z, half: text.length * z * 0.27, t: TE.scene.t };
     if (o.lift === undefined && o.pale === undefined && o.strip === undefined) {
       const long = line(text, y);
       if (long || y > low()) o = { ...o, strip: long ? 1 : onYou(x, y) ? 2 : 0 };
     }
+    if (c === TE.scene.cv.getContext('2d')) {
+      if (!o.keep && !o.sum && o.lift !== 0 && o !== spawn) x += past(c, x, y, text, z);
+      y += noted(c, x, y, text, z, col, o);
+    }
     TE.cut.text(c, x, y, text, z, col, o);
+    if (o.going) passes(c, x, y, text, z);
   }
-  // Two of them on top of each other: whoever began has had his say as soon as it can have been read, and the other one waits that long.
-  const READ = 0.9;
-  function turns(c, s, w, h) {
+  // What an act writes under itself, in its own place, goes past the badge with your run on the side where it is nearer, and not underneath.
+  function past(c, x, y, text, z) {
+    const { disc: d, t, W, dpr } = TE.scene;
+    if (!d || Math.abs(t - d.t) > 0.1 || y - z > d.y + d.r || y + z * 0.2 < d.y - d.r) return 0;
     const m = c.getTransform(),
-      { dpr, says } = TE.scene,
-      a = (s._at = [m.e / dpr, m.f / dpr, w, h]);
-    for (const o of says) {
-      if (o === s) return false;
-      const b = o._at;
-      if (!b || Math.abs(a[0] - b[0]) > (a[2] + b[2]) / 2 - 10 || a[1] - h > b[1] - 6 || b[1] - b[3] > a[1] - 6) continue;
-      o.dur = Math.min(o.dur, Math.max(READ, o.t) + 0.2);
-      s.t = 0;
-      return true;
+      half = across(c, text, z) + d.r + 5;
+    if (m.a !== dpr || m.e || m.f || Math.abs(x - d.x) >= half) return 0;
+    const l = d.x - half,
+      r = d.x + half;
+    return (x < d.x && l > half - d.r) || r + half - d.r > W ? l - x : r - x;
+  }
+  // Whatever is written on the pond is known to the others. By how much it goes down for that: only a sum that waits does, everybody else has been asked before, or stays.
+  function noted(c, x, y, text, z, col, o) {
+    const V = TE.scene,
+      at = now(),
+      s = o.sum;
+    let q = (o.keep && lines.get(o.keep)) || asked,
+      d = 0;
+    asked = null;
+    if (s) {
+      if (o.going) return lines.delete(s), 0;
+      s.y += d = place(c, s, x, y, text, s.size, false, x - across(c, text, s.size) < V.hudW ? V.hudH + s.size : s.size);
+      q = lines.get(s);
+    } else if (!q && !o.going && z >= 22 && o.lift !== 0 && o !== spawn && c.globalAlpha > 0.3) {
+      const m = c.getTransform(),
+        k = m.a / V.dpr,
+        half = (across(c, text, z) + (o.strip === 1 ? IN * z : 0)) * k;
+      if (k > 0.2) lines.set('~' + text, (q = { l: m.e / V.dpr + x * k - half, t: m.f / V.dpr + (y - z) * k, r: m.e / V.dpr + x * k + half, b: m.f / V.dpr + (y + z * 0.3) * k, no: 0 }));
+    }
+    if (q) {
+      const m = c.getTransform();
+      Object.assign(q, { at, going: false, again: () => (c.setTransform(m), TE.cut.text(c, x, y + d, text, z, col, o)) });
+    }
+    return d;
+  }
+  // A sum on its way to the count: what it passes is in front of it, so that is laid on top once more, just there.
+  function passes(c, x, y, text, z) {
+    const half = across(c, text, z) + 4,
+      [l, t, r, b] = [x - half, y - z * 0.8 - 3, x + half, y + z * 0.1 + 5];
+    for (const q of [...lines.values(), ...frame.said]) {
+      if (q.at !== frame.n || q.going || !q.again || r < q.l || l > q.r || b < q.t || t > q.b) continue;
+      c.save();
+      c.beginPath();
+      c.rect(l, t, r - l, b - t);
+      c.clip();
+      q.again();
+      c.restore();
     }
   }
-  // What somebody says. k: 0 to 1 while it comes and goes. It grows out of whoever says it; nobody can look through paper.
+
+  /* ---------- what somebody says ---------- */
+  // It hangs over his head, or as near to it as there is room between what is written up there, how long your run is, and an open mouth. If there is none he holds his
+  // tongue for a while, and then he has forgotten what it was. Two of them side by side: whoever began has had his say as soon as it can have been read.
+  const READ = 0.9,
+    WAITS = 2.5,
+    LONG = 2.2, // whoever talks for longer than that has something to ask you (bets.js), and is heard
+    UP = [0, -0.25, -0.5, -0.8, -1.1, 0.2],
+    OVER = [0, 0.35, -0.35, 0.7, -0.7, 1, -1];
+  let gaping = []; // who has stepped out in front of everybody (acts-a.js), so that his mouth is the one to look at
+  const gape = q => on && gaping.push({ q, at: now() });
+  // Where there is none of it. The last one is yours, eyes and all, and that is only kept clear if it can be.
+  function mouths() {
+    const V = TE.scene;
+    gaping = gaping.filter(g => g.at >= frame.n - 1);
+    const all = new Set(gaping.map(g => g.q));
+    for (const g of V.tongues) if (!g.over && !g.q.hero && g.q.size > V.U * 0.3) all.add(g.q);
+    return [[...all].map(q => face(q)), V.hero ? [face(V.hero, true)] : []];
+  }
   function said(c, s, w, h, z, tail, k) {
     if (!on) return false;
-    const q = clamp(k),
-      now = 0.8 + q * 0.2; // that is how large scene.js has made it already
-    if (turns(c, s, w, h)) return true;
+    const V = TE.scene,
+      m = c.getTransform(),
+      x = m.e / V.dpr,
+      y = m.f / V.dpr,
+      q = clamp(k),
+      size = 0.8 + q * 0.2, // that is how large scene.js has made it already
+      at = now(),
+      hit = (list, dx, dy, e) => list.some(o => x + dx + w / 2 > o[0] + e && x + dx - w / 2 < o[2] - e && y + dy + z * 0.6 > o[1] + e && y + dy - h < o[3] - e),
+      others = [];
+    for (const o of V.says) {
+      if (o === s) break;
+      if (o._at) others.push([o._at[0] - o._at[2] / 2, o._at[1] - o._at[3], o._at[0] + o._at[2] / 2, o._at[1], o]);
+    }
+    const [open, own] = V.egg ? [[], []] : mouths(),
+      hard = V.egg ? [] : [...hud(), [0, 0, V.hudW, V.hudH], ...(frame.sign && frame.sign[4] >= at - 1 ? [frame.sign] : []), ...open, ...[...lines.values()].filter(q => !q.going && !q.soon && q.at >= at - 1).map(q => [q.l, q.t, q.r, q.b])],
+      free = (dx, dy) => !hit(hard, dx, dy, 2) && !hit(others, dx, dy, 8);
+    let off = s._off;
+    if (!off || !free(...off)) {
+      if (off && s.t > 0.1 && s.dur < LONG) s.dur = Math.min(s.dur, s.t + 0.14); // something large has come up, and he can tell
+      else {
+        const far = w / 2 - z * 0.9;
+        let best = 1e9;
+        off = null;
+        for (const v of UP)
+          for (const u of OVER) {
+            const dx = u * (u > 0 ? Math.max(0, tail + far) : Math.max(0, far - tail)),
+              dy = v * h,
+              cost = Math.abs(dx) * 0.7 + Math.abs(dy) * (dy > 0 ? 2 : 1) + (hit(own, dx, dy, 2) ? h * 0.8 : 0);
+            if (cost >= best || (dy && y + dy - h < 4) || (dx < 0 && x + dx - w / 2 < (V.phone ? 88 : 6)) || (dx > 0 && x + dx + w / 2 > V.W - (V.lane ? 48 : 6)) || !free(dx, dy)) continue;
+            best = cost;
+            off = [dx, dy];
+          }
+        if (!off) {
+          s._at = s._off = null;
+          for (const [, , , , o] of others.filter(o => hit([o], 0, 0, 8))) o.dur = Math.min(o.dur, Math.max(READ, o.t) + 0.2);
+          if (s._since === undefined) s._since = V.t;
+          if (V.t - s._since < WAITS) s.t = 0;
+          else if (s.dur >= LONG) off = [0, 0];
+          else s.t = s.dur;
+          if (!off) return true;
+        }
+      }
+    }
+    s._off = off;
+    s._at = [x + off[0], y + off[1], w, h];
     if (q > 0.02) {
       c.globalAlpha = 1;
-      c.scale(q / now, q / now);
-      TE.hudpaper.bubble(c, { w, h, z, tail, text: s.text, name: s.name });
+      c.scale(1 / size, 1 / size);
+      c.translate(...off);
+      c.scale(q, q);
+      const m = c.getTransform(),
+        again = () => (c.setTransform(m), TE.hudpaper.bubble(c, { w, h, z, tail: tail - off[0], text: s.text, name: s.name }));
+      again();
+      frame.said.push({ l: x + off[0] - w / 2, t: y + off[1] - h, r: x + off[0] + w / 2, b: y + off[1] + z * 0.6, at, again });
     }
     return true;
   }
@@ -941,8 +1131,12 @@
   // The letters of BREKEKEKEX lie beside the Moon, and she sleeps through it.
   const beside = q => {
     if (!on) return q;
-    const g = TE.cut.ground;
-    return TE.cut.beside(q, g && g.moon);
+    const g = TE.cut.ground,
+      o = TE.cut.beside(q, g && g.moon),
+      { x, y, z } = o,
+      half = TE.scene.W * 0.5 < z * 3 ? TE.scene.W * 0.5 : z * 2.7;
+    if (doc.querySelector('#pond.croaking')) lines.set('~croak', { l: x - half, t: y - z * 0.8, r: x + half, b: y + z * 1.32, no: 0, at: now(), going: false, again: null }); // nobody writes across it
+    return o;
   };
   // One part of it, painted once: all the shadows are laid down first, and then all the letters.
   // second: he has said it before, so it is not the same piece of paper. at: where the whole line is going to be, and how long it is.
@@ -1029,11 +1223,14 @@
     }
     return true;
   }
-  // What flies off to the count stays of the paper it began with.
+  // What flies off to the count stays of the paper it began with. sum: it waits before it goes (moments.js). going: it has gone.
   function once(o, x, y, z, col) {
     if (!on) return undefined;
     if (o._pale === undefined) o._pale = TE.cut.pale(TE.cut.ground, x, y, z, col, z * 3.5);
-    return { pale: o._pale };
+    const was = o._was,
+      waits = o.wait !== undefined;
+    o._was = [x, y];
+    return { pale: o._pale, sum: waits ? o : undefined, going: waits ? o.t > o.wait : !!was && Math.hypot(x - was[0], y - was[1]) > z * 0.1 };
   }
   // They leave by getting smaller.
   function leave(c, fade) {
@@ -1063,16 +1260,19 @@
         if (b.height / s > z * 1.8) v.style.width = Math.ceil(b.width / s + 1 + parseFloat(k.paddingLeft) + parseFloat(k.paddingRight)) + 'px';
       };
     const voice = () => snug(v),
-      // and so is the name of what is next, up the side of the pond
-      names = () => {
-        for (const b of climb.querySelectorAll('.next b')) {
-          b.style.maxWidth = TE.scene.W - 80 + 'px';
-          snug(b);
-        }
-      },
       both = () => (voice(), names());
+    // and so is the name of what is next
+    names = () => {
+      const { W, slips, cv } = TE.scene;
+      for (const b of climb.querySelectorAll('.next b')) {
+        const r = b.parentNode.getBoundingClientRect(),
+          low = hangs && slips && slips.h > (r.top + r.bottom) / 2 - cv.getBoundingClientRect().top - 34; // they come down that far
+        b.style.maxWidth = (low ? Math.max(W - slips.w - 66, 84) : hangs && doc.querySelector('#buffs > li:nth-child(2)') ? 150 : W - 80) + 'px';
+        snug(b);
+      }
+    };
     new root.MutationObserver(voice).observe(v, { childList: true });
-    new root.MutationObserver(names).observe(climb, { childList: true, subtree: true });
+    new root.MutationObserver(() => names()).observe(climb, { childList: true, subtree: true });
     // At the start of the ending the bank is put away. Its place in the grid gets narrower and narrower (style.css), but it is a board and stays as wide as it was.
     const game = doc.getElementById('game'),
       bank = doc.getElementById('bank');
@@ -1252,6 +1452,11 @@
     part,
     once,
     aside,
+    clear,
+    bound,
+    hang,
+    hold,
+    gape,
     told,
     inside,
     spawn,

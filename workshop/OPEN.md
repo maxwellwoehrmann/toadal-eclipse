@@ -209,7 +209,7 @@ Weak, seen by whoever made it or played it through, none of it in the way of pla
 
 - Nobody has tried it on a real telephone, in Safari or in Firefox, or with a finger. Everything was measured in Chromium that paints with the processor alone.
 - If the finger that pulls your tongue is on his eye, the tongue lies over that eye. The turning blades of the propeller hat are not cut out of a tongue behind them.
-- The large figures of the count stay bare over pale clouds at dawn. Two numbers that hang close together overlap with their slips.
+- The large figures of the count stay bare over pale clouds at dawn.
 - The big gold splinters after a catch can lie across the toad's face for a moment.
 - The wide eyes of the first look round hardly show under a cap. The strings of spawn in the evening are mostly behind the toads, as in the old look.
 - The hill that opens its eyes sits half behind the reeds at the left edge.
