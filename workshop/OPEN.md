@@ -241,6 +241,5 @@ Boxes, breeding and giga frogs, on the page since the evening of 27 December:
 
 "Words on the pond" (Settings), on the page since 28 December, for the other tabs and windows as well:
 
-- Nobody has opened the ending or the window for answering a letter with the small letters, nor seen the dial of a bet, nor tried it with a screen reader.
-- In a wide window the slips at the top left lie over the first line of the Big Croak, and on a telephone the number of a lick can slide behind the croak button. Both in all three stages.
-- On a telephone in Calm there is one picture (`+113Sx`, "×2 at night") with the sum of an ability across your eyes. Seven night abilities pressed afterwards kept clear of them, so it needs something else that is up at that moment.
+- Nobody has seen the dial of a bet with the small letters, nor tried any of it with a screen reader. The ending and the window for answering a letter have been looked at (28 December).
+- On a telephone the slips at the top go away while a sum is being read (`aloud()` in `js/paper-page.js`), or there is no room for it above your eyes. In a wide window they only make way for the letters of the Big Croak.
