@@ -274,6 +274,8 @@ const fresh = () => {
   for (const id of [...X.BODIES.map(b => b.id), 'common']) ok(new RegExp(`^    ${id}: \\{`, 'm').test(cape), 'there is a cape that fits: ' + id);
   ok(/michael: '/.test(names) && order.indexOf('cape') < order.indexOf('names') && order.indexOf('cape') > order.indexOf('paper-nest'), 'the scissors come before the cape, and the cape before the name');
   ok(/matte: \['monstera'/.test(names), 'and one that brings a plant');
+  ok(X.ACH.some(a => a.id === 'e9') && /flags\.nap = 1/.test(read('main.js')), 'whoever catches the fly on their own nose has a wart for it');
+  ok(order.indexOf('title') > order.indexOf('ui') && order.indexOf('title') < order.indexOf('main'), 'you are asleep before the clock starts');
   ok(/makeitsaucy: '/.test(names) && /saucy: TE\.names\.saucy\(S\.name\)/.test(read('band.js')), 'there is a name for it, and it lasts as long as you are called that');
   ok(order.indexOf('saucy') > order.indexOf('audio'), 'there is a song before there is anything under it');
   ok(/sauce: null/.test(song) && /\(A\.sauce && A\.sauce\([^)]*\)\) \|\| bus\.choir/.test(song), 'without it the frogs sing where they have always sung');

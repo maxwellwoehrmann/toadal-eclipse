@@ -676,6 +676,7 @@
   function settings(d) {
     const keys = d.querySelector('p.keys');
     if (keys) keys.append(keysLine());
+    g = TE.game; // on the title there has been no frame yet
     if (!(g.derived.add('auto.power') > 0)) return;
     const say = '<b>Uses abilities by itself</b><small>whenever one is ready. They pay more if you press them yourself</small>',
       n = TE.ui.el('label', 'tick', `<input type="checkbox" id="a-power"><span>${say}</span>`),

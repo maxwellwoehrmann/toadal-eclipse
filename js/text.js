@@ -512,6 +512,7 @@
     ['e5', 'It is all right to touch the toads', 'Pet 20 toads', S => S.life.pets >= 20, 'They will not give you warts. These are not that kind.'],
     ['e8', 'Because you can', 'Put a toad on top of another toad', S => S.flags.stack, 'They let you.'],
     ['e6', 'Not yet', 'Try to lick the Moon 8 times', S => S.life.moonTaps >= 8, 'You will know when.'],
+    ['e9', 'Light sleeper', 'Catch the fly on your nose before it gets away', S => S.flags.nap, 'It was there all night. It knows what you say in your sleep.'],
     ['e7', 'Moo', 'Touch the cow', S => S.flags.moo, 'She said it first.'],
     ['u1', 'Self-improvement', 'Own 40 improvements in one life', S => ups(S) >= 40, 'You sit in a pond, in forty different ways.'],
     [

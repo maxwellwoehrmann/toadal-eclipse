@@ -2,7 +2,7 @@
    Every time the pond is opened you are asleep in it, on your lily pad, and there is a fly on your nose. Whoever goes on wakes you. The fly notices as well,
    and leaves; and whoever is quick has it before it is gone, and a wart for it. Nothing goes on in the pond meanwhile: the clock is not running, and
    what they caught while you were away is counted up when you are awake (main.js, frame and back).
-     open(o)       o: { fresh: there is nothing yet, begin(caught): on with the game, settings(), guide() }
+     open(o)       o: { fresh: there is nothing yet, begin(caught): on with the game, settings() }
      on            it is still the title. stage: 'asleep', 'waking', or '' when it is over
      step(dt)      main.js asks for this instead of everything else
      looks         how the menu looks: { name: { dress(box, o), hero, under, over, step, leave } }, one file each (js/title-*.js):
@@ -24,6 +24,7 @@
     UP = 0.42, // the fly has noticed
     OUT = 2.9; // and so long it is on its way out
   const T = (TE.title = { on: false, stage: '', looks: {}, look: '', open, step, GO });
+  Object.defineProperties(T, { t: { get: () => t }, fly: { get: () => fly } }); // for the looks, and the tests
   let o = null, // what open() was told
     L = null, // the look
     box = null,
@@ -33,6 +34,7 @@
 
   function open(opts) {
     o = opts;
+    addEventListener('keydown', key, true);
     T.on = true;
     T.stage = 'asleep';
     t = 0;
@@ -52,12 +54,13 @@
     if (T.stage !== 'asleep') return;
     A.start();
     if (id === 'settings') return o.settings();
-    if (id === 'guide') return o.guide();
+    if (id === 'guide') return read(true);
     A.sfx('tick');
     T.stage = 'waking';
     t = 0;
     box.inert = true;
     box.classList.add('gone');
+    document.documentElement.classList.add('awake');
     if (L.leave) L.leave();
   }
   function close(caught) {
@@ -67,9 +70,56 @@
     V.noFlies = had.noFlies;
     V.onTap = had.onTap;
     box.remove();
-    document.documentElement.classList.remove('titled');
+    removeEventListener('keydown', key, true);
+    document.documentElement.classList.remove('titled', 'awake');
     seat(1);
     o.begin(caught);
+  }
+
+  // Whoever has only keys: Enter goes on, and afterwards it is the tongue. The pond's own keys (main.js) do nothing yet.
+  function key(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab' || document.querySelector('dialog')) return;
+    if (reading) {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      return read(false);
+    }
+    e.stopImmediatePropagation();
+    if (e.target.matches && e.target.matches('button')) return;
+    if (e.key !== 'Enter' && e.code !== 'Space') return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (T.stage === 'asleep') pick('play');
+    else tapped(fly.x, fly.y);
+  }
+
+  /* ---------- the guide ---------- */
+  // It is the one that is in the pond, only that there is nothing round it.
+  let reading = null,
+    shown = '',
+    page = 0;
+  function read(on) {
+    const H = document.documentElement;
+    H.classList.toggle('reading', on);
+    box.inert = on;
+    if (!on) {
+      reading.remove();
+      reading = null;
+      if (shown) TE.ui.show(shown);
+      const b = box.querySelector('[data-id=guide]');
+      return void (b && b.focus({ preventScroll: true }));
+    }
+    shown = document.querySelector('#bank').dataset.tab;
+    TE.ui.show('guide');
+    page = 0;
+    reading = document.createElement('button');
+    reading.className = 'x';
+    reading.id = 'unread';
+    reading.setAttribute('aria-label', 'Close the guide');
+    reading.textContent = '×';
+    reading.onclick = () => read(false);
+    document.querySelector('#bank').append(reading);
+    reading.focus({ preventScroll: true });
   }
 
   /* ---------- where he lies ---------- */
@@ -137,12 +187,32 @@
     fly.y = Math.max(size, py);
   }
   V.join('flies', c => {
-    if (!T.on || !fly || fly.ate) return;
+    if (!T.on) return;
+    snore(c);
+    if (fly.ate) return;
     TE.flies.drawFly(c, 'fly', fly.x, fly.y, fly.size, fly.t, fly.rot, fly.still ? 0.06 : undefined, '', fly.still ? { still: true, perch: { dx: 0.2, dy: -1 }, seed: 2 } : undefined);
   });
+  function snore(c) {
+    if (T.stage !== 'asleep' && t > 0.3) return;
+    const h = V.hero,
+      z = V.U * 0.17;
+    for (let i = 0; i < 2; i++) {
+      const p = V.calm ? 0.3 + i * 0.3 : (V.t * 0.26 + i * 0.5) % 1,
+        x = h.x + h.size * (0.62 + p * 0.3),
+        y = h.y - h.size * (0.62 + p * 0.5);
+      if (!TE.sheets.any) {
+        c.globalAlpha = Math.min(1, (1 - p) * 2.4);
+        c.fillStyle = '#e8fbf2';
+        c.font = `${z * (0.16 + p * 0.1)}px "Bagel Fat One",sans-serif`;
+        c.fillText('z', x, y);
+        c.globalAlpha = 1;
+      } else TE.sheets.draw(c, 'mud.z', x, y, z * (0.8 + 0.5 * p), { units: 100, frame: i, keep: 1, grow: 1, alpha: Math.min(1, p * 8, (1 - p) * 2.4) });
+    }
+  }
   // Every tap comes here as long as it is the title. Before he is awake he only sleeps a little louder.
   function tapped(x, y) {
     const h = V.hero;
+    if (reading) return read(false), true;
     if (T.stage === 'asleep') {
       if (Math.hypot(x - h.x, (y - h.y + h.size * 0.45) * 1.2) < h.size * 1.1) h.sqv = 3;
       return true;
@@ -158,11 +228,6 @@
       onHit: () => {
         fly.hit = true;
         A.sfx('lick');
-      },
-      onHome: () => {
-        fly.ate = true;
-        A.sfx('glp');
-        h.gulp = 1;
       }
     });
     return true;
@@ -178,9 +243,23 @@
     V.step(dt);
     seat();
     stepFly(dt);
-    if (fly.hit && fly.by && !fly.ate) [fly.x, fly.y] = [fly.by.x, fly.by.y];
+    if (fly.hit && !fly.ate) {
+      [fly.x, fly.y] = [fly.by.x, fly.by.y];
+      if (fly.by.over) {
+        fly.ate = true; // it does not count as a catch: a new pond has not begun yet
+        A.sfx('glp');
+        V.hero.gulp = 1;
+      }
+    }
     if (L.step) L.step(dt, left());
-    if (T.stage !== 'waking') return;
+    if (T.stage === 'asleep') {
+      V.ptr.in = false; // there is nothing to catch yet, so it is a hand like any other
+      if (reading && (page += dt) > 0.3) {
+        page = 0;
+        TE.ui.refresh(); // its pictures come one after the other
+      }
+      return;
+    }
     if (fly.ate) {
       fly.done = (fly.done || 0) + dt;
       if (fly.done > 0.45) close(true);

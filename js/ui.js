@@ -1908,8 +1908,9 @@
     }
   };
   function refresh(force) {
-    if (!g || $('#game').dataset.stage !== '2') return;
-    if (!S.flags.egg) {
+    const alone = document.documentElement.classList.contains('reading'); // the Guide, opened on the title
+    if (!g || ($('#game').dataset.stage !== '2' && !alone)) return;
+    if (!S.flags.egg && !alone) {
       tabs();
       drawStretch();
     }

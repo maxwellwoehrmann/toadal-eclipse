@@ -19,3 +19,34 @@ html.titled :is(#hud, #corner, #climb, #btnCroak, #btnStretch, #voice, #bank, #s
 html.titled #scene {
   cursor: auto;
 }
+html.titled.awake #scene {
+  cursor: none; /* the ring is back: there is something to catch */
+}
+/* The Guide by itself, before there is anything round it */
+html.titled.reading #bank,
+html.titled.reading #bank * {
+  visibility: visible !important;
+  pointer-events: auto;
+}
+html.titled.reading #bank {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 6;
+  width: min(100%, 460px);
+}
+html.titled.reading #tabs {
+  display: none;
+}
+#unread {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  color: #efdfae;
+  opacity: 1;
+}
+html.titled.reading #chips {
+  margin-right: 52px; /* the cross is there */
+}

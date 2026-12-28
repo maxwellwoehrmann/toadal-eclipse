@@ -573,7 +573,9 @@
       })
       .on('ach', a => {
         V.hero.warts = D.warts + 1;
-        voice(`You have a new wart. ${a.name}. All flies +1%.`, { p: D.warts > 3 || (!S.life.metas && S.flags.title !== 2) ? 0.5 : 1 }); // before the title, and after a few of them, only if nobody else is waiting to speak
+        // The one for the fly on your nose comes when everybody is talking, and it is the only thing you get for it.
+        if (a.id === 'e9') V.after(S.life.caught ? 0.8 : 4.4, () => voice(`You have a new wart. ${a.name}. All flies +1%.`, { p: 5 }));
+        else voice(`You have a new wart. ${a.name}. All flies +1%.`, { p: D.warts > 3 || (!S.life.metas && S.flags.title !== 2) ? 0.5 : 1 }); // before the title, and after a few of them, only if nobody else is waiting to speak
         if (D.warts < 3) U.refresh();
       })
       .on('hat', h => {
@@ -1063,26 +1065,27 @@
     V.syncToads(true);
     V.moon.gone = !!S.flags.moonless;
     V.moon.act = S.act.left > 0 ? S.act.id : '';
-    // First the title, with you asleep in it; and once you are awake it goes on from where it was.
-    const begin = () => {
-    startT = performance.now();
-    if (S.flags.card) cardAt = startT + 20000;
-    if (S.flags.egg) {
-      V.enterEgg(S.body);
-      U.stage(2);
-      U.openEgg();
-      const gap = (Date.now() - S.last) / 1000;
-      if (gap > 3600) voice(`You have been an egg for ${span(gap)}. Nobody knocked.`, { p: 5 });
-    } else if (S.life.caught === 0) voice(SAY.start, { p: 9, secs: 4 });
-    else {
-      if (S.flags.ending) U.stage(2);
-      else story();
-      const gap = (Date.now() - S.last) / 1000;
-      if (gap > 8) back(gap);
-    }
-    if (S.flags.ending && TE.finale) TE.finale.resume();
+    // First the title, with you asleep in it; and once you are awake it goes on from where it was. The tests have no time for that (window.awake).
+    const begin = caught => {
+      startT = performance.now();
+      if (caught) S.flags.nap = 1; // and there is a wart for that (text.js)
+      if (S.flags.card) cardAt = startT + 20000;
+      if (S.flags.egg) {
+        V.enterEgg(S.body);
+        U.stage(2);
+        U.openEgg();
+        const gap = (Date.now() - S.last) / 1000;
+        if (gap > 3600) voice(`You have been an egg for ${span(gap)}. Nobody knocked.`, { p: 5 });
+      } else if (S.life.caught === 0) voice(SAY.start, { p: 9, secs: 4 });
+      else {
+        if (S.flags.ending) U.stage(2);
+        else story();
+        const gap = (Date.now() - S.last) / 1000;
+        if (gap > 8) back(gap);
+      }
+      if (S.flags.ending && TE.finale) TE.finale.resume();
     };
-    if (TE.title && Object.keys(TE.title.looks).length && !S.flags.ending) TE.title.open({ fresh: !S.life.caught && !S.life.metas, begin, settings: options, guide: () => {} });
+    if (TE.title && Object.keys(TE.title.looks).length && !root.awake) TE.title.open({ fresh: !S.life.caught && !S.life.metas, begin, settings: options });
     else begin();
     g.on('catch', () => {
       // The joke is on the swallow, and not before it.
