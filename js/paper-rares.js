@@ -405,24 +405,11 @@
     if (asleep) piece(c, round(r, 4), 'rgba(12,34,40,.4)', '', 0);
     return true;
   };
-  // The row is on the water, and what is said to you is above it. How well you are doing in a streak is told above both, and above whatever somebody says just
-  // there (paper-page.js knows how much room that takes: s._at). x, y is where that wants to be, r how large it is, and what comes back is how high up it goes.
+  // The row is on the water, and what is said to you is above it. How well you are doing in a streak is told above both, and whoever says something just
+  // there keeps clear of it (paper-page.js). x, y is where that wants to be, r how large it is, and what comes back is how high up it goes.
   let floor = 0,
     floorOf = '',
-    edge = null, // of the Croak: where it ends on the right, and where it begins
-    raised = 0,
-    then = 0;
-  // How far down the slips under the count hang, for whoever begins at x. They are looked at twice a second, and only while somebody is speaking.
-  let slips = { t: -1, y: 0, x: 0 };
-  function hung(V, x) {
-    if (Math.abs(V.t - slips.t) > 0.5) {
-      const p = document.getElementById('pond').getBoundingClientRect(),
-        l = document.getElementById('buffs'),
-        q = l.lastElementChild && !(root.innerWidth < 980 && TE.acts.speaking()) ? l.lastElementChild.getBoundingClientRect() : null;
-      slips = { t: V.t, y: q ? q.bottom - p.top : V.hudH, x: q ? q.right - p.left : V.hudW };
-    }
-    return x < slips.x ? slips.y : 0;
-  }
+    edge = null; // of the Croak: where it ends on the right, and where it begins
   P.above = (x, y, r) => {
     if (!on) return y;
     const V = TE.scene,
@@ -437,13 +424,7 @@
     }
     y = Math.min(y, floor - r);
     if (edge && x - r < edge[0]) y = Math.min(y, edge[1] - r); // nor on the button of the Croak, on a small pond
-    let to = y;
-    for (const { _at: a } of V.says) if (a && Math.abs(x - a[0]) < a[2] / 2 + r && y + r > a[1] - a[3] - 4 && y - r < a[1] + 6) to = Math.min(to, a[1] - a[3] - r - 7);
-    if (to < y) to = Math.min(y, Math.max(to, hung(V, x - r) + r + 3)); // nor on what is written up there about the weather and the like
-    if (to < V.H * 0.3) to = y; // that is where the flies are
-    raised += (y - to - raised) * (1 - Math.exp(-14 * clamp(V.t - then, 0, 0.1)));
-    then = V.t;
-    return y - raised;
+    return y;
   };
   // On a page: the picture, and what makes it a little different.
   P.act = (c, p, q, x, y, r) => {

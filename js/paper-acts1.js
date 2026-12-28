@@ -930,6 +930,7 @@
     const g = on() && V.tongues.find(g => g.q === q && !g.over);
     if (g) (p.out = !inside(g)), (p.open = p.out ? 1 : 0.4);
     else if (on() && q.strike > 0) p.open = Math.min(p.open, 0.4); // he has swallowed, and does not open it again to shut it
+    if (p.open > 0.1) TE.paperPage.gape(q);
   };
   P.strikes = (c, g) => {
     const { q, k } = g,

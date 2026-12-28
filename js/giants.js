@@ -1544,11 +1544,11 @@
   function drawSign(c, W, H, U) {
     if (!sign) return;
     const z = clamp(U * 0.036, 15, 25),
-      k = Math.min(1, sign.t / 0.22) * Math.min(1, (sign.secs - sign.t) / 0.25),
+      up = Math.min(1, sign.t / 0.22) * Math.min(1, (sign.secs - sign.t) / 0.25),
       bob = V.calm ? 0 : Math.sin(V.t * 3.2) * z * 0.12,
       n = sign.can ? '' : TE.fmt(R().need(sign.kind)),
       text = sign.can || (S().giga[sign.kind] ? 'Climb on' : 'Become one');
-    if (k <= 0) return;
+    if (up <= 0) return;
     c.save();
     c.font = `${z}px "Bagel Fat One","Baloo 2",sans-serif`;
     const a = c.measureText(n).width,
@@ -1559,7 +1559,10 @@
     let [x, y] = signAt();
     x = clamp(x, w / 2 + 8, W - w / 2 - (V.lane ? 46 : 8));
     y = Math.max(y, roof(x, w * 0.5) + h * 1.1);
-    Object.assign(sign, { x, y: y - h / 2, w, h });
+    y = TE.paperPage.hang(x, y, w, h);
+    const k = up * TE.paperPage.hold(sign, x - w / 2, y - h, x + w / 2, y + z * 0.6);
+    Object.assign(sign, { x, y: y - h / 2, w: k > 0 ? w : 0, h });
+    if (k <= 0) return c.restore();
     c.translate(x, y + bob);
     c.scale(V.calm ? 1 : past(k), V.calm ? 1 : past(k));
     if (TE.paperRares.tag(c, 0, 0, n ? [[n, '#6b3f08'], [text]] : [[text]], z, { gold: !sign.can, w, h })) return c.restore();
@@ -2590,5 +2593,18 @@
   }
 
   TE.giants = { row, lick, seat, all, of, watch, pose, away, thud, bed, offer, places, sitting, outline, standing, grownBy, shape };
+  // Is one of them behind this place? It may sit behind the bank, or have stepped out in front of it for a while (acts-a.js).
+  TE.giants.behind = (x, y) => {
+    const inside = (id, X, foot, z) => {
+      const h = outline(id)[Math.round(((x - X) / z) * 50) + 30];
+      return h > 0 && y > foot - h * z && y < foot;
+    };
+    for (const q of sitting.values()) {
+      if (!q.giga) continue;
+      const d = q.drawn;
+      if (d && Math.abs(V.t - d.at) < 0.1 ? inside(q.id, d.x, d.y, d.size) : !q.gone && y < q.base && inside(q.id, q.x, q.base + q.hide * q.size, q.size)) return true;
+    }
+    return false;
+  };
   TE.giants.signAt = () => (sign && sign.w ? [sign.x, sign.y] : null); // for the tests
 })(typeof window !== 'undefined' ? window : globalThis);

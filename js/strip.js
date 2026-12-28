@@ -923,7 +923,7 @@
       water = mode === 'water',
       tall = rail.clientHeight,
       wide = Math.min(water ? 400 : 560, water ? V.cv.getBoundingClientRect().width - box.offsetLeft - (V.lane ? 52 : 10) : rail.clientWidth - 8),
-      bits = q.does.match(/[^.]+[.]/g) || [q.does],
+      bits = q.does.match(/.+?[.](?=\s|$)\s*|.+$/g) || [q.does], // whole sentences: the point in 1.5 is not the end of one
       say = (k, end) => (note.innerHTML = `<b>${esc(q.name)}</b> ${esc(bits.slice(0, k).join('').trim())}${end ? ` <i>${thumb} ${end}</i>` : ''}`);
     note.className = '';
     note.style.width = wide + 'px';
@@ -932,15 +932,17 @@
     const most = Math.max(72, water ? tall + 12 : 0),
       ways = [first && [9, 'to read this again.'], [9, '']].filter(Boolean);
     for (let k = bits.length - 1; k; k--) ways.push([k, 'for the rest.']);
-    for (const w of ways) {
-      say(...w);
-      note.className = '';
-      if (note.offsetHeight <= most) break;
-      note.className = 'small';
-      if (note.offsetHeight <= most) break;
-    }
+    const fits = high =>
+      ways.some(w =>
+        ['', 'small'].some(size => {
+          say(...w);
+          note.className = size;
+          return note.offsetHeight <= high;
+        })
+      );
+    if (!fits(most) && !fits(most + 12)) say(0, 'to read what it does.'); // one line more than there should be, and if that is not enough either, only how to read it
     const h = note.offsetHeight,
-      mid = water ? tall / 2 : Math.min(n.offsetTop + n.offsetHeight / 2, mode === 'side' ? tall - h / 2 + 3 : 99); // not over the edge of the screen
+      mid = water ? tall / 2 : Math.min(n.offsetTop + n.offsetHeight / 2, tall - h / 2 + (mode === 'side' ? 3 : 1)); // not over the edge of the screen, nor down into the grass
     note.style.top = mid - h / 2 + 'px';
     n.style.translate = `${left + (water ? 7 : 9) - n.offsetLeft + rail.scrollLeft}px ${mid - n.offsetTop - n.offsetHeight / 2}px`;
     // and the others are behind it
