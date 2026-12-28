@@ -1103,7 +1103,7 @@
   // a Stretch that nobody has made before, one lid goes up. Until a tongue is as long as she is wide she does not look at you if she can help it.
   const NOTICE = 3474800,
     KINDS = ['harvest', 'blue', 'honey', 'paper', 'super'],
-    her = { taps: -1, reach: 0, until: -1, up: 0, seen: -9, side: 'l', t: -9, felt: -9, saw: -9, odd: null, l: [0, 0.8], r: [0, 0.8] };
+    her = { t: -9, felt: -9, saw: -9, odd: null, l: [0, 0.8], r: [0, 0.8] };
   const game = () => TE.game && TE.game.state;
   // which Moon it is, after the first one has been eaten
   const kindOf = () => {
@@ -1155,7 +1155,7 @@
     if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r, o.how, o.full || 0, N.list, dpr);
     return true;
   };
-  // Her eyes and her mouth. eyes: { l, r }: 'shut', 'low', 'half', 'ajar' or 'wide'. at: her pupils, { l, r }: [across, down], each from -1 to 1.
+  // Her eyes and her mouth. eyes: { l, r }: 'shut', 'low' or 'half'. at: her pupils, { l, r }: [across, down], each from -1 to 1.
   function features(c, x, y, r, dpr, eyes, at, mouth = 0) {
     const z = (r * dpr) / 100,
       { how } = TE.scene.moon,
@@ -1169,17 +1169,15 @@
     if (m) put(c, m, x, y, dpr);
   }
   // No picture of an open eye has a pupil in it. It is put in here, always, and only as far as the lid leaves room for it (things/moon.js: lid).
-  const PUPIL = '#0c181b',
-    AJAR = 0.2; // as in things/moon.js
+  const PUPIL = '#0c181b';
   function pupil(c, x, y, r, side, lid, [a, b]) {
     if (lid === 'shut') return;
     const { eyes, gap, lift } = D('moon'),
       [ex, ey, w, turn] = eyes[side],
-      ajar = lid === 'ajar', // between half and wide, for a moment
-      wide = ajar || lid === 'wide',
+      wide = lid === 'wide', // only in the ending (paper-end.js)
       [low, half, most] = gap[side],
-      up = wide ? (ajar ? AJAR : lift) * w : 0,
-      d = w * (lid === 'low' ? low : ajar ? (half + most) / 2 : wide ? most : half),
+      up = wide ? lift * w : 0,
+      d = w * (lid === 'low' ? low : wide ? most : half),
       // half shut there is not much of it to be seen, so it does not go up behind the lid
       py = wide ? lerp(-up * 0.75, d * 0.36, (b + 1) / 2) : lerp(2.6, 6.6, clamp(b * 0.5 + 0.5)) * (lid === 'low' ? 0.5 : 1);
     c.save();
@@ -1290,22 +1288,6 @@
       v = S.t - (n + 0.15 + 0.6 * chance(n + 0.25)) * every;
     return v < 0 || v > 0.26 ? '' : v < 0.06 || v > 0.19 ? 'low' : 'shut';
   }
-  // Has something come near her? S: the scene.
-  function listen(S, x, y, r) {
-    const st = game(),
-      D = TE.game.derived;
-    if (her.taps < 0 || st.life.moonTaps < her.taps) [her.taps, her.reach] = [st.life.moonTaps, D.reach];
-    let what = 0;
-    if (st.life.moonTaps > her.taps) what = 1;
-    if (D.reach > her.reach * 1.0001) what = 1;
-    her.taps = st.life.moonTaps;
-    her.reach = Math.max(her.reach, D.reach);
-    // later on there is always a tongue about, and nobody can keep an eyebrow up for ever
-    if (S.t > her.until + 5) for (const g of S.tongues) if (Math.hypot(g.x - x, g.y - y) < r * 2.1) what = 1;
-    if (what && S.t > her.until + 1.5) her.side = 'l';
-    if (what) her.until = S.t + (S.calm ? 1.1 : 1.7);
-    if (S.t < her.until - 9) her.until = -1;
-  }
   // Everything scene.js knows about her. Says no if there is something that has not come yet, and then she is painted as she was.
   P.face = (c, S, W, H, U) => {
     if (!P.now || !TE.sheets.has('moon.eye.l')) return false;
@@ -1321,7 +1303,6 @@
         if (q) put(c, q, x, y + down, dpr);
       };
     if (act && act !== 'rock' && !TE.sheets.has('moon.' + act)) return false;
-    listen(S, x, y, r);
     if (act === 'back') return lay('moon.back'), true;
     const m = S.hero || { x: W / 2, y: H * 0.8 },
       // behind her cloud: every now and then she takes it down a bit, to see whether you are still looking. While it moves
@@ -1329,18 +1310,12 @@
       peek = act === 'cloud' && !S.calm ? (S.t % 7.4) - 1 : -1,
       shut = (peek > -0.05 && peek < 0.3) || (peek > 1.85 && peek < 2.16) ? 'shut' : blinks(S, act === 'off' ? 2.6 : 4.6),
       at = follow(S, x, y, r),
-      eyes = { l: shut || 'half', r: shut || 'half' };
+      eyes = { l: shut || 'half', r: shut || 'half' }; // whatever comes by, she looks at it, and does not lift a lid for it
     if (act === 'off') {
       lay('moon.off', shut ? 1 : 0);
       if (!shut) for (const s of ['l', 'r']) pupil(c, x, y, r, s, 'half', at[s]);
       return true;
     }
-    // It goes up and comes down again by way of the middle, a tenth of a second each time, however often something comes by.
-    const up = S.t < her.until ? 1 : 0;
-    if (S.calm || S.t < her.seen || S.t > her.seen + 0.5) her.up = up;
-    else her.up += clamp(up - her.up, (her.seen - S.t) / 0.2, (S.t - her.seen) / 0.14);
-    her.seen = S.t;
-    if (!shut && her.up > 0.2) eyes[her.side] = her.up < 0.85 ? 'ajar' : 'wide';
     features(c, x, y, r, dpr, eyes, at);
     if (act === 'lamp') lay('moon.lamp');
     if (act === 'cloud') {
