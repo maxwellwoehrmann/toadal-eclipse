@@ -224,12 +224,12 @@
       size = V.words ? V.small(large) : large,
       k = size / large,
       paper = TE.paperPage.on, // there the words are on strips, which take more room, and all three go where nothing else is
-      room = (w, low, must) => TE.paperPage.clear(at.x, at.y, Math.max(size * 1.8, (w.length * U * 0.0145 + U * 0.03) * k), w ? size * 1.5 + U * 0.075 * k : size, low, must);
+      room = (w, low, must) => TE.paperPage.clear(at.x, at.y, Math.max(size * (V.words ? 2.3 : 1.8), (w.length * U * 0.0145 + U * 0.03) * k), w ? size * 1.5 + U * 0.075 * k : size, low, must);
     let word = (t.word !== undefined ? t.word : p.score >= 0.97 ? pick(BEST) : p.score >= 0.8 ? pick(GOOD) : '') || '',
       why = t.best && t.q.best && WHY[t.q.best] ? '×2 ' + WHY[t.q.best] : '',
       col = GOLD;
     if (V.words > 1) word = why = ''; // the sum, and that is all
-    let y = paper ? room(word, why ? size * 1.1 : size * 0.2, !!(word && why)) : at.y;
+    let y = paper ? room(word, size * (V.words ? (why ? 1.3 : 0.4) : why ? 1.1 : 0.2), !!(word && why)) : at.y;
     if (y === null) {
       // no room for all three above your mouth: the reason is worth more than the praise
       [word, why, col] = [why, '', CREAM];
@@ -237,7 +237,7 @@
     }
     TE.ui.owe(p.n)(at.x, y, { size: large, wait: 0.62, up: 0.03 });
     const said = word && V.pop(at.x, y - size * (paper ? 1.5 : 1.05), word, { size: U * 0.05, col, life: V.calm ? 1.6 : 1.9, rise });
-    TE.paperPage.bound(said, why && V.pop(at.x, y + size * (paper ? 0.86 : 0.72), why, { size: Math.max(14, U * 0.036), col: CREAM, life: 1.5, rise }));
+    TE.paperPage.bound(said, why && V.pop(at.x, y + size * (V.words ? 1.08 : paper ? 0.86 : 0.72), why, { size: Math.max(14, U * 0.036), col: CREAM, life: 1.5, rise }));
   }
 
   /* ---------- small tricks ---------- */

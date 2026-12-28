@@ -907,11 +907,12 @@
       if (!p._strip) p._strip = p.prize || line(p.text, p.y) || (TE.paperActs2 && TE.paperActs2.over(p)) ? 1 : onYou(p.x, p.y) || onThem(p) ? 2 : large < 24 ? (onHer(p) ? 2 : 0) : onHer(p) ? 3 : null;
     }
     const z = large * TE.cut.size(p.t / p.life),
-      sign = p._strip !== null;
+      strip = p.sum && TE.scene.words ? 1 : p._strip, // what an act was worth, in Calm
+      sign = strip !== null;
     const alone = p.rank < 2,
       off = place(c, p, p.x + p.dx, p.y + p.dy, String(p.text), large, sign, p.top || 0, alone);
     if (!alone) p.y += off;
-    word(c, p.x + p.dx, p.y + p.dy + (alone ? off : 0), p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
+    word(c, p.x + p.dx, p.y + p.dy + (alone ? off : 0), p.text, z, p.col, strip === null ? { keep: p } : { keep: p, strip });
     if (p.t > p.life * 0.9 && lines.has(p)) lines.get(p).soon = true; // it is as good as gone, so nobody has to make way for it any more
     return true;
   }
@@ -964,7 +965,7 @@
     if (s) {
       if (o.going) return lines.delete(s), 0;
       const large = V.small(s.size);
-      s.y += d = place(c, s, x, y, text, large, false, x - across(c, text, large) < V.hudW ? V.hudH + large : large);
+      s.y += d = place(c, s, x, y, text, large, !!o.strip, x - across(c, text, large) < V.hudW ? V.hudH + large : large);
       q = lines.get(s);
     } else if (!q && !o.going && z >= 22 && o.lift !== 0 && o !== spawn && c.globalAlpha > 0.3) {
       const m = c.getTransform(),
@@ -1246,7 +1247,8 @@
     const was = o._was,
       waits = o.wait !== undefined;
     o._was = [x, y];
-    return { pale: o._pale, sum: waits ? o : undefined, going: waits ? o.t > o.wait : !!was && Math.hypot(x - was[0], y - was[1]) > z * 0.1 };
+    // a small one is lost among hats and toads, so it lies on a strip
+    return { pale: o._pale, strip: waits && TE.scene.words ? 1 : undefined, sum: waits ? o : undefined, going: waits ? o.t > o.wait : !!was && Math.hypot(x - was[0], y - was[1]) > z * 0.1 };
   }
   // They leave by getting smaller.
   function leave(c, fade) {

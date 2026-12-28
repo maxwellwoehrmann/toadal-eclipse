@@ -975,7 +975,7 @@
     x = clamp(x, half, V.W - half);
     y = Math.max(y, x - half < V.hudW ? V.hudH + size : size);
     if (V.calm) {
-      if (wait > 0.2) V.pop(x, y, o.text, { size, col: o.col || '#ffe27a', life: 1.6, lick: o.lick });
+      if (wait > 0.2) V.pop(x, y, o.text, { size, col: o.col || '#ffe27a', life: 1.6, lick: o.lick }).sum = true;
       return false;
     }
     const first = wait > 0.2 && M.sums.length < 6,
@@ -1009,7 +1009,15 @@
     return true;
   }
   const HOP = 0.27; // how long the number takes to get there
+  // As much is written from now on as somebody has just asked for (V.words). A sum that hangs there had its place found for the size it was, so it goes on its way.
+  let written = V.words;
+  function anew() {
+    written = V.words;
+    for (const s of M.sums) s.t = Math.max(s.t, s.wait - 0.1);
+    for (const p of V.pops) if (p.sum) p.life = Math.min(p.life, p.t + 0.25);
+  }
   function stepFlies(dt) {
+    if (written !== V.words) anew();
     for (const s of M.sums)
       if ((s.t += dt) >= s.wait + HOP) {
         s.done = true;
@@ -1041,13 +1049,14 @@
   // It hangs there for as long as it takes to read, leans back, and goes.
   function drawSum(c, U, s) {
     const x1 = s.to[0] + s.to[2],
+      x0 = V.words && V.lane ? Math.min(s.x, V.W - 52 - V.small(s.size) * (0.29 * s.text.length + 0.45)) : s.x, // a small one would be behind the ladder altogether
       y1 = s.to[1] + s.size * 0.16,
       p = clamp((s.t - s.wait) / HOP, 0, 1),
       e = Math.pow(p, 2.1),
       up = U * s.up * eOut(Math.min(1, s.t / (s.wait + HOP))),
       back = Math.sin(clamp((s.t - s.wait + 0.1) / 0.16, 0, 1) * Math.PI) * U * 0.022,
-      far = Math.hypot(x1 - s.x, y1 - s.y) || 1,
-      x = lerp(s.x, x1, e) - ((x1 - s.x) / far) * back,
+      far = Math.hypot(x1 - x0, y1 - s.y) || 1,
+      x = lerp(x0, x1, e) - ((x1 - x0) / far) * back,
       y = lerp(s.y - up, y1, e) - ((y1 - s.y) / far) * back - Math.sin(p * Math.PI) * U * 0.035,
       z = s.t < 0.1 ? 0.6 + (s.t / 0.1) * 0.55 : s.t < 0.2 ? 1.15 - (s.t - 0.1) * 1.5 : 1;
     V.text(c, x, y, s.text, s.size * z * lerp(1, 0.42, e), s.col, undefined, 0, TE.paperPage.once(s, x, y, s.size, s.col));

@@ -459,7 +459,7 @@
       if (c.self) wave({ to: c.span * 0.8, life: FRONT, a: 0.3, t: -0.16 });
       else {
         if (!V.calm) V.shake = 0.85;
-        c.words = [word(['BRE', 'KE', 'KE', 'KEX'], 0), word(['KO', 'AX', ' KO', 'AX'], 4, true)];
+        spell(c);
       }
     }
     while (c.shots.length && c.t >= c.shots[0].at) fire(c.shots.shift());
@@ -586,6 +586,10 @@
     probe.restore();
     return { list, wide, z, two };
   }
+  const spell = c => {
+    c.words = [word(['BRE', 'KE', 'KE', 'KEX'], 0), word(['KO', 'AX', ' KO', 'AX'], 4, true)];
+    c.wrote = V.words; // how much was to be written then
+  };
   // It arrives too large, goes a little too small, and is then the right size.
   const slam = t => (V.calm || t > 0.16 ? 1 : t < 0.085 ? lerp(1.6, 0.92, t / 0.085) : lerp(0.92, 1, (t - 0.085) / 0.075));
   function drawWord(c, word, x, y, t, fade) {
@@ -614,6 +618,7 @@
   }
   function drawWords(c) {
     if (!C || !C.words) return;
+    if (C.wrote !== V.words) spell(C); // somebody would like it smaller, or large again
     const [one, two] = C.words,
       { x, y, z: large } = layout(),
       z = one.z,
