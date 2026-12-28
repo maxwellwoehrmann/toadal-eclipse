@@ -1,6 +1,7 @@
 /* The same clock and the same dice in two folders: are the pictures equal, dot for dot? With an empty sheet table they have to be.
      ONLY=pond,genes node workshop/paper/same.js <old folder> <new folder> 1280x800 late     steps: pond genes you toads cards callers hats glass
    cards and callers differ now and then between two runs of the same folder too: run a difference again before believing it. */
+require('../kit/awake');
 const { chromium } = require('playwright'), http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const [,,A,B,size,...saves]=process.argv,[w,h,d=1]=size.split(/[x@]/).map(Number);
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.woff2':'font/woff2'};

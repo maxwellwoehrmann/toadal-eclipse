@@ -4,6 +4,7 @@
    before the picture: 'late:hour(.77);tab("genes")'. There are hour(0..1: .05 dawn, .3 noon, .55 dusk, .85 night), tab(id), all() one of every kind
    and every hat, pond(id), body(id), tap(x, y) in shares of the pond, S the save, g the game, V the scene, U the page.
    Several names: they are photographed at the same time, three at once. Errors of the page are printed. */
+require('../kit/awake');
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const [, , dir, out, size, ...rest] = process.argv, [w, h, d = 1] = size.split(/[x@]/).map(Number), wait = /^\d+$/.test(rest[0]) ? +rest.shift() : 2500, saves = path.join(__dirname, '..', 'kit', 'saves');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };

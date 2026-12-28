@@ -1,7 +1,7 @@
 /* The menu on three lily pads (js/title.js has the contract).
    Three leaves float in front of him, each with its word cut out and laid on it. Behind him, on the far side, the name of the game stands in the water: the lower word has
    a leaf under every letter, as everybody has here, and the upper one stands on the lower one's heads, as they do as well when there are too many of them.
-   What is painted: thing.js, baked into out/. The letters of the name are the ones the game writes it with (TE.cut), each painted once. */
+   What is painted: workshop/paper/things/title-pads.js. The letters of the name are the ones the game writes it with (TE.cut), each painted once. */
 (function (root) {
   'use strict';
   const TE = root.TE,
@@ -20,6 +20,15 @@
     [['T', 0, -1.6, 0, 1.06], ['o', -7, 1.4, 0, 1], ['a', 6, -1.4, 0, 1], ['d', 5, 1.2, 0, 1], ['\ue061', 6, 1.5, 0, 1], ['l', 7, -1.5, 0, 1]],
     [['E', 0, 1.2, 0, 1.06], ['c', 6.5, -1.6, 0, 1], ['\ue06c', 5, 1.3, 0, 1], ['\u0131', 6, -0.8, 0, 1], ['p', 6, 1.4, -26, 1], ['s', 7, -1.5, 0, 1], ['e', 5, 1.4, 0, 1]]
   ];
+
+  const PLAIN = { '\ue061': 'a', '\ue06c': 'l', '\u0131': 'i' }; // the old look has another font, and that knows nothing of these
+  // The leaves are the first thing anybody sees, and so is the Moon on the i
+  TE.sheets.first('title-pads');
+  TE.sheets.first('letters');
+
+  // The letters may come later than he does. Then the name is measured and cut once more
+  let font = 0;
+  if (root.document && root.document.fonts && root.document.fonts.addEventListener) root.document.fonts.addEventListener('loadingdone', () => font++);
 
   let L = null, // where everything is
     pads = [],
@@ -53,7 +62,7 @@
       hz = V.hz * H,
       side = wide(W, H),
       room = H - foot,
-      key = [W, H, V.dpr, q.id, Math.round(p.size)].join();
+      key = [W, H, V.dpr, q.id, Math.round(p.size), font].join();
     if (L && L.key === key) return;
     L = { key, W, H, U, hz, side, foot, x: p.x, y: p.y };
     if (side) {
@@ -89,7 +98,8 @@
       em = 125, // that is how large the letters are written for a figure of 100
       rows = NAME.map(word => {
         let x = 0;
-        const l = word.map(([ch, gap, turn, up, k]) => {
+        const l = word.map(([sign, gap, turn, up, k]) => {
+          const ch = TE.sheets.any ? sign : PLAIN[sign] || sign;
           const w = (TE.cut.width(c, ch, 1000) / 1000) * em * k;
           x += gap;
           const s = { ch, x, w, turn, up, k };
@@ -126,7 +136,7 @@
     cv.width = w * d;
     cv.height = (tall + low) * d;
     c.setTransform(d, 0, 0, d, 0, 0);
-    TE.cut.text(c, m, tall, s.ch, 125 * s.z * s.k, 'cream', { align: 'left', pale: L.pale });
+    TE.cut.text(c, m, tall, s.ch === '\u0131' && !TE.sheets.has('title.dot.moon') ? 'i' : s.ch, 125 * s.z * s.k, 'cream', { align: 'left', pale: L.pale });
     if (s.ch === '\u0131') TE.sheets.draw(c, 'title.dot.moon', m + s.w * s.z * 0.5, tall - 91 * s.z, 30.4 * s.z) && V.moon.gone && TE.sheets.draw(c, 'title.dot.eaten', m + s.w * s.z * 0.5, tall - 91 * s.z, 30.4 * s.z);
     Object.assign(s, { cv, cw: w, ch0: tall, low });
   }
@@ -150,7 +160,7 @@
 
   function under(c, W, H, U) {
     layout(W, H, U);
-    const now = [TE.sheets.has('title.dot.moon'), !!TE.cut.paper, V.moon.gone, (L.pale = TE.cut.pale(TE.cut.ground, W * 0.25, L.hz, 100 * L.z, 'cream', W * 0.2) ? 1 : 0)].join() + L.key;
+    const now = [TE.sheets.has('title.dot.moon'), !!TE.cut.paper, V.moon.gone, (L.pale = TE.cut.ground && TE.cut.pale(TE.cut.ground, W * 0.25, L.hz, 100 * L.z, 'cream', W * 0.2) ? 1 : 0)].join() + L.key;
     if (now !== ready) {
       ready = now;
       signs.forEach(s => (s.cv = null));
@@ -330,9 +340,6 @@
 
   /* ---------- the buttons ---------- */
   function dress(to, o) {
-    TE.sheets.want('title-pads');
-    const dot = TE.sheetTable.things['title.dot.moon'];
-    if (dot) TE.sheets.want(dot.in);
     box = to;
     L = null;
     going = 0;

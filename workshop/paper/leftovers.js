@@ -2,6 +2,7 @@
      node workshop/paper/leftovers.js <edition folder> [scene ..]     scenes from workshop/kit/scenes.js, or the ponds of workshop/kit/saves
    Every stroke of a pen (fill, stroke) that does not come out of js/paper-*.js, sheets.js or tongue.js is counted, by file and function, with the size of
    what was painted. What is left at the top is still in the old look, or is a thread or a shadow that is meant to be painted. */
+require('../kit/awake');
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const [, , dir, ...want] = process.argv, SC = require('../kit/scenes.js'), saves = path.join(__dirname, '..', 'kit', 'saves');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.woff2': 'font/woff2' };

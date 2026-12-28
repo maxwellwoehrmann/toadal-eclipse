@@ -2,6 +2,7 @@
      node workshop/paper/cost.js old=<folder> new=<folder> [390x844@2] [ponds: late,mid8b,new] [rounds 2]
    Only the difference is worth something. Run it when the machine is quiet: with others at work the numbers go up on both sides.
    WARM=12 waits twelve seconds before it counts and not three: by then every sheet is there. */
+require('../kit/awake');
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const args = process.argv.slice(2), dirs = args.filter(a => a.includes('=')).map(a => a.split('=')), [size = '1280x800', ponds = 'late', rounds = 2] = args.filter(a => !a.includes('=')), [w, h, d = 1] = size.split(/[x@]/).map(Number), secs = 4;
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.woff2': 'font/woff2' };

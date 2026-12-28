@@ -4,10 +4,11 @@
      title.pads.settings  one the snails have been at
      title.pads.guide     a small round one with a turned-up edge, and a drop that has stayed on it
      title.pads.*.shadow  the dark under each
+     title.z              what he says meanwhile
    (0, 0) is the middle of the leaf, 100 is half its width. The words are cut from the letters of the count (LETTERS.G) and lie as the leaf lies: a little lower than they are wide, and a little narrower at the back */
 (function (root) {
 'use strict';
-const K = root.PAPERKIT, KIT = root.KIT, G = root.LETTERS.G, W = root.WATER, { D, rng, lerp, ell, mix } = K, CREAM = '#efdfae', DARK = '#06151b';
+const K = root.PAPERKIT, KIT = root.KIT, G = root.LETTERS.G, { D, rng, lerp, ell, mix } = K, CREAM = '#efdfae', DARK = '#06151b';
 const soften = (p, r) => { const o = [], n = p.length; for (let i = 0; i < n; i++) { const a = p[(i + n - 1) % n], b = p[i], c = p[(i + 1) % n], la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), ra = Math.min(r, la * 0.35), rc = Math.min(r, lc * 0.35), A = [lerp(b[0], a[0], ra / la), lerp(b[1], a[1], ra / la)], B = [lerp(b[0], c[0], rc / lc), lerp(b[1], c[1], rc / lc)]; for (let j = 0; j <= 4; j++) { const t = j / 4, u = 1 - t; o.push([u * u * A[0] + 2 * u * t * b[0] + t * t * B[0], u * u * A[1] + 2 * u * t * b[1] + t * t * B[1]]); } } return o; };
 
 /* a word that lies down. high: a capital, in units. flat: how much lower it is for lying. back: how much narrower it gets towards the back */
@@ -46,8 +47,8 @@ function leaf(h, o) { const [paper, lit, rim] = PAINT[o.paint], [vx, vy] = o.fro
   return m; }
 
 const thing = (id, seed, fn) => KIT.thing('title.pads.' + id, { seed }, fn);
-thing('new', 31, h => { leaf(h, LEAF.play); W.lily(h.at(-73, -28, 0.92, -7, { seed: 77 }), 0.06); word(h, 'New game', 0, 15.5, 33, { seed: 8 }); });
-thing('play', 31, h => { leaf(h, LEAF.old); W.lily(h.at(-73, -26, 0.92, -3, { seed: 77 }), 1); word(h, 'Continue', 0, 15.5, 36, { seed: 4 }); });
+thing('new', 31, h => { leaf(h, LEAF.play); root.WATER.lily(h.at(-73, -28, 0.92, -7, { seed: 77 }), 0.06); word(h, 'New game', 0, 15.5, 33, { seed: 8 }); });
+thing('play', 31, h => { leaf(h, LEAF.old); root.WATER.lily(h.at(-73, -26, 0.92, -3, { seed: 77 }), 1); word(h, 'Continue', 0, 15.5, 36, { seed: 4 }); });
 thing('settings', 33, h => { leaf(h, LEAF.settings); for (const [x, y, a, b, t] of [[50, -24, 5, 2.5, 8], [36, -29.5, 2.6, 1.4, -6]]) h.hole(ell(x, y, a, b, t, 9), q => q.flat(ell(x, y, 12, 8), '#12303a', { tk: 0.3 }), { deep: 0.9 }); word(h, 'Settings', 0, 16, 37, { seed: 12 }); });
 thing('guide', 35, h => { leaf(h, LEAF.guide);
   const [p, q] = LEAF.guide.fold.map(v => spot(LEAF.guide, v)), on = (u, d) => [lerp(p[0], q[0], u) + d * 0.5, lerp(p[1], q[1], u) + d]; // its edge has turned up, and lilies are dark red underneath
@@ -55,5 +56,7 @@ thing('guide', 35, h => { leaf(h, LEAF.guide);
   word(h, 'Guide', 1, 17, 42, { seed: 3 });
   const d = h.piece([[64, -20], [70, -25.5], [79, -25], [84, -19.5], [79, -14.5], [69, -14.6]], '#8fbcb4', { v: 0, lift: 1.4, edge: 0.6, tex: 'chalk' }); h.on(d, () => { h.flat([[58, -22], [68, -19], [80, -16], [90, -12], [60, -6]], '#4d8781', {}); h.flat([[74, -30], [77, -23], [82, -19], [92, -18], [90, -32]], '#d5e6d8', {}); }); });
 for (const [id, o] of [['new', LEAF.play], ['play', LEAF.old], ['settings', LEAF.settings], ['guide', LEAF.guide]]) thing(id + '.shadow', 30, h => h.flat(edge(o, 0, 0, -0.6), DARK, { tk: 0, soft: 0.42 }));
+// the z he sleeps with, the same as everybody's (kin-spadefoot-purple-2.js): that sheet is not there yet when the game is opened
+KIT.thing('title.z', { seed: 614, box: [-12, -13, 12, 13], frames: [{ n: 0 }, { n: 1 }] }, (h, a) => h.piece(a.n ? [[-7, -8, 1], [7.4, -9, 1], [8, -4.6, 1], [-0.6, 4.6, 1], [7.6, 3.8, 1], [7, 8.6, 1], [-8, 9, 1], [-7.4, 4.6, 1], [0.8, -4.2, 1], [-7, -3.8, 1]] : [[-7.6, -9, 1], [7, -8, 1], [7.6, -4, 1], [-1.4, 4, 1], [8, 4.6, 1], [7.4, 9, 1], [-7.6, 8.2, 1], [-8, 4, 1], [1.2, -4, 1], [-7, -4.6, 1]], '#efe5c6', { v: 0.1, lift: 1.4, tex: 'chalk' }));
 root.TITLEPADS = { LEAF, edge };
 })(typeof self !== 'undefined' ? self : globalThis);

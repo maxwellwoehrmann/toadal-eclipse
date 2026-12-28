@@ -8,6 +8,7 @@
    picture takes a third of a second that is less than half a second in the pond, and the next one was sent away: "no cast", for nothing.)
    Whether there is room for the next one is asked of the game (TE.acts.full). After each giant the clawed frog is pressed until it is let in, because
    that is what a player does, and it has to show something as well. Exit code 1 if anything did not start, was over at once, never ended or broke. */
+require('../kit/awake');
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), http = require('http');
 const R = path.join(__dirname, '..') + '/', dir = process.argv[2], half = process.argv.slice(3).find(a => /^[01]$/.test(a)), [W, H] = (process.argv.slice(3).find(a => /^\d+x\d+$/.test(a)) || '1280x800').split('x').map(Number), thumb = W < 500;
 const INIT = eval(fs.readFileSync(R + 'paper/leftovers.js', 'utf8').match(/^const INIT = (`[\s\S]*?`);\n/m)[1]);

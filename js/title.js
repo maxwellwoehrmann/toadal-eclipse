@@ -38,7 +38,8 @@
     T.on = true;
     T.stage = 'asleep';
     t = 0;
-    L = T.looks[T.look] || Object.values(T.looks)[0] || {};
+    if (!T.looks[T.look]) T.look = Object.keys(T.looks)[0] || '';
+    L = T.looks[T.look] || {};
     had = { only: V.only, noFlies: V.noFlies, onTap: V.onTap };
     V.only = V.noFlies = true; // nobody else is there yet
     V.flies = [];
@@ -206,7 +207,7 @@
         c.font = `${z * (0.16 + p * 0.1)}px "Bagel Fat One",sans-serif`;
         c.fillText('z', x, y);
         c.globalAlpha = 1;
-      } else TE.sheets.draw(c, 'mud.z', x, y, z * (0.8 + 0.5 * p), { units: 100, frame: i, keep: 1, grow: 1, alpha: Math.min(1, p * 8, (1 - p) * 2.4) });
+      } else TE.sheets.draw(c, 'title.z', x, y, z * (0.8 + 0.5 * p) * soft(Math.min(1, p * 8, (1 - p) * 3)), { units: 100, frame: i, keep: 1, grow: 1 }); // it is of paper: it gets smaller, not paler
     }
   }
   // Every tap comes here as long as it is the title. Before he is awake he only sleeps a little louder.

@@ -6,5 +6,6 @@
  {"id":"title.pads.new.shadow","px":160},
  {"id":"title.pads.play.shadow","px":160},
  {"id":"title.pads.settings.shadow","px":130},
- {"id":"title.pads.guide.shadow","px":130}
+ {"id":"title.pads.guide.shadow","px":130},
+ {"id":"title.z","px":39}
 ]

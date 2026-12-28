@@ -1065,7 +1065,7 @@
     V.syncToads(true);
     V.moon.gone = !!S.flags.moonless;
     V.moon.act = S.act.left > 0 ? S.act.id : '';
-    // First the title, with you asleep in it; and once you are awake it goes on from where it was. The tests have no time for that (window.awake).
+    // First the title, with you asleep in it; and once you are awake it goes on from where it was. The tests have no time for that (workshop/kit/awake.js).
     const begin = caught => {
       startT = performance.now();
       if (caught) S.flags.nap = 1; // and there is a wart for that (text.js)

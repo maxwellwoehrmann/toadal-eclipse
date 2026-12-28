@@ -2,6 +2,7 @@
      node workshop/kit/song.js <folder> prove                      a fingerprint of the song in eight ponds and moods. The same before and after: nobody has touched it
      node workshop/kit/song.js <folder> <out.wav> [bars] [pond] [night 0|1] [heat 0..3] [saucy 0|1] [crowd: few|some|all]
    Randomness always falls the same way here. */
+require('./awake');
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const [, , dir, out, bars = 16, pond = 'garden', night = 0, heat = 0, saucy = 0, crowd = 'some'] = process.argv;
 const CROWD = {

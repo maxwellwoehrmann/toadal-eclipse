@@ -1,4 +1,5 @@
 /* Press on everything in three ponds, and drag now and then: is there an error?   node workshop/paper/press.js <folder> [save ...] */
+require('../kit/awake');
 const { chromium } = require('playwright'), fs = require('fs');
 (async () => { const b = await chromium.launch(); await Promise.all((process.argv.length > 3 ? process.argv.slice(3) : ['late', 'early6', 'mid8b']).map(async save => { const p = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage(), err = {}; p.on('pageerror', e => { err[e.message + ' ' + (e.stack.split('\n')[1] || '').trim().split('/').pop()] = 1; });
   await p.addInitScript(s => { if (!localStorage.getItem('toadal-eclipse')) localStorage.setItem('toadal-eclipse', s); }, fs.readFileSync(__dirname + '/../kit/saves/' + save + '.save', 'utf8').trim()); await p.goto('file://' + require('path').resolve(process.argv[2]) + '/index.html'); await p.waitForTimeout(6000); await p.mouse.click(420, 400); await p.waitForTimeout(600);

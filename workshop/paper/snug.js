@@ -1,6 +1,7 @@
 // node workshop/paper/snug.js <edition folder> : how small the box of each small picture in js/paper-acts2.js can be. What is empty in a picture is paid for like the
 // rest of it as soon as it is turned, so none of it should be. It cuts all of them at four sizes in six colours, and prints the table SNUG for that file.
 // ! behind a name: something reaches the edge of its box, which should be larger there.
+require('../kit/awake');
 const { chromium } = require('playwright'),
   fs = require('fs'),
   path = require('path'),
