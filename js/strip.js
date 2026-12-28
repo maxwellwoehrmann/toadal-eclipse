@@ -327,7 +327,7 @@
   // Is there a row? Not in an egg. In the ending there is, but nobody sees it (strip.css), so that the shop can go down slowly.
   const there = () => $('#game').dataset.stage === '2' && !(S.flags.egg || V.egg),
     here = () => there() && !(S.flags.ending || (TE.finale && TE.finale.on) || V.only); // and may it be used?
-  // Your rares first, because you have them from the first day of every life. Then the giga frogs, in the order they came in.
+  // Your rares first, because you have them from the first day of every life, and so you have the giga golden frog. Then the others, in the order they came in.
   function all() {
     const list = g.rares.abilities(),
       came = Object.keys(S.giga);
@@ -738,7 +738,7 @@
     return {
       name: q.name,
       pic: marked(q),
-      who: q.rare ? q.rare.m : q.lv > 1 ? `Level ${q.lv}, ${25 * Math.min(4, q.lv - 1)}% stronger` : '',
+      who: q.rare ? q.rare.m : q.lv > 1 ? `Level ${q.lv}, ${q.row.lasts ? q.row.lasts(q.lv) - q.row.lasts(1) + ' seconds longer' : 25 * Math.min(4, q.lv - 1) + '% stronger'}` : '',
       key: i >= 0 && i < 9 ? i + 1 : '',
       does: q.does,
       when: q.best ? (q.now && !(q.left > 0) ? 'Twice as good just now.' : X.WHEN[q.best]) : '',
@@ -882,6 +882,7 @@
     since = since || t;
     if (t < next || news || document.querySelector('dialog') || TE.acts.full()) return; // one at a time, and whoever stands there may finish
     if ((V.taken() && t - since < 12000) || (t < TE.ui.spoke() && t - since < 4500)) return; // he may say his line first, but only the one
+    if (q.kind === 'golden' && TE.tales.owes('gilded') && t - since < 25e3) return; // what has become of the hundred of them comes first, both halves of it
     since = 0;
     S.told[idOf(q)] = 1;
     now = { key: q.key, till: t + 5200 };

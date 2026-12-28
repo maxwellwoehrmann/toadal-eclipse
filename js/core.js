@@ -72,7 +72,9 @@
       act: { id: '', left: 0, next: 45 },
       moonType: '',
       golden: 0,
-      gild: { lv: 0, m: 0 }, // how many giga golden frogs there are, and how many golden toads went into them. They stay, like the golden toads, in every life
+      // How many times golden toads have become one, and how many of them went in. That stays, like the golden toads, in every life. told: up to which time you have
+      // been to look where it is done (ui.js), one more than lv if you know about the next.
+      gild: { lv: 0, m: 0, told: 0 },
       mum: null,
       uid: 1,
       streak: { n: 0, left: 0 },
@@ -113,6 +115,7 @@
       since = 0,
       autoT = 0,
       achT = 0,
+      asked = -1, // the last time that there were enough golden toads, as far as anybody has been told since the page was opened
       unseen = false,
       auto = false;
     const g = { state: S, derived: D, data: X, on, emit };
@@ -867,9 +870,7 @@
     function eatMoon() {
       if (!isReady()) return false;
       S.life.eclipses++;
-      let a = 1,
-        b = 2;
-      for (let i = 1; i < S.life.eclipses; i++) [a, b] = [b, a + b];
+      const a = X.GOLD.per;
       S.golden += a;
       S.moonType = '';
       S.flags.moonless = 1;
@@ -880,7 +881,7 @@
       return a;
     }
     // A hundred golden toads become one giga golden frog. It takes exactly as many as it needs, and leaves the others where they are.
-    const goldNeed = () => X.GOLD.need * Math.pow(X.MORE, S.gild.lv);
+    const goldNeed = () => X.GOLD.need;
     function gild() {
       const n = goldNeed();
       if (S.golden < n) return false;
@@ -1221,6 +1222,11 @@
         achT = 0;
         checkMarks();
         checkAch(loud);
+        // Enough golden toads for another go. It is said again whenever the pond is opened, until you have been to look: they have waited long enough.
+        if (loud && S.golden >= goldNeed() && S.gild.told <= S.gild.lv && asked !== S.gild.lv) {
+          asked = S.gild.lv;
+          emit('gildable', { n: S.golden, need: goldNeed(), lv: S.gild.lv });
+        }
         court();
         if (S.life.caught >= 250) giveHat('propeller');
         if (S.life.bestStreak >= 500) giveHat('mushroom');

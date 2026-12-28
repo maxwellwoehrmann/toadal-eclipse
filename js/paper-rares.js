@@ -400,8 +400,10 @@
   P.badge = (c, q, r, asleep) => {
     if (!on) return false;
     piece(c, round(r, 4), asleep ? '#1b4149' : q.verb ? mix('#1f4c56', BLOOD[q.verb], 0.22) : '#1f4c56', asleep ? RIM : CREAM, Math.min(2, r * 0.13), 0.8);
-    const id = q.verb ? 'verb.' + q.verb : 'giga.' + q.kind;
+    const id = q.verb ? 'verb.' + q.verb : 'giga.' + q.kind,
+      o = TE.acts && TE.acts.list[id];
     if (T().things['sign.' + id]) lay(c, 'sign.' + id, { size: (r * 0.84) / 20 });
+    else if (o && o.icon) o.icon(c, r * 0.8); // nobody has cut one yet, and it is simple enough to be painted
     if (asleep) piece(c, round(r, 4), 'rgba(12,34,40,.4)', '', 0);
     return true;
   };

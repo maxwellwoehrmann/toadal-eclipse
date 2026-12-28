@@ -546,8 +546,10 @@
       S => S.life.eclipses >= 1,
       'The Moon lights the whole world, and is eaten by the toad. Somebody wrote that down two thousand years ago.'
     ],
-    ['z2', 'It is allowed', 'Lick the Moon, then do nothing', S => S.hats.fly, 'It is still there.']
-  ].map(([id, name, how, when, joke]) => ({ id, name, how, when, joke }));
+    ['z2', 'It is allowed', 'Lick the Moon, then do nothing', S => S.hats.fly, 'It is still there.'],
+    // the last one: which wart you have to have before it says what this one is for
+    ['z3', 'Full attendance', 'Have a hundred golden toads become one', S => S.gild.lv >= 1, 'Nobody has seen that many in one place since 1987.', 'z1']
+  ].map(([id, name, how, when, joke, after]) => ({ id, name, how, when, joke, after }));
 
 // What the others say when you have had enough.
   const BURPED = ['pardon', 'charming', 'better?', 'I felt that', 'seven out of ten', 'not at the table', 'was that the drains', 'bless you', 'my hat has moved', 'eight. a strong eight'];

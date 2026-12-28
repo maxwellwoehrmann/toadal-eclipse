@@ -418,6 +418,41 @@
     V.after(0.7, () => shut() || V.pop(x, y, '+' + TE.fmt(p.n), { size: V.U * 0.04, col: GOLD, life: 1.2, need: false }));
   }
 
+  /* ---------- one good spring ---------- */
+  // The giga golden frog has no act: everybody is awake again and all flies count three times, and by the time anybody hears of it that has been done (rares.js).
+  // So it is over at once, and nobody has to wait for it. It croaks three times, and whoever is in the pond is up. How much all flies
+  // are worth, and for how long, is on a slip under the count (ui.js).
+  add('giga.golden', {
+    cast(t, done) {
+      const h = V.hero;
+      for (let i = 0; i < 3; i++) V.after(i * 0.42, () => shut() || A.sfx('ribbit', { id: 'golden', deg: [0, 2, 4][i], v: t.auto ? 0.5 : 1 }));
+      done(0.5);
+      if (t.auto) return;
+      for (let i = 0; i < 4; i++) V.after(i * 0.15, () => V.ripple(h.x, h.y, V.U * (0.2 + i * 0.12)));
+      for (const q of V.toads) if (free(q)) V.after(rnd(0.05, 0.7), () => jump(q, rnd(0.35, 0.7)));
+    },
+    // a flower: there is no better sign of a spring
+    icon(c, r) {
+      const leaf = (a, z, col) => {
+        c.save();
+        c.rotate(a);
+        oval(c, 0, -z * 0.56, z * 0.34, z * 0.46);
+        c.fillStyle = col;
+        c.fill();
+        c.restore();
+      };
+      for (const [dx, dy, col] of [[-r * 0.05, r * 0.07, 'rgba(6,18,24,.45)'], [0, 0, '#f3e6c0']]) {
+        c.save();
+        c.translate(dx, dy);
+        for (let i = 0; i < 5; i++) leaf((i / 5) * Math.PI * 2, r * 0.92, col);
+        c.restore();
+      }
+      oval(c, 0, 0, r * 0.27, r * 0.27);
+      c.fillStyle = '#efb137';
+      c.fill();
+    }
+  });
+
   V.join('step', step);
   // called by main.js when there is a game
   function wire(g) {

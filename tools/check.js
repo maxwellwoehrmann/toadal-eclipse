@@ -263,6 +263,179 @@ const fresh = () => {
   ok(g.wish('giga') && X.ABILITIES.every(q => g.rares.mass(q.id) === X.NEED * X.MORE), 'and the next one takes as many as it always does');
   ok(g.wish('warts') && X.ACH.every(a => S.ach[a.id]) && g.derived.warts === X.ACH.length && !g.wish('warts'), 'a wish for looks gives every wart there is, once');
 }
+// A hundred golden toads become one, and that is the next thing to do once the Moon has been eaten.
+{
+  const g = fresh(),
+    S = g.state,
+    D = g.derived,
+    R = g.rares,
+    { each, need, worth } = X.GOLD,
+    near = (a, b) => Math.abs(a / b - 1) < 1e-9,
+    asked = [],
+    done = [];
+  g.on('gildable', p => asked.push(p)).on('gilded', p => done.push(p));
+  S.toads.common = 40;
+  S.life.metas = 3;
+  S.life.caught = 100;
+  // the golden toads come with the Moons, and the hundredth with the twentieth of them
+  let moons = 0;
+  while (S.golden < need) {
+    ok(!g.gild() && !S.gild.lv, 'not with ' + S.golden);
+    S.run.made = 1e200;
+    while (!g.isReady()) S.run.stretch += 5, g.recalc();
+    g.eatMoon();
+    moons++;
+    for (let i = 0; i < 8; i++) g.tick(0.25);
+    g.putBack('');
+  }
+  ok(moons === 20 && S.golden === 100, `the twentieth Moon: ${moons}, ${S.golden}`);
+  ok(asked.length === 1 && asked[0].n === 100 && asked[0].need === need && asked[0].lv === 0, 'somebody says so, once: ' + JSON.stringify(asked));
+  g.recalc();
+  ok(near(D.goldenBonus, 1 + need * each), 'and until then each of them is worth the same');
+  S.golden += 42; // there may be more of them in a pond from before
+  g.recalc();
+  const was = D.goldenBonus,
+    left = S.golden - need;
+  ok(g.goldNeed() === 100 && g.gild() && S.golden === left && S.gild.lv === 1 && S.gild.m === need, 'exactly a hundred of them become one');
+  ok(D.goldenBonus > was && near(D.goldenBonus, 1 + each * (left + worth * need)), 'which is worth more than they were');
+  ok(done.length === 1 && done[0].n === need && done[0].lv === 1 && done[0].first === true, 'and the pond hears of it');
+  ok(g.goldNeed() === 100 && !g.gild() && S.golden === left, 'the next hundred is a hundred');
+  for (let i = 0; i < 40; i++) g.tick(0.25);
+  ok(asked.length === 1 && S.ach.z3 === 1, 'nobody asks again, and there is a wart for it');
+  // whatever there are of them, it is never worth less afterwards
+  for (const n of [100, 101, 600, 3000, 1e5]) {
+    const h = fresh();
+    h.state.golden = n;
+    for (let last = h.recalc().goldenBonus; h.gild(); last = h.derived.goldenBonus) ok(h.derived.goldenBonus > last, 'better every time: ' + n);
+    ok(h.state.golden < h.goldNeed() && h.state.golden + h.state.gild.m === n, 'and nobody gets lost on the way: ' + n);
+  }
+  // it stays
+  const golden = JSON.stringify([S.golden, S.gild]);
+  S.cool = { 'giga.golden': 300 };
+  g.gain(1e40);
+  g.recalc();
+  ok(g.metamorphose() && JSON.stringify([S.golden, S.gild]) === golden && R.abilities().some(q => q.key === 'giga.golden' && !q.left), 'it is there in the next life, and wide awake');
+  g.hatch('you', 'garden');
+  g.refund();
+  ok(JSON.stringify([S.golden, S.gild]) === golden && near(g.recalc().goldenBonus, 1 + each * (left + worth * need)), 'and whoever gives the genes back does not lose it either');
+  const again = s => TE.createGame(TE.loadText(TE.saveText(s)), 0);
+  ok(JSON.stringify([again(S).state.golden, again(S).state.gild]) === golden, 'it can be put away and taken out again');
+  // ponds from before, and ponds that have been through something
+  const old = JSON.parse(JSON.stringify(S));
+  delete old.gild;
+  old.golden = 987;
+  const o = again(old),
+    heard = [];
+  o.on('gildable', p => heard.push(p.n));
+  for (let i = 0; i < 40; i++) o.tick(0.25);
+  ok(o.state.gild.lv === 0 && o.state.gild.m === 0 && heard.join() === '987' && !o.rares.abilities().some(q => q.kind === 'golden'), 'whoever has hundreds of them already is told soon: ' + heard);
+  const next = again(o.state);
+  next.on('gildable', p => heard.push(p.n));
+  for (let i = 0; i < 9; i++) next.tick(0.25);
+  ok(heard.length === 2, 'and again the next time, if they have not been to look');
+  next.state.gild.told = 1;
+  const last = again(next.state);
+  last.on('gildable', p => heard.push(p.n));
+  for (let i = 0; i < 9; i++) last.tick(0.25);
+  ok(heard.length === 2 && last.gild() && last.state.golden === 887, 'and not once they have');
+  last.tick(1);
+  last.tick(1);
+  ok(heard.length === 3 && heard[2] === 887, 'and there is another hundred of them: ' + heard);
+  while (last.gild());
+  last.tick(1);
+  last.tick(1);
+  ok(heard.length === 3 && last.state.golden === 87 && last.state.gild.lv === 9 && last.state.gild.m === 900, 'and in the end there are not');
+  for (const gild of [null, 5, 'one', [], { lv: 'x', m: null }, { lv: -3, m: -100 }, { lv: 1 }, { lv: 1.7, m: NaN }, { lv: 2, m: 1 }, { lv: 1e9, m: 1e400 }])
+    for (const n of [142, -5, 'many', 12.5]) {
+      const h = TE.createGame({ ...JSON.parse(JSON.stringify(S)), gild, golden: n }, 0),
+        q = h.state.gild;
+      for (let i = 0; i < 9; i++) h.tick(0.25);
+      ok(q.lv >= 0 && q.lv === Math.floor(q.lv) && q.m >= q.lv * need && h.state.golden >= 0 && h.state.golden === Math.floor(h.state.golden) && h.derived.goldenBonus >= 1 && isFinite(h.derived.income), 'a damaged one can be played: ' + JSON.stringify([gild, n, q]));
+    }
+}
+// What it can do: all flies count three times for a while, and everybody else is awake again.
+{
+  const g = fresh(),
+    S = g.state,
+    D = g.derived,
+    R = g.rares,
+    one = { n: 1000, m: 500, o: 100, k: 3, lv: 1 },
+    woken = [],
+    near = (a, b) => Math.abs(a / b - 1) < 1e-9,
+    q = () => R.abilities().find(q => q.key === 'giga.golden');
+  S.toads.common = 60;
+  S.time = 0.3;
+  S.life.metas = 3;
+  S.giga = { goliath: { ...one }, peeper: { ...one }, clawed: { ...one } };
+  g.recalc();
+  ok(!q() && !R.cast('giga.golden'), 'there is nobody to ask');
+  S.golden = 250;
+  g.gild();
+  ok(q() && q().lv === 1 && !q().left && q().secs === 600 && R.abilities().length === 4, 'now there is');
+  g.on('abilityReady', k => woken.push(k));
+  R.cast('giga.goliath');
+  R.cast('giga.peeper');
+  const [flies, income] = [S.flies, g.recalc().income],
+    t = R.cast('giga.golden');
+  g.recalc();
+  ok(t.done && S.flies === flies && !S.due && !R.open.length, 'it is over at once, and pays nothing by itself');
+  ok(near(D.income, income * 3) && S.buffs.spring === 30, 'all flies count three times, for half a minute: ' + D.income / income);
+  ok(woken.sort().join() === 'giga.goliath,giga.peeper' && Object.keys(S.cool).join() === 'giga.golden' && S.cool['giga.golden'] === 600, 'everybody else is awake again, and it is not: ' + JSON.stringify(S.cool));
+  ok(!R.cast('giga.golden') && q().left === 600, 'so it has to have its rest');
+  const c = R.cast('giga.clawed');
+  ok(c.copied && c.q.row.id === 'peeper' && c.power === 2 && S.cool['giga.golden'] === 600 && S.buffs.spring === 30, 'the clawed frog does what was done before that');
+  const h = TE.createGame(TE.loadText(TE.saveText(S)), 0);
+  ok(h.state.cool['giga.golden'] === 600 && h.state.buffs.spring === 30 && !h.rares.cast('giga.golden'), 'also if the page is shut in the meantime');
+  S.cool = { 'giga.golden': 600 };
+  for (let i = 0; i < 124; i++) g.tick(0.25);
+  ok(!S.buffs.spring && near(S.cool['giga.golden'], 569), 'and then it is an ordinary day: ' + S.cool['giga.golden']);
+  S.life.secs += 99;
+  ok(R.cast('giga.clawed').q.row.id === 'peeper', 'and still not');
+  // nobody before it, so there is nothing to be done again
+  const f = fresh();
+  Object.assign(f.state, { golden: 100, giga: { clawed: { ...one } } });
+  f.gild();
+  f.rares.cast('giga.golden');
+  const alone = f.rares.cast('giga.clawed');
+  ok(!alone.copied && alone.q.row.id === 'clawed' && f.state.cool['giga.golden'] === 600 && f.state.buffs.spring === 30, 'it was the first thing anybody has ever done');
+  // more of them climb on, and it lasts longer
+  g.gild();
+  S.cool = {};
+  S.buffs = {};
+  R.cast('giga.golden');
+  g.recalc();
+  ok(q().lv === 2 && S.buffs.spring === 40 && near(X.BUFF.spring.fx[0][2], 3) && q().does.includes(' 40 seconds'), 'ten seconds longer');
+  // whoever has the instinct uses it as well, after the others
+  X.GENES.push((X.GENE.power = { id: 'power', name: '', cost: 1, at: [9, 9], from: ['none'], fx: [['auto.power', '+', 1]], does: '', joke: '' }));
+  S.genes.power = 1;
+  S.cool = {};
+  S.buffs = {};
+  const casts = [];
+  g.on('cast', t => t.auto && casts.push(t.key));
+  g.recalc();
+  for (let i = 0; i < 4000 && !casts.includes('giga.golden'); i++) g.tick(0.25);
+  ok(casts.length > 1 && casts[casts.length - 1] === 'giga.golden', 'it wakes the others when they have had their turn: ' + casts);
+  X.GENES.pop();
+  delete X.GENE.power;
+}
+// And what is said about it is what it does.
+{
+  const read = f => fs.readFileSync(J(f), 'utf8'),
+    { each, per, need, worth } = X.GOLD,
+    P = X.SPRING,
+    wart = X.ACH.find(a => a.id === 'z3'),
+    plain = t => /^[A-Z].*\.$/.test(t) && !/!|—|undefined/.test(t);
+  ok(need === 100 && per === 5 && each === 0.02 && worth === 1.5, 'a hundred is a hundred, in the Guide, on the wart and on the pond, and twenty Moons');
+  ok(/hundred golden toads/.test(wart.how) && wart.after === 'z1' && X.ACH.some(a => a.id === wart.after), 'and nobody reads on a wart what comes after the Moon before there has been one');
+  for (const lv of [1, 2, 5]) ok(plain(P.does(lv)) && P.does(lv).includes(` ${P.lasts(lv)} seconds`) && P.does(lv).length <= 125, 'can be read at a glance: ' + P.does(lv));
+  ok(P.lasts(1) === 30 && P.lasts(2) === 40 && P.cool === 600 && P.cool <= 1e3, 'so long it lasts, and so long it rests');
+  ok(X.BUFF[P.buff].name.includes('×' + X.BUFF[P.buff].fx[0][2]) && X.BUFF[P.buff].fx[0][0] === 'all' && /three times/.test(P.does(1)), 'three times is three times');
+  ok(plain(P.aside) && P.aside.length <= 76, 'there is something to be said afterwards');
+  ok(!X.ABILITY.golden && !X.TOAD.golden && ![...X.ABILITIES, ...X.UPGRADES, ...X.GENES, ...X.MOONS, ...X.PAIRS].some(q => q.name === P.name), 'it is not for sale, and nothing else is called that');
+  const ui = read('ui.js');
+  ok(/const \{ each, per, worth \} = X\.GOLD/.test(ui) && /g\.gild\(\)/.test(ui) && /S\.gild\.told = lv \+ 1/.test(ui), 'the last leaf about toads works its numbers out');
+  ok(/your golden toads, /.test(read('main.js')) && /the giga golden frog, /.test(read('main.js')), 'whoever starts again is told that they stay');
+}
 // One name brings a drum machine. It plays under the song, and the song itself knows nothing about it.
 {
   const read = f => fs.readFileSync(J(f), 'utf8'),
@@ -324,7 +497,7 @@ const fresh = () => {
   ok(g.derived.reach >= g.moonM() && g.derived.reach < g.moonM() * 1.4, 'you cannot stretch past the Moon');
   ok(!g.isReady() && !g.eatMoon(), 'too light to pull');
   S.run.made = 7e27;
-  ok(g.isReady() && g.eatMoon() === 1 && S.golden === 1, 'the first Moon brings one golden toad');
+  ok(g.isReady() && g.eatMoon() === 5 && S.golden === 5, 'the first Moon brings five golden toads');
   ok(S.flags.moonless, 'and the sky is empty');
   g.putBack('paper');
   ok(!S.flags.moonless && g.moonM() > 7e8, 'the next one is further away');
@@ -336,7 +509,7 @@ const fresh = () => {
     G.recalc();
     tot += G.eatMoon() || 0;
   }
-  ok(G.state.golden > 1500, 'sixteen Moons make more golden toads than were ever counted: ' + G.state.golden);
+  ok(tot === 80 && G.state.golden === 80, 'and so does every other one, however far away it was: ' + G.state.golden);
 }
 
 // 4. Watching and not watching pay the same, as the game promises.
@@ -771,7 +944,7 @@ const dice = seed; // whoever is checked after this has the same luck as before
   const T = TE.tales,
     m = 'Wilfred of the Grand Staircase',
     k = 'red-eyed tree frogs',
-    how = { lids: ['Three'], away: ['Three'], army: ['1,120', k], awayArmy: ['1,120', k] },
+    how = { lids: ['Three'], away: ['Three'], army: ['1,120', k], awayArmy: ['1,120', k], goal: ['one'], gold: ['142'], goldMore: ['508'] },
     said = [...Object.entries(T.SAY).map(([id, q]) => (typeof q === 'function' ? q(...(how[id] || [m, k])) : q)), ...T.TIER, ...T.MORE.map(q => q('1,120', k)), ...T.GONE.map(q => q('Wilfred')), ...Object.values(T.HUNDRED), ...Object.values(T.GIGA).map(q => q('1,120'))];
   for (const q of X.ABILITIES) ok(T.HUNDRED[q.id] && T.GIGA[q.id], 'there is something to be said when there are a hundred of them, and when there is one: ' + q.id);
   ok(T.TIER.length === X.TIERS.length, 'and the first time for everybody, however rare');
