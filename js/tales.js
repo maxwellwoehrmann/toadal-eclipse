@@ -38,6 +38,13 @@
     auto: 'That went off by itself. You were just about to.',
     me: 'There has only ever been one of you. That used to be a figure of speech.',
     stays: 'Somebody very large has followed you here. It got smaller on the way.',
+    // the golden ones. goal: said once, some time after you have put a Moon back, and only then
+    goal: n => `A hundred golden toads could become one. You have ${n}.`,
+    gold: n => `There are ${n} golden toads. They have been talking. They would like to become one.`,
+    goldWhere: 'The button for that is in the Guide, under Toads, at the very end.',
+    goldMore: n => `There are ${n} golden toads again. They would like to climb on.`,
+    gilded: 'There were a hundred golden toads, and now there is one. This time that is good news.',
+    gildedStays: 'It is staying. In this life, and in all the others.',
     all: 'That is everything there is to be seen in a frog. They have noticed you looking.',
     blends: 'That is all thirty-six. Somebody ought to write them down. Somebody has.',
     // while you were out. If you have never seen a box he does not call it one
@@ -123,13 +130,13 @@
   // o.off: nobody needs to hear it any more, if this is true. id: '' if it may be said more than once.
   function soon(id, text, o = {}) {
     if (id && (said(id) || list.some(q => q.id === id))) return;
-    list.push({ id, text, p: o.p || 3, wait: o.wait || 0.6, long: o.long || 90, off: o.off });
+    list.push({ id, text, p: o.p || 3, wait: o.wait || 0.6, long: o.long || 90, off: o.off, cue: o.cue, tag: o.tag });
     list.sort((a, b) => b.p - a.p);
     if (list.length > 7) list.pop();
   }
   // While one of these is on nobody is listening. Whatever else is on, he can be heard over it, but not for the first few seconds.
   const LOUD = ['pond', 'box', 'nest', 'giants', 'acts', 'glass'],
-    busy = () => LOUD.some(k => V.stage[k] && V.stage[k]());
+    busy = () => LOUD.some(k => V.stage[k] && V.stage[k]()) || !!(TE.finale && TE.finale.on);
   let patience = 0;
   function step(dt) {
     if (rest > 0) rest -= dt;
@@ -150,7 +157,7 @@
     const q = list[i],
       t = typeof q.text === 'function' ? q.text() : q.text;
     if (!t) return void list.splice(i, 1);
-    if (!TE.main.voice(t, { p: q.p, keep: 1 })) return; // somebody is calling, and nobody speaks. In a moment, perhaps
+    if (!TE.main.voice(t, { p: q.p, keep: 1, cue: q.cue, tag: q.tag, until: q.off })) return; // somebody is calling, and nobody speaks. In a moment, perhaps
     if (q.id) TE.main.once(OURS + q.id);
     list.splice(i, 1);
     rest = 1.5 + t.length * 0.05;
@@ -267,9 +274,29 @@
       if (gone || p.away || t.away) return;
       if (t.auto) return soon('auto', SAY.auto, { p: 2, long: 20 });
       const id = t.verb ? t.verb + '+' + t.mod : t.copy ? 'clawed' : t.q.row.id,
-        a = t.verb ? X.ASIDES[t.verb][t.mod] : (X.ABILITY[id] || {}).aside;
+        a = t.verb ? X.ASIDES[t.verb][t.mod] : (X.ABILITY[id] || t.q.row).aside;
       if (a) soon('a.' + id, a, { p: 3, wait: 1.6, long: 30 });
     });
+  }
+
+  // What there is to do once the Moon has been eaten, and what comes of it.
+  function golden() {
+    const many = () => count(S.golden).toLowerCase(),
+      done = () => !S.golden || !!S.gild.lv || S.golden >= g.goldNeed(),
+      goal = wait => done() || soon('goal', () => SAY.goal(many()), { p: 4, wait, off: done });
+    g.on('moonBack', () => goal(7))
+      .on('gildable', p => {
+        const off = () => S.gild.lv !== p.lv;
+        soon('gold' + p.lv, () => (p.lv ? SAY.goldMore : SAY.gold)(TE.fmt(S.golden)), { p: 4, wait: 2.5, long: 240, off, tag: 'gold' });
+        if (!p.lv) soon('goldWhere', SAY.goldWhere, { p: 3, wait: 4, long: 240, off });
+      })
+      .on('gilded', p => {
+        rest = 0; // whatever he was saying about them is no longer so
+        if (p.lv > 1) return soon('climb', SAY.climb, { p: 3, cue: 1, tag: 'gold' });
+        soon('gilded', SAY.gilded, { p: 5, long: 60, cue: 1, tag: 'gold' });
+        soon('gildedStays', SAY.gildedStays, { p: 4, wait: 5 });
+      });
+    if (S.life.eclipses && !S.flags.moonless && !S.flags.ending) goal(20); // whoever put it back before anybody had thought of this
   }
 
   // While you are out all of it happens at once, and he tells you afterwards, when you have read how long you were gone.
@@ -311,6 +338,7 @@
     rares();
     armies();
     abilities();
+    golden();
     out();
     g.on('hatch', () => {
       if (S.me) soon('me', SAY.me, { p: 3, wait: 9 });
@@ -318,6 +346,8 @@
     }).on('meta', () => (list.length = ready.length = 0));
   }
   V.join('step', dt => g && step(dt));
-  // For whoever wants to read all of it (tools/check.js does).
-  TE.tales = { wire, SAY, TIER, MORE, GONE, HUNDRED, GIGA };
+  // Is he still going to say this, or not done with it?
+  const owes = id => list.some(q => q.id === id) || TE.ui.telling(SAY[id]);
+  // The lines are for whoever wants to read all of it (tools/check.js does).
+  TE.tales = { wire, owes, SAY, TIER, MORE, GONE, HUNDRED, GIGA };
 })(typeof window !== 'undefined' ? window : globalThis);

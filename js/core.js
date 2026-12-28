@@ -73,7 +73,9 @@
       moonType: '',
       golden: 0,
       flung: { at: 0, m: 0, w: 0 }, // when the Moon was put back, and, as powers of ten, how far away she was and what she weighed when she was last eaten
-      gild: { lv: 0, m: 0 }, // how many giga golden frogs there are, and how many golden toads went into them. They stay, like the golden toads, in every life
+      // How many times golden toads have become one, and how many of them went in. That stays, like the golden toads, in every life. told: up to which time you have
+      // been to look where it is done (ui.js), one more than lv if you know about the next.
+      gild: { lv: 0, m: 0, told: 0 },
       mum: null,
       uid: 1,
       streak: { n: 0, left: 0 },
@@ -114,6 +116,7 @@
       since = 0,
       autoT = 0,
       achT = 0,
+      asked = -1, // the last time that there were enough golden toads, as far as anybody has been told since the page was opened
       unseen = false,
       auto = false;
     const g = { state: S, derived: D, data: X, on, emit };
@@ -833,8 +836,8 @@
     // How far out she is after the first time (X.FLING): 1 when she has just been spat out, and while you still have her, 0 when she has come back as far as she will.
     const flung = () => (S.flags.moonless ? 1 : Math.max(0, Math.min(1, 1 - (S.life.secs - S.flung.at) / X.FLING.secs))),
       noughts = (from, [most, least]) => Math.pow(10, from + least + (most - least) * flung()),
-      farNow = () => (S.life.eclipses ? noughts(S.flung.m, X.FLING.m) : X.MARK.moon.m),
-      heavyNow = () => (S.life.eclipses ? noughts(S.flung.w, X.FLING.w) : X.MOON_FLIES),
+      farNow = () => (S.life.eclipses ? noughts(Math.max(S.flung.m, Math.log10(X.MARK.moon.m)), X.FLING.m) : X.MARK.moon.m),
+      heavyNow = () => (S.life.eclipses ? noughts(Math.max(S.flung.w, Math.log10(X.MOON_FLIES)), X.FLING.w) : X.MOON_FLIES),
       moonM = () => farNow() * x('moon.near'),
       moonW = () => heavyNow() * x('moon.light'),
       topMark = moonM; // you cannot stretch past the Moon until you have dealt with it
@@ -875,7 +878,7 @@
     const isReady = () => D.reach >= moonM() && S.run.made >= moonW(); // long enough, and heavier than the Moon, or pulling would only lift you up
     function eatMoon() {
       if (!isReady()) return false;
-      S.flung = { at: S.life.secs, m: Math.log10(farNow()), w: Math.log10(heavyNow()) }; // where she was is where the next one is measured from
+      S.flung = { at: S.life.secs, m: Math.min(290, Math.log10(farNow())), w: Math.min(290, Math.log10(heavyNow())) }; // where she was is where the next one is measured from
       S.life.eclipses++;
       const a = X.GOLD.per;
       S.golden += a;
@@ -901,7 +904,7 @@
     }
     function putBack(type) {
       S.flung.at = S.life.secs;
-      S.flung.w = Math.max(S.flung.w, Math.log10(S.run.made + 1)); // what you have grown by with her inside you does not count
+      S.flung.w = Math.min(290, Math.max(S.flung.w, Math.log10(S.run.made + 1))); // what you have grown by with her inside you does not count
       S.flags.moonless = 0;
       S.moonType = X.MOON[type] ? type : '';
       recalc();
@@ -1231,6 +1234,11 @@
         achT = 0;
         checkMarks();
         checkAch(loud);
+        // Enough golden toads for another go. It is said again whenever the pond is opened, until you have been to look: they have waited long enough.
+        if (loud && S.golden >= goldNeed() && S.gild.told <= S.gild.lv && asked !== S.gild.lv) {
+          asked = S.gild.lv;
+          emit('gildable', { n: S.golden, need: goldNeed(), lv: S.gild.lv });
+        }
         court();
         if (S.life.caught >= 250) giveHat('propeller');
         if (S.life.bestStreak >= 500) giveHat('mushroom');

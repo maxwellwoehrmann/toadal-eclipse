@@ -571,6 +571,11 @@
         TE.deliveries.thrill();
         voice(`The king has eaten one of the ${low(X.TOAD[id].many)}.${once('decisive') ? ' He is very decisive.' : ''}`);
       })
+      // A hundred of them have become one, and that is hours of work: it is written down at once. What there is to be seen of it is in the pond.
+      .on('gilded', () => {
+        for (let i = 0; i < 9; i++) setTimeout(() => A.sfx('gilt', { deg: i, level: 0.45 + i * 0.05, pan: 0.6 - i * 0.07 }), i * 95);
+        save();
+      })
       .on('ach', a => {
         V.hero.warts = D.warts + 1;
         // The one for the fly on your nose comes when everybody is talking, and it is the only thing you get for it.
@@ -744,7 +749,7 @@
     if (!D.canMeta || (TE.finale && TE.finale.on)) return;
     const first = !S.life.metas;
     U.sheet(
-      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, ${Object.keys(S.giga).length > D.add('giga.keep') ? (D.add('giga.keep') ? 'all but one of your giga frogs, ' : 'giga frogs included, ') : ''}your improvements${S.run.king ? `, your king${S.run.queen ? ' and queen' : ''}` : ''} and the length of your tongue. You keep your spawn and genes, ${S.rares.length ? `your rare frogs${S.eggs.length ? ' and what is in the nest' : ''}, ` : ''}${S.axo ? 'your axolotls, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
+      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, ${Object.keys(S.giga).length > D.add('giga.keep') ? (D.add('giga.keep') ? 'all but one of your giga frogs, ' : 'giga frogs included, ') : ''}your improvements${S.run.king ? `, your king${S.run.queen ? ' and queen' : ''}` : ''} and the length of your tongue. You keep your spawn and genes, ${S.rares.length ? `your rare frogs${S.eggs.length ? ' and what is in the nest' : ''}, ` : ''}${S.axo ? 'your axolotls, ' : ''}${S.golden ? 'your golden toads, ' : ''}${S.gild.lv ? 'the giga golden frog, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
       first ? 'Lay the spawn' : `Lay ${fmt(D.spawnNow)} spawn`,
       meta,
       first ? 'Not yet' : 'Not yet'

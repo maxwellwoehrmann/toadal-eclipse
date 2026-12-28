@@ -190,6 +190,21 @@
     { id: 'clawed', name: 'Same again', does: 'It does whatever ability was used last, all over again.', cool: 260, secs: 7, time: 3, best: 'after',
       aside: 'You have seen this one.' }
   ];
+  // And the one that was a hundred golden toads (core.js, gild). It is not in the list above: nobody can buy a golden toad, there is no army of them and no trick,
+  // and it is there in every life. It pays nothing by itself. All flies are worth more for a while, longer every time that more of them have climbed on, and
+  // everybody else is awake again. The clawed frog cannot copy it, or the two of them would never sleep.
+  X.SPRING = {
+    id: 'golden',
+    name: 'One good spring',
+    lasts: lv => 20 + 10 * lv,
+    does: lv => `All flies count three times for ${X.SPRING.lasts(lv)} seconds, and everybody else's ability is ready again.`,
+    cool: 600,
+    secs: 0,
+    time: 2,
+    buff: 'spring',
+    wakes: 1,
+    aside: 'They used to turn up all at once, for a few weeks a year, and then go home.'
+  };
   // When something is twice as good, in words.
   X.WHEN = {
     night: 'Twice as good at night.',
@@ -207,7 +222,8 @@
     { id: 'chill', name: 'Frozen flies: your catches ×3', fly: '', by: 'ability', fx: [x('hand', 3)] },
     { id: 'blaze', name: 'On fire: your catches ×2', fly: '', by: 'ability', fx: [x('hand', 2)] },
     { id: 'catching', name: 'Contagious', fly: '', by: 'ability', fx: [] },
-    { id: 'gilt', name: 'Golden: all flies ×2', fly: '', by: 'ability', fx: [x('all', 2)] }
+    { id: 'gilt', name: 'Golden: all flies ×2', fly: '', by: 'ability', fx: [x('all', 2)] },
+    { id: 'spring', name: 'Spring: all flies ×3', fly: '', by: 'ability', fx: [x('all', 3)] }
   ];
   X.BUFFS.push(...BUFFS);
 
@@ -719,6 +735,8 @@
           const [a, b] = r.e;
           list.push({ key: 'rare.' + r.u, from: 'rare', kind: r.k, rare: r, name: X.BLENDS[a][b], does: X.VERBS[a].does + ' ' + X.MODS[b].does, best: X.MODS[b].night ? 'night' : '', lv: 1, cool: 200, row: X.VERBS[a], verb: a, mod: b });
         }
+      // the last in the list, so that whoever uses them by instinct wakes the others when they have had their turn
+      if (S.gild.lv) list.push({ key: GOLDEN, from: 'giga', kind: 'golden', name: X.SPRING.name, does: X.SPRING.does(S.gild.lv), best: '', lv: S.gild.lv, cool: X.SPRING.cool, row: X.SPRING });
       for (const q of list) {
         q.secs = q.cool / quick(); // S.cool counts for somebody who is not quick at all, so that being quick helps all the time and not only at the start
         q.left = (S.cool[q.key] || 0) / quick();
@@ -726,23 +744,24 @@
       }
       return list;
     }
-    const there = key => S.giga[key.slice(5)] !== undefined || active().some(r => 'rare.' + r.u === key); // can it be pressed at all?
+    const GOLDEN = 'giga.golden',
+      there = key => (key === GOLDEN ? S.gild.lv > 0 : S.giga[key.slice(5)] !== undefined) || active().some(r => 'rare.' + r.u === key); // can it be pressed at all?
     // Use one. What comes back is the ability while it is going on: whoever shows it says so (o.mine = true), and says how well it went,
     // from 0 to 1, with settle(). If nobody does, it is over at once and pays the middle.
     function cast(key, o = {}) {
       const q = abilities().find(q => q.key === key),
         copy = q && q.row.id === 'clawed';
       if (!q || q.left > 0) return null;
-      if (!o.auto && (copy && last ? last.q : q).row.id !== 'glass') S.quiet = 0; // pressing a button is a noise, but not when you are holding your breath
+      if (!o.auto && (copy && last && last.q ? last.q : q).row.id !== 'glass') S.quiet = 0; // pressing a button is a noise, but not when you are holding your breath
       S.cool[key] = q.cool;
       S.life.casts = (S.life.casts || 0) + 1;
       if (q.rare) q.rare.c = 1;
       const t = begin(q, o);
-      if (!copy) last = { q, at: S.life.secs };
+      if (!copy) last = { q: q.row.wakes ? last && last.q : q, at: S.life.secs }; // whoever wakes the others is not copied, but it was only a moment ago
       return t;
     }
     function begin(q, o = {}) {
-      if (q.row.id === 'clawed' && last) {
+      if (q.row.id === 'clawed' && last && last.q) {
         // The same as last time, whatever it was. If that was only a moment ago it is twice as good, and so it is if the moment is right for it.
         const { q: c } = last,
           t = begin(now('after') && !now(c.best) ? { ...c, best: 'after' } : c, { ...o, copy: true });
@@ -781,7 +800,8 @@
           pot: 0,
           done: false
         };
-      if (r.buff) buff(r.buff, t.time, true);
+      if (r.buff) buff(r.buff, r.lasts ? r.lasts(q.lv) : t.time, true);
+      if (r.wakes) wakeAll(q.key);
       if (r.born) {
         const n = Math.round(Math.max(r.born, (D.births || 0) * 60) * t.power);
         S.free.common = (S.free.common || 0) + n;
@@ -803,6 +823,14 @@
       emit('cast', t);
       if (!t.mine) settle(t, 0.5);
       return t;
+    }
+    // Everybody else has slept enough. Whoever is not in charge just now has as well, and only nobody mentions it.
+    function wakeAll(but) {
+      for (const k in S.cool) {
+        if (k === but) continue;
+        delete S.cool[k];
+        if (there(k)) emit('abilityReady', k);
+      }
     }
     // What is still to come, in seconds. If the page is shut before it does, it is paid when the page is opened again.
     const owe = () => {
@@ -839,6 +867,7 @@
     }
     // What it will pay if it goes so well. Whoever is showing it may want to say so before it is over.
     function worth(t, score = 0.5) {
+      if (!t.secs && !t.extra) return 0; // it is not about that
       let k = 0.4 + 0.8 * clamp(+score || 0, 0, 1);
       if (t.q.row.id === 'cane') k = !t.mine ? 0.8 : t.pot ? Math.min(4, t.pot) : 0.15;
       if (t.lumps) k = t.dug === undefined ? 0.8 : t.lumps[t.dug].k;
@@ -1280,7 +1309,10 @@
     if (S.life.eclipses && !S.flung.m)
       // from before she was flung: as if she had been put back just now
       S.flung = { at: S.life.secs, m: Math.log10(Math.max(4e8, num(S.life.best, 0, 1e290))), w: Math.log10(Math.max(X.MOON_FLIES, num(S.life.made, 0, 1e290))) };
-    S.gild = { lv: whole(table(S.gild).lv, 0, 99), m: num(table(S.gild).m, 0, LOTS) };
+    S.golden = whole(S.golden, 0, 1e100);
+    const gild = table(S.gild),
+      lv = whole(gild.lv, 0, 99);
+    S.gild = { lv, m: num(gild.m, X.GOLD.need * lv, 1e100), told: whole(gild.told, 0, 100) };
     S.cool = table(S.cool);
     for (const k in S.cool) if (!((S.cool[k] = num(S.cool[k], 0, 1e3)) > 0)) delete S.cool[k];
     S.toads = table(S.toads);

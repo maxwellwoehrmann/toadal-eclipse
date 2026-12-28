@@ -1206,11 +1206,12 @@
       W.replaceChildren(
         ...X.ACH.map(a => {
           const on = S.ach[a.id],
+            how = a.after && !S.ach[a.after] ? 'It does not say what for' : a.how, // that would be telling
             n = el('button', on ? 'on' : '', '<canvas></canvas>');
           icon(n.firstChild, 34, I().UI && I().UI.wart ? c => I().UI.wart(c, on) : null);
-          n.setAttribute('aria-label', on ? a.name : a.how);
+          n.setAttribute('aria-label', on ? a.name : how);
           n.onclick = () => {
-            $('#wartSay').innerHTML = on ? `<b>${esc(a.name)}.</b> ${esc(a.how)}. <em>${esc(a.joke)}</em>` : `<b>Not yet.</b> ${esc(a.how)}.`;
+            $('#wartSay').innerHTML = on ? `<b>${esc(a.name)}.</b> ${esc(a.how)}. <em>${esc(a.joke)}</em>` : `<b>Not yet.</b> ${esc(how)}.`;
           };
           return n;
         })
@@ -1279,6 +1280,7 @@
         Object.keys(S.marks).length,
         S.cards.length,
         S.golden,
+        S.gild.lv,
         D.share,
         TE.guests ? TE.guests.key() : '',
         TE.pairs ? TE.pairs.key() : '',
@@ -1319,14 +1321,7 @@
         if (!met) shadow(n.firstChild);
         L.append(n);
       }
-      const n = el(
-        'article',
-        'leaf gold' + (S.golden ? '' : ' blank'),
-        `<canvas></canvas><div><h3>${S.golden ? 'Golden toad' : ''}</h3>${S.golden ? `<i>Incilius periglenes</i><p>In 1987 somebody counted about fifteen hundred of them, in a cloud forest in Costa Rica. On 15 May 1989 there was one, by himself. Nobody has seen one since.</p><p class="soft">There ${S.golden === 1 ? 'is one' : 'are ' + fmt(S.golden)} here.</p>` : '<p class="soft">This page has been left blank.</p>'}</div>`
-      );
-      if (S.golden) face(n.firstChild, 'golden', 96, 84);
-      else paint(n.firstChild, 96, 84, () => {});
-      L.append(n);
+      L.append(goldLeaf());
     } else if (page === 'odd') {
       L.append(el('p', 'soft', 'Nearly all of these are real names. Two words, and it is a true fly. One word, and it is an impostor.'));
       for (const q of X.SPECIALS) {
@@ -1378,6 +1373,52 @@
       L.append(d);
       sums(d);
     }
+  }
+  // The last page about toads. It is blank until the first Moon has been eaten, and after that it is where a hundred of them can become one.
+  function goldLeaf() {
+    const has = S.golden > 0 || S.gild.lv > 0,
+      n = el('article', 'leaf gold' + (has ? '' : ' blank'), '<canvas></canvas><div><h3></h3></div>'),
+      at = n.lastChild;
+    if (!has) {
+      paint(n.firstChild, 96, 84, () => {});
+      at.append(el('p', 'soft', 'This page has been left blank.'));
+      return n;
+    }
+    const { each, per, worth } = X.GOLD,
+      WORDS = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
+      { lv, m } = S.gild,
+      need = g.goldNeed(),
+      pc = k => `+${fmt(Math.round(k * each * 100))}%`,
+      here = S.golden === 1 ? 'There is one here' : S.golden ? `There are ${fmt(S.golden)} here` : '';
+    face(n.firstChild, 'golden', 96, 84);
+    at.firstChild.textContent = 'Golden toad';
+    at.append(
+      el('i', '', 'Incilius periglenes'),
+      el('p', 'rule', `All flies ${pc(1)} for each of them, for good, in every life.`),
+      el('p', '', 'In 1987 somebody counted about fifteen hundred of them, in a cloud forest in Costa Rica. On 15 May 1989 there was one, by himself. Nobody has seen one since.')
+    );
+    if (here) at.append(el('p', 'soft', `${here}: all flies ${pc(S.golden)}.`));
+    if (lv) at.append(el('p', 'rule', `${here ? 'And there' : 'There'} is one giga golden frog, who used to be ${fmt(m)} of them: all flies ${pc(m * worth)}.`));
+    at.append(
+      el(
+        'p',
+        'soft',
+        lv
+          ? `Another ${fmt(need)} can climb on. They are worth ${pc(need * worth)} then instead of ${pc(need)}, and ${X.SPRING.name} lasts ${X.SPRING.lasts(lv + 1) - X.SPRING.lasts(lv)} seconds longer.`
+          : `${WORDS[per] || per} come with every Moon. A hundred of them can become one giga golden frog, which is worth ${pc(need * worth)} instead of ${pc(need)}, has an ability, and stays as well.`
+      ),
+      el('p', 'count', `<b>${fmt(S.golden)}</b> of ${fmt(need)}`),
+      el('span', 'pips' + (S.golden < need ? '' : ' full'), '<i></i>')
+    );
+    at.lastChild.firstChild.style.setProperty('--w', Math.min(100, (S.golden / need) * 100).toFixed(1) + '%');
+    if (S.golden < need || document.documentElement.classList.contains('reading')) return n; // on the title you are asleep, and would miss it
+    S.gild.told = lv + 1; // you have been to look
+    const b = el('button', 'golden', lv ? 'Climb on' : 'Become one');
+    b.dataset.b = 'gild';
+    b.setAttribute('aria-label', `${fmt(need)} golden toads: ${lv ? 'climb on the giga golden frog' : 'become one giga golden frog'}`);
+    b.onclick = () => g.gild();
+    at.append(b);
+    return n;
   }
   function postcard(card) {
     const id = TE.letters ? TE.letters.place(card) : card,
@@ -1442,7 +1483,7 @@
         ['Spawn', D.spawnBonus],
         ['Warts', D.wartBonus],
         ['Axolotls', D.axoBonus],
-        ['Golden toads', D.goldenBonus],
+        [S.gild.lv ? (S.golden ? 'Golden toads, and the giga golden frog' : 'The giga golden frog') : 'Golden toads', D.goldenBonus],
         ['Moons eaten', D.moonBonus],
         ['Touching the Moon', D.touching ? 3 : 1],
         ['Everything else', D.x('all')]
@@ -1857,6 +1898,7 @@
       set(b.lastElementChild, D.canMeta ? '+' + fmt(D.spawnNow) : S.life.metas ? '' : Math.floor(g.ripe() * 100) + '%'); // how far the first life has come
     }
     if (r) flag(r, 'new', tab !== 'rares' && TE.rarepage.news());
+    if (!fresh && S.golden >= g.goldNeed() && S.gild.told <= S.gild.lv) news('gold'); // there are enough of them, and you have not been to look
     fitTabs(key, b ? b.textContent : '');
     if (b)
       flag(
@@ -1882,7 +1924,7 @@
     }
   }
   let fresh = '';
-  // Something new in the Guide: a dot on the tab, and it opens at that page.
+  // Something new in the Guide: a dot on the tab, and it opens at that page. 'gold' is the last leaf about toads.
   function news(p) {
     const b = $('#tabs [data-tab=guide]');
     if (!b || tab === 'guide') return;
@@ -1891,8 +1933,9 @@
   }
   function show(id) {
     tab = id;
+    const gold = id === 'guide' && fresh === 'gold';
     if (id === 'guide' && fresh) {
-      page = fresh;
+      page = gold ? 'toads' : fresh;
       fresh = '';
     }
     for (const p of $('#panels').children) p.hidden = p.id !== 'p-' + id;
@@ -1904,6 +1947,7 @@
     $('#bank').dataset.tab = id;
     if (id === 'rares') TE.rarepage.turn(); // it opens where the news is, like the Guide
     refresh(true);
+    if (gold) $('#leaf .gold').scrollIntoView({ block: 'end' });
   }
   const DRAW = {
     pond: drawShop,
@@ -2449,6 +2493,7 @@
       .on('stretch', p => (p.auto ? twitch('stretch') : name()))
       .on('toad', p => p.auto && twitch('toads'))
       .on('upgrade', (u, auto) => auto && twitch('up'))
+      .on('gilded', () => refresh(true))
       .on('saved', saved);
     $('#pond').addEventListener('pointermove', e => {
       const a = e.pointerType === 'mouse' && $('#climb.on:not(.tell)');

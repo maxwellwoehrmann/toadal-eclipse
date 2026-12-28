@@ -53,7 +53,7 @@
   // and not by numbers, so she can be flung as far as you like and somebody will be there within the minute, or not in a week. So she comes back by herself:
   // she drifts, and she dries, until after so many seconds there is only the least of it left. Whoever is quick meets her a long way out, and nobody waits for ever.
   // Measured with workshop/kit/moons.js: twenty of them, which is a hundred golden toads, take five to seven hours after the first.
-  X.FLING = { m: [3.6, 0.07], w: [8, 0.15], secs: 1260 };
+  X.FLING = { m: [3.6, 0.04], w: [8, 0.08], secs: 1290 };
   // What a gene costs: what it says in its row up to 150 spawn, which is as far as anybody gets before the first Moon, and a good deal more after that,
   // or all of them would be bought within two lives of eating her.
   X.DEAR = [[150, 150], [300, 4000], [1000, 40000], [2000, 2e5], [6000, 2.5e6], [30000, 3e7], [150000, 1.5e8], [1200000, 5e8]].map(p => p.map(Math.log10));

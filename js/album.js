@@ -53,6 +53,8 @@
     // n: how many of them it takes, in words
     giants: n => `${cap(n)} of a kind can become one, and each of those can do something. A hundred of them do a little of it now and then, unasked.`,
     giant: q => say(q.name + '.', q.does, X.WHEN[q.best]) + real(q.aside),
+    spring: () => say(X.SPRING.name + '.', X.SPRING.does(Math.max(1, S().gild.lv)), 'The clawed frog cannot do this one.') + real(X.SPRING.aside),
+    noSpring: () => say(NOT, `${TE.fmt(S().golden)} of ${TE.fmt(TE.game.goldNeed())} golden toads.`),
     noGiant: (q, n) => say(NOT, S().met[q.id] ? `It takes ${n} ${many(q.id)}.` : 'You have not met them.'),
     eggs:
       'Whoever comes out of an egg has something from both sides in its blood. The first of the two (down the side) says what happens, ' +
@@ -84,8 +86,8 @@
     full = () => some(keys) === keys.length,
     blends = () => some(PAIRS),
     any = () => S().life.boxes > 0 || S().rares.length > 0,
-    huge = () => S().life.gigas > 0 || blends() > 0,
-    key = () => [S().life.boxes, S().life.hatched, S().life.gigas, S().rares.length, Object.keys(seen()).length, some(keys), least()].join();
+    huge = () => S().life.gigas > 0 || blends() > 0 || S().gild.lv > 0,
+    key = () => [S().life.boxes, S().life.hatched, S().life.gigas, S().life.eclipses, S().golden, S().gild.lv, S().rares.length, Object.keys(seen()).length, some(keys), least()].join();
 
   // How many of a kind it takes. There is a gene for that (quorum), so it is not always five hundred.
   const HUNDREDS = { 300: 'three hundred', 400: 'four hundred', 500: 'five hundred' },
@@ -440,6 +442,7 @@
   function giants(L) {
     const { el } = TE.ui,
       life = S().life.giga || {},
+      gold = q => q === X.SPRING, // the one that was golden toads. Nobody hears of it before there has been one
       edge = (id, cls) => {
         const n = el('span', cls, '<canvas></canvas>');
         vial(n.firstChild, id, 27);
@@ -451,13 +454,13 @@
         id: 'g',
         title: 'Giga frogs',
         intro: TELL.giants(least()),
-        list: X.ABILITIES,
+        list: S().life.eclipses ? [...X.ABILITIES, X.SPRING] : X.ABILITIES,
         key: q => q.id,
-        on: q => !!life[q.id],
-        name: q => `${X.TOAD[q.id].name}: ${q.name}`,
+        on: q => (gold(q) ? S().gild.lv > 0 : !!life[q.id]),
+        name: q => `${gold(q) ? 'Golden toad' : X.TOAD[q.id].name}: ${q.name}`,
         draw: (cv, q, on) => picture(cv, c => (portrait(c, q.id), on ? badge(c, q.id) : shape(c))),
-        tell: TELL.giant,
-        not: q => TELL.noGiant(q, takes(q.id)),
+        tell: q => (gold(q) ? TELL.spring() : TELL.giant(q)),
+        not: q => (gold(q) ? TELL.noSpring() : TELL.noGiant(q, takes(q.id))),
         none: 'None yet.'
       }),
       set({
