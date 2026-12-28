@@ -652,6 +652,8 @@
       for (const r of led()) if (r.k === id || r.w === id) k += X.TIERS[r.t].call * (r.k === id ? 1 : 0.5);
       return k * (X.CALL[0] + X.CALL[1] * n) * x('call.speed');
     }
+    // How many of a kind you still have to buy until there will be enough for a giga frog: half of them, as the rest come by themselves.
+    const wants = id => Math.max(0, Math.min(need(id) - mass(id), Math.ceil(need(id) / X.CALL[2]) - bought(id)));
     function recruit(n) {
       let got = 0;
       for (const id of kindsLed())
@@ -1185,7 +1187,7 @@
     return {
       first, then, tick, meta, wake,
       of, led, active, mass, babies, need, ready, calls, now, leads, strength, full, room: ROOM,
-      lead, unlead, merge, armies, recruit,
+      lead, unlead, merge, armies, recruit, wants,
       abilities, cast, settle, worth, dare, dig, open,
       minute, least, luck, patience, odds, keepBox, fetchBox, openBox,
       match, lay, warm, hatchEgg, release, rename,

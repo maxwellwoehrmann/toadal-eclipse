@@ -1552,6 +1552,18 @@ seed = dice;
       live(g, 7200, 5);
       ok(R.mass('bullfrog') === stop && R.calls('bullfrog') === 0, `${own} of them have ${R.mass('bullfrog')} between them after two hours, and that is enough`);
       if (R.mass('bullfrog') >= R.need('bullfrog')) ok(R.ready().join() === 'bullfrog', 'for a giga frog');
+      // and what the page says there are still to buy is what it takes, and not one more, also if an ability has brought some
+      for (const extra of [0, 7]) {
+        g.state.free.bullfrog += extra;
+        const k = R.wants('bullfrog');
+        if (R.mass('bullfrog') >= R.need('bullfrog')) continue;
+        for (const [n, enough] of [[k - 1, false], [k, true]]) {
+          const h = pond({ toads: { bullfrog: own + n }, free: { bullfrog: g.state.free.bullfrog }, ...(lv ? { giga: { bullfrog: { n: 1000, m: 500, o: 200, k: 6, lv } } } : {}) });
+          h.rares.lead(rare(h, 4, 'bullfrog').u);
+          live(h, 7200, 5);
+          ok(h.rares.mass('bullfrog') >= h.rares.need('bullfrog') === enough, `${own} and ${n} more, of the ${k} it says: ${h.rares.mass('bullfrog')} of ${h.rares.need('bullfrog')}`);
+        }
+      }
     }
     // whoever stands in for somebody of the same kind takes their place; a cross is in charge of both, and the second at half strength
     const g = pond({ life: { ...TE.freshState(0).life, hatched: 1, gigas: 1 } }),

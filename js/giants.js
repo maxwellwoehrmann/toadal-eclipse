@@ -2555,7 +2555,7 @@
         w = (k * 100).toFixed(1) + '%',
         more = r.calls(id);
       if (bar._w !== w) bar.firstChild.style.setProperty('--w', (bar._w = w));
-      set(bar.lastChild, k >= 1 ? 'That is enough of them.' : `${TE.fmt(have)} of ${TE.fmt(need)}` + (more >= 1 ? `, ${Math.round(more)} more a minute` : without(id)));
+      set(bar.lastChild, k >= 1 ? 'That is enough of them.' : `${TE.fmt(have)} of ${TE.fmt(need)}` + (more >= 1 ? `, ${Math.round(more)} more a minute` : without(id) + (inCharge[id] && !more ? `. Buy ${TE.fmt(r.wants(id))} more for a giga frog` : '')));
       bar.classList.toggle('full', k >= 1);
     }
     let b = n.nextSibling && n.nextSibling.className === 'merge' ? n.nextSibling : null;

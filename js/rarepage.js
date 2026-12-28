@@ -65,7 +65,7 @@
     else if (!n) say += ', once there are any.';
     else if (n >= to) say += `. There are ${fmt(n)}, enough for one giga frog.`;
     else if (c) say += `, and ${Math.max(1, Math.round(c))} recruits turn up a minute: ${so}`;
-    else say += `. No others will come until you buy one: ${so}`; // two for each one you have bought, and no more
+    else say += `. Only as many come as you buy. Buy ${fmt(R.wants(id))} more for a giga frog: ${so}`;
     return { n, to, say };
   }
   // What somebody is called for short. A Percy from Upstairs is Percy, but The Boss is The Boss.
@@ -656,7 +656,7 @@
         'span',
         'does',
         free
-          ? 'Its kind will catch more, and others will come to join it.'
+          ? 'Its kind will catch more, and for each one you buy another will come by itself.'
           : S.rares.length
             ? 'It takes somebody of another kind.'
             : 'There is somebody in every box.'
