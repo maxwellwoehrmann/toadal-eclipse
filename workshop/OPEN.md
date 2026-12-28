@@ -230,4 +230,6 @@ Boxes, breeding and giga frogs, on the page since the evening of 27 December:
 - A tongue from behind the short wall of water, or behind half a lump of mud, starts in front of it.
 - "Jungle" (moss with moss) may cost up to a tenth more on a desktop; the rounds disagree.
 - Nobody has watched all 36 abilities of the hatched frogs from start to end on a phone; they were looked at in strips. Nobody has listened to the new sounds.
+- On a machine that paints fewer than about ten pictures a second an ability starts and is paid, but it is cut short: the pond goes on by a tenth of a second a picture at most, and the rules (`t.left` in `js/rares.js`) go by the clock on the wall. At three pictures a second "Hold your breath" has 7 of its 15 seconds.
+- The sign over a giant, tapped while something else is on, goes away. Next to its button it says "One thing at a time." It would be better if the sign stayed as well (`press` in `js/giants.js`).
 - The abilities of acts 1 (acts-a.js, acts-b.js) have been looked at in all eight ponds, on both sizes, and in calm mode in the usual one. Those of acts 2: in the usual pond.

@@ -410,7 +410,8 @@
   function wire(g) {
     // Not every press is a press on a button: a giant frog can be asked in person (giants.js). There is no room for two of them there either.
     const { cast: go } = g.rares;
-    g.rares.cast = (key, o = {}) => (!o.auto && full() ? null : go(key, o));
+    // The row of buttons says so, whoever was asked.
+    g.rares.cast = (key, o = {}) => (!o.auto && full() ? (TE.strip.use(key), null) : go(key, o));
     g.on('cast', cast)
       .on('castEnd', over)
       .on('trick', small)

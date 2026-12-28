@@ -38,7 +38,10 @@
   const gone = () => V.only || V.egg || V.leaving || V.noHero || !!(TE.finale && TE.finale.on),
     showing = kind => shows.find(s => s.kind === kind);
   const act = (kind, make) => (t, done) => {
-    if (gone() || showing(kind)) return done(0.5); // nobody does the same thing twice at once
+    if (gone()) return done(0.5);
+    // Nobody does the same thing twice at once. If it is still taking its bow when it is asked again (the clawed frog does that), that was the bow.
+    const last = showing(kind);
+    if (last) over(last, true);
     const s = { kind, t, time: 0 };
     make(s, t, done);
     shows.push(s);
@@ -406,7 +409,9 @@
     const G = TE.giants || {},
       own = star(kind),
       o = { q: own, u: 1, back() {} };
-    if (!own.giga || !G.away || out_.some(o => o.kind === kind)) return o; // it is you, and you are here already
+    if (!own.giga || !G.away) return o; // it is you, and you are here already
+    const still = out_.find(o => o.kind === kind);
+    if (still) return Object.assign(still, { pose, size, deep, d: 1 }); // it was on its way home, and turns round
     const q = somebody(kind, own.x, own.y, V.U * size);
     Object.assign(o, { kind, q, pose, deep, own, size, u: 0, d: 1, k: own.size / q.size, next: rnd(1, 3), t: 0 });
     o.back = () => (o.d = -1);

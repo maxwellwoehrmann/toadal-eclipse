@@ -2384,6 +2384,93 @@ seed = dice;
   for (const [, from, id] of hints.matchAll(/'(giga|verb)\.(\w+)'/g)) ok(from === 'giga' ? X.ABILITY[id] : X.VERBS[id], 'somebody is told what to do about something that exists: ' + id);
   for (const b of ['stare', 'chill']) ok(X.BUFF[b].fx[0][0] === 'hand' && X.BUFF[b].fx[0][2] > 1, 'your own catches are worth more: ' + b); // acts.js says how much
 }
+// A press is never lost. acts.js itself, with a pond that has nothing in it but a clock, and a trick that bows for a second after it is done. Whoever
+// presses "Same again" as soon as there is room gets all of it, and whoever presses while there is no room is told so, and has not used anything up.
+{
+  const hooks = { step: [] },
+    asked = [],
+    nobody = new Proxy(() => nobody, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : nobody), set: () => true }),
+    V = {
+      ...{ t: 0, W: 800, H: 600, U: 600, clear: 0, stage: {}, toads: [], flies: [], gliders: [], hero: { x: 0, y: 0, size: 1 }, NO_PAD: {} },
+      join: (where, fn) => (hooks[where] = hooks[where] || []).push(fn),
+      taken: () => false,
+      pop: () => ({}),
+      after() {},
+      ripple() {},
+      oops(e) {
+        throw e;
+      }
+    },
+    page = { TE: { ...TE, scene: V, audio: { sfx() {} }, draw: {}, toads: { HAT_TALL: {} }, ui: { el: () => nobody, set() {}, owe: () => () => {} }, strip: { use: k => (asked.push(k), false) } } },
+    text = fs.readFileSync(J('acts-a.js'), 'utf8'),
+    turns = text.slice(text.indexOf('  // What is on just now, one of each sort'), text.indexOf('/* ---------- who is who'));
+  new Function('window', 'document', fs.readFileSync(J('acts.js'), 'utf8'))(page, { querySelector: () => ({ classList: { add() {}, remove() {} }, matches: () => false, append() {} }) });
+  ok(/const act = /.test(turns), 'whose turn it is can still be found in acts-a.js');
+  const act = new Function('V', 'TE', turns + '; return act')(V, page.TE),
+    g = fresh(),
+    S = g.state,
+    R = g.rares,
+    ons = { peeper: 0, bullfrog: 0 },
+    go = secs => {
+      for (let i = 0; i < secs * 20; i++) {
+        V.t += 0.05;
+        g.tick(0.05);
+        for (const fn of hooks.step) fn(0.05);
+      }
+    },
+    press = key => {
+      S.cool = {};
+      return R.cast('giga.' + key);
+    };
+  page.TE.game = g;
+  S.toads.common = 40;
+  for (const id of ['peeper', 'bullfrog', 'clawed']) S.giga[id] = { n: 1000, m: 500, o: 100, k: 3, lv: 1 };
+  g.recalc();
+  page.TE.acts.wire(g);
+  for (const id in ons)
+    page.TE.acts.add('giga.' + id, {
+      cast: act(id, (s, t, done) => {
+        ons[id]++;
+        s.step = () => {
+          if (s.time > 2) s.last = true;
+          if (s.time > 2) done(1);
+          return s.time > 3;
+        };
+        s.end = () => done(0.5);
+      })
+    });
+  for (const id in ons) {
+    const t = press(id);
+    ok(t && !t.done && page.TE.acts.now === t, 'it is on: ' + id);
+    go(1);
+    asked.length = 0;
+    const other = id === 'peeper' ? 'bullfrog' : 'peeper';
+    ok(press(other) === null && asked.join() === 'giga.' + other && !S.cool['giga.' + other], 'one thing at a time, and the row of buttons says so, whoever was asked: ' + asked);
+    for (let i = 0; i < 100 && !t.done; i++) go(0.05);
+    let c = null;
+    for (let i = 0; i < 100 && !(c = press('clawed')); i++) go(0.05); // over and over, as anybody would
+    ok(c && c.copy && !c.done && page.TE.acts.now === c && ons[id] === 2, `the clawed frog does it again while ${id} is still taking its bow, and is not paid for nothing`);
+    go(1.5);
+    ok(!c.done, 'and it goes on for as long as the first one');
+    go(4);
+    ok(c.done && !page.TE.acts.full(), 'and then there is room again');
+    if (id !== 'bullfrog') continue;
+    // somebody else has set it off, and nobody has pressed anything
+    S.cool = {};
+    const a = R.cast('giga.' + id, { auto: true });
+    go(1);
+    c = press('clawed');
+    ok(a.done && c && !c.done && page.TE.acts.now === c && ons[id] === 4, 'whoever presses a button comes first, and gets it from the beginning');
+    go(6);
+  }
+  // one that breaks its word
+  page.TE.acts.add('giga.peeper', { cast() {} });
+  const t = press('peeper');
+  go(t.time + 2);
+  ok(!t.done && page.TE.acts.full(), 'one that says nothing goes on for a little longer');
+  go(4);
+  ok(t.done && !page.TE.acts.full(), 'but not for ever');
+}
 // What comes out of an egg can be seen: every verb and every mod in rares.js has somebody in acts-d.js to show it, in colours of its own.
 {
   const file = fs.readFileSync(J('acts-d.js'), 'utf8'),

@@ -633,8 +633,8 @@
     return false;
   }
   function busy(b) {
-    if (!b) return false;
     A.sfx('tick');
+    if (!b) return false; // a giant that has been asked in person, before it has been introduced (acts.js)
     word(b, 'One thing at a time.');
     return false;
   }
