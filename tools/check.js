@@ -273,6 +273,8 @@ const fresh = () => {
   const cape = read('cape.js');
   for (const id of [...X.BODIES.map(b => b.id), 'common']) ok(new RegExp(`^    ${id}: \\{`, 'm').test(cape), 'there is a cape that fits: ' + id);
   ok(/michael: '/.test(names) && order.indexOf('cape') < order.indexOf('names') && order.indexOf('cape') > order.indexOf('paper-nest'), 'the scissors come before the cape, and the cape before the name');
+  const pots = names.slice(names.indexOf('BY = {'), names.indexOf('at = (id, what)'));
+  ok(/matte: \['monstera'/.test(names) && ['you', ...Object.keys(TE.data.BODY)].every(id => new RegExp('\\b' + id + ': \\[').test(pots)), 'whoever you are, the monstera has a place next to you');
   ok(/makeitsaucy: '/.test(names) && /saucy: TE\.names\.saucy\(S\.name\)/.test(read('band.js')), 'there is a name for it, and it lasts as long as you are called that');
   ok(order.indexOf('saucy') > order.indexOf('audio'), 'there is a song before there is anything under it');
   ok(/sauce: null/.test(song) && /\(A\.sauce && A\.sauce\([^)]*\)\) \|\| bus\.choir/.test(song), 'without it the frogs sing where they have always sung');

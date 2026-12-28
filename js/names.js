@@ -1,15 +1,16 @@
 /* Toadal Eclipse: what some names do.
-   The box on the You page knows a few names that are not written down anywhere in the game. Four of them put something or somebody in your arm, for as
-   long as you are called that, and one hangs something on your back. The others are wishes: they come true once, and then you are called what you were called before, so the same
+   The box on the You page knows a few names that are not written down anywhere in the game. Five of them put something or somebody in your arm or next to
+   you, for as long as you are called that, and one hangs something on your back. The others are wishes: they come true once, and then you are called what you were called before, so the same
    wish can be made again. Large and small letters are all the same to it. Nothing you have already is ever taken away by one. One is for the ears: as long
    as you are called that there is a drum machine under the song (saucy.js), and when you are called something else it is the old song again.
-     holds(name)          what somebody of that name has in his arm: 'negroni', 'beer', 'capybara', 'fox' or ''
+     holds(name)          what somebody of that name has in his arm: 'negroni', 'beer', 'capybara', 'fox', 'monstera' or ''
      caped(name)          whether somebody of that name wears a cape (cape.js)
      saucy(name)          whether that is the one with the drum machine
      tried(name)          somebody has typed this: { say, wish }, or nothing. wish: true, it was one, and the old name goes back into the box
      glass(c, what, id, x, y, size)   the glass, painted by hand, for whoever is not cut out of paper
      at(id, what)         where the glass stands: in the units of the toad, 100 to his size (js/toads.js)
-     scale(what)          how large it is there: its own units in those */
+     scale(what)          how large it is there: its own units in those
+     reach(id, what)      how far out it comes to the side in those, if that is further than he does himself. Or 0 */
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {}),
@@ -20,7 +21,8 @@
     seb: ['negroni', 'Equal parts. You have checked.'],
     maxwell: ['beer', 'You are mostly here for the foam.'],
     zo: ['capybara', 'The satsuma was its own idea.'],
-    fox: ['fox', 'Good thing you were not going anywhere.']
+    fox: ['fox', 'Good thing you were not going anywhere.'],
+    matte: ['monstera', 'The holes are meant to be there.']
   };
   const CAPE = { __proto__: null, michael: 'The cape does nothing. It does it well.' };
   const SAUCE = { __proto__: null, makeitsaucy: 'Somebody has brought a drum machine.' };
@@ -64,12 +66,34 @@
       goliath: [35, 8],
       clawed: [40, -2]
     },
+    // And whatever has a pot stands on the pad at your side, and only its leaves are in front of you.
+    BY = {
+      you: [104, 1],
+      peeper: [98, 1],
+      redeye: [90, -2],
+      bullfrog: [108, 0],
+      dart: [94, 0],
+      surinam: [112, 2],
+      wood: [82, 1],
+      cane: [112, 1],
+      spadefoot: [98, 0],
+      glass: [92, 0],
+      flying: [104, -3],
+      purple: [122, 1],
+      goliath: [118, 0],
+      clawed: [118, -4],
+      common: [104, 1],
+      golden: [84, 1],
+      axolotl: [98, 0]
+    },
     // The fox is long, and her nose would be behind whatever has been left in front of you.
     at = (id, what) => {
+      if (what === 'monstera') return BY[id] || BY.you;
       const [x, y] = AT[id] || AT.you;
       return what === 'fox' ? [x + 9, y + 1] : [x, y];
     },
-    scale = what => (what === 'capybara' ? 0.4 : what === 'fox' ? 0.46 : 0.44); // or the leaf of the satsuma is under his chin
+    scale = what => (what === 'capybara' ? 0.4 : what === 'fox' ? 0.46 : what === 'monstera' ? 0.42 : 0.44), // or the leaf of the satsuma is under his chin
+    reach = (id, what) => (what === 'monstera' ? at(id, what)[0] + 31 : 0);
 
   function glass(c, what, id, x, y, size) {
     const [ax, ay] = at(id, what),
@@ -142,6 +166,37 @@
       c.moveTo(-40, -21);
       c.quadraticCurveTo(-32, -14, -23, -20);
       c.stroke();
+    } else if (what === 'monstera') {
+      // a leaf hangs from the end of its stalk, z long, and turn is where its tip points
+      const leaf = (a, b, z, turn, fill) => {
+        const edge = [[0.05, 0.12], [0.27, 0.25], [0.5, 0.06], [0.52, -0.05], [0.24, -0.08], [0.53, -0.16], [0.5, -0.28], [0.21, -0.27], [0.47, -0.39], [0.4, -0.5], [0.17, -0.46], [0.33, -0.6]];
+        c.save();
+        c.translate(a, b);
+        c.rotate(turn);
+        c.scale(z, z);
+        c.lineWidth = 5 / z;
+        path([...edge, [0, -0.96], ...edge.map(([p, q]) => [-p, q - 0.03]).reverse()], fill, true);
+        c.beginPath();
+        c.moveTo(0, 0.03);
+        c.lineTo(0, -0.8);
+        c.strokeStyle = '#a9d08a';
+        c.lineWidth = 2.5 / z;
+        c.stroke();
+        c.restore();
+      };
+      c.beginPath();
+      for (const [a, b] of [[-20, -78], [24, -72], [3, -78], [-21, -54], [21, -48]]) {
+        c.moveTo(0, -30);
+        c.quadraticCurveTo(a * 0.4, b, a, b);
+      }
+      c.stroke();
+      leaf(-19, -80, 40, -0.66, '#2f7a48');
+      leaf(24, -74, 40, 0.9, '#2f7a48');
+      leaf(3, -80, 47, 0.1, '#4f9f55');
+      leaf(-21, -54, 43, -1.8, '#4f9f55');
+      leaf(21, -48, 43, 1.88, '#4f9f55');
+      path([[-19, -28], [19, -28], [14, 2], [-14, 2]], '#c8703f', true);
+      path([[-23, -37], [23, -37], [21, -25], [-21, -25]], '#d9834f', true);
     } else if (what === 'capybara') {
       round(8, -28, 38, 32, '#a86f40');
       round(20, -14, 18, 16, '#b87d4b');
@@ -189,10 +244,39 @@
   let P = null; // how you are drawn just now
   V.join('pose', (q, p) => {
     if (!q.hero) return;
-    p.holds = holds(TE.game.state.name);
+    const what = holds(TE.game.state.name);
+    p.holds = what === 'monstera' ? '' : what; // that one has its own place in the pond
     p.cape = caped(TE.game.state.name);
     P = p;
   });
+  // In front of whoever sits next to you, or half of it is gone behind a bullfrog, and behind the nests. It has feet of its own, so to speak: it does not hop
+  // when you do. When you are not at home, neither is your lily pad, and nor is this.
+  const PLANT = [{ v: 0, draw: plant }],
+    SHORT = 92, // on a telephone there is a button next to you
+    NONE = [];
+  V.join('among', () => {
+    const h = V.hero;
+    if (h.away || h.up || h.on || h.hidden || V.noHero || holds(TE.game.state.name) !== 'monstera') return NONE;
+    PLANT[0].v = h.v + 0.09;
+    return PLANT;
+  });
+  function plant(c) {
+    const h = V.hero,
+      [far, ay] = at(h.id, 'monstera'),
+      ax = V.phone ? Math.min(far, SHORT) : far,
+      x = h.x + (ax * h.size) / 100,
+      y = h.y + (h.dip || 0) + (ay * h.size) / 100;
+    c.save();
+    c.globalAlpha *= V.seen;
+    if (h.rock) {
+      c.translate(h.x, h.y + h.rock.y);
+      c.rotate(h.rock.tilt);
+      c.translate(-h.x, -h.y);
+    }
+    if (!TE.sheets || !TE.sheets.any) glass(c, 'monstera', h.id, x - (far * h.size) / 100, h.y + (h.dip || 0), h.size);
+    else TE.sheets.draw(c, 'drink.monstera', x, y, h.size * scale('monstera'), { units: 100, z: 'hero', u: x / V.W }) || TE.sheets.want('drinks');
+    c.restore();
+  }
   // For whoever is painted: it is behind him before he is there, and what holds it comes when he is.
   V.join('under', (c, q, at) => {
     if (q.hero && P && P.cape && !TE.toads.cutOut(q)) TE.cape.brush(c, 'back', q.id, at.x + q.dx + (P.x || 0), at.y + q.dip + q.dropY - q.hop + (P.y || 0), at.size || q.size);
@@ -201,5 +285,5 @@
     if (q.hero && pose.cape && !TE.toads.cutOut(q)) TE.cape.brush(c, 'front', q.id, foot.x, foot.y, foot.size);
     if (q.hero && pose.holds && !pose.dangle && !TE.toads.cutOut(q)) glass(c, pose.holds, q.id, foot.x, foot.y, foot.size);
   });
-  TE.names = { holds, tried, saucy, caped, glass, at, scale };
+  TE.names = { holds, tried, saucy, caped, glass, at, scale, reach };
 })(typeof window !== 'undefined' ? window : globalThis);

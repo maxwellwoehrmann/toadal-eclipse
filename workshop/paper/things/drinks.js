@@ -1,7 +1,8 @@
 /* DRINKS. What he has in his hand when he goes by one of a few names (js/names.js). Units: it stands on (0, 0), and a pint is 100 high.
      drink.negroni   a low tumbler, one large piece of ice, a strip of orange        drink.beer   a pint mug with a head on it. Its handle is on his other side
      drink.capybara  not a drink: a very young capybara who sits there and looks to the left, with a satsuma on its head. frames: awake, and with its eye shut
-     drink.fox       nor is this: a fox, asleep, with her nose under her tail. frames: her side goes up and down (0, 1, 2), and one ear has heard something */
+     drink.fox       nor is this: a fox, asleep, with her nose under her tail. frames: her side goes up and down (0, 1, 2), and one ear has heard something
+     drink.monstera  a small monstera in a clay pot, that stands beside him. Few leaves, and large ones, or nobody can see the slits on a telephone */
 (function (root) {
 'use strict';
 const K = root.PAPERKIT, KIT = root.KIT, C = root.COLOURS, { ell, band } = K, chalk = { tex: 'chalk', tk: 0.4 }, GLASS = '#b9d0cd', PALE = '#dfe9df';
@@ -82,5 +83,34 @@ KIT.thing('drink.fox', { box: [-68, -74, 68, 10], seed: 14, frames: [{ air: 0 },
     h.flat([[-60, -12], [-20, -12], [-26, -5, 1], [-14, -2, 1], [-24, 3, 1], [-14, 10, 1], [-60, 14]], CREAM, { v: 0.12, cut: 0.4, ...chalk });
   });
   for (const l of [[[6, -4], [22, -5], [36, -9]], [[16, 3], [32, 2], [46, -3]]]) h.slit(l, 1.6, { col: DARK });
+});
+const LEAF = '#3a7a4b', NIGHT = '#1f4f3a', LIT = '#5c9a57', RIB = '#a9c08a', CLAY = '#b9653c', BURNT = '#86432a';
+// One half of a leaf, from where the stalk is to the tip: a lobe, three slits that go nearly as far as the rib, and a point. k: how far out, s: the slits a little higher up
+const half = (k, s) => [[0.04, 0.04], [0.12, 0.18], [0.27, 0.25], [0.42, 0.18], [0.51, 0.04], [0.52, -0.05 - s, 1], [0.27, -0.045 - s], [0.23, -0.085 - s], [0.28, -0.12 - s], [0.53, -0.16 - s, 1], [0.505, -0.28 - s, 1], [0.25, -0.235 - s], [0.205, -0.275 - s], [0.25, -0.315 - s],
+  [0.47, -0.39 - s, 1], [0.405, -0.5 - s, 1], [0.21, -0.42 - s], [0.17, -0.46 - s], [0.2, -0.5 - s], [0.33, -0.6 - s, 1], [0.17, -0.76]].map(([x, y, c]) => (c ? [x * k, y, c] : [x * k, y]));
+KIT.thing('drink.monstera', { box: [-62, -128, 62, 8], seed: 15 }, h => {
+  // a leaf hangs from its stalk at (x, y), z long, turned (0: its tip is up); w: how much of its breadth one sees
+  const leaf = (x, y, z, turn, w, v, far) => {
+    const r = (turn * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r), at = ([a, b, k]) => { const X = a * z * w, Y = b * z, p = [x + X * c - Y * s, y + X * s + Y * c]; return k ? [...p, k] : p; };
+    const l = h.piece([...half(1, 0).map(at), at([0, -0.96, 1]), ...half(-0.95, 0.03).reverse().map(at)], far ? NIGHT : LEAF, { v, lift: far ? 1.6 : 2.4, edge: 0.8, tex: 'brush', tk: 0.5 });
+    h.on(l, () => {
+      const lit = c * 1 + s * 0.3 > 0 ? -1 : 1; // the half that is turned to the light, which comes from above on the left
+      h.flat([[0, 0.1], [0, -0.95], [lit * 0.8, -0.95], [lit * 0.8, 0.5], [lit * 0.06, 0.4]].map(at), far ? LEAF : LIT, { v: far ? -0.25 : v, cut: 0.3 });
+      h.slit([at([0, 0.03]), at([0.012, -0.4]), at([0, -0.84])], far ? 1.2 : 1.8, { col: far ? LIT : RIB });
+      if (!far) for (const [a, b] of [[0.13, -0.17], [-0.12, -0.2], [0.11, -0.36], [-0.1, -0.39]]) { const [X, Y] = at([a, b]); h.dab(X, Y, z * 0.05 * w, z * 0.026, turn + (a > 0 ? -24 : 24), NIGHT, { lift: 0, cut: 0.2 }); } // and the holes, that have not become slits yet
+    });
+  };
+  const stalk = (pts, far) => h.piece(band(pts, pts.map((_, i) => 3.4 - i * 0.5)), far ? NIGHT : LIT, { v: far ? 0.1 : -0.1, lift: 1, edge: 0.6 });
+  stalk([[-3, -34], [-10, -58], [-20, -78]], 1); leaf(-19, -80, 40, -38, 0.94, 0.05, 1);
+  stalk([[4, -34], [14, -60], [25, -72]], 1); leaf(24, -74, 40, 52, 0.94, 0.1, 1);
+  stalk([[0, -34], [3, -56], [3, -78]]); leaf(3, -80, 47, 6, 1, 0.1);
+  h.piece([[6, -34], [10, -52], [15.4, -66, 1], [13.6, -50], [10, -34]], '#8fb765', { v: 0.1, lift: 1, edge: 0.6 }); // a new one, still rolled up
+  stalk([[-5, -34], [-14, -48], [-22, -54]]); leaf(-21, -54, 43, -104, 1, 0.05);
+  stalk([[6, -33], [14, -44], [22, -48]]); leaf(21, -48, 43, 108, 1, 0);
+  // the pot
+  const b = h.piece([[-19, -28, 1], [19, -28, 1], [15, 1, 1], [8, 3], [-8, 3], [-15, 1, 1]], CLAY, { v: 0, lift: 2.4, ...chalk });
+  h.on(b, () => { h.flat([[6, -40], [30, -40], [30, 10], [2, 10]], BURNT, { v: 0.25, cut: 0.4 }); h.flat([[-30, -24], [30, -23], [30, -18], [-30, -20]], BURNT, { v: 0, cut: 0.4 }); });
+  const r = h.piece([[-23, -36, 1], [23, -37, 1], [21.4, -25, 1], [-21.6, -24.4, 1]], CLAY, { v: 0.16, lift: 2, edge: 0.9, ...chalk });
+  h.on(r, () => h.flat([[9, -50], [40, -50], [40, 0], [7, 0]], BURNT, { v: 0.4, cut: 0.4 }));
 });
 })(typeof self !== 'undefined' ? self : globalThis);
