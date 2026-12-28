@@ -135,7 +135,7 @@
     if (list.length > 7) list.pop();
   }
   // While one of these is on nobody is listening. Whatever else is on, he can be heard over it, but not for the first few seconds.
-  const LOUD = ['pond', 'box', 'nest', 'giants', 'acts', 'glass'],
+  const LOUD = ['pond', 'box', 'nest', 'giants', 'acts', 'glass', 'gild'],
     busy = () => LOUD.some(k => V.stage[k] && V.stage[k]()) || !!(TE.finale && TE.finale.on);
   let patience = 0;
   function step(dt) {

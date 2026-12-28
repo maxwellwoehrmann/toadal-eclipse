@@ -407,7 +407,7 @@
 
   /* ---------- golden toads ---------- */
   // Its light comes up, and goes down again. That is all, and nobody says anything.
-  const goldenAt = i => [V.W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885), V.waterY(i ? -0.05 + (i % 4) * 0.035 : -0.02) - V.H * 0.012, V.U * (i ? 0.058 : 0.08)];
+  const goldenAt = V.goldAt;
   THINGS.push({
     id: 'golden',
     at(x, y) {
@@ -432,6 +432,13 @@
         }
       );
     }
+  });
+
+  // The one that a hundred of them have become. It looks at you, hops once, and says its four taps.
+  THINGS.push({
+    id: 'gild',
+    at: (x, y) => (TE.gild && TE.gild.hit(x, y) ? { x, y } : null),
+    say: (q, shy) => TE.gild.touch(q.x, q.y, shy)
   });
 
   /* ---------- somebody going over ---------- */

@@ -2295,7 +2295,7 @@
     if (S.only || S.egg) return [];
     const list = S.babies.map(b => ({ v: depthOf(b.y) + 0.001, draw: c => baby(c, b) }));
     if (S.parcel) list.push({ v: S.hero.v + 0.001, draw: present });
-    if (G().state.golden > 2) list.push(...goldens());
+    if (goldTo() > 2 || (TE.gild && TE.gild.at)) list.push(...goldens());
     if (TE.guests) list.push(...TE.guests.among());
     for (const fn of hooks.among) list.push(...fn());
     if (S.bg.swims(S.env)) list.push({ v: 0.04, draw: (c, W, H) => S.bg.swim(c, W, H, S.env) });
@@ -2775,12 +2775,14 @@
     } else S.mumAt = null;
   }
   // The golden ones are not greyed by the distance like the cows. Nobody is going to lose sight of them again.
-  const goldAt = i => [S.W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885), waterY(goldV(i)) - S.H * 0.012, S.U * (i ? 0.058 : 0.08)],
-    goldV = i => (i ? -0.05 + (i % 4) * 0.035 : -0.02),
+  // Once a hundred of them have become one, the others sit round that one (gild.js).
+  const round = i => (TE.gild && TE.gild.small(i)) || null,
+    goldAt = i => round(i) || [S.W * (i ? 0.5 + ((i * 0.618) % 1) * 0.47 : 0.885), waterY(goldV(i)) - S.H * 0.012, S.U * (i ? 0.058 : 0.08)],
+    goldV = i => (round(i) || { 3: i ? -0.05 + (i % 4) * 0.035 : -0.02 })[3],
     // the first one has not arrived until the ending says so
     goldFrom = () => (TE.finale && TE.finale.on && TE.finale.long ? 1 : 0),
     // and the other four come in after him, one behind the other
-    goldTo = () => (goldFrom() && !TE.finale.v.more ? 0 : Math.min(G().state.golden, 34)),
+    goldTo = () => (goldFrom() && !TE.finale.v.more ? 0 : TE.gild ? TE.gild.many() : Math.min(G().state.golden, 34)),
     goldWay = i => (goldFrom() ? clamp(1 - (TE.finale.v.more * 1.3 - (i - 1) * 0.1), 0, 1) : 0),
     goldSeat = i => {
       const [x, y, z] = goldAt(i),
@@ -2794,7 +2796,13 @@
   function golden(c) {
     const n = TE.light.night,
       from = goldFrom(),
-      laid = TE.paperFx.pools(c, from, goldTo(), goldSeat, i => S.play['golden' + i]);
+      great = TE.gild && TE.gild.light(), // the large one has a large pool
+      laid = TE.paperFx.pools(c, from, goldTo() + (great ? 1 : 0), i => (great && i === goldTo() ? great : goldSeat(i)), i => S.play['golden' + i]);
+    if (great && !laid) {
+      const [x, y, z] = great;
+      c.globalAlpha = 0.2 + 0.2 * n;
+      c.drawImage(TE.light.glow('water'), x - z * 1.7, y - z * 0.7, z * 3.4, z * 1.4);
+    }
     for (let i = goldTo() - 1; i >= from; i--) {
       const [x, y, z] = goldSeat(i),
         lamp = S.play['golden' + i] ? 1 + S.play['golden' + i].glow : 1;
@@ -3357,6 +3365,7 @@
     seat,
     somebody: o => Object.assign(blank(), o), // a toad who is not one of yours (court.js)
     SEATS,
+    goldAt,
     NO_PAD,
     // a tap that found nothing, for whoever wants it
     missed: (x, y) => hooks.miss.some(fn => fn(x, y))
