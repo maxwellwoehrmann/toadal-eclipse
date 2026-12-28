@@ -41,13 +41,14 @@ function down(h, [x, y, r, rot]) { const e = h.at(x, y, 1, rot), low = r * 0.52,
   e.piece([[-r * 1.16, 1.2, 1], [-r * 1.06, -r * 0.3], [-r * 0.62, -r * 0.6], [0, -r * 0.7], [r * 0.64, -r * 0.6], [r * 1.08, -r * 0.28], ...edge.slice(0, -1)], LID.dusk, { v: 0.05, lift: 1.8, edge: 0.9, ek: 0.8, tex: 'chalk', tk: 0.5, turn: 18 });
   e.slit(edge.map(p => p.slice(0, 2)), 3, { w: v => Math.pow(Math.sin(Math.PI * clamp(v)), 0.3), col: '#5a4a2e' }); }
 function lid(h, [x, y, r, rot], look, gap, lift = 0) { const e = h.at(x, y, 1, rot), d = r * gap, up = lift * r;
-  e.hole([[-r, -up * 0.4, 1], [-r * 0.8, d * 0.62], [-r * 0.3, d], [r * 0.34, d * 0.98], [r * 0.82, d * 0.56], [r, -up * 0.4, 1], [0, -up]], q => { q.flat(ell(0, 0, r * 1.2, r * 1.2), EYE, { v: 0, cut: 0, tk: 0.3 }); if (look) q.flat(ell(look[0] * r * 0.5, look[1] * d * 0.36 - up * 0.3, r * 0.3, r * 0.32, 0, 16), C.black, { flat: 1, cut: 0, tk: 0 }); }, { deep: 2.2, cut: 0, col: EYE });
+  e.hole(up ? [[-r, -up, 1], [-r, -up * 0.3], [-r * 0.8, d * 0.62], [-r * 0.3, d], [r * 0.34, d * 0.98], [r * 0.82, d * 0.56], [r, -up * 0.3], [r, -up, 1], [0, -up - 2]] : [[-r, 0, 1], [-r * 0.8, d * 0.62], [-r * 0.3, d], [r * 0.34, d * 0.98], [r * 0.82, d * 0.56], [r, 0, 1], [0, 0]], q => { q.flat(ell(0, 0, r * 1.2, r * 1.2), EYE, { v: 0, cut: 0, tk: 0.3 }); if (look) q.flat(ell(look[0] * r * 0.5, look[1] * d * 0.36 - up * 0.3, r * 0.3, r * 0.32, 0, 16), C.black, { flat: 1, cut: 0, tk: 0 }); }, { deep: 2.2, cut: 0, col: EYE });
   const t = -up; e.piece([[-r * 1.16, t + 1.2, 1], [-r * 1.06, t - r * 0.36 * (1 - lift * 0.5)], [-r * 0.62, t - r * 0.68 * (1 - lift * 0.5)], [0, t - r * 0.8 * (1 - lift * 0.5)], [r * 0.64, t - r * 0.68 * (1 - lift * 0.5)], [r * 1.08, t - r * 0.34 * (1 - lift * 0.5)], [r * 1.16, t + 1.2, 1], [0, t + 2.4]], LID.dusk, { v: 0.05, lift: 1.8, edge: 0.9, ek: 0.8, tex: 'chalk', tk: 0.5, turn: 18 });
   e.slit([[-r * 1.16, t + 1], [0, t + 2.6], [r * 1.16, t + 1]], 2.6, { w: v => Math.pow(Math.sin(Math.PI * clamp(v)), 0.3), col: '#5a4a2e' }); }
 M.GAP = { l: [0.62, 0.74], r: [0.72, 0.8] };
-const SETS = [{ shut: 1 }, { low: 1 }, { half: 1 }, { wide: 1 }];
+// ajar: on the way from half to wide, and back. Where a lid goes up the slot goes up with it, all the way under it, or its corners can be seen as two torn edges
+const SETS = [{ shut: 1 }, { low: 1 }, { half: 1 }, { wide: 1 }, { ajar: 1 }];
 M.LOW = 0.34; // so much of it is open on the way down, and on the way up again
-for (const s of ['l', 'r']) KIT.thing('moon.eye.' + s, { seed: s === 'l' ? 21 : 22, frames: SETS }, (h, o) => (o.shut ? down(h, M.EYES[s]) : lid(h, M.EYES[s], o.look, o.low ? M.LOW : M.GAP[s][o.wide ? 1 : 0], o.wide ? 0.42 : 0)));
+for (const s of ['l', 'r']) KIT.thing('moon.eye.' + s, { seed: s === 'l' ? 21 : 22, frames: SETS }, (h, o) => (o.shut ? down(h, M.EYES[s]) : lid(h, M.EYES[s], o.look, o.low ? M.LOW : o.ajar ? (M.GAP[s][0] + M.GAP[s][1]) / 2 : M.GAP[s][o.wide ? 1 : 0], o.wide ? 0.42 : o.ajar ? 0.2 : 0)));
 const mouth = (h, col) => h.slit([[-34, 45], [-22, 42.6], [-6, 42], [8, 43.4]], 4.8, { col, w: t => Math.pow(Math.sin(Math.PI * clamp(t)), 0.4) });
 KIT.thing('moon.mouth', { seed: 23, box: [-40, 30, 16, 62], frames: [{}, { oh: 1 }] }, (h, o) => (o.oh ? h.hole(ell(-12, 45, 9, 11, 6, 12), null, { deep: 1.6, col: '#3a2a1c' }) : mouth(h)));
 
