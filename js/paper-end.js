@@ -63,7 +63,10 @@
     return true;
   };
   // The other times she is of whatever paper she is of just now, and has the face she has over the pond.
-  P.face = (c, x, y, r) => P.on && TE.paperPond.face(c, { hero: V.hero, t: V.t, calm: V.calm, tongues: [], moon: { x, y, r, act: '' } }, 1, 1, 1);
+  P.her = (c, x, y, r) =>
+    P.on &&
+    TE.paperPond.disc(c, x, y, r, V.dpr) &&
+    TE.paperPond.face(c, { hero: V.hero, t: V.t, calm: V.calm, tongues: [], moon: { x, y, r, act: '' } }, 1, 1, 1);
   // The sheets of light behind her. papers: from the inside to the outside. t: they breathe, one after the other
   function hers(c, x, y, r, U, t, papers) {
     const { her } = L().lie;

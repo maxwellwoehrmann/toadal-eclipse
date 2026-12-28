@@ -1,3 +1,5 @@
 [
- {"id":"moon.harvest","px":248}
+ {"id":"moon.harvest","px":248},
+ {"id":"moon.harvest.eye.l","px":78},
+ {"id":"moon.harvest.eye.r","px":84}
 ]

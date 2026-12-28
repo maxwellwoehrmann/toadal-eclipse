@@ -144,6 +144,7 @@
     c.drawImage(TE.light.glow(), x - r * 2.6, y - r * 2.6, r * 5.2, r * 5.2);
     c.globalAlpha = 1;
     c.drawImage(V.moon.art && !(V.moon.full > 0.5) ? V.moon.art : TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
+    V.herEyes(c, TE.game.state.moonType, x, y, r);
   }
 
   /* ---------- everybody looks up ---------- */

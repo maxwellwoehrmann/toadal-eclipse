@@ -1,3 +1,5 @@
 [
- {"id":"moon.honey","px":283}
+ {"id":"moon.honey","px":283},
+ {"id":"moon.honey.eye.l","px":81},
+ {"id":"moon.honey.eye.r","px":85}
 ]

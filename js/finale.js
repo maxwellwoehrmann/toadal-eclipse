@@ -54,8 +54,9 @@
 
   function drawMoon(c, x, y, r) {
     if (F.long && TE.paperEnd.moon(c, x, y, r, F.v.look > 0.66 && F.v.ride > 0 ? 2 : F.v.look > 0.15 ? 1 : -1)) return;
+    if (TE.paperEnd.her(c, x, y, r)) return;
     c.drawImage(TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
-    TE.paperEnd.face(c, x, y, r);
+    V.herEyes(c, S.moonType, x, y, r);
   }
   function halo(c, x, y, r, col, k) {
     if (TE.paperEnd.on) return; // light is sheets
