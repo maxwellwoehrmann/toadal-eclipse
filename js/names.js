@@ -1,10 +1,10 @@
 /* Toadal Eclipse: what some names do.
    The box on the You page knows a few names that are not written down anywhere in the game. Five of them put something or somebody in your arm, for as
-   long as you are called that, and one hangs something on your back. The others are wishes: they come true once, and then you are called what you were called before, so the same
+   long as you are called that, and two hang something on your back. The others are wishes: they come true once, and then you are called what you were called before, so the same
    wish can be made again. Large and small letters are all the same to it. Nothing you have already is ever taken away by one. One is for the ears: as long
    as you are called that there is a drum machine under the song (saucy.js), and when you are called something else it is the old song again.
      holds(name)          what somebody of that name has in his arm: 'negroni', 'beer', 'capybara', 'fox', 'monstera' or ''
-     caped(name)          whether somebody of that name wears a cape (cape.js)
+     caped(name)          what cape somebody of that name wears: 'dark', 'wizard' or '' (cape.js)
      saucy(name)          whether that is the one with the drum machine
      tried(name)          somebody has typed this: { say, wish }, or nothing. wish: true, it was one, and the old name goes back into the box
      glass(c, what, id, x, y, size)   the glass, painted by hand, for whoever is not cut out of paper
@@ -23,7 +23,11 @@
     fox: ['fox', 'Good thing you were not going anywhere.'],
     matte: ['monstera', 'The holes are meant to be there.']
   };
-  const CAPE = { __proto__: null, michael: 'The cape does nothing. It does it well.' };
+  const CAPE = {
+    __proto__: null,
+    michael: ['dark', 'The cape does nothing. It does it well.'],
+    jill: ['wizard', 'You know one trick. It makes flies disappear.']
+  };
   const SAUCE = { __proto__: null, makeitsaucy: 'Somebody has brought a drum machine.' };
   const WISHES = {
     __proto__: null,
@@ -39,11 +43,12 @@
     return last[1];
   }
   const saucy = name => !!SAUCE[key(name)],
-    caped = name => !!CAPE[key(name)];
+    caped = name => (CAPE[key(name)] || [''])[0];
   function tried(name) {
     const k = key(name);
     if (HELD[k]) return { say: HELD[k][1] };
-    if (SAUCE[k] || CAPE[k]) return { say: SAUCE[k] || CAPE[k] };
+    if (CAPE[k]) return { say: CAPE[k][1] };
+    if (SAUCE[k]) return { say: SAUCE[k] };
     const w = WISHES[k],
       done = w && w[0](TE.game);
     return w && done !== undefined ? { say: w[done ? 1 : 2], wish: true } : null; // undefined: there is no such thing in this pond, so it is a name like any other
@@ -231,10 +236,10 @@
   });
   // For whoever is painted: it is behind him before he is there, and what holds it comes when he is.
   V.join('under', (c, q, at) => {
-    if (q.hero && P && P.cape && !TE.toads.cutOut(q)) TE.cape.brush(c, 'back', q.id, at.x + q.dx + (P.x || 0), at.y + q.dip + q.dropY - q.hop + (P.y || 0), at.size || q.size);
+    if (q.hero && P && P.cape && !TE.toads.cutOut(q)) TE.cape.brush(c, 'back', q.id, at.x + q.dx + (P.x || 0), at.y + q.dip + q.dropY - q.hop + (P.y || 0), at.size || q.size, P.cape);
   });
   V.join('worn', (c, q, pose, foot) => {
-    if (q.hero && pose.cape && !TE.toads.cutOut(q)) TE.cape.brush(c, 'front', q.id, foot.x, foot.y, foot.size);
+    if (q.hero && pose.cape && !TE.toads.cutOut(q)) TE.cape.brush(c, 'front', q.id, foot.x, foot.y, foot.size, pose.cape);
     if (q.hero && pose.holds && !pose.dangle && !TE.toads.cutOut(q)) glass(c, pose.holds, q.id, foot.x, foot.y, foot.size);
   });
   TE.names = { holds, tried, saucy, caped, glass, at, scale };

@@ -452,7 +452,7 @@
     };
     const stirs = m && !V.calm && (who.hop > 1 || Math.abs(who.sqv || 0) > 4);
     if (stirs) m.flap = V.t + 0.22; // and it takes a moment to come down
-    const cape = (layer, dy) => pose.cape && TE.cape.paper(c, h, layer, hangs ? 'hung' : m && m.flap > V.t && !V.calm ? 'up' : 'rest', h.grow && layer === 'back' ? s => wider(h, s) : undefined, dy);
+    const cape = (layer, dy) => pose.cape && TE.cape.paper(c, h, layer, hangs ? 'hung' : m && m.flap > V.t && !V.calm ? 'up' : 'rest', h.grow && layer === 'back' ? s => wider(h, s) : undefined, dy, pose.cape);
     function trunk() {
       cape('back');
       // behind him: legs that hang, or toes
@@ -1331,7 +1331,7 @@
           .map(q => q.places && q.places[id])
           .find(Boolean),
         t = who ? V.t + (who.seed || 0) * 7 : 0;
-      if (pose.cape) TE.cape.paper(c, { id, px, u, z }, 'over');
+      if (pose.cape) TE.cape.paper(c, { id, px, u, z }, 'over', 'rest', undefined, 0, pose.cape);
       else if (places && who && !V.calm && !lamp) {
         const n = Math.floor(t / 11),
           s = t - n * 11,

@@ -465,10 +465,10 @@ const fresh = () => {
     beat = read('saucy.js'),
     names = read('names.js'),
     order = [...fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').matchAll(/src="js\/([\w-]+)\.js"/g)].map(m => m[1]);
-  // and one hangs a cape on you, whoever you are
+  // and two hang a cape on you, whoever you are, each of its own cloth
   const cape = read('cape.js');
   for (const id of [...X.BODIES.map(b => b.id), 'common']) ok(new RegExp(`^    ${id}: \\{`, 'm').test(cape), 'there is a cape that fits: ' + id);
-  ok(/michael: '/.test(names) && order.indexOf('cape') < order.indexOf('names') && order.indexOf('cape') > order.indexOf('paper-nest'), 'the scissors come before the cape, and the cape before the name');
+  ok(/michael: \['dark'/.test(names) && /jill: \['wizard'/.test(names) && /dark: \{ ink/.test(cape) && /wizard: \{ ink/.test(cape) && order.indexOf('cape') < order.indexOf('names') && order.indexOf('cape') > order.indexOf('paper-nest'), 'the scissors come before the cape, and the cape before the name');
   ok(/matte: \['monstera'/.test(names), 'and one that brings a plant');
   // The Moon's lids stay where they are, whatever comes near her: over the pond her eyes are half open, or she blinks.
   const face = read('paper-pond.js').match(/P\.face = [\s\S]*?\n {2}\};/)[0];
