@@ -41,6 +41,7 @@ for cutting it, and what is there now is written under each part. The branches `
   end of `paper-acts1.js`: your widest mouth, how each giant holds himself (`HELD`; those go into whichever of his two drawers is being filled just then, right after himself at rest), a tongue out of every mouth, the pane, the ghosts.
   Nothing in there may ask `P.stands` for a giant who is larger out there than behind the bank: that fills his second drawer to the top, and 8 seconds later it is thrown away (`same`).
   A new pose of a giant in an act belongs into that list, or the first picture of it is a long one.
+  Used before that is done, a job that has an `act` goes on in the first frames of its act, 18 ms in each (`TE.ahead.room`), and one that has a `ripe` begins 1.5 s after the pond is there.
 - `dusk` is for everybody: three sheets round one place and round you. `P.hush` is the same round the common toad. `P.sum`: a sum that comes and goes by its size, and never gets paler.
 - What is said in large letters stays clear of the count, of the slips with the weather, of how far you have got and of a sum that waits: `V.clear` (how low the count and the slips go),
   `below` and `aside` in `paper-page.js`. `p._strip = 1` on what `V.pop` gives back puts it on a sign.
@@ -49,7 +50,10 @@ for cutting it, and what is there now is written under each part. The branches `
 ## acts 2: what is there
 - `js/paper-acts2.js` cuts all of it while the game runs, with the scissors of `js/paper-nest.js`. No files: 0 of the 10.
 - `box` of a picture is exactly as large as what is in it, shadow and all. What is empty costs as much as the rest as soon as it is turned. `node workshop/paper/snug.js <edition folder>` says how much room each has.
-- Cut ahead (`js/paper-ahead.js`): whatever is large in the abilities that are there to be used is cut in strips of 30,000 dots and lies on `shelf`. If only half of it is done when it is wanted, the rest is cut at once.
+- Cut ahead (`js/paper-ahead.js`): whatever is large in the abilities that are there to be used is cut a few strokes at a time (`strokes`) and lies on `shelf`. Each time all of a picture is gone through again and only
+  the next strokes are painted: a cloud that took 145 ms in strips takes about 50.
+- What is wanted and is not there yet is cut while the act is on, 18 ms in each frame and none in the first (`hurry`). `P.pic` hands out the picture at once; there is nothing on it until its last stroke, and `P.lit` knows.
+  So whoever makes one picture out of several asks `P.late()` first (the roof of clouds in acts-d.js does), and the ice comes in from outside when it is finished (`P.slid`). `P.pic(id, blood, i, true)` cuts all of it now.
   The giants themselves are there in the light of 'far' and 'mid' as well, but not on a telephone.
   A new large picture goes into `LARGE` or `MODS` at the end of the file, or the first use of that ability has one long picture again.
 - An edge that has come all the way in (flames, dark, rays, leaves) is four strips and is not cut in every frame.

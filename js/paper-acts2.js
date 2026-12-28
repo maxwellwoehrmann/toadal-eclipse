@@ -123,53 +123,151 @@
       k = clamp((q.at * V.U * V.dpr) / 100, 0.12, 5);
     return [id + '.' + m + '.' + i, l, t, r - l, b - t, k, h => q.fn(h, i, m), 11 + i * 7];
   };
-  P.pic = (id, m = 'storm', i = 0) => (!PIC[id] || !on() ? null : ahead(id + '.' + m + '.' + i) || cut(...wants(id, m, i)));
-  // A piece of paper, and how it is cut: all of it at once, or a strip at a time, if nobody is waiting for it. step() says whether there is any more to do.
-  const STRIP = 3e4; // dots
-  function piece(key, l, t, w, h, k, fn, seed = 3) {
-    const cv = canvas(w * k, h * k),
-      c = cv.getContext('2d'),
-      u = k / V.dpr,
-      n = Math.max(1, Math.round((cv.width * cv.height) / STRIP));
-    let i = 0;
-    return {
-      p: { cv, l, t, w: cv.width / k, h: cv.height / k, k, key, paper: true },
-      n,
-      step(all) {
-        if (i >= n) return false;
-        const from = Math.floor((cv.height * i) / n),
-          to = all ? cv.height : Math.floor((cv.height * (i + 1)) / n);
-        c.save();
-        if (to - from < cv.height) {
-          c.beginPath();
-          c.rect(0, from, cv.width, to - from);
-          c.clip();
+  // now: all of it at once, for whoever cannot wait (workshop/paper/snug.js)
+  P.pic = (id, m = 'storm', i = 0, now) => {
+    if (!PIC[id] || !on()) return null;
+    const q = wants(id, m, i);
+    return now ? cut(...q) : take(q[0], () => piece(...q));
+  };
+  // A piece of paper, and how it is cut: all of it at once, or a few strokes at a time. p is what is painted with, and there is nothing to be seen on it
+  // before the last stroke has been done: nobody holds up a cloud with one half missing. step(much) goes on for about so many ms and says how many it
+  // took. Each time all of it is gone through once more, but only what comes next is painted: to work out where a stroke goes costs little, the grain
+  // on it costs a lot.
+  const NOTHING = canvas(1, 1),
+    SPEED = [4e5, 5e4], // dots in one ms: only paint, and grain on it
+    GRAIN = 0.4, // and four bits of a new grain
+    { fill } = CanvasRenderingContext2D.prototype;
+  class Knife extends Hand {
+    path(p, dx, dy) {
+      const q = super.path(p, dx, dy),
+        { width: w, height: h } = this.c.canvas,
+        k = V.dpr;
+      // how many dots of the picture that is, more or less
+      let sum = 0;
+      for (const l of p.many || [p]) {
+        let one = 0,
+          [x0, y0] = l[l.length - 1];
+        x0 = clamp(x0 * k, 0, w);
+        y0 = clamp(y0 * k, 0, h);
+        for (const v of l) {
+          const x = clamp(v[0] * k, 0, w),
+            y = clamp(v[1] * k, 0, h);
+          one += x0 * y - x * y0;
+          x0 = x;
+          y0 = y;
         }
-        c.scale(V.dpr, V.dpr);
-        fn(new Hand(c, u * 100, seed).at(-l * u, -t * u, u, 0));
-        c.restore();
-        i = all ? n : i + 1;
-        return i < n;
+        sum += Math.abs(one);
+      }
+      q.dots = sum / 2;
+      return q;
+    }
+    // its grain has not been made yet: that first (step)
+    coat(q, base, o) {
+      const id = o.tk === 0 ? null : o.tex || 'brush';
+      if (id && making(id).length) this.c.lacks(id);
+      else super.coat(q, base, o);
+    }
+  }
+  // w, h: how many dots it has. all: a function that says what there is to be done, one thing after the other. Before the first of them there is no canvas
+  function strokes(p, w, h, all) {
+    let c = null,
+      list = null,
+      i = 0, // which of them
+      done = 0; // and how many strokes of it are there already
+    p.cv = NOTHING;
+    p.soon = true;
+    return {
+      p,
+      bytes: w * h * 4,
+      get cv() {
+        return c && c.canvas;
+      },
+      step(much = Infinity) {
+        const from = performance.now();
+        let ms = 0;
+        if (!c) list = all((c = canvas(w, h).getContext('2d')));
+        while (i < list.length && ms + performance.now() - from < much) {
+          let n = 0,
+            full = false,
+            grain = null;
+          c.lacks = id => (full ? 0 : ((grain = making(id)), (full = true)));
+          c.fill = (...q) => {
+            if (full || n++ < done) return;
+            done++;
+            fill.apply(c, q);
+            ms += 0.02 + ((q[0] && q[0].dots) || 0) / SPEED[c.globalCompositeOperation === 'overlay' ? 1 : 0];
+            full = ms >= much || ms + performance.now() - from >= 2 * much;
+          };
+          c.save();
+          try {
+            list[i](c);
+          } finally {
+            c.restore();
+            delete c.fill;
+          }
+          if (grain) {
+            while (grain.length && ms + performance.now() - from < much) {
+              for (const fn of grain.splice(0, 4)) fn();
+              ms += GRAIN;
+            }
+            continue;
+          }
+          if (full) break; // if that was the last one, the next time finds nothing to do
+          i++;
+          done = 0;
+        }
+        if (i >= list.length && p.soon) {
+          p.cv = c.canvas;
+          p.soon = false;
+          p.old = null;
+        }
+        return ms + performance.now() - from;
       }
     };
   }
+  function piece(key, l, t, w, h, k, fn, seed = 3) {
+    const u = k / V.dpr,
+      X = Math.max(1, Math.ceil(w * k)),
+      Y = Math.max(1, Math.ceil(h * k));
+    return strokes({ l, t, w: X / k, h: Y / k, k, key, paper: true }, X, Y, () => [
+      c => {
+        c.scale(V.dpr, V.dpr);
+        fn(new Knife(c, u * 100, seed).at(-l * u, -t * u, u, 0));
+      }
+    ]);
+  }
   function cut(...a) {
     const q = piece(...a);
-    q.step(true);
+    q.step();
     return q.p;
   }
-  // What has been cut ahead for an ability that nobody has used yet (at the end of this file). If only half of it is there, the rest is cut now.
+  // What has been cut ahead for an ability that nobody has used yet (at the end of this file). And what is wanted this moment, and is not there: it is cut
+  // while the act is on, so much of it in each frame that nobody sees it, and until then its place is empty. That is a few frames at the most, and what
+  // is small is there at once. If the pond has changed its size or its dots in the middle of it, what was there before stays until then.
   const shelf = new Map(),
+    hurry = new Map(),
+    before = new Map(),
     size = () => [V.W, V.H, V.U, V.dpr].join();
   P.shelf = shelf; // for the tests
-  function ahead(key) {
-    const q = shelf.get(key);
-    if (!q || q.at !== size()) return null;
-    q.step(true);
+  P.late = () => [...hurry.values()].some(q => q.p.soon); // is there anything still missing?
+  function go(q) {
+    const A = TE.ahead;
+    while (q.p.soon && A.room > 1) A.room -= q.step(A.room);
+    if (q.asked && !q.p.soon) before.set(q.asked, q.p);
+  }
+  const held = key => [shelf, hurry].map(l => l.get(key)).find(q => q && q.at === size());
+  function take(key, begin) {
+    const q = held(key) || Object.assign(begin(), { at: size() });
+    if (q.p.soon) {
+      hurry.set(key, q);
+      q.asked = key;
+      go(q);
+    } else before.set(key, q.p);
+    if (q.p.soon && before.has(key)) q.p.cv = (q.p.old = before.get(key)).cv;
     return q.p;
   }
   // The hour lies over it like over everything else.
-  P.lit = p => TE.light.lit('acts2.' + p.key, p.cv, 'near', 1, 0, { paper: 1 });
+  P.lit = p => (p.soon ? (p.old ? P.lit(p.old) : p.cv) : TE.light.lit('acts2.' + p.key, p.cv, 'near', 1, 0, { paper: 1 }));
 
   // The weather. Three sheets of cloud, each of them cut from the same few discs
   PIC.cloud = {
@@ -1062,15 +1160,11 @@
   };
   // Ice on a window is white paper that somebody has folded a few times and been at with the scissors. It is as large as the pond, and there is nothing
   // in the middle of it.
-  P.rime = (c, W, H, U, much) => {
-    if (!on()) return false;
-    for (const fn of rime(c, W, H, U, much)) fn();
-    return true;
-  };
-  // A list of what there is to be cut for it, one after the other
+  // This is a list of what there is to be cut for it, one after the other; P.sheet has got it.
+  P.rime = () => false;
   function rime(c, W, H, U, much) {
     const e = U * (much ? 0.3 : 0.18),
-      h = new Hand(c, U * 0.1, 21),
+      h = new Knife(c, U * 0.1, 21),
       at = [],
       todo = [];
     // where along the edge, which way is in, and how far one may go there
@@ -1136,8 +1230,9 @@
     if (now !== was) kept.clear();
     was = now;
     const key = id + m + i;
-    if (!kept.has(key)) kept.set(key, P.pic(id, m, i));
-    return kept.get(key);
+    let p = kept.get(key);
+    if (!p && !(p = P.pic(id, m, i)).soon) kept.set(key, p);
+    return p;
   };
   // Lightning is a strip that somebody has cut in a hurry. It is there, it is thinner, and it is in pieces.
   P.bolt = (c, b, U) => {
@@ -1721,8 +1816,8 @@
   P.print = (c, id, px) => {
     if (!on() || !/^lump\d/.test(id)) return false;
     const q = lump(id, px);
-    if (!kept.has(q[0])) kept.set(q[0], ahead(q[0]) || cut(...q));
-    const p = kept.get(q[0]);
+    let p = kept.get(q[0]);
+    if (!p && !(p = take(q[0], () => piece(...q))).soon) kept.set(q[0], p);
     c.drawImage(P.lit(p), p.l * px, p.t * px, p.w * px, p.h * px);
     return true;
   };
@@ -1972,21 +2067,29 @@
       moss: grand => [['vine', 'moss'], ['vine', 'moss', 1], ['big', 'moss'], ...(grand ? [['big', 'moss', 1]] : [])]
     },
     DIM = /^(cloud|turf|bloom|green|shroom|rare|tree|vine|big)$/, // the others have a light of their own
-    MOST = 5e7; // bytes. A pond has got other things to keep as well
-  // The frost, in the same steps in which it is cut: a strip, and then one flake after the other
+    MOST = 5e7, // bytes. A pond has got other things to keep as well
+    CALM = 5; // ms of strokes at a time, while nothing is going on
+  // The frost: a strip, and then one flake after the other
   function frosted(grand) {
-    const k = V.dpr,
-      cv = canvas(V.W * k, V.H * k),
-      c = cv.getContext('2d');
-    c.scale(k, k);
-    const todo = rime(c, V.W, V.H, V.U, grand),
-      n = todo.length;
-    return { p: { cv }, n, step: all => (all ? todo.splice(0) : todo.splice(0, 1)).map(fn => fn()).length > 0 && todo.length > 0 };
+    const k = V.dpr;
+    return strokes({}, Math.ceil(V.W * k), Math.ceil(V.H * k), c => rime(c, V.W, V.H, V.U, grand).map(fn => c => (c.scale(k, k), fn())));
   }
-  // For sheet() in acts-d.js: it lies there already, or nobody has had the time
+  // For sheet() in acts-d.js.
+  const ice = {};
   P.sheet = id => {
-    const p = ahead(id);
-    return p && p.cv;
+    const grand = /^rime(\d)$/.exec(id),
+      now = size();
+    if (!grand || !on()) return null;
+    if (!ice[id] || ice[id].now !== now) ice[id] = { now, p: take(id, () => frosted(+grand[1])), from: ice[id] ? -9 : V.t };
+    const q = ice[id];
+    if (q.p.soon && !q.p.old) q.from = V.t;
+    q.t = V.t;
+    return q.p.cv;
+  };
+  // It comes in from outside. How far it may have got, 0 to 1, if it has only just been finished
+  P.slid = cv => {
+    for (const id in ice) if (ice[id].p.cv === cv) return clamp((V.t - ice[id].from) / 0.4);
+    return 1;
   };
   // whose: which of the two below. list: [what it is called on the shelf, how it is begun, whether it wants the light of the hour as well]
   function steps(whose, list, grain = ['brush']) {
@@ -1998,35 +2101,54 @@
     if (list.length) for (const id of grain) for (let i = making(id).length; i > 0; i -= 4) todo.push(c => making(id).length && (making(id).splice(0, 4).forEach(fn => fn()), c.drawImage(making(id).cv, 0, 0, 1, 1)));
     let bytes = 0;
     for (const [key, begin, dim] of list) {
-      const q = shelf.get(key) || Object.assign(begin(), { whose, at: now }),
-        { cv } = q.p;
-      bytes += cv.width * cv.height * 4;
+      const q = held(key) || Object.assign(begin(), { at: now });
+      bytes += q.bytes;
       if (bytes > MOST) break;
-      shelf.set(key, q);
-      let more = true;
-      // it is only painted when somebody has a look at it
-      for (let j = 0; j < q.n; j++) todo.push(c => void (more && ((more = q.step()), c.drawImage(cv, 0, 0, 1, 1))));
+      shelf.set(key, Object.assign(q, { whose }));
+      todo.push(c => {
+        if (!q.p.soon) return;
+        q.step(CALM);
+        c.drawImage(q.cv, 0, 0, 1, 1); // it is only painted when somebody has a look at it
+        if (q.p.soon) return 'more';
+      });
       if (dim) todo.push(c => c.drawImage(P.lit(q.p), 0, 0, 1, 1)); // and once in the light of the hour
     }
     return todo;
   }
+  // What one of them takes, for steps()
+  const needs = ({ verb, mod }) =>
+    [...LARGE[verb](mod), ...(MODS[mod] ? MODS[mod](verb === mod) : [])].map(([id, m = 'storm', i = 0]) => {
+      const key = id === 'rime' ? id + m : [id, m, i].join('.');
+      return [key, id === 'rime' ? () => frosted(m) : () => piece(...wants(id, m, i)), DIM.test(id)];
+    });
+  // One of them has been used, and not everything is there: what has been asked for goes first, and what is left of the time in each frame is for the rest
+  // of the list, before anybody asks.
+  let last = null,
+    over = 0;
+  V.join('step', () => {
+    const t = on() && TE.acts && TE.acts.now;
+    if (t && t !== last && t.verb && LARGE[t.verb]) for (const [key, begin] of needs(t)) if (!hurry.has(key) || hurry.get(key).at !== size()) hurry.set(key, held(key) || Object.assign(begin(), { at: size() }));
+    if (t) over = V.t;
+    last = t;
+    for (const id in ice) if (Math.abs(V.t - ice[id].t) > 3) delete ice[id];
+    for (const [key, q] of hurry) if (q.at !== size() || (Math.abs(V.t - over) > 3 && !q.p.soon)) hurry.delete(key);
+    if (before.size && Math.abs(V.t - over) > 3) before.clear();
+  });
+  V.join('top', () => {
+    if (hurry.size) for (const asked of [true, false]) for (const q of hurry.values()) if (!!q.asked === asked) go(q);
+  });
   const can = () => TE.game.rares.abilities(),
-    soon = () => can().filter(q => q.verb);
+    soon = () => can().filter(q => q.verb).sort((a, b) => a.left - b.left);
   if (TE.ahead) {
     TE.ahead.add({
       name: 'thirty-six',
+      ripe: () => on() && can().some(q => q.verb && q.left <= 0),
       when: () => on() && (soon().length > 0 || (steps('thirty-six', []), false)), // or away with it
       of: () => soon().map(q => q.verb + '.' + q.mod).sort().join(),
       steps: () =>
         steps(
           'thirty-six',
-          [
-            ...new Map(
-              soon()
-                .flatMap(({ verb, mod }) => [...LARGE[verb](mod), ...(MODS[mod] ? MODS[mod](verb === mod) : [])])
-                .map(([id, m = 'storm', i = 0]) => (id === 'rime' ? [id + m, [id + m, () => frosted(m)]] : [[id, m, i].join('.'), [[id, m, i].join('.'), () => piece(...wants(id, m, i)), DIM.test(id)]]))
-            ).values()
-          ],
+          [...new Map(soon().flatMap(needs).map(q => [q[0], q])).values()],
           soon().some(q => q.verb === 'frost' || q.mod === 'frost') ? ['brush', 'chalk'] : ['brush'] // ice is of another paper
         )
     });
