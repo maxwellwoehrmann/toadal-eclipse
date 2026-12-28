@@ -1,6 +1,7 @@
-/* DRINKS. What he has in his hand when he goes by one of three names (js/names.js). Units: it stands on (0, 0), and a pint is 100 high.
+/* DRINKS. What he has in his hand when he goes by one of a few names (js/names.js). Units: it stands on (0, 0), and a pint is 100 high.
      drink.negroni   a low tumbler, one large piece of ice, a strip of orange        drink.beer   a pint mug with a head on it. Its handle is on his other side
-     drink.capybara  not a drink: a very young capybara who sits there and looks to the left, with a satsuma on its head. frames: awake, and with its eye shut */
+     drink.capybara  not a drink: a very young capybara who sits there and looks to the left, with a satsuma on its head. frames: awake, and with its eye shut
+     drink.fox       nor is this: a fox, asleep, with her nose under her tail. frames: her side goes up and down (0, 1, 2), and one ear has heard something */
 (function (root) {
 'use strict';
 const K = root.PAPERKIT, KIT = root.KIT, C = root.COLOURS, { ell, band } = K, chalk = { tex: 'chalk', tk: 0.4 }, GLASS = '#b9d0cd', PALE = '#dfe9df';
@@ -49,5 +50,37 @@ KIT.thing('drink.capybara', { box: [-62, -130, 56, 8], seed: 13, frames: [{}, { 
   h.on(s, () => { h.flat([[-36, -112], [-28, -124], [-12, -126], [-16, -116], [-26, -106], [-34, -102]], '#f2ab4f', { v: 0.1, cut: 0.4 }); h.flat([[-6, -90], [-2, -104], [-4, -120], [10, -120], [10, -90]], '#c66a22', { v: 0, cut: 0.4 }); for (const [x, y] of [[-20, -103], [-11, -100], [-9, -109]]) h.dab(x, y, 1, 1, 0, '#c66a22', { lift: 0, cut: 0 }); });
   const f = h.piece([[-14, -121, 1], [-8, -128], [3, -129], [12, -124, 1], [4, -119.6], [-6, -118.6]], '#4f8a52', { v: 0.05, lift: 1.6, edge: 0.7 }); h.on(f, () => h.slit([[-13, -121], [0, -124.6], [11, -124]], 1.4, { col: '#2f5f3d' }));
   h.dab(-14, -121, 2.4, 1.8, 0, '#3b6b3f', { lift: 0.6, cut: 0.2 });
+});
+const RUST = '#b4562c', DARK = '#7d3a22', CREAM = '#e6d3a8', DUN = '#c9b081', SOCK = '#2a2630';
+KIT.thing('drink.fox', { box: [-68, -74, 68, 10], seed: 14, frames: [{ air: 0 }, { air: 0.5 }, { air: 1 }, { air: 0, ear: 1 }] }, (h, o) => {
+  const up = -(o.air || 0) * 2.6;
+  // her back goes round in one curve, from her neck over to where the tail begins
+  const b = h.piece([[-44, -30], [-34, -46 + up * 0.5], [-14, -57 + up], [12, -61 + up], [36, -54 + up], [54, -38 + up * 0.5], [60, -18], [54, -2], [36, 5], [-20, 5], [-46, -4], [-50, -18]], RUST, { v: 0, lift: 3, tex: 'brush', tk: 0.6 });
+  h.on(b, () => {
+    h.flat([[-60, -20], [-36, -40 + up * 0.5], [-10, -50 + up], [20, -53 + up], [44, -44 + up], [40, -80], [-60, -80]], RUST, { v: 0.42, cut: 0.4 });
+    h.flat([[30, -70], [44, -44], [48, -20], [40, 10], [80, 10], [80, -70]], DARK, { v: 0.15, cut: 0.4 });
+  });
+  // her haunch
+  const t = h.piece([[12, -8], [12, -28 + up * 0.4], [24, -40 + up * 0.5], [40, -38 + up * 0.5], [52, -24], [53, -8], [40, 2], [20, 2]], RUST, { v: 0.2, lift: 1.8 });
+  h.on(t, () => h.flat([[38, -50], [44, -28], [40, -4], [60, 4], [70, -50]], DARK, { v: 0.2, cut: 0.4 }));
+  // the ear behind, and the head, laid down flat, looking to the left and not looking at all
+  h.piece([[-28, -36], [-24, -52], [-15, -60, 1], [-10, -48], [-10, -36]], DARK, { v: 0.1, lift: 1.4, edge: 0.7 });
+  const m = h.piece([[-62, -11], [-54, -18], [-46, -29], [-32, -38], [-14, -38], [-2, -28], [1, -14], [-6, -4], [-24, -1], [-48, -4]], RUST, { v: 0.14, lift: 2.8, edge: 0.9 });
+  h.on(m, () => { h.flat([[-70, -14], [-50, -20], [-40, -30], [-20, -34], [0, -28], [10, -40], [-20, -60], [-70, -40]], RUST, { v: 0.44, cut: 0.4 }); });
+  const k = h.piece([[-60, -9], [-46, -13], [-34, -12], [-24, -15], [-10, -13], [-15, -8, 1], [-4, -5, 1], [-14, -1], [-32, 1], [-50, -2]], CREAM, { v: 0.1, lift: 1.4, edge: 0.7, ...chalk });
+  h.on(k, () => h.flat([[-70, -5], [-40, -6], [-10, -3], [0, 10], [-70, 10]], DUN, { v: 0, cut: 0.4 }));
+  h.slit([[-42, -20], [-34, -16.4], [-25, -18.6]], 2.8, { col: SOCK }); // her eye is a line that hangs
+  h.piece([[-66, -12], [-62, -16.4], [-55, -15.6], [-53, -11], [-58, -7.6], [-64, -8]], SOCK, { v: 0.2, lift: 1.2, edge: 0.7 });
+  // the ear in front. When somebody has said something it is turned a little
+  const E = o.ear ? [[-22, -30], [-28, -46], [-27, -60, 1], [-14, -52], [-5, -40], [-6, -28]] : [[-20, -30], [-20, -48], [-13, -63, 1], [-4, -51], [1, -38], [-3, -28]];
+  const e = h.piece(E, RUST, { v: 0.3, lift: 2.2, edge: 0.9 });
+  h.on(e, () => { h.flat([[-40, -50], [-14, -48], [10, -52], [10, -80], [-40, -80]], SOCK, { v: 0.1, cut: 0.4 }); h.flat(o.ear ? [[-18, -29], [-22, -42], [-15, -44], [-10, -30]] : [[-15, -29], [-14, -44], [-8, -42], [-5, -29]], CREAM, { v: -0.2, cut: 0.4, ...chalk }); });
+  // and the tail comes round in front of everything, with its white end at her nose
+  const q = h.piece([[60, -20], [64, -6], [56, 5], [34, 9], [8, 9], [-16, 8], [-38, 6], [-52, 1, 1], [-38, -5], [-20, -6], [0, -12], [22, -14], [40, -16], [50, -24]], RUST, { v: 0.05, lift: 2.6, edge: 0.9, tex: 'brush', tk: 0.6 });
+  h.on(q, () => {
+    h.flat([[70, 0], [40, 2], [10, 2], [-20, 1], [-60, 3], [-60, 20], [70, 20]], DARK, { v: 0.2, cut: 0.4 });
+    h.flat([[-60, -12], [-20, -12], [-26, -5, 1], [-14, -2, 1], [-24, 3, 1], [-14, 10, 1], [-60, 14]], CREAM, { v: 0.12, cut: 0.4, ...chalk });
+  });
+  for (const l of [[[6, -4], [22, -5], [36, -9]], [[16, 3], [32, 2], [46, -3]]]) h.slit(l, 1.6, { col: DARK });
 });
 })(typeof self !== 'undefined' ? self : globalThis);

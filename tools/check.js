@@ -269,6 +269,10 @@ const fresh = () => {
     beat = read('saucy.js'),
     names = read('names.js'),
     order = [...fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').matchAll(/src="js\/([\w-]+)\.js"/g)].map(m => m[1]);
+  // and one hangs a cape on you, whoever you are
+  const cape = read('cape.js');
+  for (const id of [...X.BODIES.map(b => b.id), 'common']) ok(new RegExp(`^    ${id}: \\{`, 'm').test(cape), 'there is a cape that fits: ' + id);
+  ok(/michael: '/.test(names) && order.indexOf('cape') < order.indexOf('names') && order.indexOf('cape') > order.indexOf('paper-nest'), 'the scissors come before the cape, and the cape before the name');
   ok(/makeitsaucy: '/.test(names) && /saucy: TE\.names\.saucy\(S\.name\)/.test(read('band.js')), 'there is a name for it, and it lasts as long as you are called that');
   ok(order.indexOf('saucy') > order.indexOf('audio'), 'there is a song before there is anything under it');
   ok(/sauce: null/.test(song) && /\(A\.sauce && A\.sauce\([^)]*\)\) \|\| bus\.choir/.test(song), 'without it the frogs sing where they have always sung');

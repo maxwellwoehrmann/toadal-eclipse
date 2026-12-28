@@ -449,7 +449,11 @@
       fn();
       c.restore();
     };
+    const stirs = m && !V.calm && (who.hop > 1 || Math.abs(who.sqv || 0) > 4);
+    if (stirs) m.flap = V.t + 0.22; // and it takes a moment to come down
+    const cape = (layer, dy) => pose.cape && TE.cape.paper(c, h, layer, hangs ? 'hung' : m && m.flap > V.t && !V.calm ? 'up' : 'rest', h.grow && layer === 'back' ? s => wider(h, s) : undefined, dy);
     function trunk() {
+      cape('back');
       // behind him: legs that hang, or toes
       if (hangs) swung('legs', () => put('legs', 'legs' + side, 0, 0, undefined, true));
       else if (A.ankles)
@@ -472,6 +476,7 @@
       // the body, as it is while he breathes, sings, or has his jaw on it
       if (aloft) put('hung', 'hung', 0, 0, 0, true, 0, side);
       else put('body', lv ? 'sag' + lv : airOf(A, breath, puff), 0, 0, 0, true);
+      cape('over');
     }
     if (who && who.hero && (V.moon.gone || (TE.finale && TE.finale.on))) want(sheetOf('belly.moon')); // she is on her way
     if (m) Object.assign(m, { id, u, lv, H, A, nod, z, M: at.M, plain: at.plain, seen: V.t, pose, size, dots });
@@ -482,7 +487,8 @@
       if (only || (who && who.hero && V.lampK > 0 && V.lit)) moon(c, h, aloft, breath);
     }
     if (only && only !== 'front') return void c.restore();
-    const sits = pose.holds === 'capybara'; // in front of him, and not in his arm: a satsuma would be gone under his chin
+    cape('front', nod);
+    const sits = pose.holds === 'capybara' || pose.holds === 'fox'; // in front of him, and not in his arm: a satsuma would be gone under his chin
     if (pose.holds && !hangs && !sits) glass(c, h, pose.holds);
     swung('arms', () => put('arms', hangs && has(id + '.L.arms', 'limp' + side) ? 'limp' + side : 'arms', 0, 0, 2, true, 0, hangs ? side : undefined));
     if (A.sac && puff > 0.1) {
@@ -521,9 +527,11 @@
   // What he is holding stands in front of his belly, and his arm goes round it (js/names.js).
   function glass(c, h, what) {
     if (!has('drink.' + what)) return want('drinks');
-    const blinks = what === 'capybara' && TE.scene.t % 5.3 < 0.16 ? 1 : 0, // somebody small sits there, instead of a glass
-      s = TE.sheets.cut('drink.' + what, h.px * TE.names.scale(what), blinks, 100),
-      [x, y] = TE.names.at(h.id);
+    // somebody small is there, instead of a glass: one of them blinks, and the other breathes in her sleep
+    const t = TE.scene.t,
+      now = what === 'capybara' ? +(t % 5.3 < 0.16) : what === 'fox' && !TE.scene.calm ? (t % 17 < 0.22 ? 3 : [0, 1, 2, 1][Math.floor(t * 1.1) % 4]) : 0,
+      s = TE.sheets.cut('drink.' + what, h.px * TE.names.scale(what), now, 100),
+      [x, y] = TE.names.at(h.id, what);
     c.drawImage(lit(s.key, s.cv, h.z, 1), Math.round(x * h.u) + s.x, Math.round(y * h.u) + s.y);
   }
   // Which picture of his body: the nearest step of breath, or of a full chest, or the plain one.
@@ -927,7 +935,8 @@
     const most = [id + '.P.rest', id + '.far'].find(q => T().things[q]); // even if it has not come yet: the large one may be here before it
     if (z && !who && TE.paperGiants && TE.paperGiants.stands(c, id, x, y, size, pose, dots, z)) return true; // a giant who has got up
     const much = most && !who ? (size * dots * (hero || pose.whole ? 1 : PAGE)) / 100 : 0, // dots for one of his units
-      large = !!much && z !== 'far' && much > TE.sheets.grain(most) * (z && !hero ? 1.25 : 1.05);
+      dressed = !!(pose.cape || pose.holds), // only the large one has a place for that
+      large = !!much && z !== 'far' && (dressed || much > TE.sheets.grain(most) * (z && !hero ? 1.25 : 1.05));
     if (large) lend(id, much);
     if (hero || large || !smallSheet(id) || (!z && most && size * dots > TE.sheets.grain(most) * 110)) {
       const k = hero || pose.whole ? size : size * PAGE;
@@ -1224,8 +1233,8 @@
   P.high = (id, hats) => (TE.toads.cutOut(id) ? (12 - T().casts[id].hat[1] + TE.toads.tall(hats)) / 100 : 0);
   // On a page there is as much room as a painted toad took up, and he had shorter arms. So by how much is this one smaller there?
   const PAGE = 0.72;
-  // As large as he can be in a picture that is so wide, with all of his toes on it.
-  P.widest = (id, w) => (T().casts[id] && TE.sheets.any ? ((w / 2 - 1) * 100) / (T().casts[id].half * PAGE) : Infinity);
+  // As large as he can be in a picture that is so wide, with all of his toes on it. whole: he is drawn as large as in the pond (pose.whole).
+  P.widest = (id, w, whole) => (T().casts[id] && TE.sheets.any ? ((w / 2 - 1) * 100) / (T().casts[id].half * (whole ? 1 : PAGE)) : Infinity);
   // Where the ground is in a picture of the one who lies flat, in shares of its height. was: for the painted one, whose middle was there.
   P.lying = (was, now = 0.79) => (TE.toads.cutOut({ id: 'surinam' }) ? now : was);
   P.room = id => (TE.toads.cutOut(id) ? PAGE : 1);
@@ -1305,7 +1314,8 @@
           .map(q => q.places && q.places[id])
           .find(Boolean),
         t = who ? V.t + (who.seed || 0) * 7 : 0;
-      if (places && who && !V.calm) {
+      if (pose.cape) TE.cape.paper(c, { id, px, u, z }, 'over');
+      else if (places && who && !V.calm) {
         const n = Math.floor(t / 11),
           s = t - n * 11,
           p = places[(n * 3) % places.length];

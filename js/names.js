@@ -1,13 +1,14 @@
 /* Toadal Eclipse: what some names do.
-   The box on the You page knows a few names that are not written down anywhere in the game. Three of them put something in your arm, for as
-   long as you are called that. The others are wishes: they come true once, and then you are called what you were called before, so the same
+   The box on the You page knows a few names that are not written down anywhere in the game. Four of them put something or somebody in your arm, for as
+   long as you are called that, and one hangs something on your back. The others are wishes: they come true once, and then you are called what you were called before, so the same
    wish can be made again. Large and small letters are all the same to it. Nothing you have already is ever taken away by one. One is for the ears: as long
    as you are called that there is a drum machine under the song (saucy.js), and when you are called something else it is the old song again.
-     holds(name)          what somebody of that name has in his arm: 'negroni', 'beer', 'capybara' or ''
+     holds(name)          what somebody of that name has in his arm: 'negroni', 'beer', 'capybara', 'fox' or ''
+     caped(name)          whether somebody of that name wears a cape (cape.js)
      saucy(name)          whether that is the one with the drum machine
      tried(name)          somebody has typed this: { say, wish }, or nothing. wish: true, it was one, and the old name goes back into the box
      glass(c, what, id, x, y, size)   the glass, painted by hand, for whoever is not cut out of paper
-     at(id)               where the glass stands: in the units of the toad, 100 to his size (js/toads.js)
+     at(id, what)         where the glass stands: in the units of the toad, 100 to his size (js/toads.js)
      scale(what)          how large it is there: its own units in those */
 (function (root) {
   'use strict';
@@ -18,8 +19,10 @@
     __proto__: null, // somebody could be called constructor
     seb: ['negroni', 'Equal parts. You have checked.'],
     maxwell: ['beer', 'You are mostly here for the foam.'],
-    zo: ['capybara', 'The satsuma was its own idea.']
+    zo: ['capybara', 'The satsuma was its own idea.'],
+    fox: ['fox', 'Good thing you were not going anywhere.']
   };
+  const CAPE = { __proto__: null, michael: 'The cape does nothing. It does it well.' };
   const SAUCE = { __proto__: null, makeitsaucy: 'Somebody has brought a drum machine.' };
   const WISHES = {
     __proto__: null,
@@ -33,11 +36,12 @@
     if (name !== last[0]) last = [name, (HELD[key(name)] || [''])[0]];
     return last[1];
   }
-  const saucy = name => !!SAUCE[key(name)];
+  const saucy = name => !!SAUCE[key(name)],
+    caped = name => !!CAPE[key(name)];
   function tried(name) {
     const k = key(name);
     if (HELD[k]) return { say: HELD[k][1] };
-    if (SAUCE[k]) return { say: SAUCE[k] };
+    if (SAUCE[k] || CAPE[k]) return { say: SAUCE[k] || CAPE[k] };
     const w = WISHES[k],
       done = w && w[0](TE.game);
     return w && done !== undefined ? { say: w[done ? 1 : 2], wish: true } : null; // undefined: there is no such thing in this pond, so it is a name like any other
@@ -60,16 +64,27 @@
       goliath: [35, 8],
       clawed: [40, -2]
     },
-    at = id => AT[id] || AT.you,
-    scale = what => (what === 'capybara' ? 0.4 : 0.44); // or the leaf of the satsuma is under his chin
+    // The fox is long, and her nose would be behind whatever has been left in front of you.
+    at = (id, what) => {
+      const [x, y] = AT[id] || AT.you;
+      return what === 'fox' ? [x + 9, y + 1] : [x, y];
+    },
+    scale = what => (what === 'capybara' ? 0.4 : what === 'fox' ? 0.46 : 0.44); // or the leaf of the satsuma is under his chin
 
   function glass(c, what, id, x, y, size) {
-    const [ax, ay] = at(id),
+    const [ax, ay] = at(id, what),
       u = (size / 100) * scale(what),
       path = (pts, fill, line) => {
         c.beginPath();
         pts.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b)));
         c.closePath();
+        c.fillStyle = fill;
+        c.fill();
+        if (line) c.stroke();
+      },
+      round = (a, b, rx, ry, fill, line = true) => {
+        c.beginPath();
+        c.ellipse(a, b, rx, ry, 0, 0, TAU);
         c.fillStyle = fill;
         c.fill();
         if (line) c.stroke();
@@ -95,14 +110,39 @@
       }
       c.stroke();
       c.fill();
+    } else if (what === 'fox') {
+      round(8, -27, 52, 32, '#c8622f');
+      round(30, -20, 21, 19, '#d6713a');
+      path([[-30, -36], [-22, -62], [-6, -38]], '#c8622f', true);
+      path([[-24, -53], [-22, -62], [-15, -52]], '#1d3030');
+      c.beginPath();
+      c.moveTo(-64, -12);
+      c.quadraticCurveTo(-48, -22, -40, -32);
+      c.quadraticCurveTo(-18, -46, -2, -28);
+      c.quadraticCurveTo(4, -8, -16, 0);
+      c.lineTo(-52, -3);
+      c.quadraticCurveTo(-62, -6, -64, -12);
+      c.fillStyle = '#d6713a';
+      c.fill();
+      c.stroke();
+      round(-61, -12, 4.5, 4, '#1d3030', false);
+      // her nose is under the end of her tail, and that is white
+      c.beginPath();
+      c.moveTo(60, -18);
+      c.quadraticCurveTo(66, 6, 34, 7);
+      c.quadraticCurveTo(-10, 9, -46, 2);
+      c.quadraticCurveTo(-10, -14, 24, -10);
+      c.quadraticCurveTo(44, -10, 60, -18);
+      c.fillStyle = '#c8622f';
+      c.fill();
+      c.stroke();
+      path([[-42, 1], [-14, -6], [-18, 0], [-10, 5]], '#f6e6c4');
+      c.lineWidth = 4;
+      c.beginPath();
+      c.moveTo(-40, -21);
+      c.quadraticCurveTo(-32, -14, -23, -20);
+      c.stroke();
     } else if (what === 'capybara') {
-      const round = (a, b, rx, ry, fill, line = true, turn = 0) => {
-        c.beginPath();
-        c.ellipse(a, b, rx, ry, turn, 0, TAU);
-        c.fillStyle = fill;
-        c.fill();
-        if (line) c.stroke();
-      };
       round(8, -28, 38, 32, '#a86f40');
       round(20, -14, 18, 16, '#b87d4b');
       path([[-30, -34], [-14, -34], [-12, 1], [-32, 1]], '#b87d4b', true);
@@ -146,11 +186,20 @@
   }
 
   const V = TE.scene;
+  let P = null; // how you are drawn just now
   V.join('pose', (q, p) => {
-    if (q.hero) p.holds = holds(TE.game.state.name);
+    if (!q.hero) return;
+    p.holds = holds(TE.game.state.name);
+    p.cape = caped(TE.game.state.name);
+    P = p;
+  });
+  // For whoever is painted: it is behind him before he is there, and what holds it comes when he is.
+  V.join('under', (c, q, at) => {
+    if (q.hero && P && P.cape && !TE.toads.cutOut(q)) TE.cape.brush(c, 'back', q.id, at.x + q.dx + (P.x || 0), at.y + q.dip + q.dropY - q.hop + (P.y || 0), at.size || q.size);
   });
   V.join('worn', (c, q, pose, foot) => {
+    if (q.hero && pose.cape && !TE.toads.cutOut(q)) TE.cape.brush(c, 'front', q.id, foot.x, foot.y, foot.size);
     if (q.hero && pose.holds && !pose.dangle && !TE.toads.cutOut(q)) glass(c, pose.holds, q.id, foot.x, foot.y, foot.size);
   });
-  TE.names = { holds, tried, saucy, glass, at, scale };
+  TE.names = { holds, tried, saucy, caped, glass, at, scale };
 })(typeof window !== 'undefined' ? window : globalThis);

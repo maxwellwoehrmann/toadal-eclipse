@@ -678,7 +678,10 @@
     Object.assign(glass, { cv, x, y, k: size / 100 });
     P.id = id;
     P.wear(pose);
+    const worn = pose.cape && !TE.toads.cutOut(id);
+    if (worn) TE.cape.brush(c, 'back', id, x, y, size);
     drawToad(c, id, x, y, size, pose, 2);
+    if (worn) TE.cape.brush(c, 'front', id, x, y, size);
     if (pose.holds && !TE.toads.cutOut(id)) TE.names.glass(c, pose.holds, id, x, y, size);
     if (P.tip) tipOn(c, { x, y, size }, pose, P);
   }
