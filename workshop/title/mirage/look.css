@@ -1,0 +1,29 @@
+/* The words are on the water (look.js). What lies over them here is only there to be pressed, and to be read aloud. */
+#title h1,
+#title button[data-id] {
+  position: absolute;
+  margin: 0;
+  overflow: hidden;
+  color: transparent;
+  white-space: nowrap;
+}
+#title h1 {
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+#title button[data-id] {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-shadow: none;
+  font-size: 12px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* No frame round it: the word comes together, and that is the focus */
+#title button[data-id]:focus-visible {
+  outline: 0;
+}

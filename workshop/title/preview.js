@@ -20,7 +20,8 @@ for (const n of names) {
   js += `\n<script src="js/title-${n}.js"></script>`;
   if (fs.existsSync(path.join(__dirname, n, 'look.css'))) { fs.copyFileSync(path.join(__dirname, n, 'look.css'), path.join(out, 'css', 'title-' + n + '.css')); css += `\n<link rel="stylesheet" href="css/title-${n}.css">`; }
 }
-fs.copyFileSync(path.join(__dirname, 'switch.js'), path.join(out, 'js', 'title-switch.js'));
+const played = fs.readFileSync(path.join(root, 'workshop', 'kit', 'saves', 'late.save'), 'utf8').trim();
+fs.writeFileSync(path.join(out, 'js', 'title-switch.js'), `window.TE.trial = { save: ${JSON.stringify(played)} };\n` + fs.readFileSync(path.join(__dirname, 'switch.js'), 'utf8'));
 html = html.replace('<link rel="stylesheet" href="css/title.css">', '$&' + css).replace('<script src="js/title.js"></script>', '$&' + js + '\n<script src="js/title-switch.js"></script>');
 fs.writeFileSync(path.join(out, 'index.html'), html);
 fs.rmSync(paper, { recursive: true, force: true });

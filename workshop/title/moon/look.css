@@ -1,0 +1,11 @@
+/* The words are cut out of the Moon (js/title-moon.js), and these lie over them. What one sees of the focus is the shadow. */
+#title .moonword {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}

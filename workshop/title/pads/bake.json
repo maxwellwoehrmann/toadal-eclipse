@@ -1,0 +1,10 @@
+[
+ {"id":"title.pads.new","px":320},
+ {"id":"title.pads.play","px":320},
+ {"id":"title.pads.settings","px":250},
+ {"id":"title.pads.guide","px":250},
+ {"id":"title.pads.new.shadow","px":160},
+ {"id":"title.pads.play.shadow","px":160},
+ {"id":"title.pads.settings.shadow","px":130},
+ {"id":"title.pads.guide.shadow","px":130}
+]
