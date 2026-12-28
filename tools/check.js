@@ -502,7 +502,7 @@ const fresh = () => {
   ok(g.isReady() && g.eatMoon() === 5 && S.golden === 5, 'the first Moon brings five golden toads');
   ok(S.flags.moonless, 'and the sky is empty');
   g.putBack('paper');
-  // Spat out, she lands a very long way off, and then she drifts back and dries, but never as far as where she was eaten.
+  // Spat out, she lands a very long way off, and then she drifts back and dries, quickly at first.
   {
     const noughts = () => [Math.log10(g.moonM() / X.MARK.moon.m), Math.log10(g.moonW() / g.derived.x('moon.light') / 7e27)], // 7e27: you had eaten a little more than she weighs
       near = (a, b) => Math.abs(a - b) < 0.01;
@@ -516,8 +516,11 @@ const fresh = () => {
       last = now;
     }
     ok(near(last[0], X.FLING.m[1]) && near(last[1], X.FLING.w[1]) && last[0] > 0, 'but not all the way: ' + last);
+    S.life.secs += X.FLING.secs;
+    const more = noughts();
+    ok(more[1] < last[1] && last[1] - more[1] < X.FLING.w[0] * 0.3 && more[0] === last[0] && !g.adrift(), 'after that she only gets lighter, and more slowly: ' + more);
     S.life.secs += 1e6;
-    ok(noughts().join() === last.join(), 'and then she stays where she is');
+    ok(last[1] - noughts()[1] < X.FLING.w[0] * 0.5 && noughts()[0] === last[0], 'and in the end she stays where she is');
     const at = Math.log10(g.moonM());
     S.run.made = 2 * g.moonW();
     while (g.recalc().reach < g.moonM()) S.run.stretch++;
@@ -792,6 +795,23 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     T.CARDS.some(c => c.at === 'moon'),
     'and its last letter exists'
   );
+}
+// The genes: what they cost up to 150 spawn is what it says in their rows, after that every step is dearer than the one before, and it never goes down.
+{
+  const g = fresh(),
+    S = g.state,
+    all = X.GENES.flatMap(q => Array.from({ length: q.max || 1 }, (_, i) => [q.cost * Math.pow(q.grow || 1, i), g.geneCost(q, i)])).sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < all.length; i++) {
+    const [was, is] = all[i];
+    ok(was <= 150 ? is === Math.ceil(was) : is > was * 1.2, `a gene of ${was} costs ${is}`);
+    if (i) ok(is >= all[i - 1][1], 'and the next one is not cheaper');
+  }
+  ok(g.genesKept(), 'nobody has any yet');
+  for (const q of X.GENES) S.genes[q.id] = q.max || 1;
+  S.laid = 4e6;
+  ok(!g.genesKept(), 'who has all of them from before could not buy them again');
+  S.laid = 1e10;
+  ok(g.genesKept(), 'and with enough spawn one could');
 }
 {
   const g = fresh(),

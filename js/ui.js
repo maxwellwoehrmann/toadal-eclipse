@@ -976,7 +976,12 @@
         : `Life number ${S.life.metas + 1}. It is quiet in here.`
     );
     $('#btnHatch').onclick = () => TE.main.hatch(choice.body, choice.pond, choice.me);
-    $('#btnRefund').onclick = () => {
+    const back = $('#btnRefund'),
+      label = 'Put all the genes back';
+    set(back, label);
+    back.onclick = () => {
+      if (!g.genesKept() && back.textContent === label) return set(back, 'Genes cost more than they used to, and you could not buy all of these again. Put them back all the same');
+      set(back, label);
       g.refund();
       choice = { body: S.body, pond: S.pond, me: 0 };
       TE.scene.eggKind = S.body;

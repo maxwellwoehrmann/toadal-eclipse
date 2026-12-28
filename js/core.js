@@ -358,9 +358,15 @@
       return Math.ceil(t);
     }
     const upCost = u => Math.ceil(u.cost * D.upMul),
-      geneCost = q => {
-        const c = X.dear(q.cost * Math.pow(q.grow || 1, S.genes[q.id] || 0));
+      geneCost = (q, lv = S.genes[q.id] || 0) => {
+        const c = X.dear(q.cost * Math.pow(q.grow || 1, lv));
         return c > 1e3 ? +c.toPrecision(2) : Math.ceil(c);
+      },
+      // Genes used to be cheaper. Would all the spawn there has ever been still pay for the ones you have?
+      genesKept = () => {
+        let c = 0;
+        for (const q of X.GENES) for (let i = 0; i < (S.genes[q.id] || 0); i++) c += geneCost(q, i);
+        return c <= S.laid;
       };
     const pay = c => {
       if (!(S.flies >= c)) return false;
@@ -833,11 +839,15 @@
     }
 
     /* ---------- height ---------- */
-    // How far out she is after the first time (X.FLING): 1 when she has just been spat out, and while you still have her, 0 when she has come back as far as she will.
-    const flung = () => (S.flags.moonless ? 1 : Math.max(0, Math.min(1, 1 - (S.life.secs - S.flung.at) / X.FLING.secs))),
-      noughts = (from, [most, least]) => Math.pow(10, from + least + (most - least) * flung()),
-      farNow = () => (S.life.eclipses ? noughts(Math.max(S.flung.m, Math.log10(X.MARK.moon.m)), X.FLING.m) : X.MARK.moon.m),
-      heavyNow = () => (S.life.eclipses ? noughts(Math.max(S.flung.w, Math.log10(X.MOON_FLIES)), X.FLING.w) : X.MOON_FLIES),
+    // How far out she is after the first time (X.FLING): 1 when she has just been spat out, and while you still have her, 0 when there is only the least of it left.
+    const flung = () => {
+        const k = S.flags.moonless ? 1 : 1 - Math.max(0, S.life.secs - S.flung.at) / X.FLING.secs;
+        return k > 0 ? k : Math.max(-X.FLING.most, k * X.FLING.slow);
+      },
+      noughts = (from, [most, least], k) => Math.pow(10, from + least + (most - least) * k),
+      // never nearer than last time
+      farNow = () => (S.life.eclipses ? noughts(Math.max(S.flung.m, Math.log10(X.MARK.moon.m)), X.FLING.m, Math.max(0, flung())) : X.MARK.moon.m),
+      heavyNow = () => (S.life.eclipses ? noughts(Math.max(S.flung.w, Math.log10(X.MOON_FLIES)), X.FLING.w, flung()) : X.MOON_FLIES),
       moonM = () => farNow() * x('moon.near'),
       moonW = () => heavyNow() * x('moon.light'),
       topMark = moonM; // you cannot stretch past the Moon until you have dealt with it
@@ -1369,6 +1379,7 @@
       stretchesTo,
       upCost,
       geneCost,
+      genesKept,
       geneOpen,
       toadShown,
       upgradesOpen,
