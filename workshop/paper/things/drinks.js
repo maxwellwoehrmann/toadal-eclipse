@@ -1,5 +1,6 @@
-/* DRINKS. What he has in his hand when he goes by one of two names (js/drinks.js). Units: the glass stands on (0, 0), and a pint is 100 high.
-     drink.negroni   a low tumbler, one large piece of ice, a strip of orange        drink.beer   a pint mug with a head on it. Its handle is on his other side */
+/* DRINKS. What he has in his hand when he goes by one of three names (js/names.js). Units: it stands on (0, 0), and a pint is 100 high.
+     drink.negroni   a low tumbler, one large piece of ice, a strip of orange        drink.beer   a pint mug with a head on it. Its handle is on his other side
+     drink.capybara  not a drink: a very young capybara who sits there and looks to the left, with a satsuma on its head. frames: awake, and with its eye shut */
 (function (root) {
 'use strict';
 const K = root.PAPERKIT, KIT = root.KIT, C = root.COLOURS, { ell, band } = K, chalk = { tex: 'chalk', tk: 0.4 }, GLASS = '#b9d0cd', PALE = '#dfe9df';
@@ -24,5 +25,29 @@ KIT.thing('drink.beer', { box: [-62, -116, 42, 8], seed: 12 }, h => {
     for (const [x, y] of [[-17, -58], [1, -59], [18, -57], [-16, -32], [2, -33], [17, -31]]) h.dab(x, y, 6.2, 8.8, 0, x < -10 ? '#dfa95c' : x < 10 ? '#cb8538' : '#a5652a', { v: 0.12, lift: 0.8, edge: 0.6 }); }); // the dimples
   const f = h.piece([[-37, -84], [-40, -96], [-31, -104], [-20, -105], [-11, -112], [4, -113], [14, -106], [27, -107], [38, -98], [38, -86], [31, -80], [23, -83], [19, -70], [13, -67], [8, -72], [5, -82], [-8, -79], [-20, -84], [-29, -79]], C.lily || '#f4eedb', { v: 0.12, lift: 2.6, ...chalk }); // the head, and it runs down in one place
   h.on(f, () => { h.flat([[-44, -90], [-24, -93], [0, -89], [22, -94], [44, -90], [44, -60], [-44, -60]], '#ddd0ae', { v: -0.05, cut: 0.4, ...chalk }); for (const [x, y, r] of [[-22, -97, 2.4], [4, -103, 2.8], [23, -99, 2]]) h.dab(x, y, r, r * 0.8, 0, '#cdbd98', { lift: 0, cut: 0.2 }); });
+});
+const FUR = '#a86f40', DEEP = '#7f5030', SOFT = '#c08c58', NOSE = '#402a20', ZEST = '#e58a2e';
+KIT.thing('drink.capybara', { box: [-62, -130, 56, 8], seed: 13, frames: [{}, { shut: 1 }] }, (h, o) => {
+  // it sits like a loaf: a round back, and a haunch
+  const b = h.piece([[-26, -52], [-8, -64], [16, -64], [36, -52], [48, -30], [49, -8], [42, 2], [0, 3], [-28, 2], [-33, -18]], FUR, { v: 0, lift: 2.8, tex: 'brush', tk: 0.6 });
+  h.on(b, () => { h.flat([[-40, -30], [-22, -24], [-12, -8], [-12, 10], [-44, 10]], SOFT, { v: 0.05, cut: 0.4 }); h.flat([[24, -70], [34, -44], [38, -20], [36, 10], [60, 10], [60, -70]], DEEP, { v: 0.12, cut: 0.4 }); });
+  const t = h.piece([[2, -4], [2, -20], [12, -32], [28, -32], [38, -20], [39, -4], [32, 3], [8, 3]], FUR, { v: 0.1, lift: 1.8 }); h.on(t, () => h.flat([[28, -40], [34, -22], [30, 8], [50, 8], [50, -40]], DEEP, { v: 0.14, cut: 0.4 }));
+  h.piece([[-6, -4], [-2, -9], [12, -9], [17, -3], [14, 4], [-3, 4]], DEEP, { v: 0.05, lift: 1.2, edge: 0.7 }); // a back foot
+  h.piece([[-29, -28], [-15, -30], [-12, -10], [-13, 3], [-31, 4], [-34, -1], [-30, -8]], FUR, { v: 0.16, lift: 1.6, edge: 0.8 }); h.slit([[-27, 3], [-26, -2]], 1.6, { col: DEEP }); h.slit([[-21, 3], [-20.6, -2]], 1.6, { col: DEEP }); // a front one
+  h.piece([[-5, -92], [-6, -101], [2, -106], [9, -101], [8, -90]], DEEP, { v: 0, lift: 1.2, edge: 0.6 }); // the ear behind
+  // the head is a brick with the corners off
+  const m = h.piece([[-56, -72], [-53, -84], [-40, -91], [-18, -97], [6, -98], [22, -90], [29, -74], [26, -56], [12, -46], [-14, -43], [-40, -43], [-53, -49], [-57, -60]], FUR, { v: 0.14, lift: 2.8, tex: 'brush', tk: 0.6 });
+  h.on(m, () => { h.flat([[-70, -100], [-44, -92], [-38, -76], [-40, -58], [-34, -40], [-70, -36]], DEEP, { v: 0.16, cut: 0.5 }); h.flat([[-34, -100], [0, -90], [26, -84], [40, -90], [30, -110], [-30, -110]], SOFT, { v: 0.02, cut: 0.4 }); h.flat([[-30, -38], [-10, -50], [16, -56], [34, -66], [40, -36]], DEEP, { v: 0.2, cut: 0.4 }); });
+  h.dab(-50.5, -78, 3.4, 4.6, 14, NOSE, { lift: 0, cut: 0.2 }); h.dab(-42, -80, 2.8, 3.8, 10, NOSE, { lift: 0, cut: 0.2 }); // two nostrils, a long way from everything else
+  h.slit([[-55, -57], [-44, -54.6], [-31, -57]], 2.6, { col: NOSE });
+  // the eye: small, high up, far back, and not interested
+  if (o.shut) h.slit([[-15, -76], [-8, -72.6], [0, -75]], 3.2, { col: NOSE });
+  else { h.dab(-7.4, -74.6, 6.4, 6.6, 0, NOSE, { lift: 0, cut: 0.2 }); h.dab(-9.6, -73.8, 1.7, 1.7, 0, '#f1e2c2', { lift: 0, cut: 0 }); const l = h.piece([[-16.6, -76, 1], [-14, -83], [-7, -85.4], [1, -82.6], [3, -75.4, 1]], FUR, { v: 0.02, lift: 1.1, edge: 0.6 }); h.slit([[-16.4, -76], [-7, -76.6], [2.8, -75.6]], 2, { col: NOSE }); }
+  const e = h.piece([[10, -84], [8, -95], [15, -103], [24, -99], [26, -88], [20, -81]], FUR, { v: 0.04, lift: 1.8, edge: 0.8 }); h.on(e, () => h.flat([[13, -84], [13, -94], [18, -98], [22, -93], [21, -84]], DEEP, { v: -0.1, cut: 0.3 }));
+  // the satsuma, a little flat at the top, with its leaf still on
+  const s = h.piece([[-31, -106], [-29, -117], [-19, -123], [-7, -122.6], [2, -116], [3.6, -106], [-2, -97], [-13, -94], [-25, -97]], ZEST, { v: 0.05, lift: 2.4, ...chalk });
+  h.on(s, () => { h.flat([[-36, -112], [-28, -124], [-12, -126], [-16, -116], [-26, -106], [-34, -102]], '#f2ab4f', { v: 0.1, cut: 0.4 }); h.flat([[-6, -90], [-2, -104], [-4, -120], [10, -120], [10, -90]], '#c66a22', { v: 0, cut: 0.4 }); for (const [x, y] of [[-20, -103], [-11, -100], [-9, -109]]) h.dab(x, y, 1, 1, 0, '#c66a22', { lift: 0, cut: 0 }); });
+  const f = h.piece([[-14, -121, 1], [-8, -128], [3, -129], [12, -124, 1], [4, -119.6], [-6, -118.6]], '#4f8a52', { v: 0.05, lift: 1.6, edge: 0.7 }); h.on(f, () => h.slit([[-13, -121], [0, -124.6], [11, -124]], 1.4, { col: '#2f5f3d' }));
+  h.dab(-14, -121, 2.4, 1.8, 0, '#3b6b3f', { lift: 0.6, cut: 0.2 });
 });
 })(typeof self !== 'undefined' ? self : globalThis);

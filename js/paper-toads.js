@@ -482,7 +482,8 @@
       if (only || (who && who.hero && V.lampK > 0 && V.lit)) moon(c, h, aloft, breath);
     }
     if (only && only !== 'front') return void c.restore();
-    if (pose.holds && !hangs) glass(c, h, pose.holds);
+    const sits = pose.holds === 'capybara'; // in front of him, and not in his arm: a satsuma would be gone under his chin
+    if (pose.holds && !hangs && !sits) glass(c, h, pose.holds);
     swung('arms', () => put('arms', hangs && has(id + '.L.arms', 'limp' + side) ? 'limp' + side : 'arms', 0, 0, 2, true, 0, hangs ? side : undefined));
     if (A.sac && puff > 0.1) {
       const n = A.sac.reduce((a, q, i) => (Math.abs(q - puff) < Math.abs(A.sac[a] - puff) ? i : a), 0);
@@ -511,6 +512,7 @@
       hats(c, pose.hats, u, hx, y0 === null ? hy + up : y0, turn, k, pose, z, 1);
     }
     if (J.out) put('lip', 'lip' + lv, 0, nod);
+    if (sits && !hangs) glass(c, h, pose.holds);
     if (pose.felt && pose.felt.tip > 0.02 && !lv) tip(c, h, pose.felt, nod);
     if (pose.glow > 0.02) glint(c, h, pose.glow, lv, nod, breath, puff);
     c.restore();
@@ -519,7 +521,8 @@
   // What he is holding stands in front of his belly, and his arm goes round it (js/names.js).
   function glass(c, h, what) {
     if (!has('drink.' + what)) return want('drinks');
-    const s = TE.sheets.cut('drink.' + what, h.px * 0.44, 0, 100),
+    const blinks = what === 'capybara' && TE.scene.t % 5.3 < 0.16 ? 1 : 0, // somebody small sits there, instead of a glass
+      s = TE.sheets.cut('drink.' + what, h.px * TE.names.scale(what), blinks, 100),
       [x, y] = TE.names.at(h.id);
     c.drawImage(lit(s.key, s.cv, h.z, 1), Math.round(x * h.u) + s.x, Math.round(y * h.u) + s.y);
   }
