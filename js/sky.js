@@ -52,13 +52,15 @@
       )
     );
   })();
-  const art = {};
+  let art = {},
+    artOf = null;
   function paint(p) {
     const e = Math.round(p.e / 2) * 2,
-      key = e + (p.red ? 'r' : '');
+      key = e + (p.red ? 'r' : ''),
+      full = TE.backdrop.moonSprite();
+    if (artOf !== full) [art, artOf] = [{}, full]; // somebody has put another one back
     if (art[key]) return art[key];
-    const full = TE.backdrop.moonSprite(),
-      z = full.width,
+    const z = full.width,
       cv = document.createElement('canvas'),
       c = cv.getContext('2d'),
       R = z * 0.47,

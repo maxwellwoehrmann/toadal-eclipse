@@ -1416,6 +1416,7 @@
       pairOf,
       lately,
       moonM,
+      adrift: () => !S.flags.moonless && S.life.eclipses > 0 && flung() > 0,
       moonW,
       isReady,
       putBack,

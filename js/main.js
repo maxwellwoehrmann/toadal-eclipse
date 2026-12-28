@@ -721,26 +721,30 @@
   }
   function pickMoon() {
     if (document.querySelector('dialog')) return;
+    const { per, each, need } = X.GOLD,
+      WORDS = { 5: 'five' },
+      so = S.golden >= need ? `You have ${fmt(S.golden)}. They would like to: see the end of Toads in the Guide.` : `You have ${fmt(S.golden)}.`;
     const d = U.dialog(
-      `<h2>Put the Moon back?</h2><p>It is a bit damp. It will stand further away this time, and weigh more. There is room for another ${golden(S.life.eclipses + 1)} afterwards.</p><div class="moons">${X.MOONS.map(m => `<button data-m="${m.id}"><b>${m.name}</b><small>${m.does}</small><em>${m.joke}</em></button>`).join('')}</div>`
+      `<h2>Put the Moon back?</h2><p>It is a bit damp. It will weigh more this time, and land a very long way out. Then it dries, and drifts back a little.</p><p>Eat it again for another ${WORDS[per] || per} golden toads. Each of them makes all flies count ${Math.round(each * 100)}% more, for good. ${need === 100 ? 'A hundred' : fmt(need)} can become one giga golden frog. ${so}</p><p class="soft">Whichever you choose works for as long as it is up there.</p><div class="moons">${X.MOONS.map(m => `<button data-m="${m.id}"><canvas aria-hidden="true"></canvas><b>${m.name}</b><small>${m.does}</small><em>${m.joke}</em></button>`).join('')}</div>`
     );
-    d.querySelectorAll('[data-m]').forEach(
-      b =>
-        (b.onclick = () => {
-          d.close();
-          g.putBack(b.dataset.m);
-          V.giveBack(); // it comes out the way it went in
-          A.sfx('back');
-          voice('You have put it back. It is standing further away.', { p: 4 });
-          save();
-        })
-    );
-  }
-  function golden(n) {
-    let a = 1,
-      b = 2;
-    for (let i = 1; i < n; i++) [a, b] = [b, a + b];
-    return a === 1 ? 'golden toad' : fmt(a) + ' golden toads';
+    d.querySelectorAll('[data-m]').forEach(b => {
+      const kind = b.dataset.m,
+        [x, y, r] = [32.5, 33, 27];
+      // each of them with her own eyes, so that one knows whom one is going to have up there
+      U.paint(b.firstChild, 68, 66, c => {
+        if (TE.paperIcons.lay(c, 'moon.pick.' + kind, { x, y, size: r / 100 })) return;
+        c.drawImage(TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
+        V.herEyes(c, kind, x, y, r);
+      });
+      b.onclick = () => {
+        d.close();
+        g.putBack(kind);
+        V.giveBack(); // it comes out the way it went in
+        A.sfx('back');
+        voice('You have put it back. It went a good deal further than you meant.', { p: 4 });
+        save();
+      };
+    });
   }
 
   /* ---------- between lives ---------- */

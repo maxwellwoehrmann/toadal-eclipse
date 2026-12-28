@@ -1102,16 +1102,19 @@
   // She is up, and bored. Both lids are half down, and she looks at whatever is going on: see gaze(). When something comes near her, or somebody makes
   // a Stretch that nobody has made before, one lid goes up. Until a tongue is as long as she is wide she does not look at you if she can help it.
   const NOTICE = 3474800,
-    KINDS = ['harvest', 'blue', 'honey', 'paper', 'super'],
     her = { t: -9, felt: -9, saw: -9, odd: null, l: [0, 0.8], r: [0, 0.8] };
   const game = () => TE.game && TE.game.state;
-  // which Moon it is, after the first one has been eaten
+  // which Moon it is, after the first one has been eaten. Each has eyes of her own (things/moon.js: FACES), and they lie on one sheet with the rest of her.
+  // Until that has come she is the one there has always been, all of her
   const kindOf = () => {
-    const k = game() && game().moonType;
-    if (!KINDS.includes(k)) return '';
-    TE.sheets.want('moon-' + k, 'moon-kind');
-    return TE.sheets.has('moon.' + k) ? k : '';
-  };
+      const k = game() && game().moonType;
+      if (!k || !faceOf(k)) return '';
+      TE.sheets.want('moon-' + k, 'moon-kind');
+      return TE.sheets.has('moon.' + k) && TE.sheets.has('moon.' + k + '.eye.l') ? k : '';
+    },
+    // on the night of a real eclipse she is red, whoever she is. how: S.moon.how
+    paperOf = how => (how && how.red && TE.sheets.has('moon.red') ? 'red' : kindOf()),
+    faceOf = kind => D('moon').faces[kind];
   const circle = (c, x, y, r) => {
     c.beginPath();
     c.arc(x, y, r, 0, 7);
@@ -1148,25 +1151,34 @@
     const N = P.now;
     if (!(N ? come('moon.disc') : TE.sheets.has('moon.disc@dusk'))) return false;
     const z = (r * dpr) / 100,
-      kind = o.red && TE.sheets.has('moon.red') ? 'red' : kindOf(),
+      kind = paperOf(o),
       q = kind ? TE.sheets.cut('moon.' + kind, z, 0, 1) : N ? bit('moon.disc', 0, z) : TE.sheets.cut('moon.disc@dusk', z, 0, 1);
     if (!q) return false;
     put(c, q, x, y, dpr);
-    if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r, o.how, o.full || 0, N.list, dpr);
+    if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r * ((faceOf(kind) || {}).size || 1), o.how, o.full || 0, N.list, dpr);
     return true;
   };
   // Her eyes and her mouth. eyes: { l, r }: 'shut', 'low' or 'half'. at: her pupils, { l, r }: [across, down], each from -1 to 1.
-  function features(c, x, y, r, dpr, eyes, at, mouth = 0) {
+  function features(c, x, y, r, dpr, eyes, at, how, mouth = 0) {
     const z = (r * dpr) / 100,
-      { how } = TE.scene.moon,
-      kind = how && how.red && TE.sheets.has('moon.red') ? 'red' : kindOf();
+      kind = paperOf(how),
+      face = faceOf(kind);
     for (const s of ['l', 'r']) {
-      const q = TE.sheets.cut('moon.eye.' + s, z, eyes[s], 1);
-      if (q) put(c, kind && kind !== 'super' ? dyedLid(q, kind) : q, x, y, dpr);
-      pupil(c, x, y, r, s, eyes[s], at[s]);
+      const q = TE.sheets.cut(face ? `moon.${kind}.eye.${s}` : 'moon.eye.' + s, z, eyes[s], 1);
+      if (q) put(c, kind === 'red' ? dyedLid(q, kind) : q, x, y, dpr);
+      if (face) stare(c, x, y, r, face, s, eyes[s], at[s]);
+      else pupil(c, x, y, r, s, eyes[s], at[s]);
     }
     const m = TE.sheets.cut('moon.mouth', z, mouth, 1);
     if (m) put(c, m, x, y, dpr);
+  }
+  // One of the five has switched herself off: there are only her eyes, and round them it is dark.
+  function unlit(c, x, y, r, dpr, face, eyes, at) {
+    for (const s of ['l', 'r']) {
+      const q = TE.sheets.cut(`moon.${kindOf()}.eye.${s}`, (r * dpr) / 100, eyes[s], 1);
+      if (q) put(c, dyedLid(q, 'off'), x, y, dpr);
+      stare(c, x, y, r, face, s, eyes[s], at[s], '#efe9cf');
+    }
   }
   // No picture of an open eye has a pupil in it. It is put in here, always, and only as far as the lid leaves room for it (things/moon.js: lid).
   const PUPIL = '#0c181b';
@@ -1199,9 +1211,45 @@
     c.fill();
     c.restore();
   }
-  // her lids are of the same paper as she is
+  // The same for one of the five: what can be seen of the ball below the edge of the lid, and in there an iris and a pupil, or a button. white: she has been
+  // switched off, and that is all that is still lit.
+  function stare(c, x, y, r, { eyes, ball, low, hang, look }, side, lid, [a, b], white) {
+    if (lid === 'shut') return;
+    const [ex, ey, w, turn] = eyes[side],
+      [by, tall] = ball,
+      edge = (lid === 'low' ? low * w : 0) + 2,
+      dot = (dx, dy, k, col) => {
+        c.beginPath();
+        c.arc(dx, dy, k * w, 0, 7);
+        c.fillStyle = col;
+        c.fill();
+      },
+      px = a * look.out * w,
+      // when the lid is nearly down she looks a little lower, or for one picture there would be no pupil
+      py = (lerp(look.by[0], look.by[1], (b + 1) / 2) + (lid === 'low' ? low * 0.35 : 0)) * w;
+    c.save();
+    c.translate(x, y);
+    c.scale(r / 100, r / 100);
+    c.translate(ex, ey);
+    c.rotate((turn * Math.PI) / 180);
+    c.beginPath();
+    c.moveTo(-w * 1.1, edge);
+    c.quadraticCurveTo(0, edge + 2 * hang * w, w * 1.1, edge);
+    c.lineTo(w * 1.1, w * 2);
+    c.lineTo(-w * 1.1, w * 2);
+    c.clip();
+    c.beginPath();
+    c.ellipse(0, by * w, w * 0.97, tall * w * 0.97, 0, 0, 7);
+    c.clip();
+    if (white) dot(0, 0, 2, white);
+    if (look.iris) dot(px, py, look.iris[1], look.iris[0]);
+    dot(px, py, look.pupil, PUPIL);
+    if (look.button) for (const k of [-1, 1]) dot(px + 0.12 * k * w, py + 0.03 * k * w, 0.06, look.button);
+    c.restore();
+  }
+  // On a red night her lids are of the same paper as she is, and when she has switched herself off they are as dark.
   const lids = new Map(),
-    PAPER = { harvest: ['#d99a45', 0.8, '#e6c49a'], blue: ['#8fb6c4', 0.85, '#d3e2ea'], honey: ['#e6bb66', 0.6, '#fbeed8'], paper: ['#d9c9a4', 0.7, '#f4efe4'], red: ['#c4673c', 0.75, '#dc9474'] };
+    PAPER = { red: ['#c4673c', 0.75, '#dc9474'], off: ['#1b3a44', 0.75, '#3f565c'] };
   function dyedLid(q, kind) {
     const key = q.key + kind;
     let s = lids.get(key);
@@ -1298,8 +1346,8 @@
       y = S.moon.y * H,
       r = S.moon.r * U,
       z = (r * dpr) / 100,
-      lay = (id, n = 0, down = 0) => {
-        const q = TE.sheets.cut(id, z, n, 1);
+      lay = (id, n = 0, down = 0, k = 1) => {
+        const q = TE.sheets.cut(id, z * k, n, 1);
         if (q) put(c, q, x, y + down, dpr);
       };
     if (act && act !== 'rock' && !TE.sheets.has('moon.' + act)) return false;
@@ -1309,14 +1357,19 @@
       // her eyes are shut, or its edge would lie over a pupil and leave the white
       peek = act === 'cloud' && !S.calm ? (S.t % 7.4) - 1 : -1,
       shut = (peek > -0.05 && peek < 0.3) || (peek > 1.85 && peek < 2.16) ? 'shut' : blinks(S, act === 'off' ? 2.6 : 4.6),
-      at = follow(S, x, y, r),
+      face = faceOf(paperOf(S.moon.how)),
+      at = follow(S, x, y, r, (face || D('moon')).eyes),
       eyes = { l: shut || 'half', r: shut || 'half' }; // whatever comes by, she looks at it, and does not lift a lid for it
+    if (act === 'off' && face) {
+      lay('moon.off', 'bare', 0, face.size);
+      return unlit(c, x, y, r, dpr, face, eyes, at), true;
+    }
     if (act === 'off') {
       lay('moon.off', shut ? 1 : 0);
       if (!shut) for (const s of ['l', 'r']) pupil(c, x, y, r, s, 'half', at[s]);
       return true;
     }
-    features(c, x, y, r, dpr, eyes, at);
+    features(c, x, y, r, dpr, eyes, at, S.moon.how);
     if (act === 'lamp') lay('moon.lamp');
     if (act === 'cloud') {
       const soft = k => clamp(k) * clamp(k) * (3 - 2 * clamp(k));
@@ -1328,7 +1381,7 @@
   P.portrait = (c, s, W, H) => {
     if (!TE.sheets.has('moon.eye.l')) return;
     const { x, y, r } = s.moon;
-    features(c, x * W, y * H, r * Math.min(W, H * 1.15), s.dpr, { l: 'half', r: 'half' }, { l: [-0.9, 0.8], r: [-0.9, 0.8] });
+    features(c, x * W, y * H, r * Math.min(W, H * 1.15), s.dpr, { l: 'half', r: 'half' }, { l: [-0.9, 0.8], r: [-0.9, 0.8] }, s.moon.how);
   };
   // Very large and very near, in the ending (paper-end.js): only the pupils, wherever that picture has an open eye.
   P.pupils = (c, x, y, r, S, lid) => {
@@ -1360,8 +1413,9 @@
       .forEach(q =>
         sheet(c, (p, dx, dy) => trace(p, q.line, x + dx, y + dy, r / 84), N.list.rings[q.paint], { u: N.place.u, list: N.list, dpr: N.dpr, lift: q.lift, edge: q.edge, shine: q.shine })
       );
-    P.disc(c, x, y, r, N.dpr, { how: S.moon.how, full: S.moon.full });
-    if (TE.sheets.has('moon.eye.l')) features(c, x, y, r, N.dpr, { l: 'half', r: 'half' }, follow(S, x, y, r));
+    P.disc(c, x, y, r, N.dpr, { how: S.moon.how, red: S.moon.how && S.moon.how.red, full: S.moon.full });
+    const face = faceOf(paperOf(S.moon.how));
+    if (TE.sheets.has('moon.eye.l')) features(c, x, y, r, N.dpr, { l: 'half', r: 'half' }, follow(S, x, y, r, (face || D('moon')).eyes), S.moon.how);
     return true;
   };
   // After you have licked her she throws something. It is a lump of herself.

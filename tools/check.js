@@ -451,6 +451,8 @@ const fresh = () => {
   // The Moon's lids stay where they are, whatever comes near her: over the pond her eyes are half open, or she blinks.
   const face = read('paper-pond.js').match(/P\.face = [\s\S]*?\n {2}\};/)[0];
   ok(/eyes = \{ l: shut \|\| 'half', r: shut \|\| 'half' \};/.test(face) && !/wide|ajar|eyes\[|eyes\.[lr] =/.test(face), 'the Moon does not lift a lid for anybody');
+  // and whoever is put back after the first one has eyes of her own, in the old look as well
+  for (const { id } of X.MOONS) ok(new RegExp(`const HERS = \\{[^;]*\\n    ${id}: \\{`).test(read('scene.js')), 'she has eyes of her own: ' + id);
   ok(X.ACH.some(a => a.id === 'e9') && /flags\.nap = 1/.test(read('main.js')), 'whoever catches the fly on their own nose has a wart for it');
   ok(order.indexOf('title') > order.indexOf('ui') && order.indexOf('title') < order.indexOf('main'), 'you are asleep before the clock starts');
   ok(/makeitsaucy: '/.test(names) && /saucy: TE\.names\.saucy\(S\.name\)/.test(read('band.js')), 'there is a name for it, and it lasts as long as you are called that');
@@ -3991,6 +3993,21 @@ seed = dice;
     q.at.forEach((list, i) => ok(list.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= both[i][2] && y + h <= both[i][3]), id + ' lies within its sheet'));
     ok(!q.names || (q.names.length === q.at[0].length && new Set(q.names).size === q.names.length), id + ' has a name for each of its pictures, and no two have the same');
   }
+  // The five Moons one can choose have eyes of their own. They come with the rest of her, blink as she always has, and never stand further open than half
+  if (sheets.moon)
+    for (const { id } of X.MOONS) {
+      const F = data.moon.faces[id],
+        eyes = ['l', 'r'].map(s => things[`moon.${id}.eye.${s}`]);
+      ok(things['moon.' + id] && things['moon.pick.' + id], id + ' is there, and there is a small picture of her');
+      ok(F && eyes.every(q => q && q.in === things['moon.' + id].in && q.names.join() === 'shut,low,half'), id + ' has eyes of her own, on the same sheet as she is');
+      // wherever she looks, with her lids at rest or on their way down, the middle of her pupil is in the eye and not behind the lid
+      const { ball, low, hang, look } = F;
+      for (const a of [-1, 0, 1])
+        for (const y of look.by) {
+          ok(Math.hypot(a * look.out, (y - ball[0]) / ball[1]) < 1 && y > hang * (1 - (a * look.out) ** 2), id + ' keeps her pupils in her eyes');
+          ok(y + low * 0.35 + look.pupil > low + hang + 0.03, id + ' has them while she blinks as well');
+        }
+    }
   // an animal says where everything is on it, and there is a veil for every hour and every row, or it would sit in the evening at midnight
   const HAS = ['fit', 'eyes', 'mouth', 'nose', 'belly', 'hat', 'pad', 'water', 'half', 'low', 'top'];
   for (const [id, q] of Object.entries(casts)) ok(HAS.every(k => q[k] !== undefined) && q.mouth.corners && q.mouth.root, id + ' says where everything is on it');

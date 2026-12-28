@@ -2,11 +2,12 @@
      moon.disc@<hour>    she herself, without a face, in the paper of the hour
      moon.harvest .blue .honey .paper .super     the five one can choose after the first eclipse, without a face
      moon.red            on the night of a real one
+     moon.<one of the five>.eye.l, .r    the eyes of that one, with brows, bags and lashes: shut, nearly shut, half open. See FACES
      moon.eye.l, .r      an eye with its lid: shut, nearly shut, half open, wide open. There is no pupil in them: the engine puts it there and moves it (features in
                          js/paper-pond.js), so no open eye can ever be without one. Shut, the lid is all the way down: a rounded edge below, and nothing pale under it
      moon.mouth          flat, and an "oh" for the ending
-     moon.off            switched off, eyes open (without pupils, as above) and shut       moon.back   turned round, with the label        moon.lamp   the shade alone        moon.cloud   the cloud alone
-     moon.pill.*, moon.pick.*     the same as small pictures
+     moon.off            switched off, eyes open (without pupils, as above) and shut, and without any, for the five       moon.back   turned round, with the label        moon.lamp   the shade alone        moon.cloud   the cloud alone
+     moon.pick.*         one of the five with her face, as a small picture
    Phases are not pictures: the engine lays sky paper over her */
 (function (root) {
 'use strict';
@@ -25,7 +26,10 @@ KIT.thing('moon.harvest', { seed: 12 }, h => disc(h, M.PAPER.harvest));
 KIT.thing('moon.blue', { seed: 12 }, h => disc(h, M.PAPER.blue));
 KIT.thing('moon.red', { seed: 12 }, h => disc(h, M.PAPER.red));
 // they sit very close
-KIT.thing('moon.honey', { seed: 12 }, h => { disc(h, ['#e9bf7c', '#d6a55e'], { x: 78, y: -58, r: 50, bare: 1, lift: 4 }); disc(h, M.PAPER.honey); });
+KIT.thing('moon.honey', { seed: 12 }, h => { disc(h, ['#e9bf7c', '#d6a55e'], { x: 78, y: -58, r: 50, bare: 1, lift: 4 });
+  // the smaller one is asleep on her shoulder
+  const q = h.at(102, -76, 1, 34, { seed: 60 }); for (const [x, w] of [[-13, 9], [12, 9]]) { q.slit([[x - w, -2], [x - w * 0.4, 2.4], [x + w * 0.4, 2.6], [x + w, -1.6]], 4, { col: '#6b431f', w: v => Math.pow(Math.sin(Math.PI * clamp(v)), 0.3) }); for (const [a, b] of [[-0.5, -0.8], [0.1, 0], [0.7, 0.9]]) q.slit([[x + a * w, 1.6], [x + a * w + b * 3, 8.4]], 2.4, { col: '#6b431f', w: v => 1 - v * 0.6 }); }
+  disc(h, M.PAPER.honey); });
 // there turn out to be several
 KIT.thing('moon.paper', { seed: 12 }, h => { disc(h, ['#d8cfb4', 0], { x: 15, y: -13, bare: 1, lift: 4 }); disc(h, ['#e8e0c8', 0], { x: 7.5, y: -6.5, bare: 1, lift: 2.4 }); const m = disc(h, M.PAPER.paper, { lift: 2.4 });
   h.on(m, () => { h.flat([[-3, -110, 1], [120, -110, 1], [120, 110, 1], [2, 110, 1]], '#eae2ca', { v: 0.1, a: 0.6, cut: 0 }); h.slit([[-3, -104], [-1, 0], [2, 104]], 1.6, { col: '#bdb394', w: () => 1 }); h.slit([[-104, 4], [0, 2], [104, -3]], 1.2, { col: '#cbc1a2', w: () => 1 }); }); });
@@ -52,11 +56,62 @@ for (const s of ['l', 'r']) KIT.thing('moon.eye.' + s, { seed: s === 'l' ? 21 : 
 const mouth = (h, col) => h.slit([[-34, 45], [-22, 42.6], [-6, 42], [8, 43.4]], 4.8, { col, w: t => Math.pow(Math.sin(Math.PI * clamp(t)), 0.4) });
 KIT.thing('moon.mouth', { seed: 23, box: [-40, 30, 16, 62], frames: [{}, { oh: 1 }] }, (h, o) => (o.oh ? h.hole(ell(-12, 45, 9, 11, 6, 12), null, { deep: 1.6, col: '#3a2a1c' }) : mouth(h)));
 
+/* ---------- the eyes of the five ---------- */
+/* Whoever is put back has eyes of her own, and one knows her by them from as far away as a telephone: two rings, a slope, lashes, two scraps of paper, two brows. They are drawn round the
+   place where the edge of the lid rests, (0, 0): the ball lies behind it, by lower than that and so tall (1 is round), and the lid comes down over it, to low, and then all the way. hang: the edge of the lid is so much lower in the middle.
+   It never goes up: there is no picture of that. Each is one picture with everything that belongs to it, on the sheet of her own paper, so no Moon has the eyes of another.
+   eyes: [across, down, half as wide as it is, turn]; all other numbers are shares of that half. size: so much larger than the others is she herself. look: her pupils, which the engine puts in (js/paper-pond.js, stare) */
+M.FACES = {
+  // it has been a long summer
+  harvest: { eyes: { l: [-47, -5, 27, 1], r: [27, -14, 29, 5] }, ball: [-0.3, 0.84], low: 0.18, hang: 0.1, look: { iris: ['#a8571c', 0.4], pupil: 0.2, by: [0.14, 0.24], out: 0.5 } },
+  // it is nothing. It is always like this
+  blue: { eyes: { l: [-49, -12, 27, -20], r: [30, -21, 29, 12] }, ball: [0.36, 0.96], low: 0.62, hang: 0.06, look: { iris: ['#2f6f96', 0.52], pupil: 0.28, by: [0.5, 0.72], out: 0.36 } },
+  // she is thinking of somebody
+  honey: { eyes: { l: [-44, -10, 28, -5], r: [26, -17, 29, 9] }, ball: [0, 0.84], low: 0.36, hang: 0.12, look: { iris: ['#8a4a22', 0.46], pupil: 0.27, by: [0.3, 0.44], out: 0.4 } },
+  // they are stuck on
+  paper: { eyes: { l: [-47, -12, 23, -6], r: [29, -21, 33, 9] }, ball: [0.1, 1], low: 0.42, hang: 0.05, look: { button: '#a39c86', pupil: 0.36, by: [0.42, 0.6], out: 0.42 } },
+  // she has been told that she is larger than usual, and it was she who told it
+  super: { size: 1.12, eyes: { l: [-54, -7, 35, 0], r: [40, -16, 37, 3] }, ball: [0, 0.8], low: 0.3, hang: 0, look: { iris: ['#5b6b4a', 0.34], pupil: 0.18, by: [0.24, 0.36], out: 0.5 } }
+};
+const DARK = '#3b2a18', thick = v => Math.pow(Math.sin(Math.PI * clamp(v)), 0.3), hair = v => Math.pow(1 - clamp(v), 0.55), LIDS = { harvest: ['#c98a40', '#5a3414'], blue: ['#8db0be', '#24424e'], honey: ['#dba75a', '#5a3820'], super: ['#dcc588', '#3b2a18'] };
+// that part of the ball which can be seen below a line, from one end of the line round to the other
+const below = (w, [by, x], y) => { const k = clamp((y / w - by) / x, -1, 1), a0 = Math.asin(k), pts = []; for (let i = 0; i <= 10; i++) { const a = a0 + (Math.PI - 2 * a0) * (i / 10); pts.push([Math.cos(a) * w, by * w + Math.sin(a) * x * w, ...(i % 10 ? [] : [1])]); } return pts; };
+// a lid: a folded half disc from the brow down to y. hang: so much lower in the middle
+function folded(e, w, y, hang, [col, ink], o = {}) { const top = -w * (o.top || 0.8), edge = [[-w * 1.16, y, 1], [-w * 0.6, y + hang * 0.72], [0, y + hang], [w * 0.62, y + hang * 0.7], [w * 1.16, y, 1]];
+  e.piece([[-w * 1.16, y, 1], [-w * 1.1, Math.min(y - w * 0.3, top * 0.42)], [-w * 0.64, top * 0.86], [0, top], [w * 0.66, top * 0.88], [w * 1.12, Math.min(y - w * 0.3, top * 0.44)], ...edge.slice(1).reverse()], col, { v: 0.05, lift: 1.8, edge: 0.9, ek: 0.6, tex: 'chalk', tk: 0.5, turn: 18 });
+  e.slit(edge.map(p => p.slice(0, 2)), o.ink || 3, { w: thick, col: ink }); return edge; }
+// one eye of hers. n: 0 shut, 1 nearly shut, 2 as far open as she ever opens it
+M.eye = (h, kind, s, n) => { const F = M.FACES[kind], [x, y, w, turn] = F.eyes[s], out = s === 'l' ? -1 : 1, e = h.at(x, y, 1, turn, { seed: h.seed + 40 }), own = (seed, a = 0, b = 0, t = 0) => e.at(a, b, 1, t, { seed: h.seed + seed });
+  const at = n === 2 ? 0 : F.low * w, deep = (F.ball[0] + F.ball[1]) * w, ball = col => e.hole(below(w, F.ball, at - 1), null, { deep: 1.6, cut: 0, col, sa: 0.34 });
+  if (kind === 'harvest') { // two bags under each eye, one in the other, and what the sun has done to the corners
+    own(70).piece([[-w * 1.06, w * 0.1, 1], [w * 1.04, w * 0.1, 1], [w * 0.98, w * 0.78], [w * 0.44, w * 1.26], [-w * 0.2, w * 1.32], [-w * 0.84, w * 0.98]], '#a9672c', { v: 0, lift: 1.4, edge: 0.7, ek: 0.4, tex: 'chalk', tk: 0.5 });
+    own(71).piece([[-w * 1.02, w * 0.02, 1], [w, w * 0.02, 1], [w * 0.84, w * 0.62], [w * 0.36, w * 0.9], [-w * 0.24, w * 0.94], [-w * 0.8, w * 0.66]], '#c4823c', { v: 0, lift: 1.4, edge: 0.7, ek: 0.4, tex: 'chalk', tk: 0.5 });
+    for (const [a, b] of [[-0.04, -0.3], [0.22, 0.06], [0.46, 0.4]]) own(72).slit([[out * w * 1.2, w * a], [out * w * 1.42, w * (a + b) * 0.8], [out * w * 1.6, w * (a + b * 1.2)]], 3, { col: '#7d4718', w: hair }); }
+  if (kind === 'paper') { // a scrap of better paper, and on it, in pencil, what somebody thought an eye looks like
+    const R = w * 1.08, by = F.ball[0] * w, P = own(70).piece(ell(0, by, R, R * 0.98, 0, 16), '#fbf7ea', { v: 0.3, lift: 5, edge: 1.4, ek: 0.2, tex: 'chalk', tk: 0.3, turn: 21, sa: 0.62 }), line = n ? at : w * 0.62, k = Math.sqrt(Math.max(0, 1 - ((line - by) / R) ** 2)) * R;
+    e.on(P, () => { const q = own(71); q.flat([[-R * 1.2, -R * 1.3, 1], [R * 1.2, -R * 1.3, 1], [R * 1.2, n ? line : R * 1.4, 1], [0, n ? line + F.hang * w : R * 1.4], [-R * 1.2, n ? line : R * 1.4, 1]], '#c3c0b3', { v: 0, cut: 0, tex: 'chalk', tk: 0.4 });
+      if (h.px > 60) for (let i = -6; i < 8; i++) q.slit([[i * R * 0.2 - R * 0.5, line - 1], [i * R * 0.2 + R * 0.1, line - R * 0.72], [i * R * 0.2 + R * 0.62, line - R * 1.5]], 2, { col: '#96958c', w: () => 1 }); });
+    own(73).slit([[-k * 0.98, line - (n ? 0.5 : 3)], [-k * 0.4, line + (n ? F.hang * w : 5)], [k * 0.3, line + (n ? F.hang * w : 5.6)], [k * 0.99, line - (n ? 1 : 2)]], 4.2, { col: '#4c4e4d', w: thick }); return; }
+  if (kind === 'honey' && n) for (const [a, l] of [[0.2, 0.24], [0.52, 0.26]]) { const y0 = deep * Math.sqrt(1 - a * a) - 1; own(74).slit([[out * w * a, y0], [out * w * (a + 0.12), y0 + w * l * 0.62], [out * w * (a + 0.3), y0 + w * l]], 3.2, { col: LIDS.honey[1], w: hair }); }
+  if (n) ball(kind === 'blue' ? '#eef3ea' : EYE);
+  if (n && kind === 'blue') own(75).piece([...below(w * 0.99, F.ball, deep * 0.62), [w * 0.4, deep * 0.86], [-w * 0.1, deep * 0.9], [-w * 0.5, deep * 0.8]], '#b9dbe4', { v: 0.2, lift: 0, edge: 0, cut: 0, tk: 0.2 }); // they are always about to
+  const hang = F.hang * w, line = n ? at : { harvest: 0.34, blue: 0.72, honey: 0.4, super: 0.5 }[kind] * w, edge = folded(e, w, n ? at : line - w * 0.12, n ? hang : w * 0.22, LIDS[kind], { top: kind === 'super' ? 0.72 : kind === 'harvest' ? 0.94 : 0.8, ink: kind === 'super' ? 4.4 : 3 });
+  if (kind === 'harvest') own(76).slit([[-w * 0.92, line - w * 0.5], [0, line - w * 0.36], [w * 0.9, line - w * 0.52]], 2, { col: '#94591f', w: thick });
+  if (kind === 'honey') for (const [a, dx, dy, up] of n ? [[0.8, 0.46, 0.2, 0.14], [1, 0.56, 0.02, -0.16], [1.12, 0.46, -0.16, -0.5]] : [[0.18, 0.1, 0.24, 0.48], [0.5, 0.24, 0.26, 0.44], [0.8, 0.38, 0.2, 0.28], [1.04, 0.46, 0.08, 0.02]]) { const y0 = n ? line + 1 : line - w * 0.12 + w * 0.2 * (1 - a * a * 0.8); own(77).slit([[out * w * a, y0], [out * w * (a + dx * 0.55), y0 + w * dy], [out * w * (a + dx), y0 + w * up]], 4.4, { col: LIDS.honey[1], w: hair }); }
+  if (kind === 'blue') { own(78, 0, 0, out * 6).piece([[-w * 0.9, -w * 1.0, 1], [-w * 0.3, -w * 1.18], [w * 0.4, -w * 1.2], [w * 0.92, -w * 1.02, 1], [w * 0.86, -w * 0.86, 1], [w * 0.3, -w * 0.98], [-w * 0.3, -w * 0.96], [-w * 0.86, -w * 0.82, 1]], '#4d7686', { v: 0, lift: 1.4, edge: 0.7, ek: 0.4, tk: 0.4 });
+    if (s === 'l') own(79, -w * 0.6, deep * 1.0, 20).piece([[0, -5, 1], [6.4, 7], [5, 14], [0, 16.4], [-5.4, 13.6], [-6.2, 7]], '#5b9ab4', { v: 0.2, lift: 2, edge: 1.1, ek: 0.7, tk: 0.2, cut: 0 }); }
+  if (kind === 'super') { const up = s === 'r' ? -w * 0.36 : 0, q = own(78, 0, up, s === 'r' ? -5 : 5); q.piece([[-w * 1.18, -w * (s === 'r' ? 0.72 : 1.0)], [-w * 0.5, -w * 1.12], [w * 0.4, -w * 1.14], [w * 1.2, -w * (s === 'r' ? 0.92 : 0.7), 1], [w * 1.1, -w * (s === 'r' ? 0.7 : 0.5)], [w * 0.3, -w * 0.72], [-w * 0.5, -w * 0.7], [-w * 1.14, -w * (s === 'r' ? 0.48 : 0.66)]], DARK, { v: 0.1, lift: 2.4, edge: 1, ek: 0.4, tk: 0.5, turn: 20 }); } };
+M.KINDS = Object.keys(M.FACES);
+for (const k of M.KINDS) for (const s of ['l', 'r']) KIT.thing('moon.' + k + '.eye.' + s, { seed: s === 'l' ? 21 : 22, frames: [{ n: 0 }, { n: 1 }, { n: 2 }] }, (h, o) => M.eye(h, k, s, o.n === undefined ? 2 : o.n));
+// her pupil where no engine puts one in: she looks down to the left, at the pond
+M.pupil = (h, kind, s, n = 2, look = [-0.9, 0.6]) => { const { eyes, ball, low, hang, look: L } = M.FACES[kind], [x, y, w, turn] = eyes[s], e = h.at(x, y, 1, turn), at = (n === 2 ? 0 : low * w) + 2, px = look[0] * L.out * w, py = (L.by[0] + (L.by[1] - L.by[0]) * (look[1] + 1) / 2 + (n === 1 ? low * 0.35 : 0)) * w, pts = below(w * 0.97, [ball[0] / 0.97, ball[1]], at), a = pts[pts.length - 1][0];
+  e.on(e.path(e.outline([...pts, [a * 0.6, at + hang * w * 0.7], [0, at + hang * w], [-a * 0.6, at + hang * w * 0.7]], { cut: 0 })), () => { const dot = (a, b, r, col) => e.flat(ell(a, b, r, r, 0, 20), col, { flat: 1, cut: 0, tk: 0 }); if (L.iris) dot(px, py, L.iris[1] * w, L.iris[0]); dot(px, py, L.pupil * w, C.black); if (L.button) for (const [a, b] of [[-0.12, -0.03], [0.12, 0.03]]) dot(px + a * w, py + b * w, w * 0.06, L.button); }); };
+
 /* ---------- when she sulks ---------- */
 // switched off: a dark disc, a rim that still catches some light, and two eyes in it that nobody has switched off
-KIT.thing('moon.off', { seed: 12, frames: [{}, { shut: 1 }] }, (h, o) => { const m = h.piece(ell(0, 0, 100, 100, 0, 24), '#1b3a44', { v: 0, lift: 5, edge: 1.6, ek: 0.5, tex: 'chalk', tk: 0.7, soft: 0.4, turn: 13, amp: 0.6 });
+KIT.thing('moon.off', { seed: 12, frames: [{}, { shut: 1 }, { bare: 1 }] }, (h, o) => { const m = h.piece(ell(0, 0, 100, 100, 0, 24), '#1b3a44', { v: 0, lift: 5, edge: 1.6, ek: 0.5, tex: 'chalk', tk: 0.7, soft: 0.4, turn: 13, amp: 0.6 });
   h.on(m, () => { SEAS.forEach((p, i) => h.flat(p, '#17343e', { flat: 1, tk: 0.5, v: 0, tex: 'chalk' })); });
-  for (const s of ['l', 'r']) { const [x, y, r, rot] = M.EYES[s], e = h.at(x, y, 1, rot), d = r * M.GAP[s][0];
+  if (!o.bare) for (const s of ['l', 'r']) { const [x, y, r, rot] = M.EYES[s], e = h.at(x, y, 1, rot), d = r * M.GAP[s][0];
     if (o.shut) { e.slit([[-r * 0.9, 2], [0, 5], [r * 0.9, 2]], 3.4, { col: '#a9bfae', w: v => Math.pow(Math.sin(Math.PI * clamp(v)), 0.3) }); continue; }
     e.hole([[-r, 0, 1], [-r * 0.8, d * 0.62], [-r * 0.3, d], [r * 0.34, d * 0.98], [r * 0.82, d * 0.56], [r, 0, 1]], q => { q.flat(ell(0, 0, r * 1.2, r), '#efe9cf', { v: 0, cut: 0, tk: 0.3 }); }, { deep: 2.2, cut: 0, col: '#efe9cf' }); } });
 // turned round: nothing is on it but a pin, a thread, and what hangs on the thread
@@ -76,7 +131,7 @@ KIT.thing('moon.cloud', { seed: 41 }, h => { const q = { torn: 0.75, tex: 'roll'
   h.piece([[-140, 44], [-126, 14], [-88, 6], [-62, -14], [-22, -12], [6, 4], [40, -14], [82, -8], [100, 14], [134, 22], [146, 50], [80, 62], [-70, 62]], '#c1d0c6', { ...q, v: 0, lift: 6 });
   h.piece([[-158, 66], [-132, 46], [-96, 42], [-66, 26], [-24, 32], [4, 44], [48, 30], [92, 40], [130, 44], [160, 64], [110, 76], [20, 80], [-90, 78]], '#d6dfcf', { ...q, v: 0.1, lift: 5 }); });
 /* ---------- small ones ---------- */
-const face = (h, half) => { lid(h, M.EYES.l, half && M.LOOKS[0], half ? 0.62 : 0.07); lid(h, M.EYES.r, half && M.LOOKS[0], half ? 0.72 : 0.07); mouth(h); };
-for (const n of ['harvest', 'blue', 'honey', 'paper', 'super']) KIT.thing('moon.pick.' + n, { seed: 12 }, h => { const s = n === 'super' ? 1.12 : 1; if (n === 'honey') disc(h, ['#e9bf7c', '#d6a55e'], { x: 78, y: -58, r: 50, bare: 1, lift: 4 }); if (n === 'paper') { disc(h, ['#d8cfb4', 0], { x: 15, y: -13, bare: 1, lift: 4 }); disc(h, ['#e8e0c8', 0], { x: 7.5, y: -6.5, bare: 1, lift: 2.4 }); } const q = s === 1 ? h : h.at(0, 0, s, 0, { seed: 12 }); disc(q, M.PAPER[n]); face(q, 1); });
+// one of the five with her whole face, for the window in which one of them is chosen
+for (const n of M.KINDS) KIT.thing('moon.pick.' + n, { seed: 12 }, h => { const T = KIT.THINGS['moon.' + n]; T.draw(h.at(0, 0, 1, 0, { seed: T.seed }), {}); for (const s of ['l', 'r']) { const q = h.at(0, 0, 1, 0, { seed: s === 'l' ? 21 : 22 }); M.eye(q, n, s, 2); M.pupil(h, n, s); } mouth(h); });
 
 })(typeof self !== 'undefined' ? self : globalThis);

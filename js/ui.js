@@ -608,7 +608,7 @@
         ? S.flags.moonless
           ? 'The Moon is in your stomach. Press on your stomach when you want to put it back.'
           : over
-            ? `The Moon, ${dist(goal)} away.`
+            ? `The Moon, ${dist(goal)} away${g.adrift() ? ', and drifting back' : ''}.`
             : X.MARK.moon.fly
         : over
           ? far(nx) + ' There is nobody on it.'
