@@ -181,7 +181,7 @@
     if (b.begin && b.begin(n) === false) return false;
     S().flags.bets = [S().flags.bets, b.id].filter(Boolean).join();
     M.now = n;
-    V.say(n.q, b.say(n), n.q.name, 2.8);
+    V.say(n.q, b.say(n), n.q.name, 2.8, true);
     TE.audio.sfx('ribbit', { id: n.q.id });
     return true;
   }
@@ -219,7 +219,7 @@
     if (n.t > 1.4) n.left -= dt; // he has to finish speaking first
     if (n.t > 14 && !n.again && n.left > 5) {
       n.again = true; // perhaps you were busy
-      V.say(n.q, n.b.say(n), n.q.name, 2.8);
+      V.say(n.q, n.b.say(n), n.q.name, 2.8, true);
     }
     const w = n.b.watch && n.b.watch(n, dt);
     if (n.b.patient && n.t <= 0.2) n.left = n.b.secs;

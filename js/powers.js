@@ -553,7 +553,7 @@
   }
   // two: the parts arrive in pairs, and not all at once
   function word(parts, first, two) {
-    const { z } = layout(),
+    const z = V.small(layout().z),
       d = V.dpr,
       probe = V.c;
     probe.save();
@@ -615,12 +615,12 @@
   function drawWords(c) {
     if (!C || !C.words) return;
     const [one, two] = C.words,
-      { x, y } = layout(),
+      { x, y, z: large } = layout(),
       z = one.z,
       t = C.t - OUT,
       fade = C.full < 0 ? 1 : clamp(1 - (C.t - C.full - HOLD + 0.24) / 0.2, 0, 1);
-    C.sumAt = [x, y + z * (TE.paperPage.on ? 2.66 : 2.5), z * 1.14];
-    if (fade <= 0) return;
+    C.sumAt = [x, y + z * (TE.paperPage.on ? 2.66 : 2.5), (V.words ? large : z) * 1.14];
+    if (fade <= 0 || V.words > 1) return;
     drawWord(c, one, x, y, t, fade);
     drawWord(c, two, x, y + z * 1.17, t, fade);
     c.globalAlpha = 1;
@@ -878,7 +878,7 @@
           V.smack(r.x, r.y, r.z * 0.45);
           if (V.t - (p.told || 0) > 0.34) {
             p.told = V.t;
-            V.pop(r.x, r.y - r.z * 0.4, '+' + TE.fmt(p.owed), { size: V.U * 0.033, col: '#dbe8ee', life: 0.75 });
+            V.pop(r.x, r.y - r.z * 0.4, '+' + TE.fmt(p.owed), { size: V.U * 0.033, col: '#dbe8ee', life: 0.75, need: false });
             p.owed = 0;
           }
           A.sfx('zip', { k: p.k++, pan: (r.x / V.W) * 1.2 - 0.6 });

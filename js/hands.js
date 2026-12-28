@@ -871,7 +871,7 @@
     a.ate = 0;
     if (s < 0.05) return;
     purse -= s;
-    V.pop(x, y, '+' + TE.fmt(TE.game.bonus(s)), { size: V.U * 0.042, col: '#fff6d6', life: 1 });
+    V.pop(x, y, '+' + TE.fmt(TE.game.bonus(s)), { size: V.U * 0.042, col: '#fff6d6', life: 1, need: false });
   }
   // Poke him and he goes under, and comes up again when he thinks you have gone.
   const ducking = (q, a) => lerp(sunkTo(q), DEEP, a.duck > 0 ? Math.sin(ramp(a.duck, 0.5) * Math.PI) : 0);

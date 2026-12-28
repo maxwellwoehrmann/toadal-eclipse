@@ -866,6 +866,7 @@
       makeWay(false);
     }
   }
+  const WHOLE = { whole: true };
   function drawCard(c, W, H, U) {
     const L = P.now;
     if (!L || !L.z) return;
@@ -914,10 +915,10 @@
       tag = paid(L.r);
     if (TE.paperPairs.title(c, L, hush, y, L.p.name, fit(L.p.name, big) * k1, tag, fit(tag, small), k2, small)) return;
     c.globalAlpha = clamp((t - 0.04) / 0.08, 0, 1) * hush;
-    V.text(c, L.x, y, L.p.name, fit(L.p.name, big) * k1, '#ffe27a');
+    V.text(c, L.x, y, L.p.name, fit(L.p.name, big) * k1, '#ffe27a', undefined, 0, WHOLE); // a card, and that is what it is there for
     if (k2 > 0) {
       c.globalAlpha = k2 * hush;
-      V.text(c, L.x, y + small * 1.25, tag, fit(tag, small), L.r.n ? '#fff6d6' : '#d6f7c0');
+      V.text(c, L.x, y + small * 1.25, tag, fit(tag, small), L.r.n ? '#fff6d6' : '#d6f7c0', undefined, 0, WHOLE);
     }
     c.globalAlpha = 1;
   }

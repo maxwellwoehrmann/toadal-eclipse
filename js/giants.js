@@ -1543,7 +1543,8 @@
   }
   function drawSign(c, W, H, U) {
     if (!sign) return;
-    const z = clamp(U * 0.036, 15, 25),
+    const large = clamp(U * 0.036, 15, 25),
+      z = V.words ? Math.max(13, large * 0.8) : large, // it is to be pressed, so it stays large enough for that, and where it can be pressed is as large as ever
       up = Math.min(1, sign.t / 0.22) * Math.min(1, (sign.secs - sign.t) / 0.25),
       bob = V.calm ? 0 : Math.sin(V.t * 3.2) * z * 0.12,
       n = sign.can ? '' : TE.fmt(R().need(sign.kind)),
@@ -1561,7 +1562,7 @@
     y = Math.max(y, roof(x, w * 0.5) + h * 1.1);
     y = TE.paperPage.hang(x, y, w, h);
     const k = up * TE.paperPage.hold(sign, x - w / 2, y - h, x + w / 2, y + z * 0.6);
-    Object.assign(sign, { x, y: y - h / 2, w: k > 0 ? w : 0, h });
+    Object.assign(sign, { x, y: y - h / 2, w: k > 0 ? (w * large) / z : 0, h: (h * large) / z });
     if (k <= 0) return c.restore();
     c.translate(x, y + bob);
     c.scale(V.calm ? 1 : past(k), V.calm ? 1 : past(k));
@@ -1656,7 +1657,7 @@
       hurrah(co);
       A.sfx('ribbit', { id: q.id, pan: pan(q.x), v: 0.6 });
       if (co.ready) return void offer(q.id, 7);
-      V.pop(q.x, q.base - (tall(q) - q.hide) * q.size - V.U * 0.05, `${TE.fmt(R().mass(q.id))} of ${TE.fmt(R().need(q.id))}`, { size: V.U * 0.036, life: 1.5, rise: 0.04 });
+      V.pop(q.x, q.base - (tall(q) - q.hide) * q.size - V.U * 0.05, `${TE.fmt(R().mass(q.id))} of ${TE.fmt(R().need(q.id))}`, { size: V.U * 0.036, life: 1.5, rise: 0.04, need: true });
     }
   });
   TE.answers.inOrder();
@@ -1832,8 +1833,8 @@
     const n = G().derived.toad[q.id] ? G().derived.toad[q.id].giga : 0,
       U = V.U,
       y = q.base - (tall(q) - q.hide) * q.size - U * 0.03;
-    if (q.id === 'surinam') return V.pop(q.x, y, `${TE.fmt(G().derived.births)} toads a second`, { size: U * 0.05, col: GOLD, life: 2.8, rise: 0.02 });
-    if (n >= 1) V.pop(q.x, y, `${TE.fmt(n)} a second`, { size: U * (big ? 0.066 : 0.056), col: GOLD, life: 3, rise: 0.02 });
+    if (q.id === 'surinam') return V.pop(q.x, y, `${TE.fmt(G().derived.births)} toads a second`, { size: U * 0.05, col: GOLD, life: 2.8, rise: 0.02, need: true });
+    if (n >= 1) V.pop(q.x, y, `${TE.fmt(n)} a second`, { size: U * (big ? 0.066 : 0.056), col: GOLD, life: 3, rise: 0.02, need: true });
   }
 
   /* ---------- the story, moment by moment ---------- */

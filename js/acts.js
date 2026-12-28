@@ -220,19 +220,22 @@
       U = V.U;
     if (t.auto) return V.pop(at.x, at.y, '+' + TE.fmt(p.n), { size: U * 0.045, col: GOLD, life: 1.4 });
     const rise = V.calm ? 0.12 : 0.02, // in Calm the sum goes up instead of away, and the words go with it
-      size = U * 0.078,
+      large = U * 0.078,
+      size = V.words ? V.small(large) : large,
+      k = size / large,
       paper = TE.paperPage.on, // there the words are on strips, which take more room, and all three go where nothing else is
-      room = (w, low, must) => TE.paperPage.clear(at.x, at.y, Math.max(size * 1.8, w.length * U * 0.0145 + U * 0.03), w ? size * 1.5 + U * 0.075 : size, low, must);
+      room = (w, low, must) => TE.paperPage.clear(at.x, at.y, Math.max(size * 1.8, (w.length * U * 0.0145 + U * 0.03) * k), w ? size * 1.5 + U * 0.075 * k : size, low, must);
     let word = (t.word !== undefined ? t.word : p.score >= 0.97 ? pick(BEST) : p.score >= 0.8 ? pick(GOOD) : '') || '',
       why = t.best && t.q.best && WHY[t.q.best] ? '×2 ' + WHY[t.q.best] : '',
-      col = GOLD,
-      y = paper ? room(word, why ? size * 1.1 : size * 0.2, !!(word && why)) : at.y;
+      col = GOLD;
+    if (V.words > 1) word = why = ''; // the sum, and that is all
+    let y = paper ? room(word, why ? size * 1.1 : size * 0.2, !!(word && why)) : at.y;
     if (y === null) {
       // no room for all three above your mouth: the reason is worth more than the praise
       [word, why, col] = [why, '', CREAM];
       y = room(word, size * 0.2);
     }
-    TE.ui.owe(p.n)(at.x, y, { size, wait: 0.62, up: 0.03 });
+    TE.ui.owe(p.n)(at.x, y, { size: large, wait: 0.62, up: 0.03 });
     const said = word && V.pop(at.x, y - size * (paper ? 1.5 : 1.05), word, { size: U * 0.05, col, life: V.calm ? 1.6 : 1.9, rise });
     TE.paperPage.bound(said, why && V.pop(at.x, y + size * (paper ? 0.86 : 0.72), why, { size: Math.max(14, U * 0.036), col: CREAM, life: 1.5, rise }));
   }
@@ -411,7 +414,7 @@
     const at = a.length ? a : V.gliders.length && p.kind === 'flying' ? V.gliders : [V.hero],
       x = at.reduce((n, q) => n + q.x, 0) / at.length,
       y = Math.min(...at.map(q => q.y - q.size * 1.05));
-    V.after(0.7, () => shut() || V.pop(x, y, '+' + TE.fmt(p.n), { size: V.U * 0.04, col: GOLD, life: 1.2 }));
+    V.after(0.7, () => shut() || V.pop(x, y, '+' + TE.fmt(p.n), { size: V.U * 0.04, col: GOLD, life: 1.2, need: false }));
   }
 
   V.join('step', step);

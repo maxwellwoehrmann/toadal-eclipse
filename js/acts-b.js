@@ -522,8 +522,11 @@
     if (a <= 0) return;
     c.globalAlpha = a;
     V.text(c, x, top, '+' + TE.fmt(n), zz, MINT);
-    V.text(c, x, top + zz * 0.62, n === 1 ? 'common toad' : 'common toads', zz * 0.44, CREAM, 0.26, 800);
-    if (s.cast.recruits) V.text(c, x, top + zz * 1.12, `and ${TE.fmt(s.cast.recruits)} recruits`, zz * 0.4, CREAM, 0.26, 800);
+    if (V.words < 2) {
+      const down = V.words ? V.small(zz * 0.44) * 1.25 : zz * 0.62; // from one line to the next
+      V.text(c, x, top + down, n === 1 ? 'common toad' : 'common toads', zz * 0.44, CREAM, 0.26, 800);
+      if (s.cast.recruits) V.text(c, x, top + (V.words ? down * 2 : zz * 1.12), `and ${TE.fmt(s.cast.recruits)} recruits`, zz * 0.4, CREAM, 0.26, 800);
+    }
     c.globalAlpha = 1;
   }
   V.join(
@@ -1705,7 +1708,7 @@
       beat = V.calm ? 0 : Math.exp(-s.kick * 9),
       z = U * (0.07 + 0.005 * s.round) * (1 + 0.25 * beat);
     c.globalAlpha = ramp(s.t, 0.4, 0.55);
-    V.text(c, x, y + r * 1.02 + z * 0.92, '+' + TE.fmt(Math.max(1, Math.round(s.show))), z, GOLD);
+    V.text(c, x, y + r * 1.02 + V.small(z) * 0.92, '+' + TE.fmt(Math.max(1, Math.round(s.show))), z, GOLD);
     c.globalAlpha = 1;
   }
   function guest(c, s, q, i, lit) {
@@ -2824,7 +2827,7 @@
       // when the sum has gone to join the others, this is where it was
       const k = ramp(s.t, s.end + 0.66, s.end + 0.9) * (1 - ramp(s.t, s.end + 2.1, s.end + 2.5));
       c.globalAlpha = k;
-      if (k > 0)
+      if (k > 0 && V.words < 2)
         V.text(c, x, y + U * (0.03 - 0.012 * eOut(ramp(s.t, s.end + 0.6, s.end + 2.5))), 'you may breathe now', clamp(U * 0.05, 19, 44), GOLD);
       c.globalAlpha = 1;
     }
@@ -2852,7 +2855,7 @@
       z = Math.min(r * 0.46, (r * 1.55 * 1.9) / text.length);
     if (TE.paperActs1.sum(c, x, y, text, z, a * ramp(s.t, 1.2, 2), CREAM)) return;
     c.globalAlpha = a * ramp(s.t, 1.2, 2.4) * (0.5 + 0.28 * s.k + 0.15 * b);
-    V.text(c, x, y + z * 0.34, text, z, CREAM, 0.16);
+    V.text(c, x, y + V.small(z) * 0.34, text, z, CREAM, 0.16);
     c.globalAlpha = 1;
   }
   // They have all shut their eyes, and there is a lot of air in their cheeks.
