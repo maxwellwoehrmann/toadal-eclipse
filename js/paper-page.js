@@ -753,8 +753,8 @@
      Large lines (a word, what an act has been worth, a sum that waits before it goes to be counted) never lie on each other, nor under the slips with the weather, how far
      you have got, or what the narrator says, nor on how long your run is. Whoever was there first stays. Whoever comes later goes to the nearest place that is free and
      stays there for as long as it is. A sum that has left for the count goes behind all of them, and so does whatever somebody in the pond says: that waits. */
-  const lines = new Map(), // whose it is -> { l, t, r, b, no: who came first, at: in which frame, going, again: writes it once more }
-    frame = { t: -1, n: 0, hud: null, said: [] },
+  const lines = new Map(), // whose it is -> { l, t, r, b, no: who came first, at: in which frame, going, soon: will be gone, again: writes it once more }
+    frame = { t: -1, n: 0, hud: null, said: [], sign: null }, // sign: the one over a giant
     IN = 0.42, // how far a strip goes on beyond its letters
     long = new Map();
   let born = 0,
@@ -841,7 +841,7 @@
       own = lines.get(who),
       first = who._no === undefined;
     if (first) who._no = alone ? 0 : ++born;
-    for (const [k, q] of lines) if (k !== who && !q.going && (q.no < who._no || alone)) list.push([q.l, q.t, q.r, q.b]);
+    for (const [k, q] of lines) if (k !== who && !q.going && !q.soon && (q.no < who._no || alone)) list.push([q.l, q.t, q.r, q.b]);
     const low = TE.scene.H - b - 4,
       mouth = who._bound ? [] : yours(); // nor across your mouth, if there is anywhere else
     let d = nearest([...list, ...mouth], y, l, r, a, b, top, low) - y;
@@ -856,9 +856,15 @@
   function clear(x, y, half, a, b) {
     if (!on) return y;
     const at = now(),
-      list = [...hud(), ...[...lines.values()].filter(q => !q.going && q.at >= at - 1).map(q => [q.l, q.t, q.r, q.b])],
+      c = TE.scene.cv.getContext('2d'),
+      list = [...hud(), ...[...lines.values()].filter(q => !q.going && !q.soon && q.at >= at - 1).map(q => [q.l, q.t, q.r, q.b])],
       find = l => nearest(l, y, x - half, x + half, a, b, TE.scene.clear + a, TE.scene.H - b),
-      to = find([...list, ...yours()]);
+      fresh = TE.scene.pops.filter(p => p.rank > 1 && p._no === undefined); // whatever has been said just now, and has not been painted yet
+    for (const { x, y, text, size: z } of fresh) {
+      const w = across(c, String(text), z) + IN * z + 3;
+      list.push([x - w, y - z * 0.98, x + w, y + z * 0.32]);
+    }
+    const to = find([...list, ...yours()]);
     return to === y ? find(list) : to;
   }
   // And then they stay together, whatever your mouth does meanwhile. The sum is the last one that has been sent off.
@@ -876,6 +882,7 @@
     o._seen = TE.scene.t;
     o._out = o._out === undefined ? (shut ? 0 : 1) : clamp(o._out + (shut ? -past : past) / 0.15);
     if (o._out < 1) o.secs += past;
+    if (o._out > 0) frame.sign = [l, t, r, b, at];
     return o._out;
   }
   // A number that rises. It is of one paper as long as it lives, and it leaves by getting smaller. strip: across you, across her, a whole line, and what your
@@ -891,8 +898,8 @@
     const alone = p.rank < 2,
       off = place(c, p, p.x + p.dx, p.y + p.dy, String(p.text), p.size, sign, p.top || 0, alone);
     if (!alone) p.y += off;
-    if (p.t > p.life * 0.9) lines.delete(p); // it is as good as gone
     word(c, p.x + p.dx, p.y + p.dy + (alone ? off : 0), p.text, z, p.col, p._strip === null ? { keep: p } : { keep: p, strip: p._strip });
+    if (p.t > p.life * 0.9 && lines.has(p)) lines.get(p).soon = true; // it is as good as gone, so nobody has to make way for it any more
     return true;
   }
   // Somebody else's number, next to yours: what an act has to say makes way for whatever is hanging there already. o: whose it is, as it remembers how far.
@@ -914,9 +921,23 @@
       const long = line(text, y);
       if (long || y > low()) o = { ...o, strip: long ? 1 : onYou(x, y) ? 2 : 0 };
     }
-    if (c === TE.scene.cv.getContext('2d')) y += noted(c, x, y, text, z, col, o);
+    if (c === TE.scene.cv.getContext('2d')) {
+      if (!o.keep && !o.sum && o.lift !== 0 && o !== spawn) x += past(c, x, y, text, z);
+      y += noted(c, x, y, text, z, col, o);
+    }
     TE.cut.text(c, x, y, text, z, col, o);
     if (o.going) passes(c, x, y, text, z);
+  }
+  // What an act writes under itself, in its own place, goes past the badge with your run on the side where it is nearer, and not underneath.
+  function past(c, x, y, text, z) {
+    const { disc: d, t, W, dpr } = TE.scene;
+    if (!d || Math.abs(t - d.t) > 0.1 || y - z > d.y + d.r || y + z * 0.2 < d.y - d.r) return 0;
+    const m = c.getTransform(),
+      half = across(c, text, z) + d.r + 5;
+    if (m.a !== dpr || m.e || m.f || Math.abs(x - d.x) >= half) return 0;
+    const l = d.x - half,
+      r = d.x + half;
+    return (x < d.x && l > half - d.r) || r + half - d.r > W ? l - x : r - x;
   }
   // Whatever is written on the pond is known to the others. By how much it goes down for that: only a sum that waits does, everybody else has been asked before, or stays.
   function noted(c, x, y, text, z, col, o) {
@@ -991,7 +1012,7 @@
       if (o._at) others.push([o._at[0] - o._at[2] / 2, o._at[1] - o._at[3], o._at[0] + o._at[2] / 2, o._at[1], o]);
     }
     const [open, own] = V.egg ? [[], []] : mouths(),
-      hard = V.egg ? [] : [...hud(), [0, 0, V.hudW, V.hudH], ...open, ...[...lines.values()].filter(q => !q.going && q.at >= at - 1).map(q => [q.l, q.t, q.r, q.b])],
+      hard = V.egg ? [] : [...hud(), [0, 0, V.hudW, V.hudH], ...(frame.sign && frame.sign[4] >= at - 1 ? [frame.sign] : []), ...open, ...[...lines.values()].filter(q => !q.going && !q.soon && q.at >= at - 1).map(q => [q.l, q.t, q.r, q.b])],
       free = (dx, dy) => !hit(hard, dx, dy, 2) && !hit(others, dx, dy, 8);
     let off = s._off;
     if (!off || !free(...off)) {
