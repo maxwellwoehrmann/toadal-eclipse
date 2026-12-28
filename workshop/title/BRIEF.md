@@ -14,7 +14,7 @@ So there are five, each by somebody else, at the same time. The owner looks at t
 
 ## The look
 - Read `workshop/paper/PAPER.md` (all of its rules, and the list of what went wrong before) and look at `workshop/art/paper/screen.png` and `workshop/title/base.png` first. Painted paper, cut with scissors, layers with small hard shadows. No outlines, no gradients that look like CSS, no gloss, no glow, no blur, no rounded rectangles with a border. If it looks like a web page with buttons on it, it is wrong.
-- Letters are cut out of paper as well. On the canvas: `TE.cut.text(c, x, y, text, z, col, {})`. In the page: `class="cut"` with `text-shadow: var(--cut)`, `font-family: var(--fat)`, and the papers `--cut-cream`, `--cut-straw`, `--cut-gold` .. at the top of `css/paper.css`.
+- Letters are cut out of paper as well. On the canvas: `TE.cut.title` (js/paper-page.js) has set the name of the game before; look at what it does. Otherwise `TE.cut.text(c, x, y, text, z, col, {})`. In the page: `class="cut"` with `text-shadow: var(--cut)`, `font-family: var(--fat)`, and the papers `--cut-cream`, `--cut-straw`, `--cut-gold` .. at the top of `css/paper.css`.
 - Pink is only ever a tongue (or a price). Gold only what is rare, large or royal.
 - Words: exactly `New game` or `Continue`, `Settings`, `Guide`, and the name of the game, `Toadal Eclipse`, which has to be on it somewhere, large, in the way of your design. No other text.
 - The first of the three is the one that matters: larger, or nearer, or first. The other two are underneath or behind it in rank.
