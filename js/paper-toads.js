@@ -488,7 +488,7 @@
     }
     if (only && only !== 'front') return void c.restore();
     cape('front', nod);
-    const sits = pose.holds === 'capybara' || pose.holds === 'fox' || pose.holds === 'monstera'; // in front of him or next to him, and not in his arm: a satsuma would be gone under his chin
+    const sits = pose.holds === 'capybara' || pose.holds === 'fox' || pose.holds === 'monstera'; // in front of him, and not in his arm: a satsuma would be gone under his chin
     if (pose.holds && !hangs && !sits) glass(c, h, pose.holds);
     swung('arms', () => put('arms', hangs && has(id + '.L.arms', 'limp' + side) ? 'limp' + side : 'arms', 0, 0, 2, true, 0, hangs ? side : undefined));
     if (A.sac && puff > 0.1) {

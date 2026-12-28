@@ -1217,14 +1217,13 @@
       const id = TE.variants.me() || S.body,
         f = TE.rarepage.frame(id), // both hands and both feet have to be in the picture
         cape = TE.names.caped(S.name),
-        holds = TE.names.holds(S.name),
-        size = Math.min(104 * (FIT[kindOf(id)] || 1) * (id === 'you' ? 1 : 0.95) * TE.paperToads.room(id), Math.min((w / f.w) * 100, TE.paperToads.widest(kindOf(id), w, true)) / (cape ? TE.cape.broader(id) : 1), (w * 50) / (TE.names.reach(kindOf(id), holds) || 1)),
+        size = Math.min(104 * (FIT[kindOf(id)] || 1) * (id === 'you' ? 1 : 0.95) * TE.paperToads.room(id), Math.min((w / f.w) * 100, TE.paperToads.widest(kindOf(id), w, true)) / (cape ? TE.cape.broader(id) : 1)),
         pose = {
           look: { x: Math.sin(t * 0.7) * 0.5, y: -0.2 },
           blink: Math.sin(t * 1.3) > 0.985 ? 1 : 0,
           squash: Math.sin(t * 1.9) * 0.05,
           hats: S.worn,
-          holds,
+          holds: TE.names.holds(S.name),
           cape,
           warts: D.warts,
           t,
