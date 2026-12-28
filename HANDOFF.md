@@ -51,6 +51,11 @@ Work was taken up again on 26 December, on `claude/wonderful-tesla-g16o6u`.
 ## 4. What the owner wants, in their own words
 
 - The road to the Moon: "there was a concrete goal to work towards, that was difficult but visible, and once after hours of work, i finally got there, it opened a whole new world of things to do. [...] **we absolutely must keep that**". And: "the pacing right now feels pretty good". So no price, distance or landmark changes; `node workshop/kit/pace.js <folder>` must say ok (the Moon after 3 to 4.2 hours, the first life 8.5 to 13 minutes).
+- **After the first Moon** (28 December): "the next goal should be to get 100 golden frogs to make a giga golden frog. [...] Likely another 5-7 hours of gameplay", "Every moon catch should give 5 golden frogs/toads. That way it'll take exactly 20 moon catches every time". "The moon on every spit-out need to be much further away to keep up with the exponential growth", and the later genes dear enough that it takes many lives. So:
+  - `X.GOLD` in `js/data.js`: 5 for every Moon, 2% each, 100 for a giga golden frog, always 100. `gild()` in `js/core.js`; it stays in every life (`S.gild`).
+  - `X.FLING`: put back, she lands 3.6 noughts further out and weighs 8 noughts more than last time, and drifts back within 21 minutes; after that she only gets lighter, slowly. Fixed distances did not work: a pond ran past five of them in one good life, or stood in front of one for two hours.
+  - `X.DEAR`: genes above 150 spawn cost far more than their rows say. Below that nothing has changed, and nobody gets further before the first Moon.
+  - `node workshop/kit/moons.js .` plays on after the first Moon and must say ok (5 to 7 hours to the hundredth golden toad). As it is: 5.6 to 6 hours, whether somebody plays all the time, half of the time, or in few long lives; also for ponds from before that had every gene.
 - "phase one being fun off-rip to be playable and marketable. We can flesh out phase two and three later on". Early lives are about "get more flies!".
 - "Don't make the King Queen idea crazy."
 - "no rush, i want quality over urgency", "keep me updated with small lookbooks each step of the way".
@@ -67,6 +72,7 @@ Work was taken up again on 26 December, on `claude/wonderful-tesla-g16o6u`.
 node tools/check.js                      rules and numbers, about 17,000 checks, 15 s
 sh workshop/setup.sh                     once: puts the workshop where its scripts expect it, checks out first and paper beside it
 node workshop/kit/pace.js .              whole games by a bot: how long is the road to the Moon, 2 min
+node workshop/kit/moons.js .             the same bot after the first Moon: how long until there are a hundred golden toads, 1 min
 GAME=$PWD PORT=8160 node workshop/kit/serve.js &     serves a folder
 bash workshop/proto/suite.sh 8160 3      22 page tests in a real browser, about 4 min
 bash workshop/proto/one.sh 8160 still dir/still.js   one test alone (still is real time and fails on a busy machine: run it alone)
