@@ -626,6 +626,9 @@
     LANE = 0.34, // how near us it comes by: in front of the small ones, and behind you
     LIES = [[0, 0], [0.7, -0.24], [0.05, -0.66], [0.8, -0.86], [0.2, -1.2]], // in the reeds, in crates
     PILE = [[-0.76, 0.18], [-1, 0.05], [-0.87, -0.14], [-0.66, -0.18], [-1.03, -0.26], [-0.8, -0.44]]; // on the pad, in toads: right and down
+  // They stand in front of whoever sleeps in the mud next to you, wherever that is: made of paper they do not sit where they did. Those at the very
+  // front of the pond are nearer than your pad.
+  const BYMUD = Math.max(...['purple', 'spadefoot'].flatMap(id => V.SEATS[id].map(p => p[1])).filter(v => v < 0.9)) + 1e-3;
   const wetAt = (x, y) => TE.backdrop.wetAt(S().pond, x / V.W, (y / V.H - V.hz) / (1 - V.hz)); // some ponds are not all water
   const size = v => Math.max(38, V.U * (0.1 + 0.035 * v)),
     onPad = () => Math.max(32, V.hero.size * 0.41),
@@ -700,7 +703,7 @@
     if (b.kind === 'pile') {
       b.z = onPad();
       Object.assign(b, spot(b.i));
-      b.v = 0.77 + b.i * 1e-4; // in front of whoever sleeps in the mud next to you
+      b.v = BYMUD + b.i * 1e-4;
       b.wet = false;
       b.dy = 0;
       b.lean = [0, 0.02, -0.05, 0.03, -0.04, 0.06][b.i];
