@@ -500,6 +500,11 @@
     yield 8.2;
     say('Nobody has seen one since.', 4.6);
     yield 4.8;
+    // The others keep to the places they are going to have (scene.js).
+    A.sfx('small', { secs: 3.6 });
+    go('more', 1, 3.6, t => t);
+    say('He has brought four others.', 4.4);
+    yield 4.6;
     say('Everybody shuffles up. There is room.', 6);
     // and after a while one of them says something
     A.hold(0.5);
@@ -650,12 +655,11 @@
     go('hic', 0, 0.9);
     V.hero.sqv = -9;
     yield 0.8;
+    const all = S.golden + S.gild.m; // the large one was a hundred of them
     say(
-      n === 1
-        ? 'Another golden toad has turned up.'
-        : S.golden > 1500
-          ? `${TE.fmt(S.golden)} golden toads. That is more than anybody ever counted. You can stop now. You do not have to.`
-          : `${TE.fmt(n)} more golden toads. That makes ${TE.fmt(S.golden)}.`,
+      all > 1500
+        ? `${TE.fmt(all)} golden toads. That is more than anybody ever counted. You can stop now. You do not have to.`
+        : `${TE.fmt(n)} more golden toads. That makes ${TE.fmt(S.golden)}${S.gild.lv ? ', and the large one' : ''}.`,
       7
     );
     yield 2;
@@ -706,7 +710,7 @@
       V.syncToads(true);
       S.flags.ending = 2;
       night();
-      F.v = { dark: 0.15, glow: 1, gold: 1 };
+      F.v = { dark: 0.15, glow: 1, gold: 1, more: 1 };
       F.tw = [];
       F.fly = null;
       A.drop('ride');

@@ -35,12 +35,29 @@
     MARK_BONUS: 1.26,
     SETTLED: 3,
     MOON_FLIES: 6.12e27,
-    // What the golden toads that come with every Moon are worth: so much of all flies each. A hundred of them can become one, which is worth half as much again as
-    // they were together and stays for good; the next one takes five times as many (X.MORE).
-    GOLD: { each: 0.02, need: 100, worth: 1.5 },
+    // How many golden toads come with every Moon, and what each of them is worth: so much of all flies. A hundred can become one giga golden frog, which is worth
+    // half as much again as they were together and stays for good. That is twenty Moons, every time.
+    GOLD: { per: 5, each: 0.02, need: 100, worth: 1.5 },
     WISH: 1e26, // a hundred septillion flies (names.js)
     STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032 }
   };
+
+  // A line through some points, both ways in powers of ten; past the last one it goes on as before.
+  const along = (points, v) => {
+    let i = 0;
+    while (i < points.length - 2 && v > points[i + 1][0]) i++;
+    const [[a, b], [c, d]] = [points[i], points[i + 1]];
+    return b + ((v - a) / (c - a)) * (d - b);
+  };
+  // Where the Moon goes when you spit her out, in noughts: so many more metres and so many more flies than it took last time. By then the flies grow by noughts
+  // and not by numbers, so she can be flung as far as you like and somebody will be there within the minute, or not in a week. So she comes back by herself:
+  // she drifts, and she dries, until after so many seconds there is only the least of it left. Whoever is quick meets her a long way out, and nobody waits for ever.
+  // Measured with workshop/kit/moons.js: twenty of them, which is a hundred golden toads, take five to seven hours after the first.
+  X.FLING = { m: [3.6, 0.07], w: [8, 0.15], secs: 1260 };
+  // What a gene costs: what it says in its row up to 150 spawn, which is as far as anybody gets before the first Moon, and a good deal more after that,
+  // or all of them would be bought within two lives of eating her.
+  X.DEAR = [[150, 150], [300, 4000], [1000, 40000], [2000, 2e5], [6000, 2.5e6], [30000, 3e7], [150000, 1.5e8], [1200000, 5e8]].map(p => p.map(Math.log10));
+  X.dear = c => (c <= 150 ? c : Math.pow(10, along(X.DEAR, Math.log10(c))));
 
   /* ---------- the toads ---------- */
   X.TOADS = [

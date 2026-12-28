@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const TE = (root.TE = root.TE || {});
-  const SHORT = ['', 'K', 'M', 'bn', 'T', 'Qa', 'Qi', 'Sx', 'Sp', '\u202foc', 'No', 'Dc', 'Ud', 'Dd', 'Td'];
+  const SHORT = ['', 'K', 'M', 'bn', 'T', 'Qa', 'Qi', 'Sx', 'Sp', '\u202foc', 'No', 'Dc', 'Ud', 'Dd', 'Td', 'Qad', 'Qid', 'Sxd', 'Spd', 'Ocd', 'Nod', 'Vg', 'Uvg', 'Dvg', 'Tvg'];
   const LONG = [
     '',
     'thousand',
@@ -18,7 +18,17 @@
     'decillion',
     'undecillion',
     'duodecillion',
-    'tredecillion'
+    'tredecillion',
+    'quattuordecillion',
+    'quindecillion',
+    'sexdecillion',
+    'septendecillion',
+    'octodecillion',
+    'novemdecillion',
+    'vigintillion',
+    'unvigintillion',
+    'duovigintillion',
+    'trevigintillion'
   ];
   const cut = v => (v >= 100 ? Math.floor(v).toString() : v >= 10 ? (Math.floor(v * 10) / 10).toString() : (Math.floor(v * 100) / 100).toString());
   function split(n) {

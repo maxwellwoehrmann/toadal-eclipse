@@ -2726,17 +2726,24 @@
     goldV = i => (i ? -0.05 + (i % 4) * 0.035 : -0.02),
     // the first one has not arrived until the ending says so
     goldFrom = () => (TE.finale && TE.finale.on && TE.finale.long ? 1 : 0),
-    goldTo = () => Math.min(G().state.golden, 34);
+    // and the other four come in after him, one behind the other
+    goldTo = () => (goldFrom() && !TE.finale.v.more ? 0 : Math.min(G().state.golden, 34)),
+    goldWay = i => (goldFrom() ? clamp(1 - (TE.finale.v.more * 1.3 - (i - 1) * 0.1), 0, 1) : 0),
+    goldSeat = i => {
+      const [x, y, z] = goldAt(i),
+        k = goldWay(i);
+      return k ? [lerp(x, S.W * 1.06, k), y - Math.abs(Math.sin(k * Math.PI * 5)) * S.U * 0.02, z] : [x, y, z];
+    };
   function goldOne(c, i) {
-    const [x, y, z] = goldAt(i);
+    const [x, y, z] = goldSeat(i);
     drawToad(c, 'golden', x, y, z, { look: { x: -0.4, y: 0.1 }, blink: Math.sin(S.t * 0.7 + i * 1.7) > 0.985 ? 1 : 0, sits: i }, S.dpr, 'near', sideOf({ x }));
   }
   function golden(c) {
     const n = TE.light.night,
       from = goldFrom(),
-      laid = TE.paperFx.pools(c, from, goldTo(), goldAt, i => S.play['golden' + i]);
+      laid = TE.paperFx.pools(c, from, goldTo(), goldSeat, i => S.play['golden' + i]);
     for (let i = goldTo() - 1; i >= from; i--) {
-      const [x, y, z] = goldAt(i),
+      const [x, y, z] = goldSeat(i),
         lamp = S.play['golden' + i] ? 1 + S.play['golden' + i].glow : 1;
       if (!laid) c.globalAlpha = Math.min(1, (0.2 + 0.16 * n) * lamp);
       if (!laid) c.drawImage(TE.light.glow('water'), x - z * 1.5 * lamp, y - z * (0.4 + 1.5 * lamp), z * 3 * lamp, z * 3 * lamp);

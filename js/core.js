@@ -72,6 +72,7 @@
       act: { id: '', left: 0, next: 45 },
       moonType: '',
       golden: 0,
+      flung: { at: 0, m: 0, w: 0 }, // when the Moon was put back, and, as powers of ten, how far away she was and what she weighed when she was last eaten
       gild: { lv: 0, m: 0 }, // how many giga golden frogs there are, and how many golden toads went into them. They stay, like the golden toads, in every life
       mum: null,
       uid: 1,
@@ -354,7 +355,10 @@
       return Math.ceil(t);
     }
     const upCost = u => Math.ceil(u.cost * D.upMul),
-      geneCost = q => Math.ceil(q.cost * Math.pow(q.grow || 1, S.genes[q.id] || 0));
+      geneCost = q => {
+        const c = X.dear(q.cost * Math.pow(q.grow || 1, S.genes[q.id] || 0));
+        return c > 1e3 ? +c.toPrecision(2) : Math.ceil(c);
+      };
     const pay = c => {
       if (!(S.flies >= c)) return false;
       S.flies -= c;
@@ -826,8 +830,13 @@
     }
 
     /* ---------- height ---------- */
-    const moonM = () => X.MARK.moon.m * Math.pow(2, S.life.eclipses) * x('moon.near'),
-      moonW = () => X.MOON_FLIES * Math.pow(60, S.life.eclipses) * x('moon.light'),
+    // How far out she is after the first time (X.FLING): 1 when she has just been spat out, and while you still have her, 0 when she has come back as far as she will.
+    const flung = () => (S.flags.moonless ? 1 : Math.max(0, Math.min(1, 1 - (S.life.secs - S.flung.at) / X.FLING.secs))),
+      noughts = (from, [most, least]) => Math.pow(10, from + least + (most - least) * flung()),
+      farNow = () => (S.life.eclipses ? noughts(S.flung.m, X.FLING.m) : X.MARK.moon.m),
+      heavyNow = () => (S.life.eclipses ? noughts(S.flung.w, X.FLING.w) : X.MOON_FLIES),
+      moonM = () => farNow() * x('moon.near'),
+      moonW = () => heavyNow() * x('moon.light'),
       topMark = moonM; // you cannot stretch past the Moon until you have dealt with it
     const LADDER = X.MARKS.filter(m => m.id !== 'moon').concat(X.BEYOND);
     function checkMarks() {
@@ -866,10 +875,9 @@
     const isReady = () => D.reach >= moonM() && S.run.made >= moonW(); // long enough, and heavier than the Moon, or pulling would only lift you up
     function eatMoon() {
       if (!isReady()) return false;
+      S.flung = { at: S.life.secs, m: Math.log10(farNow()), w: Math.log10(heavyNow()) }; // where she was is where the next one is measured from
       S.life.eclipses++;
-      let a = 1,
-        b = 2;
-      for (let i = 1; i < S.life.eclipses; i++) [a, b] = [b, a + b];
+      const a = X.GOLD.per;
       S.golden += a;
       S.moonType = '';
       S.flags.moonless = 1;
@@ -880,7 +888,7 @@
       return a;
     }
     // A hundred golden toads become one giga golden frog. It takes exactly as many as it needs, and leaves the others where they are.
-    const goldNeed = () => X.GOLD.need * Math.pow(X.MORE, S.gild.lv);
+    const goldNeed = () => X.GOLD.need;
     function gild() {
       const n = goldNeed();
       if (S.golden < n) return false;
@@ -892,6 +900,8 @@
       return true;
     }
     function putBack(type) {
+      S.flung.at = S.life.secs;
+      S.flung.w = Math.max(S.flung.w, Math.log10(S.run.made + 1)); // what you have grown by with her inside you does not count
       S.flags.moonless = 0;
       S.moonType = X.MOON[type] ? type : '';
       recalc();

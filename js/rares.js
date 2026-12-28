@@ -1276,6 +1276,10 @@
       if (!has(AB, k)) delete S.giga[k];
       else S.giga[k] = { ...q, n: num(q.n, 0, LOTS), m: num(q.m, 0, LOTS), o: whole(q.o, 0, LOTS), k: whole(q.k, 0, 999), lv: whole(q.lv, 1, 999) };
     }
+    S.flung = { at: num(table(S.flung).at, 0, LOTS), m: num(table(S.flung).m, 0, 290), w: num(table(S.flung).w, 0, 290) };
+    if (S.life.eclipses && !S.flung.m)
+      // from before she was flung: as if she had been put back just now
+      S.flung = { at: S.life.secs, m: Math.log10(Math.max(4e8, num(S.life.best, 0, 1e290))), w: Math.log10(Math.max(X.MOON_FLIES, num(S.life.made, 0, 1e290))) };
     S.gild = { lv: whole(table(S.gild).lv, 0, 99), m: num(table(S.gild).m, 0, LOTS) };
     S.cool = table(S.cool);
     for (const k in S.cool) if (!((S.cool[k] = num(S.cool[k], 0, 1e3)) > 0)) delete S.cool[k];

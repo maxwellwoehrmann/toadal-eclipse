@@ -21,6 +21,7 @@ const STYLES = {
   mixed: { lps: 1.6, from: 0.35, specials: 0.5, croak: 0.4, pay: 1, susan: 0.2, casts: 0.2, keen: 45, pour: 3 },
   idle: { lps: 1.5, from: 0.06, specials: 0.1, croak: 0.05, pay: 1, susan: 0, casts: 0.02, keen: 0, pour: 5 }
 };
+// stay: how many times the spawn it has already laid it wants to lay before it starts again: 0.2, or 2 for somebody who has few lives and long ones
 // What it can be told to leave alone, to see what each of them is good for: no: ['box', 'egg', 'lead', 'recruit', 'giga', 'cast']
 function seedRandom(seed) {
   let s = seed >>> 0 || 1;
@@ -305,7 +306,7 @@ function play(o) {
       if (D.canMeta && !o.noMeta) {
         const rate = Math.log(1 + D.spawnNow / Math.max(6, S.laid)) / (S.run.secs + 60);
         if (rate > bestRate) bestRate = rate;
-        if (D.spawnNow >= Math.max(4, S.laid * 0.2) && rate < bestRate * 0.985 && S.run.secs > 240) {
+        if (D.spawnNow >= Math.max(4, S.laid * (o.stay || 0.2)) && rate < bestRate * 0.985 && S.run.secs > 240) {
           g.metamorphose();
           if (o.onEgg) o.onEgg(g);
           if (o.refund) g.refund();
