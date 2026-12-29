@@ -58,16 +58,17 @@
   X.ORBIT = {
     legs: [
       { secs: 5400, pull: 24, leg: 22 },
-      { secs: 4500, pull: 16, leg: 12 },
-      { secs: 4800, pull: 16, leg: 12 },
       { secs: 5100, pull: 16, leg: 12 },
-      { secs: 7100, pull: 16, leg: 12 },
-      { secs: 8800, pull: 16, leg: 12 },
-      { secs: 10000, pull: 16, leg: 12 },
-      { secs: 12400, pull: 22, leg: 16 },
-      { secs: 11600, pull: 16, leg: 12 }
+      { secs: 5400, pull: 16, leg: 12 },
+      { secs: 5400, pull: 16, leg: 12 },
+      { secs: 7800, pull: 16, leg: 12 },
+      { secs: 9600, pull: 16, leg: 12 },
+      { secs: 10600, pull: 16, leg: 12 },
+      { secs: 12800, pull: 22, leg: 12 },
+      { secs: 12000, pull: 16, leg: 8 }
     ],
     least: 0.6,
+    back: 3, // where you have been before, the last stretch costs so many noughts less than what the last one took
     slow: 0.25,
     most: 0.4,
     gap: 24
