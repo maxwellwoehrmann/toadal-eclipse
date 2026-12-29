@@ -1,4 +1,5 @@
 /* Toadal Eclipse: there is nothing, and he is in the middle of it (js/void.js). Only the menu and the sound have stayed, and a way in. */
 #game.adrift.hushed #corner, html.paper #game.adrift.hushed #corner { opacity: 1; transform: none; pointer-events: auto; }
 #goIn { position: absolute; left: 50%; bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px)); translate: -50% 0; z-index: 12; min-width: 148px; }
-#game.adrift.hushed #pond #voice:not(.grand) { bottom: 108px; top: auto; }
+/* Every line lies between him and the way in, the large one as well: what goes round in his stomach is what one should see */
+#game.adrift.hushed #pond #voice, #game.adrift.hushed #pond #voice.grand { top: auto; bottom: max(104px, calc(env(safe-area-inset-bottom) + 96px)); }

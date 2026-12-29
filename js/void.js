@@ -56,7 +56,7 @@
   // As large as the very first line was, and above his head, hats and all.
   function grand(t, secs) {
     const h = V.hero,
-      top = N.stage === 'void' ? spots.void().top : whereOn(h, 'top', h, 8 + tall(h.hats)).y;
+      top = whereOn(h, 'top', h, 8 + tall(h.hats)).y;
     $('#pond').style.setProperty('--head', Math.round(V.H - Math.max(top, V.H * 0.13)) + 'px');
     U.hush();
     U.voice(t, { p: 9, secs, grand: 1 });
@@ -191,9 +191,9 @@
     },
     void() {
       const { W, H, U } = V,
-        z = Math.min(U * 0.56, H * 0.37) * (0.74 / wide()),
-        y = H * 0.48;
-      return { x: W / 2, y: y + z * 0.5, z, mid: y, top: y - z * Math.min(high() - 0.4, 1.5) };
+        z = Math.min(U * 0.56, H * 0.35) * (0.74 / wide()),
+        y = H * 0.44; // whatever is said lies well below him, or it would lie on his stomach (void.css)
+      return { x: W / 2, y: y + z * 0.5, z, mid: y };
     }
   };
   const put = q => Object.assign(V.hero, { x: q.x, y: q.y, size: q.z }),
