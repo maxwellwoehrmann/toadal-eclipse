@@ -333,7 +333,8 @@
     }
   }
   // All of it: the dark, her light, she, you, and the ground, which has grass on it and your leaf.
-  function scene(c, W, H, U, t, id, hats) {
+  // who: whom he stands in front of. Behind the Sun there is no light but its own, and it is warmer.
+  function scene(c, W, H, U, t, id, hats, who) {
     const E = L().eclipse,
       x = W / 2,
       y = H * 0.43,
@@ -347,9 +348,10 @@
       col = E.black;
     c.fillStyle = col;
     c.fillRect(0, 0, W, H);
-    hers(c, x, y, r, U, t, L().hers);
+    hers(c, x, y, r, U, t, who === 'sun' ? L().hers.map((v, i) => TE.draw.mix(v, '#e8862a', [0.34, 0.42, 0.5][i] || 0.5)) : L().hers);
     rays(c, x, y, r, U, t);
-    if (!P.moon(c, x, y, r, 3)) TE.paperPond.disc(c, x, y, r, V.dpr);
+    if (who === 'sun') TE.planets.draw(c, 'sun', x, y, (r * 1.06) / TE.planets.size('sun'), { bare: 1, dpr: V.dpr });
+    else if (!P.moon(c, x, y, r, 3)) TE.paperPond.disc(c, x, y, r, V.dpr);
     const q = black(id, hats, big, col);
     c.drawImage(q.cv, x - q.x, foot - q.y, q.cv.width / V.dpr, q.cv.height / V.dpr);
     c.fillStyle = col;
@@ -387,18 +389,18 @@
     c.fill();
   }
   // She moves so slowly that twelve pictures a second are enough. k: how far the dark has come. from: where it comes from, and where it goes
-  P.eclipse = (c, k, W, H, U, id, hats, from) => {
+  P.eclipse = (c, k, W, H, U, id, hats, from, who) => {
     if (!P.on) return false;
     const { dpr } = V,
       w = Math.round(W * dpr),
       h = Math.round(H * dpr),
       n = V.calm ? 0 : Math.floor(V.t * L().eclipse.often);
-    if (!film || film.cv.width !== w || film.cv.height !== h) film = { cv: make(w, h), n: -1 };
+    if (!film || film.cv.width !== w || film.cv.height !== h || film.who !== who) film = { cv: make(w, h), n: -1, who };
     if (film.n !== n) {
       film.n = n;
       const z = film.cv.getContext('2d');
       z.setTransform(dpr, 0, 0, dpr, 0, 0);
-      scene(z, W, H, U, n / L().eclipse.often, id, hats);
+      scene(z, W, H, U, n / L().eclipse.often, id, hats, who);
     }
     if (k >= 1) {
       c.drawImage(film.cv, 0, 0, W, H);

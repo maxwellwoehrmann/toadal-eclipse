@@ -27,7 +27,7 @@
     moon: { size: 1, col: '#f3e4b2', sea: '#e2cd95', halo: 1, reach: 1 },
     // she knows that you are looking
     venus: {
-      ...{ size: 1, col: '#ecc98f', sea: '#dcae6c', light: ['#f0b878', 0.4], halo: 1, reach: 1.05 },
+      ...{ size: 1, col: '#ecc98f', sea: '#dcae6c', light: ['#f0b878', 0.4], halo: 1, reach: 1.35 },
       ...{ eyes: { l: [-45, -10, 28, -6], r: [25, -17, 29, 9] }, ball: [0.05, 0.84], low: 0.4, hang: 0.12, look: { iris: ['#7a5a2a', 0.46], pupil: 0.26, by: [0.32, 0.48], out: 0.42 } },
       ...{ lid: ['#cf9450', '#5a3418'], lash: 1, mouth: [-28, 44, -12, 46.5, 6, 43] }
     },
@@ -46,7 +46,7 @@
     },
     // it has asked whether you know who it is
     jupiter: {
-      ...{ size: 1.3, col: '#dcb88e', sea: '#b98258', light: ['#e0a878', 0.4], halo: 1.3, reach: 2.35 },
+      ...{ size: 1.3, col: '#dcb88e', sea: '#b98258', light: ['#e0a878', 0.4], halo: 1.45, reach: 2.35, behind: 1 }, // behind: its moons never go by in front of it
       ...{ eyes: { l: [-60, -22, 33, 0], r: [38, -30, 35, 4] }, ball: [0, 0.82], low: 0.32, hang: 0, look: { iris: ['#6b3f22', 0.36], pupil: 0.19, by: [0.24, 0.38], out: 0.5 } },
       ...{ lid: ['#c08a5e', '#4a2a16'], brow: ['#7a4a2a', 0.98, -0.12], mouth: [-46, 58, -16, 54, 16, 57] },
       moons: [
@@ -71,14 +71,14 @@
     },
     // it did not expect anybody
     neptune: {
-      ...{ size: 0.92, col: '#4a78b0', sea: '#3a6299', light: ['#4f86c8', 0.55], halo: 1, reach: 1.75 },
+      ...{ size: 0.92, col: '#4a78b0', sea: '#3a6299', light: ['#4f86c8', 0.55], halo: 1, reach: 1.75, behind: 1 },
       ...{ eyes: { l: [-34, 0, 19, -14], r: [22, -5, 20, 16] }, ball: [0.3, 0.98], low: 0.55, hang: 0.08, look: { iris: ['#1d3a66', 0.56], pupil: 0.32, by: [0.44, 0.66], out: 0.36 } },
       ...{ lid: ['#3c669f', '#16294a'], mouth: [-14, 38, -5, 36, 5, 38] },
       moons: [{ r: 160, flat: 0.22, tilt: 22, secs: -37, at: 0.3, size: 8 }]
     },
     // it has been up since before there were mornings
     sun: {
-      ...{ size: 1.4, col: '#f2b53a', sea: '#e59a24', light: ['#f0b23c', 0.62], halo: 1.42, reach: 1.75, ring: 172 },
+      ...{ size: 1.4, col: '#f2b53a', sea: '#e59a24', light: ['#f2a93c', 0.8], halo: 1.75, reach: 1.95, ring: 172 },
       ...{ eyes: { l: [-52, -14, 33, 2], r: [32, -20, 34, 6] }, ball: [0.05, 0.86], low: 0.36, hang: 0.08, look: { iris: ['#8a4a12', 0.4], pupil: 0.22, by: [0.3, 0.46], out: 0.44 } },
       ...{ lid: ['#dc8f22', '#6a3a0c'], mouth: [-34, 52, -10, 50, 16, 53] }
     },
@@ -330,7 +330,8 @@
     disc(c, x + z * 0.16, y - z * 0.16, z * 0.82, z * 0.82, '#d9cdb2');
   }
   function draw(c, id, x, y, r, o = {}) {
-    const q = LOOK[id];
+    const q = LOOK[id],
+      q0 = q;
     if (!q) return false;
     const m = c.getTransform(),
       dpr = o.dpr || Math.hypot(m.a, m.b) || 1;
@@ -347,7 +348,7 @@
       goes = front =>
         moons.forEach((q, i) => {
           const [a, b, near] = round(q, o.t || 0);
-          if (near === front) small(c, id, i, (a * r) / 100, (b * r) / 100, r, dpr);
+          if ((near && !q0.behind) === front) small(c, id, i, (a * r) / 100, (b * r) / 100, r, dpr);
         });
     c.save();
     c.translate(x, y);

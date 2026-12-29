@@ -52,11 +52,12 @@
     if (V.hero) V.hop(V.hero, 1);
   } // it can be reached; nothing happens until you decide
 
+  // F.who: what is being eaten. The Moon the first time has an ending of her own, and nobody else has one like it.
   function drawMoon(c, x, y, r) {
+    if (F.who !== 'moon') return void TE.planets.draw(c, F.who, x, y, r, F.how);
     if (F.long && TE.paperEnd.moon(c, x, y, r, F.v.look > 0.66 && F.v.ride > 0 ? 2 : F.v.look > 0.15 ? 1 : -1)) return;
     if (TE.paperEnd.her(c, x, y, r)) return;
     c.drawImage(TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
-    V.herEyes(c, S.moonType, x, y, r);
   }
   function halo(c, x, y, r, col, k) {
     if (TE.paperEnd.on) return; // light is sheets
@@ -229,7 +230,7 @@
   function eclipse(c, W, H, Un) {
     const k = F.v.ecl;
     if (!(k > 0)) return;
-    if (TE.paperEnd.eclipse(c, k, W, H, Un, S.body, S.worn, F.v.dark > 0 ? null : F.moonAt)) return void (F.v.title > 0 && TE.paperPage.ending(c, k * clamp(F.v.title, 0, 1), W, H, Un * 0.27, Un));
+    if (TE.paperEnd.eclipse(c, k, W, H, Un, S.body, S.worn, F.v.dark > 0 ? null : F.moonAt, F.who)) return void (F.v.title > 0 && TE.paperPage.ending(c, k * clamp(F.v.title, 0, 1), W, H, Un * 0.27, Un));
     c.globalAlpha = k;
     c.fillStyle = '#04141a';
     c.fillRect(0, 0, W, H);
@@ -251,7 +252,7 @@
       c.fill();
     }
     c.restore();
-    drawMoon(c, x, y, r);
+    F.who === 'sun' ? TE.planets.draw(c, 'sun', x, y, (r * 1.08) / TE.planets.size('sun'), { bare: 1 }) : drawMoon(c, x, y, r);
     const z = r * 1.52,
       { cv, half, up } = silhouette();
     c.drawImage(cv, x - z * half, y + r * 1.0 - z * up, z * 2 * half, z * 1.7 + (up - 1.45) * z);
@@ -292,6 +293,7 @@
   }
   V.join('pose', (q, pose) => {
     if (F.on && F.v.eyes > 0) pose.wide = Math.max(pose.wide || 0, F.v.eyes);
+    if (F.on && F.v.gape > 0 && q.hero) pose.open = Math.max(pose.open || 0, F.v.gape);
   });
   // From the gulp onwards it is the middle of the night, and the only light is inside you.
   const night = () => {
@@ -300,6 +302,7 @@
 
   // The tongues on their way to her, and with her. Out of paper they go behind the reeds in front.
   function reaching(c) {
+    if (F.fall) return falling(c);
     const [mx, my, r] = moonXY();
     if (F.v.reach > 0 && !(F.v.pull >= 1)) {
       const at = F.moonAt || [mx, my, r];
@@ -502,10 +505,10 @@
     say('Nobody has seen one since.', 4.6);
     yield 4.8;
     // The others keep to the places they are going to have (scene.js).
-    A.sfx('small', { secs: 3.6 });
-    go('more', 1, 3.6, t => t);
-    say('He has brought four others.', 4.4);
-    yield 4.6;
+    A.sfx('small', { secs: 4.8 });
+    go('more', 1, 4.8, t => t);
+    say('He has brought nine others.', 5);
+    yield 5.4;
     say('Everybody shuffles up. There is room.', 6);
     // and after a while one of them says something
     A.hold(0.5);
@@ -626,8 +629,177 @@
     A.sfx('back');
     return false;
   }
-  // Every one after the first is quicker. You know how it goes.
-  function* again() {
+  /* ---------- everybody after her ---------- */
+  // How each of them comes down. k: 0 to 1, evenly, over secs. a: where it hangs, b: where it is when it sits on your nose, both { x, y }. z: { W, H, U, r: its own radius }.
+  // Gives back [x, y, how it looks (planets.js, draw)]. knocks: when it runs into something. None of them gets any larger on the way.
+  const wave = (k, n) => Math.sin(k * Math.PI * n),
+    between = (list, k) => {
+      let i = 0;
+      while (i < list.length - 2 && k > list[i + 1][0]) i++;
+      const [p, q] = [list[i], list[i + 1]],
+        e = soft(clamp((k - p[0]) / (q[0] - p[0]), 0, 1));
+      return [lerp(p[1], q[1], e), lerp(p[2], q[2], e)];
+    };
+  const FALLS = {
+    moon: { secs: 2.4, at: (k, a, b) => [lerp(a.x, b.x, soft(k)), lerp(a.y, b.y, soft(k)), {}] },
+    // She lets herself be fetched, and takes the long way round.
+    venus: {
+      secs: 4.4,
+      at: (k, a, b, z) => [lerp(a.x, b.x, soft(k)) + wave(k, 1.5) * z.U * 0.13 * (1 - k), lerp(a.y, b.y, Math.pow(soft(k), 1.25)), { turn: 0.2 * wave(k, 2.5) * (1 - k * 0.6), lid: k < 0.7 ? 'low' : 'shut' }]
+    },
+    // It is thrown about, and it is not going to pretend otherwise.
+    mars: {
+      secs: 4.2,
+      knocks: [0.16, 0.42, 0.68],
+      at: (k, a, b, z) => {
+        const wide = Math.min(z.W * 0.34, z.U * 0.42),
+          s = Math.cos(k * Math.PI * 3.85 - 0.6) * (k < 0.9 ? 1 : (1 - k) / 0.1),
+          y = lerp(a.y, b.y, Math.pow(k, 1.5));
+        return [clamp(lerp(lerp(a.x, b.x, soft(clamp(k * 3, 0, 1))) + s * wide * soft(clamp(k * 5, 0, 1)), b.x, soft(clamp((k - 0.84) / 0.16, 0, 1))), z.r, z.W - z.r), y - Math.abs(Math.cos(k * Math.PI * 3.85)) * z.U * 0.05, { turn: -s * 0.7, mouth: 1 }];
+      }
+    },
+    // It has very nearly got away, twice.
+    mercury: {
+      secs: 4.2,
+      at: (k, a, b, z) => {
+        const [x, y] = between([[0, a.x, a.y], [0.14, lerp(a.x, b.x, 0.45), lerp(a.y, b.y, 0.5)], [0.34, z.W - z.r * 1.2, z.H * 0.13], [0.4, z.W - z.r * 1.2, z.H * 0.13], [0.55, lerp(a.x, b.x, 0.7), lerp(a.y, b.y, 0.72)], [0.75, z.W * 0.16, z.H * 0.2], [0.82, z.W * 0.16, z.H * 0.2], [1, b.x, b.y]], k);
+        const pulls = (k > 0.3 && k < 0.42) || (k > 0.7 && k < 0.84);
+        return [x + (pulls ? Math.sin(k * 260) * z.r * 0.06 : 0), y, { turn: 0.24 * wave(k, 5), mouth: k > 0.84 ? 1 : 0 }];
+      }
+    },
+    // There is more of it than there is of you.
+    jupiter: {
+      secs: 6,
+      knocks: [0.66],
+      at: (k, a, b, z) => {
+        const e = k < 0.66 ? soft(k / 0.66) : 1,
+          stuck = k > 0.66 && k < 0.98 ? 1 : 0;
+        return [lerp(a.x, b.x, e) + stuck * Math.sin(k * 190) * z.r * 0.03, lerp(a.y, b.y - z.r * 0.25, e) + stuck * ((k - 0.66) * z.r * 0.7 - Math.abs(Math.sin(k * 34)) * z.r * 0.05), { turn: stuck * 0.09 * Math.sin(k * 60), lid: stuck ? 'low' : 'half', mouth: stuck }];
+      }
+    },
+    // One puts one's feet together, and one's rings.
+    saturn: {
+      secs: 5,
+      at: (k, a, b, z) => [lerp(a.x, b.x, soft(k)), lerp(a.y, b.y, soft(k)) - wave(k, 1) * z.U * 0.03, { turn: 0.28 * wave(k, 3) * (1 - k) + 1.75 * soft(clamp((k - 0.5) / 0.4, 0, 1)), lid: k < 0.3 ? 'half' : k < 0.8 ? 'low' : 'shut' }]
+    },
+    // It is rolled in, like a barrel, and has gone back to sleep on the way.
+    uranus: {
+      secs: 4.6,
+      at: (k, a, b, z) => {
+        const [x, y] = between([[0, a.x, a.y], [0.42, z.W - z.r * 1.1, lerp(a.y, b.y, 0.72)], [1, b.x, b.y]], k),
+          way = k < 0.42 ? (x - a.x) / z.r : (z.W - z.r * 1.1 - a.x) / z.r + (x - (z.W - z.r * 1.1)) / z.r;
+        return [x, y, { turn: way * 1.3, lid: k < 0.4 ? 'low' : 'shut' }];
+      }
+    },
+    // It does not want to be any trouble.
+    neptune: { secs: 4.6, quiet: 1, at: (k, a, b) => [lerp(a.x, b.x, soft(soft(k))), lerp(a.y, b.y, soft(k)), { lid: k < 0.55 ? 'low' : 'shut', turn: -0.1 * soft(k) }] },
+    // It goes down. It has done that before as well.
+    sun: { secs: 7, at: (k, a, b, z) => [lerp(a.x, b.x, soft(k)), lerp(a.y, b.y, k * k * (2 - k)), { turn: 0.05 * wave(k, 4), lid: k < 0.35 ? 'half' : 'low' }] }
+  };
+  const SWALLOW = 0.26, // seconds, for the last bit of the way
+    DUCKS = 0.34; // its moons come after it, one behind the other
+  // Where it is, t seconds after it let go. The last bit of the way it goes in, and only there does it get smaller.
+  function place(t) {
+    const q = FALLS[F.who] || FALLS.moon,
+      m = V.mouthOf(V.hero),
+      r = F.fall.r * TE.planets.size(F.who),
+      b = { x: m.x, y: m.y - Math.min(r * 0.8, V.U * 0.15) },
+      [x, y, how] = q.at(clamp(t / q.secs, 0, 1), F.fall.from, b, { W: V.W, H: V.H, U: V.U, r }),
+      k = clamp((t - q.secs) / SWALLOW, 0, 1);
+    return [lerp(x, m.x, soft(k)), lerp(y, m.y, soft(k)), 1 - 0.9 * k * k, k >= 1, how];
+  }
+  function falling(c) {
+    const f = F.fall,
+      t = f.t === null ? 0 : V.t - f.t,
+      id = F.who,
+      [x, y, s, over, how] = place(t),
+      r = f.r,
+      dpr = V.dpr;
+    F.moonAt = [x, y, r];
+    if (F.v.reach > 0) tongues(c, x, y, F.v.reach);
+    if (!over) {
+      halo(c, x, y, r * 2.4, '#fff7d8', 0.4);
+      const at = TE.paperPond.follow(V, x, y, r, (TE.planets.numbers(id) || {}).eyes);
+      F.how = { look: [at.l, at.r], ...how };
+      if (f.t === null) F.how.mouth = V.t - f.hit > 0.08 && V.t - f.hit < 0.62 ? 1 : 0;
+      c.save();
+      c.translate(x + (f.t === null && !V.calm ? Math.sin(V.t * 60) * r * 0.05 * Math.exp((f.hit - V.t) * 5) : 0), y);
+      c.scale(s, s);
+      if (V.calm) F.how.turn = 0;
+      drawMoon(c, 0, 0, r);
+      c.restore();
+    }
+    // Whoever goes round it does not know yet. Then they come along, one behind the other, and in they go
+    ((TE.planets.numbers(id) || {}).moons || []).forEach((q, i) => {
+      const late = t - DUCKS * (i + 1),
+        [a, b, small, gone] = place(late),
+        [dx, dy] = TE.planets.round(q, V.calm ? 0 : V.t),
+        near = 1 - soft(clamp(late / 1.2, 0, 1));
+      if (gone) return void (f.in[i] || ((f.in[i] = 1), A.sfx('plip', { n: i })));
+      const X = a + ((dx * r) / 100) * near + (1 - near) * Math.sin(V.t * 7 + i * 2) * r * 0.12 * small,
+        Y = b + ((dy * r) / 100) * near - (1 - near) * Math.abs(Math.sin(V.t * 6 + i)) * r * 0.1 * small;
+      TE.planets.small(c, id, i, X, Y, r, dpr);
+    });
+  }
+  // It is hit: for a moment it stays where it is and says so. From now on it is drawn here, and its light has gone.
+  function caught() {
+    const [x, y, r] = moonXY();
+    F.fall = { t: null, hit: V.t, from: { x, y }, r, in: [], bumps: 0 };
+    F.v.pull = 0.0001;
+    F.moonAt = [x, y, r];
+    V.moon.gone = true;
+    V.lookAt = {
+      get x() {
+        return F.moonAt ? F.moonAt[0] : V.W / 2;
+      },
+      get y() {
+        return F.moonAt ? F.moonAt[1] : 0;
+      }
+    };
+    A.sfx('touch');
+    A.sfx('oh', { id: F.who });
+    V.shake = V.calm ? 0 : 0.3;
+  }
+  // And down it comes. Gives back what to wait for: until it is in, and until its moons are.
+  function letGo() {
+    const q = FALLS[F.who] || FALLS.moon;
+    F.fall.t = V.t;
+    A.sfx(q.quiet ? 'hush' : 'fall', { secs: q.secs });
+    return () => {
+      const t = V.t - F.fall.t,
+        n = (q.knocks || []).filter(k => t > k * q.secs).length;
+      if (n > F.fall.bumps) {
+        F.fall.bumps = n;
+        bump();
+      }
+      F.v.gape = clamp((t - q.secs + 0.9) / 0.4, 0, 1);
+      return t >= q.secs + SWALLOW;
+    };
+  }
+  // It has run into something, or it is stuck.
+  function bump() {
+    const big = F.who === 'jupiter';
+    A.sfx('thud', { big });
+    V.shake = V.calm ? 0 : big ? 0.9 : 0.5;
+    V.stir(big ? 1 : 0.5);
+    for (const q of big ? [V.hero, ...V.toads] : V.toads) if (big || Math.random() < 0.4) q.sqv = big ? 9 : 5;
+    if (big) for (const x of [-0.3, 0.32, -0.12]) V.ripple(V.hero.x + x * V.U, V.hero.y + V.U * 0.02, V.U * 0.09);
+  }
+  const ducks = () => F.fall.in.filter(Boolean).length >= ((TE.planets.numbers(F.who) || {}).moons || []).length;
+  // What it was, what it does, and how many have come along.
+  function told(n) {
+    const q = F.meal;
+    U.hush();
+    if (q.eaten) U.voice(q.eaten, { p: 9, secs: 4.6 });
+    U.voice(q.does, { p: 9, secs: 6.4 });
+    if (n) U.voice(`${n === 20 ? 'Twenty' : n === 10 ? 'Ten' : TE.fmt(n)} more golden toads have come. That makes ${TE.fmt(S.golden)}.`, { p: 9, secs: 5 });
+  }
+  // They come in one behind the other, and find their places (scene.js). was: how many there were
+  const come = was => {
+    V.comers = { from: was, t: V.t, secs: 5 };
+    A.sfx('small', { secs: 5 });
+  };
+  function* breath() {
     V.noFlies = true;
     for (const q of [V.hero, ...V.toads]) {
       q.puffTo = 1;
@@ -636,33 +808,33 @@
     yield 1;
     go('reach', 1, 0.8);
     A.sfx('rise');
-    yield 1.1;
-    A.sfx('touch');
-    yield 0.5;
-    V.moon.gone = true;
-    go('pull', 0.999, 2.4, t => t);
-    A.sfx('fall', { secs: 2.3 });
-    yield 2.4;
-    go('pull', 1, 0.01);
-    go('reach', 0, 0.01);
+    yield 0.85;
+  }
+  // The Moon had an ending. The others each have a moment of their own.
+  function* again() {
+    yield* breath();
+    caught();
+    yield 0.85;
+    yield letGo();
+    go('reach', 0, 0.12);
+    go('gape', 0, 0.15);
     V.hero.gulp = 1;
     A.sfx('gulp');
-    const n = g.eat();
+    const was = S.golden,
+      n = g.eat();
+    V.comers = { from: was, t: Infinity, secs: 1 };
     night();
     V.syncToads(true);
-    yield 1;
+    yield 0.4;
+    yield ducks;
+    yield 0.6;
     A.sfx('hic');
     F.v.hic = 1;
     go('hic', 0, 0.9);
     V.hero.sqv = -9;
-    yield 0.8;
-    const all = S.golden + S.gild.m; // the large one was a hundred of them
-    say(
-      all > 1500
-        ? `${TE.fmt(all)} golden toads. That is more than anybody ever counted. You can stop now. You do not have to.`
-        : `${TE.fmt(n)} more golden toads. That makes ${TE.fmt(S.golden)}${S.gild.lv ? ', and the large one' : ''}.`,
-      7
-    );
+    yield 0.7;
+    told(n);
+    come(was);
     yield 2;
     if (!S.hats.fly) {
       yield 5;
@@ -670,13 +842,98 @@
       yield* nose();
     }
   }
+  // The Sun. It takes longer, because afterwards it is dark, and it stays dark.
+  function* sun() {
+    $('#game').classList.add('hushed');
+    away(true);
+    A.state.hush = 0;
+    go('hush', 1, 3);
+    go('still', 0.85, 3);
+    yield 1.2;
+    yield* breath();
+    // it is as hot as it looks
+    A.sfx('hot');
+    F.v.reach = 0.99;
+    go('reach', 0.62, 0.22);
+    for (const q of [V.hero, ...V.toads]) V.hop(q, 0.4);
+    yield 1.1;
+    go('reach', 1, 0.4);
+    yield 0.45;
+    caught();
+    yield 1.1;
+    const down = letGo();
+    V.bg.travel(0.76, 5600); // the evening comes down with it
+    yield () => down() || V.t - F.fall.t > 5.6;
+    // and for a moment it is right behind you
+    U.hush();
+    go('ecl', 1, 1.3);
+    yield 1.4;
+    A.sfx('moon');
+    say('That is called a total eclipse. They never last longer than seven and a half minutes. This one will.', 5.2);
+    yield 5.6;
+    go('dark', 1, 0.3);
+    go('ecl', 0, 0.8);
+    F.v.reach = 0;
+    F.fall.t = -99;
+    F.fall.in = [];
+    U.hush();
+    yield 1;
+    V.hero.gulp = 1;
+    A.sfx('gulp');
+    const was = S.golden,
+      n = g.eat();
+    V.comers = { from: was, t: Infinity, secs: 1 };
+    V.held = 0.76;
+    V.syncToads(true);
+    yield 2.2;
+    A.sfx('hic');
+    F.v.hic = 1;
+    go('hic', 0, 0.9);
+    go('glow', 1, 1.6);
+    V.hero.sqv = -9;
+    yield 1.3;
+    // Eyes, in pairs. They have seen this before.
+    go('eyes', 1, 2.2, t => t);
+    for (let i = 0; i < 6; i++) {
+      A.sfx('eyes', { i });
+      yield 0.36;
+    }
+    go('dark', 0, 3);
+    go('eyes', 0, 2);
+    told(n);
+    come(was);
+    go('hush', 0, 6);
+    go('still', 0, 6);
+    yield 4.6;
+  }
+  // Whoever has seen enough of it has eaten it all the same.
+  function* skipped() {
+    const was = S.golden,
+      n = g.isReady() ? g.eat() : 0;
+    F.v = { hush: F.v.hush || 0, still: 0 };
+    F.tw = [];
+    F.fall = null;
+    V.moon.gone = true;
+    V.held = 0.76;
+    V.bg.travel(0.76, 300);
+    V.syncToads(true);
+    go('hush', 0, 1);
+    if (n) {
+      told(n);
+      come(was);
+    }
+    yield 1.2;
+  }
 
   function play() {
     if (F.on) return;
     g = TE.game;
     S = g.state;
+    if (g.meal() && g.meal().id === 'earth') return TE.void && TE.void.eat();
     if (!g.isReady()) return;
     F.on = true;
+    F.meal = g.meal();
+    F.who = F.meal.id;
     for (const n of document.querySelectorAll('.back,.post,.wallfly')) n.remove();
     F.v = {};
     F.tw = [];
@@ -685,10 +942,12 @@
     F.moonAt = null;
     shape = null;
     tapped = null;
+    F.fall = null;
+    F.how = {};
     F.long = !S.life.eclipses;
     hooks();
-    F.it = F.long ? first() : again();
-    if (F.long) offerSkip(14000);
+    F.it = F.long ? first() : F.who === 'sun' ? sun() : again();
+    if (F.long || F.who === 'sun') offerSkip(F.long ? 14000 : 5000);
   }
   function offerSkip(ms) {
     const b = U.el('button', 'quiet skip', 'Skip');
@@ -704,6 +963,11 @@
   }
   function step(dt) {
     if (!F.on) return;
+    if (F.skip && !F.long) {
+      F.skip = false;
+      F.it = skipped();
+      F.wait = 0;
+    }
     if (F.skip && F.long) {
       F.skip = false;
       if (!S.life.eclipses) g.eat();
@@ -741,6 +1005,8 @@
     g = TE.game;
     S = g.state;
     F.on = F.long = true;
+    F.who = 'moon';
+    F.fall = null;
     const read = S.flags.ending === 2;
     F.v = { dark: 0.15, glow: 1, gold: read ? 1 : 0, more: read ? 1 : 0 };
     F.tw = [];
@@ -767,7 +1033,7 @@
   function finish() {
     F.on = false;
     delete S.flags.ending;
-    F.fly = null;
+    F.fly = F.fall = null;
     F.v = {};
     TE.paperEnd.forget();
     V.overSky = V.overWater = V.over = V.onTap = V.lookAt = V.covered = null;
@@ -775,6 +1041,7 @@
     V.noFlies = false;
     V.moon.gone = !!S.flags.moonless;
     if (F.long) S.time = V.held || S.time; // it is still night afterwards, so nothing jumps
+    if (F.who === 'sun') V.bg.travel(null, 900);
     V.held = 0;
     A.state.hush = A.state.still = 0;
     if (F.btn) F.btn.remove();
@@ -782,7 +1049,6 @@
     if (F.long) {
       U.hush();
       U.voice('There are a great many stars. They look a lot like flies.', { p: 6, secs: 6 });
-      U.voice('When you are ready, press on your stomach.', { p: 5, secs: 7, need: 1 });
     }
     TE.main.save();
     U.refresh(true);

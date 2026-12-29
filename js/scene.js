@@ -2728,9 +2728,16 @@
     goldV = i => (round(i) || { 3: i ? -0.05 + (i % 4) * 0.035 : -0.02 })[3],
     // the first one has not arrived until the ending says so
     goldFrom = () => (TE.finale && TE.finale.on && TE.finale.long ? 1 : 0),
-    // and the other four come in after him, one behind the other
+    // and the others come in after him, one behind the other
     goldTo = () => (goldFrom() && !TE.finale.v.more ? 0 : TE.gild ? TE.gild.many() : Math.min(G().state.golden, 34)),
-    goldWay = i => (goldFrom() ? clamp(1 - (TE.finale.v.more * 1.3 - (i - 1) * 0.1), 0, 1) : 0),
+    // S.comers: some more who come along with a planet. { from: how many there were, t: since when, secs }
+    goldWay = i => {
+      const n = goldTo(),
+        q = S.comers,
+        late = (k, j, all) => clamp(1 - (k * (1 + 0.1 * Math.max(0, all - 1)) - j * 0.1), 0, 1);
+      if (goldFrom()) return late(TE.finale.v.more, i - 1, n - 1);
+      return q && i >= q.from ? late(clamp((S.t - q.t) / q.secs, 0, 1), i - q.from, n - q.from) : 0;
+    },
     goldSeat = i => {
       const [x, y, z] = goldAt(i),
         k = goldWay(i);

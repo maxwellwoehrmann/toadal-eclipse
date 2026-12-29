@@ -2545,9 +2545,11 @@
     function above(i, W, H, s) {
       if (s.moon.gone || s.moon.up || !view) return 0;
       const [, y, cw] = old.cloudAt(i, W, H, s),
-        r = s.moon.r * view.U * Math.min(1.3, TE.planets.size()),
-        eyes = s.moon.y * H - r * 0.42,
-        chin = s.moon.y * H + r * 0.32;
+        r = s.moon.r * view.U,
+        id = TE.planets.up(),
+        q = id && id !== 'moon' && TE.planets.numbers(id),
+        eyes = s.moon.y * H - r * (q ? 0.1 - Math.min(...['l', 'r'].map(n => q.eyes[n][1] - q.eyes[n][2])) / 100 : 0.42),
+        chin = s.moon.y * H + r * (q ? q.size * 0.5 : 0.32);
       return y - cw * 0.36 < chin ? Math.max(0, y + cw * 0.1 - eyes) : 0;
     }
     function rise(W, H, s) {
