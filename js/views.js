@@ -924,7 +924,7 @@
       stars(c, n, n + 80);
       blob(c, 'rgba(255,226,150,.22)', sun[0], sun[1], sun[2] * 1.8);
       blob(c, '#ffeeb8', ...sun);
-      blob(c, '#5fb4dd', -0.8, 0.4, Math.max(0.012, sun[2] * 0.4));
+      blob(c, '#5fb4dd', -0.8, 0.4, Math.min(0.04, Math.max(0.012, sun[2] * 0.4)));
     },
     ...{ at, lick, spin, dark: 1, from: [-0.8, 0.4, 0.006], via: [-0.5, 0.72], on: [0, 0] },
     ...more
