@@ -59,7 +59,7 @@
 }
 .goldrow .moonly canvas {
   display: block;
-  width: 56px !important;
+  width: 74px !important;
   height: 54px !important;
 }
 .goldrow .eaten canvas {
@@ -175,7 +175,8 @@
 }
 
 /* What you have eaten out of the sky, on the page about you. After the last of them there is a dark shape for whoever is next. */
-.meal {
+.leaf.meal {
+  grid-template-columns: 84px 1fr;
   gap: 0 14px;
   padding: 10px 0;
   align-items: center;

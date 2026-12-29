@@ -863,8 +863,11 @@
       if (!id) return;
       const t = cut[pick];
       if (t) {
-        const [a, b] = t.size;
-        if (TE.paperIcons.lay(c, pick, { x, y, size: Math.min((w * 0.94) / a, (h * 0.94) / b) * (t.px / 100) })) return;
+        // as large as there is room for, with whatever goes round it
+        const [, , a, b, ax, ay] = t.at[0][0],
+          one = 1 / (TE.sheetTable.sheets[t.in][0][1] * t.unit),
+          k = Math.min((w - 3) / a, (h - 3) / b, (r * 2.3) / Math.min(a, b));
+        if (TE.paperIcons.lay(c, pick, { x: x + (ax - a / 2) * k, y: y + (ay - b / 2) * k, size: k / one })) return;
       }
       if (id === 'moon') {
         if (TE.sheets.any && TE.props && TE.props.MARKS.moon) return TE.props.drawMark(c, 'moon', x, y, r * 2.2, 0.4);
@@ -927,7 +930,7 @@
     const id = q ? q.id : '-' + (g.upNext() ? 'moon' : ''); // when there is nobody it is dark and round, and says nothing about who comes next
     if (b._moon !== id) {
       b._moon = id;
-      moonFace(b.firstChild, q ? id : 'moon', 56, 54, 23);
+      moonFace(b.firstChild, q ? id : 'moon', 74, 54, 23);
       if (!q) shadow(b.firstChild);
     }
     flag(b, 'eaten', !q);
@@ -1365,13 +1368,13 @@
             : ''
         }</div>`
       );
-      moonFace(n.firstChild, q.id, 64, 64, 26);
+      moonFace(n.firstChild, q.id, 84, 66, 27);
       return n;
     });
     if (g.upNext()) {
       const q = g.meal(),
         n = el('article', 'leaf small meal blank next', `<canvas></canvas><div><h3>${q ? esc(q.name) : 'Not yet'}</h3><p class="way"></p></div>`);
-      moonFace(n.firstChild, q ? q.id : 'moon', 64, 64, 26);
+      moonFace(n.firstChild, q ? q.id : 'moon', 84, 66, 27);
       shadow(n.firstChild);
       out.push(n);
     }
