@@ -291,9 +291,11 @@
   function buildPond() {
     const p = el('div', 'panel');
     p.id = 'p-pond';
-    p.innerHTML = `<div class="two"><div><div id="stretchBox" hidden><button class="stretch buy" data-buy="stretch"><span><b>Stretch</b><small id="stFrom"></small></span><span class="pay">${price()}<small></small></span><span class="lick"><span class="rail"></span><span class="tip"></span><canvas></canvas></span></button>${SAVE('stretch', '')}<p id="stSay"></p></div>
+    p.innerHTML = `<div class="two"><div><div id="stretchBox" hidden><button class="stretch buy" data-buy="stretch"><span><b>Stretch</b><small id="stFrom"></small></span><span class="pay">${price()}<small></small></span><span class="lick"><span class="rail"></span><span class="tip"></span><canvas></canvas></span></button>${SAVE('stretch', '')}<p id="stSay"></p><div id="ground" hidden><canvas></canvas><div><b></b><small id="groundN"></small><span class="ranks"><i></i></span><p></p></div><button type="button" class="big" id="btnGround" hidden>Eat it</button></div></div>
       <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="2" title="As many as it takes until all of them are twice as good">to ×2</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
     p.prepend(buildBar(), TE.court.box);
+    p.querySelector('#btnGround').onclick = () =>
+      g.isReady() && sheet('<h2>Eat the Earth?</h2><p>Everybody you know is on it, and so is the cow. It cannot be put back.</p>', 'Eat it', () => TE.finale.play(), 'Not yet');
     return p;
   }
 
@@ -565,61 +567,97 @@
     return many ? g.toTwice(id) || 1 : Math.max(1, g.toadMax(id));
   }
   // The tongue: one card in the shop, and on a phone one button on the water. Kept up to date whichever tab is open.
+  // How far it may go: as long as there are planets, one cannot get past the next of them until it has been eaten (core.js). From the Sun on nothing is in the way.
+  const farthest = () => (S.course < X.MEALS.length - 2 ? g.moonM() : Infinity),
+    // How much of the way: in noughts, from what the last one took to what this one takes, because that is how flies grow
+    pulled = () => {
+      const to = Math.log10(g.moonW()),
+        from = Math.min(S.flung.w, to - 1);
+      return g.isReady() ? 1 : clamp((Math.log10(S.run.made + 1) - from) / (to - from), 0, 0.99);
+    },
+    pulls = () => `${fmt(S.run.made)} of ${fmt(g.moonW())} flies`,
+    holds = q => `${q.name} is holding on. It takes ${say(g.moonW())} flies in one life to pull it out.`;
   function drawStretch() {
-    const open = !!(S.flags.bent || S.life.metas),
+    const open = !!(S.flags.bent || S.life.metas) && !S.flags.adrift, // adrift there is nothing under you to stretch from
       box = $('#stretchBox'),
       onWater = $('#btnStretch');
     const below = performance.now() - touched < 1500; // somebody is buying further down, and nothing above their finger moves
     if (box.hidden === open && !below) slide([$('#ideaBox'), $('#many').closest('.two > div')], () => (box.hidden = !open));
-    flag(box, 'at', open && (D.touching || !!S.flags.moonless));
-    if (open) {
-      const b = $('.stretch'),
-        L = g.ladder,
-        nx = L[S.run.marks],
-        moonNext = !nx || nx.m > g.moonM(),
-        goal = moonNext ? g.moonM() : nx.m,
-        prev = S.run.marks ? L[S.run.marks - 1].m : X.STRETCH.start * 0.9,
-        c = g.stretchCost(),
-        at = D.reach >= g.moonM(); // no longer than that, also while the one before is in your stomach
-      set($('#stFrom'), at ? dist(D.reach) : `${dist(D.reach)}, then ${dist(D.further)}`);
-      for (const b of [$('.stretch'), onWater])
-        if (at) {
-          flag(b, 'can', false);
-          set(b.querySelector('.price b'), 'long enough');
-          set(b.querySelector('.pay small'), '');
-          prop(b.querySelector('.price'), '--f', 0);
-          drawSave(b, 0, true);
-        } else {
-          const left = g.stretchesTo(goal),
-            pass = !moonNext && left < 2 ? X.MARK_BONUS : 1;
-          payment(b, c, S.flies >= c, left < 2 ? 'gets there' : left + ' to go');
-          tip(b, 'All flies +' + Math.round(((1 + X.STRETCH.bonus + D.add('stretch.power')) * pass - 1) * 100) + '%');
-        }
-      const k = clamp(Math.log(D.reach / prev) / Math.log(goal / prev), 0, 1);
-      prop(b.querySelector('.tip'), '--w', (4 + k * 94).toFixed(1) + '%');
-      const id = moonNext ? 'moon' : nx.id;
-      if (sig.goal !== id) {
-        sig.goal = id;
-        mark(b.querySelector('canvas'), 34, id);
+    const q = g.meal(), // who is up there
+      first = !S.life.eclipses,
+      ground = open && !!q && !!S.course && g.dark(); // what you are sitting on is a line of its own, because the tongue goes on past everything else
+    drawGround(ground && q);
+    if (!open) return;
+    const b = $('.stretch'),
+      L = g.ladder,
+      nx = L[S.run.marks],
+      m = g.moonM(),
+      sun = S.course && !g.dark() && m <= D.reach, // the Sun is nearer than some of what he has licked before
+      up = !g.dark() && !sun && (!nx || nx.m > m), // nothing left to lick before that
+      goal = up ? m : nx ? nx.m : D.reach,
+      prev = S.run.marks ? L[S.run.marks - 1].m : X.STRETCH.start * 0.9,
+      c = g.stretchCost(),
+      at = D.reach >= farthest(),
+      pull = !!q && !first && !g.dark() && D.reach >= m, // he has got there, and it does not let go
+      empty = !first && !q;
+    flag(box, 'at', at || empty || ground || pull);
+    flag(box, 'pull', pull);
+    set($('#stFrom'), pull ? pulls() : at ? dist(D.reach) : `${dist(D.reach)}, then ${dist(D.further)}`);
+    for (const b of [$('.stretch'), onWater])
+      if (at) {
+        flag(b, 'can', false);
+        set(b.querySelector('.price b'), 'long enough');
+        set(b.querySelector('.pay small'), pull && b !== onWater && !g.isReady() ? wait(g.moonW() - S.run.made + S.flies, D.income) : '');
+        prop(b.querySelector('.price'), '--f', 0);
+        drawSave(b, 0, true);
+      } else {
+        const left = goal > D.reach && !pull ? g.stretchesTo(goal) : 0,
+          pass = !up && nx && g.stretchesTo(nx.m) === 1 ? X.MARK_BONUS : 1;
+        payment(b, c, S.flies >= c, left > 1 ? left + ' to go' : left ? 'gets there' : '');
+        tip(b, 'All flies +' + Math.round(((1 + X.STRETCH.bonus + D.add('stretch.power')) * pass - 1) * 100) + '%');
       }
-      const over = S.life.eclipses,
-        far = m => `${m.name}, ${dist(m.m)} away.`;
-      let line = moonNext
-        ? S.flags.moonless
-          ? 'The Moon is in your stomach. Press on your stomach when you want to put it back.'
-          : over
-            ? `The Moon, ${dist(goal)} away${g.coming() ? ', and coming round' : ''}.`
-            : X.MARK.moon.fly
-        : over
-          ? far(nx) + ' There is nobody on it.'
-          : nx.fly || far(nx);
-      if (D.touching)
-        line = g.isReady()
-          ? 'You can reach it.'
-          : `You are touching the Moon. It weighs ${say(g.moonW())} flies and you weigh ${say(S.run.made)}. If you pull now, you will go up.`;
-      if (!below) set($('#stSay'), line);
-      flag($('#stSay'), 'need', !!(D.touching || S.flags.moonless)); // the rest of it is only a story (words.css)
+    const k = pull ? pulled() : goal > prev ? clamp(Math.log(D.reach / prev) / Math.log(goal / prev), 0, 1) : 1;
+    prop(b.querySelector('.tip'), '--w', (4 + k * 94).toFixed(1) + '%');
+    const id = pull || up ? (q ? q.id : '') : nx ? nx.id : '';
+    if (sig.goal !== id) {
+      sig.goal = id;
+      (pull || up) && !first ? moonFace(b.querySelector('canvas'), id, 34, 34, 14) : mark(b.querySelector('canvas'), 34, id);
     }
+    const nobody = !S.course || S.flags.adrift ? '' : g.dark() ? 'There is nobody left up there. A hundred golden toads would like to become one.' : 'There is nobody up there at the moment.',
+      far = m => `${m.name}, ${dist(m.m)} away.`;
+    let line = first
+      ? D.touching
+        ? g.isReady()
+          ? 'You can reach it.'
+          : `You are touching the Moon. It weighs ${say(g.moonW())} flies and you weigh ${say(S.run.made)}. If you pull now, you will go up.`
+        : up
+          ? X.MARK.moon.fly
+          : nx.fly || far(nx)
+      : pull
+        ? g.isReady()
+          ? `${q.name} can be eaten now. Tap it.`
+          : holds(q)
+        : up
+          ? q
+            ? `${q.name}, ${dist(m)} away.${g.coming() ? ' It is coming round, and gets easier to pull.' : ''}`
+            : nobody
+          : [nx ? far(nx) : '', q ? '' : nobody || (nx ? '' : 'There is nothing further away than this.')].filter(Boolean).join(' ');
+    if (!below) set($('#stSay'), line);
+    flag($('#stSay'), 'need', pull || empty || !!D.touching); // the rest of it is only a story (words.css)
+  }
+  // The Earth. One does not have to stretch for it.
+  function drawGround(q) {
+    const box = $('#ground');
+    if (box.hidden === !!q) box.hidden = !q;
+    if (!q) return;
+    const ready = g.isReady(),
+      b = $('#btnGround');
+    if (sig.ground !== q.id) moonFace(box.querySelector('canvas'), (sig.ground = q.id), 64, 60, 25);
+    set(box.querySelector('b'), q.name);
+    set($('#groundN'), pulls());
+    prop(box.querySelector('.ranks i'), '--w', (pulled() * 100).toFixed(1) + '%');
+    set(box.querySelector('p'), ready ? 'You are sitting on it. It can be eaten now.' : `You are sitting on it. It takes ${say(g.moonW())} flies to pull it out from under you${g.moonW() > S.run.made ? `, ${wait(g.moonW() - S.run.made + S.flies, D.income)}` : ''}.`);
+    if (b.hidden === ready) b.hidden = !ready;
   }
   function drawShop(force) {
     drawBar();
@@ -809,20 +847,36 @@
       }
     }
   }
-  // The golden toads have a row as well, but nobody can buy one. Where the price would be there is a Moon, and when there are a hundred of them
+  // The golden toads have a row as well, but nobody can buy one. Where the price would be there is whoever hangs in the sky, and when there are a hundred of them
   // there is something to press underneath, as with everybody else (giants.js).
   const GOLDEN = { id: 'golden' },
-    COUNT = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
+    TENS = { 10: 'Ten', 20: 'Twenty' },
     gilt = k => `+${fmt(Math.round(k * D.goldEach * 100))}%`; // what so many of them are worth
-  // A Moon to press, with the eyes that belong to it. As long as there has been no other it is the one that has always been there.
-  function moonFace(cv, kind, w, h, r) {
-    if (!kind && TE.sheets.any) return mark(cv, w, 'moon');
-    const x = w * 0.478,
-      y = h / 2;
+  // Something out of the sky, with its face: one of X.MEALS. r: how large the Moon would be, and the others next to her
+  function moonFace(cv, id, w, h, r) {
+    const x = w / 2,
+      y = h / 2,
+      pick = 'planet.pick.' + id,
+      cut = (TE.sheetTable && TE.sheetTable.things) || {};
+    if (id === 'moon' && !cut[pick] && TE.sheets.any && w === h) return mark(cv, w, 'moon');
     paint(cv, w, h, c => {
-      if (kind && TE.paperIcons.lay(c, 'moon.pick.' + kind, { x, y, size: r / 100 })) return;
-      c.drawImage(TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
-      TE.scene.herEyes(c, kind, x, y, r);
+      if (!id) return;
+      const t = cut[pick];
+      if (t) {
+        // as large as there is room for, with whatever goes round it
+        const [, , a, b, ax, ay] = t.at[0][0],
+          one = 1 / (TE.sheetTable.sheets[t.in][0][1] * t.unit),
+          k = Math.min((w - 3) / a, (h - 3) / b, (r * 2.3) / Math.min(a, b));
+        if (TE.paperIcons.lay(c, pick, { x: x + (ax - a / 2) * k, y: y + (ay - b / 2) * k, size: k / one })) return;
+      }
+      if (id === 'moon') {
+        if (TE.sheets.any && TE.props && TE.props.MARKS.moon) return TE.props.drawMark(c, 'moon', x, y, r * 2.2, 0.4);
+        c.drawImage(TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
+        return TE.scene.herEyes(c, '', x, y, r);
+      }
+      const q = TE.planets.LOOK && TE.planets.LOOK[id],
+        size = (q && q.size) || 1;
+      TE.planets.draw(c, id, x, y, (r * clamp(size, 0.8, 1.06)) / size, { dpr: 2 });
     });
   }
   function goldRow() {
@@ -850,33 +904,37 @@
   function drawGold(box) {
     const n = box.firstChild,
       { worth: larger } = X.GOLD,
-      per = 10,
       { lv, m } = S.gild,
       need = g.goldNeed(),
       enough = S.golden >= need,
       extra = D.perSecAll * (1 - 1 / D.goldenBonus), // the pond would make so much less without them
-      moons = Math.ceil((need - S.golden) / per),
-      moon = S.flags.moonless ? 'in' : S.moonType || '',
+      q = g.meal(), // nobody hears how many come with somebody who is not there yet
       b = n.querySelector('.moonly'),
-      tell = S.flags.moonless
-        ? `The Moon is in your stomach. Put it back, and you can eat it again. ${COUNT[per] || per} more golden toads come every time.`
-        : `To get more golden toads, eat more Moons. ${COUNT[per] || per} come with each of them.`;
+      tell = !q
+        ? enough
+          ? 'There is nobody up there at the moment. That is enough of them, though.'
+          : 'There is nobody up there at the moment. Golden toads come with whatever you eat out of the sky.'
+        : q.gold
+          ? `To get more golden toads, eat ${q.the}. ${TENS[q.gold] || q.gold} come with it.`
+          : `There are none on ${q.the}. You would have noticed.`;
     set(n.querySelector('.n'), S.golden ? fmt(S.golden) : '');
     set(n.querySelector('.live b'), `Every toad +${fmt(Math.round((D.goldenBonus - 1) * 100))}%`);
     set(n.querySelector('.live i'), extra > 0 ? `, or ${fmt(extra)} a second` : '');
     const one = n.querySelector('.one');
     if (one.hidden === !!lv) one.hidden = !lv;
     if (lv) set(one, `The giga golden frog: ${gilt(m * larger)}`);
-    set(n.querySelector('.rule'), `They catch nothing. Each of them adds ${Math.round(D.goldEach * 100)}% to every other toad and to your own tongue, in every life.`);
+    set(n.querySelector('.rule'), `They catch nothing. Each of them adds ${+(D.goldEach * 100).toFixed(1)}% to every other toad and to your own tongue, in every life.`);
     const bar = n.querySelector('.ranks');
     prop(bar.firstChild, '--w', Math.min(100, (S.golden / need) * 100).toFixed(1) + '%');
-    set(bar.lastChild, enough ? 'That is enough of them.' : `${fmt(S.golden)} of ${fmt(need)}. ${moons === 1 ? 'One more Moon' : moons + ' more Moons'} ${lv ? 'until they can climb on' : 'for a giga golden frog'}`);
-    if (b._moon !== moon) {
-      b._moon = moon;
-      moonFace(b.firstChild, moon === 'in' ? '' : moon, 56, 54, 23);
+    set(bar.lastChild, enough ? 'That is enough of them.' : `${fmt(S.golden)} of ${fmt(need)} ${lv ? 'until they can climb on' : 'for a giga golden frog'}`);
+    const id = q ? q.id : '-' + (g.upNext() ? 'moon' : ''); // when there is nobody it is dark and round, and says nothing about who comes next
+    if (b._moon !== id) {
+      b._moon = id;
+      moonFace(b.firstChild, q ? id : 'moon', 74, 54, 23);
+      if (!q) shadow(b.firstChild);
     }
-    flag(b, 'eaten', !!S.flags.moonless);
-    set(n.querySelector('.pay small'), S.flags.moonless ? 'in your stomach' : `${per} a Moon`);
+    flag(b, 'eaten', !q);
+    set(n.querySelector('.pay small'), !q ? 'nobody there' : q.gold ? `${q.gold} for ${q.the}` : 'none there');
     if (n._tell !== tell) {
       set(n.querySelector('.tell'), (n._tell = tell));
       b.setAttribute('aria-label', tell);
@@ -965,7 +1023,7 @@
       icon($('.purse canvas'), 26, I().UI && I().UI.spawn);
     }
     const has = id => S.genes[id] || 0,
-      vis = X.GENES.filter(q => has(q.id) || g.geneOpen(q) || (q.from || []).some(f => X.GENE[f] && g.geneOpen(X.GENE[f]) && S.laid > 0)),
+      vis = X.GENES.filter(q => has(q.id) || g.geneOpen(q) || ((!q.after || S.life.eclipses > 0) && (q.from || []).some(f => X.GENE[f] && g.geneOpen(X.GENE[f]) && S.laid > 0))),
       key = vis.map(q => q.id + has(q.id)).join() + S.spawn + picked + S.laid;
     if (key === sig.genes && !force) return;
     sig.genes = key;
@@ -1279,7 +1337,7 @@
   function buildYou() {
     const p = el('div', 'panel');
     p.id = 'p-you';
-    p.innerHTML = `<div class="me"><canvas id="me"></canvas><div><input id="myName" maxlength="24" aria-label="Your name" placeholder="A toad" autocomplete="off" spellcheck="false"><p id="myBody"></p><p id="myPond"></p></div></div><div id="myBlood"></div><div id="hatBox"></div><h2>Warts <small id="wartN"></small></h2><div class="warts" id="warts"></div><p class="chosen" id="wartSay"></p>`;
+    p.innerHTML = `<div class="me"><canvas id="me"></canvas><div><input id="myName" maxlength="24" aria-label="Your name" placeholder="A toad" autocomplete="off" spellcheck="false"><p id="myBody"></p><p id="myPond"></p></div></div><div id="myBlood"></div><div id="myMeals"></div><div id="hatBox"></div><h2>Warts <small id="wartN"></small></h2><div class="warts" id="warts"></div><p class="chosen" id="wartSay"></p>`;
     const i = p.querySelector('input');
     i.oninput = () => {
       S.name = i.value;
@@ -1293,9 +1351,64 @@
     };
     return p;
   }
+  /* What you have eaten out of the sky, and what it does for good: one leaf for each, and after them whoever is next, as a dark shape. Its name is only
+     said while it hangs up there, and about anybody after that nothing is said at all. */
+  const TIMES = ['', '', 'twice over', 'three times over', 'four times over', 'five times over'],
+    over = n => (n > 1 ? `, ${TIMES[n] || fmt(n) + ' times over'}` : '');
+  const times = v => '×' + (v < 100 ? +v.toFixed(2) : fmt(v));
+  function mealsBox(box) {
+    const list = X.MEALS.filter(q => S.meals[q.id]);
+    if (!list.length) return box.replaceChildren();
+    const out = list.map(q => {
+      const n = el(
+        'article',
+        'leaf small meal',
+        `<canvas></canvas><div><h3>${esc(q.name)}</h3><p class="tag">${esc(q.tag[0].toUpperCase() + q.tag.slice(1))}${over(S.meals[q.id])}</p><p>${esc(q.does)}</p>${
+          q.id === 'moon' && S.moons
+            ? `<p class="soft">You have also put it back and eaten it again${S.moons > 1 ? ` ${fmt(S.moons)} times` : ''}. That was still possible then. Each time counts 50% more flies: ${times(Math.pow(1.5, S.moons))}.</p>`
+            : ''
+        }</div>`
+      );
+      moonFace(n.firstChild, q.id, 84, 66, 27);
+      return n;
+    });
+    if (g.upNext()) {
+      const q = g.meal(),
+        n = el('article', 'leaf small meal blank next', `<canvas></canvas><div><h3>${q ? esc(q.name) : 'Not yet'}</h3><p class="way"></p></div>`);
+      moonFace(n.firstChild, q ? q.id : 'moon', 84, 66, 27);
+      shadow(n.firstChild);
+      out.push(n);
+    }
+    box.replaceChildren(el('h2', '', 'In your stomach <small>and it stays there, in every life</small>'), ...out);
+    nextMeal();
+  }
+  // How far there is still to go. This changes all the time, and the rest does not.
+  function nextMeal() {
+    const p = $('#myMeals .next .way');
+    if (!p) return;
+    const q = g.meal(),
+      ready = g.isReady();
+    set(
+      p,
+      !q
+        ? S.course && g.dark()
+          ? 'There is nobody left up there. A hundred golden toads would like to become one.'
+          : 'There is nobody up there at the moment.'
+        : ready
+          ? 'It can be eaten now.'
+          : D.reach < g.moonM()
+            ? `${dist(g.moonM())} away. Your tongue is ${dist(D.reach)} long.`
+            : `You can reach it. It takes ${say(g.moonW() - S.run.made)} more flies to pull it out.`
+    );
+  }
   function youPage(force) {
     const me = g.rares.of(S.me), // or somebody there is only one of
-      key = [D.warts, S.worn, D.hatSlots, Object.keys(S.hats).length, S.body, S.pond, S.life.eclipses, S.me, me && me.m + !!S.name].join('|');
+      key = [D.warts, S.worn, D.hatSlots, Object.keys(S.hats).length, S.body, S.pond, S.life.eclipses, S.me, me && me.m + !!S.name].join('|'),
+      up = [S.life.eclipses, S.moons, S.galaxy, (g.meal() || {}).id, S.flags.adrift].join();
+    if (up !== sig.meals || force) {
+      sig.meals = up;
+      mealsBox($('#myMeals'));
+    } else nextMeal();
     if (key !== sig.you || force) {
       sig.you = key;
       if (document.activeElement !== $('#myName')) $('#myName').value = S.name;
@@ -1505,7 +1618,7 @@
       el('i', '', 'Incilius periglenes'),
       el('p', 'rule', `All flies ${gilt(1)} for each of them, for good, in every life.`),
       el('p', '', 'In 1987 somebody counted about fifteen hundred of them, in a cloud forest in Costa Rica. On 15 May 1989 there was one, by himself. Nobody has seen one since.'),
-      el('p', 'soft', `Ten come with every planet. You will find them in the shop, above the other toads.`)
+      el('p', 'soft', 'They come with whatever you eat out of the sky. You will find them in the shop, above the other toads.')
     );
     return n;
   }
@@ -1561,11 +1674,15 @@
           .filter(r => r[1])
           .map(r => [r[0], fmt(r[1])]),
         ['Toads petted', fmt(L.pets)],
-        ['Tries at the Moon', fmt(L.moonTaps)],
+        [L.eclipses ? 'Tries at whatever was up there' : 'Tries at the Moon', fmt(L.moonTaps)],
+        ...(L.eclipses ? [['Large things eaten', fmt(L.eclipses)]] : []),
         ['Time spent here', span(L.secs)],
         ['Time spent elsewhere', span(L.away)]
       ]; // Where the multiplier comes from, for those who like to know.
-    const by = v => '×' + (v < 100 ? +v.toFixed(2) : fmt(v)),
+    // What was eaten out of the sky is among the things that count for all flies, but it has a line of its own. The old Moons are another: those that were put back.
+    const eaten = X.MEALS.reduce((n, q) => n * q.fx.filter(f => f[0] === 'all').reduce((m, f) => m * f[2], 1) ** (S.meals[q.id] || 0), 1),
+      again = Math.pow(1.5, S.moons);
+    const by = times,
       why = [
         ['Stretches', D.stretchBonus],
         ['Landmarks passed in this life', D.markBonus],
@@ -1573,9 +1690,10 @@
         ['Warts', D.wartBonus],
         ['Axolotls', D.axoBonus],
         [S.gild.lv ? (S.golden ? 'Golden toads, and the giga golden frog' : 'The giga golden frog') : 'Golden toads', D.goldenBonus],
-        ['Moons eaten', D.moonBonus],
-        ['Touching the Moon', D.touching ? 3 : 1],
-        ['Everything else', D.x('all')]
+        ['What is in your stomach', (eaten * D.moonBonus) / again],
+        ['The Moons you ate when she could still be put back', again],
+        [`Touching ${(g.meal() || X.MEALS[0]).the}`, D.touching ? 3 : 1],
+        ['Everything else', D.x('all') / eaten]
       ]
         .filter(r => r[1] > 1.004 || r[1] < 0.996)
         .map(r => [r[0], by(r[1])]);
@@ -1627,7 +1745,8 @@
       TE.scene.resize();
     }
     if (!on) return;
-    const L = g.ladder.filter(m => m.m < g.moonM()),
+    const end = farthest(), // the one that hangs up there is where the ladder ends for now, as long as one cannot get past it
+      L = g.ladder.filter(m => m.m < end),
       i = S.run.marks,
       list = [];
     if (i > 0 && L[i - 1]) list.push([L[i - 1], 0.86]);
@@ -1674,9 +1793,9 @@
           setTimeout(() => n.remove(), 700);
         }
     }
-    const nx = L[i] ? L[i].m : g.moonM(),
+    const nx = L[i] ? L[i].m : end < Infinity ? end : D.reach,
       pv = i > 0 && L[i - 1] ? L[i - 1].m : X.STRETCH.start * 0.9,
-      k = clamp(Math.log(D.reach / pv) / Math.log(nx / pv), 0, 1),
+      k = nx > pv ? clamp(Math.log(D.reach / pv) / Math.log(nx / pv), 0, 1) : 1,
       from = i > 0 ? 0.86 : 1,
       to = L[i] ? slots[0] : 0.06;
     C.tall = (1 - (from + (to - from) * k)) * 100;
@@ -1693,8 +1812,16 @@
   }
 
   /* ---------- over the water ---------- */
-  // What the Moon is up to, and what comes of it (data.js, ACTS).
-  const ACTS = { off: 'Dark Moon: toads +50%', lamp: 'Lamp Moon: all flies ×2', back: 'Moon turned away: Croak 3× as often' };
+  // What the one up there is up to, and what comes of it (data.js, ACTS and, for whoever comes after the Moon, MEALS).
+  const actName = id => {
+    const q = g.meal(),
+      moon = !q || q.id === 'moon',
+      of = X.ACT[id].fx.reduce((o, [k, op, v]) => ({ ...o, [k]: op === 'x' ? v : 0 }), {});
+    if (id === 'off') return `${moon ? 'Dark Moon' : q.name + ' with the light off'}: toads +${Math.round((of.pond - 1) * 100)}%`;
+    if (id === 'lamp') return `${moon ? 'Lamp Moon' : q.name + ' as a lamp'}: all flies ×${fmt(of.all)}`;
+    if (id === 'back') return `${moon ? 'Moon' : q.name} turned away: Croak ${fmt(of['croak.speed'])}× as often`;
+    return moon ? 'The Moon' : q.name;
+  };
   let buffKey = '',
     measured = 0, // when to look again at how much sky the counter takes up
     slips = null; // and those below it
@@ -1872,7 +1999,7 @@
         q: { name: `Night: toads +${Math.round(25 * D.x('night.power'))}%${S.toads.redeye && innerWidth >= 640 ? `, tree frogs ×${+(3 * D.x('redeye.night')).toFixed(1)}` : ''}`, fly: '' },
         left: (0.96 - S.time) * X.DAY * D.x('night.len')
       });
-    if (S.act.left > 0) list.push({ id: 'act', q: { name: ACTS[S.act.id] || 'The Moon', fly: '' }, left: S.act.left });
+    if (S.act.left > 0) list.push({ id: 'act', q: { name: X.ACT[S.act.id] ? actName(S.act.id) : 'The Moon', fly: '' }, left: S.act.left });
     const k = list.map(b => b.id).join();
     if (k !== buffKey) {
       buffKey = k;
@@ -1896,7 +2023,7 @@
       set(n.lastChild, b.left > 0 && b.left < 1e4 ? Math.ceil(b.left) + ' s' : '');
       flag(n, 'read', tick - n._since > 38);
     });
-    flag($('#btnStretch'), 'on', !!(S.flags.bent || S.life.metas) && !S.flags.egg && D.reach < g.moonM());
+    flag($('#btnStretch'), 'on', !!(S.flags.bent || S.life.metas) && !S.flags.egg && !S.flags.adrift && D.reach < farthest());
     const cb = $('#btnCroak'),
       on = D.canCroak && !S.flags.egg;
     flag(cb, 'on', on);

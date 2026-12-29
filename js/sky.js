@@ -121,7 +121,8 @@
     M.how = { e: p.e, red: p.red, side: (p.e < 180 ? 1 : -1) * (south ? -1 : 1) };
     M.lit = p.red ? 0.4 : 0.2 + 0.8 * p.lit;
     if (busy || S.flags.egg || here < 25 || document.querySelector('dialog') || (TE.guests && TE.guests.now)) return;
-    if (S.flags.moonless) {
+    if (S.course) {
+      // you have eaten yours
       if (p.lit > 0.4 && once('b_outside')) say('There is still one outside. You can leave that one.');
       return;
     }

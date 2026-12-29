@@ -2977,7 +2977,7 @@ dialog.roll .big {
     grid-template-rows: var(--halves);
     transition: grid-template-rows 0.3s cubic-bezier(0.35, 0.2, 0.3, 1);
   }
-  #stretchBox .stretch,
+  #stretchBox:not(.pull) .stretch,
   #stretchBox:not(.at) {
     display: none;
   }

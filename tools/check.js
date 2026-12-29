@@ -439,7 +439,7 @@ const fresh = () => {
     leaf = cut('function goldLeaf()', 'function postcard(');
   ok(/g\.gild\(\)/.test(shop) && /S\.gild\.told = lv \+ 1/.test(shop) && /X\.GOLD/.test(shop) && !/\d\d+%/.test(shop), 'the golden toads are in the shop, with the button, and work their numbers out');
   ok(leaf.length > 100 && !/button|gild\(\)/.test(leaf), 'and in the Guide there is nothing to press');
-  ok(/To get more golden toads, eat more Moons\./.test(shop), 'the Moon next to them says where they come from');
+  ok(/To get more golden toads, eat \$\{q\.the\}/.test(shop), 'whoever hangs up there next to them says where they come from');
   ok(![read('tales.js'), read('main.js')].some(t => /(button|like to)[^'`]*in the Guide/.test(t)), 'and nobody sends anybody to the Guide for it');
   // what the row says they bring is what the pond would go without
   {

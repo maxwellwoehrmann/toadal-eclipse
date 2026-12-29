@@ -625,9 +625,7 @@
       .on('pet', (q, part) => {
         S.life.pets++;
         S.quiet = 0;
-        if (!q.hero || !S.flags.moonless || (part && part !== 'belly')) return;
-        V.pressed = V.t; // it is in there. It swells a little when it is pressed, and then you are asked
-        V.after(0.26, pickMoon);
+        if (q.hero && S.life.eclipses && (!part || part === 'belly')) inside();
       })
       .on('onCow', q => {
         A.sfx('moo');
@@ -659,24 +657,31 @@
       .on('actEnd', () => {
         V.moon.act = '';
       })
-      .on('touch', () => {
-        voice('You are touching the Moon.', { p: 6, need: 1 });
+      .on('arrives', q => {
+        voice(q.come, { p: 5 });
+        save();
+      })
+      .on('touch', q => {
+        voice(q.touch, { p: 6, need: 1 });
         if (S.flags.card) {
           cardAt = 0;
           deliver();
         }
       })
-      .on('ready', () => {
-        voice(SAY.ready, { p: 8 });
+      // The first time that is all he says. After that you know what it is about, and only have to be told where it is done.
+      .on('ready', q => {
+        voice(!S.life.eclipses ? SAY.ready : q.id === 'earth' ? SAY.readyEarth : SAY.readyNext.replace('{name}', q.name), { p: 8 });
         if (!S.life.eclipses) TE.finale && TE.finale.gather();
       });
   }
   // What he says about the Moon the nth time that you try to lick it.
+  // Whoever comes after her has a few lines of its own (data.js, taps), and each of them is said once.
   const moonSays = n => (n < SAY.moon.length && !S.life.eclipses ? (n || innerWidth > 639 ? SAY.moon[n] : SAY.moonShort).replace('{reach}', dist(D.reach)) : '');
   function moonTap() {
     S.quiet = 0;
     if (TE.chase.now) return TE.chase.hurry(); // there is something in front of it
     if (g.isReady() && TE.finale) return TE.finale.play();
+    if (S.course || S.life.eclipses) return lickSky();
     const n = S.life.moonTaps++,
       k = 0.3 + (0.62 * Math.log(D.reach / 0.1)) / Math.log(g.moonM() / 0.1),
       m = V.mouthOf(V.hero),
@@ -688,6 +693,50 @@
     if (D.reach < g.moonM()) V.pop(x, y - up, TE.chase.short(D.reach, g.moonM()), { size: V.U * 0.036, life: 2.2, need: true });
     else voice('You are not heavy enough yet. You would go up.', { p: 4, need: 1 });
     voice(moonSays(n), { p: 3, cue: 1, now: 1 });
+  }
+  function lickSky() {
+    const q = g.meal(),
+      m = V.mouthOf(V.hero);
+    if (!q) return voice(SAY.nobody, { p: 3, cue: 1, now: 1, need: 1, tag: 'sky' });
+    S.life.moonTaps++;
+    const ground = S.course > 0 && g.dark(), // that is what you are sitting on, and one licks it between one's feet
+      far = g.moonM(),
+      k = D.reach >= far ? 0.92 : 0.3 + (0.62 * Math.log(D.reach / 0.1)) / Math.log(far / 0.1),
+      x = ground ? V.hero.x + V.U * 0.16 : m.x + (V.moon.x * V.W - m.x) * k,
+      y = ground ? Math.min(V.H - V.U * 0.02, V.hero.y + V.U * 0.05) : m.y + (V.moon.y * V.H - m.y) * k;
+    if (g.canLick()) V.shoot(V.hero, { x, y, dead: true });
+    A.sfx('miss');
+    V.pop(x, y - (ground ? V.U * 0.06 : 10), D.reach < far ? TE.chase.short(D.reach, far) : `${fmt(Math.max(1, g.moonW() - S.run.made))} flies short`, { size: V.U * 0.036, life: 2.2, need: true });
+    const id = 'tap.' + q.id,
+      n = S.told[id] || 0;
+    if (!q.taps || n >= q.taps.length) return;
+    inTurn(id, q.taps[n]);
+  }
+  // Said once each, one after the other. It only counts once he has got round to it, and whoever presses twice does not cut it short.
+  let turnAt = -9;
+  function inTurn(id, line) {
+    if (V.t - turnAt < 4) return;
+    voice(line, {
+      p: 3,
+      cue: 1,
+      now: 1,
+      on: () => {
+        S.told[id] = (S.told[id] || 0) + 1;
+        turnAt = V.t;
+      }
+    });
+  }
+  // You press on your stomach. It gives a little, something in there hums, and now and then there is something to be said about it.
+  let hummed = -9;
+  function inside() {
+    V.pressed = V.t;
+    if (V.t - hummed > 0.9) {
+      hummed = V.t;
+      A.sfx('within', { n: D.eaten });
+    }
+    const n = D.eaten,
+      i = SAY.within.findIndex(([least], i) => n >= least && !S.told['in.' + i]);
+    if (i >= 0) inTurn('in.' + i, SAY.within[i][1]);
   }
   // The box with your name in it has heard some of them before.
   const NAMED = {
@@ -719,7 +768,17 @@
         .find(n => n.toLowerCase() === k);
     voice(NAMED[k] || (n && `There is already a ${n}. There is always room for another ${n}.`), { p: 4 });
   }
-  function pickMoon() {}
+
+  // A low note, and round it as many small ones as there are large things in there, up to six
+  {
+    const { tone, hz, degree } = A.kit,
+      night = () => A.state.night > 0.5;
+    A.SFX.within = (d, t, o) => {
+      const f = hz(degree(0, night()));
+      tone(d, t, 'sine', [[0, f * 0.49], [0.4, f * 0.51], [1.1, f * 0.5]], [[0.1, 0.2], [0.5, 0.13], [1.2, 0]]);
+      for (let i = 0; i < Math.min(6, o.n || 1); i++) tone(d, t + 0.12 + i * 0.13, 'sine', [[0, hz(degree(i, night()) + 12)]], [[0.05, 0.045], [0.55, 0]]);
+    };
+  }
 
   /* ---------- between lives ---------- */
   function askMeta() {
@@ -727,7 +786,7 @@
     if (!D.canMeta || (TE.finale && TE.finale.on)) return;
     const first = !S.life.metas;
     U.sheet(
-      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, ${Object.keys(S.giga).length > D.add('giga.keep') ? (D.add('giga.keep') ? 'all but one of your giga frogs, ' : 'giga frogs included, ') : ''}your improvements${S.run.king ? `, your king${S.run.queen ? ' and queen' : ''}` : ''} and the length of your tongue. You keep your spawn and genes, ${S.rares.length ? `your rare frogs${S.eggs.length ? ' and what is in the nest' : ''}, ` : ''}${S.axo ? 'your axolotls, ' : ''}${S.golden ? 'your golden toads, ' : ''}${S.gild.lv ? 'the giga golden frog, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
+      `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, ${Object.keys(S.giga).length > D.add('giga.keep') ? (D.add('giga.keep') ? 'all but one of your giga frogs, ' : 'giga frogs included, ') : ''}your improvements${S.run.king ? `, your king${S.run.queen ? ' and queen' : ''}` : ''} and the length of your tongue. You keep your spawn and genes, ${S.rares.length ? `your rare frogs${S.eggs.length ? ' and what is in the nest' : ''}, ` : ''}${S.axo ? 'your axolotls, ' : ''}${S.golden ? 'your golden toads, ' : ''}${S.gild.lv ? 'the giga golden frog, ' : ''}${S.life.eclipses ? 'what is in your stomach and what it does for you, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
       first ? 'Lay the spawn' : `Lay ${fmt(D.spawnNow)} spawn`,
       meta,
       first ? 'Not yet' : 'Not yet'
@@ -809,7 +868,7 @@
         croak: ['Croaks by itself', 'whenever it can']
       };
     const d = U.dialog(
-      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}${words}<h3 class="keys">Keys</h3><p class="soft keys">${D.bar ? 'Space catches the nearest fly, and goes on catching for as long as you hold it.' : `Space catches nothing until you have bought ${X.UP.bar.name}.`} If you have no mouse, go to the pond with Tab, and Enter catches one fly at a time. C croaks. S stretches. M licks the Moon. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it.</p><h3>Your pond, as text</h3><p class="soft">${where} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
+      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}${words}<h3 class="keys">Keys</h3><p class="soft keys">${D.bar ? 'Space catches the nearest fly, and goes on catching for as long as you hold it.' : `Space catches nothing until you have bought ${X.UP.bar.name}.`} If you have no mouse, go to the pond with Tab, and Enter catches one fly at a time. C croaks. S stretches. M licks ${S.life.eclipses ? 'whatever is up there' : 'the Moon'}. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it.</p><h3>Your pond, as text</h3><p class="soft">${where} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
     );
     const box = d.querySelector('#saveText');
     box.value = TE.saveText(S);
@@ -1160,8 +1219,7 @@
       } else if (k === 's') {
         if (S.flags.bent || S.life.metas) g.buyStretch();
       } else if (k === 'm') {
-        if (S.flags.moonless) pickMoon();
-        else g.emit('moonTap');
+        g.emit('moonTap');
       } else if (k === 'w') {
         const w = (V.webAt || [])[0];
         if (w) V.openWeb(w);
@@ -1214,7 +1272,7 @@
     requestAnimationFrame(frame);
   }
   // once(id): true the first time it is asked, ever. voice(text, { p }): the narrator, if nothing more important is being said.
-  TE.main = { named, you, push, askMeta, hatch, save, options, pickMoon, lickPage, deliver, arrive, landOnWall, moonSays, voice, once, start };
+  TE.main = { named, you, push, askMeta, hatch, save, options, lickPage, deliver, arrive, landOnWall, moonSays, voice, once, start };
   const hot = root.claude && root.claude.hot,
     // out of paper, the first sheets come first (sheets.js)
     soon = hot => TE.sheets.start(peek(hot), () => start(hot));

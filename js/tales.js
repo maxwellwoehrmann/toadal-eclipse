@@ -38,7 +38,7 @@
     auto: 'That went off by itself. You were just about to.',
     me: 'There has only ever been one of you. That used to be a figure of speech.',
     stays: 'Somebody very large has followed you here. It got smaller on the way.',
-    // the golden ones. goal: said once, some time after you have put a Moon back, and only then
+    // the golden ones. goal: said once, some time after the next one has turned up in the sky, and only then
     goal: n => `A hundred golden toads could become one. You have ${n}.`,
     gold: n => `There are ${n} golden toads. They have been talking. They would like to become one.`,
     goldWhere: 'The button for that is in the shop, above the other toads.',
@@ -284,7 +284,7 @@
     const many = () => count(S.golden).toLowerCase(),
       done = () => !S.golden || !!S.gild.lv || S.golden >= g.goldNeed(),
       goal = wait => done() || soon('goal', () => SAY.goal(many()), { p: 4, wait, off: done });
-    g.on('moonBack', () => goal(7))
+    g.on('arrives', () => goal(11))
       .on('gildable', p => {
         const off = () => S.gild.lv !== p.lv;
         soon('gold' + p.lv, () => (p.lv ? SAY.goldMore : SAY.gold)(TE.fmt(S.golden)), { p: 4, wait: 2.5, long: 240, off, tag: 'gold' });
@@ -296,7 +296,7 @@
         soon('gilded', SAY.gilded, { p: 5, long: 60, cue: 1, tag: 'gold' });
         soon('gildedStays', SAY.gildedStays, { p: 4, wait: 5 });
       });
-    if (S.life.eclipses && !S.flags.moonless && !S.flags.ending) goal(20); // whoever put it back before anybody had thought of this
+    if (S.life.eclipses && !S.flags.moonless && !S.flags.ending) goal(20); // whoever has not been told, for some reason or other
   }
 
   // While you are out all of it happens at once, and he tells you afterwards, when you have read how long you were gone.

@@ -34,5 +34,10 @@
  {"id":"gene.ancestors","px":52},
  {"id":"gene.gills","px":52},
  {"id":"gene.jewel","px":52},
- {"id":"gene.moonlust","px":52}
+ {"id":"gene.moonlust","px":52},
+ {"id":"gene.gilt","px":52},
+ {"id":"gene.palate","px":52},
+ {"id":"gene.pull","px":52},
+ {"id":"gene.comeround","px":52},
+ {"id":"gene.wayback","px":52}
 ]
