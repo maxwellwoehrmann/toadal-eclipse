@@ -1165,7 +1165,7 @@
       m: 3.6e12,
       name: 'A bench',
       fx: [x('hand', 2)],
-      does: 'Your own catches are worth twice as much, for good.',
+      does: 'Your own catches count double, for good.',
       say: 'It has a view of nothing in particular. The paint is wet.',
       plaque: 'From here the Sun is nearly six hundred times fainter than at home. That is about as much light as you would want to read by.'
     },
