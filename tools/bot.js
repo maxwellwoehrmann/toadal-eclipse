@@ -165,8 +165,8 @@ function play(o) {
       }
     {
       const c = g.stretchCost(),
-        m = X.MARKS[S.run.marks],
-        near = m && D.reach * D.ratio >= m.m;
+        m = S.course ? g.ladder[S.run.marks] : X.MARKS[S.run.marks],
+        near = m && D.further >= m.m;
       list.push({ k: 'stretch', c, d: inc * (X.STRETCH.bonus + D.add('stretch.power') + (near ? X.MARK_BONUS - 1 : 0) + 0.05) });
     }
     for (const u of g.upgradesOpen()) {

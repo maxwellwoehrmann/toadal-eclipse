@@ -363,7 +363,7 @@
       let t = 0;
       for (let i = 0; i < n; i++) {
         const k = S.run.stretch + i;
-        t += X.STRETCH.cost * D.stretchMul * Math.pow(X.STRETCH.grow, k);
+        t += X.STRETCH.cost * D.stretchMul * Math.pow(X.STRETCH.grow, k) * dearer(D.stretches + i + 1);
       }
       return Math.ceil(t);
     }
@@ -374,6 +374,15 @@
       const u = Math.log(m / LEGS[0]) / Math.log(X.STRETCH.leg),
         i = Math.min(LEGS.length - 1, Math.floor(u));
       return LEGS[i] * Math.pow(i < LEGS.length - 1 ? LEGS[i + 1] / LEGS[i] : X.STRETCH.leg, u - i);
+    }
+    // How many times as much a stretch costs because it is out there: most of what there is to add from one planet to the next comes on early.
+    function dearer(n) {
+      const u = Math.log((X.STRETCH.start * Math.pow(D.ratio, n)) / LEGS[0]) / Math.log(X.STRETCH.leg),
+        F = X.STRETCH.far;
+      if (!(u > 0)) return 1;
+      const i = Math.min(F.length - 2, Math.floor(u)),
+        k = u - i;
+      return Math.pow(10, F[i] + (F[i + 1] - F[i]) * (k > 1 ? k : 1 - (1 - k) * (1 - k)));
     }
     function home(m) {
       if (!(m > LEGS[0])) return m;
@@ -917,7 +926,7 @@
     }
     const isReady = () => !!meal() && D.reach >= moonM() && S.run.made >= moonW(); // long enough, and heavy enough, or pulling would only lift you up
     // Whatever it is, it is gone from the sky, what it does stays for good, and golden toads come. How many of them is what this gives back; false if it cannot be done yet.
-    function eat() {
+    function dine() {
       if (!isReady()) return false;
       const q = meal();
       S.flung = { at: S.life.secs, m: Math.min(290, Math.log10(moonM())), w: Math.min(290, Math.log10(heavyNow())) }; // the next one is measured from this one
@@ -1507,7 +1516,7 @@
       contenders,
       ripe,
       hatch,
-      eat,
+      eat: dine,
       gild,
       goldNeed,
       seconds,
