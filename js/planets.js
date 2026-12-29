@@ -278,12 +278,22 @@
     c.translate(R, R);
     c.scale(z, z);
     (how === 'over' ? OVER : BODY)[id](c, LOOK[id]);
-    if (how === 'dark') {
-      c.globalCompositeOperation = 'source-atop';
-      c.fillStyle = 'rgba(20,46,58,.93)';
-      c.fillRect(-300, -300, 600, 600);
-    }
-    kept.set(key, (s = { cv, x: -R, y: -R }));
+    s = { cv, x: -R, y: -R, key };
+    if (how === 'dark') s = unlit(s);
+    kept.set(key, s);
+    return s;
+  }
+  // It has switched itself off.
+  function unlit(q) {
+    let s = kept.get(q.key + 'off');
+    if (s) return s;
+    const cv = Object.assign(document.createElement('canvas'), { width: q.cv.width, height: q.cv.height }),
+      c = cv.getContext('2d');
+    c.drawImage(q.cv, 0, 0);
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = 'rgba(20,46,58,.86)';
+    c.fillRect(0, 0, cv.width, cv.height);
+    kept.set(q.key + 'off', (s = { cv, x: q.x, y: q.y }));
     return s;
   }
   // n: 0 shut, 1 nearly, 2 as far open as it ever is. dark: it has switched itself off, and its lids with it
@@ -355,7 +365,7 @@
     goes(false);
     if (turn) c.rotate(turn);
     const back = act === 'back';
-    if (act === 'off') put(once(id, 'dark', z));
+    if (act === 'off') put(cut ? unlit(TE.sheets.cut('planet.' + id, z, 0, 1)) : once(id, 'dark', z));
     else if (!(back && own('.back')) && !own('')) put(once(id, '', z));
     if (!back && !o.bare) {
       ['l', 'r'].forEach((s, i) => {
@@ -545,6 +555,7 @@
       // behind the clouds: every now and then they are taken down a bit, to see whether you are still looking. While they move its eyes are shut
       peek = act === 'cloud' && !V.calm ? (V.t % 7.4) - 1 : -1,
       moves = (peek > -0.05 && peek < 0.3) || (peek > 1.85 && peek < 2.16);
+    if (act === 'cloud' || act === 'lamp') TE.sheets.want('moon-acts'); // what the Moon hid behind
     if (act === 'lamp' && id === 'sun') shining(c, V, x, y, r);
     return draw(c, id, x, y, r, {
       look: [at.l, at.r],
