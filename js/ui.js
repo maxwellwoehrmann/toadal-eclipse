@@ -1355,6 +1355,7 @@
      said while it hangs up there, and about anybody after that nothing is said at all. */
   const TIMES = ['', '', 'twice over', 'three times over', 'four times over', 'five times over'],
     over = n => (n > 1 ? `, ${TIMES[n] || fmt(n) + ' times over'}` : '');
+  const times = v => '×' + (v < 100 ? +v.toFixed(2) : fmt(v));
   function mealsBox(box) {
     const list = X.MEALS.filter(q => S.meals[q.id]);
     if (!list.length) return box.replaceChildren();
@@ -1364,7 +1365,7 @@
         'leaf small meal',
         `<canvas></canvas><div><h3>${esc(q.name)}</h3><p class="tag">${esc(q.tag[0].toUpperCase() + q.tag.slice(1))}${over(S.meals[q.id])}</p><p>${esc(q.does)}</p>${
           q.id === 'moon' && S.moons
-            ? `<p class="soft">You have also put it back and eaten it again${S.moons > 1 ? ` ${fmt(S.moons)} times` : ''}. That was still possible then. Each time counts 50% more flies: ×${fmt(+Math.pow(1.5, S.moons).toFixed(2))}.</p>`
+            ? `<p class="soft">You have also put it back and eaten it again${S.moons > 1 ? ` ${fmt(S.moons)} times` : ''}. That was still possible then. Each time counts 50% more flies: ${times(Math.pow(1.5, S.moons))}.</p>`
             : ''
         }</div>`
       );
@@ -1681,7 +1682,7 @@
     // What was eaten out of the sky is among the things that count for all flies, but it has a line of its own. The old Moons are another: those that were put back.
     const eaten = X.MEALS.reduce((n, q) => n * q.fx.filter(f => f[0] === 'all').reduce((m, f) => m * f[2], 1) ** (S.meals[q.id] || 0), 1),
       again = Math.pow(1.5, S.moons);
-    const by = v => '×' + (v < 100 ? +v.toFixed(2) : fmt(v)),
+    const by = times,
       why = [
         ['Stretches', D.stretchBonus],
         ['Landmarks passed in this life', D.markBonus],
