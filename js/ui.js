@@ -295,7 +295,7 @@
       <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="2" title="As many as it takes until all of them are twice as good">to ×2</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
     p.prepend(buildBar(), TE.court.box);
     p.querySelector('#btnGround').onclick = () =>
-      g.isReady() && sheet('<h2>Eat the Earth?</h2><p>Everybody you know is on it, and so is the cow. It cannot be put back.</p>', 'Eat it', () => TE.finale.play(), 'Not yet');
+      TE.finale.play(); // it asks, before it does (void.js)
     return p;
   }
 
