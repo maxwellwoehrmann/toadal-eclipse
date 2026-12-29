@@ -269,7 +269,7 @@
       k = S.guests[w.id] || 0;
     if (n.over) return;
     n.over = 1;
-    if (k === 0) say(w.gone && S.flags.moonless ? w.gone : (w.hat && S.hats[w.hat] && w.own) || w.done, 4);
+    if (k === 0) say(w.gone && S.course ? w.gone : (w.hat && S.hats[w.hat] && w.own) || w.done, 4);
     else if (k === 1) say(w.again, 3);
   }
   function scare() {

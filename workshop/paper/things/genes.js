@@ -1,4 +1,4 @@
-/* GENES: 36 pictures that lie each in an egg of dark water. 40 by 40, (0, 0) in the middle. Seen at 30, 35 and 44 px: five pieces, light things on dark, round enough for an egg. */
+/* GENES: 41 pictures that lie each in an egg of dark water. 40 by 40, (0, 0) in the middle. Seen at 30, 35 and 44 px: five pieces, light things on dark, round enough for an egg. */
 (function (root) {
 'use strict';
 const I = require('./icons-0.js'), K = root.PAPERKIT, C = root.COLOURS, KIT = root.KIT, P = root.PARTS, { ell, band, ring, cutout } = K, { icon, bug, head, tongue, wing, put } = I, { arm, fingers, sheet, raw } = root.LIMBS;
@@ -90,4 +90,27 @@ icon('gene.jewel', h => { // worth every fly
   const J = '#d8452c'; head(h, 0, 6, 38, { who: 'common' }); const j = h.piece([[-8, -9.4, 1], [-4.4, -15.4, 1], [5, -15.8, 1], [8.8, -10, 1], [0.6, 0.4, 1]], J, { v: 0.05, lift: 2 }); h.on(j, () => { h.flat([[-12, -20], [-3, -20], [-3.4, -10], [0.6, 2], [-12, 2]], J, { v: -0.42, cut: 0 }); h.flat([[-12, -9.6, 1], [14, -10.2, 1], [14, -20, 1], [-12, -20, 1]], '#ee7a55', { v: 0.2, cut: 0 }); h.flat([[3.4, -10], [0.6, 2], [14, 2], [14, -10]], J, { v: 0.4, cut: 0 }); }); });
 icon('gene.moonlust', h => { // it keeps looking at you
   const p = h.piece([[-20, 4], [-15, -9], [-4, -16], [9, -14.6], [18, -6], [20, 5], [13, 13], [0, 16.6], [-13, 13.4]], SKIN, { v: 0.05, lift: 2.4 }); shade(h, p, [[-26, 0], [-15, 8], [-2, 13], [14, 11], [26, 6], [26, 24], [-26, 24]], SKIN, -0.4); P.goldeye(h, SKIN, 0.4, 2.6, 13.6, { lid: 0.4, look: [0.02, 0] }); root.MOON.moon(h.at(0.8, 3.8, 0.047, -8), { squint: 0.4, look: [0, 0.4], lift: 0 }); for (const [x, y, r] of [[-13.4, 9.4, 1.4], [15, -3.4, 1.2], [14.6, 9, 1.1]]) h.dab(x, y, r, r, 0, '#b9c65a', { v: 0.2, lift: 0.6, n: 8 }); });
+// for whoever has eaten the Moon, and is still hungry
+icon('gene.gilt', h => { // half of him has been done. It is very thin
+  if (h.mono) return head(h, 0, 2, 39, { who: 'common' }); const G = '#efb137', E = [[1.4, -30], [-0.6, -12], [2.4, -7.6], [-2.4, -2], [1.6, 3], [-2, 8.6], [1.8, 13], [0.4, 30], [30, 30], [30, -30]];
+  head(h, 0, 2, 39, { who: 'common' }); h.c.save(); h.c.clip(h.path(E.map(p => h.T(p)))); head(h, 0, 2, 39, { who: 'golden' }); h.c.restore();
+  for (const [x, y, t, k, v] of [[-11.6, -9.4, 20, 0.8, 0.1], [5.4, -13.6, -14, 1.5, 0.35], [-7.6, -15.4, 34, 0.8, 0]]) h.at(x, y, k, t, { seed: 5 }).piece([[-3, -2.4, 1], [2.6, -3, 1], [3.4, 1.6, 1], [0.4, 3.2, 1], [-3.4, 2, 1]], G, { v, lift: 1.8, tk: 0.3 }); });
+icon('gene.palate', h => { // you would not call yourself a fussy eater. Nobody would
+  const m = h.piece([[-19, -9], [-15, -17], [-8, -18.4], [0, -16], [8, -18.6], [15.4, -17], [19.4, -9], [19.8, 5], [16, 15], [6, 19.6], [-6, 19.4], [-16, 15], [-19.8, 5]], SKIN, { v: 0.1, lift: 2.6 }); shade(h, m, [[-26, -14], [-16, -10], [-16.4, 6], [-10, 16], [6, 18], [6, 26], [-26, 26]], SKIN, -0.4);
+  P.goldeye(h, SKIN, -9.6, -11.4, 4.8, { lid: 0.36, look: [0.3, 0.6] }); P.goldeye(h, SKIN, 9.8, -11.8, 4.8, { lid: 0.36, look: [-0.3, 0.6] });
+  h.hole([[-16.4, -2.6, 1], [-8, -4], [0, -4.4], [8, -4], [16.4, -3, 1], [16, 7], [10, 14.4], [0, 16.4], [-10, 14.6], [-16, 7]], q => { q.flat([[-24, -10], [24, -10], [24, 24], [-24, 24]], '#3b1420', { cut: 0 }); q.flat([[-12, 18], [-9, 11.6], [0, 9.4], [9, 11.4], [12, 18]], '#ff5c7c', { v: -0.1, cut: 0.3 }); q.slit([[0, 10.4], [0.4, 13], [0, 17]], 1.4, { col: '#c93c5b' }); root.MOON.moon(q.at(0.4, 4, 0.082, -6), { look: [0, -0.8], lift: 1.6 }); }, { deep: 1.4 }); });
+icon('gene.pull', h => { // small things have started going round you. One of them is a duck
+  const far = h.px < 50, q = h.at(0, 2, 1, -13), O = '#d9ece4', at = (a, b, n) => Array.from({ length: n }, (_, i) => { const t = a + ((b - a) * i) / (n - 1); return [Math.cos(t) * 20.4, Math.sin(t) * 9]; });
+  q.piece(band(at(Math.PI - 0.1, Math.PI * 2 + 0.1, 9), [2.2, 1.8, 1.5, 1.8, 2.2]), O, { v: -0.35, lift: 0.8, ...chalk }); head(h, 0, -2.4, 31, { eyes: 'flat' });
+  q.piece(band(at(-0.1, Math.PI + 0.1, 9), [2.4, 3, 3.2, 3, 2.4]), O, { v: 0.2, lift: 2.2, ...chalk }); if (!far) bug(h, -14, -12.6, 13, -14, 'mite0'); put(h, 'duck', 6.4, 10, far ? 23 : 21, -4); });
+icon('gene.comeround', h => { // you have a face that things drift towards
+  const B = RED; const m = h.piece([[-17.4, -8, 1], [-9, -8.6, 1], [-8.8, 1], [-5.6, 6.4], [0, 8], [5.8, 6.2], [8.8, 0.6], [8.8, -9, 1], [17.2, -8.4, 1], [18, 2], [14.6, 12.4], [7, 18.4], [-1, 19.8], [-9, 17.8], [-15.6, 11.6], [-18.2, 2]], B, { v: 0.1, lift: 2.6, turn: 14 }); shade(h, m, [[-26, -12], [-13.6, -8], [-12.6, 4], [-6, 13.4], [4, 16], [6, 26], [-26, 26]], B, -0.42); shade(h, m, [[14, -12], [13.6, 2], [9, 10], [20, 14], [26, -12]], B, 0.35);
+  h.piece([[-18, -13.4, 1], [-9.4, -14, 1], [-9, -7.4, 1], [-17.6, -6.8, 1]], LILY, { v: 0, lift: 1.2, ...chalk }); h.piece([[9, -14.4, 1], [17.6, -13.8, 1], [17.4, -7, 1], [8.8, -7.6, 1]], LILY, { v: 0.25, lift: 1.2, ...chalk });
+  P.goldeye(h, B, -5.6, 11.6, 3.9, { lid: 0.3, look: [0.1, 0.1] }); P.goldeye(h, B, 5.8, 11.4, 3.9, { lid: 0.3, look: [-0.1, 0.1] });
+  const g = h.piece(ell(0.4, -10.6, 7.4, 7.2, 0, 16), '#8fa7b8', { v: 0.1, lift: 2.4, tex: 'chalk' }); h.on(g, () => { h.flat([[-12, -8], [-3, -7.4], [4, -4], [12, -6], [12, 2], [-12, 2]], '#8fa7b8', { v: -0.4 }); h.flat(ell(3.6, -14.4, 1.7, 1.4, 0, 9), '#8fa7b8', { v: -0.5, cut: 0.2 }); h.flat(ell(-3.4, -14, 1.1, 1, 0, 8), '#8fa7b8', { v: -0.5, cut: 0.2 }); }); P.bead(h, -2.2, -10, 1.1, { lid: 0.3 }); P.bead(h, 3, -10.2, 1.1, { lid: 0.3 }); });
+icon('gene.wayback', h => { // it knows the way
+  h.piece(band([[1, -19], [0.4, 0], [1, 19.4]], [3.2, 3.6, 4.2], { ends: [0.2, 0.2] }), OAK, { v: 0.05, lift: 1.4 });
+  h.piece([[-14.6, -14.6, 1], [12, -16.8, 1], [19.4, -12, 1], [12.6, -6.8, 1], [-14.2, -5.4, 1]], SAND, { v: 0.2, lift: 2.4 }); h.slit([[-10, -10.4], [0, -11.2], [10.6, -11.6]], 1.6, { col: OAK });
+  h.piece([[14, -3.4, 1], [-12.4, -2.4, 1], [-19.2, 2, 1], [-12, 6.4, 1], [14.4, 5.6, 1]], SAND, { v: -0.12, lift: 2.4 }); h.slit([[-10, 2], [0, 1.4], [10, 1.2]], 1.6, { col: OAK });
+  tongue(h, [[-17, 19.4], [-11, 14], [-2, 10.6], [7, 10.4], [12.4, 13.4], [9.6, 17.4], [3, 17]], [8, 5.6, 5, 5, 5, 5.4, 7]); });
 })(typeof self !== 'undefined' ? self : globalThis);

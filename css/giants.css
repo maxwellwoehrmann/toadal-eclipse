@@ -31,13 +31,13 @@
   color: var(--soft);
   font-weight: 600;
 }
-/* The golden toads. They are not for sale, so where the price would be there is a Moon, and it says where they come from. Each part of the bar
-   is one Moon. */
+/* The golden toads. They are not for sale, so where the price would be there is whoever hangs in the sky, and it says where they come from. Each
+   part of the bar is ten of them. */
 .goldrow {
   position: relative;
 }
 .offer:has(> .goldrow) {
-  z-index: 2; /* what the Moon says lies on top of whoever is underneath */
+  z-index: 2; /* what is said about it lies on top of whoever is underneath */
 }
 .goldrow .n {
   color: var(--gold);
@@ -49,7 +49,7 @@
   max-width: none;
 }
 #p-pond .goldrow .ranks i {
-  --sheet: linear-gradient(90deg, #0000 calc(100% - 1px), var(--card) 0) 0 0 / 5% 100%;
+  --sheet: linear-gradient(90deg, #0000 calc(100% - 1px), var(--card) 0) 0 0 / 10% 100%;
 }
 .goldrow .moonly {
   display: block;
@@ -59,7 +59,7 @@
 }
 .goldrow .moonly canvas {
   display: block;
-  width: 56px !important;
+  width: 74px !important;
   height: 54px !important;
 }
 .goldrow .eaten canvas {
@@ -171,5 +171,79 @@
 @media (prefers-reduced-motion: reduce) {
   .merge {
     animation: none;
+  }
+}
+
+/* What you have eaten out of the sky, on the page about you. After the last of them there is a dark shape for whoever is next. */
+.leaf.meal {
+  grid-template-columns: 84px 1fr;
+  gap: 0 14px;
+  padding: 10px 0;
+  align-items: center;
+}
+.meal > canvas {
+  align-self: start;
+}
+#myMeals .meal h3 {
+  margin: 0;
+}
+#myMeals .meal p {
+  margin-top: 2px;
+}
+#myMeals .meal .tag {
+  font-weight: 800;
+  font-size: 17px;
+  line-height: 1.15;
+}
+#myMeals .next p {
+  font-weight: 600;
+}
+@media (min-width: 980px) {
+  #myMeals .meal p:not(.tag) {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+}
+/* The Earth. It has no place on the way up, because it is underneath. */
+#ground {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 0 12px;
+  align-items: center;
+  margin-top: 8px;
+}
+#ground[hidden],
+#btnGround[hidden] {
+  display: none;
+}
+#ground b {
+  font: 400 20px/1.1 var(--fat);
+}
+#ground small {
+  margin-left: 8px;
+  font-weight: 700;
+}
+#ground .ranks {
+  max-width: none;
+}
+#ground .ranks i {
+  --sheet: linear-gradient(#0000, #0000);
+}
+#ground p {
+  margin: 4px 0 0;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--soft);
+}
+#btnGround {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 18px;
+}
+@media (max-width: 639px) {
+  #btnGround {
+    grid-column: 1 / -1;
+    margin-top: 8px;
   }
 }

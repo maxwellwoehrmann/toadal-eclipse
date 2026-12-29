@@ -2099,6 +2099,163 @@
       c.rotate(0.6);
       c.scale(0.485, 0.485);
       TE.flies.FLIES.fly(c, 0.3, t);
+    },
+    /* ---------- from planet to planet (X.FAR) ---------- */
+    webb(c) {
+      for (const [y, col] of [[13.4, '#8d86a8'], [10.4, '#d3cde0']])
+        cut(c, edges([[-19, y], [-6, y - 5], [8, y - 5], [19, y], [6, y + 5], [-8, y + 5]]), col, 0);
+      const hex = (x, y) => edges(Array.from({ length: 6 }, (_, i) => [x + 5 * Math.sin((i * TAU) / 6), y + 5 * Math.cos((i * TAU) / 6)]));
+      for (const [i, p] of [[-4.6, -14], [4.6, -14], [-9.2, -6.2], [0, -6.2], [9.2, -6.2], [-4.6, 1.6], [4.6, 1.6]].entries())
+        cut(c, hex(p[0], p[1] + (i === 5 ? ease(0, 0.2) * 2.4 : 0)), GOLD, '#c8861f', 1.7, 1, -1);
+    },
+    eros(c) {
+      const all = curve([[-18, 2], [-15, -8], [-4, -8], [8, -11], [18, -5], [17, 5], [6, 9], [-6, 11], [-16, 9]]);
+      cut(c, all, '#b98a5c', '#8a6040');
+      const heart = (x, y, k) =>
+        fill(c, curve([[x, y + 5 * k], [x - 5 * k, y - k], [x - 2.6 * k, y - 4.6 * k], [x, y - 2.4 * k], [x + 2.6 * k, y - 4.6 * k], [x + 5 * k, y - k]]), '#5e3c2a');
+      heart(7.6, -1, 1);
+      if (near) heart(-8, 0.6, 0.9 * ease(0, 0.16) + 0.001);
+      for (const p of [[-1, 5.6, 1.4], [13.6, 1.4, 1.2], [-3, -4, 1.1]]) dot(c, ...p, '#8a6040');
+    },
+    redcar(c) {
+      bead(c, 2, -8.4, 4.8, WHITE);
+      cut(c, box(-2.4, -4.6, 9, 10, 3), WHITE, '#c5d0d4');
+      fill(c, box(-3, -11, 5.4, 4.6, 2), INK);
+      rod(c, [[-6, 1], [-11, -6]], 1, STEEL, 1.6);
+      cut(c, curve([[-19, 6], [-17, 0.6], [-8, -0.4], [0, 2.6], [9, 0], [17, -0.4], [19, 5], [17, 9.6], [-17, 9.6]]), '#dc4534', '#a22a24');
+      dot(c, -16.6, 3.2, 1.8, near && feel.much ? GOLD : '#fff0c0');
+      for (const x of [-11, 11.6]) {
+        dot(c, x, 9.6, 5, INK);
+        dot(c, x, 9.6, 2.5, STEEL);
+      }
+    },
+    otter(c) {
+      const r = seeded(8),
+        T = ['#9a968a', '#b4a892', '#808386', '#a08f7a'];
+      [[-2, 6, 5], [6, 6, 5], [-8, 3, 4.6], [12, 3.6, 4.2], [2, 1, 5], [8, 0, 3.6], [16.6, 0, 2.8], [-4, -1, 3.6], [-12, -4, 6.4]].forEach((p, i) =>
+        cut(c, round(p[0], p[1], p[2], p[2] * 0.84, r() * 2), T[i % 4], 0, 1.7)
+      );
+      dot(c, -12.6, -2.8, 3.4, '#d5cbb2', 2.5);
+      for (const p of [[-12.6, -4.6, 1.5], [-15.6, -6.2, 0.9], [-9.6, -6.6, 0.9]]) dot(c, ...p, INK);
+      cut(c, round(1, -5.6 - 4 * ease(0, 0.3), 2.8, 2.1), '#ddd5bd', 0, 1.6);
+    },
+    parasol(c) {
+      rod(c, [[-4, 6], [7, -7]], 1.6, STEEL);
+      for (const [x, y] of [[-14, 5], [2, 15]]) cut(c, edges([[x - 4, y - 3.6], [x + 5, y], [x + 4, y + 3.8], [x - 5, y]]), '#4f86b4', 0, 1.7);
+      cut(c, edges([[-10, 6], [-4, 2], [2, 7], [0, 14], [-6, 17], [-11, 13]]), WHITE, '#bccbd4');
+      c.translate(7.4, -7.4);
+      c.rotate(0.72);
+      const all = round(0, 0, 16.6, 7);
+      fill(c, all, '#fff0cf');
+      inside(c, all, () => {
+        for (let i = 0; i < 4; i++) {
+          const a = i * 1.571 + 0.3 + feel.much * ease(0, 0.5) * 0.8;
+          fill(c, edges([[0, -1], [Math.cos(a) * 24, Math.sin(a) * 12], [Math.cos(a + 0.785) * 24, Math.sin(a + 0.785) * 12]]), '#e07a3c');
+        }
+      });
+      ink(c, all);
+    },
+    vesta(c) {
+      const b = ease(0, 0.25) * 6;
+      cut(c, curve([[-11, 7], [-5, -4], [-1 + b * 0.3, -17 + b * 0.3], [2 + b, -17 + b * 0.4], [6, -4], [12, 7]]), '#b7b4aa', '#83827c');
+      const all = curve([[-18, 8], [-15, 1], [-7, 1.6], [3, 3], [11, 0.6], [18, 6], [15, 15], [3, 19], [-11, 17]]);
+      cut(c, all, '#9c9c97', '#6c6e6c');
+      for (const p of [[11, 6, 2.4], [-10, 8, 2.8], [2, 13, 2]]) dot(c, ...p, '#6c6e6c');
+    },
+    ceres(c) {
+      const all = round(0, 0, 17);
+      cut(c, all, '#9aa0a4', '#6c7379');
+      for (const [x, d] of [[-6, -1], [7, 1]]) {
+        dot(c, x, -2.4, 4.8, '#fffdf4', 3.6);
+        dot(c, x + (near && feel.much ? -2 : 2), -1.4, 1.5, INK);
+        fill(c, box(x - 5.4, -7, 10.8, 4, 1), '#848b90');
+        line(c, [[x - 5, -3 - d * 0.3], [x + 5, -3 + d * 0.3]], 1.2, INK);
+      }
+      line(c, [[-3, 8.6], [1, 7.6], [5, 8.6]], 1.4, INK);
+    },
+    teapot(c, t) {
+      const up = 3 * ease(0, 0.12);
+      line(c, [[-16, -6], [-18.4, -10], [-15, -13], [-17, -18 - Math.sin(t * 2)]], 1.8, 'rgba(255,255,255,.6)');
+      c.lineWidth = 3;
+      ink(c, round(13, 3, 5.4, 6), 4.6);
+      ink(c, round(13, 3, 5.4, 6), 2.4, WHITE);
+      cut(c, curve([[-7, 9], [-14, 3], [-17.6, -5], [-14, -5.6], [-10, 0], [-6, 1]]), WHITE, '#c3d2d8');
+      const all = curve([[-10, 6], [-7, -4], [0, -6.4], [8, -4], [11, 5], [7, 14], [0, 16.6], [-7, 14]]);
+      cut(c, all, WHITE, '#c3d2d8');
+      inside(c, all, () => fill(c, edges([[-8, 11], [-3, 4], [0, 7], [4, 2], [9, 11]]), '#4f86c6'));
+      cut(c, curve([[-6, -4 - up], [-4, -8.6 - up], [0, -10 - up], [4, -8.6 - up], [6.6, -4 - up]]), WHITE, '#c3d2d8');
+      bead(c, 0.2, -11.6 - up, 1.4, '#4f86c6');
+    },
+    hour(c) {
+      rod(c, [[9, -11], [13, -18]], 0.9, STEEL, 1.6);
+      cut(c, box(-18, -12, 36, 28, 7), '#b98148', '#85562c');
+      for (const x of [-13.4, -9.6, -5.8]) fill(c, box(x, -6, 2, 16, 1), '#6b4526');
+      bead(c, 7, -1, 7.6, WHITE);
+      const h = (a, l, w) => line(c, [[7, -1], [7 + Math.sin(a) * l, -1 - Math.cos(a) * l]], w, INK);
+      h(3.67 + 0.52 * ease(0, 0.3), 4, 1.6);
+      h(0, 6, 1.1);
+      for (const x of [3, 11]) dot(c, x, 11, 1.7, INK);
+    },
+    chiron(c) {
+      c.save();
+      c.translate(8, 2);
+      c.rotate(near ? -0.6 * Math.sin(feel.secs * 16) * Math.exp(-feel.secs * 2) * feel.much : 0);
+      cut(c, edges([[0, -6], [10, -8], [6, -2.4], [11.4, 0], [6, 2.6], [9, 8], [0, 6]]), '#c9e2e6', '#8fb8c4', 1.8, 1, -1);
+      c.restore();
+      const all = round(-3.4, 0.6, 14.4, 13.6);
+      cut(c, all, '#94796a', '#695446');
+      inside(c, all, () => fill(c, edges([[2, -16], [-2, -9], [2, -3], [-3, 3], [1, 9], [-2, 17], [20, 17], [20, -16]]), '#cfe6ea'));
+      ink(c, all);
+      for (const p of [[-11, -3, 2.4], [-8, 6.4, 1.8]]) dot(c, ...p, '#695446');
+    },
+    ringlet(c) {
+      const k = 0.26 - 0.36 * ease(0, 0.3),
+        ring = (a, b) => {
+          c.save();
+          c.rotate(-k);
+          for (const [w, col] of [[3.8, INK], [1.9, '#f0e2bd']]) {
+            c.beginPath();
+            c.ellipse(0, 1, 18, 5.4, 0, a, b);
+            c.lineWidth = w;
+            c.strokeStyle = col;
+            c.stroke();
+          }
+          c.restore();
+        };
+      ring(Math.PI, TAU);
+      cut(c, curve([[-10, 2], [-8, -10], [0, -14.4], [8, -10], [10.6, 1], [5, 11], [-3, 12.6]]), '#ac9688', '#7d6b60');
+      for (const x of [-4, 4]) line(c, [[x - 2, -5.4], [x, -4.6 - 1.6 * ease(0, 0.1)], [x + 2, -5.4]], 1.3, INK);
+      line(c, [[-2.4, -0.6], [2.8, -1]], 1.2, INK);
+      ring(0, Math.PI);
+    },
+    snowball(c) {
+      cut(c, round(0, 0, 17.6), '#f4faf8', '#b3ced6');
+      for (const [x, y] of [[-7, -7], [7, 9], [-9, 5]]) dot(c, x, y, 2.6, '#c9dde2', 1, -0.4);
+      c.rotate(0.14 + 0.34 * ease(0, 0.2));
+      cut(c, edges([[0, -3.6], [16, 0], [0, 3.4], [-1.4, 0]]), '#f08a34', '#bd5f1c');
+    },
+    bench(c) {
+      rod(c, [[15, 18], [15, -11]], 1.6, '#4c6670');
+      cut(c, edges([[11.6, -17], [18.4, -17], [17, -10], [13, -10]]), '#ffe27a', 0, 1.8);
+      for (const x of [-14, 6]) rod(c, [[x, -4], [x, 18]], 1.6, '#4c6670');
+      for (const y of [-4, 1.4]) cut(c, box(-18.6, y, 28.6, 4, 1), '#6aa56c', '#437a4d', 1.8, 1, -1);
+      cut(c, box(-19, 8, 31, 3.6, 1), '#86bd80', '#437a4d', 1.8, 1, -1);
+      c.translate(-4.4, -3);
+      c.rotate(-0.08 + 0.6 * ease(0, 0.2));
+      cut(c, edges([[-5.6, -0.6], [5.6, -0.6], [5.6, 7.4], [-5.6, 7.4]]), WHITE, 0, 1.6);
+      for (const y of [2.2, 4.8]) line(c, [[-3.4, y], [3.4, y]], 1, INK);
+    },
+    halley(c) {
+      cut(c, edges([[-14, -4], [3, -12], [19, -18], [10, -8], [17, -7], [6, -1], [14, 1], [-4, 8]]), '#a9d3e0', '#6fa3b8');
+      cut(c, round(-9.4, 3, 9), '#f1f8f6', '#b3ced6');
+      for (const x of [-13, -6.4]) {
+        dot(c, x + (near && feel.much ? 0.9 : -0.6), 2, 1.1, INK);
+        line(c, [[x - 2.2, 0.8], [x + 2.2, 0.8]], 1.2, INK);
+      }
+      line(c, [[-12, 7.4], [-7.4, 7.4]], 1.2, INK);
+      ink(c, box(3, 5, 5.4, 5, 1.6), 1.8);
+      cut(c, box(-2.4, 7.6, 16, 11, 1.6), '#b06a3c', '#7c4526');
+      for (const x of [1, 8.6]) fill(c, box(x, 8.4, 1.8, 9.4, 0), '#7c4526');
     }
   };
 

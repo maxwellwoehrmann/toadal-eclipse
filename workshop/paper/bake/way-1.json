@@ -1,0 +1,16 @@
+[
+ {"id":"mark.webb","px":290,"patch":1},
+ {"id":"mark.eros","px":290,"patch":1},
+ {"id":"mark.redcar","px":290,"patch":1},
+ {"id":"mark.otter","px":290},
+ {"id":"mark.parasol","px":290,"patch":1},
+ {"id":"mark.vesta","px":290},
+ {"id":"mark.ceres","px":290,"patch":1},
+ {"id":"view.webb","px":400},
+ {"id":"view.eros","px":400},
+ {"id":"view.redcar","px":400},
+ {"id":"view.otter","px":400},
+ {"id":"view.parasol","px":400},
+ {"id":"view.vesta","px":400},
+ {"id":"view.ceres","px":400}
+]

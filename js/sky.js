@@ -115,16 +115,22 @@
     wait = 2;
     if (S.life.away - gone > 3600) met = true;
     if (!S.flags.sky && met && S.flags.night && S.life.caught > 100) S.flags.sky = 1;
+    const hers = TE.planets.up() === 'moon';
+    if (!hers) (M.art = M.how = null), (M.lit = 1); // whoever comes after her is always all there
     if (!S.flags.sky) return;
     const p = F.now || phase();
-    M.art = paint(p);
-    M.how = { e: p.e, red: p.red, side: (p.e < 180 ? 1 : -1) * (south ? -1 : 1) };
-    M.lit = p.red ? 0.4 : 0.2 + 0.8 * p.lit;
+    if (hers) {
+      M.art = paint(p);
+      M.how = { e: p.e, red: p.red, side: (p.e < 180 ? 1 : -1) * (south ? -1 : 1) };
+      M.lit = p.red ? 0.4 : 0.2 + 0.8 * p.lit;
+    }
     if (busy || S.flags.egg || here < 25 || document.querySelector('dialog') || (TE.guests && TE.guests.now)) return;
-    if (S.flags.moonless) {
+    if (S.course) {
+      // you have eaten yours
       if (p.lit > 0.4 && once('b_outside')) say('There is still one outside. You can leave that one.');
       return;
     }
+    if (!hers) return;
     if (p.red) {
       if (S.flags.red !== p.month) {
         S.flags.red = p.month;

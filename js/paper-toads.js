@@ -669,8 +669,14 @@
       glow = TE.sheets.cut('belly.glow' + (h.id === 'you' ? '' : '.' + h.id), h.px, aloft ? 4 : touched ? 2 : breath > 0.6 ? 1 : 0, 100), // there may be none for this one yet
       G = glow ? (h.grow ? wider(h, glow) : glow) : shine(h, aloft, p, touched);
     if (G) c.drawImage(G.cv, G.x, G.y);
-    const s = TE.sheets.cut('belly.moon', p.r * u, touched ? 1 : 0, 100);
-    c.drawImage(s.cv, Math.round(at[0] * u * (1 + ((GROW * h.grow) / 8) * swell(at[1]))) + s.x, Math.round(at[1] * u) + s.y);
+    const s = TE.sheets.cut('belly.moon', p.r * u, touched ? 1 : 0, 100),
+      x = Math.round(at[0] * u * (1 + ((GROW * h.grow) / 8) * swell(at[1]))),
+      y = Math.round(at[1] * u),
+      last = TE.planets ? TE.planets.eaten() : 'moon'; // on top lies whoever went down last
+    if (last === 'moon') return c.drawImage(s.cv, x + s.x, y + s.y);
+    const q = TE.planets.asleep(last),
+      r = (p.r * u * (touched ? 1.06 : 1) * 0.5) / q.half;
+    c.drawImage(q.cv, x - r, y - r, r * 2, r * 2);
   }
   // For light.belly, once he has been painted: she is in him already. bare: the dark has come down over him, and then she lies on top of it, with
   // whatever of him she lights up, and his hands and his jaw in front of her.

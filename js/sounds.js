@@ -883,6 +883,49 @@
       hit(d, t, { f: hz(24), a: 30, h: 60, d: 1500, l: 0.1 });
       hit(d, t, { f: hz(36), a: 30, h: 60, d: 1100, l: 0.03 });
     },
+    // Somebody comes into the sky (planets.js). id: who.
+    comes(d, t, o) {
+      const low = (f0, f1, ms, l, at = 0) => hit(out(d, 0.4, t), t + at, { type: 'triangle', f: [[0, f0], [ms, f1]], a: ms * 0.3, h: ms * 0.3, d: ms * 0.6, l });
+      if (o.id === 'venus') [0, 4, 7, 11].forEach((n, i) => hit(out(d, i * 0.2 - 0.6, t), t + i * 0.62, { f: hz(n + 36), a: 160, d: 1500, l: 0.07 }));
+      if (o.id === 'mars') {
+        hiss(d, t, 0.5, 0.1, 500, 2600, 0.8);
+        SFX.thud(d, t + 0.47, {});
+      }
+      if (o.id === 'mercury') {
+        tone(d, t, 'sine', [[0, 620], [0.7, 1500], [0.86, 1180]], [[0.05, 0.05], [0.7, 0.05], [0.9, 0]]);
+        tone(d, t + 1.4, 'sine', [[0, 1180], [0.7, 760]], [[0.05, 0.04], [0.6, 0.03], [0.8, 0]]);
+      }
+      if (o.id === 'jupiter') for (const at of [0, 1.28, 2.64]) low(62, 44, 700, 0.34, at), grit(out(d, 0.5, t), t + at, { f: 160, f1: 90, q: 0.6, a: 60, d: 620, l: 0.3 });
+      if (o.id === 'saturn') for (let i = 0; i < 4; i++) hit(out(d, 0.4, t), t + 0.3 + i * 0.8, { f: hz([48, 43, 45, 36][i]), a: 5, d: 1500, l: 0.06 });
+      if (o.id === 'uranus') for (let i = 0; i < 6; i++) low(96 - i * 5, 74, 380, 0.16, 0.1 + i * (0.36 + i * 0.05));
+      if (o.id === 'neptune') hit(d, t + 1, { f: hz(33), a: 400, d: 1200, l: 0.04 }), hit(d, t + 3.4, { f: hz(28), a: 400, d: 1500, l: 0.06 });
+      if (o.id === 'sun') [0, 7, 12, 16, 19].forEach((n, i) => hit(d, t + i * 0.55, { type: 'triangle', f: hz(n + 12), a: 700, h: 500, d: 2400, l: 0.09 }));
+    },
+    // What each of them says when it is hit. id: who.
+    oh(d, t, o) {
+      const [f, much, ms] = { venus: [420, 0.24, 380], mars: [250, 0.3, 200], mercury: [760, 0.2, 140], jupiter: [92, 0.42, 620], saturn: [340, 0.22, 420], uranus: [190, 0.24, 700], neptune: [300, 0.14, 300], sun: [118, 0.4, 900] }[o.id] || [440, 0.2, 300];
+      hit(out(d, 0.3, t), t + 0.1, { type: 'triangle', f: [[0, f * 1.16], [ms * 0.3, f * 1.3], [ms, f * 0.84]], a: ms * 0.12, h: ms * 0.4, d: ms, l: much });
+      hit(out(d, 0.3, t), t + 0.1, { f: [[0, f * 2.32], [ms, f * 1.7]], a: ms * 0.12, d: ms * 0.8, l: much * 0.3 });
+    },
+    // One of its moons, which has come along. n: which. Each a little lower.
+    plip(d, t, o) {
+      const f = hz(degree(9 - (o.n || 0)) + 24);
+      hit(d, t, { f: [[0, f * 0.7], [60, f]], a: 4, d: 150, l: 0.16 });
+    },
+    // Somebody large has run into something.
+    thud(d, t, o) {
+      hit(d, t, { type: 'triangle', f: [[0, o.big ? 74 : 120], [160, o.big ? 34 : 52]], a: 3, h: 40, d: o.big ? 620 : 300, l: o.big ? 0.5 : 0.34 });
+      grit(d, t, { f: 260, f1: 90, q: 0.6, a: 4, d: o.big ? 420 : 200, l: 0.4 });
+    },
+    // Nobody makes a noise about it. secs: how long it takes.
+    hush(d, t, o) {
+      hit(d, t, { f: [[0, hz(36)], [(o.secs || 4) * 900, hz(24)]], a: 900, h: 600, d: (o.secs || 4) * 700, l: 0.05 });
+    },
+    // It is as hot as it looks.
+    hot(d, t) {
+      hiss(d, t, 0.9, 0.16, 5200, 1400, 0.7);
+      for (let i = 0; i < 5; i++) hit(out(d, i * 0.3 - 0.6, t), t + 0.06 + i * 0.05, { type: 'triangle', f: [[0, 700 + i * 90], [90, 1100 + i * 90]], a: 3, d: 90, l: 0.06 });
+    },
     // Somebody small, who has come a long way: five hops, a pause, and then he says it, and nobody answers. secs: how long the hops take.
     small(d, t, o) {
       const hop = (o.secs || 4.2) / 5,

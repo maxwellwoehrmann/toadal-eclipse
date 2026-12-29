@@ -1,0 +1,16 @@
+[
+ {"id":"mark.teapot","px":290},
+ {"id":"mark.hour","px":290,"patch":1},
+ {"id":"mark.chiron","px":290},
+ {"id":"mark.ringlet","px":290},
+ {"id":"mark.snowball","px":290,"patch":1},
+ {"id":"mark.bench","px":290},
+ {"id":"mark.halley","px":290},
+ {"id":"view.teapot","px":400},
+ {"id":"view.hour","px":400},
+ {"id":"view.chiron","px":400},
+ {"id":"view.ringlet","px":400},
+ {"id":"view.snowball","px":400},
+ {"id":"view.bench","px":400},
+ {"id":"view.halley","px":400}
+]

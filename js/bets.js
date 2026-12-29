@@ -124,7 +124,7 @@
     {
       id: 'moon',
       secs: 20,
-      when: () => !S().flags.moonless && D().reach < 3e6 && S().life.moonTaps > 0,
+      when: () => !S().course && D().reach < 3e6 && S().life.moonTaps > 0,
       say: () => 'bet you cannot reach the Moon',
       ears: { moonTap: () => 1 },
       pays: 'close'
