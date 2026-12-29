@@ -17,6 +17,13 @@ Order: moon, venus, mars, mercury, jupiter, saturn, uranus, neptune, sun, earth.
 
 To try things without playing for hours, in the browser: `S = TE.game.state; S.course = 4; S.meals = {moon:1,venus:1,mars:1,mercury:1}; S.life.eclipses = 4; S.flags.moonless = 0; S.run.made = 1e200; S.run.stretch = 200; TE.game.recalc()`.
 
+## The way from planet to planet (the owner's second wish: "Each planet should also get in-between stretch goals, like the goals that were hit before the moon. Just a couple. Each planet needs its own look, with its own eyes and planet features")
+
+- `X.FAR`: fourteen landmarks, two on every leg from the Moon to Neptune, rows like X.MARKS (id, m, name, fx, does, say, plaque; no fly). What they do is for good. `g.ladder` is X.MARKS without the Moon, then X.FAR, then X.BEYOND, and `g.ladder[S.run.marks]` is the next one
+- nobody stretches past the planet that is next (as with the Moon) until it has been eaten; from the Sun on nothing is in the way. The distances are fixed (`m` in X.MEALS)
+- past the Moon a stretch gets you less far: from planet to planet it is about twelve of them, always. So never reckon with `D.ratio`: `D.further` is how far it is after one more, `g.stretchesTo(m)` how many it takes
+- `g.coming()` means only that it takes fewer flies every minute
+
 ## Rules for everybody
 
 - Read CLAUDE.md, workshop/kit/BRIEF.md and, for whatever is seen, workshop/paper/PAPER.md first. The look is cut paper: workshop/art/paper/screen.png. Text: dry, warm, short, British, no exclamation marks, no emoji. Pink only for tongues and prices, gold only for what is rare, large or royal. Never spoil what comes next: nobody hears of the Sun, the Earth or what comes after it before it is their turn.

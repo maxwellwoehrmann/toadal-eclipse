@@ -581,7 +581,7 @@
         prev = S.run.marks ? L[S.run.marks - 1].m : X.STRETCH.start * 0.9,
         c = g.stretchCost(),
         at = D.reach >= g.moonM(); // no longer than that, also while the one before is in your stomach
-      set($('#stFrom'), at ? dist(D.reach) : `${dist(D.reach)}, then ${dist(D.reach * D.ratio)}`);
+      set($('#stFrom'), at ? dist(D.reach) : `${dist(D.reach)}, then ${dist(D.further)}`);
       for (const b of [$('.stretch'), onWater])
         if (at) {
           flag(b, 'can', false);

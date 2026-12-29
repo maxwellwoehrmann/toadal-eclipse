@@ -1322,8 +1322,8 @@
       S.flung = { at: S.life.secs, m: 0, w: Math.min(290, Math.max(S.flung.w, Math.log10(Math.max(X.MOON_FLIES, num(S.run.made, 0, 1e290))))) };
       S.flags.moonless = 1;
       delete S.flags.came;
-      // there used to be a Sun to lick on the way
-      if (S.run.marks > X.MARKS.length - 1) S.run.marks--;
+      // there are other things on the way now, and there used to be a Sun to lick
+      S.run.marks = Math.min(whole(S.run.marks, 0, 99), X.MARKS.length - 1);
       delete S.marks.sun;
     }
     delete S.moonType;
