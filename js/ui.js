@@ -1455,7 +1455,7 @@
     } else if (page === 'rares' || page === 'giants') {
       TE.album[page](L);
     } else if (page === 'up') {
-      const list = X.MARKS.concat(S.life.eclipses ? X.BEYOND : []),
+      const list = X.MARKS.concat(S.life.eclipses ? X.FAR.concat(X.BEYOND) : []),
         past = list.filter(m => S.marks[m.id]);
       L.append(
         el(

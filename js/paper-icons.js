@@ -153,6 +153,7 @@
       up.stork ? 'king.stork' : '',
       up.light ? 'lamp.post' : '',
       up.sandwich ? 'sandwich' : '',
+      (s.life || {}).eclipses ? small('webb') : '', // after the first Moon they are on the rope, and in the sky
       // and the next few on the ladder
       ...(marks.length ? TE.data.MARKS.filter((m, i, all) => s.marks[m.id] || all.slice(Math.max(0, i - 3), i).some(q => s.marks[q.id])).map(m => small(m.id)) : [])
     ].filter(id => T()[id]);
@@ -178,6 +179,7 @@
     if (s.life.eclipses || up > 12) ['gene.bodies', 'icon.ui.spawn', 'hat.leaf@hats-card'].forEach(want);
     // the next landmark, large, for when your tongue gets there
     if (id && id !== said) soon((said = id));
+    ahead(s);
   }
   // Four of them at most can be waiting for their turn (moments.js).
   let turn = 0;
@@ -377,7 +379,21 @@
   P.inside = c => S.any && S.has('hat.top.inside') && S.draw(c, 'hat.top.inside', 0, 3, 100, { units: 100, keep: 1 });
 
   /* ---------- landmarks ---------- */
-  const small = id => ['near', 'far'].map(n => `mark.${id}@marks-${n}`).find(k => T()[k]) || 'mark.' + id;
+  const small = id => ['marks-near', 'marks-far', 'way-small'].map(n => `mark.${id}@${n}`).find(k => T()[k]) || 'mark.' + id,
+    // What lies between the planets is large on two sheets only, seven on each with the sky behind it. There is only ever one of the two unpacked, from a few
+    // stretches before you get there until it has gone up, and nobody else is given a large one.
+    WAY = ['way-1', 'way-2'],
+    way = id => WAY.includes(sheetOf('mark.' + id));
+  if (S) WAY.forEach(S.seldom);
+  function ahead(s) {
+    const g = TE.game,
+      L = TE.moments,
+      m = g.ladder[s.run.marks],
+      next = (L.now && way(L.now.mark.id) && L.now) || L.next.find(q => way(q.mark.id)),
+      id = next ? next.mark.id : m && !s.marks[m.id] && way(m.id) && g.stretchesTo(m.m) < 4 ? m.id : '';
+    if (id) S.want(sheetOf('mark.' + id), 'way');
+    else WAY.forEach(n => S.letGo(n, 'way'));
+  }
   // Out in the pond everything stands in the light of the hour. On a card it is always evening. The far bank is painted on a canvas of its own first
   // (scene.js, farBank), as wide as the pond; no card is.
   const air = (c, x) => (Math.abs(c.canvas.width - TE.scene.cv.width) < 2 ? { z: 'bank', u: Math.max(0, Math.min(1, x / TE.scene.W)) } : {});
@@ -390,9 +406,9 @@
       far = small(id),
       much = look ? (look.much ? 1 : 0) : 0,
       frame = much && look.secs > 0.5 ? 2 : much;
-    let use = long > 140 ? big : far;
+    let use = long > 140 && (look || !way(id)) ? big : far;
     // while the large one is on its way the small one has to do
-    if (use === big && got(big, c, look ? undefined : 'card' + (TE.data.MARKS.findIndex(m => m.id === id) % (TE.finale && TE.finale.on ? 6 : 3))) < 2) use = far; // on the way up four are in sight at once
+    if (use === big && got(big, c, look ? (way(id) ? 'way' : undefined) : 'card' + (TE.data.MARKS.findIndex(m => m.id === id) % (TE.finale && TE.finale.on ? 6 : 3))) < 2) use = far; // on the way up four are in sight at once
     const g = got(use, c);
     if (g < 2) return !!g;
     return S.draw(c, use, x, y, size, { units: 40, keep: look ? 0 : 1, frame: use === big ? frame : 0, ...(look || t ? {} : air(c, x)) });
@@ -445,7 +461,7 @@
 
   // What is behind it, and the ring round it. For moments.js, which paints the first of them once and keeps it (key).
   P.behind = (c, id) => {
-    const g = S.any ? got('view.' + id, c) : 0;
+    const g = S.any ? got('view.' + id, c, way(id) ? 'way' : undefined) : 0;
     if (g === 2) S.draw(c, 'view.' + id, 0, 0, 200 / 100, { units: 200 });
     else if (g) {
       c.fillStyle = TE.views.V[id].dark ? '#122230' : '#a9cfc9'; // plain paper, until it is there

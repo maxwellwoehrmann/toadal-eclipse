@@ -234,9 +234,12 @@
 
   /* ---------- souvenirs ---------- */
   // Everything you have licked is standing on the bank. It hops, and says how high it is. The gnome says nothing.
+  // So does what you have licked on the way from planet to planet, which hangs in the sky (moments.js): those are numbers 100 and up.
   const souvenirs = () =>
-    TE.data.MARKS.map((m, i) => ({ m, i })).filter(q => st().marks[q.m.id] && q.m.id !== 'moon' && !V.coming[q.m.id]);
-  const standing = i => V.spot(i);
+    TE.data.MARKS.map((m, i) => ({ m, i }))
+      .concat(st().life.eclipses ? TE.data.FAR.map((m, i) => ({ m, i: 100 + i })) : [])
+      .filter(q => st().marks[q.m.id] && q.m.id !== 'moon' && !V.coming[q.m.id]);
+  const standing = i => (i < 100 ? V.spot(i) : TE.moments.home(TE.data.FAR[i - 100].id));
   THINGS.push({
     id: 'mark',
     at(x, y) {

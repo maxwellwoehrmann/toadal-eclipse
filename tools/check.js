@@ -883,11 +883,11 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
     on = (p, r = 20) => p.length === 2 && p.every(v => isFinite(v) && Math.abs(v) <= r);
   ok(spots.length >= X.MARKS.filter(m => m.id !== 'moon').length, 'there is room on the far bank for all of it');
   ok(new Set(spots.map(p => p[0])).size === spots.length && spots.every(p => p[0] > 0 && p[0] < 1 && [0, 1, 2].includes(p[1])), 'and nothing stands in the same place');
-  for (const m of X.MARKS.concat(X.BEYOND)) {
+  for (const m of X.MARKS.concat(X.FAR, X.BEYOND)) {
     if (m.id === 'eyebrow' || m.id === 'moon') continue; // your own face, and the ending
     const v = TE.views.V[m.id];
     ok(v && typeof v.back === 'function' && v.at.length === 3 && v.lick.length === 3 && v.lick.every(p => on(p)), 'can be licked: ' + m.id);
-    ok(v && (X.BEYOND.includes(m) ? !v.fly : on(v.fly)), 'the fly has been there, or has not: ' + m.id);
+    ok(v && (X.MARKS.includes(m) ? on(v.fly) : !v.fly), 'the fly has been there, or has not: ' + m.id);
   }
 }
 {
@@ -4011,7 +4011,7 @@ seed = dice;
   // Every landmark has its glass open for four seconds at most, and by then the last thing about it has been there for one, or nearly.
   const him = narrator(390),
     first = s => him.breaths(s).slice(0, -1).reduce((a, b) => a + Math.max(2.4, b.length * 0.062), 0);
-  for (const m of X.MARKS.concat(X.BEYOND)) ok(first(m.say) < 3.05, `can be read while there is something to see: ${m.id}, ${first(m.say).toFixed(1)} s`);
+  for (const m of X.MARKS.concat(X.FAR, X.BEYOND)) ok(first(m.say) < 3.05, `can be read while there is something to see: ${m.id}, ${first(m.say).toFixed(1)} s`);
   for (const s of [X.MARK.eyebrow.say, TE.text.SAY.reflex, TE.text.SAY.wall, TE.text.SAY.wallGot, TE.text.SAY.bent, TE.text.SAY.daisy, TE.text.SAY.moonShort.replace('{reach}', '10 cm')])
     ok(him.breaths(s).length === 1, 'is said in one breath, also on a phone: ' + s);
 }
