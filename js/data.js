@@ -40,8 +40,9 @@
     GOLD: { each: 0.05, need: 100, worth: 1.5 },
     WISH: 1e26, // a hundred septillion flies (names.js)
     // leg: past the Moon every stretch gets you less far. From one planet to the next it is as many of them as from here to so many times as far (core.js, out).
-    // far: and they cost more. By how many noughts, at the Moon, at every planet, and once more as far
-    STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032, leg: 14, far: [0, 7.5, 7.5, 7.3, 5.9, 6.4, 6.6, 7.6, 14] }
+    // far: and they cost more, by so many noughts than what the last one took, at the next one: at Venus, at Mars, and so on. Half of it comes at once, or everything on
+    // the way would have been licked within a minute of the meal
+    STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032, leg: 14, far: [10.5, 2.4, 2, 1.7, 2.3, 2.8, 2.5, 6, 2.5] }
   };
 
   // A line through some points, both ways in powers of ten; past the last one it goes on as before.
@@ -1905,8 +1906,8 @@
       at: [1, 6],
       from: ['pull', 'palate'],
       after: 1,
-      fx: [p('meal.stretch', 2)],
-      does: 'Begin each life with 2 free stretches for each large thing you have eaten out of the sky.',
+      fx: [p('meal.stretch', 1)],
+      does: 'Begin each life with 1 free stretch for each large thing you have eaten out of the sky.',
       joke: 'Your tongue has been to Neptune. It is not going to start again at the daisies.',
       love: 3
     },
