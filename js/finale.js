@@ -931,6 +931,7 @@
     S = g.state;
     if (g.meal() && g.meal().id === 'earth') return TE.void && TE.void.eat();
     if (!g.isReady()) return;
+    if (g.meal().id === 'earth') return TE.void.eat();
     F.on = true;
     F.meal = g.meal();
     F.who = F.meal.id;

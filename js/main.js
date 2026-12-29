@@ -796,8 +796,8 @@
   function meta() {
     if (D.canMeta) TE.lives.farewell(D.spawnNow, becomeEgg);
   }
-  function becomeEgg() {
-    if (!g.metamorphose()) return;
+  function becomeEgg(inside) {
+    if (!(inside === true ? g.enter() : g.metamorphose())) return;
     S.flags.egg = 1;
     for (const n of document.querySelectorAll('.wallfly,.post,.back,#climb > *')) n.remove();
     wallFly = null;
@@ -809,8 +809,8 @@
     V.enterEgg(S.body);
     U.hush();
     U.openEgg();
-    voice(S.life.metas === 1 ? 'You are an egg. There are a few thousand of you.' : 'You are an egg. There is no fly.', { p: 5, secs: 7 });
-    if (S.life.metas === 1) voice('One of you has a good feeling about this.', { p: 4 });
+    if (!TE.inside.egg()) voice(S.life.metas === 1 ? 'You are an egg. There are a few thousand of you.' : 'You are an egg. There is no fly.', { p: 5, secs: 7 });
+    if (S.life.metas === 1 && !S.galaxy) voice('One of you has a good feeling about this.', { p: 4 });
     save();
     push();
   }
@@ -828,8 +828,8 @@
     V.toads = [];
     U.closeEgg();
     U.hush();
-    voice(`You are ${you()}. There is a fly. Gerald is here.`, { p: 5 });
-    if (S.mum)
+    if (!TE.inside.land()) voice(`You are ${you()}. There is a fly. Gerald is here.`, { p: 5 });
+    if (S.mum && !TE.inside.mum())
       voice(
         S.life.metas === 1
           ? `There is an old toad on the bank. That is your mother. She got to ${dist(S.mum.best)}. She says it was windy.`
@@ -1112,6 +1112,7 @@
     V.moon.act = S.act.left > 0 ? S.act.id : '';
     // First the title, with you asleep in it; and once you are awake it goes on from where it was. The tests have no time for that (workshop/kit/awake.js).
     const begin = caught => {
+      if (S.flags.adrift) return TE.void.resume();
       startT = performance.now();
       if (caught) S.flags.nap = 1; // and there is a wart for that (text.js)
       if (S.flags.card) cardAt = startT + 20000;
@@ -1130,7 +1131,7 @@
       }
       if (S.flags.ending && TE.finale) TE.finale.resume();
     };
-    if (TE.title && Object.keys(TE.title.looks).length && !root.awake) TE.title.open({ fresh: !S.life.caught && !S.life.metas, begin, settings: options });
+    if (TE.title && Object.keys(TE.title.looks).length && !root.awake && !S.flags.adrift) TE.title.open({ fresh: !S.life.caught && !S.life.metas, begin, settings: options });
     else begin();
     g.on('catch', () => {
       // The joke is on the swallow, and not before it.
@@ -1272,7 +1273,7 @@
     requestAnimationFrame(frame);
   }
   // once(id): true the first time it is asked, ever. voice(text, { p }): the narrator, if nothing more important is being said.
-  TE.main = { named, you, push, askMeta, hatch, save, options, lickPage, deliver, arrive, landOnWall, moonSays, voice, once, start };
+  TE.main = { named, you, push, askMeta, becomeEgg, hatch, save, options, lickPage, deliver, arrive, landOnWall, moonSays, voice, once, start };
   const hot = root.claude && root.claude.hot,
     // out of paper, the first sheets come first (sheets.js)
     soon = hot => TE.sheets.start(peek(hot), () => start(hot));
