@@ -871,11 +871,7 @@
           k = Math.min((w - 3) / a, (h - 3) / b, (r * 2.3) / Math.min(a, b));
         if (TE.paperIcons.lay(c, pick, { x: x + (ax - a / 2) * k, y: y + (ay - b / 2) * k, size: k / one })) return;
       }
-      if (id === 'moon') {
-        if (TE.sheets.any && TE.props && TE.props.MARKS.moon) return TE.props.drawMark(c, 'moon', x, y, r * 2.2, 0.4);
-        c.drawImage(TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
-        return TE.scene.herEyes(c, '', x, y, r);
-      }
+      if (id === 'moon' && TE.sheets.any && TE.props && TE.props.MARKS.moon) return TE.props.drawMark(c, 'moon', x, y, r * 2.2, 0.4);
       const q = TE.planets.LOOK && TE.planets.LOOK[id],
         size = (q && q.size) || 1;
       TE.planets.draw(c, id, x, y, (r * clamp(size, 0.8, 1.06)) / size, { dpr: 2 });

@@ -1003,6 +1003,8 @@
     return a.sort((p, q) => p[0] - q[0]).map(p => p[1]);
   }
   const reach = () => G().derived.radius * clamp(S.U / 520, 0.74, 1.35) * (S.ptr.mouse ? 1 : 1.15) * S.bigFlies;
+  // Is that on whoever hangs in the sky? k: how much round it counts as well.
+  const onSky = (x, y, k) => Math.hypot(x - S.moon.x * S.W, y - S.moon.y * S.H) < S.moon.r * Math.min(S.W, S.H * 1.15) * k * Math.max(0.85, TE.planets.size() || 1);
   function tap(x, y, sweeping) {
     const g = G();
     if (S.egg) return sweeping ? false : S.tapEgg(x, y); // the egg lives in lives.js
@@ -1016,6 +1018,11 @@
     }
     for (const fn of hooks.touch) if (fn(x, y, reach(), 'tap')) return true;
     const hits = near(x, y, reach());
+    // Late in the game there is always a fly in front of it. Whoever has let go can be had all the same, only a rare fly goes first.
+    if (!sweeping && !S.moon.gone && g.isReady() && !(hits[0] && hits[0].special) && onSky(x, y, 0.95)) {
+      g.emit('moonTap');
+      return true;
+    }
     if (hits.length) {
       if (g.canLick()) {
         // whatever was behind it feels it as well
@@ -1040,8 +1047,7 @@
         return true;
       }
     }
-    const u = Math.min(S.W, S.H * 1.15);
-    if (!S.moon.gone && Math.hypot(x - S.moon.x * S.W, y - S.moon.y * S.H) < S.moon.r * u * 1.15 * Math.max(0.85, TE.planets.size() || 1)) {
+    if (!S.moon.gone && onSky(x, y, 1.15)) {
       g.emit('moonTap');
       return true;
     }
