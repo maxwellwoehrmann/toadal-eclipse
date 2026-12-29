@@ -20,7 +20,7 @@ P.FACES = {
   venus: { size: 1, eyes: { l: [-42, -14, 28, -7], r: [27, -21, 30, 10] }, ball: [0.02, 0.86], low: 0.36, hang: 0.12, look: { iris: ['#8a4a22', 0.46], pupil: 0.27, by: [0.3, 0.44], out: 0.4 } },
   // what are you looking at
   mars: { size: 0.82, eyes: { l: [-33, -8, 22, 17], r: [21, -11, 23, -15] }, ball: [0.02, 0.78], low: 0.28, hang: 0, look: { iris: ['#6b2a17', 0.36], pupil: 0.2, by: [0.24, 0.38], out: 0.5 },
-    moons: [{ r: 112, flat: 0.3, tilt: -16, secs: 15, at: 0.06, near: [93, -26, false] }, { r: 142, flat: 0.26, tilt: -10, secs: 62, at: 0.42, near: [-88, 40, false] }] },
+    moons: [{ r: 112, flat: 0.62, tilt: -16, secs: 15, at: 0.06, near: [93, -26, false] }, { r: 142, flat: 0.58, tilt: -10, secs: 62, at: 0.42, near: [-88, 40, false] }] },
   // it cannot stay
   mercury: { size: 0.66, eyes: { l: [-25, -14, 21, -11], r: [21, -11, 14, 9] }, ball: [0.44, 1], low: 0.56, hang: 0.05, look: { button: '#a39c86', pupil: 0.3, by: [0.5, 0.86], out: 0.5 } },
   // good morning
