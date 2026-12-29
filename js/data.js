@@ -39,10 +39,7 @@
     // stays for good. How many of them come with what is in X.MEALS: it is a hundred when the Sun is gone.
     GOLD: { each: 0.05, need: 100, worth: 1.5 },
     WISH: 1e26, // a hundred septillion flies (names.js)
-    // leg: past the Moon every stretch gets you less far. From one planet to the next it is as many of them as from here to so many times as far (core.js, out).
-    // far: and they cost more, by so many noughts than what the last one took, at the next one: at Venus, at Mars, and so on. Half of it comes at once, or everything on
-    // the way would have been licked within a minute of the meal
-    STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032, leg: 14, far: [10.5, 2.4, 2, 1.7, 2.3, 2.8, 2.5, 6, 2.5] }
+    STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032 }
   };
 
   // A line through some points, both ways in powers of ten; past the last one it goes on as before.
@@ -52,11 +49,32 @@
     const [[a, b], [c, d]] = [points[i], points[i + 1]];
     return b + ((v - a) / (c - a)) * (d - b);
   };
-  // After the Moon there are nine more (X.MEALS). How many flies it takes to pull one is counted from the one before, in noughts, because by then flies grow by noughts
-  // and not by numbers: so many more (w: at first, and once it has come round), over so many seconds. After that it goes on getting easier, a good deal more slowly
-  // (slow) and up to a point (most), for whoever had a stroke of luck last time. gap: how long the sky is empty before the next one turns up.
+  // After the Moon there are nine more (X.MEALS), and each of them has to come round first: it takes so many seconds (secs). By then flies grow by noughts and not by
+  // numbers, so everything is counted from what the last one took, in noughts. pull: how many more it takes to pull this one, when it has only just turned up; when it has
+  // come round, no more than least. leg: how many more the last stretch on the way to it costs than the first. That goes down in the same time, so the way there opens one
+  // stretch after the other, and whoever has more flies is there sooner. After that both go on getting easier, a good deal more slowly (slow) and up to a point (most), for
+  // whoever had a stroke of luck last time. gap: how long the sky is empty before the next one turns up.
   // Measured with workshop/kit/moons.js: from the first Moon to the last of them it takes ten to fourteen hours.
-  X.ORBIT = { w: [16, 0.6], secs: 5400, slow: 0.25, most: 0.4, gap: 24 };
+  X.ORBIT = {
+    legs: [
+      { secs: 5400, pull: 24, leg: 22 },
+      { secs: 4500, pull: 16, leg: 12 },
+      { secs: 4800, pull: 16, leg: 12 },
+      { secs: 5100, pull: 16, leg: 12 },
+      { secs: 7100, pull: 16, leg: 12 },
+      { secs: 8800, pull: 16, leg: 12 },
+      { secs: 10000, pull: 16, leg: 12 },
+      { secs: 12400, pull: 22, leg: 16 },
+      { secs: 11600, pull: 16, leg: 12 }
+    ],
+    least: 0.6,
+    slow: 0.25,
+    most: 0.4,
+    gap: 24
+  };
+  // Past the Moon a stretch gets you less far. leg: it is as many of them from one planet to the next as from here to so many times as far. And when the planets are gone
+  // there are two legs more, as far as this, while the Sun and the Earth come round.
+  X.WAY = { leg: 14, on: [5e16, 4.4e26] };
   // What a gene costs: what it says in its row up to 150 spawn, which is as far as anybody gets before the first Moon, and a good deal more after that,
   // or all of them would be bought within two lives of eating her.
   X.DEAR = [[150, 150], [300, 4000], [1000, 40000], [2000, 2e5], [6000, 2.5e6], [30000, 3e7], [150000, 1.5e8], [1200000, 5e8], [1e7, 1.5e10], [1e9, 5e13]].map(p => p.map(Math.log10));
@@ -2588,7 +2606,7 @@
     }
   ];
   // Eat the Earth, and there is another one, further in. There it takes so many times as many flies to pull the Moon down, for every time that you have been through.
-  X.DEEPER = 1e6;
+  X.DEEPER = 3e29;
 
   /* ---------- the king and the queen ----------
      Near the end of every life the frogs want a king. Three offer themselves, and you choose one. A little later it is the queen's turn.

@@ -115,7 +115,8 @@
     const X = TE.data,
       S = TE.rares.mend(saved ? merge(freshState(now), saved) : freshState(now)),
       D = {},
-      LEGS = X.MEALS.slice(0, 8).map(q => q.m), // from the Moon to the last of the planets
+      PLANETS = X.MEALS.slice(0, 8).map(q => q.m), // from the Moon to the last of the planets
+      LEGS = PLANETS.concat(X.WAY.on),
       LASTING = X.MARKS.concat(X.FAR), // to have licked these does something for good
       ears = {};
     let dirty = true,
@@ -209,7 +210,7 @@
       for (const b in S.buffs) if (X.BUFF[b]) apply(X.BUFF[b].fx);
       const hot = x('hand') / mine, // what something you have eaten does to your own tongue, for a few seconds
         robot = add('reflex') - itself;
-      for (const q of X.MEALS) if (S.meals[q.id]) apply(q.fx, S.meals[q.id]);
+      for (const q of X.MEALS) if (S.meals[q.id]) apply(q.fx, Math.min(S.meals[q.id], 6));
       if (dark()) apply([['always.night', 'x', 2]]); // there is no Sun
       if (S.act.left > 0 && X.ACT[S.act.id]) apply(X.ACT[S.act.id].fx);
       for (const who of ['king', 'queen']) if (X.ROYAL[S.run[who]]) apply(X.ROYAL[S.run[who]].fx);
@@ -371,26 +372,25 @@
     // be if they were all alike to how far it is. home: the other way round.
     function out(m) {
       if (!(m > LEGS[0])) return m;
-      const u = Math.log(m / LEGS[0]) / Math.log(X.STRETCH.leg),
+      const u = Math.log(m / LEGS[0]) / Math.log(X.WAY.leg),
         i = Math.min(LEGS.length - 1, Math.floor(u));
-      return LEGS[i] * Math.pow(i < LEGS.length - 1 ? LEGS[i + 1] / LEGS[i] : X.STRETCH.leg, u - i);
+      return LEGS[i] * Math.pow(i < LEGS.length - 1 ? LEGS[i + 1] / LEGS[i] : X.WAY.leg, u - i);
     }
-    // What the nth stretch costs, if so many have been bought. Past the Moon it is a matter of where it gets you, and of how many flies the last one took (S.flung.w):
-    // on the leg to the next one dear, and up to there less and less so.
+    // What the nth stretch costs, if so many have been bought. Past the Moon it is a matter of where it gets you (X.ORBIT): on the way to the next one it is counted from
+    // how many flies the last one took (S.flung.w), and up to there it is less and less.
     function stretchAt(n, bought) {
       const plain = Math.log10(X.STRETCH.cost) + bought * Math.log10(X.STRETCH.grow),
-        u = Math.log((X.STRETCH.start * Math.pow(D.ratio, n)) / LEGS[0]) / Math.log(X.STRETCH.leg),
-        a = Math.min(S.course, LEGS.length) - 1;
+        u = Math.log((X.STRETCH.start * Math.pow(D.ratio, n)) / LEGS[0]) / Math.log(X.WAY.leg);
       if (!S.course || !(u > 0)) return Math.pow(10, plain);
-      const w = S.flung.w,
-        far = X.STRETCH.far[Math.min(S.course, X.STRETCH.far.length) - 1];
-      return Math.pow(10, Math.min(300, Math.max(plain, u < a ? plain + ((w - plain) * u) / a : w + far * (0.5 + 0.5 * (u - a)))));
+      const a = Math.min(S.course, X.ORBIT.legs.length) - 1,
+        early = u - a - (1 - orbit()); // so much of a leg before its time
+      return Math.pow(10, Math.min(300, Math.max(plain, u < a ? plain + ((S.flung.w - plain) * u) / a : S.flung.w + X.ORBIT.legs[a].leg * (early > 0 ? early : early * X.ORBIT.slow))));
     }
     function home(m) {
       if (!(m > LEGS[0])) return m;
       let i = 0;
       while (i < LEGS.length - 1 && m >= LEGS[i + 1]) i++;
-      return LEGS[0] * Math.pow(X.STRETCH.leg, i + Math.log(m / LEGS[i]) / Math.log(i < LEGS.length - 1 ? LEGS[i + 1] / LEGS[i] : X.STRETCH.leg));
+      return LEGS[0] * Math.pow(X.WAY.leg, i + Math.log(m / LEGS[i]) / Math.log(i < LEGS.length - 1 ? LEGS[i + 1] / LEGS[i] : X.WAY.leg));
     }
     const upCost = u => Math.ceil(u.cost * D.upMul),
       geneCost = (q, lv = S.genes[q.id] || 0) => {
@@ -408,10 +408,13 @@
       S.flies -= c;
       return true;
     };
+    // There is a largest number, and whoever has got as far as that has enough.
+    const most = n => Math.min(n, 1e300);
     function gain(n) {
-      S.flies += n;
-      S.run.made += n;
-      S.life.made += n;
+      n = most(n);
+      S.flies = most(S.flies + n);
+      S.run.made = most(S.run.made + n);
+      S.life.made = most(S.life.made + n);
     }
 
     function buyToad(id, n = 1) {
@@ -880,17 +883,18 @@
       meal = () => (S.flags.adrift ? null : dark() ? (S.gild.lv > S.galaxy ? upNext() : null) : S.flags.moonless ? null : upNext()),
       // 1 when it has only just turned up, 0 when it has come round, and after that a little less than nothing
       orbit = () => {
-        const k = S.flags.moonless && !dark() ? 1 : 1 - (Math.max(0, S.life.secs - S.flung.at) * x('orbit.speed')) / X.ORBIT.secs;
+        const k = S.flags.moonless && !dark() ? 1 : 1 - (Math.max(0, S.life.secs - S.flung.at) * x('orbit.speed')) / leg().secs;
         return k > 0 ? k : Math.max(-X.ORBIT.most, k * X.ORBIT.slow);
       },
+      leg = () => X.ORBIT.legs[Math.min(Math.max(S.course, 1), X.ORBIT.legs.length) - 1],
       heavyNow = () => {
-        if (!S.course) return X.MOON_FLIES * Math.pow(X.DEEPER, S.galaxy);
-        const [most, least] = X.ORBIT.w;
-        return Math.pow(10, Math.min(300, Math.max(S.flung.w, Math.log10(X.MOON_FLIES)) + least + (most - least) * orbit()));
+        if (!S.course) return Math.min(1e290, X.MOON_FLIES * Math.pow(X.DEEPER, S.galaxy));
+        const { least } = X.ORBIT;
+        return Math.pow(10, Math.min(300, Math.max(S.flung.w, Math.log10(X.MOON_FLIES)) + least + (leg().pull - least) * orbit()));
       },
       moonM = () => (upNext() || X.MEALS[0]).m,
       moonW = () => heavyNow() * x('moon.light'),
-      topMark = () => LEGS[S.course] || Infinity; // you cannot stretch past the next one until you have dealt with it. When the planets are gone nothing is in the way
+      topMark = () => PLANETS[S.course] || Infinity; // you cannot stretch past the next one until you have dealt with it. When the planets are gone nothing is in the way
     const LADDER = X.MARKS.filter(m => m.id !== 'moon').concat(X.FAR, X.BEYOND);
     function checkMarks() {
       while (S.run.marks < LADDER.length) {
