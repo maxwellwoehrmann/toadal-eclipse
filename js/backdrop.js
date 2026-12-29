@@ -467,11 +467,12 @@
       c.fillRect(0, 0, w, hz + 2);
       const mx = s.moon.x * w,
         my = s.moon.y * h;
-      if (!s.moon.gone) {
+      if (!away(s)) {
+        const glow = lentTo(L.glow);
         g = c.createRadialGradient(mx, my, 0, mx, my, u * 0.62);
-        g.addColorStop(0, alpha(L.glow, 0.55));
-        g.addColorStop(0.3, alpha(L.glow, 0.2));
-        g.addColorStop(1, alpha(L.glow, 0));
+        g.addColorStop(0, alpha(glow, 0.55));
+        g.addColorStop(0.3, alpha(glow, 0.2));
+        g.addColorStop(1, alpha(glow, 0));
         c.fillStyle = g;
         c.fillRect(0, 0, w, hz + 2);
       }
@@ -482,6 +483,12 @@
       else lake(c, w, h, hz, u, far);
       if (s.water) shade(c, w, h, s); // in the pond it is part of the picture, and only the water gets it
     }
+    // It is not there, or still on its way. And whoever is there now lends the light a little of his own colour (planets.js).
+    const away = s => !!s.moon.gone || (!!s.moon.up && !s.moon.up.lit),
+      lentTo = col => {
+        const light = TE.planets.light();
+        return light ? mix(col, light[0], light[1]) : col;
+      };
     function lake(c, w, h, hz, u, far) {
       let g;
       // water, with the far bank lying in it upside down
@@ -530,7 +537,7 @@
     // s: { pond, time, horizon, moon:{x,y,r,gone,pull}, rain, t, dpr, stir, water, loose }
     // water: somebody else paints everything below the horizon (mirror.js), because it moves. It is given this picture to do it with.
     let made = 0;
-    const name = (w, h, s) => [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y, !!s.moon.gone, !!s.water, touched.still].join();
+    const name = (w, h, s) => [w, h, s.dpr, s.pond, s.horizon, s.moon.x, s.moon.y, away(s) || TE.planets.up(), !!s.water, touched.still].join();
     // loose: its size is changing all the time just now, and painting it anew takes longer than a frame. So there is a picture of how it was
     // and one of how it is going to be, loose.to, which is painted before anything moves. Both are stretched, and half-way there, loose.k, one
     // turns into the other.
@@ -614,17 +621,18 @@
         s.water(c, w, h, pic, cut, L, trip ? made + Math.round(trip.k * 50) / 100 : made); // on a journey the water changes a little all the time
       } else c.drawImage(pic, 0, 0, w, h);
       // when there is no Moon there are a great many of them
-      const gone = s.moon.gone ? 1.5 : 1,
-        dark = Math.min(1, (L.night + (s.moon.gone ? L.dusk * 0.4 : 0)) * gone);
+      const bare = s.moon.gone ? 1 : s.moon.up ? 1 - s.moon.up.t / s.moon.up.secs : 0,
+        dark = Math.min(1, (L.night + bare * L.dusk * 0.4) * (1 + 0.5 * bare)),
+        many = lerp(90, stars.length, bare);
       if (dark > 0.02) {
         const roof = skyline(w, h, s);
-        for (let i = 0; i < (s.moon.gone ? stars.length : 90); i++) {
+        for (let i = 0; i < many; i++) {
           const q = stars[i];
           if (q[4] > s.t) continue; // that one has been knocked down
           const y = q[1] * hz * (i < 90 ? 0.8 : 0.6);
           if (y > roof[Math.min(199, Math.floor(q[0] * 200))] * hz) continue; // it is behind a tree
           const
-            z = q[2] * (s.moon.gone ? (i % 23 ? 1.3 : 2) : 1);
+            z = q[2] * (1 + bare * (i % 23 ? 0.3 : 1));
           c.globalAlpha = dark * (0.55 + 0.45 * Math.sin(s.t * 1.7 + q[3])) * (1 - q[1] * 0.7);
           c.drawImage(round, q[0] * w, y, z * 1.2, z * 1.2);
         }
@@ -649,6 +657,7 @@
         x = s.moon.x * w,
         y = s.moon.y * h,
         r = s.moon.r * u;
+      if (TE.planets.up() !== 'moon') return void (s.moon === (TE.scene && TE.scene.moon) || TE.planets.draw(c, TE.planets.up(), x, y, r)); // over the pond scene.js lays it
       const a = lerp(0.82, 1, Math.max(L.night, L.dusk)),
         f = s.moon.art ? s.moon.full || 0 : 1;
       for (const [q, k] of [
@@ -670,10 +679,10 @@
       seenAt = '',
       where = '';
     function hang(c, w, h, s, fn) {
-      if (s.loose || s.moon.gone || (s.moon.up && !s.moon.up.far)) return fn(c); // there is nothing there, or it is on its way up in front of everybody
+      if (s.loose || s.moon.gone || s.moon.up) return fn(c); // there is nothing there, or it is on its way, and may be anywhere
       const u = Math.min(w, h * 1.15),
         d = s.dpr,
-        r = s.moon.r * u * 1.7, // there is room for a lampshade
+        r = s.moon.r * u * TE.planets.reach(), // there is room for a lampshade
         x = Math.floor((s.moon.x * w - r) * d),
         y = Math.floor((s.moon.y * h - r) * d),
         z = Math.ceil(r * 2 * d),
@@ -807,10 +816,10 @@
         x0 = own ? own.x : s.moon.x * w,
         y0 = own ? own.y : hz + 4,
         D = (h - y0) * (own ? 1 : 0.96),
-        r = s.moon.r * u * (own ? 1.25 : 1),
+        r = s.moon.r * u * (own ? 1.25 : TE.planets.size() || 1),
         jig = (1 + 3 * (s.stir || 0)) * (s.calm ? 0.4 : 1),
         A = ART[s.pond];
-      if (((s.moon.gone || s.moon.up) && !own) || D < 4) return;
+      if ((away(s) && !own) || D < 4) return;
       c.save();
       if (A && A.pool) {
         // only where there is water
@@ -829,7 +838,7 @@
           c.moveTo(x + wd, y);
           c.ellipse(x, y, wd, 0.4 + k * 1.3, 0, 0, TAU);
         }
-        c.fillStyle = alpha(own ? '#ffe7a6' : L.glow, odd ? a * 0.5 : a);
+        c.fillStyle = alpha(own ? '#ffe7a6' : lentTo(L.glow), odd ? a * 0.5 : a);
         c.fill();
       }
       c.restore();

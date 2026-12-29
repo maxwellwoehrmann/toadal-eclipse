@@ -1062,7 +1062,7 @@
     const u = Math.min(W, H * 1.15),
       x = V.moon.x * W,
       y = V.moon.y * H,
-      r = V.moon.r * u,
+      r = V.moon.r * u * (TE.planets.size() || 1),
       a = Math.min(1, p.t * 2) * Math.min(1, p.left);
     if (TE.paperPowers.ball(c, x, y, r, V)) return;
     c.save();

@@ -1041,7 +1041,7 @@
       }
     }
     const u = Math.min(S.W, S.H * 1.15);
-    if (!S.moon.gone && Math.hypot(x - S.moon.x * S.W, y - S.moon.y * S.H) < S.moon.r * u * 1.15) {
+    if (!S.moon.gone && Math.hypot(x - S.moon.x * S.W, y - S.moon.y * S.H) < S.moon.r * u * 1.15 * Math.max(0.85, TE.planets.size() || 1)) {
       g.emit('moonTap');
       return true;
     }
@@ -1695,68 +1695,16 @@
     if (P.wipe) for (const d of [-1, 1]) leg(d, 0, P.wipe);
   }
 
-  // The five one can choose after the first one has been eaten are told apart by their eyes: tired, sad, in love, stuck on, and very pleased with herself.
-  // z: how much larger they are, lid: how far down it is, from -1 to 1, slope: towards the outside. Out of paper it is workshop/paper/things/moon.js that says so.
-  const HERS = {
-    harvest: { z: 1.3, lid: 0.12, slope: 0.05, iris: '#a8571c', skin: '#cf9a52' },
-    blue: { z: 1.4, lid: -0.4, slope: 0.34, iris: '#2f6f96', skin: '#8fb0bc' },
-    honey: { z: 1.35, lid: -0.1, slope: 0.14, iris: '#8a4a22', skin: '#dcae62' },
-    paper: { z: 1.3, lid: -0.3, slope: -0.08, skin: '#b9b6a9' },
-    super: { z: 1.6, lid: -0.05, slope: 0, iris: '#5b6b4a', skin: '#dcc588' }
-  };
-  // at: where each eye looks, as P.glance has it. dark: she has switched herself off, and everything but the eyes is of this colour. Says whether she is one of them.
-  S.herEyes = (c, kind, x, y, r, at, shut, dark) => {
-    const q = HERS[kind];
-    if (!q) return false;
-    for (const d of [-1, 1]) {
-      const z = r * 0.1 * q.z * (kind === 'paper' ? 1 + 0.2 * d : 1),
-        edge = shut ? 0.55 : q.lid,
-        [dx, dy] = at ? at[d < 0 ? 0 : 1] : [-0.6, 0.5],
-        dot = (x, y, r, col, high = r) => {
-          oval(c, x * z, y * z, r * z, high * z);
-          c.fillStyle = col;
-          c.fill();
-        },
-        // x0, y0, x1, y1 ..
-        stroke = (w, col, ...p) => {
-          const pts = [];
-          for (let i = 0; i < p.length; i += 2) pts.push([p[i] * z, p[i + 1] * z]);
-          line(c, pts, w * z, dark || col);
-        };
-      c.save();
-      c.translate(x + (d < 0 ? -0.3 : 0.2) * r, y - 0.28 * r);
-      c.rotate(q.slope * d);
-      if (kind === 'harvest') for (const k of [1.25, 1.65]) stroke(0.2, '#a9672c', -0.85, k - 0.5, 0, k, 0.85, k - 0.5);
-      if (kind === 'paper') dot(-0.14, 0.16, 1.06, 'rgba(40,46,44,.6)');
-      c.save();
-      dot(0, 0, 1, '#fffef6');
-      c.clip();
-      if (q.iris) dot(dx * 0.4, 0.3 + dy * 0.2, 0.48, q.iris);
-      dot(dx * 0.4, 0.3 + dy * 0.2, kind === 'super' ? 0.2 : 0.3, '#1c1a14');
-      c.fillStyle = dark || q.skin;
-      c.fillRect(-z * 1.1, -z * 1.1, z * 2.2, z * (shut ? 2.2 : 1.1 + edge));
-      c.restore();
-      stroke(0.22, '#4a3820', -1.05, edge, 0, edge + 0.08, 1.05, edge);
-      if (kind === 'honey') for (const [a, b] of Object.entries({ 0.75: 0.3, 1: 0, 1.1: -0.35 })) stroke(0.16, '#4a2f1c', d * a, edge, d * (+a + 0.55), edge + b);
-      if (kind === 'blue') stroke(0.22, '#4d7686', -0.8, -1.35, 0, -1.5, 0.8, -1.35);
-      if (kind === 'blue' && d < 0) dot(-0.4, 1.5, 0.2, '#5b9ab4', 0.32);
-      if (kind === 'super') d < 0 ? stroke(0.42, '#3b2a18', -1.1, -1.1, 0, -1.15, 1.1, -0.85) : stroke(0.42, '#3b2a18', -1.1, -1.5, 0, -1.75, 1.1, -1.6);
-      c.restore();
-    }
-    return true;
-  };
-
-  // Once your tongue is as long as it is wide, the Moon notices. Then it starts trying things.
+  // Once your tongue is as long as it is wide, the Moon notices. Then it starts trying things. Whoever comes after her is in planets.js, all of him.
   function moonFace(c, W, H, U) {
-    if (S.moon.gone || S.moon.up || TE.paperPond.face(c, S, W, H, U)) return;
+    if (S.moon.gone || TE.planets.hang(c, S, W, H, U) || S.moon.up || TE.paperPond.face(c, S, W, H, U)) return;
     const D = G().derived,
       act = S.moon.act,
       u = Math.min(W, H * 1.15),
       x = S.moon.x * W,
       y = S.moon.y * H,
-      r = S.moon.r * u,
-      kind = G().state.moonType;
-    if (D.reach < 3474800 && !act && !HERS[kind]) return;
+      r = S.moon.r * u;
+    if (D.reach < 3474800 && !act) return;
     if (act === 'off') {
       oval(c, x, y, r, r);
       c.fillStyle = '#12313c';
@@ -1790,32 +1738,31 @@
     }
     const at = TE.paperPond.glance(S, x, y, r),
       blink = Math.sin(S.t * 0.9) > 0.975 || (act === 'off' && Math.sin(S.t * 2.1) > 0.6);
-    if (!S.herEyes(c, kind, x, y, r, at, blink, act === 'off' && '#2c4c57'))
-      for (const e of [-0.27, 0.14]) {
-        const ex = x + e * r,
-          ey = y - r * 0.28,
-          z = r * 0.1;
-        if (blink)
-          line(
-            c,
-            [
-              [ex - z, ey],
-              [ex, ey + z * 0.4],
-              [ex + z, ey]
-            ],
-            r * 0.035,
-            act === 'off' ? '#e9f4dc' : '#7d6d45'
-          );
-        else {
-          oval(c, ex, ey, z, z);
-          c.fillStyle = '#fffef6';
-          c.fill();
-          const [dx, dy] = at[e < 0 ? 0 : 1];
-          oval(c, ex + dx * z * 0.4, ey + dy * z * 0.4, z * 0.5, z * 0.5);
-          c.fillStyle = '#3a3220';
-          c.fill();
-        }
+    for (const e of [-0.27, 0.14]) {
+      const ex = x + e * r,
+        ey = y - r * 0.28,
+        z = r * 0.1;
+      if (blink)
+        line(
+          c,
+          [
+            [ex - z, ey],
+            [ex, ey + z * 0.4],
+            [ex + z, ey]
+          ],
+          r * 0.035,
+          act === 'off' ? '#e9f4dc' : '#7d6d45'
+        );
+      else {
+        oval(c, ex, ey, z, z);
+        c.fillStyle = '#fffef6';
+        c.fill();
+        const [dx, dy] = at[e < 0 ? 0 : 1];
+        oval(c, ex + dx * z * 0.4, ey + dy * z * 0.4, z * 0.5, z * 0.5);
+        c.fillStyle = '#3a3220';
+        c.fill();
       }
+    }
     if (act === 'lamp') {
       c.beginPath();
       c.moveTo(x - r * 0.62, y - r * 1.25);
@@ -2781,9 +2728,16 @@
     goldV = i => (round(i) || { 3: i ? -0.05 + (i % 4) * 0.035 : -0.02 })[3],
     // the first one has not arrived until the ending says so
     goldFrom = () => (TE.finale && TE.finale.on && TE.finale.long ? 1 : 0),
-    // and the other four come in after him, one behind the other
+    // and the others come in after him, one behind the other
     goldTo = () => (goldFrom() && !TE.finale.v.more ? 0 : TE.gild ? TE.gild.many() : Math.min(G().state.golden, 34)),
-    goldWay = i => (goldFrom() ? clamp(1 - (TE.finale.v.more * 1.3 - (i - 1) * 0.1), 0, 1) : 0),
+    // S.comers: some more who come along with a planet. { from: how many there were, t: since when, secs }
+    goldWay = i => {
+      const n = goldTo(),
+        q = S.comers,
+        late = (k, j, all) => clamp(1 - (k * (1 + 0.1 * Math.max(0, all - 1)) - j * 0.1), 0, 1);
+      if (goldFrom()) return late(TE.finale.v.more, i - 1, n - 1);
+      return q && i >= q.from ? late(clamp((S.t - q.t) / q.secs, 0, 1), i - q.from, n - q.from) : 0;
+    },
     goldSeat = i => {
       const [x, y, z] = goldAt(i),
         k = goldWay(i);

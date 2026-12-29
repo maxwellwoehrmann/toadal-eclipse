@@ -92,60 +92,7 @@
     });
   }
 
-  /* ---------- putting the Moon back ---------- */
-  // It comes out the way it went in, and goes up by itself. V.moon.up is there for as long as it is on its way.
-  const RISE = 1.3;
-  V.giveBack = () => {
-    const q = V.hero,
-      m = V.mouthOf(q);
-    V.moon.gone = false;
-    if (V.calm) return;
-    V.moon.up = { t: 0, x: m.x, y: m.y };
-    q.busy = 0.45;
-    q.sqv = 9;
-    rising = V.lookAt = {
-      get x() {
-        return moonAt()[0];
-      },
-      get y() {
-        return moonAt()[1];
-      }
-    };
-    V.stir(0.8);
-  };
-  let rising = null;
-  function moonAt() {
-    const M = V.moon,
-      x = M.x * V.W,
-      y = M.y * V.H,
-      up = M.up;
-    if (!up) return [x, y, 1];
-    const k = clamp(up.t / RISE, 0, 1),
-      e = 1 - Math.pow(1 - k, 3),
-      wobble = 1 + 0.06 * Math.sin(k * Math.PI * 3) * (1 - k);
-    return [lerp(up.x, x, e), lerp(up.y, y, e) - Math.sin(k * Math.PI) * V.H * 0.05, lerp(0.3, 1, Math.min(1, e * 1.1)) * wobble];
-  }
-  V.join('step', dt => {
-    const up = V.moon.up;
-    if (up) up.far = up.t > RISE * 0.55; // by then it is as far away as the Moon, and goes up behind the trees
-    if (!up || (up.t += dt) < RISE) return;
-    V.moon.up = null;
-    if (V.lookAt === rising) V.lookAt = null;
-    for (const q of V.toads) if (Math.random() < 0.4) V.hop(q, 0.4);
-  });
-  V.join('front', (c, W, H) => V.moon.up && !V.moon.up.far && goingUp(c, W, H));
-  V.join('moon', (c, W, H) => V.moon.up && V.moon.up.far && goingUp(c, W, H));
-  function goingUp(c, W, H) {
-    const [x, y, s] = moonAt(),
-      r = V.moon.r * Math.min(W, H * 1.15) * s,
-      glow = 1 - clamp(V.moon.up.t / RISE, 0, 1);
-    if (TE.paperPond.rising(c, x, y, r, glow, V)) return;
-    c.globalAlpha = glow;
-    c.drawImage(TE.light.glow(), x - r * 2.6, y - r * 2.6, r * 5.2, r * 5.2);
-    c.globalAlpha = 1;
-    c.drawImage(V.moon.art && !(V.moon.full > 0.5) ? V.moon.art : TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
-    V.herEyes(c, TE.game.state.moonType, x, y, r);
-  }
+  V.join('step', dt => TE.planets.step(V, dt)); // whoever turns up in the sky after the Moon
 
   /* ---------- everybody looks up ---------- */
   V.join('pose', (q, pose) => {

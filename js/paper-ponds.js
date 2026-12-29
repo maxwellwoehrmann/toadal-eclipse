@@ -1404,7 +1404,7 @@
     waiting = [];
   P.small = (c, id, w, h) => {
     if (!TE.sheets.any || !PONDS[id]) return false;
-    const key = [id, w, h].join(),
+    const key = [id, w, h, TE.planets.up()].join(), // whoever is in the sky is in the picture
       had = shots.get(key);
     if (had) {
       c.drawImage(had, 0, 0, w, h);
