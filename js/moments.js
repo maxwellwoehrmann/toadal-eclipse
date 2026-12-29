@@ -196,6 +196,12 @@
     [0.39, 0.18],
     [0.67, 0.08]
   ]; // what is out past the Moon does not fall on to the bank. It goes back up
+  // What lies between the planets goes up there as well, in the order in which you come past it, above and below by turns: two for every planet. They are
+  // small, below the count and over the things that hang above the bank, and none of them is ever in front of a planet.
+  const WAY = [
+    [0.045, 0.225], [0.08, 0.302], [0.127, 0.207], [0.163, 0.288], [0.207, 0.224], [0.246, 0.307], [0.288, 0.198],
+    [0.328, 0.29], [0.366, 0.226], [0.407, 0.304], [0.447, 0.207], [0.486, 0.29], [0.525, 0.218], [0.576, 0.316]
+  ];
   const paper = (w, h = w) => {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.ceil(w));
@@ -216,12 +222,14 @@
   }
   // Where it will be from then on, and how large.
   function home(id) {
-    const s = STAR[TE.data.BEYOND.findIndex(m => m.id === id)];
+    const s = STAR[TE.data.BEYOND.findIndex(m => m.id === id)],
+      w = WAY[TE.data.FAR.findIndex(m => m.id === id)];
+    if (w) return [w[0] * V.W, w[1] * V.H, Math.max(15, V.U * 0.029)];
     return s ? [s[0] * V.W, s[1] * V.H, V.U * 0.026] : V.spot(TE.data.MARKS.findIndex(m => m.id === id));
   }
   function begin({ mark, say }) {
     if (mark.id === 'eyebrow') return ownFace(mark, say);
-    M.now = { mark, say, view: TE.views.V[mark.id], t: 0, fast: 1, star: TE.data.BEYOND.includes(mark), art: paper(1), key: 0 };
+    M.now = { mark, say, view: TE.views.V[mark.id], t: 0, fast: 1, star: !TE.data.MARKS.includes(mark), art: paper(1), key: 0 };
     lay(M.now);
     $('#pond').classList.add('reaching');
     TE.audio.sfx('stretch', { n: TE.game.derived.stretches });
@@ -487,7 +495,7 @@
       TE.audio.sfx('slap');
       TE.audio.sfx('land');
       TE.audio.sfx('longlap', { secs: (T.top - T.hit) / L.fast });
-      if (L.mark.id === 'sun') TE.audio.sfx('hotlap');
+      if (L.view.sound) TE.audio.sfx(L.view.sound);
       L.say(!M.next.length);
       L.said = true;
       L.hitAt = V.t;
@@ -878,7 +886,52 @@
     });
     c.globalAlpha = 1;
   }
+  // And so does what lies between the planets, too small to be in anybody's way. All of it is one picture, painted again when there is one more, or
+  // when the light has changed. You can poke them (answers-far.js), and then that one is by itself for a moment.
+  const way = { cv: paper(1), key: '', at: -9 };
+  function drawWay(c, W, H, U) {
+    const S = TE.game.state,
+      list = S.life.eclipses && !V.only ? TE.data.FAR.filter(m => S.marks[m.id] && !V.coming[m.id]) : [];
+    if (!list.length) return;
+    const still = list.filter(m => !V.play[m.id]),
+      key = [W, H, V.dpr, still.length, TE.sheets.waits, still.map(m => m.id)].join(),
+      top = Math.floor(H * 0.198 - U * 0.03 - 9),
+      put = (k, m, x, y, z) => TE.props.drawMark(k, m.id, x, y, z, 0);
+    if (key !== way.key || Math.abs(V.t - way.at) > 4) {
+      way.key = key;
+      way.at = V.t;
+      const cv = way.cv,
+        k = cv.getContext('2d'),
+        w = Math.ceil((W * 0.576 + U * 0.03 + 9) * V.dpr),
+        h = Math.ceil((H * 0.316 + U * 0.03 + 9 - top) * V.dpr);
+      if (cv.width !== w || cv.height !== h) Object.assign(cv, { width: w, height: h });
+      k.setTransform(1, 0, 0, 1, 0, 0);
+      k.globalCompositeOperation = 'source-over';
+      k.clearRect(0, 0, w, h);
+      k.setTransform(V.dpr, 0, 0, V.dpr, 0, -top * V.dpr);
+      const { waits } = TE.sheets;
+      for (const m of still) put(k, m, ...home(m.id));
+      if (TE.sheets.waits > waits) way.at = V.t - 3.7; // they are not here yet
+      way.key = [W, H, V.dpr, still.length, TE.sheets.waits, still.map(m => m.id)].join();
+      // they are a long way off, so there is some sky in front of them
+      k.globalCompositeOperation = 'source-atop';
+      k.fillStyle = TE.draw.alpha(V.bg.light().sky[1], 0.24);
+      k.fillRect(0, top, W, H);
+    }
+    c.drawImage(way.cv, 0, top, way.cv.width / V.dpr, way.cv.height / V.dpr);
+    for (const m of list) {
+      const p = V.play[m.id];
+      if (!p) continue;
+      const [x, y, z] = home(m.id);
+      c.save();
+      c.translate(x, y - (p.hop || 0) * z);
+      c.rotate(p.turn || 0);
+      put(c, m, 0, 0, z);
+      c.restore();
+    }
+  }
   V.join('sky', drawStars);
+  V.join('sky', drawWay);
   V.join('water', (c, W, H, U) => drawFall(c, U, false));
   V.join('middle', c => drawFace(c));
   V.join('top', drawGlass);
@@ -954,6 +1007,72 @@
     },
     hotlap(d, t) {
       hiss(d, t, 0.9, 0.34, 6400, 3000, 0.6);
+    },
+    // An old car with a small horn. Nobody has pressed it for years.
+    horn(d, t) {
+      for (const [at, long] of [
+        [0.1, 0.09],
+        [0.26, 0.24]
+      ])
+        for (const f of [392, 494])
+          tone(
+            d,
+            t + at,
+            'square',
+            [
+              [0, f * 0.97],
+              [0.03, f],
+              [long, f * 0.985]
+            ],
+            [
+              [0.012, 0.035],
+              [long * 0.8, 0.03],
+              [long, 0]
+            ],
+            { type: 'lowpass', q: 1, path: [[0, 1500], [long, 1100]] }
+          );
+    },
+    // The lid of a teapot goes up, and comes down again not quite straight.
+    potlid(d, t) {
+      [0.02, 0.21, 0.29, 0.34].forEach((at, i) => {
+        for (const [f, k] of [
+          [2350, 1],
+          [3710, 0.5]
+        ])
+          tone(
+            d,
+            t + at,
+            'sine',
+            [
+              [0, f * (1 + i * 0.012)],
+              [0.12, f]
+            ],
+            [
+              [0.003, (0.07 * k) / (1 + i * 0.6)],
+              [0.05, (0.02 * k) / (1 + i * 0.6)],
+              [0.12, 0]
+            ]
+          );
+      });
+    },
+    // Somebody turns the knob, past a station and out again.
+    wireless(d, t) {
+      hiss(d, t, 0.5, 0.13, 1800, 3400, 1.6);
+      tone(
+        d,
+        t + 0.08,
+        'sine',
+        [
+          [0, 1900],
+          [0.16, 620],
+          [0.36, 1500]
+        ],
+        [
+          [0.05, 0.035],
+          [0.28, 0.035],
+          [0.36, 0]
+        ]
+      );
     }
   });
 
@@ -1080,6 +1199,6 @@
   });
   V.join('top', front);
   V.stage.glass = () => !!(M.now || M.face || V.pops.some(p => p.prize)); // and what it was worth has been read
-  Object.assign(M, { stretch, reach, stream, tip });
+  Object.assign(M, { stretch, reach, stream, tip, home });
   TE.moments = M;
 })(typeof window !== 'undefined' ? window : globalThis);
