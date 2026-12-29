@@ -363,7 +363,7 @@
       let t = 0;
       for (let i = 0; i < n; i++) {
         const k = S.run.stretch + i;
-        t += X.STRETCH.cost * D.stretchMul * Math.pow(X.STRETCH.grow, k) * dearer(D.stretches + i + 1);
+        t += D.stretchMul * stretchAt(D.stretches + i + 1, k);
       }
       return Math.ceil(t);
     }
@@ -375,14 +375,16 @@
         i = Math.min(LEGS.length - 1, Math.floor(u));
       return LEGS[i] * Math.pow(i < LEGS.length - 1 ? LEGS[i + 1] / LEGS[i] : X.STRETCH.leg, u - i);
     }
-    // How many times as much a stretch costs because it is out there: most of what there is to add from one planet to the next comes on early.
-    function dearer(n) {
-      const u = Math.log((X.STRETCH.start * Math.pow(D.ratio, n)) / LEGS[0]) / Math.log(X.STRETCH.leg),
-        F = X.STRETCH.far;
-      if (!(u > 0)) return 1;
-      const i = Math.min(F.length - 2, Math.floor(u)),
-        k = u - i;
-      return Math.pow(10, F[i] + (F[i + 1] - F[i]) * (k > 1 ? k : 1 - (1 - k) * (1 - k)));
+    // What the nth stretch costs, if so many have been bought. Past the Moon it is a matter of where it gets you, and of how many flies the last one took (S.flung.w):
+    // on the leg to the next one dear, and up to there less and less so.
+    function stretchAt(n, bought) {
+      const plain = Math.log10(X.STRETCH.cost) + bought * Math.log10(X.STRETCH.grow),
+        u = Math.log((X.STRETCH.start * Math.pow(D.ratio, n)) / LEGS[0]) / Math.log(X.STRETCH.leg),
+        a = Math.min(S.course, LEGS.length) - 1;
+      if (!S.course || !(u > 0)) return Math.pow(10, plain);
+      const w = S.flung.w,
+        far = X.STRETCH.far[Math.min(S.course, X.STRETCH.far.length) - 1];
+      return Math.pow(10, Math.min(300, Math.max(plain, u < a ? plain + ((w - plain) * u) / a : w + far * (0.5 + 0.5 * (u - a)))));
     }
     function home(m) {
       if (!(m > LEGS[0])) return m;

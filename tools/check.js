@@ -30,9 +30,10 @@ const rows = [
   ...X.HATS,
   ...X.BODIES,
   ...X.MARKS,
+  ...X.FAR,
   ...X.BUFFS,
   ...X.ACTS,
-  ...X.MOONS,
+  ...X.MEALS,
   ...X.PONDS,
   ...X.ROYALS,
   ...X.PONDS.flatMap(p => p.stars.map((s, i) => ({ id: p.id + ' star ' + (i + 1), ...s })))
@@ -277,18 +278,18 @@ const fresh = () => {
   S.toads.common = 40;
   S.life.metas = 3;
   S.life.caught = 100;
-  // the golden toads come with the Moons, and the hundredth with the twentieth of them
-  let moons = 0;
+  // the golden toads come out of the sky: ten with the Moon and with every planet, twenty with the Sun, and then there are a hundred
+  let eaten = 0;
   while (S.golden < need) {
     ok(!g.gild() && !S.gild.lv, 'not with ' + S.golden);
+    for (let i = 0; i < 40 && !g.meal(); i++) g.tick(1);
     S.run.made = g.moonW() * 1.01;
     while (!g.isReady()) S.run.stretch += 5, g.recalc();
-    g.eatMoon();
-    moons++;
+    g.eat();
+    eaten++;
     for (let i = 0; i < 8; i++) g.tick(0.25);
-    g.putBack('');
   }
-  ok(moons === 20 && S.golden === 100, `the twentieth Moon: ${moons}, ${S.golden}`);
+  ok(eaten === 9 && S.golden === 100 && g.dark(), `the hundredth comes with the Sun: ${eaten}, ${S.golden}`);
   ok(asked.length === 1 && asked[0].n === 100 && asked[0].need === need && asked[0].lv === 0, 'somebody says so, once: ' + JSON.stringify(asked));
   g.recalc();
   ok(near(D.goldenBonus, 1 + need * each), 'and until then each of them is worth the same');
@@ -421,17 +422,17 @@ const fresh = () => {
 // And what is said about it is what it does.
 {
   const read = f => fs.readFileSync(J(f), 'utf8'),
-    { each, per, need, worth } = X.GOLD,
+    { each, need, worth } = X.GOLD,
     P = X.SPRING,
     wart = X.ACH.find(a => a.id === 'z3'),
     plain = t => /^[A-Z].*\.$/.test(t) && !/!|—|undefined/.test(t);
-  ok(need === 100 && per === 5 && each === 0.02 && worth === 1.5, 'a hundred is a hundred, in the Guide, on the wart and on the pond, and twenty Moons');
+  ok(need === 100 && X.MEALS.reduce((n, q) => n + q.gold, 0) === need && each === 0.05 && worth === 1.5, 'a hundred is a hundred, in the Guide, on the wart, on the pond and in the sky');
   ok(/hundred golden toads/.test(wart.how) && wart.after === 'z1' && X.ACH.some(a => a.id === wart.after), 'and nobody reads on a wart what comes after the Moon before there has been one');
   for (const lv of [1, 2, 5]) ok(plain(P.does(lv)) && P.does(lv).includes(` ${P.lasts(lv)} seconds`) && P.does(lv).length <= 125, 'can be read at a glance: ' + P.does(lv));
   ok(P.lasts(1) === 30 && P.lasts(2) === 40 && P.cool === 600 && P.cool <= 1e3, 'so long it lasts, and so long it rests');
   ok(X.BUFF[P.buff].name.includes('×' + X.BUFF[P.buff].fx[0][2]) && X.BUFF[P.buff].fx[0][0] === 'all' && /three times/.test(P.does(1)), 'three times is three times');
   ok(plain(P.aside) && P.aside.length <= 76, 'there is something to be said afterwards');
-  ok(!X.ABILITY.golden && !X.TOAD.golden && ![...X.ABILITIES, ...X.UPGRADES, ...X.GENES, ...X.MOONS, ...X.PAIRS].some(q => q.name === P.name), 'it is not for sale, and nothing else is called that');
+  ok(!X.ABILITY.golden && !X.TOAD.golden && ![...X.ABILITIES, ...X.UPGRADES, ...X.GENES, ...X.MEALS, ...X.PAIRS].some(q => q.name === P.name), 'it is not for sale, and nothing else is called that');
   const ui = read('ui.js');
   const cut = (a, b) => ui.slice(ui.indexOf(a), ui.indexOf(b, ui.indexOf(a))),
     shop = cut('function drawGold(', 'const goldNews'),
@@ -450,7 +451,7 @@ const fresh = () => {
     const D = g.recalc() && g.derived,
       all = D.perSecAll,
       said = all * (1 - 1 / D.goldenBonus);
-    ok(Math.abs(D.goldenBonus - 4.7) < 1e-9, 'every toad +370%: ' + D.goldenBonus);
+    ok(Math.abs(D.goldenBonus - 10.25) < 1e-9, 'every toad +925%: ' + D.goldenBonus);
     S.golden = 0;
     S.gild = { lv: 0, m: 0, told: 0 };
     g.recalc();
@@ -473,8 +474,8 @@ const fresh = () => {
   // The Moon's lids stay where they are, whatever comes near her: over the pond her eyes are half open, or she blinks.
   const face = read('paper-pond.js').match(/P\.face = [\s\S]*?\n {2}\};/)[0];
   ok(/eyes = \{ l: shut \|\| 'half', r: shut \|\| 'half' \};/.test(face) && !/wide|ajar|eyes\[|eyes\.[lr] =/.test(face), 'the Moon does not lift a lid for anybody');
-  // and whoever is put back after the first one has eyes of her own, in the old look as well
-  for (const { id } of X.MOONS) ok(new RegExp(`const HERS = \\{[^;]*\\n    ${id}: \\{`).test(read('scene.js')), 'she has eyes of her own: ' + id);
+  // and whatever comes after her has a look of its own, in the old one as well
+  for (const { id } of X.MEALS) ok(new RegExp(`\\n +${id}: \\{`).test(read('planets.js')), 'it can be painted: ' + id);
   ok(X.ACH.some(a => a.id === 'e9') && /flags\.nap = 1/.test(read('main.js')), 'whoever catches the fly on their own nose has a wart for it');
   ok(order.indexOf('title') > order.indexOf('ui') && order.indexOf('title') < order.indexOf('main'), 'you are asleep before the clock starts');
   ok(/makeitsaucy: '/.test(names) && /saucy: TE\.names\.saucy\(S\.name\)/.test(read('band.js')), 'there is a name for it, and it lasts as long as you are called that');
@@ -519,53 +520,132 @@ const fresh = () => {
     g.buyStretch(5);
   }
   ok(g.derived.reach >= g.moonM() && g.derived.reach < g.moonM() * 1.4, 'you cannot stretch past the Moon');
-  ok(!g.isReady() && !g.eatMoon(), 'too light to pull');
+  ok(!g.isReady() && !g.eat(), 'too light to pull');
   S.run.made = 7e27;
-  ok(g.isReady() && g.eatMoon() === 5 && S.golden === 5, 'the first Moon brings five golden toads');
-  ok(S.flags.moonless, 'and the sky is empty');
-  g.putBack('paper');
-  // Spat out, she lands a very long way off, and then she drifts back and dries, quickly at first.
-  {
-    const noughts = () => [Math.log10(g.moonM() / X.MARK.moon.m), Math.log10(g.moonW() / g.derived.x('moon.light') / 7e27)], // 7e27: you had eaten a little more than she weighs
-      near = (a, b) => Math.abs(a - b) < 0.01;
-    ok(!S.flags.moonless && g.moonM() > 7e8, 'the next one is further away');
-    let last = noughts();
-    ok(near(last[0], X.FLING.m[0]) && near(last[1], X.FLING.w[0]), 'by as many noughts as it says: ' + last);
-    for (let i = 1; i <= 8; i++) {
-      S.life.secs = S.flung.at + (X.FLING.secs * i) / 8;
-      const now = noughts();
-      ok(now[0] < last[0] && now[1] < last[1], 'she comes back a little');
-      last = now;
-    }
-    ok(near(last[0], X.FLING.m[1]) && near(last[1], X.FLING.w[1]) && last[0] > 0, 'but not all the way: ' + last);
-    S.life.secs += X.FLING.secs;
-    const more = noughts();
-    ok(more[1] < last[1] && last[1] - more[1] < X.FLING.w[0] * 0.3 && more[0] === last[0] && !g.adrift(), 'after that she only gets lighter, and more slowly: ' + more);
-    S.life.secs += 1e6;
-    ok(last[1] - noughts()[1] < X.FLING.w[0] * 0.5 && noughts()[0] === last[0], 'and in the end she stays where she is');
-    const at = Math.log10(g.moonM());
-    S.run.made = 2 * g.moonW();
-    while (g.recalc().reach < g.moonM()) S.run.stretch++;
-    ok(g.eatMoon() === X.GOLD.per && near(S.flung.m, at) && !g.isReady(), 'the next one is measured from where this one was');
-    S.run.made = 1e60;
-    g.putBack('honey');
-    ok(g.moonW() > 1e67, 'and from what you have eaten with her inside you');
-    // ponds from before, and ponds with something wrong with them
-    for (const flung of [undefined, null, 5, {}, { at: 'x', m: NaN, w: -4 }, { at: 1e400, m: 1e9, w: 1e9 }]) {
-      const h = TE.createGame({ ...JSON.parse(JSON.stringify(S)), flung }, 0);
-      h.recalc();
-      ok(h.moonM() > h.state.life.best && isFinite(h.moonM()) && isFinite(h.moonW()) && h.moonW() > 1e27 && !h.isReady(), 'a Moon from before is up there, and out of reach: ' + h.moonM());
-    }
+  ok(g.meal().id === 'moon' && g.isReady() && g.eat() === 10 && S.golden === 10, 'the Moon brings ten golden toads');
+  ok(S.flags.moonless && !g.meal() && !g.derived.touching && S.course === 1 && S.meals.moon === 1, 'and the sky is empty');
+}
+// And after the Moon the rest of them, one after the other, and then what you are sitting on. (data.js, X.MEALS)
+{
+  const FACTS = { moon: [356e6, 407e6], venus: [38.2e9, 261e9], mars: [54.6e9, 401e9], mercury: [77.3e9, 222e9], jupiter: [588e9, 968e9], saturn: [1195e9, 1660e9], uranus: [2570e9, 3150e9], neptune: [4300e9, 4700e9], sun: [147e9, 152.1e9], earth: [0, 1] };
+  ok(X.MEALS.map(q => q.id).join() === Object.keys(FACTS).join(), 'the nearest first, then the Sun, then the Earth');
+  for (const q of X.MEALS) {
+    ok(q.m >= FACTS[q.id][0] && q.m <= FACTS[q.id][1], 'it has been as far away as that: ' + q.id);
+    ok(q.fx.length && q.tag && /\.$/.test(q.does) && q.tag.length < 45, 'it does something for good: ' + q.id);
+    for (const t of [q.does, q.come, q.touch, q.eaten, q.act && q.act.say, ...(q.taps || [])]) ok(!t || (/^[A-Z].*\.$/.test(t) && !/!|—|undefined/.test(t) && t.length < 150), 'can be said: ' + t);
+    ok(q.id === 'moon' || (q.come && q.touch && q.taps.length === 4), 'there is something to be said about it: ' + q.id);
+    ok(!q.act || X.ACT[q.act.id], 'and it can do what it does: ' + q.id);
   }
-  let tot = 0;
-  const G = TE.createGame(null, 0);
-  for (let i = 0; i < 16; i++) {
-    G.state.run.made = G.moonW() * 1.01;
-    while (G.recalc().reach < G.moonM()) G.state.run.stretch++;
-    tot += G.eatMoon() || 0;
-    G.putBack('');
+  // two things to lick on every leg of the way, at places where they have really been, and nobody hears of them before
+  const legs = X.MEALS.slice(0, 8).map(q => q.m);
+  for (let i = 0; i < 7; i++) ok(X.FAR.filter(m => m.m > legs[i] && m.m < legs[i + 1]).length === 2, 'two of them before ' + X.MEALS[i + 1].id);
+  for (const m of X.FAR) ok(m.fx.length && /for good\.$/.test(m.does) && /\.$/.test(m.plaque) && !m.fly && /[.]$/.test(m.say), 'a landmark like the others: ' + m.id);
+
+  const g = fresh(),
+    S = g.state,
+    D = g.derived,
+    news = [],
+    near = (a, b) => Math.abs(a / b - 1) < 1e-9,
+    wait = n => {
+      for (let i = 0; i < n; i++) g.tick(1);
+    };
+  S.toads.common = 60;
+  S.life.metas = 3;
+  S.life.caught = 100;
+  g.on('arrives', q => news.push(q.id));
+  for (const q of X.GENES.filter(q => q.after)) ok(!g.geneOpen(q), 'nobody sees that before the Moon: ' + q.id);
+  let gold = 0;
+  X.MEALS.forEach((q, i) => {
+    if (q.id === 'earth') {
+      wait(200);
+      ok(!g.meal() && g.dark() && D.night && !news.includes('earth'), 'after the Sun it is dark, and the Earth can wait');
+      ok(S.golden === 100 && g.gild() && S.golden === 0, 'until a hundred golden toads are one');
+      wait(2);
+    } else if (i) {
+      ok(!g.meal() && S.flags.moonless, 'for a moment there is nobody up there');
+      wait(X.ORBIT.gap + 2);
+    }
+    ok(g.meal() === q && (i ? news[news.length - 1] === q.id : !news.length), 'then somebody is: ' + q.id);
+    ok(g.moonM() === q.m, 'and it is where it says');
+    if (i) {
+      ok(!g.isReady() && !g.eat(), 'holding on: ' + q.id);
+      const w = [Math.log10(g.moonW())];
+      for (let k = 1; k <= 4; k++) {
+        S.life.secs = S.flung.at + (X.ORBIT.secs * k) / 4;
+        w.push(Math.log10(g.moonW()));
+        ok(w[k] < w[k - 1], 'less and less');
+      }
+      ok(w[0] - w[4] > 1 && !g.coming(), 'by a good deal: ' + q.id);
+      S.life.secs += 1e6;
+      ok(w[4] - Math.log10(g.moonW()) < 10 && Math.log10(g.moonW()) < w[4], 'and after that more slowly, and not for ever');
+    }
+    // the tongue: twelve stretches from one planet to the next, and no further than that
+    S.flies = 1e300;
+    const n = S.run.stretch;
+    if (i && i < 8) ok(g.stretchesTo(q.m) >= 11 && g.stretchesTo(q.m) <= 13, `it is a dozen stretches to ${q.id}: ${g.stretchesTo(q.m)}`);
+    const say = g.stretchesTo(q.m);
+    for (let k = 0; k < 200 && D.reach < q.m; k++) {
+      const next = D.further;
+      g.buyStretch(1);
+      ok(near(D.reach, next), 'it gets as far as it said');
+    }
+    ok(D.reach >= q.m && S.run.stretch - n === say, 'and it takes as many as it said: ' + q.id);
+    if (i < 8) ok(!g.buyStretch(1) && D.reach < q.m * 1.3, 'nobody stretches past it: ' + q.id);
+    else ok(g.buyStretch(1), 'nothing is in the way any more');
+    ok(D.touching && S.flags.touch === i + 1, 'that is touching it');
+    S.run.made = Math.max(S.run.made, g.moonW() * 1.01);
+    const was = g.recalc().goldenBonus,
+      before = JSON.stringify(q.fx.map(([k]) => D.x(k)));
+    ok(g.isReady() && g.eat() === q.gold, 'it can be eaten: ' + q.id);
+    gold += q.gold;
+    ok(S.course === i + 1 && S.life.eclipses === i + 1 && S.meals[q.id] === 1 && JSON.stringify(q.fx.map(([k]) => D.x(k))) !== before && D.goldenBonus >= was && !g.eat(), 'once, and it does what it does: ' + q.id);
+  });
+  ok(gold === 100, 'a hundred golden toads in all');
+  // what has been eaten does so in the next life as well. This is the last one of this galaxy
+  ok(S.flags.adrift && !g.meal() && !g.upNext(), 'there is nothing left');
+  const keep = JSON.stringify([S.meals, S.gild, S.golden, S.hats, S.ach, S.marks]),
+    h = TE.createGame(TE.loadText(TE.saveText(S)), 0);
+  ok(h.state.flags.adrift && !h.meal() && h.derived.x('spawn') === D.x('spawn'), 'he is still floating when the page is opened again');
+  S.genes.gilt = 2;
+  S.axo = 3;
+  ok(g.enter() && !g.enter(), 'in he goes, once');
+  g.hatch('you', 'garden');
+  g.recalc();
+  ok(S.galaxy === 1 && S.course === 0 && g.meal().id === 'moon' && near(g.moonW(), X.MOON_FLIES * X.DEEPER) && !g.isReady(), 'and there is a Moon');
+  ok(S.flies < 1e4 && !S.axo && !Object.keys(S.genes).length && !S.spawn && S.run.stretch === 0 && JSON.stringify([S.meals, S.gild, S.golden, S.hats, S.ach, S.marks]) === keep, 'with what he is, and without what he had');
+  S.run.made = g.moonW() * 2;
+  S.flies = 1e300;
+  while (D.reach < g.moonM()) g.buyStretch(1);
+  ok(g.eat() === 10 && S.meals.moon === 2 && S.life.eclipses === 11, 'it can all be done again');
+  S.life.made = 1e60;
+  ok(g.recalc().spawnNow > 0, 'and there is spawn in it');
+
+  // Ponds from when the Moon was put back every time. Nothing may be lost on the way.
+  for (const [eclipses, golden, out] of [[1, 5, 0], [1, 5, 1], [9, 142, 0], [20, 30, 1]]) {
+    const o = JSON.parse(JSON.stringify(fresh().state));
+    for (const k of ['course', 'meals', 'galaxy', 'moons']) delete o[k];
+    Object.assign(o, { moonType: 'honey', golden, flung: { at: 100, m: 14, w: 40 } });
+    Object.assign(o.life, { eclipses, metas: 20, secs: 5e4, made: 1e40 });
+    Object.assign(o.flags, { moonless: out, touch: eclipses + 1 });
+    Object.assign(o.marks, { moon: 1, sun: 1 });
+    o.run = { ...o.run, stretch: 130, made: 1e36, marks: 22 };
+    const n = TE.createGame(o, 0),
+      N = n.state,
+      got = [];
+    ok(N.course === 1 && N.meals.moon === 1 && N.moons === eclipses - 1 && N.golden >= Math.max(10, golden) && N.life.eclipses === eclipses && N.moonType === undefined, 'she has been eaten once and for all: ' + [eclipses, golden]);
+    ok(n.derived.moonBonus === Math.pow(1.5, eclipses - 1) && n.derived.x('all') >= 3, 'and every other time still counts');
+    n.on('arrives', q => got.push(q.id));
+    for (let i = 0; i < 40; i++) n.tick(1);
+    ok(got.join() === 'venus' && n.meal().id === 'venus' && !n.isReady() && Math.log10(n.moonW()) > 40, 'and Venus turns up, and holds on: ' + got);
+    ok(N.marks.webb && N.run.marks <= n.ladder.length, 'whatever he can reach by now he has licked');
+    const again = TE.createGame(TE.loadText(TE.saveText(N)), 0);
+    ok(again.state.course === 1 && again.state.moons === eclipses - 1 && again.state.golden === N.golden, 'and only once');
   }
-  ok(tot === 80 && G.state.golden === 80, 'every Moon brings five golden toads: ' + tot);
+  for (const [k, v] of [['course', -3], ['course', 'x'], ['course', 99], ['meals', null], ['meals', { venus: 'x', nobody: 4 }], ['galaxy', 1e400], ['moons', -1], ['flung', { at: 'x', m: NaN, w: -4 }], ['flung', { at: 1e400, m: 1e9, w: 1e9 }], ['flung', 5]]) {
+    const n = TE.createGame({ ...JSON.parse(JSON.stringify(S)), [k]: v }, 0);
+    for (let i = 0; i < 40; i++) n.tick(1);
+    ok(isFinite(n.moonM()) && isFinite(n.moonW()) && n.moonW() > 1e25 && isFinite(n.derived.income) && isFinite(n.stretchCost()), 'a damaged one can be played: ' + k + ' ' + JSON.stringify(v));
+  }
 }
 
 // 4. Watching and not watching pay the same, as the game promises.
@@ -832,16 +912,17 @@ for (const f of fs.readdirSync(path.join(__dirname, '..', 'js'))) {
   for (const q of X.GENES) S.genes[q.id] = q.max || 1;
   S.laid = 4e6;
   ok(!g.genesKept(), 'who has all of them from before could not buy them again');
-  S.laid = 1e10;
+  S.laid = 1e14;
   ok(g.genesKept(), 'and with enough spawn one could');
 }
 {
   const g = fresh(),
     S = g.state,
     w = g.moonW();
-  S.life.eclipses = 1;
+  S.life.eclipses = S.course = 1;
+  S.flung.at = 0;
   g.recalc();
-  ok(g.moonW() / w >= 50, 'the second Moon is a good deal heavier than the first');
+  ok(g.moonW() / w >= 50, 'the second one takes a good deal more than the first');
 }
 
 {
@@ -917,7 +998,7 @@ const dice = seed; // whoever is checked after this has the same luck as before
     }
   }
   // no two things on the buttons and in the shop have the same name
-  const elsewhere = [...X.UPGRADES, ...X.GENES, ...X.MOONS, ...X.PAIRS].map(q => q.name.toLowerCase()),
+  const elsewhere = [...X.UPGRADES, ...X.GENES, ...X.MEALS, ...X.PAIRS].map(q => q.name.toLowerCase()),
     blends = Object.entries(X.BLENDS).flatMap(([a, l]) => Object.entries(l).map(([b, name]) => ({ a, b, name }))),
     names = [...X.ABILITIES, ...blends].map(q => q.name.toLowerCase());
   ok(blends.length === 36 && new Set(names).size === 50, 'fifty things that can be done, and each has a name of its own');
@@ -1698,7 +1779,7 @@ seed = dice;
     ok(S.flies / g.rares.minute() < 8, 'nor is what Susan has kept from another life: ' + S.flies / g.rares.minute());
     const p = pond(),
       q = pond();
-    q.state.golden = 50;
+    q.state.golden = 20;
     q.recalc();
     ok(near(q.rares.minute() / p.rares.minute(), 2, 1e-6), 'and in a pond that is twice as good it costs twice as much');
   }
@@ -3991,32 +4072,28 @@ seed = dice;
   ok(where(2) === L[2].fly && where(2, 'eyebrow', 'daisy') === '', 'or further on, and nobody says so twice');
   ok(F.short(0.1, X.MARK.moon.m) === 'short by 384,399,999.9 m' && F.short(1e6, X.MARK.moon.m) === 'short by 383,400,000 m', 'he is short by what it says: ' + F.short(0.1, X.MARK.moon.m));
 
-  // The line from the ladder to the Moon is there for as long as that is the Moon you are stretching for, and says how far it is.
+  // The line from the ladder to the Moon is there for as long as that is what you are stretching for, and says how far it is.
   let seen = 0;
-  for (const type of ['', ...X.MOONS.map(m => m.id)])
-    for (let n = type ? 1 : 0; n < 34; n += type ? 4 : 1) {
-      const g = TE.createGame(null, 0),
-        S = g.state,
-        line = () => F.far(S, g.recalc(), g.moonM());
-      S.life.eclipses = n;
-      S.life.metas = n;
-      S.flung = { at: 0, m: Math.log10(X.MARK.moon.m) + n * 0.8, w: 28 };
-      ok(n || line() === 0, 'not before there is a ladder');
-      S.flags.bent = 1;
-      S.moonType = type;
-      const m = g.recalc() && g.moonM();
-      ok(line() === m && (n ? m > X.MARK.moon.m * 6 ** n : Math.abs(m / X.MARK.moon.m - 1) < 1e-9) && !/NaN|undefined|e\+/.test(TE.dist(line())), `after ${n} of them it is ${TE.dist(m)} away ${type}`);
-      S.run.lift = Math.ceil(Math.log(m / g.derived.reach) / Math.log(g.derived.ratio)) + 2;
-      ok(g.recalc().reach >= m && line() === 0, 'until you can touch it');
-      S.flags.moonless = 1;
-      S.run.lift = 0;
-      ok(line() === 0, 'and not while it is in your stomach');
-      S.flags.moonless = 0;
-      S.flags.egg = 1;
-      ok(line() === 0, 'and an egg does not stretch');
-      seen++;
-    }
-  ok(seen > 60, 'every Moon has been tried');
+  X.MEALS.slice(0, 8).forEach((q, n) => {
+    const g = TE.createGame(null, 0),
+      S = g.state,
+      line = () => F.far(S, g.recalc(), g.moonM());
+    S.life.eclipses = S.course = n;
+    S.life.metas = n;
+    ok(n || line() === 0, 'not before there is a ladder');
+    S.flags.bent = 1;
+    ok(line() === q.m && !/NaN|undefined|e\+/.test(TE.dist(line())), `${q.id} is ${TE.dist(q.m)} away`);
+    S.run.lift = g.stretchesTo(q.m);
+    ok(g.recalc().reach >= q.m && line() === 0, 'until you can touch it');
+    S.flags.moonless = 1;
+    S.run.lift = 0;
+    ok(line() === 0, 'and not while there is nobody');
+    S.flags.moonless = 0;
+    S.flags.egg = 1;
+    ok(line() === 0, 'and an egg does not stretch');
+    seen++;
+  });
+  ok(seen === 8, 'every one has been tried');
 
   // How long things take. They are written down where they happen.
   const read = f => fs.readFileSync(J(f), 'utf8'),
@@ -4055,18 +4132,19 @@ seed = dice;
     q.at.forEach((list, i) => ok(list.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= both[i][2] && y + h <= both[i][3]), id + ' lies within its sheet'));
     ok(!q.names || (q.names.length === q.at[0].length && new Set(q.names).size === q.names.length), id + ' has a name for each of its pictures, and no two have the same');
   }
-  // The five Moons one can choose have eyes of their own. They come with the rest of her, blink as she always has, and never stand further open than half
+  // The planets, the Sun and the Earth have eyes of their own. They blink as the Moon always has, and never stand further open than half
   if (sheets.moon)
-    for (const { id } of X.MOONS) {
-      const F = data.moon.faces[id],
-        eyes = ['l', 'r'].map(s => things[`moon.${id}.eye.${s}`]);
-      ok(things['moon.' + id] && things['moon.pick.' + id], id + ' is there, and there is a small picture of her');
-      ok(F && eyes.every(q => q && q.in === things['moon.' + id].in && q.names.join() === 'shut,low,half'), id + ' has eyes of her own, on the same sheet as she is');
-      // wherever she looks, with her lids at rest or on their way down, the middle of her pupil is in the eye and not behind the lid
+    for (const { id } of X.MEALS.slice(1)) {
+      const F = data['planet-' + id],
+        eyes = ['l', 'r'].map(s => things[`planet.${id}.eye.${s}`]);
+      ok(things['planet.' + id] && things['planet.pick.' + id] && things[`planet.${id}.mouth`], id + ' is there, with a mouth, and there is a small picture of it');
+      ok(F && eyes.every(q => q && q.in === things['planet.' + id].in && q.names.join() === 'shut,low,half'), id + ' has eyes of its own, on the same sheet');
+      (F.moons || []).forEach((m, i) => ok(things[`planet.${id}.moon.${i + 1}`] && m.r > 0 && Math.abs(m.secs) >= 4, id + ' has company'));
+      // wherever it looks, with its lids at rest or on their way down, the middle of the pupil is in the eye and not behind the lid
       const { ball, low, hang, look } = F;
       for (const a of [-1, 0, 1])
         for (const y of look.by) {
-          ok(Math.hypot(a * look.out, (y - ball[0]) / ball[1]) < 1 && y > hang * (1 - (a * look.out) ** 2), id + ' keeps her pupils in her eyes');
+          ok(Math.hypot(a * look.out, (y - ball[0]) / ball[1]) < 1 && y > hang * (1 - (a * look.out) ** 2), id + ' keeps its pupils in its eyes');
           ok(y + low * 0.35 + look.pupil > low + hang + 0.03, id + ' has them while she blinks as well');
         }
     }
