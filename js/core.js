@@ -384,7 +384,7 @@
       if (!S.course || !(u > 0)) return Math.pow(10, plain);
       const a = Math.min(S.course, X.ORBIT.legs.length) - 1,
         early = u - a - (1 - orbit()); // so much of a leg before its time
-      return Math.pow(10, Math.min(300, Math.max(plain, u < a ? plain + ((S.flung.w - plain) * u) / a : S.flung.w + X.ORBIT.legs[a].leg * (early > 0 ? early : early * X.ORBIT.slow))));
+      return Math.pow(10, Math.min(300, Math.max(plain, u < a ? plain + ((S.flung.w - X.ORBIT.back - plain) * u) / a : S.flung.w + X.ORBIT.legs[a].leg * (early > 0 ? early : early * X.ORBIT.slow))));
     }
     function home(m) {
       if (!(m > LEGS[0])) return m;
