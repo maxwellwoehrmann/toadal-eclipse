@@ -2607,7 +2607,7 @@
     }
   ];
   // Eat the Earth, and there is another one, further in. There it takes so many times as many flies to pull the Moon down, for every time that you have been through.
-  X.DEEPER = 3e29;
+  X.DEEPER = 2e31;
 
   /* ---------- the king and the queen ----------
      Near the end of every life the frogs want a king. Three offer themselves, and you choose one. A little later it is the queen's turn.
