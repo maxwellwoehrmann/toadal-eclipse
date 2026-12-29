@@ -41,7 +41,30 @@
     if (n && n['_' + c] !== !!on) {
       n['_' + c] = !!on;
       n.classList.toggle(c, !!on);
+      if (c === 'can') afresh(n);
     }
+  }
+  // Safari can know that something is within reach and go on showing the price tag from before, until somebody clicks there. So whatever has
+  // just changed its paper is put on a sheet of its own and taken off it again, twice: each time it has to be painted anew.
+  const APPLE = /^Apple/.test(navigator.vendor || '');
+  // And it fetches a piece of paper only when it is wanted, so the first card and the first red tag would come late. It gets them while the title is up.
+  const early = [];
+  function fetchPaper() {
+    if (!APPLE) return;
+    const st = getComputedStyle(document.documentElement);
+    for (const k of 'yes-1 yes-2 yes-3 no-1 no-2 no-3 down fly slip-1 slip-2 slip-3 strip-1 strip-2 straw-1 straw-2 straw-3 plate-1 tab-1 tab-2 big gold card-1 card-2 card-3 card-4 grain folder'.split(' ')) {
+      const m = /^\s*url\((["']?)(.*)\1\)\s*$/s.exec(st.getPropertyValue('--p-' + k));
+      if (m) (early[early.length] = new Image()).src = m[2].replace(/\\(.)/g, '$1');
+    }
+  }
+  function afresh(n) {
+    if (!APPLE) return;
+    clearTimeout(n._sheet);
+    const turn = i => {
+      n.style.willChange = i % 2 ? '' : 'opacity';
+      if (i < 3) n._sheet = setTimeout(turn, [250, 450, 800][i], i + 1);
+    };
+    turn(n.style.willChange ? 1 : 0);
   }
   function tip(n, t) {
     if (n && n._tip !== t) n.title = n._tip = t;
@@ -2684,6 +2707,7 @@
   /* ---------- start ---------- */
   function init(game) {
     g = game;
+    setTimeout(fetchPaper, 300);
     S = g.state;
     D = g.derived;
     const rares = TE.rarepage.build();
@@ -2809,22 +2833,25 @@
       if (some) set(n, q.best && q.best === q.ups ? `${some} improvement${some > 1 ? 's' : ''} ${where}` : `You can afford ${some} ${where}`);
     }
   }
+  // If one of them stumbles, whoever comes after it still has a turn. The shop is the last of them, and must not stand still for anybody.
+  const each = (...all) => {
+    for (const fn of all)
+      try {
+        fn();
+      } catch (e) {
+        TE.scene.oops(e);
+      }
+  };
   function update(dt) {
     const reading = !!document.querySelector('dialog[open]');
     if (reading) {
       g.waitStreak();
       for (const q of talk) q.at += dt * 1000; // and he keeps his remarks until you can see him
     }
-    if (tick % 4 === 0) {
-      edges();
-      giveBack();
-    }
-    if (!reading) speak(dt);
+    if (tick % 4 === 0) each(edges, giveBack);
+    if (!reading) each(() => speak(dt));
     tick++;
-    drawHud();
-    TE.strip.draw();
-    drawClimb();
-    refresh();
+    each(drawHud, TE.strip.draw, drawClimb, refresh);
   }
   TE.ui = {
     roll,
