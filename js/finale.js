@@ -700,7 +700,7 @@
     DUCKS = 0.34; // its moons come after it, one behind the other
   // Where it is, t seconds after it let go. The last bit of the way it goes in, and only there does it get smaller.
   function place(t) {
-    const q = FALLS[F.who] || FALLS.moon,
+    const q = { ...(FALLS[F.who] || FALLS.moon), ...(V.calm && { at: FALLS.moon.at }) }, // whoever likes it calm sees it come down without any fuss
       m = V.mouthOf(V.hero),
       r = F.fall.r * TE.planets.size(F.who),
       b = { x: m.x, y: m.y - Math.min(r * 0.8, V.U * 0.15) },
@@ -777,7 +777,7 @@
     A.sfx(q.quiet ? 'hush' : 'fall', { secs: q.secs });
     return () => {
       const t = V.t - F.fall.t,
-        n = (q.knocks || []).filter(k => t > k * q.secs).length;
+        n = V.calm ? 0 : (q.knocks || []).filter(k => t > k * q.secs).length;
       if (n > F.fall.bumps) {
         F.fall.bumps = n;
         bump();
