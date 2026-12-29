@@ -59,7 +59,7 @@
         x = moon.x * W,
         y = moon.y * V.H - hz;
       k.globalAlpha = 0.2 + 0.45 * M.night;
-      k.drawImage((moon.full < 1 && moon.art) || TE.backdrop.moonSprite(), x - r, y - r, r * 2, r * 2);
+      if (!TE.planets.plain(k, x, y, moon.r * V.U)) k.drawImage((moon.full < 1 && moon.art) || TE.backdrop.moonSprite(), x - r, y - r, r * 2, r * 2);
       k.globalAlpha = 1;
     }
     k.save();

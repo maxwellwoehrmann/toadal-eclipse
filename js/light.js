@@ -71,7 +71,9 @@
     frame++;
     rain = Math.round(rain * 4) / 4;
     after = Math.round(after * 4) / 4;
-    if (M.gone === gone && M.rain === rain && M.after === after && (lamp === L || barely(lamp, L))) return;
+    const who = gone || !TE.planets ? '' : TE.planets.up();
+    if (M.gone === gone && M.who === who && M.rain === rain && M.after === after && (lamp === L || barely(lamp, L))) return;
+    M.who = who; // whoever hangs there after the Moon gives it a little of his own colour
     if (!lamp) left = 999;
     lamp = L;
     M.gone = gone;
@@ -93,6 +95,8 @@
     M.own = 0.26 + 0.36 * n - 0.1 * d; // how much of your own colour you keep
     M.low = bright;
     M.rim = gone ? '#ffe7a6' : mix(mix(mix(L.glow, L.sky[1], 0.3 * d), mix('#dff1ea', L.sky[2], 0.3), 0.75 * n), '#ffdf9e', 0.8 * after);
+    const his = who && TE.planets.light(who);
+    if (his) M.rim = mix(M.rim, his[0], his[1] * 0.6);
     M.bank = [mix(mix(L.far, L.sky[2], 0.3), L.near, 0.55 * n), 0.14 + 0.1 * d + 0.08 * a + 0.3 * n + 0.12 * rain * (1 - n)];
     zones = {
       hero: { air: air(0.8), low: 0.2 + 0.12 * n, haze: 0, rim: rim(0.7 + 0.25 * bright) },
@@ -166,6 +170,8 @@
       [after, M.after * (1 - lamp.night)]
     ])
       if (k) v = both(v, 1 - q[3] * k, q, k);
+    const his = M.who && TE.planets.light(M.who);
+    if (his) v = both(v, 1 - his[1] * 0.12, [...hexToRgb(his[0]), his[1] * 0.12], 1);
     looks.set(key, v);
     return v;
   }
@@ -336,7 +342,8 @@
   const moons = new Map();
   // The Moon with your skin in front of it: your hands and the folds of your stomach show through.
   function inside(id, full, body, bare) {
-    const key = id + full + '@' + body.width + bare;
+    const last = TE.planets.eaten(), // it may have been somebody else since
+      key = id + full + '@' + body.width + bare + last + TE.planets.there(last);
     let s = moons.get(key);
     if (s) return s;
     if (moons.size > 12) moons.clear();
@@ -344,9 +351,9 @@
       u = body.width / BOX.w,
       R = r * u * 1.1,
       c = (s = make(R * 2, R * 2)).getContext('2d'),
-      moon = TE.backdrop.moonSprite(),
-      k = r * u * 1.064;
-    c.drawImage(moon, R - k, R - k, k * 2, k * 2);
+      { cv, half } = last === 'moon' ? { cv: TE.backdrop.moonSprite(), half: 0.47 } : TE.planets.asleep(last),
+      k = (r * u * 0.5) / half;
+    c.drawImage(cv, R - k, R - k, k * 2, k * 2);
     if (!bare) {
       c.globalCompositeOperation = 'multiply';
       c.globalAlpha = 0.5;

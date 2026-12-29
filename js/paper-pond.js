@@ -165,7 +165,9 @@
   // The paper of the sky, and behind her the four sheets of light. The two inner ones belong to her and are as large as she is. The outer ones go
   // down behind the hills, or they would be bags hanging in the air.
   // part: only so many of its sheets, from one to another. For cutting its papers in good time, a few in each frame.
+  // Whoever comes after her lends it a little of his own colour, the more the nearer it is to him.
   function skyPaper(c, g, list, moon, part) {
+    if (moon && !moon.gone) list = shone(list, moon.id);
     const q = g.place,
       { reach } = D('garden'),
       rings = part ? D('garden').rings.slice(...part) : D('garden').rings,
@@ -182,6 +184,21 @@
     c.fill(all, 'evenodd');
     rings.forEach((r, i) => sheet(c, (p, dx, dy) => ring(p, r, dx, dy), list.rings[r.paint], { ...o, under: under(i + 1), lift: r.lift, edge: r.edge, shine: r.shine }));
   }
+  const own = new WeakMap();
+  function shone(list, id) {
+    const light = id && TE.planets.light(id);
+    if (!light) return list;
+    let s = own.get(list);
+    if (!s || s.id !== id) own.set(list, (s = { id, list: { ...list, rings: list.rings.map((v, i) => mix(v, light[0], light[1] * [0.06, 0.16, 0.3, 0.5, 0.72][i])) } }));
+    return s.list;
+  }
+  // Where it is, how large its light is, and whose. gone: there is none, or it is still on its way.
+  const moonOf = (s, W, H, U) => {
+    const m = s.moon,
+      gone = !!m.gone || (!!m.up && !m.up.lit),
+      id = gone ? '' : m.id || TE.planets.up();
+    return { x: m.x * W, y: m.y * H, r: m.r * U * (id ? TE.planets.halo(id) : 1), gone, id };
+  };
   function gardenLand(c, g, list, hour) {
     const q = g.place,
       G = D('garden'),
@@ -302,7 +319,7 @@
       kind = PONDS[s.pond],
       w = Math.ceil(W * s.dpr),
       h = Math.ceil(H * s.dpr),
-      moon = { x: s.moon.x * W, y: s.moon.y * H, r: s.moon.r * U, gone: !!s.moon.gone || !!s.moon.up },
+      moon = moonOf(s, W, H, U),
       wa = D('water').sheets,
       g = { pond: s.pond, kind, W, H, U, hz, w, h, dpr: s.dpr, u: U / 840, place: place(W, H, hz), moon, sets: {}, tasks: [], key: keyOf(s, W, H), tick: -9 };
     g.line = g.place.water;
@@ -314,7 +331,10 @@
     [g.cv, g.c] = solid(w, h);
     return g;
   }
-  const keyOf = (s, W, H) => [s.pond, W, H, s.dpr, s.horizon, s.moon.x, s.moon.y, s.moon.r, !!s.moon.gone || !!s.moon.up].join();
+  const keyOf = (s, W, H) => {
+    const { gone, id } = moonOf(s, 1, 1, 1);
+    return [s.pond, W, H, s.dpr, s.horizon, s.moon.x, s.moon.y, s.moon.r, gone, id].join();
+  };
 
   // The pictures of one hour: the still one, and the water. They are cut one after the other, one in each frame, long before anybody needs them.
   function setOf(g, h) {
@@ -609,11 +629,13 @@
     for (const p of [1, 2])
       slivers(c, g, s, W.streaks.filter(n => n[4] === p).map(n => [n[0], n[1], n[2], n[3], 0, n[5]]), [at(g.pond, q, L => L.sheets[p])], g.side, g.line, { down: g.down });
     if (s.lamp) return slivers(c, g, s, W.own.list.slice(0, Math.round(W.own.list.length * clamp(s.lamp.k))), W.own.papers, s.lamp.x, s.lamp.y, {});
-    if (s.moon.gone || s.moon.up || s.moon.act === 'off') return;
+    const { gone, id } = moonOf(s, 1, 1, 1),
+      light = TE.planets.light(id);
+    if (gone || s.moon.act === 'off') return;
     // with a thin Moon, and in the rain, there are fewer: the short ones go first
     if (!rank) rank = W.road.map((n, i) => [n[2], i]).sort((a, b) => b[0] - a[0]).map(n => n[1]);
     const keep = new Set(rank.slice(0, Math.round(W.road.length * clamp((s.moon.lit || 1) * (1 - 0.7 * (s.rain || 0))))));
-    slivers(c, g, s, W.road.filter((_, i) => keep.has(i)), [0, 1].map(p => at(g.pond, q, L => L.road[p])), s.moon.x * g.W, g.line, { down: g.down });
+    slivers(c, g, s, W.road.filter((_, i) => keep.has(i)), [0, 1].map(p => (light ? mix(at(g.pond, q, L => L.road[p]), light[0], light[1] * 0.8) : at(g.pond, q, L => L.road[p]))), s.moon.x * g.W, g.line, { down: g.down });
   }
   // Lays the water of this moment into the ground, if it has moved by a dot, or if it is time to.
   function water(g, s, q) {
@@ -1104,17 +1126,8 @@
   const NOTICE = 3474800,
     her = { t: -9, felt: -9, saw: -9, odd: null, l: [0, 0.8], r: [0, 0.8] };
   const game = () => TE.game && TE.game.state;
-  // which Moon it is, after the first one has been eaten. Each has eyes of her own (things/moon.js: FACES), and they lie on one sheet with the rest of her.
-  // Until that has come she is the one there has always been, all of her
-  const kindOf = () => {
-      const k = game() && game().moonType;
-      if (!k || !faceOf(k)) return '';
-      TE.sheets.want('moon-' + k, 'moon-kind');
-      return TE.sheets.has('moon.' + k) && TE.sheets.has('moon.' + k + '.eye.l') ? k : '';
-    },
-    // on the night of a real eclipse she is red, whoever she is. how: S.moon.how
-    paperOf = how => (how && how.red && TE.sheets.has('moon.red') ? 'red' : kindOf()),
-    faceOf = kind => D('moon').faces[kind];
+  // on the night of a real eclipse she is red. how: S.moon.how
+  const paperOf = how => (how && how.red && TE.sheets.has('moon.red') ? 'red' : '');
   const circle = (c, x, y, r) => {
     c.beginPath();
     c.arc(x, y, r, 0, 7);
@@ -1155,30 +1168,20 @@
       q = kind ? TE.sheets.cut('moon.' + kind, z, 0, 1) : N ? bit('moon.disc', 0, z) : TE.sheets.cut('moon.disc@dusk', z, 0, 1);
     if (!q) return false;
     put(c, q, x, y, dpr);
-    if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r * ((faceOf(kind) || {}).size || 1), o.how, o.full || 0, N.list, dpr);
+    if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r, o.how, o.full || 0, N.list, dpr);
     return true;
   };
   // Her eyes and her mouth. eyes: { l, r }: 'shut', 'low' or 'half'. at: her pupils, { l, r }: [across, down], each from -1 to 1.
   function features(c, x, y, r, dpr, eyes, at, how, mouth = 0) {
     const z = (r * dpr) / 100,
-      kind = paperOf(how),
-      face = faceOf(kind);
+      kind = paperOf(how);
     for (const s of ['l', 'r']) {
-      const q = TE.sheets.cut(face ? `moon.${kind}.eye.${s}` : 'moon.eye.' + s, z, eyes[s], 1);
-      if (q) put(c, kind === 'red' ? dyedLid(q, kind) : q, x, y, dpr);
-      if (face) stare(c, x, y, r, face, s, eyes[s], at[s]);
-      else pupil(c, x, y, r, s, eyes[s], at[s]);
+      const q = TE.sheets.cut('moon.eye.' + s, z, eyes[s], 1);
+      if (q) put(c, kind ? dyedLid(q, kind) : q, x, y, dpr);
+      pupil(c, x, y, r, s, eyes[s], at[s]);
     }
     const m = TE.sheets.cut('moon.mouth', z, mouth, 1);
     if (m) put(c, m, x, y, dpr);
-  }
-  // One of the five has switched herself off: there are only her eyes, and round them it is dark.
-  function unlit(c, x, y, r, dpr, face, eyes, at) {
-    for (const s of ['l', 'r']) {
-      const q = TE.sheets.cut(`moon.${kindOf()}.eye.${s}`, (r * dpr) / 100, eyes[s], 1);
-      if (q) put(c, dyedLid(q, 'off'), x, y, dpr);
-      stare(c, x, y, r, face, s, eyes[s], at[s], '#efe9cf');
-    }
   }
   // No picture of an open eye has a pupil in it. It is put in here, always, and only as far as the lid leaves room for it (things/moon.js: lid).
   const PUPIL = '#0c181b';
@@ -1211,9 +1214,8 @@
     c.fill();
     c.restore();
   }
-  // The same for one of the five: what can be seen of the ball below the edge of the lid, and in there an iris and a pupil, or a button. white: she has been
-  // switched off, and that is all that is still lit.
-  function stare(c, x, y, r, { eyes, ball, low, hang, look }, side, lid, [a, b], white) {
+  // The same for everybody who comes after her (planets.js): what can be seen of the ball below the edge of the lid, and in there an iris and a pupil, or a button.
+  function stare(c, x, y, r, { eyes, ball, low, hang, look }, side, lid, [a, b]) {
     if (lid === 'shut') return;
     const [ex, ey, w, turn] = eyes[side],
       [by, tall] = ball,
@@ -1241,15 +1243,14 @@
     c.beginPath();
     c.ellipse(0, by * w, w * 0.97, tall * w * 0.97, 0, 0, 7);
     c.clip();
-    if (white) dot(0, 0, 2, white);
     if (look.iris) dot(px, py, look.iris[1], look.iris[0]);
     dot(px, py, look.pupil, PUPIL);
     if (look.button) for (const k of [-1, 1]) dot(px + 0.12 * k * w, py + 0.03 * k * w, 0.06, look.button);
     c.restore();
   }
-  // On a red night her lids are of the same paper as she is, and when she has switched herself off they are as dark.
+  // On a red night her lids are of the same paper as she is.
   const lids = new Map(),
-    PAPER = { red: ['#c4673c', 0.75, '#dc9474'], off: ['#1b3a44', 0.75, '#3f565c'] };
+    PAPER = { red: ['#c4673c', 0.75, '#dc9474'] };
   function dyedLid(q, kind) {
     const key = q.key + kind;
     let s = lids.get(key);
@@ -1357,13 +1358,8 @@
       // her eyes are shut, or its edge would lie over a pupil and leave the white
       peek = act === 'cloud' && !S.calm ? (S.t % 7.4) - 1 : -1,
       shut = (peek > -0.05 && peek < 0.3) || (peek > 1.85 && peek < 2.16) ? 'shut' : blinks(S, act === 'off' ? 2.6 : 4.6),
-      face = faceOf(paperOf(S.moon.how)),
-      at = follow(S, x, y, r, (face || D('moon')).eyes),
+      at = follow(S, x, y, r),
       eyes = { l: shut || 'half', r: shut || 'half' }; // whatever comes by, she looks at it, and does not lift a lid for it
-    if (act === 'off' && face) {
-      lay('moon.off', 'bare', 0, face.size);
-      return unlit(c, x, y, r, dpr, face, eyes, at), true;
-    }
     if (act === 'off') {
       lay('moon.off', shut ? 1 : 0);
       if (!shut) for (const s of ['l', 'r']) pupil(c, x, y, r, s, 'half', at[s]);
@@ -1377,9 +1373,15 @@
     }
     return true;
   };
+  // She, for whoever wants her somewhere else, face and all (planets.js).
+  P.whole = (c, x, y, r, dpr, eyes, at, mouth, bare) => {
+    if (!TE.sheets.any || !TE.sheets.has('moon.eye.l') || !P.disc(c, x, y, r, dpr)) return false;
+    if (!bare) features(c, x, y, r, dpr, eyes, at, null, mouth);
+    return true;
+  };
   // Very small, in the pictures of the other ponds: there as well she has a face, and looks at him who sits in the middle.
   P.portrait = (c, s, W, H) => {
-    if (!TE.sheets.has('moon.eye.l')) return;
+    if (!TE.sheets.has('moon.eye.l') || TE.planets.up() !== 'moon') return; // whoever comes after her has a face already
     const { x, y, r } = s.moon;
     features(c, x * W, y * H, r * Math.min(W, H * 1.15), s.dpr, { l: 'half', r: 'half' }, { l: [-0.9, 0.8], r: [-0.9, 0.8] }, s.moon.how);
   };
@@ -1389,36 +1391,18 @@
     for (const s of ['l', 'r']) pupil(c, x, y, r, s, lid, at[s]);
   };
   // Without a face, for whoever has always taken her from backdrop.js: her radius is 0.47 of the picture.
-  let sprite = null,
-    spriteOf = '';
+  let sprite = null;
   P.moonSprite = () => {
     if (!TE.sheets.any || !TE.sheets.has('moon.disc@night')) return null;
-    const key = kindOf();
-    if (!sprite || spriteOf !== key) {
-      const z = (512 * 0.47) / 100,
-        q = TE.sheets.cut(key ? 'moon.' + key : 'moon.disc@night', z, 0, 1);
+    if (!sprite) {
+      const q = TE.sheets.cut('moon.disc@night', (512 * 0.47) / 100, 0, 1);
       sprite = make(512, 512);
       sprite.getContext('2d').drawImage(q.cv, 256 + q.x, 256 + q.y);
-      spriteOf = key;
     }
     return sprite;
   };
-  // She goes up again, and has her two sheets of light with her. much: how much of that there still is.
-  P.rising = (c, x, y, r, much, S) => {
-    const N = P.now;
-    if (!N || !TE.sheets.has('moon.disc@' + N.q.a)) return false;
-    D('garden')
-      .rings.filter(q => q.group !== 'far')
-      .slice(much > 0.5 ? 0 : 1)
-      .forEach(q =>
-        sheet(c, (p, dx, dy) => trace(p, q.line, x + dx, y + dy, r / 84), N.list.rings[q.paint], { u: N.place.u, list: N.list, dpr: N.dpr, lift: q.lift, edge: q.edge, shine: q.shine })
-      );
-    P.disc(c, x, y, r, N.dpr, { how: S.moon.how, red: S.moon.how && S.moon.how.red, full: S.moon.full });
-    const face = faceOf(paperOf(S.moon.how));
-    if (TE.sheets.has('moon.eye.l')) features(c, x, y, r, N.dpr, { l: 'half', r: 'half' }, follow(S, x, y, r, (face || D('moon')).eyes), S.moon.how);
-    return true;
-  };
-  // After you have licked her she throws something. It is a lump of herself.
+  Object.assign(P, { put, stare, follow, blinks }); // for planets.js
+  // After you have licked her she throws something. It is a lump of herself. Mars does that as well, and its lumps are red.
   let thrown = -9;
   function rock(c, S, W, H, U) {
     if (S.moon.act !== 'rock') return (thrown = -9);
@@ -1441,7 +1425,7 @@
         }
         p.closePath();
       },
-      N.list.moon,
+      TE.planets.up() === 'moon' ? N.list.moon : TE.planets.col(),
       { u: N.place.u, list: N.list, dpr: N.dpr, lift: 5, edge: 1.2, shine: 0.5, kind: 'sponge', tk: 0.8 }
     );
   }
@@ -2196,7 +2180,7 @@
         u: g.u,
         dpr: g.dpr,
         key: g.key,
-        moon: { x: s.moon.x * W, y: s.moon.y * H, r: s.moon.r * U, gone: !!s.moon.gone || !!s.moon.up },
+        moon: moonOf(s, W, H, U),
         place: { u: g.place.u, hz, water: line },
         thin: true
       };
@@ -2280,9 +2264,10 @@
       }
     }
     function fits(g, s, W, H) {
-      const { x, y, r, gone } = g.moon,
+      const { x, y, r, gone, id } = g.moon,
+        m = moonOf(s, W, H, Math.min(W, H * 1.15)),
         by = (a, b) => Math.abs(a - b) < 0.6;
-      return g.pond === s.pond && g.dpr === s.dpr && by(g.W, W) && by(g.H, H) && by(g.hz, s.horizon * H) && by(x, s.moon.x * W) && by(y, s.moon.y * H) && by(r, s.moon.r * Math.min(W, H * 1.15)) && gone === (!!s.moon.gone || !!s.moon.up);
+      return g.pond === s.pond && g.dpr === s.dpr && by(g.W, W) && by(g.H, H) && by(g.hz, s.horizon * H) && by(x, m.x) && by(y, m.y) && by(r, m.r) && gone === m.gone && id === m.id;
     }
     // Where the size is going. The page slides by a transition, and that can be asked how it ends: once for each.
     function bound(s) {
@@ -2467,7 +2452,9 @@
 
     // Snips of paper. As it gets dark there are more of them, and none of them is paler than the others.
     function stars(c, W, H, s) {
-      const dark = Math.min(1, (L.night + (s.moon.gone ? L.dusk * 0.4 : 0)) * (s.moon.gone ? 1.5 : 1));
+      // without anything up there one sees more of them, and when somebody comes they go one after the other
+      const bare = s.moon.gone ? 1 : s.moon.up ? 1 - s.moon.up.t / s.moon.up.secs : 0,
+        dark = Math.min(1, (L.night + bare * L.dusk * 0.4) * (1 + 0.5 * bare));
       if (dark < 0.02) return;
       const roof = roofAt(),
         { kind } = was && seen < 0.5 ? was.g : g,
@@ -2475,7 +2462,7 @@
         hz = s.horizon * H,
         S = D('garden').stars,
         cuts = S.flat || (S.flat = S.shapes.flat()),
-        n = (s.moon.gone ? old.stars.length : 90) * dark,
+        n = lerp(90, old.stars.length, bare) * dark,
         u = Math.max(0.62, g.u);
       c.beginPath();
       for (let i = 0; i < n; i++) {
@@ -2485,7 +2472,7 @@
         if (hole && Math.hypot(q[0] * W - hole[0], y - hole[1]) > hole[2] - 3) continue;
         if (y > roof(q[0] * W) - 2) continue; // it is behind a tree
         const size = S.sizes[i % 9 === 4 ? 2 : i % 3 === 1 ? 1 : 0],
-          r = (size * u * (s.moon.gone && i % 23 === 0 ? 1.5 : 1) * (1 + 0.16 * Math.sin(s.t * 1.7 + q[3]))) / 100,
+          r = (size * u * (i % 23 === 0 ? 1 + 0.5 * bare : 1) * (1 + 0.16 * Math.sin(s.t * 1.7 + q[3]))) / 100,
           cut = cuts[i % cuts.length],
           a = Math.cos(q[3]) * r,
           b = Math.sin(q[3]) * r,
@@ -2514,22 +2501,26 @@
       frontOf = '';
     function hang(c, W, H, s, fn) {
       if (!on || s.loose || s.moon.gone || (s.moon.up && !s.moon.up.far)) return on ? fn(c) : old.hang(c, W, H, s, fn);
+      // whoever is only just coming may be anywhere in the sky
       const d = s.dpr,
-        r = s.moon.r * view.U * 1.7,
-        x = Math.floor((s.moon.x * W - r) * d),
-        y = Math.floor((s.moon.y * H - r) * d),
-        z = Math.ceil(r * 2 * d),
+        all = !!s.moon.up,
+        r = s.moon.r * view.U * TE.planets.reach(),
+        x = all ? 0 : Math.floor((s.moon.x * W - r) * d),
+        y = all ? 0 : Math.floor((s.moon.y * H - r) * d),
+        z = all ? Math.ceil(W * d) : Math.ceil(r * 2 * d),
+        h = all ? Math.ceil(view.line * d) : z,
         at = view === g ? { s: 1, x: 0, y: 0 } : lies(g),
-        key = [g.key, x, y, z, at.s, at.x, at.y].join();
+        key = [g.key, x, y, z, h, at.s, at.x, at.y].join();
       if (key !== frontOf) {
         frontOf = key;
         const roof = roofAt();
         let free = true;
-        for (let i = 0; i <= 200; i++) if (roof((x + (z * i) / 200) / d) < (y + z) / d) free = false;
-        front = free ? null : make(z, z);
+        for (let i = 0; i <= 200; i++) if (roof((x + (z * i) / 200) / d) < (y + h) / d) free = false;
+        front = free ? null : make(z, h);
         if (front) {
           paper = paper || make(1, 1);
-          paper.width = paper.height = z;
+          paper.width = z;
+          paper.height = h;
           const f = front.getContext('2d');
           f.setTransform(d * at.s, 0, 0, d * at.s, at.x * d - x, at.y * d - y);
           for (const p of g.kind.far(g.place, g)) f.fill(p, 'evenodd');
@@ -2538,7 +2529,7 @@
       if (!front) return fn(c);
       const p = paper.getContext('2d');
       p.setTransform(1, 0, 0, 1, 0, 0);
-      p.clearRect(0, 0, z, z);
+      p.clearRect(0, 0, z, h);
       p.setTransform(d, 0, 0, d, -x, -y);
       fn(p);
       p.setTransform(1, 0, 0, 1, 0, 0);
@@ -2546,7 +2537,7 @@
       p.globalCompositeOperation = 'destination-out';
       p.drawImage(front, 0, 0);
       p.globalCompositeOperation = 'source-over';
-      c.drawImage(paper, x / d, y / d, z / d, z / d);
+      c.drawImage(paper, x / d, y / d, z / d, h / d);
     }
     // These clouds are of paper, and nobody looks through them. One that would go by in front of her face goes by over her forehead, all the way.
     const lift = [0, 0, 0, 0];
@@ -2554,7 +2545,7 @@
     function above(i, W, H, s) {
       if (s.moon.gone || s.moon.up || !view) return 0;
       const [, y, cw] = old.cloudAt(i, W, H, s),
-        r = s.moon.r * view.U,
+        r = s.moon.r * view.U * Math.min(1.3, TE.planets.size()),
         eyes = s.moon.y * H - r * 0.42,
         chin = s.moon.y * H + r * 0.32;
       return y - cw * 0.36 < chin ? Math.max(0, y + cw * 0.1 - eyes) : 0;
@@ -2635,6 +2626,7 @@
     function moon(c, W, H, s) {
       if (!on) return old.moon(c, W, H, s);
       if (s.moon.gone || s.moon.up) return;
+      if (TE.planets.up() !== 'moon') return void (s.moon === (TE.scene && TE.scene.moon) || TE.planets.draw(c, TE.planets.up(), s.moon.x * W, s.moon.y * H, s.moon.r * view.U)); // over the pond scene.js lays it
       P.disc(c, s.moon.x * W, s.moon.y * H, s.moon.r * view.U, s.dpr, { how: s.moon.how, red: s.moon.how && s.moon.how.red, full: s.moon.full }) || old.moon(c, W, H, s);
     }
     function glints(c, W, H, s) {

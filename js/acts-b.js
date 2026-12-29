@@ -2502,7 +2502,7 @@
       // it is the only one who was out there already
       const r = M.r * Math.min(W, H * 1.15) * 1.064;
       c.globalAlpha = 0.62 * clear(s, M.x * W, M.y * H);
-      c.drawImage((M.full < 1 && M.art) || TE.backdrop.moonSprite(), M.x * W - r, M.y * H - r, r * 2, r * 2);
+      if (!TE.planets.plain(c, M.x * W, M.y * H, r / 1.064)) c.drawImage((M.full < 1 && M.art) || TE.backdrop.moonSprite(), M.x * W - r, M.y * H - r, r * 2, r * 2);
       c.globalAlpha = 1;
     }
     if (TE.paperActs1.motes(c, W, H, U, (x, y) => clear(s, x, y))) return;
