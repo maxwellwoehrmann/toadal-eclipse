@@ -571,7 +571,7 @@ const fresh = () => {
       ok(!g.isReady() && !g.eat(), 'holding on: ' + q.id);
       const w = [Math.log10(g.moonW())];
       for (let k = 1; k <= 4; k++) {
-        S.life.secs = S.flung.at + (X.ORBIT.secs * k) / 4;
+        S.life.secs = S.flung.at + (X.ORBIT.legs[i - 1].secs * k) / 4;
         w.push(Math.log10(g.moonW()));
         ok(w[k] < w[k - 1], 'less and less');
       }
