@@ -2812,6 +2812,7 @@
       TE.light.set(B.light(), lit, S.air.rain, S.air.after);
       TE.paperPage.ground(B.light(), S);
       B.back(c, W, H, env);
+      if (st.galaxy) TE.inside.sky(c, W, H, U, env);
       R.behind(c, W, H, U);
       B.hang(c, W, H, env, k => {
         if (S.moon.act !== 'off') B.moon(k, W, H, env);
