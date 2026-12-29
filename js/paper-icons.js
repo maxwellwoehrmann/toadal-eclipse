@@ -404,7 +404,7 @@
     const big = 'mark.' + id,
       long = size * dots(c),
       far = small(id),
-      much = look ? (look.much ? 1 : 0) : 0,
+      much = look && look.much && !(look.secs < 0.36 && TE.views.V[id].late) ? 1 : 0,
       frame = much && look.secs > 0.5 ? 2 : much;
     let use = long > 140 && (look || !way(id)) ? big : far;
     // while the large one is on its way the small one has to do
