@@ -464,7 +464,7 @@
     U.hush();
     say('', 0.1);
     S.flags.ending = 1;
-    g.eatMoon();
+    g.eat();
     V.moon.gone = true;
     night();
     V.syncToads(true);
@@ -647,7 +647,7 @@
     go('reach', 0, 0.01);
     V.hero.gulp = 1;
     A.sfx('gulp');
-    const n = g.eatMoon();
+    const n = g.eat();
     night();
     V.syncToads(true);
     yield 1;
@@ -706,7 +706,7 @@
     if (!F.on) return;
     if (F.skip && F.long) {
       F.skip = false;
-      if (!S.life.eclipses) g.eatMoon();
+      if (!S.life.eclipses) g.eat();
       V.moon.gone = true;
       V.syncToads(true);
       S.flags.ending = 2;

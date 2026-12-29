@@ -608,7 +608,7 @@
         ? S.flags.moonless
           ? 'The Moon is in your stomach. Press on your stomach when you want to put it back.'
           : over
-            ? `The Moon, ${dist(goal)} away${g.adrift() ? ', and drifting back' : ''}.`
+            ? `The Moon, ${dist(goal)} away${g.coming() ? ', and coming round' : ''}.`
             : X.MARK.moon.fly
         : over
           ? far(nx) + ' There is nobody on it.'
@@ -813,7 +813,7 @@
   // there is something to press underneath, as with everybody else (giants.js).
   const GOLDEN = { id: 'golden' },
     COUNT = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
-    gilt = k => `+${fmt(Math.round(k * X.GOLD.each * 100))}%`; // what so many of them are worth
+    gilt = k => `+${fmt(Math.round(k * D.goldEach * 100))}%`; // what so many of them are worth
   // A Moon to press, with the eyes that belong to it. As long as there has been no other it is the one that has always been there.
   function moonFace(cv, kind, w, h, r) {
     if (!kind && TE.sheets.any) return mark(cv, w, 'moon');
@@ -849,7 +849,8 @@
   }
   function drawGold(box) {
     const n = box.firstChild,
-      { per, worth: larger } = X.GOLD,
+      { worth: larger } = X.GOLD,
+      per = 10,
       { lv, m } = S.gild,
       need = g.goldNeed(),
       enough = S.golden >= need,
@@ -866,7 +867,7 @@
     const one = n.querySelector('.one');
     if (one.hidden === !!lv) one.hidden = !lv;
     if (lv) set(one, `The giga golden frog: ${gilt(m * larger)}`);
-    set(n.querySelector('.rule'), `They catch nothing. Each of them adds ${Math.round(X.GOLD.each * 100)}% to every other toad and to your own tongue, in every life.`);
+    set(n.querySelector('.rule'), `They catch nothing. Each of them adds ${Math.round(D.goldEach * 100)}% to every other toad and to your own tongue, in every life.`);
     const bar = n.querySelector('.ranks');
     prop(bar.firstChild, '--w', Math.min(100, (S.golden / need) * 100).toFixed(1) + '%');
     set(bar.lastChild, enough ? 'That is enough of them.' : `${fmt(S.golden)} of ${fmt(need)}. ${moons === 1 ? 'One more Moon' : moons + ' more Moons'} ${lv ? 'until they can climb on' : 'for a giga golden frog'}`);
@@ -1504,7 +1505,7 @@
       el('i', '', 'Incilius periglenes'),
       el('p', 'rule', `All flies ${gilt(1)} for each of them, for good, in every life.`),
       el('p', '', 'In 1987 somebody counted about fifteen hundred of them, in a cloud forest in Costa Rica. On 15 May 1989 there was one, by himself. Nobody has seen one since.'),
-      el('p', 'soft', `${COUNT[X.GOLD.per] || X.GOLD.per} come with every Moon. You will find them in the shop, above the other toads.`)
+      el('p', 'soft', `Ten come with every planet. You will find them in the shop, above the other toads.`)
     );
     return n;
   }

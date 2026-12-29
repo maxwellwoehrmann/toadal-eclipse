@@ -70,9 +70,13 @@
       nextSpecial: 70,
       web: [],
       act: { id: '', left: 0, next: 45 },
-      moonType: '',
+      // What has been eaten out of the sky (data.js, X.MEALS): how many of them in this galaxy, how often each of them ever, and how many galaxies in you are.
+      course: 0,
+      meals: {},
+      galaxy: 0,
+      moons: 0, // how often the Moon was put back and eaten again, from when that could be done. It still counts
       golden: 0,
-      flung: { at: 0, m: 0, w: 0 }, // when the Moon was put back, and, as powers of ten, how far away she was and what she weighed when she was last eaten
+      flung: { at: 0, m: 0, w: 0 }, // when the last one was eaten or the next one turned up, and, as powers of ten, how far away the last one was and how many flies it took
       // How many times golden toads have become one, and how many of them went in. That stays, like the golden toads, in every life. told: up to which time you have
       // been to look where it is done (ui.js), one more than lv if you know about the next.
       gild: { lv: 0, m: 0, told: 0 },
@@ -203,7 +207,8 @@
       for (const b in S.buffs) if (X.BUFF[b]) apply(X.BUFF[b].fx);
       const hot = x('hand') / mine, // what something you have eaten does to your own tongue, for a few seconds
         robot = add('reflex') - itself;
-      if (S.moonType && X.MOON[S.moonType]) apply(X.MOON[S.moonType].fx);
+      for (const q of X.MEALS) if (S.meals[q.id]) apply(q.fx, S.meals[q.id]);
+      if (dark()) apply([['always.night', 'x', 2]]); // there is no Sun
       if (S.act.left > 0 && X.ACT[S.act.id]) apply(X.ACT[S.act.id].fx);
       for (const who of ['king', 'queen']) if (X.ROYAL[S.run[who]]) apply(X.ROYAL[S.run[who]].fx);
       D.couple = !!S.run.king && S.run.king === S.run.queen;
@@ -229,9 +234,11 @@
       D.reach = X.STRETCH.start * Math.pow(D.ratio, D.stretches);
       D.stretchBonus = Math.pow(1 + X.STRETCH.bonus + add('stretch.power'), D.stretches);
       D.markBonus = Math.pow(X.MARK_BONUS, S.run.marks);
-      D.goldenBonus = 1 + X.GOLD.each * (S.golden + X.GOLD.worth * S.gild.m);
-      D.moonBonus = Math.pow(1.5, S.life.eclipses);
-      D.touching = D.reach >= moonM() && !S.flags.moonless;
+      D.goldEach = X.GOLD.each + add('gold.each');
+      D.goldenBonus = 1 + D.goldEach * (S.golden + X.GOLD.worth * S.gild.m);
+      D.eaten = S.course + X.MEALS.length * S.galaxy; // large things, out of the sky
+      D.moonBonus = Math.pow(1.5, S.moons) * Math.pow(1 + add('meal.all'), D.eaten);
+      D.touching = !!meal() && D.reach >= moonM();
       const all =
         x('all') * D.wartBonus * D.spawnBonus * D.axoBonus * D.stretchBonus * D.markBonus * D.goldenBonus * D.moonBonus * (D.touching ? 3 : 1);
       D.all = all;
@@ -468,7 +475,7 @@
       S.life.peak = peak;
       return was > 0 ? now / was - 1 : 0;
     }
-    const geneOpen = q => !q.from || !q.from.length || q.from.some(f => S.genes[f]);
+    const geneOpen = q => (!q.after || S.life.eclipses > 0) && (!q.from || !q.from.length || q.from.some(f => S.genes[f]));
     function buyGene(id) {
       const q = X.GENE[id];
       if (!q || (S.genes[id] || 0) >= (q.max || 1) || !geneOpen(q)) return false;
@@ -839,18 +846,26 @@
     }
 
     /* ---------- height ---------- */
-    // How far out she is after the first time (X.FLING): 1 when she has just been spat out, and while you still have her, 0 when there is only the least of it left.
-    const flung = () => {
-        const k = S.flags.moonless ? 1 : 1 - Math.max(0, S.life.secs - S.flung.at) / X.FLING.secs;
-        return k > 0 ? k : Math.max(-X.FLING.most, k * X.FLING.slow);
+    // What there is to eat next, and whether it is there: for a moment after the last one the sky is empty, and the Earth has to wait until the golden toads are one.
+    const upNext = () => X.MEALS[S.course] || null,
+      dark = () => S.course >= X.MEALS.length - 1, // the Sun is gone, and it stays night
+      meal = () => (S.flags.adrift ? null : dark() ? (S.gild.lv > S.galaxy ? upNext() : null) : S.flags.moonless ? null : upNext()),
+      // 1 when it has only just turned up, 0 when it has come round, and after that a little less than nothing
+      orbit = () => {
+        const k = S.flags.moonless && !dark() ? 1 : 1 - (Math.max(0, S.life.secs - S.flung.at) * x('orbit.speed')) / X.ORBIT.secs;
+        return k > 0 ? k : Math.max(-X.ORBIT.most, k * X.ORBIT.slow);
       },
-      noughts = (from, [most, least], k) => Math.pow(10, from + least + (most - least) * k),
-      // never nearer than last time
-      farNow = () => (S.life.eclipses ? noughts(Math.max(S.flung.m, Math.log10(X.MARK.moon.m)), X.FLING.m, Math.max(0, flung())) : X.MARK.moon.m),
-      heavyNow = () => (S.life.eclipses ? noughts(Math.max(S.flung.w, Math.log10(X.MOON_FLIES)), X.FLING.w, flung()) : X.MOON_FLIES),
-      moonM = () => farNow() * x('moon.near'),
+      heavyNow = () => {
+        if (!S.course) return X.MOON_FLIES * Math.pow(X.DEEPER, S.galaxy);
+        const [most, least] = X.ORBIT.w;
+        return Math.pow(10, Math.min(300, Math.max(S.flung.w, Math.log10(X.MOON_FLIES)) + least + (most - least) * orbit()));
+      },
+      moonM = () => {
+        const [near, far] = (upNext() || X.MEALS[0]).m;
+        return near + (far - near) * Math.max(0, orbit());
+      },
       moonW = () => heavyNow() * x('moon.light'),
-      topMark = moonM; // you cannot stretch past the Moon until you have dealt with it
+      topMark = () => (S.course ? Infinity : moonM()); // you cannot stretch past the Moon until you have dealt with it. After that nothing is in the way
     const LADDER = X.MARKS.filter(m => m.id !== 'moon').concat(X.BEYOND);
     function checkMarks() {
       while (S.run.marks < LADDER.length) {
@@ -875,30 +890,71 @@
         recalc();
         emit('star', { pond: P, i });
       }
-      if (!S.flags.moonless && D.reach >= moonM() && S.flags.touch !== S.life.eclipses + 1) {
+      const q = meal();
+      if (q && D.reach >= moonM() && S.flags.touch !== S.life.eclipses + 1) {
         S.flags.touch = S.life.eclipses + 1;
         recalc();
-        emit('touch');
+        emit('touch', q);
       }
-      if (!S.flags.moonless && D.reach >= moonM() && S.run.made >= moonW() && S.flags.ready !== S.life.eclipses + 1) {
+      if (q && isReady() && S.flags.ready !== S.life.eclipses + 1) {
         S.flags.ready = S.life.eclipses + 1;
-        emit('ready');
+        emit('ready', q);
       }
     }
-    const isReady = () => D.reach >= moonM() && S.run.made >= moonW(); // long enough, and heavier than the Moon, or pulling would only lift you up
-    function eatMoon() {
+    const isReady = () => !!meal() && D.reach >= moonM() && S.run.made >= moonW(); // long enough, and heavy enough, or pulling would only lift you up
+    // Whatever it is, it is gone from the sky, what it does stays for good, and golden toads come. How many of them is what this gives back; false if it cannot be done yet.
+    function eat() {
       if (!isReady()) return false;
-      S.flung = { at: S.life.secs, m: Math.min(290, Math.log10(farNow())), w: Math.min(290, Math.log10(heavyNow())) }; // where she was is where the next one is measured from
+      const q = meal();
+      S.flung = { at: S.life.secs, m: Math.min(290, Math.log10(moonM())), w: Math.min(290, Math.log10(heavyNow())) }; // the next one is measured from this one
       S.life.eclipses++;
-      const a = X.GOLD.per;
-      S.golden += a;
-      S.moonType = '';
+      S.meals[q.id] = (S.meals[q.id] || 0) + 1;
+      S.course++;
+      S.golden += q.gold;
       S.flags.moonless = 1;
-      S.marks.moon = 1;
-      giveHat('bowl');
+      if (S.act.left > 0) S.act = { id: '', left: 0, next: 300 };
+      if (q.id === 'moon') {
+        S.marks.moon = 1;
+        giveHat('bowl');
+      }
+      if (q.id === 'earth') S.flags.adrift = 1; // there is no pond any more
       recalc();
-      emit('eclipse', { golden: a });
-      return a;
+      emit('eclipse', { golden: q.gold, meal: q });
+      return q.gold;
+    }
+    // The next one turns up. What you have grown by in the meantime does not count.
+    function arrives() {
+      const q = upNext();
+      if (!q || S.flags.adrift || S.flags.came === S.life.eclipses + 1 || !S.course) return;
+      if (dark() ? S.gild.lv <= S.galaxy : S.life.secs - S.flung.at < X.ORBIT.gap) return;
+      S.flags.came = S.life.eclipses + 1;
+      if (!dark()) S.flags.moonless = 0;
+      S.flung.at = S.life.secs;
+      S.flung.w = Math.min(290, Math.max(S.flung.w, Math.log10(S.run.made + 1)));
+      recalc();
+      emit('arrives', q);
+      checkMarks();
+    }
+    // New game plus. In your stomach everything has started going round everything else, there is an Earth in it, and on that a pond. You go in, as an egg.
+    // What you are and what you have been given comes along: hats, warts, rares, golden toads and the giga golden frog, what you have eaten, what you have licked.
+    // Flies, toads, axolotls, improvements, spawn and genes do not. Afterwards it is as if somebody had called metamorphose().
+    function enter() {
+      if (!S.flags.adrift) return false;
+      S.galaxy++;
+      S.course = 0;
+      S.flung = { at: S.life.secs, m: 0, w: 0 };
+      for (const k of ['adrift', 'moonless', 'came', 'touch', 'ready']) delete S.flags[k];
+      S.life.before = (S.life.before || 0) + S.life.made;
+      S.life.made = 0;
+      S.based = 0;
+      S.spawn = S.laid = 0;
+      S.genes = {};
+      S.axo = 0;
+      S.bodies[S.body] = 1;
+      S.mum = { body: S.body, hats: S.worn.slice(), best: D.reach };
+      afresh();
+      emit('galaxy', { n: S.galaxy });
+      return true;
     }
     // A hundred golden toads become one giga golden frog. It takes exactly as many as it needs, and leaves the others where they are.
     const goldNeed = () => X.GOLD.need;
@@ -911,15 +967,6 @@
       recalc();
       emit('gilded', { n, lv: S.gild.lv, first: S.gild.lv === 1 });
       return true;
-    }
-    function putBack(type) {
-      S.flung.at = S.life.secs;
-      S.flung.w = Math.min(290, Math.max(S.flung.w, Math.log10(S.run.made + 1))); // what you have grown by with her inside you does not count
-      S.flags.moonless = 0;
-      S.moonType = X.MOON[type] ? type : '';
-      recalc();
-      checkMarks();
-      emit('moonBack', type);
     }
     function giveHat(id) {
       if (S.hats[id]) return false;
@@ -1014,8 +1061,14 @@
       S.life.metas++;
       S.bodies[S.body] = 1;
       S.mum = { body: S.body, hats: S.worn.slice(), best: D.reach };
-      S.flags.passed = 0;
       if (!S.life.fastest || secs < S.life.fastest) S.life.fastest = secs;
+      afresh();
+      emit('meta', { got, secs });
+      return got;
+    }
+    // Everything that does not outlast a life.
+    function afresh() {
+      S.flags.passed = 0;
       S.run = freshRun();
       S.flies = 0;
       S.toads = {};
@@ -1039,8 +1092,6 @@
       S.rain = { left: 0, next: 200 };
       R.meta();
       recalc();
-      emit('meta', { got, secs });
-      return got;
     }
     // Hatch: choose what to be and where, then start with whatever the Gene Pool gives you. me: one of your rares, if you want to be that.
     function hatch(body, pond, me) {
@@ -1059,7 +1110,7 @@
       S.met.common = 1;
       const f = add('start.flies') * x('start.flies');
       if (f) S.flies += f;
-      S.run.lift += Math.floor(add('start.stretch'));
+      S.run.lift += Math.floor(add('start.stretch') + add('meal.stretch') * D.eaten);
       recalc();
       checkMarks();
       emit('hatch');
@@ -1219,13 +1270,14 @@
           touch();
           emit('actEnd', act.id);
         }
-      } else if (off === 1 && !S.flags.moonless && D.reach >= X.MARK.moonwide.m && !D.touching && (act.next -= dt) <= 0) {
+      } else if (off === 1 && !!meal() && (S.course ? !!meal().act : !D.touching) && D.reach >= X.MARK.moonwide.m && (act.next -= dt) <= 0) {
         let n = (S.flags.acts = (S.flags.acts || 0) + 1);
-        if (X.ACTS[(n - 1) % X.ACTS.length].does === 'rain' && x('never.rain') > 1) n = ++S.flags.acts; // no cloud can do anything about a desert
-        const q = X.ACTS[(n - 1) % X.ACTS.length];
+        const own = S.course ? meal().act : null; // each of the others has only one idea, and it is its own
+        if (!own && X.ACTS[(n - 1) % X.ACTS.length].does === 'rain' && x('never.rain') > 1) n = ++S.flags.acts; // no cloud can do anything about a desert
+        const q = own ? { ...X.ACT[own.id], say: own.say } : X.ACTS[(n - 1) % X.ACTS.length];
         act.id = q.id;
         act.left = q.time;
-        if (q.does === 'rain') rain(30);
+        if (q.does === 'rain' && x('never.rain') === 1) rain(30);
         if (q.does === 'croak') S.croak = 0;
         if (q.does === 'rock') {
           gain(Math.floor(seconds(120)));
@@ -1242,6 +1294,7 @@
       }
       if ((achT += dt) > 1) {
         achT = 0;
+        if (loud) arrives();
         checkMarks();
         checkAch(loud);
         // Enough golden toads for another go. It is said again whenever the pond is opened, until you have been to look: they have waited long enough.
@@ -1427,17 +1480,20 @@
       pairOf,
       lately,
       moonM,
-      adrift: () => !S.flags.moonless && S.life.eclipses > 0 && flung() > 0,
+      meal,
+      upNext,
+      dark,
+      coming: () => !!meal() && S.course > 0 && !dark() && orbit() > 0, // it is still coming round
       moonW,
       isReady,
-      putBack,
+      enter,
       ladder: LADDER,
       metamorphose,
       crown,
       contenders,
       ripe,
       hatch,
-      eatMoon,
+      eat,
       gild,
       goldNeed,
       seconds,

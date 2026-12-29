@@ -719,27 +719,7 @@
         .find(n => n.toLowerCase() === k);
     voice(NAMED[k] || (n && `There is already a ${n}. There is always room for another ${n}.`), { p: 4 });
   }
-  function pickMoon() {
-    if (document.querySelector('dialog')) return;
-    const { per, each, need } = X.GOLD,
-      WORDS = { 5: 'five' },
-      so = S.golden >= need ? `You have ${fmt(S.golden)}, and they would like to. The button is in the shop, above the other toads.` : `You have ${fmt(S.golden)}.`;
-    const d = U.dialog(
-      `<h2>Put the Moon back?</h2><p>It is a bit damp. It will weigh more this time, and land a very long way out. Then it dries, and drifts back a little.</p><p>Eat it again for another ${WORDS[per] || per} golden toads. Each of them makes all flies count ${Math.round(each * 100)}% more, for good. ${need === 100 ? 'A hundred' : fmt(need)} can become one giga golden frog. ${so}</p><p class="soft">Whichever you choose works for as long as it is up there.</p><div class="moons">${X.MOONS.map(m => `<button data-m="${m.id}"><canvas aria-hidden="true"></canvas><b>${m.name}</b><small>${m.does}</small><em>${m.joke}</em></button>`).join('')}</div>`
-    );
-    d.querySelectorAll('[data-m]').forEach(b => {
-      const kind = b.dataset.m;
-      U.moonFace(b.firstChild, kind, 68, 66, 27); // each of them with her own eyes, so that one knows whom one is going to have up there
-      b.onclick = () => {
-        d.close();
-        g.putBack(kind);
-        V.giveBack(); // it comes out the way it went in
-        A.sfx('back');
-        voice('You have put it back. It went a good deal further than you meant.', { p: 4 });
-        save();
-      };
-    });
-  }
+  function pickMoon() {}
 
   /* ---------- between lives ---------- */
   function askMeta() {

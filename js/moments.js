@@ -189,7 +189,6 @@
     end: 2.82
   };
   const STAR = [
-    [0.46, 0.12],
     [0.62, 0.2],
     [0.3, 0.24],
     [0.55, 0.27],
@@ -868,13 +867,13 @@
     TE.data.BEYOND.forEach((m, i) => {
       if (!S.marks[m.id] || V.coming[m.id]) return;
       c.globalAlpha = (0.35 + 0.6 * n) * (0.85 + 0.15 * Math.sin(V.t * 1.3 + i * 2));
-      if (TE.paperIcons.star(c, STAR[i][0] * W, STAR[i][1] * H, U * (i ? 0.014 : 0.02), i)) return;
+      if (TE.paperIcons.star(c, STAR[i][0] * W, STAR[i][1] * H, U * 0.014, i + 1)) return; // the first of these colours was the Sun
       TE.views.glint(
         c,
         STAR[i][0] * W,
         STAR[i][1] * H,
-        U * (i ? 0.014 : 0.02),
-        ['#ffd34a', '#f0d2b0', '#fff0a0', '#ff9a7a', '#d3c8ff', '#b5dcff', '#ffffff'][i]
+        U * 0.014,
+        ['#f0d2b0', '#fff0a0', '#ff9a7a', '#d3c8ff', '#b5dcff', '#ffffff'][i]
       );
     });
     c.globalAlpha = 1;

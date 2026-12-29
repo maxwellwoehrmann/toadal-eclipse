@@ -1306,10 +1306,27 @@
       else S.giga[k] = { ...q, n: num(q.n, 0, LOTS), m: num(q.m, 0, LOTS), o: whole(q.o, 0, LOTS), k: whole(q.k, 0, 999), lv: whole(q.lv, 1, 999) };
     }
     S.flung = { at: num(table(S.flung).at, 0, LOTS), m: num(table(S.flung).m, 0, 290), w: num(table(S.flung).w, 0, 290) };
-    if (S.life.eclipses && !S.flung.m)
-      // from before she was flung: as if she had been put back just now
-      S.flung = { at: S.life.secs, m: Math.log10(Math.max(4e8, num(S.life.best, 0, 1e290))), w: Math.log10(Math.max(X.MOON_FLIES, num(S.life.made, 0, 1e290))) };
+    S.meals = table(S.meals);
+    for (const k in S.meals) if (!X.MEAL[k] || !(S.meals[k] = whole(S.meals[k], 0, 999))) delete S.meals[k];
+    S.course = whole(S.course, 0, X.MEALS.length);
+    S.galaxy = whole(S.galaxy, 0, 999);
+    S.moons = whole(S.moons, 0, 1e4);
     S.golden = whole(S.golden, 0, 1e100);
+    if (S.life.eclipses && !S.meals.moon) {
+      // From when the Moon was put back every time. She has been eaten once and for all now, and Venus is next. Nothing is lost: the other times still count, and so do
+      // the golden toads. If she brought fewer than she does today, the rest of them come.
+      S.meals.moon = 1;
+      S.course = 1;
+      S.moons = whole(S.life.eclipses, 1, 1e4) - 1;
+      S.golden = Math.max(S.golden, X.MEALS[0].gold - (table(S.gild).lv ? 100 : 0));
+      S.flung = { at: S.life.secs, m: 0, w: Math.min(290, Math.max(S.flung.w, Math.log10(Math.max(X.MOON_FLIES, num(S.run.made, 0, 1e290))))) };
+      S.flags.moonless = 1;
+      delete S.flags.came;
+      // there used to be a Sun to lick on the way
+      if (S.run.marks > X.MARKS.length - 1) S.run.marks--;
+      delete S.marks.sun;
+    }
+    delete S.moonType;
     const gild = table(S.gild),
       lv = whole(gild.lv, 0, 99);
     S.gild = { lv, m: num(gild.m, X.GOLD.need * lv, 1e100), told: whole(gild.told, 0, 100) };

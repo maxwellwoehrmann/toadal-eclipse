@@ -35,9 +35,9 @@
     MARK_BONUS: 1.26,
     SETTLED: 3,
     MOON_FLIES: 6.12e27,
-    // How many golden toads come with every Moon, and what each of them is worth: so much of all flies. A hundred can become one giga golden frog, which is worth
-    // half as much again as they were together and stays for good. That is twenty Moons, every time.
-    GOLD: { per: 5, each: 0.02, need: 100, worth: 1.5 },
+    // What a golden toad is worth: so much of all flies. A hundred can become one giga golden frog, which is worth half as much again as they were together and
+    // stays for good. How many of them come with what is in X.MEALS: it is a hundred when the Sun is gone.
+    GOLD: { each: 0.05, need: 100, worth: 1.5 },
     WISH: 1e26, // a hundred septillion flies (names.js)
     STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032 }
   };
@@ -49,12 +49,12 @@
     const [[a, b], [c, d]] = [points[i], points[i + 1]];
     return b + ((v - a) / (c - a)) * (d - b);
   };
-  // Where the Moon goes when you spit her out, in noughts: so many more metres and so many more flies than it took last time. By then the flies grow by noughts
-  // and not by numbers, so wherever one puts her, somebody will be there within the minute, or not in a week. So she comes back by herself: she drifts, and she
-  // dries, until after so many seconds there is only the least of it left. Whoever is quick meets her a long way out. After that she comes
-  // no nearer, but goes on drying, a good deal more slowly (slow) and up to a point (most), for whoever had a stroke of luck last time and cannot repeat it.
-  // Measured with workshop/kit/moons.js: twenty of them, which is a hundred golden toads, take five to seven hours after the first.
-  X.FLING = { m: [3.6, 0.04], w: [8, 0.08], secs: 1290, slow: 0.25, most: 0.4 };
+  // After the Moon there are nine more (X.MEALS). How far away they are is true, from where they are furthest to where they are nearest, and while they come round they
+  // get easier to pull as well. How many flies it takes to pull one is counted from the one before, in noughts, because by then flies grow by noughts and not by numbers:
+  // so many more (w: at first, and once it has come round), over so many seconds. After that it goes on getting easier, a good deal more slowly (slow) and up to a point
+  // (most), for whoever had a stroke of luck last time. gap: how long the sky is empty before the next one turns up.
+  // Measured with workshop/kit/moons.js: from the first Moon to the last of them it takes ten to fourteen hours.
+  X.ORBIT = { w: [16, 0.6], secs: 5400, slow: 0.25, most: 0.4, gap: 24 };
   // What a gene costs: what it says in its row up to 150 spawn, which is as far as anybody gets before the first Moon, and a good deal more after that,
   // or all of them would be bought within two lives of eating her.
   X.DEAR = [[150, 150], [300, 4000], [1000, 40000], [2000, 2e5], [6000, 2.5e6], [30000, 3e7], [150000, 1.5e8], [1200000, 5e8]].map(p => p.map(Math.log10));
@@ -1049,9 +1049,8 @@
         "In January 2019 a spacecraft landed on the far side of the Moon with a small tin of living things. Cotton seeds. Potato seeds. Fly eggs. It was called Chang'e, after the goddess who flew to the Moon and became a toad."
     }
   ];
-  // After the Moon. No perks, only distance.
+  // After the Moon. No perks, only distance. The planets and the Sun are not here: those are eaten (X.MEALS).
   X.BEYOND = [
-    { id: 'sun', m: 1.496e11, name: 'The Sun', say: 'Hot.' },
     { id: 'pluto', m: 5.9e12, name: 'Pluto', say: 'It says it is a planet. You have no strong feelings.' },
     { id: 'ly', m: 9.4607e15, name: 'A light-year', say: 'Light took a year to get here. You took a stretch.' },
     { id: 'proxima', m: 4.02e16, name: 'The next star', say: 'It is a red dwarf. It tastes of pennies.' },
@@ -1709,6 +1708,77 @@
       joke: 'It keeps looking at you.',
       love: 4
     },
+    // for whoever has eaten the Moon, and is still hungry. after: nobody sees them before that
+    {
+      id: 'gilt',
+      name: 'Gold leaf',
+      cost: 5200,
+      max: 4,
+      grow: 6,
+      at: [-1, 5],
+      from: ['moonlust', 'ancestors'],
+      after: 1,
+      fx: [p('gold.each', 0.05)],
+      does: 'Each of your golden toads makes all flies count 5% more on top.',
+      joke: 'It is very thin. So are they.',
+      love: 4
+    },
+    {
+      id: 'palate',
+      name: 'An open palate',
+      cost: 7800,
+      max: 4,
+      grow: 7,
+      at: [1, 5],
+      from: ['moonlust', 'head'],
+      after: 1,
+      fx: [p('meal.all', 0.25)],
+      does: 'All flies count 25% more for each large thing you have eaten out of the sky.',
+      joke: 'You would not call yourself a fussy eater. Nobody would.',
+      love: 5
+    },
+    {
+      id: 'pull',
+      name: 'Your own gravity',
+      cost: 16000,
+      max: 4,
+      grow: 7,
+      at: [0, 6],
+      from: ['moonlust'],
+      after: 1,
+      fx: [x('moon.light', 0.1)],
+      does: 'Whatever you are going to pull out of the sky next takes a tenth of the flies.',
+      joke: 'Small things have started going round you. One of them is a duck.',
+      love: 4
+    },
+    {
+      id: 'comeround',
+      name: 'Come here often',
+      cost: 26000,
+      max: 3,
+      grow: 8,
+      at: [-1, 6],
+      from: ['pull', 'gilt'],
+      after: 1,
+      fx: [x('orbit.speed', 1.2)],
+      does: 'Planets come round 20% faster.',
+      joke: 'You have a face that things drift towards.',
+      love: 4
+    },
+    {
+      id: 'wayback',
+      name: 'It knows the way',
+      cost: 12000,
+      max: 3,
+      grow: 6,
+      at: [1, 6],
+      from: ['pull', 'palate'],
+      after: 1,
+      fx: [p('meal.stretch', 2)],
+      does: 'Begin each life with 2 free stretches for each large thing you have eaten out of the sky.',
+      joke: 'Your tongue has been to Neptune. It is not going to start again at the daisies.',
+      love: 3
+    },
     // boxes, and abilities
     {
       id: 'boxes',
@@ -2190,32 +2260,204 @@
       say: 'The Moon is a lamp now. It says it has always been a lamp. Flies love a lamp.'
     }
   ];
-  /* ---------- after the first one: which Moon to put back. It always goes a bit further away. ---------- */
-  X.MOONS = [
+  /* ---------- what there is to eat up there ----------
+     One after the other, the nearest first, then the Sun, and then what you are sitting on. What has been eaten is gone for this galaxy, in every life, and what it does
+     (fx, does) stays for good. the: as it is called in the middle of a sentence. m: how far away it is when it is nearest, and when it is furthest. gold: so many golden
+     toads come with it. eyes: whose eyes it has (things/planets.js). come: what is said when it turns up. touch, eaten: when you touch it, and when it is gone.
+     taps: what is said when you lick it before you can pull it, one after the other. act: what it tries once your tongue is long enough to be noticed: how, and what
+     is said. The facts are true. */
+  const AU = 1.495978707e11,
+    way = (near, far) => [near, far].map(n => Math.round(n * 1e9));
+  X.MEALS = [
     {
-      id: 'harvest',
-      name: 'Harvest Moon',
-      does: 'The pond catches three times as much while you are away.',
-      fx: [p('off.rate', 2)],
-      joke: 'It is always bigger than you remember.'
+      id: 'moon',
+      name: 'The Moon',
+      the: 'the Moon',
+      m: [384400000, 384400000],
+      gold: 10,
+      fx: [x('all', 3)],
+      tag: 'all flies ×3',
+      does: 'All flies count three times as much. There are tides in you now.',
+      touch: 'You are touching the Moon.'
     },
     {
-      id: 'blue',
-      name: 'Blue Moon',
-      does: 'Odd flies come half as often and pay five times as much.',
-      fx: [x('special.rate', 0.5), x('special.power', 5)],
-      joke: 'Once in one of these.'
+      id: 'venus',
+      name: 'Venus',
+      the: 'Venus',
+      m: way(38.2, 261),
+      gold: 10,
+      fx: [x('cost.toad', 0.1)],
+      tag: 'toads cost a tenth',
+      does: 'Toads cost a tenth as much. Everybody wants to sit next to somebody.',
+      come: 'There is a gap where the Moon was. Venus has come to look at it. She thinks you did it for her.',
+      touch: 'You are touching Venus. She says you might have rung first.',
+      eaten: 'It is very warm in there now. Everybody in the pond is holding hands.',
+      taps: [
+        'Venus has seen you looking.',
+        'She says she is free tomorrow. A day there lasts longer than a year, so there is no hurry.',
+        'It is 464 degrees up there. She calls it cosy.',
+        'She has drawn a cloud across. She does that for everybody.'
+      ],
+      act: { id: 'cloud', say: 'Venus has gone behind her clouds. She has left a gap to look through. It has started to rain.' }
     },
-    { id: 'honey', name: 'Honeymoon', does: 'Toads cost a third as much.', fx: [x('cost.toad', 0.33)], joke: 'They sit very close.' },
-    { id: 'paper', name: 'Paper Moon', does: 'The Moon weighs 75% less, so it takes fewer flies to eat it.', fx: [x('moon.light', 0.25)], joke: 'There turn out to be several.' },
     {
-      id: 'super',
-      name: 'Supermoon',
-      does: 'Your own catches are worth twice as much.',
-      fx: [x('hand', 2)],
-      joke: 'Fourteen per cent bigger, and it will not stop mentioning it.'
+      id: 'mars',
+      name: 'Mars',
+      the: 'Mars',
+      m: way(54.6, 401),
+      gold: 10,
+      fx: [x('hand', 5)],
+      tag: 'your own catches ×5',
+      does: 'Your own catches are worth five times as much. You hit things harder now.',
+      come: 'Mars wants to know what happened to Venus. It is asking quite loudly.',
+      touch: 'You are touching Mars. It has asked you to step outside.',
+      eaten: 'It argued all the way down.',
+      taps: [
+        'Mars is not angry. It is just red.',
+        'It has two moons with it. It says they are bodyguards. They are about as big as a town.',
+        'There are robots on it. They have been told not to get involved.',
+        'It says to say that to its face. You have not said anything.'
+      ],
+      act: { id: 'rock', say: 'Mars has thrown a rock at you. It has nothing but rocks. It is our rock now.' }
+    },
+    {
+      id: 'mercury',
+      name: 'Mercury',
+      the: 'Mercury',
+      m: way(77.3, 222),
+      gold: 10,
+      fx: [x('croak.speed', 2), x('power.speed', 2)],
+      tag: 'the Croak and abilities twice as often',
+      does: 'The Big Croak and every ability are ready twice as often. You are in a bit of a hurry these days.',
+      come: 'Mercury is here. It cannot stay long.',
+      touch: 'You are touching Mercury. It keeps looking at the time.',
+      eaten: 'That was quick. It would have wanted it that way.',
+      taps: [
+        'Mercury has already left. Mercury has already come back.',
+        "A year there takes 88 days. It is always somebody's birthday.",
+        'It says it will be with you in a moment. It has been a moment.',
+        'It is the smallest of them. It would rather you did not go on about it.'
+      ],
+      act: { id: 'back', say: 'Mercury has turned round to see who is behind it. Nobody is behind it.' }
+    },
+    {
+      id: 'jupiter',
+      name: 'Jupiter',
+      the: 'Jupiter',
+      m: way(588, 968),
+      gold: 10,
+      fx: [x('giga.power', 3)],
+      tag: 'giga frogs ×3',
+      does: 'Giga frogs catch three times as much. It turns out that large is a state of mind.',
+      come: 'Jupiter has arrived. It took a while, because there is a lot of it.',
+      touch: 'You are touching Jupiter. There is nothing to hold on to. It is all weather.',
+      eaten: 'You have to sit down for a moment. You were sitting down.',
+      taps: [
+        'Jupiter is heavier than all the other planets put together. It has mentioned it.',
+        'That is not a spot. It is a storm, and it is wider than the Earth. Do not stare at it.',
+        'It has more than ninety moons. It does not know all their names.',
+        'It has asked whether you know who it is.'
+      ],
+      act: { id: 'cloud', say: 'Jupiter has sent you some weather. It has plenty.' }
+    },
+    {
+      id: 'saturn',
+      name: 'Saturn',
+      the: 'Saturn',
+      m: way(1195, 1660),
+      gold: 10,
+      fx: [x('spawn', 3)],
+      tag: 'spawn ×3',
+      does: 'You lay three times as much spawn. It used to be the god of sowing, and it still likes to help.',
+      come: 'Saturn is here. Please mind the rings.',
+      touch: 'You are touching Saturn. It has closed its eyes.',
+      eaten: 'The rings went down sideways.',
+      taps: [
+        'Saturn would rather you did not touch the rings.',
+        'The rings are nearly all ice. It says they are antique.',
+        'It is lighter than water. It would float in your pond, if you had the room.',
+        'It has raised an eyebrow. It is a very old eyebrow.'
+      ],
+      act: { id: 'lamp', say: 'Saturn has put the good lamp on. It says that one ought to make an effort. Flies love a lamp.' }
+    },
+    {
+      id: 'uranus',
+      name: 'Uranus',
+      the: 'Uranus',
+      m: way(2570, 3150),
+      gold: 10,
+      fx: [x('special.rate', 2), x('special.power', 3)],
+      tag: 'odd flies ×2, and they pay ×3',
+      does: 'Odd flies come twice as often and pay three times as much. You smell interesting.',
+      come: 'Uranus has rolled in. It is lying on its side. It says that it is fine.',
+      touch: 'You are touching Uranus. It has not moved.',
+      eaten: 'It did not get up for that either.',
+      taps: [
+        'Uranus is lying down. It has been lying down for about four billion years.',
+        'Its clouds smell of rotten eggs. Nobody has told it.',
+        'A winter there lasts twenty-one years. It is having a lie-in.',
+        'It has asked for five more minutes.'
+      ],
+      act: { id: 'back', say: 'Uranus has rolled over. This is the other side of it. It is the same.' }
+    },
+    {
+      id: 'neptune',
+      name: 'Neptune',
+      the: 'Neptune',
+      m: way(4300, 4700),
+      gold: 10,
+      fx: [x('pond', 5)],
+      tag: 'all your toads ×5',
+      does: 'All your toads catch five times as much. They have never felt so at home.',
+      come: 'Neptune has come all this way. It did not expect anybody to be in.',
+      touch: 'You are touching Neptune. It has not been touched before. It is trying to be normal about it.',
+      eaten: 'It said thank you. That makes it worse.',
+      taps: [
+        'Neptune is surprised that anybody came.',
+        'The wind there goes at two thousand kilometres an hour. It has nobody to tell.',
+        'It has only been round once since anybody noticed it was there.',
+        'It has written you a poem. It is about distance.'
+      ],
+      act: { id: 'off', say: 'Neptune has turned the light off, so as not to be in the way.' }
+    },
+    {
+      id: 'sun',
+      name: 'The Sun',
+      the: 'the Sun',
+      m: [Math.round(AU * 0.9833), Math.round(AU * 1.0167)],
+      gold: 20,
+      fx: [x('all', 10)],
+      tag: 'all flies ×10',
+      does: 'All flies count ten times as much. You are what people mean by daylight.',
+      come: 'The planets have run out. The Sun has come over to see what the matter is.',
+      touch: 'You are touching the Sun. It is hot. It is exactly as hot as you would think.',
+      eaten: 'It is dark now. It is going to stay dark. You are quite warm.',
+      taps: [
+        'Do not look straight at it. It is looking straight at you.',
+        'It is a very large ball of gas. It says that you can talk.',
+        'It has been up since before there were mornings.',
+        'It was never far away. It is only heavy.'
+      ],
+      act: { id: 'lamp', say: 'The Sun has turned itself up. It thought you looked cold.' }
+    },
+    {
+      id: 'earth',
+      name: 'The Earth',
+      the: 'the Earth',
+      m: [0.1, 0.1],
+      gold: 0,
+      fx: [x('all', 50)],
+      tag: 'all flies ×50',
+      does: 'All flies count fifty times as much. You have everything you need in there.',
+      come: 'There is nothing left up there. You look down.',
+      touch: 'You are touching the Earth. You have been touching it the whole time.',
+      eaten: '',
+      taps: ['You are sitting on it.', 'Everybody you know is on it.', 'It has never done anything to you.', 'The cow has stopped chewing.'],
+      act: null
     }
   ];
+  // Eat the Earth, and there is another one, further in. There it takes so many times as many flies to pull the Moon down, for every time that you have been through.
+  X.DEEPER = 1e6;
 
   /* ---------- the king and the queen ----------
      Near the end of every life the frogs want a king. Three offer themselves, and you choose one. A little later it is the queen's turn.
@@ -2326,6 +2568,6 @@
   X.POND = index(X.PONDS);
   X.MARK = index(X.MARKS.concat(X.BEYOND));
   X.ACT = index(X.ACTS);
-  X.MOON = index(X.MOONS);
+  X.MEAL = index(X.MEALS);
   TE.data = X;
 })(typeof window !== 'undefined' ? window : globalThis);
