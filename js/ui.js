@@ -576,7 +576,9 @@
       return g.isReady() ? 1 : clamp((Math.log10(S.run.made + 1) - from) / (to - from), 0, 0.99);
     },
     pulls = () => `${fmt(S.run.made)} of ${fmt(g.moonW())} flies`,
-    holds = q => `${q.name} is holding on. It takes ${say(g.moonW())} flies in one life to pull it out.`;
+    holds = q => `${q.name} is holding on. It takes ${say(g.moonW())} flies in one life to pull it out${g.coming() ? ', and fewer every minute' : ''}.`,
+    // While it comes round the price of a stretch falls, and so does what it takes to pull it out (core.js). It is said once, behind whatever is next.
+    round = who => (g.coming() ? ` ${who} is coming round: every minute the way there gets cheaper, and it holds on less.` : '');
   function drawStretch() {
     const open = !!(S.flags.bent || S.life.metas) && !S.flags.adrift, // adrift there is nothing under you to stretch from
       box = $('#stretchBox'),
@@ -639,9 +641,9 @@
           : holds(q)
         : up
           ? q
-            ? `${q.name}, ${dist(m)} away.${g.coming() ? ' It is coming round, and gets easier to pull.' : ''}`
+            ? `${q.name}, ${dist(m)} away.${round('It')}`
             : nobody
-          : [nx ? far(nx) : '', q ? '' : nobody || (nx ? '' : 'There is nothing further away than this.')].filter(Boolean).join(' ');
+          : [nx ? far(nx) + (q ? round(q.name) : '') : '', q ? '' : nobody || (nx ? '' : 'There is nothing further away than this.')].filter(Boolean).join(' ');
     if (!below) set($('#stSay'), line);
     flag($('#stSay'), 'need', pull || empty || !!D.touching); // the rest of it is only a story (words.css)
   }
