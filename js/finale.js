@@ -676,6 +676,7 @@
     g = TE.game;
     S = g.state;
     if (!g.isReady()) return;
+    if (g.meal().id === 'earth') return TE.void.eat();
     F.on = true;
     for (const n of document.querySelectorAll('.back,.post,.wallfly')) n.remove();
     F.v = {};

@@ -1,0 +1,4 @@
+/* Toadal Eclipse: there is nothing, and he is in the middle of it (js/void.js). Only the menu and the sound have stayed, and a way in. */
+#game.adrift.hushed #corner, html.paper #game.adrift.hushed #corner { opacity: 1; transform: none; pointer-events: auto; }
+#goIn { position: absolute; left: 50%; bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px)); translate: -50% 0; z-index: 12; min-width: 148px; }
+#game.adrift.hushed #pond #voice:not(.grand) { bottom: 108px; top: auto; }
