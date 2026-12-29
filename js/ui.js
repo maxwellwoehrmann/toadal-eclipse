@@ -1399,8 +1399,8 @@
         : ready
           ? 'It can be eaten now.'
           : D.reach < g.moonM()
-            ? `${dist(g.moonM())} away. Your tongue is ${dist(D.reach)} long.`
-            : `You can reach it. It takes ${say(g.moonW() - S.run.made)} more flies to pull it out.`
+            ? `${dist(g.moonM())} away. Your tongue is ${dist(D.reach)} long.${round('It')}`
+            : `You can reach it. It takes ${say(g.moonW() - S.run.made)} more flies to pull it out${g.coming() ? ', and fewer every minute' : ''}.`
     );
   }
   function youPage(force) {
