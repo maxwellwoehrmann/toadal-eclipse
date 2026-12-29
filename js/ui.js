@@ -576,7 +576,7 @@
       return g.isReady() ? 1 : clamp((Math.log10(S.run.made + 1) - from) / (to - from), 0, 0.99);
     },
     pulls = () => `${fmt(S.run.made)} of ${fmt(g.moonW())} flies`,
-    holds = q => `${q.name} is holding on. It takes ${say(g.moonW())} flies to pull it out, and you have eaten ${say(S.run.made)} in this life.`;
+    holds = q => `${q.name} is holding on. It takes ${say(g.moonW())} flies in one life to pull it out.`;
   function drawStretch() {
     const open = !!(S.flags.bent || S.life.metas) && !S.flags.adrift, // adrift there is nothing under you to stretch from
       box = $('#stretchBox'),
@@ -600,7 +600,7 @@
       at = D.reach >= farthest(),
       pull = !!q && !first && !g.dark() && D.reach >= m, // he has got there, and it does not let go
       empty = !first && !q;
-    flag(box, 'at', at || empty);
+    flag(box, 'at', at || empty || ground || pull);
     flag(box, 'pull', pull);
     set($('#stFrom'), pull ? pulls() : at ? dist(D.reach) : `${dist(D.reach)}, then ${dist(D.further)}`);
     for (const b of [$('.stretch'), onWater])
@@ -1370,7 +1370,7 @@
     });
     if (g.upNext()) {
       const q = g.meal(),
-        n = el('article', 'leaf small meal blank next', `<canvas></canvas><div><h3>${q ? esc(q.name) : 'Somebody'}</h3><p class="far"></p></div>`);
+        n = el('article', 'leaf small meal blank next', `<canvas></canvas><div><h3>${q ? esc(q.name) : 'Not yet'}</h3><p class="way"></p></div>`);
       moonFace(n.firstChild, q ? q.id : 'moon', 64, 64, 26);
       shadow(n.firstChild);
       out.push(n);
@@ -1380,7 +1380,7 @@
   }
   // How far there is still to go. This changes all the time, and the rest does not.
   function nextMeal() {
-    const p = $('#myMeals .next .far');
+    const p = $('#myMeals .next .way');
     if (!p) return;
     const q = g.meal(),
       ready = g.isReady();
@@ -1393,7 +1393,7 @@
         : ready
           ? 'It can be eaten now.'
           : D.reach < g.moonM()
-            ? `${dist(g.moonM())} away. Your tongue is ${TE.chase.short(D.reach, g.moonM())}.`
+            ? `${dist(g.moonM())} away. Your tongue is ${dist(D.reach)} long.`
             : `You can reach it. It takes ${say(g.moonW() - S.run.made)} more flies to pull it out.`
     );
   }

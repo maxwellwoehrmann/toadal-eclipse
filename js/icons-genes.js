@@ -1677,6 +1677,91 @@
       c.stroke();
     },
 
+    /* ---------- for whoever has eaten the Moon ---------- */
+    // Half of him has been done. It is very thin.
+    gilt(c) {
+      head(c, 'common', 0, 3, 0.36, { look: { x: 0.2, y: 0 }, awake: 1 });
+      c.save();
+      c.beginPath();
+      poly(c, [[1, -22], [-1.4, -8], [2.4, -4], [-2, 1], [2, 6], [-1, 11], [1, 24], [24, 24], [24, -22]]);
+      c.clip();
+      head(c, 'golden', 0, 3, 0.36, { look: { x: 0.2, y: 0 }, awake: 1 });
+      c.restore();
+      for (const [x, y, r] of [[4, -16, 3.4], [-5, -14.6, 2.6], [-11.4, -10.4, 2]])
+        cut(c, () => poly(c, [[x - r, y - r * 0.7], [x + r * 0.8, y - r], [x + r, y + r * 0.6], [x - r * 0.6, y + r]]), GOLD, GOLD2, 1.4, 1);
+    },
+    // You would not call yourself a fussy eater. Nobody would.
+    palate(c) {
+      const mouth = [[-15, -1], [0, -4], [15, -1], [13.6, 10], [0, 16], [-13.6, 10], [-15, -1]];
+      cut(c, [[-18, -10], [-9, -17], [0, -13.6], [9, -17], [18, -10], [18.6, 5], [11, 17], [0, 18.6], [-11, 17], [-18.6, 5], [-18, -10]], SKIN, SKIN2);
+      for (const d of [-1, 1]) eye(c, d * 9, -9.6, 4.6, { lx: -d * 0.4, ly: 0.8, lid: 0.3 });
+      inside(c, mouth, () => {
+        c.fillStyle = '#3b1420';
+        c.fillRect(-20, -10, 40, 30);
+        dot(c, 0, 16, 11, 6, PINK);
+        dot(c, 0, 5.4, 7.6, 7.6, '#fff0bf');
+        dot(c, -2.8, 8, 1.6, 1.3, '#e2cd95');
+        for (const d of [-1, 1]) dot(c, d * 2.8, 4, 1.2, 0.8, '#4a3820');
+      });
+      c.beginPath();
+      smooth(c, mouth);
+      c.lineWidth = 2;
+      c.strokeStyle = INK;
+      c.stroke();
+    },
+    // Small things have started going round you. One of them is a duck.
+    pull(c) {
+      const half = (a, b) => {
+        for (const [w, col] of [[6, INK], [2.6, '#cfe8df']]) {
+          c.beginPath();
+          c.ellipse(0, 2, 18.4, 8, -0.22, a, b);
+          c.lineWidth = w;
+          c.strokeStyle = col;
+          c.stroke();
+        }
+      };
+      half(Math.PI, TAU);
+      head(c, 'you', 0, -1, 0.27, { awake: 1, look: { x: 0.4, y: 0.3 } });
+      half(0, Math.PI);
+      cut(c, [[1, 9], [6, 11], [10, 9.4], [14, 11], [12, 16], [5, 16.4], [1, 9]], '#f4eedb', '#cfc49b', 1.8, 1.4);
+      cut(c, () => disc(c, 12.4, 7, 3.4), '#3f8f63', '#2c6a49', 1.6, 1.2);
+      cut(c, () => poly(c, [[15.4, 6], [19.4, 7.4], [15.4, 8.8]]), '#f2b233', 0, 1.2);
+      dot(c, 13.2, 6.2, 0.8, 0.8, INK);
+    },
+    // You have a face that things drift towards.
+    comeround(c) {
+      const horse = () => {
+        c.moveTo(-16.6, -13);
+        c.lineTo(-16.6, 2);
+        c.arc(0, 2, 16.6, Math.PI, 0, true);
+        c.lineTo(16.6, -13);
+        c.lineTo(8, -13);
+        c.lineTo(8, 2);
+        c.arc(0, 2, 8, 0, Math.PI);
+        c.lineTo(-8, -13);
+        c.closePath();
+      };
+      cut(c, horse, '#d8452c', '#9c2c1b');
+      inside(c, horse, () => {
+        c.fillStyle = '#f4eedb';
+        c.fillRect(-20, -14, 40, 6.4);
+        c.fillStyle = INK;
+        c.fillRect(-20, -8, 40, 1.4);
+      });
+      for (const d of [-1, 1]) eye(c, d * 5, 12.6, 3, { lid: 0.34, skin: '#d8452c', ink: '#5d1a10', ly: 0.3 });
+      cut(c, () => disc(c, 0, -10.6, 6), '#a9bccb', '#7f95a6', 1.8, 1.6);
+      for (const d of [-1, 1]) dot(c, d * 2, -10, 0.9, 1, INK);
+    },
+    // It knows the way.
+    wayback(c) {
+      rod(c, [[0, -18], [0, 18]], 3, '#8a5a2b');
+      cut(c, () => poly(c, [[-13, -15], [11, -15], [17.4, -10.4], [11, -6], [-13, -6]]), '#e0b06a', '#b27f3f');
+      cut(c, () => poly(c, [[13, -2.6], [-11, -2.6], [-17.4, 2], [-11, 6.4], [13, 6.4]]), '#e0b06a', '#b27f3f');
+      line(c, [[-8, -10.4], [9, -10.4]], 1.6, '#8a5a2b');
+      line(c, [[-9, 2], [8, 2]], 1.6, '#8a5a2b');
+      tongue(c, [[[-18, 18], [-10, 13], [0, 11], [9, 12], [11, 16], [3, 16.6]], 3, 3.4]);
+    },
+
     /* ---------- boxes, eggs and armies ---------- */
     // Somebody upstream is very careless. There is somebody in it.
     boxes(c, t) {
