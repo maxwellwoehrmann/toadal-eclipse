@@ -30,6 +30,14 @@
     'duovigintillion',
     'trevigintillion'
   ];
+  // Whoever goes on eating after the Moon gets further than that. From here on they are put together: one, two, three and so on, and then how many tens.
+  for (let n = LONG.length - 1; n < 100; n++) {
+    const u = n % 10,
+      t = Math.floor(n / 10) - 2;
+    LONG.push(['', 'un', 'duo', 'tre', 'quattuor', 'quin', 'sex', 'septen', 'octo', 'novem'][u] + ['vigint', 'trigint', 'quadragint', 'quinquagint', 'sexagint', 'septuagint', 'octogint', 'nonagint'][t] + 'illion');
+    const w = ['', 'u', 'd', 't', 'qa', 'qi', 'sx', 'sp', 'o', 'n'][u] + ['vg', 'tg', 'qg', 'ig', 'xg', 'pg', 'og', 'ng'][t];
+    SHORT.push((u === 8 ? '\u202f' : '') + (u === 8 ? w : w[0].toUpperCase() + w.slice(1)));
+  }
   const cut = v => (v >= 100 ? Math.floor(v).toString() : v >= 10 ? (Math.floor(v * 10) / 10).toString() : (Math.floor(v * 100) / 100).toString());
   function split(n) {
     let i = Math.floor(Math.log10(n) / 3 + 1e-12);
