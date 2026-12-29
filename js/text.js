@@ -106,6 +106,19 @@
     moonShort: 'The Moon. 384,400 km away. You have {reach}.', // the first of those, for a phone, where it has to be said in one breath
     noTongue: 'You have no tongue. You wave at it.',
     ready: 'You can reach it.',
+    // and afterwards, for whoever comes next
+    readyNext: '{name} has let go. You can eat it now. Tap it.',
+    readyEarth: 'You can eat the Earth now. The button for that is in the shop, under your tongue.',
+    nobody: 'There is nobody up there at the moment.',
+    // what is said when you press on your stomach: from so many large things in there on, and each of them once
+    within: [
+      [1, 'It is in there. It has not said anything.'],
+      [1, 'You have pulled the tide in. It has gone out again.'],
+      [2, 'They have started going round each other in there.'],
+      [4, 'You can feel them going round. Somebody always comes past at about teatime.'],
+      [6, 'It is getting to be a whole system in there. It keeps better time than the clock in the kitchen.'],
+      [9, 'It is very bright in there. Something has started to grow.']
+    ],
     // the first press of the space bar, before it does anything: there is none to be had yet, or there is
     bar: 'Nothing happens. The space bar needs a space programme, and you do not have one yet.',
     barNow: 'Nothing happens. The space bar needs a space programme. They have one in the shop.',
@@ -272,7 +285,7 @@
     ['Nobody has said anything for a while. It is going well.'],
     ['Susan has redone the top left corner. You say it looks nice.', S => S.flags.susan],
     ['One of the lily pads is a bit nicer than the others. You are on it.'],
-    ['The Moon has moved slightly. You have not mentioned it.', S => !S.flags.moonless],
+    ['The Moon has moved slightly. You have not mentioned it.', S => !S.course],
     ['You blink. You were not going to, but you do.'],
     ['Two of the toads are not speaking. They were not speaking before, either.', (S, D) => D.total >= 2],
     ['The gnome is still there.', S => S.marks.gnome],
@@ -511,7 +524,7 @@
     ['e4', 'Kaeru', 'Come back after 8 hours away', S => S.life.longest >= 28800, 'Gerald says he was not worried. Nobody had asked.'],
     ['e5', 'It is all right to touch the toads', 'Pet 20 toads', S => S.life.pets >= 20, 'They will not give you warts. These are not that kind.'],
     ['e8', 'Because you can', 'Put a toad on top of another toad', S => S.flags.stack, 'They let you.'],
-    ['e6', 'Not yet', 'Try to lick the Moon 8 times', S => S.life.moonTaps >= 8, 'You will know when.'],
+    ['e6', 'Not yet', 'Try to lick what hangs over the pond 8 times', S => S.life.moonTaps >= 8, 'You will know when.'],
     ['e9', 'Light sleeper', 'Catch the fly on your nose before it gets away', S => S.flags.nap, 'It was there all night. It knows what you say in your sleep.'],
     ['e7', 'Moo', 'Touch the cow', S => S.flags.moo, 'She said it first.'],
     ['u1', 'Self-improvement', 'Own 40 improvements in one life', S => ups(S) >= 40, 'You sit in a pond, in forty different ways.'],
