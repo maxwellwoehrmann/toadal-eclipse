@@ -51,11 +51,13 @@ Work was taken up again on 26 December, on `claude/wonderful-tesla-g16o6u`.
 ## 4. What the owner wants, in their own words
 
 - The road to the Moon: "there was a concrete goal to work towards, that was difficult but visible, and once after hours of work, i finally got there, it opened a whole new world of things to do. [...] **we absolutely must keep that**". And: "the pacing right now feels pretty good". So no price, distance or landmark changes; `node workshop/kit/pace.js <folder>` must say ok (the Moon after 3 to 4.2 hours, the first life 8.5 to 13 minutes).
-- **After the first Moon** (28 December): "the next goal should be to get 100 golden frogs to make a giga golden frog. [...] Likely another 5-7 hours of gameplay", "Every moon catch should give 5 golden frogs/toads. That way it'll take exactly 20 moon catches every time". "The moon on every spit-out need to be much further away to keep up with the exponential growth", and the later genes dear enough that it takes many lives. So:
-  - `X.GOLD` in `js/data.js`: 5 for every Moon, 2% each, 100 for a giga golden frog, always 100. `gild()` in `js/core.js`; it stays in every life (`S.gild`).
-  - `X.FLING`: put back, she lands 3.6 noughts further out and weighs 8 noughts more than last time, and drifts back within 21 minutes; after that she only gets lighter, slowly. Fixed distances did not work: a pond ran past five of them in one good life, or stood in front of one for two hours.
-  - `X.DEAR`: genes above 150 spawn cost far more than their rows say. Below that nothing has changed, and nobody gets further before the first Moon.
-  - `node workshop/kit/moons.js .` plays on after the first Moon and must say ok (5 to 7 hours to the hundredth golden toad). As it is: 5.6 to 6 hours, whether somebody plays all the time, half of the time, or in few long lives; also for ponds from before that had every gene.
+- **After the first Moon** (29 December, takes the place of eating the Moon twenty times): "the player toad starts eating every planet, and after all the planets are done, the sun. And after the sun is done, the earth itself. [...] all the planets have their own distinct personality. [...] So once you eat the sun, you'll have 100 golden toads. You can make the Giga Golden Toad, and then the final frontier will be eating the earth itself. [...] it is the only thing floating in space. And then the player can do a new game plus, which goes into the new galaxy that was made in the frog's belly." "I want the Moon and each planet to each give one strong permanent buff, shown in the You tab." "Each planet should also get in-between stretch goals, [...] just a couple". "all of these changes should add around 10-14 hours of gameplay after the player first eats the moon". The rules, function by function: `workshop/PLANETS.md`. In short:
+  - `X.MEALS` in `js/data.js`: Moon, Venus, Mars, Mercury, Jupiter, Saturn, Uranus, Neptune, Sun, Earth; what each does for good, how many golden toads (10 each, 20 for the Sun, 100 in all) and everything that is said. `X.FAR`: two landmarks on every leg. `X.GOLD`: 5% each, always 100 for a giga golden frog. Five genes with `after: 1`.
+  - `X.ORBIT`: how long each takes to come round. Everything there is counted from how many flies the last one took, and gets easier while it comes round: the stretches on the way as well as the pull. Fixed prices do not work: with them one pond stood in front of Mars for eight hours and another ran past it in one minute.
+  - `X.DEAR`: genes above 150 spawn cost far more than their rows say. Below that nothing has changed.
+  - `X.DEEPER`: how much more the Moon takes in the galaxy inside (`S.galaxy`).
+  - Ponds from before (`mend` in `js/rares.js`): the Moon has been eaten once and for all, the other times still count 1.5 each (`S.moons`), Venus is next.
+  - `node workshop/kit/moons.js .` plays on after the first Moon and must say ok (10 to 14 hours from there to the Earth).
 - "phase one being fun off-rip to be playable and marketable. We can flesh out phase two and three later on". Early lives are about "get more flies!".
 - "Don't make the King Queen idea crazy."
 - "no rush, i want quality over urgency", "keep me updated with small lookbooks each step of the way".
@@ -72,7 +74,7 @@ Work was taken up again on 26 December, on `claude/wonderful-tesla-g16o6u`.
 node tools/check.js                      rules and numbers, about 17,000 checks, 15 s
 sh workshop/setup.sh                     once: puts the workshop where its scripts expect it, checks out first and paper beside it
 node workshop/kit/pace.js .              whole games by a bot: how long is the road to the Moon, 2 min
-node workshop/kit/moons.js .             the same bot after the first Moon: how long until there are a hundred golden toads, 1 min
+node workshop/kit/moons.js .             the same bot after the first Moon, up to the Earth: how long that takes and what it waits for, 2 min
 GAME=$PWD PORT=8160 node workshop/kit/serve.js &     serves a folder
 bash workshop/proto/suite.sh 8160 3      22 page tests in a real browser, about 4 min
 bash workshop/proto/one.sh 8160 still dir/still.js   one test alone (still is real time and fails on a busy machine: run it alone)
