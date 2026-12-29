@@ -199,8 +199,8 @@
   // What lies between the planets goes up there as well, in the order in which you come past it, above and below by turns: two for every planet. They are
   // small, below the count and over the things that hang above the bank, and none of them is ever in front of a planet.
   const WAY = [
-    [0.045, 0.225], [0.08, 0.302], [0.127, 0.207], [0.163, 0.288], [0.207, 0.224], [0.246, 0.307], [0.288, 0.198],
-    [0.328, 0.29], [0.366, 0.226], [0.407, 0.304], [0.447, 0.207], [0.486, 0.29], [0.525, 0.218], [0.576, 0.316]
+    [0.045, 0.225], [0.08, 0.302], [0.127, 0.207], [0.163, 0.288], [0.207, 0.224], [0.228, 0.306], [0.288, 0.198],
+    [0.328, 0.29], [0.366, 0.226], [0.407, 0.304], [0.447, 0.207], [0.486, 0.29], [0.525, 0.218], [0.602, 0.232]
   ];
   const paper = (w, h = w) => {
     const c = document.createElement('canvas');
@@ -224,7 +224,8 @@
   function home(id) {
     const s = STAR[TE.data.BEYOND.findIndex(m => m.id === id)],
       w = WAY[TE.data.FAR.findIndex(m => m.id === id)];
-    if (w) return [w[0] * V.W, w[1] * V.H, Math.max(15, V.U * 0.029)];
+    // on a narrow pond the planet hangs further in and the weather has its strip lower down: closer together, then, and a little lower
+    if (w) return V.W < 560 ? [w[0] * 0.81 * V.W, (w[1] + 0.037) * V.H, Math.max(15, V.U * 0.029)] : [w[0] * V.W, w[1] * V.H, V.U * 0.029];
     return s ? [s[0] * V.W, s[1] * V.H, V.U * 0.026] : V.spot(TE.data.MARKS.findIndex(m => m.id === id));
   }
   function begin({ mark, say }) {
@@ -902,8 +903,8 @@
       way.at = V.t;
       const cv = way.cv,
         k = cv.getContext('2d'),
-        w = Math.ceil((W * 0.576 + U * 0.03 + 9) * V.dpr),
-        h = Math.ceil((H * 0.316 + U * 0.03 + 9 - top) * V.dpr);
+        w = Math.ceil((W * 0.602 + U * 0.03 + 9) * V.dpr),
+        h = Math.ceil((H * 0.343 + U * 0.03 + 9 - top) * V.dpr);
       if (cv.width !== w || cv.height !== h) Object.assign(cv, { width: w, height: h });
       k.setTransform(1, 0, 0, 1, 0, 0);
       k.globalCompositeOperation = 'source-over';
