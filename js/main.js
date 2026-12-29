@@ -710,8 +710,21 @@
     const id = 'tap.' + q.id,
       n = S.told[id] || 0;
     if (!q.taps || n >= q.taps.length) return;
-    S.told[id] = n + 1;
-    voice(q.taps[n], { p: 3, cue: 1, now: 1 });
+    inTurn(id, q.taps[n]);
+  }
+  // Said once each, one after the other. It only counts once he has got round to it, and whoever presses twice does not cut it short.
+  let turnAt = -9;
+  function inTurn(id, line) {
+    if (V.t - turnAt < 4) return;
+    voice(line, {
+      p: 3,
+      cue: 1,
+      now: 1,
+      on: () => {
+        S.told[id] = (S.told[id] || 0) + 1;
+        turnAt = V.t;
+      }
+    });
   }
   // You press on your stomach. It gives a little, something in there hums, and now and then there is something to be said about it.
   let hummed = -9;
@@ -723,9 +736,7 @@
     }
     const n = D.eaten,
       i = SAY.within.findIndex(([least], i) => n >= least && !S.told['in.' + i]);
-    if (i < 0) return;
-    S.told['in.' + i] = 1;
-    voice(SAY.within[i][1], { p: 3, cue: 1, now: 1, tag: 'within' });
+    if (i >= 0) inTurn('in.' + i, SAY.within[i][1]);
   }
   // The box with your name in it has heard some of them before.
   const NAMED = {
