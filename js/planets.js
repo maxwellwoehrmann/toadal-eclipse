@@ -391,7 +391,7 @@
         c.restore();
       }
     }
-    if (act !== 'off' && !own('.over') && OVER[id] && !cut) put(once(id, 'over', z));
+    if (act !== 'off' && !(o.bare && id === 'sun') && !own('.over') && OVER[id] && !cut) put(once(id, 'over', z)); // without a face there is nothing for the glasses to sit on
     if (turn) c.rotate(-turn);
     if (act === 'lamp' && id !== 'sun') lay('moon.lamp', 0, q.size) || shade(c, r * q.size);
     if (act === 'cloud') {
