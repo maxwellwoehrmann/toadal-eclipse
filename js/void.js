@@ -576,7 +576,11 @@
     c.setTransform(d, 0, 0, d, 0, 0);
     const y = half + q.z * 0.5,
       b = belly(half, y, q.z);
+    // what shines in him as a rule is only one of them, and on some it is not even in the same place: here it is all of them
+    const lamp = V.lampK;
+    if (glow) V.lampK = 0;
     toad(c, V.hero, { x: half, y, z: q.z, dpr: d });
+    V.lampK = lamp;
     shine(c, b, glow);
     return Object.assign(still, { key, half, b: { x: b.x - half, y: b.y - half, r: b.r } });
   }
