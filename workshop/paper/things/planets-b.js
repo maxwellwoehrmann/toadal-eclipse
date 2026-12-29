@@ -89,7 +89,9 @@ B.MOUTHS = {
   neptune: (h, o) => { if (o.oh) oh(h, -8, 53, 6.4, 7.4, 6, '#0f1f3c'); else cut(h, [[-20, 52.4], [-13, 54.2], [-4, 53.8], [4, 50.2]], 4, '#0d1b33'); },
   earth: (h, o) => { if (o.oh) oh(h, -10, 47, 8.4, 9.4, 6, '#12312f'); else cut(h, [[-34, 43], [-22, 47], [-2, 47.4], [13, 42.4]], 4.4, '#12312f'); }
 };
-for (const id of B.KINDS) KIT.thing(`planet.${id}.mouth`, { seed: 23, frames: [{}, { oh: 1 }] }, B.MOUTHS[id]);
+// a cut leaves nothing that could be measured, so it has to be said where they are
+const ROOM = { jupiter: [-52, 40, 32, 94], saturn: [-30, 18, 14, 36], uranus: [-62, -36, -30, 22], neptune: [-25, 42, 9, 63], earth: [-39, 34, 18, 60] };
+for (const id of B.KINDS) KIT.thing(`planet.${id}.mouth`, { seed: 23, box: ROOM[id], frames: [{}, { oh: 1 }] }, B.MOUTHS[id]);
 
 /* ---------- moons ---------- */
 const small = (h, r, col, o = {}) => { const m = h.piece(ell(0, 0, r, r * 0.98, 0, 13), col, { v: 0.1, lift: 3.4, edge: 0.9, ek: 0.8, tex: 'chalk', tk: 0.6, turn: 17, soft: 0.4, ...o }); h.on(m, () => h.flat([[-1.4, -0.2], [-0.9, -0.1], [-0.62, 0.42], [-0.1, 0.78], [0.5, 0.86], [0.5, 1.4], [-1.4, 1.4]].map(p => p.map(z => z * r)), C.black, { v: 0, a: 0.2, tk: 0 })); return m; };
