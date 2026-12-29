@@ -39,8 +39,9 @@
     // stays for good. How many of them come with what is in X.MEALS: it is a hundred when the Sun is gone.
     GOLD: { each: 0.05, need: 100, worth: 1.5 },
     WISH: 1e26, // a hundred septillion flies (names.js)
-    // leg: past the Moon every stretch gets you less far. From one planet to the next it is as many of them as from here to so many times as far (core.js, out)
-    STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032, leg: 14 }
+    // leg: past the Moon every stretch gets you less far. From one planet to the next it is as many of them as from here to so many times as far (core.js, out).
+    // far: and they cost more. By how many noughts, at the Moon, at every planet, and once more as far
+    STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032, leg: 14, far: [0, 7.5, 7.5, 7.3, 5.9, 6.4, 6.6, 7.6, 14] }
   };
 
   // A line through some points, both ways in powers of ten; past the last one it goes on as before.
@@ -57,7 +58,7 @@
   X.ORBIT = { w: [16, 0.6], secs: 5400, slow: 0.25, most: 0.4, gap: 24 };
   // What a gene costs: what it says in its row up to 150 spawn, which is as far as anybody gets before the first Moon, and a good deal more after that,
   // or all of them would be bought within two lives of eating her.
-  X.DEAR = [[150, 150], [300, 4000], [1000, 40000], [2000, 2e5], [6000, 2.5e6], [30000, 3e7], [150000, 1.5e8], [1200000, 5e8]].map(p => p.map(Math.log10));
+  X.DEAR = [[150, 150], [300, 4000], [1000, 40000], [2000, 2e5], [6000, 2.5e6], [30000, 3e7], [150000, 1.5e8], [1200000, 5e8], [1e7, 1.5e10], [1e9, 5e13]].map(p => p.map(Math.log10));
   X.dear = c => (c <= 150 ? c : Math.pow(10, along(X.DEAR, Math.log10(c))));
 
   /* ---------- the toads ---------- */
@@ -1843,7 +1844,7 @@
       id: 'gilt',
       name: 'Gold leaf',
       cost: 5200,
-      max: 4,
+      max: 6,
       grow: 6,
       at: [-1, 5],
       from: ['moonlust', 'ancestors'],
@@ -1857,7 +1858,7 @@
       id: 'palate',
       name: 'An open palate',
       cost: 7800,
-      max: 4,
+      max: 6,
       grow: 7,
       at: [1, 5],
       from: ['moonlust', 'head'],
@@ -1871,7 +1872,7 @@
       id: 'pull',
       name: 'Your own gravity',
       cost: 16000,
-      max: 4,
+      max: 5,
       grow: 7,
       at: [0, 6],
       from: ['moonlust'],
@@ -1899,7 +1900,7 @@
       id: 'wayback',
       name: 'It knows the way',
       cost: 12000,
-      max: 3,
+      max: 6,
       grow: 6,
       at: [1, 6],
       from: ['pull', 'palate'],

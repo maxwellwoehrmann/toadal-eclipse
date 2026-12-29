@@ -1,0 +1,10 @@
+[
+ {"id":"planet.jupiter.eye.l","px":120},
+ {"id":"planet.jupiter.eye.r","px":136},
+ {"id":"planet.jupiter.mouth","px":104},
+ {"id":"planet.jupiter.moon.1","px":40},
+ {"id":"planet.jupiter.moon.2","px":32},
+ {"id":"planet.jupiter.moon.3","px":46},
+ {"id":"planet.jupiter.moon.4","px":42},
+ {"id":"planet.jupiter","px":312}
+]
