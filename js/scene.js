@@ -1701,6 +1701,8 @@
     if (P.wipe) for (const d of [-1, 1]) leg(d, 0, P.wipe);
   }
 
+  S.herEyes = (c, kind, x, y, r) => TE.planets.hers(c, x, y, r); // for the shop (ui.js), where she is a price
+
   // Once your tongue is as long as it is wide, the Moon notices. Then it starts trying things. Whoever comes after her is in planets.js, all of him.
   function moonFace(c, W, H, U) {
     if (S.moon.gone || TE.planets.hang(c, S, W, H, U) || S.moon.up || TE.paperPond.face(c, S, W, H, U)) return;

@@ -410,6 +410,11 @@
     if (TE.paperPond.whole(c, x, y, r, dpr, { l: lid, r: lid }, { l, r: right }, o.mouth || 0, o.bare)) return true;
     c.drawImage(TE.backdrop.moonSprite(), x - r * 1.064, y - r * 1.064, r * 2.128, r * 2.128);
     if (o.bare) return true;
+    hers(c, x, y, r, lid, l, right);
+    return true;
+  }
+  // The eyes she had before she was of paper.
+  function hers(c, x, y, r, lid = 'half', l = [-0.9, 0.8], right = l) {
     c.save();
     c.translate(x, y);
     c.scale(r / 100, r / 100);
@@ -419,7 +424,6 @@
       disc(c, a + u * 4, -28 + v * 4, 5, 5, '#3a3220');
     });
     c.restore();
-    return true;
   }
   function shade(c, r) {
     c.beginPath();
@@ -585,7 +589,7 @@
     c.restore();
   }
   TE.planets = {
-    ...{ LOOK, now, up, eaten, draw, small, round, plain, asleep, hang, way, step, want, size, reach, numbers, there },
+    ...{ LOOK, now, up, eaten, draw, hers, small, round, plain, asleep, hang, way, step, want, size, reach, numbers, there },
     light: (id = up()) => (LOOK[id] || LOOK.moon).light || null,
     halo: (id = up()) => (LOOK[id] || LOOK.moon).halo,
     col: (id = up()) => (LOOK[id] || LOOK.moon).col
