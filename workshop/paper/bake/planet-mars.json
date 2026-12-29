@@ -1,0 +1,8 @@
+[
+ {"id":"planet.mars","px":204},
+ {"id":"planet.mars.eye.l","px":72},
+ {"id":"planet.mars.eye.r","px":75},
+ {"id":"planet.mars.mouth","px":82},
+ {"id":"planet.mars.moon.1","px":55},
+ {"id":"planet.mars.moon.2","px":36}
+]
