@@ -478,6 +478,11 @@ const fresh = () => {
     ok(held.includes('latte') && /marcos: \['latte'/.test(names), 'one of them has a latte, with ice');
     for (const id of held) ok(cut['drink.' + id] && (id === 'negroni' || names.includes(`what === '${id}'`)), 'there is a picture of it: ' + id);
   }
+  {
+    // What you catch is known to the others by itself, and not by what it says, or it runs away from its own place in every frame and shakes (workshop/kit/steady.js looks at it in the pond)
+    const page = read('paper-page.js');
+    ok(/lines\.set\(own \|\| '~' \+ text/.test(page) && /k !== who && !q\.own && !q\.going/.test(page), 'a number does not make way for itself');
+  }
   // The Moon's lids stay where they are, whatever comes near her: over the pond her eyes are half open, or she blinks.
   const face = read('paper-pond.js').match(/P\.face = [\s\S]*?\n {2}\};/)[0];
   ok(/eyes = \{ l: shut \|\| 'half', r: shut \|\| 'half' \};/.test(face) && !/wide|ajar|eyes\[|eyes\.[lr] =/.test(face), 'the Moon does not lift a lid for anybody');

@@ -843,7 +843,8 @@
       own = lines.get(who),
       first = who._no === undefined;
     if (first) who._no = alone ? 0 : ++born;
-    for (const [k, q] of lines) if (k !== who && !q.going && !q.soon && (q.no < who._no || alone) && (q.no || !who._bound)) list.push([q.l, q.t, q.r, q.b]);
+    // What is caught (own) is in nobody's way. Two that make way for each other do so in every frame, and shake.
+    for (const [k, q] of lines) if (k !== who && !q.own && !q.going && !q.soon && (q.no < who._no || alone) && (q.no || !who._bound)) list.push([q.l, q.t, q.r, q.b]);
     const low = TE.scene.H - b - 4;
     let d = 0;
     // nor across your eyes, or at least not your mouth, if there is anywhere else
@@ -969,8 +970,9 @@
   function noted(c, x, y, text, z, col, o) {
     const V = TE.scene,
       at = now(),
-      s = o.sum;
-    let q = (o.keep && lines.get(o.keep)) || asked,
+      s = o.sum,
+      own = o.keep && o.keep.rank < 2 ? o.keep : null; // it goes by itself and not by what it says, or in the next frame it would run away from where it has just been
+    let q = own ? null : (o.keep && lines.get(o.keep)) || asked,
       d = 0;
     asked = null;
     if (s) {
@@ -982,8 +984,9 @@
       const m = c.getTransform(),
         k = m.a / V.dpr,
         half = (across(c, text, z) + (o.strip === 1 ? IN * z : 0)) * k;
-      if (k > 0.2) lines.set('~' + text, (q = { l: m.e / V.dpr + x * k - half, t: m.f / V.dpr + (y - z) * k, r: m.e / V.dpr + x * k + half, b: m.f / V.dpr + (y + z * 0.3) * k, no: 0 }));
+      if (k > 0.2) lines.set(own || '~' + text, (q = { own, l: m.e / V.dpr + x * k - half, t: m.f / V.dpr + (y - z) * k, r: m.e / V.dpr + x * k + half, b: m.f / V.dpr + (y + z * 0.3) * k, no: 0 }));
     }
+    if (own && !q) lines.delete(own);
     if (q) {
       const m = c.getTransform();
       Object.assign(q, { at, going: false, again: () => (c.setTransform(m), TE.cut.text(c, x, y + d, text, z, col, o)) });
