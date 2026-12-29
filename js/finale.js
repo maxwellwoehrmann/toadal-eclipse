@@ -713,10 +713,10 @@
       t = f.t === null ? 0 : V.t - f.t,
       id = F.who,
       [x, y, s, over, how] = place(t),
-      r = f.r,
-      dpr = V.dpr;
+      r = f.r;
     F.moonAt = [x, y, r];
     if (F.v.reach > 0) tongues(c, x, y, F.v.reach);
+    ducklings(c, x, y, false);
     if (!over) {
       halo(c, x, y, r * 2.4, '#fff7d8', 0.4);
       const at = TE.paperPond.follow(V, x, y, r, (TE.planets.numbers(id) || {}).eyes);
@@ -729,16 +729,26 @@
       drawMoon(c, 0, 0, r);
       c.restore();
     }
-    // Whoever goes round it does not know yet. Then they come along, one behind the other, and in they go
-    ((TE.planets.numbers(id) || {}).moons || []).forEach((q, i) => {
+    ducklings(c, x, y, true);
+  }
+  // Whoever goes round it does not know yet. Then they come along, one behind the other, and in they go. front: those who are in front of it just now
+  function ducklings(c, x, y, front) {
+    const f = F.fall,
+      t = f.t === null ? 0 : V.t - f.t,
+      { r } = f,
+      big = r * TE.planets.size(F.who),
+      secs = (FALLS[F.who] || FALLS.moon).secs;
+    ((TE.planets.numbers(F.who) || {}).moons || []).forEach((q, i) => {
       const late = t - DUCKS * (i + 1),
         [a, b, small, gone] = place(late),
-        [dx, dy] = TE.planets.round(q, V.calm ? 0 : V.t),
-        near = 1 - soft(clamp(late / 1.2, 0, 1));
+        [dx, dy, near] = TE.planets.round(q, V.calm ? 0 : V.t),
+        k = soft(clamp(late / 1.2, 0, 1)), // how much of a duckling it is by now
+        far = (big * 1.25 + i * r * 0.26) * (1 - soft(clamp((late - secs + 0.5) / 0.5, 0, 1))); // so far behind it, until there is nobody to be behind
       if (gone) return void (f.in[i] || ((f.in[i] = 1), A.sfx('plip', { n: i })));
-      const X = a + ((dx * r) / 100) * near + (1 - near) * Math.sin(V.t * 7 + i * 2) * r * 0.12 * small,
-        Y = b + ((dy * r) / 100) * near - (1 - near) * Math.abs(Math.sin(V.t * 6 + i)) * r * 0.1 * small;
-      TE.planets.small(c, id, i, X, Y, r, dpr);
+      if (front !== (t > secs || (k < 0.5 && near && !TE.planets.LOOK[F.who].behind))) return;
+      const X = lerp(x + (dx * r) / 100, a + Math.sin(V.t * 5 + i * 2) * r * 0.16 * small, k),
+        Y = lerp(y + (dy * r) / 100, b - far - Math.abs(Math.sin(V.t * 6 + i)) * r * 0.1 * small, k);
+      TE.planets.small(c, F.who, i, X, Y, r, V.dpr);
     });
   }
   // It is hit: for a moment it stays where it is and says so. From now on it is drawn here, and its light has gone.
@@ -800,6 +810,7 @@
     A.sfx('small', { secs: 5 });
   };
   function* breath() {
+    U.hush();
     V.noFlies = true;
     for (const q of [V.hero, ...V.toads]) {
       q.puffTo = 1;
@@ -835,7 +846,7 @@
     yield 0.7;
     told(n);
     come(was);
-    yield 2;
+    yield 2.6;
     if (!S.hats.fly) {
       yield 5;
       U.hush();
