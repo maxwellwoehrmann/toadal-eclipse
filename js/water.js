@@ -1496,7 +1496,7 @@
     return true;
   });
   V.join('step', dt => {
-    if (asleep()) return;
+    if (asleep()) return V.bg && stepDrops(dt); // what is in the air still comes down
     if (!V.ptr.down) release();
     border();
     stepDrops(dt);
