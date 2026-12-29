@@ -471,6 +471,13 @@ const fresh = () => {
   for (const id of [...X.BODIES.map(b => b.id), 'common']) ok(new RegExp(`^    ${id}: \\{`, 'm').test(cape), 'there is a cape that fits: ' + id);
   ok(/michael: \['dark'/.test(names) && /jill: \['wizard'/.test(names) && /dark: \{ ink/.test(cape) && /wizard: \{ ink/.test(cape) && order.indexOf('cape') < order.indexOf('names') && order.indexOf('cape') > order.indexOf('paper-nest'), 'the scissors come before the cape, and the cape before the name');
   ok(/matte: \['monstera'/.test(names), 'and one that brings a plant');
+  {
+    // whatever somebody holds is cut out of paper, and painted for whoever is not
+    const held = names.match(/const HELD = [\s\S]*?\n {2}\};/)[0].match(/\['\w+'/g).map(t => t.slice(2, -1)),
+      cut = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'workshop/paper/out/drinks.json'), 'utf8')).things;
+    ok(held.includes('latte') && /marcos: \['latte'/.test(names), 'one of them has a latte, with ice');
+    for (const id of held) ok(cut['drink.' + id] && (id === 'negroni' || names.includes(`what === '${id}'`)), 'there is a picture of it: ' + id);
+  }
   // The Moon's lids stay where they are, whatever comes near her: over the pond her eyes are half open, or she blinks.
   const face = read('paper-pond.js').match(/P\.face = [\s\S]*?\n {2}\};/)[0];
   ok(/eyes = \{ l: shut \|\| 'half', r: shut \|\| 'half' \};/.test(face) && !/wide|ajar|eyes\[|eyes\.[lr] =/.test(face), 'the Moon does not lift a lid for anybody');

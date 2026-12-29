@@ -1,9 +1,9 @@
 /* Toadal Eclipse: what some names do.
-   The box on the You page knows a few names that are not written down anywhere in the game. Five of them put something or somebody in your arm, for as
+   The box on the You page knows a few names that are not written down anywhere in the game. Six of them put something or somebody in your arm, for as
    long as you are called that, and two hang something on your back. The others are wishes: they come true once, and then you are called what you were called before, so the same
    wish can be made again. Large and small letters are all the same to it. Nothing you have already is ever taken away by one. One is for the ears: as long
    as you are called that there is a drum machine under the song (saucy.js), and when you are called something else it is the old song again.
-     holds(name)          what somebody of that name has in his arm: 'negroni', 'beer', 'capybara', 'fox', 'monstera' or ''
+     holds(name)          what somebody of that name has in his arm: 'negroni', 'beer', 'latte', 'capybara', 'fox', 'monstera' or ''
      caped(name)          what cape somebody of that name wears: 'dark', 'wizard' or '' (cape.js)
      saucy(name)          whether that is the one with the drum machine
      tried(name)          somebody has typed this: { say, wish }, or nothing. wish: true, it was one, and the old name goes back into the box
@@ -19,6 +19,7 @@
     __proto__: null, // somebody could be called constructor
     seb: ['negroni', 'Equal parts. You have checked.'],
     maxwell: ['beer', 'You are mostly here for the foam.'],
+    marcos: ['latte', 'Iced. You are cold-blooded anyway.'],
     zo: ['capybara', 'The satsuma was its own idea.'],
     fox: ['fox', 'Good thing you were not going anywhere.'],
     matte: ['monstera', 'The holes are meant to be there.']
@@ -120,6 +121,23 @@
       }
       c.stroke();
       c.fill();
+    } else if (what === 'latte') {
+      c.beginPath();
+      c.moveTo(-10, -76);
+      c.lineTo(-24, -118);
+      c.lineWidth = 12;
+      c.stroke();
+      c.strokeStyle = '#3f9a92';
+      c.lineWidth = 6;
+      c.stroke();
+      c.strokeStyle = '#1d3030';
+      c.lineWidth = 5;
+      path([[-32, -94], [32, -94], [25, 0], [-25, 0]], '#d8ebe6', true);
+      path([[-26, -80], [26, -80], [20, -9], [-20, -9]], '#f3e7cd');
+      path([[-26, -80], [26, -80], [22, -40], [12, -24], [3, -38], [-9, -30], [-23, -44]], '#cf9f69');
+      path([[-26, -80], [26, -80], [24, -56], [11, -42], [3, -57], [-11, -50], [-25, -62]], '#6f4228');
+      path([[-22, -84], [-4, -90], [2, -73], [-16, -66]], '#f3ead6');
+      path([[6, -82], [21, -85], [23, -69], [9, -65]], '#e2d4b8');
     } else if (what === 'fox') {
       round(8, -27, 52, 32, '#c8622f');
       round(30, -20, 21, 19, '#d6713a');

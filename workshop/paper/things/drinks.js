@@ -1,5 +1,6 @@
 /* DRINKS. What he has in his hand when he goes by one of a few names (js/names.js). Units: it stands on (0, 0), and a pint is 100 high.
      drink.negroni   a low tumbler, one large piece of ice, a strip of orange        drink.beer   a pint mug with a head on it. Its handle is on his other side
+     drink.latte     an iced latte in a tall glass: the milk below, the coffee sinking into it, two pieces of ice and a straw
      drink.capybara  not a drink: a very young capybara who sits there and looks to the left, with a satsuma on its head. frames: awake, and with its eye shut
      drink.fox       nor is this: a fox, asleep, with her nose under her tail. frames: her side goes up and down (0, 1, 2), and one ear has heard something
      drink.monstera  a small monstera in a clay pot, that stands beside him. Few leaves, and large ones, or nobody can see the slits on a telephone */
@@ -27,6 +28,25 @@ KIT.thing('drink.beer', { box: [-62, -116, 42, 8], seed: 12 }, h => {
     for (const [x, y] of [[-17, -58], [1, -59], [18, -57], [-16, -32], [2, -33], [17, -31]]) h.dab(x, y, 6.2, 8.8, 0, x < -10 ? '#dfa95c' : x < 10 ? '#cb8538' : '#a5652a', { v: 0.12, lift: 0.8, edge: 0.6 }); }); // the dimples
   const f = h.piece([[-37, -84], [-40, -96], [-31, -104], [-20, -105], [-11, -112], [4, -113], [14, -106], [27, -107], [38, -98], [38, -86], [31, -80], [23, -83], [19, -70], [13, -67], [8, -72], [5, -82], [-8, -79], [-20, -84], [-29, -79]], C.lily || '#f4eedb', { v: 0.12, lift: 2.6, ...chalk }); // the head, and it runs down in one place
   h.on(f, () => { h.flat([[-44, -90], [-24, -93], [0, -89], [22, -94], [44, -90], [44, -60], [-44, -60]], '#ddd0ae', { v: -0.05, cut: 0.4, ...chalk }); for (const [x, y, r] of [[-22, -97, 2.4], [4, -103, 2.8], [23, -99, 2]]) h.dab(x, y, r, r * 0.8, 0, '#cdbd98', { lift: 0, cut: 0.2 }); });
+});
+const MILK = '#efe3c8', MIXED = '#c99a66', COFFEE = '#6b3f26';
+KIT.thing('drink.latte', { box: [-50, -128, 42, 8], seed: 16 }, h => {
+  // the straw stands behind the ice and leans out over the rim, to where his mouth is. On the other side it would be behind his arm
+  const w = h.piece(band([[2, -40], [-10, -76], [-25, -121]], [7, 7, 7]), '#2f7f79', { v: 0.12, lift: 2 });
+  h.on(w, () => { for (const y of [-114, -100, -86]) { const x = -10 - (-76 - y) / 3; h.flat([[x - 9, y - 1], [x + 9, y + 5], [x + 9, y + 11], [x - 9, y + 5]], MILK, { v: 0.1, cut: 0.3 }); } });
+  const g = h.piece([[-31, -92, 1], [31, -93, 1], [28, -46], [24, -4, 1], [18, 1], [-18, 2], [-24, -3, 1], [-28, -46]], GLASS, { v: 0.05, lift: 2.6, ...chalk }); // a tall one
+  h.on(g, () => { h.flat([[-40, -9], [40, -10], [40, 10], [-40, 10]], PALE, { v: 0.1, cut: 0.5, ...chalk });
+    const all = [[-27, -80, 1], [27, -81, 1], [24, -46], [20, -10, 1], [-20, -9, 1], [-24, -46]];
+    h.flat(all, MILK, { v: 0.05, cut: 0.5, ...chalk }); // the milk is at the bottom, and nobody has stirred
+    h.flat([[-28, -82, 1], [28, -83, 1], [24, -42], [17, -36], [12, -24], [6, -23], [2, -37], [-6, -40], [-11, -30], [-16, -29], [-19, -41], [-25, -45]], MIXED, { v: 0.08, cut: 0.5 });
+    h.flat([[-28, -82, 1], [28, -83, 1], [25, -57], [18, -52], [13, -42], [8, -43], [4, -55], [-5, -58], [-12, -50], [-17, -51], [-20, -59], [-27, -61]], COFFEE, { v: 0.05, cut: 0.5 }); // the coffee is on its way down
+  });
+  for (const [q, v] of [[[[-23, -84, 1], [-4, -91, 1], [3, -72, 1], [-16, -65, 1]], 0.16], [[[5, -82, 1], [22, -86, 1], [25, -68, 1], [8, -63, 1]], 0.06]]) { // two pieces of ice, that look out of it
+    const i = h.piece(q, '#d3c3a6', { v, lift: 1.6, edge: 0.8, ...chalk }), [x, y] = q[0];
+    h.on(i, () => { h.flat([[x - 4, y - 4], [x + 20, y - 11], [x + 20, y - 1], [x + 1, y + 5]], '#f6eedb', { v: 0.12, cut: 0.4, ...chalk }); h.slit([[x + 6, y + 13], [x + 13, y + 10]], 1.4, { col: '#a07a54' }); });
+  }
+  h.piece([[-29, -91, 1], [-32, -95], [0, -97], [32, -96], [30, -91, 1], [0, -92]], PALE, { v: 0.2, lift: 1.2, edge: 0.8, ...chalk }); // its rim
+  h.piece([[-23, -60], [-19.6, -61], [-17, -22], [-19.6, -21]], PALE, { v: 0.2, lift: 0, edge: 0.3, ...chalk }); // and the light on it
 });
 const FUR = '#a86f40', DEEP = '#7f5030', SOFT = '#c08c58', NOSE = '#402a20', ZEST = '#e58a2e';
 KIT.thing('drink.capybara', { box: [-62, -130, 56, 8], seed: 13, frames: [{}, { shut: 1 }] }, (h, o) => {
