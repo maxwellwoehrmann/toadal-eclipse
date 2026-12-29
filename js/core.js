@@ -115,6 +115,8 @@
     const X = TE.data,
       S = TE.rares.mend(saved ? merge(freshState(now), saved) : freshState(now)),
       D = {},
+      LEGS = X.MEALS.slice(0, 8).map(q => q.m), // from the Moon to the last of the planets
+      LASTING = X.MARKS.concat(X.FAR), // to have licked these does something for good
       ears = {};
     let dirty = true,
       since = 0,
@@ -201,7 +203,7 @@
       if (X.BODY[S.body]) apply(X.BODY[S.body].fx);
       if (X.POND[S.pond]) apply(X.POND[S.pond].fx);
       for (const q of X.PONDS) for (let i = 0; i < (S.stars[q.id] || 0); i++) if (q.stars[i] && q.stars[i].fx) apply(q.stars[i].fx);
-      for (const m of X.MARKS) if (S.marks[m.id]) apply(m.fx);
+      for (const m of LASTING) if (S.marks[m.id]) apply(m.fx);
       const mine = x('hand'),
         itself = add('reflex');
       for (const b in S.buffs) if (X.BUFF[b]) apply(X.BUFF[b].fx);
@@ -231,7 +233,8 @@
       D.axoBonus = Math.pow(1 + X.AXOLOTL.bonus * x('axolotl.power'), S.axo);
       D.stretches = S.run.stretch + S.run.lift;
       D.ratio = X.STRETCH.ratio + add('stretch.len');
-      D.reach = X.STRETCH.start * Math.pow(D.ratio, D.stretches);
+      D.reach = out(X.STRETCH.start * Math.pow(D.ratio, D.stretches));
+      D.further = out(X.STRETCH.start * Math.pow(D.ratio, D.stretches + 1)); // with one more of them
       D.stretchBonus = Math.pow(1 + X.STRETCH.bonus + add('stretch.power'), D.stretches);
       D.markBonus = Math.pow(X.MARK_BONUS, S.run.marks);
       D.goldEach = X.GOLD.each + add('gold.each');
@@ -364,6 +367,20 @@
       }
       return Math.ceil(t);
     }
+    // Past the Moon a stretch gets you less far: from one planet to the next it is always the same number of them, however far apart they are. out: from how far it would
+    // be if they were all alike to how far it is. home: the other way round.
+    function out(m) {
+      if (!(m > LEGS[0])) return m;
+      const u = Math.log(m / LEGS[0]) / Math.log(X.STRETCH.leg),
+        i = Math.min(LEGS.length - 1, Math.floor(u));
+      return LEGS[i] * Math.pow(i < LEGS.length - 1 ? LEGS[i + 1] / LEGS[i] : X.STRETCH.leg, u - i);
+    }
+    function home(m) {
+      if (!(m > LEGS[0])) return m;
+      let i = 0;
+      while (i < LEGS.length - 1 && m >= LEGS[i + 1]) i++;
+      return LEGS[0] * Math.pow(X.STRETCH.leg, i + Math.log(m / LEGS[i]) / Math.log(i < LEGS.length - 1 ? LEGS[i + 1] / LEGS[i] : X.STRETCH.leg));
+    }
     const upCost = u => Math.ceil(u.cost * D.upMul),
       geneCost = (q, lv = S.genes[q.id] || 0) => {
         const c = X.dear(q.cost * Math.pow(q.grow || 1, lv));
@@ -448,7 +465,7 @@
     // noKeys: there is only a screen to touch, as far as anybody can tell (main.js). What needs a keyboard is not for sale there.
     const upOpen = u => !owned(u) && !u.royal && !(u.keys && g.noKeys) && !(u.who === 'you' && u.id !== 'tesla' && !canLick()) && !(noWeather() && u.fx.length && u.fx.every(f => /^rain\.(rate|len)$/.test(f[0]))) && met(u.need);
     // How many stretches it is from here to somewhere.
-    const stretchesTo = m => Math.max(0, Math.ceil(Math.log(m / D.reach) / Math.log(D.ratio) - 1e-9));
+    const stretchesTo = m => Math.max(0, Math.ceil(Math.log(home(m) / X.STRETCH.start) / Math.log(D.ratio) - D.stretches - 1e-9));
     function buyUp(id) {
       const u = X.UP[id];
       if (!u || !upOpen(u) || !pay(upCost(u))) return false;
@@ -860,13 +877,10 @@
         const [most, least] = X.ORBIT.w;
         return Math.pow(10, Math.min(300, Math.max(S.flung.w, Math.log10(X.MOON_FLIES)) + least + (most - least) * orbit()));
       },
-      moonM = () => {
-        const [near, far] = (upNext() || X.MEALS[0]).m;
-        return near + (far - near) * Math.max(0, orbit());
-      },
+      moonM = () => (upNext() || X.MEALS[0]).m,
       moonW = () => heavyNow() * x('moon.light'),
-      topMark = () => (S.course ? Infinity : moonM()); // you cannot stretch past the Moon until you have dealt with it. After that nothing is in the way
-    const LADDER = X.MARKS.filter(m => m.id !== 'moon').concat(X.BEYOND);
+      topMark = () => LEGS[S.course] || Infinity; // you cannot stretch past the next one until you have dealt with it. When the planets are gone nothing is in the way
+    const LADDER = X.MARKS.filter(m => m.id !== 'moon').concat(X.FAR, X.BEYOND);
     function checkMarks() {
       while (S.run.marks < LADDER.length) {
         const m = LADDER[S.run.marks];

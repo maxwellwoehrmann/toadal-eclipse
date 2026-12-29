@@ -567,8 +567,8 @@
     return many ? g.toTwice(id) || 1 : Math.max(1, g.toadMax(id));
   }
   // The tongue: one card in the shop, and on a phone one button on the water. Kept up to date whichever tab is open.
-  // How far it may go: what hangs up there has to be eaten before one can get past it (core.js). Once the Sun is gone nothing is in the way any more.
-  const farthest = () => (S.course && g.dark() ? Infinity : g.moonM()),
+  // How far it may go: as long as there are planets, one cannot get past the next of them until it has been eaten (core.js). From the Sun on nothing is in the way.
+  const farthest = () => (S.course < X.MEALS.length - 2 ? g.moonM() : Infinity),
     // How much of the way: in noughts, from what the last one took to what this one takes, because that is how flies grow
     pulled = () => {
       const to = Math.log10(g.moonW()),
@@ -591,17 +591,18 @@
     const b = $('.stretch'),
       L = g.ladder,
       nx = L[S.run.marks],
-      m = farthest(),
-      up = m < Infinity && (!nx || nx.m > m), // nothing left to lick before that
+      m = g.moonM(),
+      sun = S.course && !g.dark() && m <= D.reach, // the Sun is nearer than some of what he has licked before
+      up = !g.dark() && !sun && (!nx || nx.m > m), // nothing left to lick before that
       goal = up ? m : nx ? nx.m : D.reach,
       prev = S.run.marks ? L[S.run.marks - 1].m : X.STRETCH.start * 0.9,
       c = g.stretchCost(),
-      at = D.reach >= m,
-      pull = at && !!q && !first, // he has got there, and it does not let go
+      at = D.reach >= farthest(),
+      pull = !!q && !first && !g.dark() && D.reach >= m, // he has got there, and it does not let go
       empty = !first && !q;
     flag(box, 'at', at || empty);
     flag(box, 'pull', pull);
-    set($('#stFrom'), pull ? pulls() : at ? dist(D.reach) : `${dist(D.reach)}, then ${dist(D.reach * D.ratio)}`);
+    set($('#stFrom'), pull ? pulls() : at ? dist(D.reach) : `${dist(D.reach)}, then ${dist(D.further)}`);
     for (const b of [$('.stretch'), onWater])
       if (at) {
         flag(b, 'can', false);
@@ -610,17 +611,17 @@
         prop(b.querySelector('.price'), '--f', 0);
         drawSave(b, 0, true);
       } else {
-        const left = goal > D.reach ? g.stretchesTo(goal) : 0,
-          pass = !up && left === 1 ? X.MARK_BONUS : 1;
+        const left = goal > D.reach && !pull ? g.stretchesTo(goal) : 0,
+          pass = !up && nx && g.stretchesTo(nx.m) === 1 ? X.MARK_BONUS : 1;
         payment(b, c, S.flies >= c, left > 1 ? left + ' to go' : left ? 'gets there' : '');
         tip(b, 'All flies +' + Math.round(((1 + X.STRETCH.bonus + D.add('stretch.power')) * pass - 1) * 100) + '%');
       }
     const k = pull ? pulled() : goal > prev ? clamp(Math.log(D.reach / prev) / Math.log(goal / prev), 0, 1) : 1;
     prop(b.querySelector('.tip'), '--w', (4 + k * 94).toFixed(1) + '%');
-    const id = up ? (q ? q.id : '') : nx ? nx.id : '';
+    const id = pull || up ? (q ? q.id : '') : nx ? nx.id : '';
     if (sig.goal !== id) {
       sig.goal = id;
-      up && !first ? moonFace(b.querySelector('canvas'), id, 34, 34, 14) : mark(b.querySelector('canvas'), 34, id);
+      (pull || up) && !first ? moonFace(b.querySelector('canvas'), id, 34, 34, 14) : mark(b.querySelector('canvas'), 34, id);
     }
     const nobody = !S.course || S.flags.adrift ? '' : g.dark() ? 'There is nobody left up there. A hundred golden toads would like to become one.' : 'There is nobody up there at the moment.',
       far = m => `${m.name}, ${dist(m.m)} away.`;
@@ -1740,7 +1741,7 @@
       TE.scene.resize();
     }
     if (!on) return;
-    const end = farthest(), // the one that hangs up there is where the ladder ends for now
+    const end = farthest(), // the one that hangs up there is where the ladder ends for now, as long as one cannot get past it
       L = g.ladder.filter(m => m.m < end),
       i = S.run.marks,
       list = [];

@@ -86,7 +86,7 @@
     if (!g) return 5;
     const next = g.ladder[S.run.marks],
       to = Math.min(next ? next.m : Infinity, D.reach < g.moonM() ? g.moonM() : Infinity);
-    return isFinite(to) ? Math.max(0, Math.ceil(Math.log(to / D.reach) / Math.log(D.ratio) - 1e-6)) : 0;
+    return isFinite(to) ? g.stretchesTo(to) : 0;
   };
 
   /* ---------- in time ---------- */

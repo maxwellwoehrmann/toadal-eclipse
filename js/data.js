@@ -39,7 +39,8 @@
     // stays for good. How many of them come with what is in X.MEALS: it is a hundred when the Sun is gone.
     GOLD: { each: 0.05, need: 100, worth: 1.5 },
     WISH: 1e26, // a hundred septillion flies (names.js)
-    STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032 }
+    // leg: past the Moon every stretch gets you less far. From one planet to the next it is as many of them as from here to so many times as far (core.js, out)
+    STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032, leg: 14 }
   };
 
   // A line through some points, both ways in powers of ten; past the last one it goes on as before.
@@ -49,10 +50,9 @@
     const [[a, b], [c, d]] = [points[i], points[i + 1]];
     return b + ((v - a) / (c - a)) * (d - b);
   };
-  // After the Moon there are nine more (X.MEALS). How far away they are is true, from where they are furthest to where they are nearest, and while they come round they
-  // get easier to pull as well. How many flies it takes to pull one is counted from the one before, in noughts, because by then flies grow by noughts and not by numbers:
-  // so many more (w: at first, and once it has come round), over so many seconds. After that it goes on getting easier, a good deal more slowly (slow) and up to a point
-  // (most), for whoever had a stroke of luck last time. gap: how long the sky is empty before the next one turns up.
+  // After the Moon there are nine more (X.MEALS). How many flies it takes to pull one is counted from the one before, in noughts, because by then flies grow by noughts
+  // and not by numbers: so many more (w: at first, and once it has come round), over so many seconds. After that it goes on getting easier, a good deal more slowly
+  // (slow) and up to a point (most), for whoever had a stroke of luck last time. gap: how long the sky is empty before the next one turns up.
   // Measured with workshop/kit/moons.js: from the first Moon to the last of them it takes ten to fourteen hours.
   X.ORBIT = { w: [16, 0.6], secs: 5400, slow: 0.25, most: 0.4, gap: 24 };
   // What a gene costs: what it says in its row up to 150 spawn, which is as far as anybody gets before the first Moon, and a good deal more after that,
@@ -1047,6 +1047,136 @@
       fly: 'It is on the Moon. There is nowhere else to go.',
       plaque:
         "In January 2019 a spacecraft landed on the far side of the Moon with a small tin of living things. Cotton seeds. Potato seeds. Fly eggs. It was called Chang'e, after the goddess who flew to the Moon and became a toad."
+    }
+  ];
+  // Between the Moon and the last of the planets: two on every leg. They are like X.MARKS, and what they do is for good. Nobody hears of them before the first Moon.
+  // m: how far away it has been, at some time or other. plaque: true, all of it.
+  X.FAR = [
+    {
+      id: 'webb',
+      m: 1.5e9,
+      name: 'The big telescope',
+      fx: [x('special.rate', 1.15)],
+      does: 'Odd flies come 15% more often, for good.',
+      say: 'It was looking for the beginning of time. It has found your tongue.',
+      plaque: 'The Webb telescope sees warmth. It could make out a bumblebee as far away as the Moon. Nobody has tried it on a toad.'
+    },
+    {
+      id: 'eros',
+      m: 2.67e10,
+      name: 'A rock called Eros',
+      fx: [x('pond', 1.3)],
+      does: 'All your toads catch 30% more, for good.',
+      say: 'It is shaped like a potato. It is called after the god of love.',
+      plaque: 'The first spacecraft ever to go round an asteroid got to Eros on Valentine’s Day 2000. A year later it landed on it, which it had not been built to do.'
+    },
+    {
+      id: 'redcar',
+      m: 6.2e10,
+      name: 'Somebody’s car',
+      fx: [x('hand', 1.5)],
+      does: 'Your own catches are worth 50% more, for good.',
+      say: 'You have licked the windscreen. He has not put the wipers on.',
+      plaque: 'In February 2018 a new rocket needed something heavy to carry, and took a red sports car. There is a dummy in a spacesuit at the wheel. It goes round the Sun about every year and a half.'
+    },
+    {
+      id: 'otter',
+      m: 8e10,
+      name: 'A heap of gravel',
+      fx: [x('all', 1.25)],
+      does: 'All flies +25%, for good.',
+      say: 'It looks like an otter. It tastes like a drive.',
+      plaque: 'The asteroid Itokawa is half a kilometre long, a loose heap of rubble, and shaped like a sea otter. In 2010 a Japanese spacecraft brought some of it home: about 1,500 grains.'
+    },
+    {
+      id: 'parasol',
+      m: 1.43e11,
+      name: 'A machine with a parasol',
+      fx: [x('croak.power', 1.4)],
+      does: 'The Big Croak catches 40% more, for good.',
+      say: 'It is the fastest thing there is. You had to lick ahead of it.',
+      plaque: 'The Parker probe has been closer to the Sun than anything else we have made, at 690,000 kilometres an hour. Behind its shield it is about as warm as a nice day.'
+    },
+    {
+      id: 'vesta',
+      m: 1.71e11,
+      name: 'Vesta',
+      fx: [x('giga.power', 1.3)],
+      does: 'Giga frogs catch 30% more, for good.',
+      say: 'You have licked a mountain. It took a while to get to the top.',
+      plaque: 'Vesta is the brightest asteroid, and on a very dark night you can see it without a telescope. The mountain at its south pole is more than twice as high as Everest.'
+    },
+    {
+      id: 'ceres',
+      m: 2.6e11,
+      name: 'Ceres',
+      fx: [x('spawn', 1.25)],
+      does: 'You lay 25% more spawn, for good.',
+      say: 'It used to be a planet. It does not like to talk about it.',
+      plaque: 'Ceres was found on the first of January 1801 and was a planet for about fifty years. Then they kept finding more of them. It is salty.'
+    },
+    {
+      id: 'teapot',
+      m: 3.5e11,
+      name: 'A teapot',
+      fx: [x('all', 1.3)],
+      does: 'All flies +30%, for good.',
+      say: 'So there is one. It is still warm.',
+      plaque: 'In 1952 Bertrand Russell wrote that nobody could prove there was no china teapot going round the Sun between the Earth and Mars. He did not think that there was one.'
+    },
+    {
+      id: 'hour',
+      m: 1.0793e12,
+      name: 'An hour away, by light',
+      fx: [x('power.speed', 1.25)],
+      does: 'Abilities are ready 25% sooner, for good.',
+      say: 'The radio out here is an hour behind. You know who wins.',
+      plaque: 'That light takes its time was found out in 1676, by somebody who kept looking at a moon of Jupiter. It was late.'
+    },
+    {
+      id: 'chiron',
+      m: 1.35e12,
+      name: 'Chiron',
+      fx: [x('special.power', 1.4)],
+      does: 'Odd flies pay 40% more, for good.',
+      say: 'It is not sure what it is. You said that you know the feeling.',
+      plaque: 'Chiron was found in 1977 and put down as an asteroid. Then it grew a tail. It is officially both an asteroid and a comet, with a number for each.'
+    },
+    {
+      id: 'ringlet',
+      m: 2.1e12,
+      name: 'A rock with rings',
+      fx: [x('pond', 1.5)],
+      does: 'All your toads catch 50% more, for good.',
+      say: 'It saw them on Saturn. It thought, why not.',
+      plaque: 'Chariklo is only 250 kilometres across, and it has two rings. Until 2013 everybody was sure that rings were something for planets.'
+    },
+    {
+      id: 'snowball',
+      m: 2.5e12,
+      name: 'The largest snowball there is',
+      fx: [x('all', 1.35)],
+      does: 'All flies +35%, for good.',
+      say: 'Your tongue is stuck to it. Give it a minute.',
+      plaque: 'The largest comet anybody has found is more than 100 kilometres across. It has been on its way in for over a million years and will come no nearer than Saturn, in 2031.'
+    },
+    {
+      id: 'bench',
+      m: 3.6e12,
+      name: 'A bench',
+      fx: [x('hand', 2)],
+      does: 'Your own catches are worth twice as much, for good.',
+      say: 'It has a view of nothing in particular. The paint is wet.',
+      plaque: 'From here the Sun is nearly six hundred times fainter than at home. That is about as much light as you would want to read by.'
+    },
+    {
+      id: 'halley',
+      m: 4.2e12,
+      name: 'Halley’s Comet',
+      fx: [x('all', 1.5)],
+      does: 'All flies +50%, for good.',
+      say: 'You are thirty years early. It does not mind the company.',
+      plaque: 'The last picture of Halley’s Comet was taken in 2003, more than four thousand million kilometres out. It has turned round since then. It will be here in 2061.'
     }
   ];
   // After the Moon. No perks, only distance. The planets and the Sun are not here: those are eaten (X.MEALS).
@@ -2262,18 +2392,17 @@
   ];
   /* ---------- what there is to eat up there ----------
      One after the other, the nearest first, then the Sun, and then what you are sitting on. What has been eaten is gone for this galaxy, in every life, and what it does
-     (fx, does) stays for good. the: as it is called in the middle of a sentence. m: how far away it is when it is nearest, and when it is furthest. gold: so many golden
+     (fx, does) stays for good. the: as it is called in the middle of a sentence. m: how far away it is just then; they all go round, and each of these is somewhere
+     between its nearest and its furthest. gold: so many golden
      toads come with it. eyes: whose eyes it has (things/planets.js). come: what is said when it turns up. touch, eaten: when you touch it, and when it is gone.
      taps: what is said when you lick it before you can pull it, one after the other. act: what it tries once your tongue is long enough to be noticed: how, and what
      is said. The facts are true. */
-  const AU = 1.495978707e11,
-    way = (near, far) => [near, far].map(n => Math.round(n * 1e9));
   X.MEALS = [
     {
       id: 'moon',
       name: 'The Moon',
       the: 'the Moon',
-      m: [384400000, 384400000],
+      m: 384400000,
       gold: 10,
       fx: [x('all', 3)],
       tag: 'all flies ×3',
@@ -2284,7 +2413,7 @@
       id: 'venus',
       name: 'Venus',
       the: 'Venus',
-      m: way(38.2, 261),
+      m: 4.14e10,
       gold: 10,
       fx: [x('cost.toad', 0.1)],
       tag: 'toads cost a tenth',
@@ -2304,7 +2433,7 @@
       id: 'mars',
       name: 'Mars',
       the: 'Mars',
-      m: way(54.6, 401),
+      m: 1.01e11,
       gold: 10,
       fx: [x('hand', 5)],
       tag: 'your own catches ×5',
@@ -2324,7 +2453,7 @@
       id: 'mercury',
       name: 'Mercury',
       the: 'Mercury',
-      m: way(77.3, 222),
+      m: 2.07e11,
       gold: 10,
       fx: [x('croak.speed', 2), x('power.speed', 2)],
       tag: 'the Croak and abilities twice as often',
@@ -2344,7 +2473,7 @@
       id: 'jupiter',
       name: 'Jupiter',
       the: 'Jupiter',
-      m: way(588, 968),
+      m: 7.5e11,
       gold: 10,
       fx: [x('giga.power', 3)],
       tag: 'giga frogs ×3',
@@ -2364,7 +2493,7 @@
       id: 'saturn',
       name: 'Saturn',
       the: 'Saturn',
-      m: way(1195, 1660),
+      m: 1.6e12,
       gold: 10,
       fx: [x('spawn', 3)],
       tag: 'spawn ×3',
@@ -2384,7 +2513,7 @@
       id: 'uranus',
       name: 'Uranus',
       the: 'Uranus',
-      m: way(2570, 3150),
+      m: 3e12,
       gold: 10,
       fx: [x('special.rate', 2), x('special.power', 3)],
       tag: 'odd flies ×2, and they pay ×3',
@@ -2404,7 +2533,7 @@
       id: 'neptune',
       name: 'Neptune',
       the: 'Neptune',
-      m: way(4300, 4700),
+      m: 4.6e12,
       gold: 10,
       fx: [x('pond', 5)],
       tag: 'all your toads ×5',
@@ -2424,7 +2553,7 @@
       id: 'sun',
       name: 'The Sun',
       the: 'the Sun',
-      m: [Math.round(AU * 0.9833), Math.round(AU * 1.0167)],
+      m: 1.496e11,
       gold: 20,
       fx: [x('all', 10)],
       tag: 'all flies ×10',
@@ -2444,7 +2573,7 @@
       id: 'earth',
       name: 'The Earth',
       the: 'the Earth',
-      m: [0.1, 0.1],
+      m: 0.1,
       gold: 0,
       fx: [x('all', 50)],
       tag: 'all flies ×50',
@@ -2566,7 +2695,7 @@
   X.HAT = index(X.HATS);
   X.BODY = index(X.BODIES);
   X.POND = index(X.PONDS);
-  X.MARK = index(X.MARKS.concat(X.BEYOND));
+  X.MARK = index(X.MARKS.concat(X.FAR, X.BEYOND));
   X.ACT = index(X.ACTS);
   X.MEAL = index(X.MEALS);
   TE.data = X;
