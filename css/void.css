@@ -3,3 +3,5 @@
 #goIn { position: absolute; left: 50%; bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px)); translate: -50% 0; z-index: 12; min-width: 148px; }
 /* Every line lies between him and the way in, the large one as well: what goes round in his stomach is what one should see */
 #game.adrift.hushed #pond #voice, #game.adrift.hushed #pond #voice.grand { top: auto; bottom: max(104px, calc(env(safe-area-inset-bottom) + 96px)); }
+/* and no shop, nor the reeds that stand along the edge of it: they are inside him */
+#game.alone #bank { visibility: hidden; }

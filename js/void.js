@@ -1023,6 +1023,15 @@
     yield Math.max(0.1, INTO - secs);
     arrive();
   }
+  // Whoever has opened the page and found him floating has not seen a pond yet, and nobody has fetched one. It is painted where nobody looks, until there is one.
+  let spare = null,
+    due = 0;
+  function fetched(dt) {
+    if ((due -= dt) > 0 || !V.env) return;
+    due = 0.2;
+    if (!spare) spare = document.createElement('canvas').getContext('2d');
+    V.bg.back(spare, V.W, V.H, { ...V.env, pond: S.pond, time: g.derived.x('always.night') > 1 ? 0.76 : 0.33, lamp: null, rain: 0, moon: { ...V.moon, gone: false } });
+  }
   // And here they change for the second time, in the dark. From now on it is an egg like any other.
   function arrive() {
     end();
@@ -1079,7 +1088,7 @@
     cast = still = mask = pane = null;
     tongue = false;
     small.clear();
-    $('#game').classList.remove('hushed', 'adrift');
+    $('#game').classList.remove('hushed', 'adrift', 'alone');
     if (stay) U.refresh(true);
   }
   // From now on there is nobody else.
@@ -1090,7 +1099,7 @@
     V.lookAt = null;
     cast = null;
     for (const id of ['earth', 'sun', 'jupiter', 'saturn', 'venus', 'mars', 'mercury', 'uranus', 'neptune']) if (TE.planets.want) TE.planets.want(id);
-    $('#game').classList.add('adrift');
+    $('#game').classList.add('adrift', 'alone');
     away(true, '#corner');
   }
   function eat() {
@@ -1167,7 +1176,10 @@
     if (v.hush !== undefined) A.state.hush = v.hush;
     if (v.still !== undefined) A.state.still = v.still;
     if (N.stage === 'void') drifting(dt);
-    else if (N.stage === 'in') spin.t = lerp(spin.from, spin.to, soft(ramp(secs, 0, 6.8)));
+    else if (N.stage === 'in') {
+      spin.t = lerp(spin.from, spin.to, soft(ramp(secs, 0, 6.8)));
+      fetched(dt);
+    }
     if ((wait -= dt) > 0) return;
     const r = it.next();
     if (!r.done) wait = r.value;
