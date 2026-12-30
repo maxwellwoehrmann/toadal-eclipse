@@ -1,9 +1,9 @@
 /* Toadal Eclipse: what some names do.
-   The box on the You page knows a few names that are not written down anywhere in the game. Six of them put something or somebody in your arm, for as
+   The box on the You page knows a few names that are not written down anywhere in the game. Eight of them put something or somebody in your arm, for as
    long as you are called that, and two hang something on your back. The others are wishes: they come true once, and then you are called what you were called before, so the same
    wish can be made again. Large and small letters are all the same to it. Nothing you have already is ever taken away by one. One is for the ears: as long
    as you are called that there is a drum machine under the song (saucy.js), and when you are called something else it is the old song again.
-     holds(name)          what somebody of that name has in his arm: 'negroni', 'beer', 'latte', 'capybara', 'fox', 'monstera' or ''
+     holds(name)          what somebody of that name has in his arm: 'negroni', 'beer', 'latte', 'clay', 'bicycle', 'capybara', 'fox', 'monstera' or ''
      caped(name)          what cape somebody of that name wears: 'dark', 'wizard' or '' (cape.js)
      saucy(name)          whether that is the one with the drum machine
      tried(name)          somebody has typed this: { say, wish }, or nothing. wish: true, it was one, and the old name goes back into the box
@@ -20,6 +20,8 @@
     seb: ['negroni', 'Equal parts. You have checked.'],
     maxwell: ['beer', 'You are mostly here for the foam.'],
     marcos: ['latte', 'Iced. You are cold-blooded anyway.'],
+    natasha: ['clay', 'It could be anything. So far it is a ball.'],
+    sam: ['bicycle', 'You cannot reach the pedals. Nobody has asked.'],
     zo: ['capybara', 'The satsuma was its own idea.'],
     fox: ['fox', 'Good thing you were not going anywhere.'],
     matte: ['monstera', 'The holes are meant to be there.']
@@ -74,13 +76,13 @@
     },
     // For these two that is where a parcel lies, if there is one, and a pot behind a parcel is only leaves.
     BY = { surinam: [-56, 9], purple: [-52, 9] },
-    // The fox is long, and her nose would be behind whatever has been left in front of you. A plant is not, but it is as shy.
+    // The fox is long, and so is a bicycle, and her nose would be behind whatever has been left in front of you. A plant is not, but it is as shy.
     at = (id, what) => {
       const [x, y] = AT[id] || AT.you;
       if (what === 'monstera' && BY[id]) return BY[id];
-      return what === 'fox' || what === 'monstera' ? [x + 9, y + 1] : [x, y];
+      return what === 'fox' || what === 'monstera' || what === 'bicycle' ? [x + 9, y + 1] : [x, y];
     },
-    scale = what => (what === 'capybara' ? 0.4 : what === 'fox' ? 0.46 : 0.44); // or the leaf of the satsuma is under his chin
+    scale = what => (what === 'capybara' ? 0.4 : what === 'fox' || what === 'bicycle' ? 0.46 : 0.44); // or the leaf of the satsuma is under his chin
 
   function glass(c, what, id, x, y, size) {
     const [ax, ay] = at(id, what),
@@ -138,6 +140,72 @@
       path([[-26, -80], [26, -80], [24, -56], [11, -42], [3, -57], [-11, -50], [-25, -62]], '#6f4228');
       path([[-22, -84], [-4, -90], [2, -73], [-16, -66]], '#f3ead6');
       path([[6, -82], [21, -85], [23, -69], [9, -65]], '#e2d4b8');
+    } else if (what === 'clay') {
+      round(-41, -6, 9, 8, '#c67c4e');
+      round(-55, -3, 5, 5, '#c67c4e');
+      round(-1, -37, 39, 37, '#c67c4e');
+      c.beginPath();
+      c.moveTo(18, -68);
+      c.quadraticCurveTo(24, -24, -20, -7);
+      c.quadraticCurveTo(24, 10, 34, -28);
+      c.quadraticCurveTo(36, -54, 18, -68);
+      c.fillStyle = '#a9643b';
+      c.fill();
+      round(-19, -54, 10, 7, '#dfa274', false);
+      round(7, -43, 10, 13, '#a9643b', false);
+      c.lineWidth = 2.5;
+      c.beginPath();
+      for (const r of [7, 3.5]) {
+        c.moveTo(7 - r, -38);
+        c.quadraticCurveTo(7 - r, -43 - r * 1.3, 7, -43 - r * 1.3);
+        c.quadraticCurveTo(7 + r, -43 - r * 1.3, 7 + r, -38);
+      }
+      c.stroke();
+    } else if (what === 'bicycle') {
+      const bar = (pts, w, col) => {
+        for (const [e, s] of [[w + 5, '#1d3030'], [w, col]]) {
+          c.beginPath();
+          pts.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b)));
+          c.lineWidth = e;
+          c.strokeStyle = s;
+          c.stroke();
+        }
+      };
+      c.lineCap = 'round';
+      for (const a of [40, -40]) {
+        c.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const u = Math.cos(0.35 + (i * Math.PI) / 4) * 24,
+            v = Math.sin(0.35 + (i * Math.PI) / 4) * 24;
+          c.moveTo(a - u, -27 - v);
+          c.lineTo(a + u, -27 + v);
+        }
+        c.lineWidth = 1.6;
+        c.strokeStyle = '#d8ebe6';
+        c.stroke();
+        c.beginPath();
+        c.arc(a, -27, 25, 0, TAU);
+        c.lineWidth = 6.5;
+        c.strokeStyle = '#1d3030';
+        c.stroke();
+      }
+      bar([[12, -26], [25, 2]], 2, '#d8ebe6');
+      bar([[16, -62], [40, -27], [5, -25]], 3, '#2a6390');
+      bar([[17, -70], [5, -25], [-27, -56]], 4, '#3a86bd');
+      bar([[16, -62], [-23, -68]], 4, '#3a86bd');
+      bar([[-21, -76], [-27, -56], [-40, -27]], 4, '#3a86bd');
+      bar([[-21, -76], [-18, -85], [-5, -83]], 3, '#d8ebe6');
+      bar([[9, -76], [28, -76]], 6, '#8a5733');
+      c.lineCap = 'butt';
+      c.lineWidth = 4;
+      c.strokeStyle = '#1d3030';
+      round(5, -25, 7, 7, '#1d3030', false);
+      path([[-57, -82], [-25, -82], [-31, -59], [-51, -59]], '#c79a5c', true);
+      c.beginPath();
+      c.moveTo(-53, -71);
+      c.lineTo(-29, -71);
+      c.lineWidth = 2.5;
+      c.stroke();
     } else if (what === 'fox') {
       round(8, -27, 52, 32, '#c8622f');
       round(30, -20, 21, 19, '#d6713a');

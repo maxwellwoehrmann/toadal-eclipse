@@ -4,5 +4,7 @@
  {"id":"drink.capybara","px":77.28},
  {"id":"drink.fox","px":76.16},
  {"id":"drink.monstera","px":76.16},
- {"id":"drink.latte","px":76.16}
+ {"id":"drink.latte","px":76.16},
+ {"id":"drink.clay","px":59.36},
+ {"id":"drink.bicycle","px":80.64}
 ]

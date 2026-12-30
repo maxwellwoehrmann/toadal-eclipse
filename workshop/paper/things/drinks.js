@@ -1,12 +1,14 @@
 /* DRINKS. What he has in his hand when he goes by one of a few names (js/names.js). Units: it stands on (0, 0), and a pint is 100 high.
      drink.negroni   a low tumbler, one large piece of ice, a strip of orange        drink.beer   a pint mug with a head on it. Its handle is on his other side
      drink.latte     an iced latte in a tall glass: the milk below, the coffee sinking into it, two pieces of ice and a straw
+     drink.clay      nor to drink: a ball of clay, with somebody's thumb in it. Two crumbs were left over
+     drink.bicycle   a small bicycle with a basket, on its stand. It looks to the left, and one can see through its wheels
      drink.capybara  not a drink: a very young capybara who sits there and looks to the left, with a satsuma on its head. frames: awake, and with its eye shut
      drink.fox       nor is this: a fox, asleep, with her nose under her tail. frames: her side goes up and down (0, 1, 2), and one ear has heard something
      drink.monstera  a small monstera in a clay pot, that stands beside him. Few leaves, and large ones, or nobody can see the slits on a telephone */
 (function (root) {
 'use strict';
-const K = root.PAPERKIT, KIT = root.KIT, C = root.COLOURS, { ell, band } = K, chalk = { tex: 'chalk', tk: 0.4 }, GLASS = '#b9d0cd', PALE = '#dfe9df';
+const K = root.PAPERKIT, KIT = root.KIT, C = root.COLOURS, { ell, band, ring } = K, chalk = { tex: 'chalk', tk: 0.4 }, GLASS = '#b9d0cd', PALE = '#dfe9df';
 
 KIT.thing('drink.negroni', { box: [-44, -92, 48, 8], seed: 11 }, h => {
   const g = h.piece([[-35, -66, 1], [35, -67, 1], [30, -4, 1], [24, 1], [-24, 2], [-30, -3, 1]], GLASS, { v: 0.05, lift: 2.6, ...chalk }); // the glass
@@ -132,5 +134,41 @@ KIT.thing('drink.monstera', { box: [-62, -128, 62, 8], seed: 15 }, h => {
   h.on(b, () => { h.flat([[6, -40], [30, -40], [30, 10], [2, 10]], BURNT, { v: 0.25, cut: 0.4 }); h.flat([[-30, -24], [30, -23], [30, -18], [-30, -20]], BURNT, { v: 0, cut: 0.4 }); });
   const r = h.piece([[-23, -36, 1], [23, -37, 1], [21.4, -25, 1], [-21.6, -24.4, 1]], CLAY, { v: 0.16, lift: 2, edge: 0.9, ...chalk });
   h.on(r, () => h.flat([[9, -50], [40, -50], [40, 0], [7, 0]], BURNT, { v: 0.4, cut: 0.4 }));
+});
+const EARTH = '#c67c4e', WET = '#96542f', DRY = '#dfa274';
+KIT.thing('drink.clay', { box: [-62, -84, 44, 9], seed: 17 }, h => {
+  // round, and only a little flat where it lies
+  const b = h.piece([...ell(-2, -38, 40, 39.4, 0, 30).filter(([, y]) => y < -3), [-16, 0.6], [12, 0.6]].sort((p, q) => Math.atan2(p[1] + 38, p[0] + 2) - Math.atan2(q[1] + 38, q[0] + 2)), EARTH, { v: 0.05, lift: 3, ...chalk });
+  h.on(b, () => {
+    h.flat(K.cutout(ell(-2, -38, 60, 60, 0, 30), ell(-10, -45, 39, 38, 0, 30)), WET, { v: 0.4, cut: 0.4, ...chalk }); // away from the light it is in its own shadow
+    h.flat([[-37, -38], [-34, -56], [-22, -70], [-4, -75], [10, -72], [-3, -66], [-16, -58], [-25, -46], [-29, -31]], DRY, { v: 0.05, cut: 0.4, ...chalk });
+    // somebody has put a thumb in it, and that is as far as it has got. Not in the middle, and not deep, or it is a doughnut
+    h.dab(13.4, -45.4, 11.6, 14.6, 34, DRY, { v: 0.12, lift: 0, cut: 0.3 }); h.dab(12, -47.4, 10.2, 13.2, 34, '#b06a3f', { v: 0.1, lift: 0, cut: 0.3 });
+    for (const r of [7.4, 4.6, 1.9]) h.slit([[8 - r * 0.8, -43 + r * 0.6], [10.4 - r * 0.9, -48 - r * 0.6], [13.4, -50 - r], [16 + r * 0.6, -47 - r * 0.5], [15 + r * 0.8, -43 + r * 0.4]], 1.5, { col: WET });
+    // and it has been pressed flat here and there. No cracks, or it has a face
+    h.flat([[-34, -30], [-26, -40], [-11, -37], [-5, -22], [-14, -9], [-28, -13]], '#d08a5c', { v: 0.05, cut: 0.4, ...chalk }); h.flat([[-3, -18], [9, -23], [21, -17], [18, -7], [4, -5]], '#b56f43', { v: 0, cut: 0.4, ...chalk });
+  });
+  // two crumbs that were left over, on the side where his arm is not
+  for (const [x, y, r, v] of [[-40.6, -5.4, 8.6, 0.12], [-54, -1.4, 5, 0.05]]) { const q = h.piece([[x - r, y - r * 0.1], [x - r * 0.6, y - r * 0.8], [x + r * 0.2, y - r], [x + r * 0.9, y - r * 0.4], [x + r, y + r * 0.4], [x + r * 0.4, y + r * 0.9], [x - r * 0.6, y + r * 0.85]], EARTH, { v, lift: 1.8, edge: 0.8, ...chalk }); h.on(q, () => { h.flat([[x + r * 0.3, y - r * 1.2], [x + r * 0.45, y], [x - r * 0.1, y + r * 1.2], [x + r * 1.4, y + r * 1.2], [x + r * 1.4, y - r * 1.2]], WET, { v: 0.4, cut: 0.3 }); h.flat([[x - r, y - r * 0.2], [x - r * 0.5, y - r], [x + r * 0.2, y - r * 1.1], [x - r * 0.3, y - r * 0.4]], DRY, { v: 0, cut: 0.3 }); }); }
+});
+const FRAME = '#2f6f9c', SHADE = '#1f4d70', TYRE = '#26343a', STEEL = '#c4d2cd', HIDE = '#8a5733', WICKER = '#c79a5c';
+KIT.thing('drink.bicycle', { box: [-72, -96, 72, 8], seed: 18 }, h => {
+  const bar = (l, w, col, o) => h.piece(band(l, l.map(() => w)), col, { v: 0.08, lift: 1.4, edge: 0.7, ...o }), R = [40, -27], F = [-40, -27], B = [5, -25], S = [16, -62], H = [-23, -68], N = [-27, -56];
+  for (const [x, y] of [R, F]) {
+    for (let i = 0; i < 4; i++) { const a = 0.35 + (i * Math.PI) / 4, u = Math.cos(a) * 24, v = Math.sin(a) * 24; bar([[x - u, y - v], [x + u, y + v]], 1.7, STEEL, { v: 0.1, lift: 0.5, edge: 0.3 }); }
+    h.piece(ring(ell(x, y, 25, 25, 0, 40), 6.4), TYRE, { v: 0.12, lift: 2, edge: 0.8 });
+    h.dab(x, y, 4, 4, 0, STEEL, { v: 0, lift: 0.8, cut: 0.2 });
+  }
+  bar([[12, -26], [20, -10], [25, 3]], 3, STEEL, { v: -0.2 }); // the stand
+  bar([S, R], 4, SHADE); bar([B, R], 4.4, SHADE); // what goes to the back wheel
+  bar([B, [17.6, -70]], 5.4, FRAME); bar([S, H], 5.4, FRAME); bar([N, B], 6, FRAME);
+  bar([[-21, -76], N, [-33, -42], F], 5, FRAME);
+  h.dab(...B, 8, 8, 0, TYRE, { v: 0.2, lift: 1.4, cut: 0.3 }); h.dab(...B, 3.4, 3.4, 0, STEEL, { lift: 0, cut: 0.2 });
+  bar([B, [-3, -13]], 3.2, STEEL); h.piece([[-10, -13, 1], [3, -13.6, 1], [3, -9, 1], [-10, -8.6, 1]], TYRE, { v: 0.2, lift: 1, edge: 0.6 }); // one pedal
+  const s = h.piece([[3, -76], [12, -80], [27, -81], [34, -77], [31, -71], [18, -70.6], [8, -72]], HIDE, { v: 0.1, lift: 2, edge: 0.8 }); h.on(s, () => h.flat([[0, -73], [20, -74], [40, -76], [40, -60], [0, -60]], '#5f3a22', { v: 0.1, cut: 0.4 })); // the saddle
+  bar([[-21, -76], [-19, -84], [-10, -87], [-4, -83]], 4, STEEL, { v: 0 }); bar([[-12, -87], [-3, -82]], 5.4, HIDE, { v: 0.05 }); // the handlebar, and what one holds on to
+  const k = h.piece([[-56, -80, 1], [-25, -81, 1], [-29, -60, 1], [-33, -58], [-48, -58], [-52, -60, 1]], WICKER, { v: 0.05, lift: 2.4, ...chalk }); // the basket
+  h.on(k, () => { h.flat([[-36, -90], [-20, -90], [-20, -50], [-38, -50]], '#9a713c', { v: 0.15, cut: 0.4 }); for (const y of [-72, -65]) h.slit([[-58, y], [-40, y + 0.8], [-22, y]], 1.6, { col: '#7f5a2d' }); for (const x of [-48, -40.6, -33]) h.slit([[x, -80], [x + 1, -56]], 1.4, { col: '#7f5a2d' }); });
+  h.piece([[-58, -80, 1], [-57, -84.6, 1], [-24, -85.6, 1], [-23, -80.6, 1]], WICKER, { v: 0.25, lift: 1.4, edge: 0.7, ...chalk });
 });
 })(typeof self !== 'undefined' ? self : globalThis);

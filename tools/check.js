@@ -476,6 +476,7 @@ const fresh = () => {
     const held = names.match(/const HELD = [\s\S]*?\n {2}\};/)[0].match(/\['\w+'/g).map(t => t.slice(2, -1)),
       cut = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'workshop/paper/out/drinks.json'), 'utf8')).things;
     ok(held.includes('latte') && /marcos: \['latte'/.test(names), 'one of them has a latte, with ice');
+    ok(/natasha: \['clay'/.test(names) && /sam: \['bicycle'/.test(names), 'one has a ball of clay, and one a bicycle');
     for (const id of held) ok(cut['drink.' + id] && (id === 'negroni' || names.includes(`what === '${id}'`)), 'there is a picture of it: ' + id);
   }
   {
