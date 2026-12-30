@@ -477,6 +477,7 @@ const fresh = () => {
       cut = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'workshop/paper/out/drinks.json'), 'utf8')).things;
     ok(held.includes('latte') && /marcos: \['latte'/.test(names), 'one of them has a latte, with ice');
     ok(/natasha: \['clay'/.test(names) && /sam: \['bicycle'/.test(names), 'one has a ball of clay, and one a bicycle');
+    ok(/daniela: \['camera'/.test(names) && /gustavo: \['gi'/.test(names), 'one has a camera, and one a suit for karate');
     for (const id of held) ok(cut['drink.' + id] && (id === 'negroni' || names.includes(`what === '${id}'`)), 'there is a picture of it: ' + id);
   }
   {

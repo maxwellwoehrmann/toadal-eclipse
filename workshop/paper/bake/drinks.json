@@ -6,5 +6,7 @@
  {"id":"drink.monstera","px":76.16},
  {"id":"drink.latte","px":76.16},
  {"id":"drink.clay","px":59.36},
- {"id":"drink.bicycle","px":80.64}
+ {"id":"drink.bicycle","px":80.64},
+ {"id":"drink.camera","px":64.96},
+ {"id":"drink.gi","px":58.24}
 ]

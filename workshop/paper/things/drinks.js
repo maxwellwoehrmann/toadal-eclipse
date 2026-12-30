@@ -3,6 +3,8 @@
      drink.latte     an iced latte in a tall glass: the milk below, the coffee sinking into it, two pieces of ice and a straw
      drink.clay      nor to drink: a ball of clay, with somebody's thumb in it. Two crumbs were left over
      drink.bicycle   a small bicycle with a basket, on its stand. It looks to the left, and one can see through its wheels
+     drink.camera    a camera that takes film, and the film
+     drink.gi        a karate suit, folded, with a black belt round it
      drink.capybara  not a drink: a very young capybara who sits there and looks to the left, with a satsuma on its head. frames: awake, and with its eye shut
      drink.fox       nor is this: a fox, asleep, with her nose under her tail. frames: her side goes up and down (0, 1, 2), and one ear has heard something
      drink.monstera  a small monstera in a clay pot, that stands beside him. Few leaves, and large ones, or nobody can see the slits on a telephone */
@@ -170,5 +172,41 @@ KIT.thing('drink.bicycle', { box: [-72, -96, 72, 8], seed: 18 }, h => {
   const k = h.piece([[-56, -80, 1], [-25, -81, 1], [-29, -60, 1], [-33, -58], [-48, -58], [-52, -60, 1]], WICKER, { v: 0.05, lift: 2.4, ...chalk }); // the basket
   h.on(k, () => { h.flat([[-36, -90], [-20, -90], [-20, -50], [-38, -50]], '#9a713c', { v: 0.15, cut: 0.4 }); for (const y of [-72, -65]) h.slit([[-58, y], [-40, y + 0.8], [-22, y]], 1.6, { col: '#7f5a2d' }); for (const x of [-48, -40.6, -33]) h.slit([[x, -80], [x + 1, -56]], 1.4, { col: '#7f5a2d' }); });
   h.piece([[-58, -80, 1], [-57, -84.6, 1], [-24, -85.6, 1], [-23, -80.6, 1]], WICKER, { v: 0.25, lift: 1.4, edge: 0.7, ...chalk });
+});
+const LEATHER = '#2b3338', CHROME = '#cfd8d0', DULL = '#98a8a3';
+KIT.thing('drink.camera', { box: [-68, -76, 48, 8], seed: 19 }, h => {
+  // the film, in its tin, on the side where his arm is not
+  const t = h.piece([[-62, -22, 1], [-43, -22, 1], [-43, 4], [-52, 6], [-62, 4]], '#c4553a', { v: 0.08, lift: 2, edge: 0.8 }); h.on(t, () => { h.flat([[-49, -30], [-49, 10], [-40, 10], [-40, -30]], '#94402c', { v: 0.2, cut: 0.4 }); h.flat([[-66, -14], [-40, -14], [-40, -6], [-66, -6]], '#efe4c4', { cut: 0.3 }); });
+  h.piece([[-64, -25, 1], [-41, -25, 1], [-41, -20.6, 1], [-64, -20.6, 1]], LEATHER, { v: 0.1, lift: 1, edge: 0.6 }); h.piece([[-56, -30, 1], [-49, -30, 1], [-49, -25, 1], [-56, -25, 1]], LEATHER, { v: 0.2, lift: 0.6, edge: 0.4 });
+  // what one turns and presses, behind the top
+  for (const [x, y, w, k] of [[-24, -62, 13, 7], [20, -61, 15, 6], [34, -62.6, 6, 8]]) h.piece([[x - w / 2, y - k / 2, 1], [x + w / 2, y - k / 2, 1], [x + w / 2, y + k / 2 + 2, 1], [x - w / 2, y + k / 2 + 2, 1]], DULL, { v: 0.15, lift: 1.2, edge: 0.6 });
+  // the hump with the prism, the top of bright metal, and the leather
+  h.piece([[-15, -56, 1], [-9, -71, 1], [9, -71, 1], [15, -56, 1]], CHROME, { v: 0.02, lift: 2, edge: 0.8 }); h.flat([[-6, -68, 1], [6, -68, 1], [8, -60, 1], [-8, -60, 1]], LEATHER, { v: 0.1, cut: 0.4 });
+  const b = h.piece([[-40, -54], [-37, -58, 1], [38, -58, 1], [42, -54], [42, -1], [39, 3], [-37, 3], [-40, -1]], LEATHER, { v: 0.06, lift: 3, ...chalk });
+  h.on(b, () => {
+    h.flat([[-50, -66], [50, -66], [50, -43], [-50, -43.6]], CHROME, { v: 0.06, cut: 0.5 }); h.flat([[30, -70], [27, -43], [50, -43], [50, -70]], DULL, { v: 0.1, cut: 0.4 });
+    h.flat([[-50, -4], [50, -3.6], [50, 8], [-50, 8]], DULL, { v: 0.15, cut: 0.4 }); h.flat([[33, -43], [30, -4], [50, -4], [50, -43]], '#1b2226', { v: 0.1, cut: 0.3 });
+    h.flat([[-34, -54, 1], [-22, -54, 1], [-22, -47, 1], [-34, -47, 1]], '#3c6e74', { v: -0.1, cut: 0.4 }); h.dab(28, -50.6, 3, 3, 0, '#c8452f', { v: 0, lift: 0, cut: 0.3 });
+  });
+  // the lens: hoop in hoop, and a piece of sky in it
+  h.dab(1, -25, 24, 24, 0, DULL, { v: 0.05, lift: 3, cut: 0.6 }); h.dab(1, -25, 20.4, 20.4, 0, LEATHER, { v: 0.05, lift: 0.8, cut: 0.4 }); h.dab(1, -25, 15.6, 15.6, 0, '#4a5a5e', { v: 0.05, lift: 0, cut: 0.4 });
+  h.dab(1, -25, 12.6, 12.6, 0, '#14202a', { v: 0.1, lift: 0, cut: 0.4 }); h.dab(2.4, -22.6, 8.4, 8, 0, '#24566a', { v: 0.1, lift: 0, cut: 0.3 }); h.dab(-3.6, -30.4, 4.6, 3.2, -38, '#cfe6e2', { v: 0, lift: 0, cut: 0.2 }); h.dab(6, -19, 2, 1.6, -38, '#8fc0bf', { v: 0, lift: 0, cut: 0.2 });
+});
+const COTTON = '#f7f2e4', FOLD = '#d5ccb6', CREASE = '#a89f8a', BELT = '#23282c', BELT2 = '#3b444a';
+KIT.thing('drink.gi', { box: [-52, -66, 52, 9], seed: 20 }, h => {
+  // the trousers at the bottom, folded twice
+  for (const [y, k, v] of [[-7, 45, 0.1], [-16, 46.4, 0.05]]) { const q = h.piece([[-k, y - 5], [-k + 4, y - 9], [k - 4, y - 9], [k, y - 4], [k - 1, y + 7], [k - 5, y + 12], [-k + 5, y + 12], [-k, y + 7]], COTTON, { v, lift: 2.4, ...chalk }); h.on(q, () => { h.flat([[-60, y + 8.4], [60, y + 7.6], [60, y + 20], [-60, y + 20]], FOLD, { v: 0.1, cut: 0.4 }); h.flat([[k - 12, y - 14], [k - 14, y + 14], [k + 9, y + 14], [k + 9, y - 14]], FOLD, { v: 0.2, cut: 0.3 }); }); }
+  // and the jacket on top, folded so that one sees how it is worn: one side over the other
+  const j = h.piece([[-44, -24], [-45, -48], [-40, -56], [-20, -60], [-12, -61, 1], [0, -57], [12, -61, 1], [22, -60], [40, -56], [45, -47], [44, -24], [38, -19], [-38, -19]], COTTON, { v: 0.02, lift: 3, ...chalk });
+  h.on(j, () => {
+    h.flat([[30, -70], [26, -46], [31, -10], [60, -10], [60, -70]], FOLD, { v: 0.08, cut: 0.5, ...chalk }); h.flat([[-50, -21.4], [50, -22], [50, -10], [-50, -10]], FOLD, { v: 0.15, cut: 0.4 });
+    h.flat([[-12, -66, 1], [12, -66, 1], [1, -45, 1]], CREASE, { v: 0.3, cut: 0.4 }); // the neck
+    h.slit([[-33, -57], [-30, -44], [-32, -30]], 1.6, { col: FOLD }); });
+  // the two collars
+  h.piece(band([[13, -61.4], [2, -42], [-9, -19]], [8, 8.6, 8.6], { ends: [0, 0] }), COTTON, { v: 0.1, lift: 1.4, edge: 0.7, ...chalk }); h.piece(band([[-13, -61.4], [0, -42], [13, -19]], [8, 8.6, 8.6], { ends: [0, 0] }), COTTON, { v: 0, lift: 1.8, edge: 0.7, ...chalk });
+  // the belt goes round all of it, with the knot in front and the two ends hanging down
+  const g = h.piece([[-48, -33, 1], [48, -34, 1], [48.4, -22.6, 1], [-48, -21.6, 1]], BELT, { v: 0.05, lift: 2.6, edge: 0.8 }); h.on(g, () => { h.slit([[-50, -27.4], [0, -28], [50, -28.4]], 1.2, { col: BELT2 }); });
+  for (const [l, v] of [[[[-3, -27], [-13, -13], [-21, 4]], 0.12], [[[3, -27], [11, -12], [16, 6]], 0]]) { h.piece(band(l, [9, 10, 10.6], { ends: [0, 0] }), BELT, { v, lift: 2.2, edge: 0.8 }); h.slit([l[0], l[1], [l[2][0] * 0.94, l[2][1] - 3]], 1.2, { col: BELT2 }); }
+  h.piece(band([[-8.6, -34], [8.6, -21.6]], [12, 12], { ends: [0.4, 0.4] }), BELT2, { v: 0.12, lift: 2.2, edge: 0.8 });
 });
 })(typeof self !== 'undefined' ? self : globalThis);
