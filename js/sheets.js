@@ -167,7 +167,7 @@
     // So much may lie about without anybody being at work on it. A screen that one touches belongs to something with little room; on a desk there is plenty.
     TOUCHED = ((root.navigator && root.navigator.maxTouchPoints) || 0) > 0,
     ROOMY = () => (phone() ? 45 : TOUCHED ? 90 : 240) * MB,
-    SMALL = 1.6 * MB, // for these it is not worth it
+    SMALL = 2 * MB, // for these it is not worth it
     sizeOf = p => (p.width || 0) * (p.height || 0) * 4,
     naps = { up: 0, down: 0, rushed: {} }; // for the tests
   let beat = 0, // seconds, but only those in which somebody could see the pond

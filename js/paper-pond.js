@@ -109,7 +109,7 @@
   function dry() {
     const now = root.performance.now();
     for (const [key, p] of dyed) {
-      if (now - p.at < 3000) break;
+      if (now - p.at < 1000) break;
       dyed.delete(key);
     }
   }
