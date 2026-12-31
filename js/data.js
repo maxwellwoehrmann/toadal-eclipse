@@ -31,6 +31,18 @@
     MIDGES: 14, // what all the midges of one evening are worth between them, in seconds of flies
     MIDGES_ALL: 6, // and a little more if you get nearly all of them
     PAST: [6, 12], // all nine of a fly-past, and all nine on one lick
+    // What is given is so many seconds of flies (core.js, gift), but never more than this share of what the life has eaten so far, or least flies. After so many lives (from)
+    // it is so much more with every life, up to most of it, and after the first Moon it is moon times as much.
+    GIFT: { share: 0.5, least: 20, from: 5, more: 0.1, most: 2, moon: 3 },
+    // What turns up for whoever is there. secs: what it is worth. caught, toads, after: not before so many flies, toads and seconds. first, every: until the first one, and
+    // from one to the next, in seconds of the clock it goes by. The page shows them, tools/bot.js takes them, and both go by core.js.
+    PASTS: { caught: 150, first: 100, every: [170, 260] },
+    BETS: { secs: 8, caught: 400, toads: 10, every: [150, 210] },
+    WALL: { secs: 45, caught: 250, after: 420, first: 20, every: [300, 620] },
+    PARCEL: { secs: 120, least: 25, caught: 60, after: 210 },
+    FIRST: { gold: 105, caught: 30, rain: 290, wet: 38 }, // the first golden fly and the first rain, if they have not come by themselves
+    DUSK: 60, // flies of your own until the midges have heard of you
+    OVER: 5, // seconds that everything lies on its back when you have burped
     SPAWN: { k: 10, pow: 0.15 },
     SPAWN_EACH: 0.015,
     MARK_BONUS: 1.26,
@@ -1244,7 +1256,7 @@
       weight: 10,
       secs: 40,
       catches: 15,
-      text: 'Forty seconds of everything, at once.',
+      text: 'A good helping of everything, at once.',
       joke: 'The Egyptians wore them as jewellery. Not this one.'
     },
     {
@@ -1316,7 +1328,7 @@
       secs: 55,
       stay: 0.7,
       need: ['made', 400 * K],
-      text: 'Nearly a minute of flies in a bag. In a hurry.',
+      text: 'A large bag of flies. In a hurry.',
       joke: 'Some of them dress as bees. This one did not think it through.'
     },
     {
@@ -1369,7 +1381,7 @@
       does: 'warp',
       secs: 150,
       need: ['metas', 1],
-      text: 'Pays what the pond makes in two and a half minutes.',
+      text: 'Brings the flies the pond would have caught later. It still catches them later.',
       joke: 'Not a real insect. The field guide is standing firm.'
     },
     {
@@ -1390,7 +1402,7 @@
       secs: 210,
       stay: 1.7,
       need: ['metas', 2],
-      text: 'Takes eight licks. Three and a half minutes of flies inside.',
+      text: 'Takes eight licks. There are a great many flies inside.',
       joke: 'An impostor. It is not happy about flying either.'
     },
     {
@@ -1401,7 +1413,7 @@
       secs: 600,
       stay: 2,
       need: ['metas', 3],
-      text: 'Takes twenty licks. Rules over ten minutes of flies.',
+      text: 'Takes twenty licks. Nobody brings more flies than he does.',
       joke: 'In the old books he is called Beelzebub. He prefers Keith.'
     }
   ];

@@ -1204,7 +1204,7 @@
       ? 'One more stretch, free.'
       : p.longer
         ? `${p.of.map(b => X.BUFF[b].name.split(':')[0]).join(' and ')} ${p.of.length > 1 ? 'last' : 'lasts'} ${p.longer} seconds longer.`
-        : `Another ${p.secs} seconds of flies.`;
+        : `${p.secs < 60 ? 'Some' : 'A great many'} more flies on top.`; // how many depends on the pond (core.js, gift)
   const who = id => X.SPECIAL[id].name;
   P.page = L => {
     const { el, esc, paint } = TE.ui,

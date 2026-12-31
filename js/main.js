@@ -272,7 +272,7 @@
   }; // which year's parcel, if there is one
   let cameAt = -1e9;
   function calendar() {
-    if (S.life.caught < 60 || S.life.secs < 210 || S.flags.egg) return;
+    if (S.life.caught < X.PARCEL.caught || S.life.secs < X.PARCEL.after || S.flags.egg) return;
     const come = !!season() && S.flags.parcel !== season();
     if (!come) {
       delete S.flags.parcelDay; // next year's has a tomorrow of its own
@@ -306,9 +306,8 @@
     delete S.flags.parcelRead;
     V.parcel = '';
     const [bx, by] = V.parcelAt();
-    const n = Math.max(25, Math.floor(g.seconds(120))),
+    const n = g.parcel(),
       h = V.hero;
-    g.gain(n);
     A.sfx('gold');
     V.burst(bx, by - h.size * 0.1, 26, ['#8cc466', '#e2c069', '#fff6d6', '#6fae4f'], 1.3, 1.5);
     U.travel(n, bx, by - h.size * 0.4);
@@ -353,11 +352,7 @@
         break;
       }
     TE.chase.look(); // is it time for the one with the bent wing?
-    if (!S.flags.gold1 && S.run.secs > 105 && L.caught >= 30) {
-      S.flags.gold1 = 1;
-      if (!S.specials.length) g.spawnSpecial('gold');
-    }
-    if (!S.flags.rain && S.run.secs > 290 && L.metas === 0) g.rain(38);
+    g.firsts();
     if (L.metas && !S.run.broody && D.spawnNow >= S.laid * 0.5) {
       S.run.broody = 1;
       voice(TE.text.BROODY[(L.metas - 1) % TE.text.BROODY.length], { p: 2, keep: 1 });
@@ -369,14 +364,7 @@
       deliver();
     }
     // something on the wall
-    if (!wallFly && L.caught >= 250 && L.secs > 420 && stage === 2) {
-      // counted in time you have spent here, whichever life it is, and it goes on from where it was the next time you look in
-      if (!S.flags.wallAt) S.flags.wallAt = L.secs + (L.wall ? rnd(300, 620) : 20);
-      else if (L.secs > S.flags.wallAt && U.tab === 'pond' && !document.querySelector('dialog')) {
-        S.flags.wallAt = 0;
-        landOnWall();
-      }
-    }
+    if (!wallFly && stage === 2 && g.toWall(U.tab === 'pond' && !document.querySelector('dialog'))) landOnWall();
     if (performance.now() > quietAt && quietAt && performance.now() - U.spoke() < 20000) quietAt = performance.now() + 8000; // it is not quiet yet
     else if (performance.now() > quietAt) {
       if (quietAt) {

@@ -2723,12 +2723,115 @@ seed = dice;
   const drain = fs.readFileSync(J('ponds-a.js'), 'utf8');
   ok(/S\.moon\.x = lerp\(0\.64, 0\.79, clamp\(\(S\.W - 430\)/.test(fs.readFileSync(J('scene.js'), 'utf8')) && (drain.match(/moonAt\(\)/g) || []).length === 2 && !/[*-] 0\.79\b/.test(drain), 'the skyline follows the Moon');
 }
+// 10b. What is given (core.js, gift): never more than half of what the life has eaten, and late it is more seconds of flies.
+{
+  const at = (metas, made, eclipses = 0) => {
+      const g = fresh(),
+        S = g.state;
+      Object.assign(S.life, { metas, eclipses, caught: 1000 });
+      S.toads.common = 40;
+      S.run.made = made;
+      S.flags.gold1 = 1;
+      S.nextSpecial = 1e9;
+      g.recalc();
+      return g;
+    },
+    LOTS = 1e12,
+    times = (metas, eclipses) => {
+      const g = at(metas, LOTS, eclipses);
+      return g.gift(10) / g.seconds(10);
+    };
+  for (const [life, k] of [[1, 1], [2, 1], [6, 1], [7, 1.1], [11, 1.5], [16, 2], [17, 2], [60, 2]]) ok(Math.abs(times(life - 1, 0) - k) < 1e-9, `in life ${life} a gift is ${times(life - 1, 0)} times what it says, and not ${k}`);
+  ok(times(0, 1) === X.GIFT.moon && times(40, 9) === X.GIFT.moon && X.GIFT.moon > X.GIFT.most, 'and after the first Moon it is more than ever before');
+  // Everybody who gives goes by it.
+  const pays = {
+    'a golden fly': g => (g.wrap({ type: 'gold' }), g.unwrap(0).n - 15 * g.derived.click * (1 + g.derived.streakStep)),
+    'a robber fly': g => (g.wrap({ type: 'robber' }), g.unwrap(0).n),
+    'a time fly': g => (g.wrap({ type: 'time' }), g.unwrap(0).n),
+    'the lord of the flies': g => (g.wrap({ type: 'lord' }), g.unwrap(0).n),
+    'a pair': g => {
+      let n = 0;
+      g.on('pair', r => (n = r.n));
+      for (const type of ['house', 'fire']) (g.state.web = [{ type }]), g.unwrap(0);
+      return n;
+    },
+    'the fly on the wall': g => g.wall(),
+    'a mouthful of midges': g => g.mouthful(500),
+    'a bet': g => g.bonus(500),
+    'the parcel': g => g.parcel()
+  };
+  for (const [who, take] of Object.entries(pays)) {
+    const poor = at(0, 100),
+      n = take(poor);
+    ok(n > 40 && n <= 66, `${who} brings half of what there has been, and not ${n.toFixed(1)} flies of a hundred`);
+    ok(poor.state.run.made >= 100 + Math.floor(n) - 1, who + ' is counted');
+    const g = at(0, LOTS),
+      late = at(15, LOTS),
+      a = take(g),
+      b = take(late),
+      k = late.seconds(1) / g.seconds(1);
+    ok(a > 0 && Math.abs(b / a / k - 2) < 0.12, `${who} is worth twice as many seconds in life 16: ${(b / a / k).toFixed(2)}`);
+  }
+  {
+    const g = at(0, 0);
+    ok(g.gift(1e6) === X.GIFT.least && g.wall() === 20, 'and there is something for somebody who has nothing yet');
+  }
+  // The Croak and the abilities are not given. They pay what they say, in any life.
+  {
+    const croak = metas => {
+      const g = at(metas, 1);
+      g.state.up.croak1 = 1;
+      g.recalc();
+      let n = 0;
+      g.on('croak', p => (n = p.n));
+      g.croak();
+      return n / g.seconds(1);
+    };
+    ok(croak(0) > 12 && Math.abs(croak(0) - croak(20)) < 1, 'the Croak pays the same seconds early and late, and does not care what has been eaten');
+  }
+  // Nothing promises so many seconds of flies any more, unless it keeps to it.
+  for (const q of X.SPECIALS) if (q.secs) ok(!/second|minute/.test(q.text), q.id + ' promises a time: ' + q.text);
+  ok(!/seconds of flies/.test(fs.readFileSync(J('pairs.js'), 'utf8')), 'and so do the pairs');
+
+  // What turns up for whoever is there goes by the same clock on the page and for the bot.
+  const g = at(0, LOTS),
+    S = g.state;
+  S.life.secs = 419;
+  ok(!g.toWall(true) && !S.flags.wallAt, 'nobody is on the wall in the first seven minutes');
+  S.life.secs = 421;
+  ok(!g.toWall(true) && Math.abs(S.flags.wallAt - 441) < 1e-9, 'and then after twenty seconds');
+  S.life.secs = 442;
+  ok(!g.toWall(false) && S.flags.wallAt && g.toWall(true) && !S.flags.wallAt, 'it waits until there is room on the wall');
+  g.wall();
+  g.toWall(true);
+  ok(S.flags.wallAt >= 442 + 300 && S.flags.wallAt <= 442 + 620, 'the next one takes five to ten minutes');
+  const h = fresh();
+  h.state.life.caught = 30;
+  h.state.nextSpecial = 1e9;
+  h.state.run.secs = 104;
+  h.firsts();
+  ok(!h.state.specials.length, 'not yet');
+  h.state.run.secs = 106;
+  h.firsts();
+  h.firsts();
+  ok(h.state.specials.length === 1 && h.state.specials[0].type === 'gold', 'the first golden fly comes once');
+  h.state.run.secs = 291;
+  h.firsts();
+  ok(h.state.rain.left === 38 && h.state.flags.rain, 'and so does the first rain');
+  const main = fs.readFileSync(J('main.js'), 'utf8'),
+    swarms = fs.readFileSync(J('swarms.js'), 'utf8'),
+    bets = fs.readFileSync(J('bets.js'), 'utf8'),
+    bot = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8');
+  ok(/g\.toWall\(/.test(main) && /g\.firsts\(\)/.test(main) && /g\.parcel\(\)/.test(main) && /mayPast\(\)/.test(swarms) && /X\.PASTS\.every/.test(swarms) && /mayBet\(\)/.test(bets) && /DATA|data\.BETS/.test(bets), 'the page asks the rules');
+  for (const k of ["'text'", 'g.toWall(', 'g.firsts()', 'g.mayPast()', 'g.mayBet()', 'g.mouthful(', 'X.PASTS.every', 'X.BETS.every']) ok(bot.includes(k), 'the bot leaves something out: ' + k);
+}
 // 11. What happens in the sky: js/swarms.js moves it about, but what it is worth is decided here.
 {
   const g = fresh(),
     S = g.state;
   S.toads.common = 40;
   S.flags.bent = 1;
+  S.run.made = 1e9;
   g.recalc();
   const one = g.seconds(1),
     a = S.flies,

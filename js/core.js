@@ -653,7 +653,7 @@
     }
     // A mouthful of something too small to be counted. It is worth so many seconds of what the pond makes.
     function mouthful(secs) {
-      const n = Math.max(1, Math.round(seconds(secs)));
+      const n = Math.max(1, Math.round(gift(secs)));
       chew();
       gain(n);
       S.run.hand += n;
@@ -719,6 +719,11 @@
       return s;
     }
     const seconds = s => Math.max(D.income, D.click * 1.2) * s;
+    // What you are given: by an odd fly that pays at once, two that belong together, the one on the wall, midges, nine in a row, a bet, a rock, a parcel. Early in a life it is
+    // never more than half of what the life has eaten, or one fly would be worth more than all the others. Late it is more seconds, because a tongue that sweeps catches a good
+    // deal more in one than seconds() knows about. The Croak and the abilities are not given, they are yours, and pay what they say.
+    const luckier = () => (S.life.eclipses ? X.GIFT.moon : clamp(1 + X.GIFT.more * (S.life.metas - X.GIFT.from), 1, X.GIFT.most)),
+      gift = s => Math.min(seconds(s) * luckier(), Math.max(X.GIFT.least, X.GIFT.share * S.run.made));
     function buff(id, secs, plain) {
       S.buffs[id] = Math.max(S.buffs[id] || 0, secs * (plain ? 1 : x('buff.time')));
       touch();
@@ -747,8 +752,8 @@
       const k = x('special.power') * (byHand ? 1 : 0.5);
       let luck = true;
       if (q.does === 'maybe') luck = Math.random() < 0.5;
-      if (q.secs && luck) n += seconds(q.secs) * k;
-      if (q.catches) n += D.click * streakMult() * q.catches * k;
+      if (q.secs && luck) n += gift(q.secs * k);
+      if (q.catches) n += D.click * streakMult() * q.catches * k * luckier();
       if (q.buff) buff(q.buff, q.time * (byHand ? 1 : 0.5));
       if (s.ate) n += s.ate * 3 * k;
       if (q.does === 'toad') {
@@ -805,7 +810,7 @@
         for (const b of p.of) S.buffs[b] = (S.buffs[b] || 0) + r.longer;
       }
       if (!r.lift && !r.longer) {
-        r.n = Math.max(1, Math.floor(seconds(p.secs || 60) * x('special.power')));
+        r.n = Math.max(1, Math.floor(gift((p.secs || 60) * x('special.power'))));
         gain(r.n);
         S.run.hand += r.n;
       }
@@ -847,12 +852,44 @@
     }
     // A fly has landed on the wrong side of the glass.
     function wall() {
-      const n = Math.max(20, Math.floor(seconds(45)));
+      const n = Math.max(20, Math.floor(gift(X.WALL.secs)));
       gain(n);
       S.life.wall++;
       S.quiet = 0;
       if (S.life.wall >= 5) giveHat('boot');
       emit('wall', n);
+      return n;
+    }
+
+    /* ---------- what turns up for whoever is there ---------- */
+    // The page shows these and tools/bot.js takes them. When they come is said here and nowhere else, so that both play the same game.
+    const within = ([a, b]) => a + Math.random() * (b - a);
+    // Is there a fly on the wall now? It goes by the time you have spent here, whichever life it is, and on from where it was the next time you look in.
+    // free: could one land there just now? If not, it waits.
+    function toWall(free) {
+      const L = S.life;
+      if (L.caught < X.WALL.caught || !(L.secs > X.WALL.after)) return false;
+      if (!S.flags.wallAt) S.flags.wallAt = L.secs + (L.wall ? within(X.WALL.every) : X.WALL.first);
+      else if (L.secs > S.flags.wallAt && free) {
+        S.flags.wallAt = 0;
+        return true;
+      }
+      return false;
+    }
+    // Somebody is catching, so nine of them may come over. And: is there anybody here who would bet?
+    const mayPast = () => S.quiet < 5 && D.sweep && canLick() && S.life.caught > X.PASTS.caught,
+      mayBet = () => S.life.caught >= X.BETS.caught && D.total >= X.BETS.toads;
+    // Nobody should have to wait for the first golden fly, or for the first rain.
+    function firsts() {
+      if (!S.flags.gold1 && S.run.secs > X.FIRST.gold && S.life.caught >= X.FIRST.caught) {
+        S.flags.gold1 = 1;
+        if (!S.specials.length) spawnSpecial('gold');
+      }
+      if (!S.flags.rain && S.run.secs > X.FIRST.rain && S.life.metas === 0) rain(X.FIRST.wet);
+    }
+    function parcel() {
+      const n = Math.max(X.PARCEL.least, Math.floor(gift(X.PARCEL.secs)));
+      gain(n);
       return n;
     }
 
@@ -1323,7 +1360,7 @@
         if (q.does === 'rain' && x('never.rain') === 1) rain(30);
         if (q.does === 'croak') S.croak = 0;
         if (q.does === 'rock') {
-          gain(Math.floor(seconds(120)));
+          gain(Math.floor(gift(120)));
           buff('awake', 20, true);
         }
         if (q.does === 'dark') for (let i = 0; i < 3; i++) spawnSpecial('fire');
@@ -1493,9 +1530,9 @@
       goalCost,
       refund,
       catchFly,
-      // so many seconds of what the pond makes, paid at once
+      // so many seconds of what the pond makes, given at once
       bonus: s => {
-        const n = Math.max(1, Math.floor(seconds(s)));
+        const n = Math.max(1, Math.floor(gift(s)));
         gain(n);
         return n;
       },
@@ -1510,6 +1547,12 @@
       spawnSpecial,
       buff,
       wall,
+      toWall,
+      mayPast,
+      mayBet,
+      firsts,
+      parcel,
+      gift,
       croak,
       thaw,
       rain,

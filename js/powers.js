@@ -1232,7 +1232,7 @@
   // You fill up as you go. When a streak stops there is a small burp, and when you are full there is a large one.
   const WIND = 0.32, // how long you breathe in for
     LAST = 0.85, // from here on you can feel it coming
-    OVER = 5; // how long they stay upside down
+    OVER = TE.data.OVER; // how long they stay upside down
   let B = null,
     rush = null,
     thin = 0,
