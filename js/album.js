@@ -37,7 +37,7 @@
         ? say(X.TOAD[id].name + '.', 'There has not been a rare one yet.')
         : say('Somebody you have not met.', 'Boxes only have kinds in them that you know.'),
     // how rare, and how many of those
-    tier: (q, n) => say(q.name + '.', `You have had ${n}. In charge, it makes its kind catch ${Math.round((q.lead - 1) * 100)}% more.`),
+    tier: (q, n) => say(q.name + '.', `You have had ${n}. In charge, it makes its kind catch ${Math.round((q.lead * TE.game.derived.x('lead.power') - 1) * 100)}% more.`),
     noTier: q =>
       say(NOT, q.weight ? 'The more flies you pour into a box, the better the odds.' : 'These are never in a box. They only ever come out of an egg.'),
     blood: q => say(q.name + '.', q.does) + real(X.FACTS[q.id]),

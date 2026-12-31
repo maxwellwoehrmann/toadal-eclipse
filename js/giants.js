@@ -1940,7 +1940,8 @@
   }
   // What it catches from now on.
   function count(q, big) {
-    const n = G().derived.toad[q.id] ? G().derived.toad[q.id].giga : 0,
+    const d = G().derived.toad[q.id],
+      n = d ? d.giga * d.ice : 0,
       U = V.U,
       y = q.base - (tall(q) - q.hide) * q.size - U * 0.03;
     if (q.id === 'surinam') return V.pop(q.x, y, `${TE.fmt(G().derived.births)} toads a second`, { size: U * 0.05, col: GOLD, life: 2.8, rise: 0.02, need: true });
@@ -2651,7 +2652,7 @@
     }
     if (g) {
       const d = G().derived;
-      set(one, id === 'surinam' ? `One giga frog: ${TE.fmt(d.births)} more toads a second` : `One giga frog: ${TE.fmt(d.toad[id].giga)} a second`);
+      set(one, id === 'surinam' ? `One giga frog: ${TE.fmt(d.births)} more toads a second` : `One giga frog: ${TE.fmt(d.toad[id].giga * d.toad[id].ice)} a second`);
     }
     // on the way to one, or to the next one
     const shown = have > 0 && (have >= X.GROWN || !!g || !!inCharge[id]);

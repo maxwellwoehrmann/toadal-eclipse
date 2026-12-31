@@ -205,7 +205,7 @@
       if (S.hats.boot) apply(X.HAT.boot.fx, 1, 'hat', X.HAT.boot); // a boot is no use on your head, so it does not have to be there
       if (X.BODY[S.body]) apply(X.BODY[S.body].fx, 1, 'body', X.BODY[S.body]);
       if (X.POND[S.pond]) apply(X.POND[S.pond].fx, 1, 'pond', X.POND[S.pond]);
-      for (const q of X.PONDS) for (let i = 0; i < (S.stars[q.id] || 0); i++) if (q.stars[i] && q.stars[i].fx) apply(q.stars[i].fx, 1, 'pond', q);
+      for (const q of X.PONDS) for (let i = 0; i < (S.stars[q.id] || 0); i++) if (q.stars[i] && q.stars[i].fx) apply(q.stars[i].fx, 1, 'star', q);
       for (const m of LASTING) if (S.marks[m.id]) apply(m.fx, 1, 'mark', m);
       const mine = x('hand'),
         itself = add('reflex');
@@ -280,11 +280,11 @@
           each = plain * Math.pow(2, steps(own)),
           knows = plain * Math.pow(2, Math.max(steps(own), big.k)),
           giga = big.n ? plain * Math.pow(2, big.k) * big.n * x('giga.power') + copies * (knows - (here ? each : 0)) : 0,
-          tot = each * n + giga;
-        D.toad[id] = { n, own, free: n - own, each, total: tot, giga, next: nextStep(own), rule };
+          tot = each * n + giga,
+          ice = id === 'wood' ? 2 * x('thaw.power') : allIce ? 2 : 1; // what has been in the ice comes out as more than went in. total and giga are before that
+        D.toad[id] = { n, own, free: n - own, each, total: tot, giga, ice, next: nextStep(own), rule };
         total += crowd;
-        if (id === 'wood') store += tot * 2 * x('thaw.power');
-        else if (allIce) store += tot * 2;
+        if (id === 'wood' || allIce) store += tot * ice;
         else per += tot;
       }
       D.total = total + S.axo;
