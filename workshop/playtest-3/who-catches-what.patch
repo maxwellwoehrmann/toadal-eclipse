@@ -1,0 +1,573 @@
+diff -ruN a/js/core.js js/core.js
+--- a/js/core.js	2026-12-31 01:49:58.277355794 +0000
++++ js/core.js	2026-12-31 03:40:24.765370850 +0000
+@@ -162,7 +162,9 @@
+       sum = {};
+     const x = k => (mul[k] === undefined ? 1 : mul[k]),
+       add = k => sum[k] || 0;
+-    function apply(fx, times = 1) {
++    let book = null; // when somebody asks why: whatever is multiplied in is written down in the same breath, so the two cannot disagree
++    function apply(fx, times = 1, what = '', who = null) {
++      if (fx && book) for (const [k, op, v] of fx) book.push({ k, op, v: op === 'x' ? (times === 1 ? v : Math.pow(v, times)) : v * times, what, who });
+       if (fx)
+         for (const [k, op, v] of fx)
+           if (op === 'x') mul[k] = (mul[k] === undefined ? 1 : mul[k]) * (times === 1 ? v : Math.pow(v, times));
+@@ -197,34 +199,34 @@
+       dirty = false;
+       mul = {};
+       sum = {};
+-      for (const u of X.UPGRADES) if (owned(u)) apply(u.fx);
+-      for (const q of X.GENES) if (S.genes[q.id]) apply(q.fx, S.genes[q.id]);
+-      for (const h of S.worn) if (X.HAT[h] && h !== 'boot') apply(X.HAT[h].fx);
+-      if (S.hats.boot) apply(X.HAT.boot.fx); // a boot is no use on your head, so it does not have to be there
+-      if (X.BODY[S.body]) apply(X.BODY[S.body].fx);
+-      if (X.POND[S.pond]) apply(X.POND[S.pond].fx);
+-      for (const q of X.PONDS) for (let i = 0; i < (S.stars[q.id] || 0); i++) if (q.stars[i] && q.stars[i].fx) apply(q.stars[i].fx);
+-      for (const m of LASTING) if (S.marks[m.id]) apply(m.fx);
++      for (const u of X.UPGRADES) if (owned(u)) apply(u.fx, 1, 'up', u);
++      for (const q of X.GENES) if (S.genes[q.id]) apply(q.fx, S.genes[q.id], 'gene', q);
++      for (const h of S.worn) if (X.HAT[h] && h !== 'boot') apply(X.HAT[h].fx, 1, 'hat', X.HAT[h]);
++      if (S.hats.boot) apply(X.HAT.boot.fx, 1, 'hat', X.HAT.boot); // a boot is no use on your head, so it does not have to be there
++      if (X.BODY[S.body]) apply(X.BODY[S.body].fx, 1, 'body', X.BODY[S.body]);
++      if (X.POND[S.pond]) apply(X.POND[S.pond].fx, 1, 'pond', X.POND[S.pond]);
++      for (const q of X.PONDS) for (let i = 0; i < (S.stars[q.id] || 0); i++) if (q.stars[i] && q.stars[i].fx) apply(q.stars[i].fx, 1, 'pond', q);
++      for (const m of LASTING) if (S.marks[m.id]) apply(m.fx, 1, 'mark', m);
+       const mine = x('hand'),
+         itself = add('reflex');
+-      for (const b in S.buffs) if (X.BUFF[b]) apply(X.BUFF[b].fx);
++      for (const b in S.buffs) if (X.BUFF[b]) apply(X.BUFF[b].fx, 1, 'buff', X.BUFF[b]);
+       const hot = x('hand') / mine, // what something you have eaten does to your own tongue, for a few seconds
+         robot = add('reflex') - itself;
+-      for (const q of X.MEALS) if (S.meals[q.id]) apply(q.fx, Math.min(S.meals[q.id], 6));
++      for (const q of X.MEALS) if (S.meals[q.id]) apply(q.fx, Math.min(S.meals[q.id], 6), 'meal', q);
+       if (dark()) apply([['always.night', 'x', 2]]); // there is no Sun
+-      if (S.act.left > 0 && X.ACT[S.act.id]) apply(X.ACT[S.act.id].fx);
+-      for (const who of ['king', 'queen']) if (X.ROYAL[S.run[who]]) apply(X.ROYAL[S.run[who]].fx);
++      if (S.act.left > 0 && X.ACT[S.act.id]) apply(X.ACT[S.act.id].fx, 1, 'act', S.act);
++      for (const who of ['king', 'queen']) if (X.ROYAL[S.run[who]]) apply(X.ROYAL[S.run[who]].fx, 1, who, X.ROYAL[S.run[who]]);
+       D.couple = !!S.run.king && S.run.king === S.run.queen;
+-      if (D.couple) apply([['all', 'x', X.COUPLE]]);
++      if (D.couple) apply([['all', 'x', X.COUPLE]], 1, 'couple');
+       R.first(); // the rares
+       D.night = isNight() || x('always.night') > 1;
+       D.raining = x('never.rain') === 1 && (S.rain.left > 0 || x('always.rain') > 1);
+       D.thunder = S.buffs.awake > 0 || (D.raining && (S.rain.left > 0 || wetPond())); // a king's drizzle is not what the mud is waiting for
+-      if (D.night) apply([['pond', 'x', 1 + 0.25 * x('night.power')]]);
+-      else apply([['hand', 'x', 1.25]]);
+-      if (D.raining) apply([['pond', 'x', 1 + 0.5 * x('rain.power')]]);
+-      if (D.night) apply([['pond', 'x', x('pond.night')]]);
+-      if (S.quiet >= 10) apply([['pond', 'x', x('pond.still')]]);
++      if (D.night) apply([['pond', 'x', 1 + 0.25 * x('night.power')]], 1, 'night');
++      else apply([['hand', 'x', 1.25]], 1, 'day');
++      if (D.raining) apply([['pond', 'x', 1 + 0.5 * x('rain.power')]], 1, 'rain');
++      if (D.night) apply([['pond', 'x', x('pond.night')]], 1, 'royalnight');
++      if (S.quiet >= 10) apply([['pond', 'x', x('pond.still')]], 1, 'still');
+       R.then();
+ 
+       D.warts = 0;
+@@ -345,6 +347,15 @@
+       return D;
+     }
+ 
++    // Everything that has been multiplied in, with who did it: worked out once more with the book open. Only for the page about it.
++    function ledger() {
++      book = [];
++      recalc();
++      const b = book;
++      book = null;
++      return b;
++    }
++
+     /* ---------- prices ---------- */
+     const row = id => X.TOAD[id],
+       base = id =>
+@@ -1447,6 +1458,7 @@
+     g.rares = R;
+     Object.assign(g, {
+       recalc,
++      ledger,
+       tick,
+       away,
+       met,
+@@ -1526,6 +1538,7 @@
+       eat: dine,
+       gild,
+       goldNeed,
++      giant: G,
+       seconds,
+       gain,
+       checkMarks,
+diff -ruN a/js/rares.js js/rares.js
+--- a/js/rares.js	2026-12-29 02:01:25.242088115 +0000
++++ js/rares.js	2026-12-31 03:37:02.244919568 +0000
+@@ -569,15 +569,15 @@
+       D.nests = 1 + add('nests');
+       D.boxRoom = 3 + add('box.room');
+       for (const r of active()) {
+-        for (const e of new Set(r.e)) if (!EL[e].when) apply(EL[e].fx);
+-        for (const k in r.n) if (KN[k] && !KN[k].when) apply(KN[k].fx(r.n[k]));
++        for (const e of new Set(r.e)) if (!EL[e].when) apply(EL[e].fx, 1, 'rare', r);
++        for (const k in r.n) if (KN[k] && !KN[k].when) apply(KN[k].fx(r.n[k]), 1, 'rare', r);
+       }
+       D.dress = {};
+       for (const r of led().reverse()) {
+         const m = leads(r) * x('lead.power');
+-        apply([[strength(r.k), 'x', m]]);
++        apply([[strength(r.k), 'x', m]], 1, 'lead', r);
+         if (r.w) {
+-          apply([[strength(r.w), 'x', 1 + (m - 1) / 2]]); // it is only half one of them
++          apply([[strength(r.w), 'x', 1 + (m - 1) / 2]], 1, 'lead', r); // it is only half one of them
+           if (!D.dress[r.w]) D.dress[r.w] = r.u;
+         }
+       }
+@@ -585,8 +585,8 @@
+     }
+     function then() {
+       for (const r of active()) {
+-        for (const e of new Set(r.e)) if (EL[e].when && now(EL[e].when)) apply(EL[e].fx);
+-        for (const k in r.n) if (KN[k] && KN[k].when && now(KN[k].when)) apply(KN[k].fx(r.n[k]));
++        for (const e of new Set(r.e)) if (EL[e].when && now(EL[e].when)) apply(EL[e].fx, 1, 'rare', r);
++        for (const k in r.n) if (KN[k] && KN[k].when && now(KN[k].when)) apply(KN[k].fx(r.n[k]), 1, 'rare', r);
+       }
+     }
+     // Is it such a time?
+diff -ruN a/js/ui.js js/ui.js
+--- a/js/ui.js	2026-12-29 04:00:16.469523063 +0000
++++ js/ui.js	2026-12-31 03:40:24.766509705 +0000
+@@ -1504,6 +1504,7 @@
+     ['up', 'The way up'],
+     ['cards', 'Postcards'],
+     ['callers', 'Callers'],
++    ['who', 'Who catches what'],
+     ['sums', 'Numbers']
+   ];
+   function buildGuide() {
+@@ -1540,6 +1541,8 @@
+     $('#chips [data-g=pairs]').hidden = !(TE.pairs && TE.pairs.any());
+     $('#chips [data-g=rares]').hidden = !TE.album.any();
+     $('#chips [data-g=giants]').hidden = !TE.album.huge();
++    $('#chips [data-g=who]').hidden = !(D.income > 0);
++    if (page === 'who' && !force && $('#leaf .tally')) return TE.why.live();
+     if (page !== 'sums' && key === sig.guide && !force) return;
+     sig.guide = key;
+     const C = $('#chips');
+@@ -1615,6 +1618,8 @@
+         const u = TE.letters && TE.letters.under(id);
+         if (u) L.append(u);
+       }
++    } else if (page === 'who') {
++      TE.why.page(L);
+     } else if (page === 'callers') {
+       TE.guests.page(L);
+     } else {
+diff -ruN a/js/why.js js/why.js
+--- a/js/why.js	1970-01-01 00:00:00.000000000 +0000
++++ js/why.js	2026-12-31 03:44:06.321974695 +0000
+@@ -0,0 +1,298 @@
++/* Who catches what, and why it is so much: the page in the Guide for those who like to know.
++   Nothing is worked out here a second time. core.js writes down every factor in the same breath as it multiplies it in (ledger), and this only puts them in order.
++   Whatever does not add up is said (rest), and tools/check.js makes sure that it is never said. */
++(function (root) {
++  'use strict';
++  const TE = (root.TE = root.TE || {}),
++    X = TE.data,
++    fmt = TE.fmt;
++  const times = v => '×' + (v < 0.1 ? +v.toFixed(3) : v < 100 ? +v.toFixed(2) : fmt(v)),
++    has = k => Math.abs(k - 1) > 1e-9,
++    an = t => (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t.toLowerCase(),
++    many = id => X.TOAD[id].many.replace(/^(?!Surinam)./, c => c.toLowerCase());
++
++  /* ---------- the sums, without a screen ---------- */
++  // Who it was, in words: [what it says, and what is under it]
++  const OF = {
++    up: 1,
++    gene: 'Genes',
++    mark: 'Landmarks, for good',
++    hat: 'Hats',
++    meal: 'What is in your stomach',
++    rare: 'What your rares have in their blood'
++  };
++  const lone = (q, D) => {
++    const w = q.who;
++    return q.what === 'body'
++      ? [w.id === 'you' ? 'Being yourself' : `Being ${an(w.name)}`]
++      : q.what === 'pond'
++        ? [w.name]
++        : q.what === 'king' || q.what === 'queen'
++          ? [`${q.what === 'king' ? 'King' : 'Queen'} ${w.title}`]
++          : q.what === 'couple'
++            ? ['The king and the queen', 'Two of a kind.']
++            : q.what === 'night'
++              ? ['It is night']
++              : q.what === 'royalnight'
++                ? ['And there is somebody who likes the night']
++                : q.what === 'day'
++                  ? ['It is day']
++                  : q.what === 'rain'
++                    ? ['It is raining']
++                    : q.what === 'still'
++                      ? ['You have left everything alone']
++                      : q.what === 'lead'
++                        ? [`${w.m} is in charge`]
++                        : q.what === 'act'
++                          ? ['Whoever is up there']
++                          : [w && w.name ? w.name : 'Something you have eaten', 'For a moment.'];
++  };
++  const named = q => `${q.who.name || q.who.the || q.who.m}\u00a0${q.op === 'x' ? times(q.v) : '+' + +q.v.toFixed(3)}`;
++  // All the factors of one kind, put together by where they come from. The product of k is the product of what is in the ledger.
++  const UP = { all: 'Who else is here', pond: 'What you have bought', hand: 'What you have learnt' };
++  function groups(L, key) {
++    const out = [],
++      at = {};
++    for (const q of L) {
++      if (q.k !== key || q.op !== 'x' || !has(q.v)) continue;
++      if (OF[q.what]) {
++        if (!at[q.what]) out.push((at[q.what] = { say: q.what === 'up' ? UP[key] || 'What they have learnt' : OF[q.what], list: [], k: 1 }));
++        at[q.what].k *= q.v;
++        at[q.what].list.push(named(q));
++      } else {
++        const [say, note] = lone(q);
++        out.push({ say, note, k: q.v });
++      }
++    }
++    for (const o of out) if (o.list) o.note = o.list.join(' · ');
++    return out;
++  }
++  // What a kind can do that nobody else can, with the number that it has just now
++  const rule = (id, g, n) => {
++    const { state: S, derived: D } = g;
++    return id === 'peeper'
++      ? ['Company', `${fmt(Math.max(0, n - 1))} other peepers, all of them talking.`]
++      : id === 'redeye'
++        ? ['It is night', 'Its eyes are for that.']
++        : id === 'bullfrog'
++          ? ['A varied diet', `${fmt(g.kinds())} kinds of odd fly in the field guide.`]
++          : id === 'dart'
++            ? ['You are what you eat', `${fmt(S.run.odd)} odd flies in this life.`]
++            : id === 'spadefoot'
++              ? D.thunder
++                ? ['Awake', 'It heard thunder.']
++                : ['Asleep in the mud', 'It is waiting for thunder.']
++              : id === 'glass'
++                ? ['Left alone', `For ${TE.span(S.quiet)}.`]
++                : id === 'flying'
++                  ? ['Something to glide down', `${fmt(S.run.marks)} landmarks passed in this life.`]
++                  : ['The hour', D.night ? 'It comes up at night.' : 'It is underground.'];
++  };
++  // One kind of toad, from one of them as it came to all of them. Each step has k, by which it multiplies, or plus, which it adds; v is what there is afterwards.
++  function kind(g, L, id) {
++    const { state: S, derived: D } = g,
++      d = D.toad[id],
++      T = X.TOAD[id],
++      out = [{ say: `One ${T.name.toLowerCase().replace('surinam', 'Surinam')}`, note: 'A second, the day it moved in.', v: T.rate }],
++      own = g.steps(d.own),
++      step = o => {
++        const was = out[out.length - 1].v;
++        if (o.plus ? o.plus > 0 : has(o.k)) out.push({ ...o, v: o.plus ? was + o.plus : was * o.k });
++      };
++    groups(L, 'toad.' + id).forEach(step);
++    const own1 = S.cheer.left > 0 && S.cheer.id === id ? D.add('cheer') || 1 : 1,
++      crowd = Math.round(d.n + g.giant(id).m) || 1;
++    const [say, note] = rule(id, g, crowd);
++    step({ say, note, k: d.rule / own1 });
++    step({ say: 'You have cheered it on', note: 'For a moment.', k: own1 });
++    step({ say: `Doubled ${own === 1 ? 'once' : own === 2 ? 'twice' : own + ' times'}`, note: `${fmt(d.own)} bought. The next time is at ${fmt(d.next)}.`, k: Math.pow(2, own) });
++    if (id !== 'goliath') step({ say: 'Moved rocks', note: 'By the goliath frogs.', k: D.goliath });
++    step({ say: 'All toads', to: 'pond', k: D.x('pond') });
++    step({ say: 'All flies', to: 'all', k: D.all });
++    const one = out[out.length - 1].v;
++    if (d.n) {
++      const self = d.n - d.own;
++      out.push({ sub: true, say: 'So one of them catches', v: one });
++      step({ say: `There are ${fmt(d.n)}`, note: self > 0 ? `${fmt(d.own)} bought. ${self === 1 ? 'One' : fmt(self)} came by ${self === 1 ? 'itself' : 'themselves'}.` : '', k: d.n });
++      if (d.n === 1) out[out.length - 1].v = one;
++    } else out.push({ sub: true, say: 'There is only the giant left', v: 0 });
++    step({ say: 'Its giga frog', note: 'And everybody who is in it.', plus: d.giga });
++    const ice = id === 'wood' ? 2 * D.x('thaw.power') : D.x('all.ice') > 1 ? 2 : 1;
++    step({ say: 'Out of the ice', note: 'It keeps, and it gets better.', k: ice });
++    return { steps: out, sum: d.total * ice, one: d.each };
++  }
++  function pond(g, L) {
++    const { derived: D } = g;
++    return { steps: run(groups(L, 'pond')), sum: D.x('pond') };
++  }
++  const run = list => {
++    let v = 1;
++    return list.filter(o => has(o.k)).map(o => ({ ...o, v: (v *= o.k) }));
++  };
++  function all(g, L) {
++    const { state: S, derived: D } = g,
++      pc = v => +(v * 100).toFixed(1) + '%';
++    return {
++      steps: run([
++        { say: 'Landmarks passed', note: `${fmt(S.run.marks)} in this life, ${pc(X.MARK_BONUS - 1)} each time.`, k: D.markBonus },
++        { say: 'Spawn', note: `${fmt(S.laid)} laid, ${pc(X.SPAWN_EACH + D.add('spawn.each'))} each.`, k: D.spawnBonus },
++        { say: 'Stretches', note: `${fmt(D.stretches)} of them, ${pc(X.STRETCH.bonus + D.add('stretch.power'))} each time.`, k: D.stretchBonus },
++        { say: 'Axolotls', note: `${fmt(S.axo)} of them, ${pc(X.AXOLOTL.bonus * D.x('axolotl.power'))} each time.`, k: D.axoBonus },
++        { say: 'Golden toads', gold: true, note: S.gild.lv ? 'And the giga golden frog.' : `${fmt(S.golden)} of them, ${pc(D.goldEach)} each.`, k: D.goldenBonus },
++        { say: 'Warts', note: `${fmt(D.warts)} of them, 1% each.`, k: D.wartBonus },
++        { say: 'Moons you put back', note: `${fmt(S.moons)} of them, 50% each time.`, k: Math.pow(1.5, S.moons) },
++        { say: 'An educated palate', note: `${fmt(D.eaten)} large things eaten.`, k: D.moonBonus / Math.pow(1.5, S.moons) },
++        ...groups(L, 'all'),
++        { say: 'Touching it', note: 'For as long as you are.', k: D.touching ? 3 : 1 }
++      ]),
++      sum: D.all
++    };
++  }
++  // One catch of your own
++  function you(g, L) {
++    const { derived: D } = g,
++      click = (1 + D.add('click')) * D.x('click'),
++      own = click * D.all,
++      cut = D.perSecAll * D.share,
++      out = [
++        { say: 'One fly', note: 'There it was.', v: 1 },
++        ...(has(click) ? [{ say: 'A better mouth', note: L.filter(q => q.k === 'click').map(named).join(' · '), k: click, v: click }] : []),
++        { say: 'All flies', to: 'all', k: D.all, v: own }
++      ];
++    if (cut > 0) out.push({ say: 'Your share', note: `${+(D.share * 100).toFixed(1)}% of what the toads make in a second.`, plus: cut, v: own + cut });
++    let v = own + cut;
++    for (const o of groups(L, 'hand')) out.push({ ...o, v: (v *= o.k) });
++    return { steps: out, sum: D.click };
++  }
++  const VIEW = { pond, all, you };
++  const why = (g, id, L = g.ledger()) => {
++    const w = VIEW[id] ? VIEW[id](g, L) : kind(g, L, id),
++      last = w.steps.length ? w.steps[w.steps.length - 1].v : 1;
++    w.rest = w.sum ? last / w.sum - 1 : 0; // what does not add up. It has to be nothing
++    return w;
++  };
++  // Everybody, the best first. What they make together is the number under the count.
++  function list(g) {
++    const { derived: D } = g,
++      ice = id => (id === 'wood' ? 2 * D.x('thaw.power') : D.x('all.ice') > 1 ? 2 : 1),
++      out = X.TOADS.filter(q => D.toad[q.id].n || D.toad[q.id].giga).map(q => ({ id: q.id, name: q.many, n: D.toad[q.id].n, v: D.toad[q.id].total * ice(q.id), big: D.toad[q.id].giga * ice(q.id) }));
++    if (D.reflexRate > 0) out.push({ id: 'you', name: 'Your tongue, by itself', v: D.reflexRate, big: 0 });
++    return out.sort((a, b) => b.v - a.v);
++  }
++  TE.why = { why, list, groups, times };
++  if (!root.document) return;
++
++  /* ---------- the page ---------- */
++  let order = [], // whoever was the best when you came in. Nobody changes places while you are reading
++    open = null;
++  const U = () => TE.ui,
++    el = (...a) => U().el(...a),
++    esc = t => U().esc(t);
++  const share = k => (k >= 0.0995 ? Math.round(k * 100) + '%' : k >= 0.0005 ? (k * 100).toFixed(1) + '%' : k > 0 ? 'trace' : '');
++  function row(id) {
++    const n = el('button', 'eats', '<canvas></canvas><span class="t"><b></b> <small></small></span><small class="v"></small><b class="r"></b><span class="pips"><i></i></span><small class="no"></small>');
++    n.type = 'button';
++    n.dataset.id = id;
++    U().face(n.firstChild, id === 'you' ? TE.variants.me() || TE.game.state.body : id, 48, 42);
++    n.onclick = () => show(id);
++    return n;
++  }
++  function page(L) {
++    order = list(TE.game).map(q => q.id);
++    const n = el('div', 'tally', '<h2></h2><p class="soft"></p><div class="everybody"></div><h3>And then, for everybody</h3><div class="shared"></div>');
++    n.children[2].append(...order.map(row));
++    for (const [id, say] of [['pond', 'All toads'], ['all', 'All flies'], ['you', 'One catch of yours']]) {
++      const b = el('button', 'sum', `<span>${say}</span><b></b><i></i>`);
++      b.type = 'button';
++      b.dataset.id = id;
++      b.onclick = () => show(id);
++      n.children[4].append(b);
++    }
++    L.append(n);
++    live();
++  }
++  function live() {
++    const n = document.querySelector('.tally'),
++      g = TE.game,
++      D = g.derived,
++      { set } = U();
++    if (!n) return;
++    const now = list(g);
++    if (now.some(q => !order.includes(q.id))) return page((n.parentNode.replaceChildren(), document.querySelector('#leaf')));
++    set(n.firstChild, `${fmt(D.income)} a second`);
++    set(n.children[1], 'All of it accounted for. Press anybody to see how.');
++    for (const b of n.querySelectorAll('.eats')) {
++      const q = now.find(q => q.id === b.dataset.id) || { v: 0, n: 0, big: 0 },
++        k = D.income > 0 ? q.v / D.income : 0;
++      set(b.querySelector('.t b'), q.name || '');
++      set(b.querySelector('.t small'), q.n ? fmt(q.n) : '');
++      set(b.querySelector('.r'), share(k));
++      set(b.querySelector('.v'), q.v > 0 ? fmt(q.v) : '');
++      set(b.querySelector('.no'), q.id === 'surinam' ? 'No tongue. She sends her children.' : q.v > 0 ? '' : 'Underground until it is dark.');
++      const bar = b.querySelector('.pips');
++      bar.hidden = !(q.v > 0);
++      bar.firstChild.style.setProperty('--w', (k * 100).toFixed(1) + '%');
++      bar.firstChild.style.setProperty('--g', q.v > 0 ? ((1 - q.big / q.v) * 100).toFixed(1) + '%' : '100%');
++    }
++    const [p, a, y] = n.querySelectorAll('.sum > b');
++    set(p, times(D.x('pond')));
++    set(a, times(D.all));
++    set(y, fmt(D.click));
++    if (open) fill(open.id);
++  }
++  const TITLE = { pond: 'All toads', all: 'All flies', you: 'One catch of yours' };
++  function show(id, from) {
++    if (!open || !open.d.open) {
++      const d = U().dialog('<div class="why"></div>', 'whys');
++      const it = (open = { d });
++      d.addEventListener('close', () => open === it && (open = null));
++    }
++    open.from = from || '';
++    open.id = id;
++    open.h = '';
++    fill(id);
++    open.d.scrollTop = 0;
++  }
++  function fill(id) {
++    const g = TE.game,
++      D = g.derived,
++      w = why(g, id),
++      toad = !TITLE[id],
++      share1 = D.income > 0 ? w.sum / D.income : 0,
++      box = open.d.querySelector('.why'),
++      num = v => (toad || id === 'you' ? fmt(v) : times(v));
++    const head = toad
++      ? `<div class="top"><canvas></canvas><div><h2>${esc(X.TOAD[id].many)}</h2><p>${w.sum > 0 ? `${fmt(w.sum)} a second. That is ${share(share1)} of everything.` : 'Nothing, just now.'}</p></div></div>`
++      : `<div class="top">${id === 'you' ? '<canvas></canvas>' : ''}<div><h2>${TITLE[id]}</h2><p>${
++          id === 'you'
++            ? `Worth ${fmt(w.sum)} flies.`
++            : id === 'pond'
++              ? 'What every toad here has on its side. Your own tongue does not.'
++              : 'What counts for every fly, whoever catches it.'
++        }</p></div></div>`;
++    const line = o =>
++      o.sub
++        ? `<div class="step sub"><span>${esc(o.say)}</span><b></b><em>${num(o.v)}</em></div>`
++        : `<${o.to ? `button type="button" data-to="${o.to}"` : 'div'} class="step${o.gold ? ' gilt' : ''}"><span>${o.to ? `<u>${esc(o.say)}</u>` : esc(o.say)}</span><b>${o.k ? times(o.k) : o.plus ? '+' + fmt(o.plus) : ''}</b><em>${num(o.v)}</em>${o.note ? `<small>${esc(o.note)}</small>` : ''}</${o.to ? 'button' : 'div'}>`;
++    const after =
++      id === 'you'
++        ? `<h3>And if you are any good</h3><div class="steps two">${[
++            ['It was sitting still', times(D.settled)],
++            [`In a run, up to`, times(1 + D.streakCap * D.streakStep)],
++            ...(D.crit ? [[`Now and then, ${Math.round(D.crit * 100)} in a hundred`, '×5']] : [])
++          ]
++            .map(r => `<div class="step"><span>${r[0]}</span><b>${r[1]}</b></div>`)
++            .join('')}</div>${D.reflexRate > 0 ? `<p class="soft">Your tongue also catches ${+D.reflex.toFixed(2)} a second by itself, whether you are any good or not: ${fmt(D.reflexRate)} a second.</p>` : ''}`
++        : '';
++    const h = `${head}<div class="steps">${w.steps.map(line).join('')}${Math.abs(w.rest) > 1e-6 ? `<div class="step"><span>Something that this page has not been told about</span><b>${times(1 / (1 + w.rest))}</b><em>${num(w.sum)}</em></div>` : ''}<div class="step total"><span>${
++      toad ? 'All of them, a second' : id === 'you' ? 'One catch' : 'Together'
++    }</span><b></b><em>${num(w.sum)}</em></div></div>${after}${open.from ? `<p class="ask"><button type="button" class="quiet" data-to="${open.from}">Back to ${TITLE[open.from] ? TITLE[open.from].toLowerCase() : 'the ' + many(open.from)}</button></p>` : ''}`;
++    if (open.h === h) return;
++    open.h = h;
++    box.innerHTML = h;
++    const cv = box.querySelector('.top canvas');
++    if (cv) U().face(cv, id === 'you' ? TE.variants.me() || TE.game.state.body : id, 96, 84);
++    box.querySelectorAll('[data-to]').forEach(b => (b.onclick = () => show(b.dataset.to, b.classList.contains('quiet') ? '' : id)));
++  }
++  Object.assign(TE.why, { page, live, show });
++})(typeof window !== 'undefined' ? window : globalThis);
+diff -ruN a/css/why.css css/why.css
+--- a/css/why.css	1970-01-01 00:00:00.000000000 +0000
++++ css/why.css	2026-12-31 03:44:06.325954765 +0000
+@@ -0,0 +1,87 @@
++/* Who catches what (js/why.js): one slip in the Guide, and a window for each of them. */
++.tally h2 { margin: 0; }
++.tally h3 { font: 400 19px/1.2 var(--fat); padding: 20px 0 6px; }
++.tally .everybody { margin-top: 9px; }
++.tally .eats {
++  display: grid;
++  grid-template-columns: 48px minmax(0, 1fr) auto 41px;
++  gap: 0 10px;
++  align-items: baseline;
++  width: 100%;
++  min-height: 56px;
++  padding: 6px 0;
++  border-top: 2px solid var(--bank);
++  text-align: left;
++}
++.tally .eats > canvas { grid-row: 1/3; align-self: center; }
++.tally .eats .t { overflow: hidden; white-space: nowrap; line-height: 1.3; }
++.tally .eats .t b { font-weight: 700; }
++.tally .eats .r { font-weight: 800; text-align: right; }
++.tally .eats .pips { grid-column: 2/5; align-self: center; height: 9px; max-width: none; margin: 0; }
++.tally .eats .no { grid-column: 2/5; }
++.tally .eats .no:empty { display: none; }
++/* pink is for a tongue, and gold for whoever is a giant */
++.tally .eats .pips i { background: linear-gradient(90deg, var(--leaf) var(--g, 100%), #e0a02c 0); }
++.tally .eats[data-id='you'] .pips i { background: var(--tongue, #ff5c7c); }
++.tally .sum {
++  display: grid;
++  grid-template-columns: 1fr auto 12px;
++  gap: 10px;
++  align-items: center;
++  width: 100%;
++  min-height: 44px;
++  border-top: 2px solid var(--bank);
++  text-align: left;
++}
++.tally .sum b { font-weight: 800; }
++.tally .sum i { width: 9px; height: 9px; border: solid var(--soft); border-width: 2.5px 2.5px 0 0; rotate: 45deg; }
++
++dialog.whys { max-height: 86vh; max-height: 92dvh; }
++.why .top { display: flex; gap: 14px; align-items: center; margin-bottom: 8px; padding-right: 34px; }
++.why .top canvas { flex: none; }
++.why .top h2 { margin: 0 0 2px; }
++.why .top p { line-height: 1.3; }
++.why h3 { margin: 16px 0 4px; }
++.why .step {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) auto 82px;
++  gap: 0 12px;
++  align-items: baseline;
++  width: 100%;
++  padding: 6px 0;
++  border-top: 2px solid var(--bank);
++  text-align: left;
++  font-size: 16px;
++  line-height: 1.25;
++}
++.why .step span { font-weight: 600; }
++.why .step b { font-weight: 800; text-align: right; }
++.why .step em { font-style: normal; text-align: right; color: var(--soft); font-size: 14.5px; }
++.why .step small { grid-column: 1/-1; font-size: 13.5px; }
++.why .step u { text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: var(--line); }
++.why .step.sub, .why .step.total { font-weight: 800; }
++.why .step.sub em, .why .step.total em { color: var(--ink); font-weight: 800; font-size: 16px; }
++.why .steps.two .step { grid-template-columns: minmax(0, 1fr) auto; }
++.why .step.total { border-top-width: 4px; }
++.why .steps + p { margin-top: 8px; }
++
++/* cut out of paper */
++html.paper .tally { position: relative; isolation: isolate; color: var(--ink); --ink: #14313a; --soft: #3d5a5c; --bank: rgba(20, 49, 58, 0.14); --line: #a99a63; --leaf: #35784a; border: 0 solid transparent; border-image: var(--p-slip-1) 18 24 21 24 fill / 14px 18px 17px 18px / 6px 10px 9px 12px stretch; padding: 6px 0 4px; }
++html.paper .tally :is(h2, h3) { text-shadow: none; }
++html.paper .tally .eats .pips { background: #cdbd84; border-radius: 0; }
++html.paper .tally .eats .pips i { border-radius: 0; clip-path: polygon(0 0, calc(100% - 2px) 0, 100% 100%, 0 100%); }
++html.paper .tally .eats[data-id='you'] .pips i { background: #ff5c7c; }
++html.paper :is(.tally .eats, .why .top) > canvas { border: 0 solid transparent; border-image: var(--p-card-1) 0 fill / 0 / 3px stretch; }
++html.paper .tally .eats:nth-child(4n + 2) > canvas { border-image-source: var(--p-card-2); }
++html.paper .tally .eats:nth-child(4n + 3) > canvas { border-image-source: var(--p-card-3); }
++html.paper .tally .eats:nth-child(4n) > canvas { border-image-source: var(--p-card-4); }
++html.paper .why .step { border-top-color: rgba(20, 49, 58, 0.14); }
++html.paper .why .step.total { border-top-color: rgba(20, 49, 58, 0.4); }
++html.paper .why .step.sub { border-top-color: rgba(20, 49, 58, 0.4); }
++html.paper .tally .eats:focus-visible, html.paper .tally .sum:focus-visible { outline: 3px solid #14313a; outline-offset: 1px; }
++@media (hover: hover) and (pointer: fine) {
++  .tally .eats:hover .t b, .tally .sum:hover span { text-decoration: underline 2px var(--line); text-underline-offset: 3px; }
++}
++@media (max-width: 639px) {
++  .why .step { grid-template-columns: minmax(0, 1fr) auto 70px; gap: 0 9px; }
++}
+--- a/index.html	2026-12-29 02:40:51.349443984 +0000
++++ index.html	2026-12-31 03:40:24.767587327 +0000
+@@ -15,6 +15,7 @@
+ <link rel="stylesheet" href="css/giants.css">
+ <link rel="stylesheet" href="css/strip.css">
+ <link rel="stylesheet" href="css/album.css">
++<link rel="stylesheet" href="css/why.css">
+ <link rel="stylesheet" href="css/paper.css">
+ <link rel="stylesheet" href="css/title.css">
+ <link rel="stylesheet" href="css/void.css">
+@@ -108,6 +109,7 @@
+ <script src="js/answers-hats.js"></script>
+ <script src="js/paper-page.js"></script>
+ <script src="js/ui.js"></script>
++<script src="js/why.js"></script>
+ <script src="js/page.js"></script>
+ <script src="js/paper-acts1.js"></script>
+ <script src="js/court.js"></script>

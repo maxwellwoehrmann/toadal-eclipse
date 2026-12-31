@@ -1,0 +1,181 @@
+diff -ruN a/js/arrivals.js js/arrivals.js
+--- a/js/arrivals.js	2026-12-28 03:22:45.939458185 +0000
++++ js/arrivals.js	2026-12-31 04:02:48.091132728 +0000
+@@ -1141,7 +1141,7 @@
+   const signs = [];
+   let nextAt = 0;
+   function double(id) {
+-    const by = Math.pow(2, lately.id === id ? Math.max(1, lately.k) : 1),
++    const by = Math.pow(id === 'surinam' ? X.BROOD.f : 2, lately.id === id ? Math.max(1, lately.k) : 1),
+       // Not in front of the Moon while there is nothing else in the sky, nor under the title. It keeps until that has gone.
+       go = left => (left > 0 && V.stage.chase() ? V.after(0.25, () => go(left - 0.25)) : twice(id, by));
+     go(12);
+diff -ruN a/js/core.js js/core.js
+--- a/js/core.js	2026-12-31 01:49:58.277355794 +0000
++++ js/core.js	2026-12-31 04:02:48.098959447 +0000
+@@ -190,8 +190,10 @@
+     }
+ 
+     // How many more of a kind it takes until every one of them is twice as good. The axolotl never is, nor is she who catches nothing.
+-    const toTwice = id => (id !== 'axolotl' && X.TOAD[id].rate ? nextStep(bought(id)) - bought(id) : 0);
++    const toTwice = id => (id !== 'axolotl' && (X.TOAD[id].rate || X.BROOD.f) ? nextStep(bought(id)) - bought(id) : 0);
+ 
++    const B = X.BROOD,
++      brood = k => (B.how === 'fast' || B.move ? Math.pow(B.f, k) : 1); // what a crowd of her does
+     const owned = u => !!S.up[u.id] || (!!u.keep && !!S.flags['k_' + u.id]); // a toad does not forget how to do things
+     function recalc() {
+       dirty = false;
+@@ -216,6 +218,7 @@
+       for (const who of ['king', 'queen']) if (X.ROYAL[S.run[who]]) apply(X.ROYAL[S.run[who]].fx);
+       D.couple = !!S.run.king && S.run.king === S.run.queen;
+       if (D.couple) apply([['all', 'x', X.COUPLE]]);
++      if (B.how === 'all' && S.toads.surinam) { const k = Math.max(0, steps(S.toads.surinam) - (B.b < 1 ? 0 : 0)); apply([['nursery', '+', 0.01 * B.f * k], ['nursery.room', '+', B.f * k]]); }
+       R.first(); // the rares
+       D.night = isNight() || x('always.night') > 1;
+       D.raining = x('never.rain') === 1 && (S.rain.left > 0 || x('always.rain') > 1);
+@@ -278,7 +281,7 @@
+           each = plain * Math.pow(2, steps(own)),
+           knows = plain * Math.pow(2, Math.max(steps(own), big.k)),
+           giga = big.n ? plain * Math.pow(2, big.k) * big.n * x('giga.power') + copies * (knows - (here ? each : 0)) : 0,
+-          tot = each * n + giga;
++          tot = each * (id === 'common' && B.how === 'big' ? n + Math.min(S.young || 0, S.free.common || 0) * (Math.pow(B.f, steps(bought('surinam'))) - 1) : n) + giga;
+         D.toad[id] = { n, own, free: n - own, each, total: tot, giga, next: nextStep(own), rule };
+         total += crowd;
+         if (id === 'wood') store += tot * 2 * x('thaw.power');
+@@ -287,7 +290,7 @@
+       }
+       D.total = total + S.axo;
+       const her = G('surinam');
+-      D.births = (((bought('surinam') ? count('surinam') : her.n ? D.clones : 0) + her.n * x('giga.power')) / 60) * x('birth.rate');
++      D.births = (((bought('surinam') ? count('surinam') : her.n ? D.clones : 0) * brood(Math.max(steps(bought('surinam')), bought('surinam') ? 0 : her.k)) + her.n * brood(her.k) * x('giga.power')) / 60) * x('birth.rate') * B.b;
+       D.iceRate = store;
+       D.iceMax = (allIce ? 25 : 60) * x('ice.time');
+       D.perSec = per;
+diff -ruN a/js/data.js js/data.js
+--- a/js/data.js	2026-12-29 02:40:51.354494710 +0000
++++ js/data.js	2026-12-31 04:04:08.997268628 +0000
+@@ -21,6 +21,7 @@
+     DAY: 420,
+     MILESTONES: [10, 25, 50, 100, 150, 200, 250, 300],
+     META_AT: 8e8,
++    BROOD: { how: 'fast', f: 1.5, b: 1 }, // every time there are enough Surinam toads for a crowd, their young come half as often again
+     BURP_AT: 15,
+     FILL: 65, // seconds of eating until you are full
+     ROOM: 5, // how many flies fit on one long lick
+@@ -729,12 +730,12 @@
+     ['Acquired taste', [x('toxic.power', 2.5)], 'Dart frogs gain two and a half times as much from every odd fly eaten.', 'Acquired once.']
+   ]);
+   line('surinam', [
+-    ['Room for one more', [x('birth.rate', 2)], 'Surinam toads give common toads twice as often.', 'On her back. In her back.'],
+-    ['Do not think about it', [x('birth.rate', 2)], 'Surinam toads give common toads twice as often.', 'You are thinking about it.'],
++    ['Room for one more', [x('birth.rate', 1.5)], 'Surinam toads give 50% more common toads.', 'On her back. In her back.'],
++    ['Do not think about it', [x('birth.rate', 1.5)], 'Surinam toads give 50% more common toads.', 'You are thinking about it.'],
+     ['Family resemblance', by('common', 3), 'Common toads catch three times as much.', 'There is none. She has checked.'],
+-    ['A hundred at a time', [x('birth.rate', 3)], 'Surinam toads give common toads three times as often.', 'She has stopped using names.'],
++    ['A hundred at a time', [x('birth.rate', 1.5)], 'Surinam toads give 50% more common toads.', 'She has stopped using names.'],
+     ['They grow up so fast', by('common', 6), 'Common toads catch six times as much.', 'Out of her back.'],
+-    ['Empty nest', [x('birth.rate', 4)], 'Surinam toads give common toads four times as often.', 'She is keeping the holes.']
++    ['Empty nest', [x('toad.peeper', 4), x('toad.redeye', 4)], 'Spring peepers and red-eyed tree frogs catch four times as much.', 'They have moved into the holes.']
+   ]);
+   line('wood', [
+     ['Mostly sugar', by('wood', 2), 'Wood frogs catch twice as much.', 'It stops the ice getting anywhere important.'],
+diff -ruN a/js/rares.js js/rares.js
+--- a/js/rares.js	2026-12-29 02:01:25.242088115 +0000
++++ js/rares.js	2026-12-31 04:02:48.098594335 +0000
+@@ -691,9 +691,10 @@
+       if (!AB[id] || n < need(id)) return false;
+       const own = bought(id),
+         was = S.giga[id] || { n: 0, m: 0, o: 0, k: 0, lv: 0 },
+-        k = id === 'surinam' ? 0 : steps(own), // more of them have never made her any better at it
++        two = id === 'surinam' ? X.BROOD.how === 'fast' || X.BROOD.move ? X.BROOD.f : 1 : 2,
++        k = id === 'surinam' && two === 1 ? 0 : steps(own),
+         best = Math.max(k, was.k);
+-      S.giga[id] = { n: was.n * Math.pow(2, was.k - best) + X.WORTH * n * Math.pow(2, k - best), m: was.m + n, o: was.o + own, k: best, lv: was.lv + 1 };
++      S.giga[id] = { n: was.n * Math.pow(two, was.k - best) + X.WORTH * n * Math.pow(two, k - best), m: was.m + n, o: was.o + own, k: best, lv: was.lv + 1 };
+       S.toads[id] = 0;
+       S.free[id] = babies(id); // they are left where they are, and may join in when they are asked
+       S.run.ready = { ...S.run.ready, [id]: 0 };
+diff -ruN a/js/ui.js js/ui.js
+--- a/js/ui.js	2026-12-29 04:00:16.469523063 +0000
++++ js/ui.js	2026-12-31 04:02:48.092903068 +0000
+@@ -315,7 +315,7 @@
+     const p = el('div', 'panel');
+     p.id = 'p-pond';
+     p.innerHTML = `<div class="two"><div><div id="stretchBox" hidden><button class="stretch buy" data-buy="stretch"><span><b>Stretch</b><small id="stFrom"></small></span><span class="pay">${price()}<small></small></span><span class="lick"><span class="rail"></span><span class="tip"></span><canvas></canvas></span></button>${SAVE('stretch', '')}<p id="stSay"></p><div id="ground" hidden><canvas></canvas><div><b></b><small id="groundN"></small><span class="ranks"><i></i></span><p></p></div><button type="button" class="big" id="btnGround" hidden>Eat it</button></div></div>
+-      <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="2" title="As many as it takes until all of them are twice as good">to ×2</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
++      <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="2" title="As many as it takes to fill the bar">to ×2</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
+     p.prepend(buildBar(), TE.court.box);
+     p.querySelector('#btnGround').onclick = () =>
+       TE.finale.play(); // it asks, before it does (void.js)
+@@ -536,7 +536,7 @@
+           ],
+       { duration: 760 }
+     );
+-    const t = el('b', 'twice', '×2');
++    const t = el('b', 'twice', n.dataset.id === 'surinam' ? '×1.5' : '×2');
+     bar.parentNode.after(t); // at the end of it, where you are looking
+     setTimeout(() => t.remove(), 1500);
+   }
+@@ -566,13 +566,14 @@
+   // The one rule of each toad, with the number it has now and not the number it started with.
+   const pc = v => +v.toFixed(1) + '%',
+     ruleOf = id => (RULE[id] ? RULE[id](D.x) : X.TOAD[id].rule),
++    her = x => x('birth.rate') * Math.pow(X.BROOD.f, g.steps(g.bought('surinam'))),
+     RULE = {
+       peeper: x => `Every peeper makes all the peepers ${pc(x('chorus.power'))} better. They will not stop telling you.`,
+       redeye: x => `Catches ${+(3 * x('redeye.night')).toFixed(1)}× as much at night.`,
+       bullfrog: x => `Eats anything. ${pc(8 * x('bull.power'))} better for every kind of odd fly in your field guide.`,
+       dart: x => `You are what you eat. ${pc(4 * x('toxic.power'))} better for every odd fly the pond has eaten in this life.`,
+       surinam: x =>
+-        `No tongue. Catches nothing. ${x('birth.rate') > 1 ? `${fmt(x('birth.rate'))} common toads a minute climb` : 'Once a minute a common toad climbs'} out of her back.`,
++        `No tongue. Catches nothing. ${her(x) > 1 ? `${+her(x).toFixed(1)} common toads a minute climb` : 'Once a minute a common toad climbs'} out of her back.`,
+       wood: x => `Keeps its catch in the ice, then thaws and pays ${+(2 * x('thaw.power')).toFixed(1)}×. Tap the ice to thaw it early.`,
+       spadefoot: x => `Asleep in the mud. Thunder wakes it: ${Math.round((14 * x('spade.rain')) / 0.15)}× as much for as long as the rain lasts.`,
+       glass: x =>
+@@ -999,7 +1000,7 @@
+       c = to ? g.toadCost(id, to) : 0,
+       can = to > 0 && S.flies >= c,
+       more = can ? worth(id, to, 'all ') : '';
+-    set(what, to ? `${to} more: twice as good` : '');
++    set(what, to ? `${to} more: ${id === 'surinam' ? '50% more young' : 'twice as good'}` : '');
+     set(brings, more && ', ' + more);
+     set(costs, can ? ', ' + fmt(c) : '');
+     flag(box, 'now', can);
+diff -ruN a/tools/bot.js tools/bot.js
+--- a/tools/bot.js	2026-12-29 02:02:50.398750044 +0000
++++ tools/bot.js	2026-12-31 04:02:48.099565390 +0000
+@@ -156,7 +156,21 @@
+         if (q.id === 'peeper') one = d.each * (1 + (d.n * 0.01 * D.x('chorus.power')) / d.rule);
+         if (q.id === 'goliath') one += (others * 0.02 * D.x('goliath.power')) / D.goliath;
+         if (q.id === 'clawed') for (const o of X.TOADS) if (o.id !== 'clawed') one += D.toad[o.id].each * D.x('clone.power');
+-        if (q.id === 'surinam') one = ((D.toad.common.each * D.x('birth.rate')) / 60) * 600;
++        const B = X.BROOD || { how: '' };
++        if (q.id === 'surinam') {
++          const perSur = d.n ? D.births / d.n : (D.x('birth.rate') / 60) * B.b; // near enough
++          one = D.toad.common.each * perSur * 600 * (B.how === 'big' ? Math.pow(B.f, g.steps(n)) : 1);
++          if (step > 1 && step <= 9 && B.f) {
++            const young = Math.min(S.young || 0, S.free.common || 0) * D.toad.common.each,
++              d1 =
++                B.how === 'fast' || B.move
++                  ? D.toad.common.each * 600 * ((D.births / Math.max(1, d.n)) * (d.n + step) * B.f - D.births)
++                  : B.how === 'big'
++                    ? one * step + young * Math.pow(B.f, g.steps(n)) * (B.f - 1)
++                    : one * step + D.perSecAll * B.f * 0.7;
++            list.push({ k: 'toad', id: q.id, n: step, c: g.toadCost(q.id, step), d: d1 });
++          }
++        }
+         if (q.id === 'purple') one = 0;
+         if (q.id === 'cane') one *= 3;
+         list.push({ k: 'toad', id: q.id, n: 1, c: g.toadCost(q.id), d: one });
+diff -ruN a/tools/check.js tools/check.js
+--- a/tools/check.js	2026-12-31 01:49:58.279324432 +0000
++++ tools/check.js	2026-12-31 04:02:48.128919283 +0000
+@@ -2661,7 +2661,7 @@
+       else S.toads[T.id] = own;
+       g.recalc();
+       const k = g.toTwice(T.id);
+-      if (axo || !T.rate) ok(k === 0, `${T.id} never doubles, so nobody says so`);
++      if (axo) ok(k === 0, `${T.id} never doubles, so nobody says so`);
+       else ok(k > 0 && g.steps(own + k) === g.steps(own) + 1 && g.steps(own + k - 1) === g.steps(own), `${own} ${T.id}: ${k} more, and not one fewer`);
+     }
+   ok(X.TOADS.filter(T => !T.rate).map(T => T.id).join() === 'surinam', 'only one of them catches nothing');

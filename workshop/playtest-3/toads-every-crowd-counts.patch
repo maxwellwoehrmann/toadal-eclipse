@@ -1,0 +1,100 @@
+diff -ruN a/js/core.js js/core.js
+--- a/js/core.js	2026-12-31 01:49:58.277355794 +0000
++++ js/core.js	2026-12-31 04:15:37.086011514 +0000
+@@ -243,8 +243,9 @@
+       D.eaten = S.course + X.MEALS.length * S.galaxy; // large things, out of the sky
+       D.moonBonus = Math.pow(1.5, S.moons) * Math.pow(1 + add('meal.all'), D.eaten);
+       D.touching = !!meal() && D.reach >= moonM();
++      { let k = 0; for (const T of X.TOADS) if (true) for (const m of X.MILESTONES.concat(400,500,600,700,800,900,1000)) if (m >= 100 && Math.max(bought(T.id), G(T.id).o) >= m) k++; D.crowdBonus = Math.pow(1 + 0.02, k); }
+       const all =
+-        x('all') * D.wartBonus * D.spawnBonus * D.axoBonus * D.stretchBonus * D.markBonus * D.goldenBonus * D.moonBonus * (D.touching ? 3 : 1);
++        D.crowdBonus * x('all') * D.wartBonus * D.spawnBonus * D.axoBonus * D.stretchBonus * D.markBonus * D.goldenBonus * D.moonBonus * (D.touching ? 3 : 1);
+       D.all = all;
+ 
+       // each species, with the one rule that makes it itself
+diff -ruN a/js/data.js js/data.js
+--- a/js/data.js	2026-12-29 02:40:51.354494710 +0000
++++ js/data.js	2026-12-31 04:15:37.083656660 +0000
+@@ -168,7 +168,7 @@
+       latin: 'Lithobates sylvaticus',
+       cost: 9 * M,
+       grow: 1.15,
+-      rate: 2700,
++      rate: 2300,
+       rule: 'Keeps its catch in the ice, then thaws and pays double. Tap the ice to thaw it early.',
+       hello: 'He is frozen solid. He says it is fine.',
+       fact: 'In Alaska, wood frogs stayed frozen for 193 days on average, down to −18 °C, with no heartbeat. All eighteen of the frogs being followed survived.',
+@@ -181,7 +181,7 @@
+       latin: 'Rhinella marina',
+       cost: 120 * M,
+       grow: 1.17,
+-      rate: 4100,
++      rate: 3400,
+       rule: 'Multiplies by itself, for free: up to five more for every one you buy.',
+       hello: 'You only bought the one.',
+       fact: 'In 1935, 102 of them were taken to Australia to eat beetles. They hardly touched the beetles. They have never stopped spreading.',
+@@ -194,7 +194,7 @@
+       latin: 'Scaphiopus couchii',
+       cost: 3 * B,
+       grow: 1.15,
+-      rate: 2e4,
++      rate: 1.6e4,
+       rule: 'Asleep in the mud. Thunder wakes it: fourteen times as much for as long as the rain lasts.',
+       hello: 'There is a new lump of mud. The mud is snoring.',
+       fact: 'It spends most of the year underground. What calls it up seems to be not the wet but the low rumble of the storm.',
+@@ -207,7 +207,7 @@
+       latin: 'Hyalinobatrachium',
+       cost: 200 * B,
+       grow: 1.15,
+-      rate: 1.8e5,
++      rate: 1.2e5,
+       rule: 'Fades while you leave things alone. After three minutes without a tap, six times as much.',
+       hello: 'You can see what it had for lunch. It was a fly.',
+       fact: 'Asleep, it packs about 89 per cent of its red blood cells into its liver and turns two to three times more see-through.',
+@@ -220,7 +220,7 @@
+       latin: 'Rhacophorus nigropalmatus',
+       cost: 50 * T,
+       grow: 1.15,
+-      rate: 1.4e6,
++      rate: 7e5,
+       rule: 'Glides down from the tip of your tongue. 25% better for every landmark you have passed in this life.',
+       hello: 'It arrives from above, with a slap.',
+       fact: 'It jumps from a high branch, spreads four enormous webbed feet, and glides, sometimes fifteen metres or more.',
+@@ -233,7 +233,7 @@
+       latin: 'Nasikabatrachus sahyadrensis',
+       cost: 10 * Qa,
+       grow: 1.15,
+-      rate: 4.7e6,
++      rate: 2.4e6,
+       rule: 'Catches ten times as much while you are away, three times as much at night, and nothing by day.',
+       hello: 'Something was here while you were out. It has left a hole.',
+       fact: 'It lives underground and comes up for about two weeks a year. Science only gave it a name in 2003.',
+@@ -259,7 +259,7 @@
+       latin: 'Xenopus laevis',
+       cost: 3 * Sx,
+       grow: 1.18,
+-      rate: 2.1e7,
++      rate: 1e7,
+       rule: 'Has been cloned. Has been to space. Each one counts as one more of every other toad.',
+       hello: 'She takes off the helmet, looks around, and puts it back on.',
+       fact: 'John Gurdon was growing cloned tadpoles from its cells in 1962, more than thirty years before Dolly the sheep.',
+@@ -285,8 +285,8 @@
+ 
+   /* ---------- upgrades ---------- */
+   X.UPGRADES = [];
+-  const PRICE = [28, 120, 1800, 80000, 1.2e8, 1.8e11],
+-    AT = [1, 10, 25, 50, 100, 150];
++  const PRICE = [28, 120, 1800, 80000, 1.2e8, 1.8e11, 2.7e14, 4e17, 6e20],
++    AT = [1, 10, 25, 50, 100, 150, 200, 250, 300];
+   function line(id, list) {
+     const i = X.TOADS.findIndex(t => t.id === id),
+       c = X.TOADS[i].cost * (i > 6 ? 1.57 : 1);
+@@ -733,7 +733,7 @@
+     ['Do not think about it', [x('birth.rate', 2)], 'Surinam toads give common toads twice as often.', 'You are thinking about it.'],
+     ['Family resemblance', by('common', 3), 'Common toads catch three times as much.', 'There is none. She has checked.'],
+     ['A hundred at a time', [x('birth.rate', 3)], 'Surinam toads give common toads three times as often.', 'She has stopped using names.'],
+-    ['They grow up so fast', by('common', 6), 'Common toads catch six times as much.', 'Out of her back.'],
++    ['They grow up so fast', [x('pond', 1.25)], 'All your toads catch 25% more.', 'Out of her back.'],
+     ['Empty nest', [x('birth.rate', 4)], 'Surinam toads give common toads four times as often.', 'She is keeping the holes.']
+   ]);
+   line('wood', [
