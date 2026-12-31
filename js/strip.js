@@ -325,7 +325,7 @@
 
   /* ---------- who is in it ---------- */
   // Is there a row? Not in an egg. In the ending there is, but nobody sees it (strip.css), so that the shop can go down slowly.
-  const there = () => $('#game').dataset.stage === '2' && !(S.flags.egg || V.egg),
+  const there = () => !!S && $('#game').dataset.stage === '2' && !(S.flags.egg || V.egg),
     here = () => there() && !(S.flags.ending || (TE.finale && TE.finale.on) || V.only); // and may it be used?
   // Your rares first, because you have them from the first day of every life, and so you have the giga golden frog. Then the others, in the order they came in.
   function all() {

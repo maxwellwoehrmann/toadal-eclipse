@@ -1230,28 +1230,36 @@
       kind = paperOf(o),
       q = kind ? TE.sheets.cut('moon.' + kind, z, 0, 1) : N ? bit('moon.disc', 0, z) : TE.sheets.cut('moon.disc@dusk', z, 0, 1);
     if (!q) return false;
-    put(c, q, x, y, dpr);
-    if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r, o.how, o.full || 0, N.list, dpr, q);
+    put(c, o.how && !o.red && o.how.e !== undefined && N ? tonight(q, r, o.how, o.full || 0, dpr) : q, x, y, dpr);
     return true;
   };
+  // Her with her night side on. It is the same all night, so it is painted once.
+  let dressed = null;
+  TE.lost.on(() => (dressed = null));
+  const evening = (how, full) => [how.e.toFixed(1), how.side, full.toFixed(2), nightly(P.now.list)].join();
+  function tonight(q, r, how, full, dpr) {
+    const { a, b, k } = P.now.q,
+      key = [evening(how, full), a, b, b ? Math.round(k * 12) : 0, r.toFixed(2), dpr].join();
+    if (dressed && dressed.key === key && dressed.of === q) return dressed;
+    const own = dressed && dressed.cv.width === q.cv.width && dressed.cv.height === q.cv.height,
+      cv = own ? dressed.cv : make(q.cv.width, q.cv.height),
+      c = cv.getContext('2d');
+    if (own) c.clearRect(0, 0, cv.width, cv.height);
+    c.drawImage(q.cv, 0, 0);
+    c.save();
+    c.setTransform(dpr, 0, 0, dpr, -q.x, -q.y);
+    phasePaper(c, 0, 0, r, how, full, P.now.list, dpr, q);
+    c.restore();
+    return (dressed = { key, of: q, cv, x: q.x, y: q.y });
+  }
   // Her eyes and her mouth. eyes: { l, r }: 'shut', 'low' or 'half'. at: her pupils, { l, r }: [across, down], each from -1 to 1.
   function features(c, x, y, r, dpr, eyes, at, how, mouth = 0, full = 0) {
     const z = (r * dpr) / 100,
       kind = paperOf(how),
-      night = how && !how.red && how.e !== undefined && P.now && nightSide(x, y, r, how, full),
-      // a lid that lies on her night side is as dark as she is there, as far as the edge goes
-      half = (q, dark) => {
-        c.save();
-        c.beginPath();
-        if (!dark) c.rect(x - r * 2, y - r * 2, r * 4, r * 4);
-        night(c);
-        c.clip('evenodd');
-        put(c, q, x, y, dpr);
-        c.restore();
-      };
+      night = how && !how.red && how.e !== undefined && P.now;
     for (const s of ['l', 'r']) {
       const q = TE.sheets.lately('moon.eye.' + s, z, eyes[s], 1);
-      if (q && night) half(q, false), half(shadedLid(q, nightly(P.now.list)), true);
+      if (q && night) put(c, shadedLid(q, r, how, full, dpr), x, y, dpr);
       else if (q) put(c, kind ? dyedLid(q, kind) : q, x, y, dpr);
       pupil(c, x, y, r, s, eyes[s], at[s]);
     }
@@ -1348,17 +1356,26 @@
     }
     return s;
   }
-  // And on her night side they are the same lids, with less light on them.
-  function shadedLid(q, col) {
-    const key = q.key + col;
+  // And on her night side they are the same lids with less light on them, as far as its edge goes, and no further.
+  function shadedLid(q, r, how, full, dpr) {
+    const key = [q.key, evening(how, full), r.toFixed(2)].join();
     let s = lids.get(key);
     if (!s) {
+      const side = nightSide(0, 0, r, how, full);
+      if (!side) return q;
       const cv = make(q.cv.width, q.cv.height),
         c = cv.getContext('2d');
       c.drawImage(q.cv, 0, 0);
+      c.save();
+      c.setTransform(dpr, 0, 0, dpr, -q.x, -q.y);
+      c.beginPath();
+      side(c);
+      c.clip();
+      c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = 'multiply';
-      c.fillStyle = col;
+      c.fillStyle = nightly(P.now.list);
       c.fillRect(0, 0, cv.width, cv.height);
+      c.restore();
       c.globalCompositeOperation = 'destination-in';
       c.drawImage(q.cv, 0, 0);
       if (lids.size > 60) lids.clear();
