@@ -44,7 +44,8 @@
         the = m ? cap(m.the) : 'Whoever is up there';
       return [q.who.id === 'lamp' ? `${the} is a lamp` : q.who.id === 'off' ? `${the} has the light off` : the, '', 'For a moment.'];
     },
-    buff: q => [q.who.name.replace(/:.*/, ''), '', 'For a moment.']
+    buff: q => [q.who.name.replace(/:.*/, ''), '', 'For a moment.'],
+    before: q => [q.who.name, '', 'Until the next life.'] // a pond that had begun when toads still caught more (data.js, X.BEFORE)
   };
   // Their names, and what each of them does. One that comes twice is said once.
   function names(list, say = v => '+' + +v.toFixed(3)) {

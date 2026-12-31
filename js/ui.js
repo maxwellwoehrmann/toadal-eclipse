@@ -2087,7 +2087,7 @@
   const TABS = [
     ['pond', 'Pond', () => true],
     ['rares', 'Rares', () => TE.rarepage.when()],
-    ['genes', 'Genes', () => S.life.metas > 0 || S.run.made >= X.META_AT * 0.04],
+    ['genes', 'Genes', () => S.life.metas > 0 || S.run.made >= X.eggsAt(S) * 0.04],
     ['you', 'You', () => D.warts > 0 || S.life.metas > 0],
     ['guide', 'Guide', () => g.kinds() > 0 || S.life.metas > 0 || Object.keys(S.marks).length > 0]
   ];

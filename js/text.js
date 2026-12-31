@@ -47,12 +47,12 @@
     { id: 'million', when: S => S.life.made >= 1e6, p: 3, say: 'A million flies. You remember the first one. It was a good one.' },
     {
       id: 'strange1',
-      when: S => S.life.metas === 0 && S.run.made >= X.META_AT * 0.04,
+      when: S => S.life.metas === 0 && S.run.made >= X.eggsAt(S) * 0.04,
       say: 'You have been feeling strange. You keep remembering having a tail.'
     },
     {
       id: 'strange2',
-      when: S => S.life.metas === 0 && S.run.made >= X.META_AT * 0.35,
+      when: S => S.life.metas === 0 && S.run.made >= X.eggsAt(S) * 0.35,
       say: 'Something is about to happen to you. It has happened before.'
     },
     { id: 'meta', need: 1, when: (S, D) => S.life.metas === 0 && D.canMeta, say: 'You could go on. You could also be an egg.' },

@@ -2795,7 +2795,7 @@ for (const T of X.TOADS) {
   const c = X.UPGRADES.filter(u => u.who === T.id && !u.royal && u.cost > 1e8).map(u => u.cost).sort((a, b) => a - b);
   for (let i = 1; i < c.length && c[i - 1] < 1e16; i++) ok(c[i] / c[i - 1] <= 80, `${T.name}: after an improvement for ${c[i - 1].toExponential(1)} flies there is nothing until ${c[i].toExponential(1)}`);
 }
-// The young that climb out while nobody is there: an hour of them, and then no more, however long it is. All else goes on.
+// The young that climb out while nobody is there: as many as the owner lets them (X.ALONE), however long it is. All else goes on.
 {
   const after = secs => {
       const g = fresh(),
@@ -2809,7 +2809,8 @@ for (const T of X.TOADS) {
     },
     [half, hour, night] = [1800, 3600, 8 * 3600].map(after);
   ok(Math.abs(half.born / 1800 - 1) < 0.02 && Math.abs(hour.born / 3600 - 1) < 0.02, `half an hour away is half an hour of young: ${half.born.toFixed(0)}, and an hour is an hour: ${hour.born.toFixed(0)}`);
-  ok(Math.abs(night.born / X.ALONE - 1) < 0.02 && night.flies > hour.flies * 6, `after a night there are as many as after an hour, and still a night of flies: ${night.born.toFixed(0)}, ${(night.flies / hour.flies).toFixed(1)}`);
+  const young = Math.min(X.ALONE, 8 * 3600); // X.ALONE: whether they stop at some time, which is for the owner to say
+  ok(Math.abs(night.born / young - 1) < 0.02 && night.flies > hour.flies * 6, `a night away is a night of young, and of flies: ${night.born.toFixed(0)}, ${(night.flies / hour.flies).toFixed(1)}`);
 }
 
 // 10b. What is given (core.js, gift): never more than half of what the life has eaten, and late it is more seconds of flies.

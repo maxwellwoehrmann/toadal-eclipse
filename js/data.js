@@ -22,7 +22,7 @@
     MILESTONES: [10, 25, 50, 100, 150, 200, 250, 300],
     META_AT: 3e9,
     BROOD: 1.5, // the Surinam toad catches nothing that could be doubled: every crowd of her has half as many young again
-    ALONE: 3600, // so long they go on climbing out of her while nobody is there. After a whole night nine toads in ten were hers, and nobody else mattered until the next life
+    ALONE: Infinity, // so many seconds they go on climbing out of her while nobody is there. After a night nine toads in ten are hers; 3600 would make it one in two, but it takes something from whoever only looks in now and then, so the owner decides
     BURP_AT: 15,
     FILL: 65, // seconds of eating until you are full
     ROOM: 5, // how many flies fit on one long lick
@@ -65,6 +65,9 @@
     grow: 1.92,
     fx: Object.entries({ wood: 2700 / 1900, cane: 4100 / 2800, spadefoot: 2e4 / 1.2e4, glass: 1.8e5 / 9e4, flying: 1.4e6 / 4.6e5, purple: 4.7e6 / 1.5e6, clawed: 2.1e7 / 7e6 }).map(([id, k]) => ['toad.' + id, 'x', k])
   };
+
+  // How many flies a life has to have eaten before there is any spawn.
+  X.eggsAt = S => (S.terms ? X.META_AT : X.BEFORE.at);
 
   // A line through some points, both ways in powers of ten; past the last one it goes on as before.
   const along = (points, v) => {
