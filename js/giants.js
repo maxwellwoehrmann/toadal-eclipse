@@ -1786,6 +1786,7 @@
       if (q.co) q.co.painted = 0;
     }
     range.key = '';
+    range.cv = null;
   });
   const queue = [], // and those who are waiting for their turn: { kind, lv, n, own, t }
     FIRST = { heap: [0.62, 1.66], down: [1.76, 2.1], dome: [2.38, 2.84], rise: [2.74, 3.44], eyes: 3.52, left: 3.82, right: 4.1, crouch: 4.4, leap: [4.56, 5.04], end: 5.6 },
