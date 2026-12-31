@@ -6,7 +6,8 @@
    thousand is not the same, and next to it how much was not the same anyway, without a loss. Then which canvas of the page has stayed empty, and who has laid
    down a picture after that which was made before it, or is a new one with nothing on it, with the lines it came from. All of these have to be nobody.
      node workshop/kit/lost.js <edition folder> odd [which ..]     loses them at bad moments (five times, while a sheet is being unpacked, in the finale), and in
-                                                                   a browser that always says its pictures are empty. See FILMS at the end
+                                                                   a browser that always says its pictures are empty: see FILMS at the end, and there
+                                                                   are pages, browser and acts as well (the last one takes five minutes)
      NONE=1           nothing is lost in the films, to have pictures to hold next to the others */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -176,7 +177,7 @@ const SCENES = {
   'guide-odd': ['late', 'page("odd|flies")', 3500],
   'guide-cards': ['late', 'page("post|card")', 3500],
   'guide-rares': ['g-twentieth-life', 'rares(); page("rare")', 5000],
-  title: ['late', '', 4500, false],
+  title: ['g-eighth-life', '', 4500, false], // not one that is between two hours: there the reeds keep the first of them if the second comes late, until something else is lost
   'title-new': ['', '', 4500, false],
   egg: ['late', 'egg()', 7000],
   golf: ['late', 'pond("golf"); hour(.3)', 4000],
@@ -323,6 +324,37 @@ const { chromium } = require('playwright');
         }
       for (const l of await p.evaluate(() => LOST.errors)) says['error: ' + l] = 1;
       tell(!Object.keys(says).length, 'pages', pages.join(' '));
+      for (const l of Object.keys(says)) console.log('     ' + l);
+      await p.context().close();
+    }
+    // Every ability of the giants, and one of each verb of the rares, lost in the middle of it. Five minutes, so it only comes if it is named
+    if (names.includes('acts')) {
+      const V6 = ['storm', 'frost', 'ember', 'moon', 'gold', 'moss'], says = {};
+      const p = await open(['g-the-giants', 'rares(); S.auto.power = 0; S.lead = [S.rares[0].u]', 3000]), kinds = await p.evaluate(() => TE.data.TOADS.map(q => q.id));
+      let n = 0;
+      for (const k of [...kinds, ...V6.map((v, i) => v + '+' + V6[(i * 2 + 1) % 6])]) {
+        const on = await p.evaluate(async k => {
+          const [a, b] = k.split('+'), key = b ? 'rare.' + S.rares[0].u : 'giga.' + a;
+          if (b) S.rares[0].e = [a, b];
+          else S.giga[a] = { n: 1000, m: 500, o: 120, k: 4, lv: 2 };
+          g.recalc();
+          for (let i = 0; i < 100; i++) {
+            S.cool = {};
+            if (!TE.acts.now && !TE.acts.full() && TE.strip.use(key)) { await LOST.rest(300); if (TE.acts.now) return true; }
+            await LOST.rest(200);
+          }
+          return false;
+        }, k);
+        if (!on) { says[k + ': did not begin'] = 1; continue; }
+        n++;
+        await p.waitForTimeout(900);
+        await p.evaluate(() => { const { n } = TE.lost; LOST.go(); return LOST.back(n, 8000); });
+        await p.waitForTimeout(900);
+        for (const l of await p.evaluate(() => [...LOST.left().map(l => 'still empty: ' + l), ...Object.keys(LOST.seen).map(l => 'from before: ' + l)])) says[k + ': ' + l] = 1;
+        if (SHOTS) fs.writeFileSync(path.join(SHOTS, `act-${k}.png`), await shot(p));
+      }
+      for (const l of await p.evaluate(() => LOST.errors)) says['error: ' + l] = 1;
+      tell(!Object.keys(says).length, 'acts', n + ' of them');
       for (const l of Object.keys(says)) console.log('     ' + l);
       await p.context().close();
     }
