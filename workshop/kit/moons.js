@@ -1,6 +1,7 @@
 /* The road after the first Moon: how long until each of the planets, the Sun and the Earth has been eaten.
    node workshop/kit/moons.js [folder] [seeds: 1,2,3] [style: active, mixed, idle] [hours: 24] [stay: see tools/bot.js]
-   It has to stay between ten and fourteen hours from the first Moon to the Earth, for somebody who is there and plays (tools/bot.js).
+   It has to stay between ten and fourteen hours from the first Moon to the Earth, for somebody who is there, plays, and gets all that the game gives (tools/bot.js).
+   Two games at a time, about three minutes for three of them.
    A row is one game: the first Moon in hours and the life it was in, then for each of the others minutes from the one before, how many lives that took, and
    what it was waiting for at the end: (t) for the tongue, (f) for the flies, with the minutes it had to wait after the other one was there; and when, on the
    way there, each thing was licked for the first time. */
@@ -27,7 +28,7 @@ if (isMainThread) {
         `  ${r.full ? `there after ${hours(r.full - r.at[0].t)} h, life ${r.at[r.at.length - 1].life}` : `NOT there by ${hours(r.t)} h`}  genes ${r.at.map(q => q.genes).join(' ')} of ${r.of}  flies 1e${r.at.map(q => q.w).join(' ')}`);
     }
   };
-  Promise.all([next(), next(), next()]).then(() => {
+  Promise.all([next(), next()]).then(() => {
     const L = all.map(r => (r.full ? (r.full - r.at[0].t) / 3600 : Infinity)).sort((a, b) => a - b),
       mid = L[Math.floor(L.length / 2)];
     console.log(`the middle one: ${mid.toFixed(2)} h  ${style !== 'active' || (mid >= 10 && mid <= 14) ? 'ok' : 'NOT between ten and fourteen hours'}`);

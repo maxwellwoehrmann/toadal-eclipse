@@ -1190,6 +1190,7 @@
   }
   // Painted to one side when the light changes, and put down twice: under the clouds, to be reflected, and again over them.
   let keep = null;
+  TE.lost.on(() => (keep = null));
   function raise(c, X, hz, u, L) {
     const k = c.getTransform().a;
     if (!keep || keep.L !== L || keep.u !== u || keep.k !== k) {

@@ -81,7 +81,7 @@
     cv.height = Math.max(1, Math.ceil(h));
     return cv;
   };
-  const kept = {};
+  const kept = TE.lost.keep({});
   const keep = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].cv : (kept[id] = { key, cv: fn() }).cv);
 
   /* ---------- the Surinam toad: Full term ---------- */
@@ -1073,7 +1073,7 @@
     if (s.W !== V.W || s.H !== V.H) refit(s);
     if (s.t < s.end) {
       V.hushed = Math.max(V.hushed || 0, V.t + 0.1);
-      V.lickBank = Math.min(V.lickBank, 0.2); // no tongues either, apart from yours
+      V.hush(0.2); // no tongues either, apart from yours
       for (const q of V.gliders) q.t -= dt / q.life;
       for (const q of V.toads) {
         if (q.away || q.up || !caughtIn(s, q.x, q.y - q.size * 0.5)) continue;
@@ -1496,7 +1496,7 @@
     s.kick += dt;
     s.show += (s.sum - s.show) * towards(16, dt);
     for (const f of s.heap) f.t += dt;
-    if (!s.end) V.lickBank = Math.min(V.lickBank, 0.2); // nobody helps themselves. They are watching
+    if (!s.end) V.hush(0.2); // nobody helps themselves. They are watching
     const { x, y } = s.at;
     s.guests.forEach((q, i) => {
       stepExtra(q, dt);
@@ -2273,7 +2273,7 @@
     slow(s, dt);
     beat(s, dt);
     spare(s);
-    if (s.quietly) V.lickBank = Math.min(V.lickBank, s.end ? 1 : 0.2);
+    if (s.quietly) V.hush(s.end ? 1 : 0.2);
     if (s.quietly && !s.end) V.sweepIn = 0.15; // if yours goes for whatever you point at, it can wait as well
   }
   function done2(s) {

@@ -265,7 +265,7 @@
 
   let paper = null,
     aside = null; // paper: set it once, TE.cut.paper = picture
-  const pattern = {}; // made once
+  const pattern = TE.lost.keep({}); // made once
   function text(c, x, y, words, z, name = 'cream', o = {}) {
     if (typeof o !== 'object') o = o ? {} : { lift: 0 };
     words = String(words);

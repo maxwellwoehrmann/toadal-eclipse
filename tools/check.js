@@ -196,10 +196,10 @@ const fresh = () => {
   ok(g.toadCost('common', m) <= S.flies && g.toadCost('common', m + 1) > S.flies, 'Most means most');
   ok(g.buyToad('common', m) && S.flies >= 0, 'buying the most never goes below nothing');
   ok(!g.metamorphose(), 'no metamorphosis before there is spawn');
-  g.gain(3e9);
+  g.gain(X.META_AT);
   g.recalc();
   const a = g.derived.spawnNow;
-  ok(a >= 9, 'spawn after a billion: ' + a);
+  ok(a === X.SPAWN.k, 'the first spawn: ' + a);
   S.axo = 2;
   ok(g.metamorphose() === a && S.spawn === a && S.laid === a, 'spawn is paid');
   ok(S.axo === 2, 'axolotls stay');
@@ -1255,7 +1255,7 @@ seed = dice;
     share = () => g.recalc().share;
   S.up.share1 = 1;
   near(share(), 2 * X.SHARE, 'to eat with the family doubles it');
-  ok(X.UP.share1.does.includes(`adds ${200 * X.SHARE}% of what the pond makes`), 'as it says');
+  ok(X.UP.share1.does.includes(`start with ${200 * X.SHARE}% of what the toads make`), 'as it says');
   const bounce = g.derived.clickOn - own * g.derived.x('bounce.share');
   ok(Math.abs(bounce / (g.derived.click - own) - 0.2) < 0.02, 'a bounce still adds a fifth of that');
   // what a gene, a hat or a later improvement promises on top is true from the first catch of a life
@@ -2723,12 +2723,205 @@ seed = dice;
   const drain = fs.readFileSync(J('ponds-a.js'), 'utf8');
   ok(/S\.moon\.x = lerp\(0\.64, 0\.79, clamp\(\(S\.W - 430\)/.test(fs.readFileSync(J('scene.js'), 'utf8')) && (drain.match(/moonAt\(\)/g) || []).length === 2 && !/[*-] 0\.79\b/.test(drain), 'the skyline follows the Moon');
 }
+// A pond that was there before the numbers of today (data.js, X.BEFORE): nothing in it is worse than it was, and what has changed comes with the next life, or not at all.
+{
+  const B = X.BEFORE,
+    close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.abs(b),
+    clone = o => JSON.parse(JSON.stringify(o)),
+    before = o => {
+      const q = clone(o);
+      delete q.terms;
+      delete q.run.terms;
+      return q;
+    },
+    later = B.fx.map(f => f[0].slice(5)),
+    make = (o = {}) => {
+      const g = fresh(),
+        S = g.state;
+      Object.assign(S.life, { metas: 3, caught: 900, secs: 9e3, made: 1e13 });
+      Object.assign(S.run, { made: 9e12, secs: 900, stretch: 40, lift: 2 });
+      S.based = 10 * Math.pow(1e12 / 8e8, 0.15);
+      S.laid = 40;
+      for (const id of later.concat('common', 'peeper')) S.toads[id] = 30;
+      Object.assign(S, o);
+      g.recalc();
+      return g;
+    };
+  ok(B.at <= X.META_AT && B.k >= X.SPAWN.k && B.grow <= X.STRETCH.grow && B.fx.every(f => f[2] >= 1), 'the numbers of before are kinder, or there would be no reason to keep them');
+  ok(later.length === 7 && later.every(id => X.TOAD[id]), 'they name toads that there are');
+  for (const course of [0, 3]) {
+    const now = make({ course, flung: { at: 0, m: 0, w: course ? 45 : 0 } }),
+      old = TE.createGame(before(now.state), 0),
+      where = course ? ', after the first Moon' : '';
+    old.recalc();
+    const S = old.state;
+    ok(S.terms === 0 && S.run.terms === 0 && now.state.terms === 1 && now.state.run.terms === 1, 'an old pond is known by what it does not say' + where);
+    if (!course) ok(close(old.stretchCost(), X.STRETCH.cost * Math.pow(B.grow, 40)), 'the next stretch costs what it did');
+    ok(old.stretchCost() <= now.stretchCost(), 'and no more than it would today' + where);
+    for (const [k, , v] of B.fx) {
+      const id = k.slice(5);
+      ok(close(old.derived.toad[id].each, now.derived.toad[id].each * v), `${id} catches what it did, in a life that has begun` + where);
+    }
+    ok(close(old.derived.toad.peeper.each, now.derived.toad.peeper.each), 'and the others are as they are' + where);
+    ok(old.derived.spawnNow === Math.floor(10 * Math.pow(1e13 / 8e8, 0.15) - S.based), 'spawn is paid as before' + where);
+    ok(close(old.madeFor(old.derived.spawnNow + 1), 8e8 * Math.pow((old.derived.spawnNow + 1 + S.based) / 10, 1 / 0.15)), 'and what the next one takes is reckoned the same way' + where);
+    // Tomorrow it is still the same life.
+    const again = TE.createGame(TE.loadText(TE.saveText(S)), 0);
+    again.recalc();
+    ok(again.state.run.terms === 0 && again.state.terms === 0 && again.stretchCost() === old.stretchCost() && close(again.derived.perSecAll, old.derived.perSecAll), 'and tomorrow as well' + where);
+    // The next life has what everybody has, only the spawn stays.
+    ok(old.metamorphose() > 0 && S.run.terms === 1 && S.terms === 0, 'the next life begins like any other, but for the spawn' + where);
+    ok(close(S.based, 10 * Math.pow(1e13 / 8e8, 0.15)), 'which goes on from where it was' + where);
+    S.toads.glass = 1;
+    old.recalc();
+    ok(!old.ledger().some(q => q.what === 'before'), 'and nobody has any old habits left' + where);
+  }
+  {
+    const g = make(),
+      egg = clone(g.state);
+    egg.run = { ...before(g.state).run, secs: 0, made: 0, stretch: 0, lift: 0 };
+    delete egg.terms;
+    const h = TE.createGame(egg, 0).state;
+    ok(h.terms === 0 && h.run.terms === 1, 'a life that has not begun is not an old one');
+    const first = TE.createGame(before({ ...g.state, based: 0, laid: 0, life: { ...g.state.life, metas: 0, made: 1e9 }, run: { ...g.state.run, made: 1e9 } }), 0);
+    first.recalc();
+    ok(first.derived.canMeta && first.derived.spawnNow === 10 && first.ripe() > 1, 'who was ready for the first egg still is');
+    ok(TE.createGame(null, 0).state.terms === 1, 'and a new pond is new');
+  }
+}
+
+// Something new for every kind that is there early: between a hundred million flies and ten quadrillion the next improvement is never more than eighty times as dear.
+for (const T of X.TOADS) {
+  const c = X.UPGRADES.filter(u => u.who === T.id && !u.royal && u.cost > 1e8).map(u => u.cost).sort((a, b) => a - b);
+  for (let i = 1; i < c.length && c[i - 1] < 1e16; i++) ok(c[i] / c[i - 1] <= 80, `${T.name}: after an improvement for ${c[i - 1].toExponential(1)} flies there is nothing until ${c[i].toExponential(1)}`);
+}
+// The young that climb out while nobody is there: as many as the owner lets them (X.ALONE), however long it is. All else goes on.
+{
+  const after = secs => {
+      const g = fresh(),
+        S = g.state;
+      Object.assign(S.toads, { common: 60, surinam: 30 });
+      S.life.caught = 1;
+      g.recalc();
+      const each = g.derived.births,
+        r = g.away(secs);
+      return { born: r.born / each, flies: r.flies };
+    },
+    [half, hour, night] = [1800, 3600, 8 * 3600].map(after);
+  ok(Math.abs(half.born / 1800 - 1) < 0.02 && Math.abs(hour.born / 3600 - 1) < 0.02, `half an hour away is half an hour of young: ${half.born.toFixed(0)}, and an hour is an hour: ${hour.born.toFixed(0)}`);
+  const young = Math.min(X.ALONE, 8 * 3600); // X.ALONE: whether they stop at some time, which is for the owner to say
+  ok(Math.abs(night.born / young - 1) < 0.02 && night.flies > hour.flies * 6, `a night away is a night of young, and of flies: ${night.born.toFixed(0)}, ${(night.flies / hour.flies).toFixed(1)}`);
+}
+
+// 10b. What is given (core.js, gift): never more than half of what the life has eaten, and late it is more seconds of flies.
+{
+  const at = (metas, made, eclipses = 0) => {
+      const g = fresh(),
+        S = g.state;
+      Object.assign(S.life, { metas, eclipses, caught: 1000 });
+      S.toads.common = 40;
+      S.run.made = made;
+      S.flags.gold1 = 1;
+      S.nextSpecial = 1e9;
+      g.recalc();
+      return g;
+    },
+    LOTS = 1e12,
+    times = (metas, eclipses) => {
+      const g = at(metas, LOTS, eclipses);
+      return g.gift(10) / g.seconds(10);
+    };
+  for (const [life, k] of [[1, 1], [2, 1], [6, 1], [7, 1.1], [11, 1.5], [16, 2], [17, 2], [60, 2]]) ok(Math.abs(times(life - 1, 0) - k) < 1e-9, `in life ${life} a gift is ${times(life - 1, 0)} times what it says, and not ${k}`);
+  ok(times(0, 1) === X.GIFT.moon && times(40, 9) === X.GIFT.moon && X.GIFT.moon > X.GIFT.most, 'and after the first Moon it is more than ever before');
+  // Everybody who gives goes by it.
+  const pays = {
+    'a golden fly': g => (g.wrap({ type: 'gold' }), g.unwrap(0).n - 15 * g.derived.click * (1 + g.derived.streakStep)),
+    'a robber fly': g => (g.wrap({ type: 'robber' }), g.unwrap(0).n),
+    'a time fly': g => (g.wrap({ type: 'time' }), g.unwrap(0).n),
+    'the lord of the flies': g => (g.wrap({ type: 'lord' }), g.unwrap(0).n),
+    'a pair': g => {
+      let n = 0;
+      g.on('pair', r => (n = r.n));
+      for (const type of ['house', 'fire']) (g.state.web = [{ type }]), g.unwrap(0);
+      return n;
+    },
+    'the fly on the wall': g => g.wall(),
+    'a mouthful of midges': g => g.mouthful(500),
+    'a bet': g => g.bonus(500),
+    'the parcel': g => g.parcel()
+  };
+  for (const [who, take] of Object.entries(pays)) {
+    const poor = at(0, 100),
+      n = take(poor);
+    ok(n > 40 && n <= 66, `${who} brings half of what there has been, and not ${n.toFixed(1)} flies of a hundred`);
+    ok(poor.state.run.made >= 100 + Math.floor(n) - 1, who + ' is counted');
+    const g = at(0, LOTS),
+      late = at(15, LOTS),
+      a = take(g),
+      b = take(late),
+      k = late.seconds(1) / g.seconds(1);
+    ok(a > 0 && Math.abs(b / a / k - 2) < 0.12, `${who} is worth twice as many seconds in life 16: ${(b / a / k).toFixed(2)}`);
+  }
+  {
+    const g = at(0, 0);
+    ok(g.gift(1e6) === X.GIFT.least && g.wall() === 20, 'and there is something for somebody who has nothing yet');
+  }
+  // The Croak and the abilities are not given. They pay what they say, in any life.
+  {
+    const croak = metas => {
+      const g = at(metas, 1);
+      g.state.up.croak1 = 1;
+      g.recalc();
+      let n = 0;
+      g.on('croak', p => (n = p.n));
+      g.croak();
+      return n / g.seconds(1);
+    };
+    ok(croak(0) > 12 && Math.abs(croak(0) - croak(20)) < 1, 'the Croak pays the same seconds early and late, and does not care what has been eaten');
+  }
+  // Nothing promises so many seconds of flies any more, unless it keeps to it.
+  for (const q of X.SPECIALS) if (q.secs) ok(!/second|minute/.test(q.text), q.id + ' promises a time: ' + q.text);
+  ok(!/seconds of flies/.test(fs.readFileSync(J('pairs.js'), 'utf8')), 'and so do the pairs');
+
+  // What turns up for whoever is there goes by the same clock on the page and for the bot.
+  const g = at(0, LOTS),
+    S = g.state;
+  S.life.secs = 419;
+  ok(!g.toWall(true) && !S.flags.wallAt, 'nobody is on the wall in the first seven minutes');
+  S.life.secs = 421;
+  ok(!g.toWall(true) && Math.abs(S.flags.wallAt - 441) < 1e-9, 'and then after twenty seconds');
+  S.life.secs = 442;
+  ok(!g.toWall(false) && S.flags.wallAt && g.toWall(true) && !S.flags.wallAt, 'it waits until there is room on the wall');
+  g.wall();
+  g.toWall(true);
+  ok(S.flags.wallAt >= 442 + 300 && S.flags.wallAt <= 442 + 620, 'the next one takes five to ten minutes');
+  const h = fresh();
+  h.state.life.caught = 30;
+  h.state.nextSpecial = 1e9;
+  h.state.run.secs = 104;
+  h.firsts();
+  ok(!h.state.specials.length, 'not yet');
+  h.state.run.secs = 106;
+  h.firsts();
+  h.firsts();
+  ok(h.state.specials.length === 1 && h.state.specials[0].type === 'gold', 'the first golden fly comes once');
+  h.state.run.secs = 291;
+  h.firsts();
+  ok(h.state.rain.left === 38 && h.state.flags.rain, 'and so does the first rain');
+  const main = fs.readFileSync(J('main.js'), 'utf8'),
+    swarms = fs.readFileSync(J('swarms.js'), 'utf8'),
+    bets = fs.readFileSync(J('bets.js'), 'utf8'),
+    bot = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8');
+  ok(/g\.toWall\(/.test(main) && /g\.firsts\(\)/.test(main) && /g\.parcel\(\)/.test(main) && /mayPast\(\)/.test(swarms) && /X\.PASTS\.every/.test(swarms) && /mayBet\(\)/.test(bets) && /DATA|data\.BETS/.test(bets), 'the page asks the rules');
+  for (const k of ["'text'", 'g.toWall(', 'g.firsts()', 'g.mayPast()', 'g.mayBet()', 'g.mouthful(', 'X.PASTS.every', 'X.BETS.every']) ok(bot.includes(k), 'the bot leaves something out: ' + k);
+}
 // 11. What happens in the sky: js/swarms.js moves it about, but what it is worth is decided here.
 {
   const g = fresh(),
     S = g.state;
   S.toads.common = 40;
   S.flags.bent = 1;
+  S.run.made = 1e9;
   g.recalc();
   const one = g.seconds(1),
     a = S.flies,
@@ -2933,7 +3126,7 @@ seed = dice;
     { get: (t, k) => (k in t ? t[k] : /Gradient/.test(k) ? () => ({ addColorStop() {} }) : () => ({ a: 1 })), set: (t, k, v) => ((t[k] = v), true) }
   );
   globalThis.document = { createElement: () => ({ getContext: () => pen }) };
-  for (const f of ['art', 'sheet-table', 'sheets', 'paper-pond', 'paper-ponds', 'backdrop', 'ponds-a', 'ponds-b']) require(J(f + '.js'));
+  for (const f of ['art', 'sheet-table', 'lost', 'sheets', 'paper-pond', 'paper-ponds', 'backdrop', 'ponds-a', 'ponds-b']) require(J(f + '.js'));
   // they are handed to every() and some(), which put a number behind the name. With a second argument the whole pond was once left out of paper
   for (const f of ['ready', 'has', 'coming']) ok(TE.sheets[f].length === 1, `TE.sheets.${f} knows of nothing but a name`);
   const B = TE.backdrop,
@@ -4089,6 +4282,11 @@ seed = dice;
   // The first thing you buy must not leave the shop with nothing in it but a heading that goes away and comes back.
   ok(X.UP.spit1.need[0] === 'caught' && X.UP.spit1.need[1] <= X.UP.reflex1.cost, 'there is something else to improve by the time that you can pay for Reflex');
 
+  // Whoever has seen it off knows what the game is about.
+  const chase = fs.readFileSync(J('chase.js'), 'utf8');
+  ok(/want the Moon/.test(T.SAY.goal) && /Reach \$\{TE\.data\.MEALS\[0\]\.the\}/.test(chase) && X.MEALS[0].the === 'the Moon' && /say\(SAY\.goal/.test(chase), 'he is told that he wants the Moon, and it is written under her');
+  ok(/whose\.name \+ ', '/.test(chase), 'and at the end of the ladder it says whose place that is');
+
   // It comes at the twentieth fly of the first life, and never in any other.
   const at = (caught, secs, o = {}) => F.due({ flags: o.flags || {}, life: { caught, metas: o.metas || 0 }, run: { secs } });
   ok(at(20, 26) && !at(19, 99) && !at(20, 20) && at(5000, 9000), 'at the twentieth, or as soon after that as there is time');
@@ -4264,6 +4462,103 @@ seed = dice;
   finds(`TE.sheets.cut('you.L.' + part, 9, 'sag' + n); TE.sheets.cut('you.L.' + part, 9, 'sog' + n); TE.sheets.cut('you.M.' + part, 9)`, 'you.L. sog', 'you.M.');
   finds(`TE.sheets.puppet(c, 'you.L', x, y, 9, { eye: { frame: 'shot' } }); TE.sheets.puppet(c, 'you.K', x, y, 9)`, 'you.L shot', 'you.K');
   finds("TE.sheets.want('cast-L-yuo', 'body'); TE.sheets.want('cast-L-' + id, 'body'); TE.sheets.want('cast'); TE.sheets.cut(`you.L.${part}`, 9, `sag${n}`)", 'cast-L-yuo');
+}
+// 19. Who catches what (why.js). Whoever is there, whatever they have eaten and whatever the weather is: every sum on that page comes to the number
+// that the rules use, and it never has to say that there is something it has not been told about.
+{
+  require(J('why.js'));
+  const W = TE.why,
+    dir = path.join(__dirname, '..', 'workshop', 'kit', 'saves');
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, // the same ponds every time
+    pick = l => l[Math.floor(rnd() * l.length)],
+    some = (n, k) => (rnd() < n ? k : 0),
+    kinds = X.TOADS.map(q => q.id),
+    wrong = {},
+    say = (what, a, b, where) => {
+      const off = b ? Math.abs(a / b - 1) : Math.abs(a);
+      if (!(off < 1e-9)) (wrong[what] = wrong[what] || []).push(`${where}: ${a} and not ${b}`);
+    },
+    said = w => w.steps.map(o => [o.say, o.note, o.aside, o.who].join(' ')).join(' ');
+  let words = '',
+    most = 0;
+  const saves = fs.existsSync(dir) ? fs.readdirSync(dir) : []; // there are none in an edition (workshop/paper/edition.js), and then it is a new pond that is mixed up
+  for (const f of ['a new pond', ...saves])
+    for (let i = 0; i < 25; i++) {
+      const g = saves.includes(f) ? TE.createGame(TE.loadText(fs.readFileSync(path.join(dir, f), 'utf8'))) : TE.createGame(),
+        S = g.state,
+        D = g.derived;
+      // the first time it is as it was left, and then it is mixed up
+      if (i) {
+        Object.assign(S, { time: rnd(), quiet: some(0.5, 200 * rnd()), body: pick(X.BODIES).id, pond: pick(X.PONDS).id });
+        Object.assign(S, { galaxy: some(0.4, pick([1, 2, 3])), moons: some(0.3, 2), golden: some(0.5, 130), axo: some(0.6, 9), laid: some(0.8, 1e4) });
+        S.rain.left = some(0.5, 30);
+        S.buffs = some(0.5, 1) ? { [pick(X.BUFFS).id]: 9 } : {};
+        S.act = { ...S.act, id: pick(X.ACTS).id, left: some(0.3, 9) };
+        S.cheer = { ...S.cheer, id: pick(kinds), left: some(0.5, 9) };
+        S.gild = { ...S.gild, lv: some(0.4, 2), m: some(0.4, 200) };
+        S.run.king = some(0.6, pick(X.ROYALS).id) || null;
+        S.run.queen = rnd() < 0.3 ? S.run.king : some(0.4, pick(X.ROYALS).id) || null;
+        if (rnd() < 0.3) S.course = pick([1, 4, X.MEALS.length - 1]);
+        for (const q of X.MEALS) if (rnd() < 0.3) S.meals[q.id] = pick([1, 2, 8]);
+        for (const q of X.PONDS) S.stars[q.id] = Math.floor(rnd() * 4);
+        for (const q of X.FAR) if (rnd() < 0.3) S.marks[q.id] = 1;
+        for (const q of X.UPGRADES) if (rnd() < 0.3) S.up[q.id] = 1;
+        for (const q of X.GENES) if (rnd() < 0.2) S.genes[q.id] = q.max || 1;
+        for (const id of kinds) {
+          if (rnd() < 0.3) S.toads[id] = pick([0, 1, 12, 340]);
+          if (rnd() < 0.3) S.free[id] = pick([0, 1, 50]);
+          if (rnd() < 0.2) S.giga[id] = { n: 400, m: 500, o: 300, k: 9, lv: 1 };
+        }
+        S.young = some(0.7, S.free.common || 0);
+        if (S.rares.length) S.lead = S.rares.slice(0, 3).map(r => r.u);
+        g.recalc();
+      }
+      const L = g.ledger(),
+        at = `${f} ${i}`;
+      say('everybody together', W.list(g).reduce((n, q) => n + q.v, 0), D.income, at);
+      for (const q of W.list(g)) {
+        if (q.id === 'you') continue;
+        const w = W.why(g, q.id, L),
+          one = w.steps.find(o => o.sub);
+        most = Math.max(most, Math.abs(w.rest));
+        words += said(w);
+        say(q.id, w.steps[w.steps.length - 1].v, q.id === 'surinam' ? D.births * 60 : D.toad[q.id].total * D.toad[q.id].ice, at);
+        if (q.id !== 'surinam') say(q.id + ' in the list', q.v, w.sum, at);
+        if (q.id !== 'surinam' && q.n) say('one ' + q.id, one.v, D.toad[q.id].each, at);
+        if (q.id === 'surinam' && w.young.n) say('her young', w.young.v, (D.toad.common.each * D.toad.common.ice * S.young), at);
+      }
+      for (const [id, sum] of [['pond', D.x('pond')], ['all', D.all], ['you', D.click]]) {
+        const w = W.why(g, id, L);
+        most = Math.max(most, Math.abs(w.rest));
+        words += said(w);
+        say(id, w.steps.length ? w.steps[w.steps.length - 1].v : 1, sum, at);
+      }
+      for (const { who, id, k } of W.led(L)) {
+        const m = g.rares.leads(who) * D.x('lead.power');
+        say('in charge', k, who.k === id ? m : 1 + (m - 1) / 2, at);
+      }
+    }
+  for (const id of ['everybody together', 'in charge', 'her young', 'pond', 'all', 'you', ...kinds.flatMap(id => [id, 'one ' + id, id + ' in the list'])])
+    ok(!wrong[id], `who catches what, ${id}: ${(wrong[id] || []).length} wrong, ${(wrong[id] || [])[0]}`);
+  ok(most < 1e-9, 'and nothing is left over that nobody can explain: ' + most);
+  ok(!/undefined|NaN|null|Infinity|\[object|!/.test(words), 'all of it in words: ' + (words.match(/.{30}(undefined|NaN|null|Infinity|\[object|!).{20}/) || [''])[0]);
+
+  // Whatever is thought of next is on the page with its name, without anybody having to put it there
+  const g = TE.createGame(),
+    S = g.state,
+    it = { id: 'made.up', name: 'Something new', fx: ['pond', 'all', 'hand', 'toad.peeper', 'chorus.power', 'birth.rate'].map(k => [k, 'x', 1.5]).concat([['share', '+', 0.01]]) };
+  Object.assign(S.toads, { common: 40, peeper: 30, surinam: 12 });
+  X.UPGRADES.push(it);
+  S.up[it.id] = 1;
+  const L = g.ledger();
+  for (const id of ['pond', 'all', 'you', 'peeper', 'surinam']) {
+    const w = W.why(g, id, L);
+    ok(said(w).includes('Something new') && Math.abs(w.rest) < 1e-9, `something new is among what counts for ${id}`);
+  }
+  X.UPGRADES.pop();
+  const odd = W.why(g, 'pond', L.concat({ k: 'pond', op: 'x', v: 3, what: 'comet', who: { name: 'A comet' } }));
+  ok(said(odd).includes('A comet') && Math.abs(odd.rest - 2) < 1e-9, 'and what the rules do not know is not swept under the lily pad');
 }
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

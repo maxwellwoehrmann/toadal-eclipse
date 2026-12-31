@@ -1931,7 +1931,8 @@
     if (!list.length && id !== 'you' && TE.giants && TE.giants.lick(id, O[id])) return (O[id] = 0);
     if (!list.length || S.tongues.length > (S.calm ? 8 : 24)) return;
     const q = pick(list);
-    if ((S.lickBank || 0) < 1) return; // a steady patter of tongues, however rich the pond is
+    const bank = q.hero ? 'ownBank' : 'lickBank'; // yours has a purse of its own, or in a full pond the others would have spent it before you got a turn
+    if ((S[bank] || 0) < 1) return; // a steady patter of tongues, however rich the pond is
     if (NO_TONGUE[id]) {
       if (Math.random() < 0.25) {
         q.sqv += 3;
@@ -1954,12 +1955,12 @@
       }
     }
     // There is always something left for you. But not more than that: on a phone there are hardly ever more than six of them.
-    if (!best || free <= Math.max(3, (S.want || 10) * 0.62)) return;
-    S.lickBank--;
-    inTime(q, best, id, O);
+    if (!best || free <= Math.max(3, (S.want || 10) * (q.hero ? 0.5 : 0.62))) return;
+    S[bank]--;
+    inTime(q, best, id, O, bank);
   }
   // It sees the fly, sinks a little, and waits for the beat: all of them keep the time of the chorus, whether or not you can hear it.
-  function inTime(q, best, id, O) {
+  function inTime(q, best, id, O, bank) {
     const fly = flight(Math.hypot(best.x - q.x, best.y - q.y)),
       beat = TE.audio.next(fly, Math.random() < 0.6 ? 2 : 1), // more often on the beat than off it, or it would only be a patter
       n = O[id];
@@ -1971,7 +1972,7 @@
       const busy = q.hero ? S.whip || S.tied || S.lent || S.tongues.some(o => o.q === q && !o.over) : q.busy > 0 || q.away || q.dropY || !S.toads.includes(q);
       if (plain(best) && !busy && !S.leaving && !S.only) return autoShoot(q, best, id, n, beat);
       // you were quicker, so it is still owed one
-      S.lickBank++;
+      S[bank]++;
       O[id] = (O[id] || 0) + n;
     });
   }
@@ -1999,6 +2000,11 @@
     });
   }
 
+  // Nobody helps themselves for a while, you neither. most: what is left in the purse, below nothing for a longer while
+  function hush(most = 0) {
+    S.lickBank = Math.min(S.lickBank || 0, most);
+    S.ownBank = Math.min(S.ownBank || 0, most / 8);
+  }
   // A few things happen a moment later. Counted in the pond's own time.
   const after = (secs, fn) => S.later.push({ t: S.t + secs, fn });
   // One toad, one fly, now. If there is no fly to be had, there is one after all.
@@ -2065,6 +2071,7 @@
     S.spawnIn = (S.spawnIn || 0) - dt;
     S.want = want;
     S.lickBank = Math.min(3, (S.lickBank || 0) + dt * (S.calm ? 4 : S.W < 500 ? 6 : 8.5));
+    S.ownBank = Math.min(1, (S.ownBank || 0) + dt * (S.calm ? 0.6 : 1.1));
     if (about < want && S.spawnIn < 0) {
       const first = D.swarm === 1;
       const tier = Math.max(0, D.flyTier - (Math.random() < 0.25 ? 1 : 0));
@@ -2347,8 +2354,8 @@
 
   /* ---------- drawing ---------- */
   // Lily pads do not move, so each is painted once and stamped. Forgotten when the pond or its size changes.
-  const pads = new Map(),
-    things = new Map();
+  const pads = TE.lost.keep(new Map()),
+    things = TE.lost.keep(new Map());
   let padKey = '';
   function forget() {
     const k = G().state.pond + S.U + S.dpr;
@@ -2435,6 +2442,7 @@
   const sideOf = q => (S.moon.gone ? (q.hero || q.x < S.hero.x ? 1 : -1) : q.x < S.moon.x * S.W || q.hero ? 1 : -1);
   // The far bank, with its cows and souvenirs, is refreshed a few times a second and not sixty.
   const bank = { cv: null, at: -9, key: '', top: 0, tall: 1 };
+  TE.lost.on(() => Object.assign(bank, { key: '', cv: null })); // not only the key: the water looks at it before anybody has painted it again
   function farBank(c, W, H, U) {
     // in whole pixels, because it is large and then it can be copied instead of stretched
     const whole = v => Math.round(v * S.dpr) / S.dpr,
@@ -3258,6 +3266,7 @@
     syncToads,
     makeHero,
     autoLick,
+    hush,
     after,
     FROST,
     stick,

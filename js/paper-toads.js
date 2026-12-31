@@ -161,7 +161,7 @@
   /* ---------- hats ---------- */
   // A tower of them is painted ten times a second at most and stamped in between (as in toads.js, where they were at home before). u: dots in one
   // unit. x, y, turn, k: where the first one sits, in units, and how large it is on this head.
-  const towers = new Map(),
+  const towers = TE.lost.keep(new Map()),
     MOVES = new Set(['raincloud', 'toucan', 'toad', 'snail', 'bowl']);
   function hats(c, list, u, x, y, turn, k, pose, z, share) {
     const { HATS, HAT_TALL, stackOf } = TE.toads,

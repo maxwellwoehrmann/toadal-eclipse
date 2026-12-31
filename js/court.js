@@ -195,7 +195,7 @@
 
   /* ---------- a log and a stork, among the frogs ---------- */
   // They are painted by icons-ups.js, twelve times a second, on a small canvas that gets the air of the hour.
-  const canvas = {};
+  const canvas = TE.lost.keep({});
   function prop(c, q) {
     const p = V.place(q),
       log = q.id === 'log',

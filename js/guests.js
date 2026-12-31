@@ -330,7 +330,7 @@
     if (!n.wary) n.t += dt;
     n.f = n.fled ? n.t - n.fled : 0;
     A.hush = Math.min(w.hush || 0.6, (A.hush || 0) + dt * 0.7);
-    if ((w.hush || 0) >= 1) V.lickBank = 0;
+    if ((w.hush || 0) >= 1) V.hush();
     const t = n.t;
     if (t > 0.8 && n.said < 1) {
       n.said = 1;

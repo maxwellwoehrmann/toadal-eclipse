@@ -51,7 +51,7 @@
     else if (due > PATIENCE + 5) due = -1;
   }
   function dusk() {
-    if (S.life.caught >= 60) due = 0;
+    if (S.life.caught >= X.DUSK) due = 0;
   }
   function cut() {
     if (M) hush(M);
@@ -269,6 +269,7 @@
     LITS = 4;
   let sheet = null,
     sheetKey = '';
+  TE.lost.on(() => (sheetKey = ''));
   function tones() {
     const L = V.bg.light(),
       n = L.night,
@@ -743,7 +744,7 @@
     return [[0, -0.75], ...half.flatMap(([x, y]) => [[-x - apart, y], [x + apart, y]])];
   }
   let busy = 0, // how long somebody has been catching since the last time
-    rest = 100;
+    rest = X.PASTS.first;
   function flypast(name) {
     const n = S.life.pasts || 0,
       lost = S.marks.space80 && (n % 5 === 4 || !S.flags.b_gap);
@@ -808,11 +809,11 @@
   }
   function stepPast(dt) {
     if (!P) {
-      const here = S.quiet < 5 && TE.game.derived.sweep && TE.game.canLick() && S.life.caught > 150;
+      const here = TE.game.mayPast();
       if (here) busy += dt;
       if (here && busy > rest && due < 0 && !nearly() && quiet()) {
         busy = 0;
-        rest = rnd(170, 260);
+        rest = rnd(...X.PASTS.every);
         flypast();
       }
       return;

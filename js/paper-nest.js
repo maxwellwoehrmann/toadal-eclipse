@@ -224,7 +224,7 @@
   /* ---------- sheets of painted paper ---------- */
   // Grey all over, a little lighter here and darker there, and laid over a flat colour. Two dots of it are one CSS pixel.
   const T = 512,
-    tiles = {},
+    tiles = TE.lost.keep({}),
     MAKE = {
       brush: [13, 90, 26, [310, 60]],
       sponge: [14, 0, 0, null],
@@ -300,7 +300,7 @@
     for (const fn of q.splice(0)) fn();
     return q.cv;
   }
-  const pats = {},
+  const pats = TE.lost.keep({}),
     pattern = (c, id) => pats[id] || (pats[id] = c.createPattern(tile(id), 'repeat'));
 
   /* ---------- the hand ---------- */
@@ -1050,7 +1050,7 @@
       }
     },
     SIZES = [32, 40, 50, 64, 80, 100, 128, 160, 200, 256, 320, 400, 512, 640];
-  const kept = new Map();
+  const kept = TE.lost.keep(new Map());
   let turn = 0;
   // Something cut on a canvas of its own. box: [left, top, wide, high] in units, k: dots to a unit, dpr: dots to a CSS pixel
   function cut(key, box, k, dpr, fn, many = 60) {
@@ -1223,7 +1223,7 @@
     }
     c.restore();
   }
-  const shades = new Map();
+  const shades = TE.lost.keep(new Map());
   function shade(Q, px, dpr, x, y, lid) {
     const key = [Q.child, dark(Q), px, x, y, lid].join(),
       had = shades.get(key);
@@ -1435,7 +1435,7 @@
   };
   const poles = [];
 
-  const glows = new Map(),
+  const glows = TE.lost.keep(new Map()),
     sheen = (c, x, y, R, b) => {
       const h = new Hand(c, 100, 3);
       [[1.12, 0.36, 0.17, 0.42, 26, 3], [0.82, 0.27, 0.2, 0.42, 22, 5], [0.62, 0.62, 0.17, 0.02, 20, 9], [0.5, 0.5, 0.2, 0, 17, 11]].forEach(([rx, ry, much, low, n, s]) => {
@@ -1497,7 +1497,7 @@
   /* ---------- a word on a slip of paper ---------- */
   // kind: 'yes' it can be had, 'no' it cannot, 'time' how long still, or 'good'
   const SLIP = { yes: ['#ecdcae', '#14313a'], no: ['#b9b08d', '#3a4442'], time: ['#1f4650', '#efdfae'], good: ['#2c5a4a', '#cfe4ae'] },
-    slips = new Map();
+    slips = TE.lost.keep(new Map());
   function slip(c, words, x, y, z, kind, turned = 0) {
     const m = c.getTransform(),
       dpr = Math.hypot(m.a, m.b) || 1,
@@ -1962,7 +1962,7 @@
     WEED = [[-33, 21, 3.4], [-26, 23, 2.6], [-39, 17.5, 2.4], [38, 10.5, 3.2], [45, 9, 2.3]],
     four = (x, y, r) => Array.from({ length: 8 }, (_, i) => [x + Math.sin((i / 8) * TAU) * r * (i % 2 ? 0.24 : 1), y - Math.cos((i / 8) * TAU) * r * (i % 2 ? 0.24 : 1), 1]);
   // With its lid shut it is one picture. Three of them out of five sheets each were a tenth of what a late pond costs on a telephone.
-  const shut = new Map();
+  const shut = TE.lost.keep(new Map());
   let under = null;
   function whole(id, z, zone, bright, { part, lift, ROOM }) {
     const V = TE.scene,

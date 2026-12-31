@@ -12,8 +12,8 @@ what they asked for. Others are building other parts at the same time, and every
 "i really like that i finally got to the moon, and it felt valuable and worked towards. and then at the end of that, there was another set of moons to get to. like it felt like there was a concrete goal to work towards, that was
 difficult but visible, and once after hours of work, i finally got there, it opened a whole new world of things to do. i really liked how the scale built in that case. we absolutely must keep that."
 So: ONE concrete goal, seen from the first minute (the Moon hangs over the pond and comes nearer), hard, hours away, reached by your own growing tongue, landmark by landmark, each on a larger scale than the last. And when it is reached, a
-new world opens. Nothing may shorten that road, hand it out early, hide the Moon, explain it away, or put a second large goal beside it. An attentive player needs about three and a half to four hours; `node pace.js folder` (in kit/) measures it
-and fails if a change moves it by more than a sixth. Phases two and three are to be built the same way: one visible, difficult goal, and behind it the next world.
+new world opens. Nothing may shorten that road, hand it out early, hide the Moon, explain it away, or put a second large goal beside it. An attentive player needs about four hours (the owner, 31 December); `node pace.js folder` (in kit/) measures it
+and fails if a change moves it by more than a tenth. Phases two and three are to be built the same way: one visible, difficult goal, and behind it the next world.
 
 ## House rules
 - Voice: toads, frogs, flies. Dry, warm, short, British spelling, never explains the joke, no exclamation marks, no emoji.
@@ -23,6 +23,8 @@ and fails if a change moves it by more than a sixth. Phases two and three are to
   Good things that are not money: mint #d6f7c0. Water drops: #e8fbf2, #bfe9dc.
 - It has to hold up from one catch every few seconds to twenty a second with 46 toads and 44 flies on a phone. No per-frame
   blur, shadowBlur or ctx.filter. Anything heavy is painted once to a small canvas and stamped. Caps on every list.
+- Whoever keeps such a canvas says so: TE.lost.keep(new Map()), or TE.lost.on(() => (key = '')). Safari sometimes loses all of
+  them at once, and then everybody has to paint his again (js/lost.js).
 - Calm (V.calm, also set by reduced motion): no shaking, flashing, lurching or bouncing; colours and meaning stay.
 - Nothing that nags, nothing daily, nothing to buy, no pop-ups, no new corner of permanent interface.
 - The opening (one toad, one fly, one sentence, until about the third toad) looks exactly as bare as it does now.
@@ -83,6 +85,7 @@ own port:   GAME=/tmp/claude-0/s/994539699558/scratchpad/wt-<key> PORT=<port> no
   PORT=.. node perf.js 390 844 2 1 / node count2.js                       milliseconds and canvas calls in the late pond
   PORT=.. node monkey.js 40 4711                                          forty seconds of a child hitting everything; must find nothing
   PORT=.. node keys.js / node bugs.js / node order.js                     keyboard, the ending, the order of the narrator's lines
+  node lost.js <edition folder> [scene ..]                                every picture is lost on purpose: does everything come back
   node <worktree>/tools/check.js                                          the rules; add checks for any rule you add
 Look at your own work the way a stranger would: film it, put the frames on one sheet, look, fix, film again. Judge timing,
 weight, silhouette, overlap with the counter (top left), buttons (top right), the climb (right edge), the narrator (bottom) and

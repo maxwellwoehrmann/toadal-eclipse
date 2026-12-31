@@ -120,6 +120,7 @@
     },
     unpack = file => (!root.createImageBitmap || LOOSE ? asPicture(file) : APPLE ? asPicture(file).catch(() => asData(file)) : asData(file).catch(() => asPicture(file)));
   function bring(name, q, n) {
+    const { round } = again;
     // Once the pond is open whatever is asked for is only going to be needed in a while: one goes by what may come next. So it goes straight to bed, unless
     // somebody is waiting for it. The giants cut what they need at once (paper-giants.js).
     const file = FOLDER + T().sheets[name][n][0],
@@ -128,6 +129,7 @@
       pic => {
         const lies = calm() && pic instanceof Image;
         if (kept[name] !== q || (here(q) && q.n >= n)) return pic.close && pic.close(); // nobody wants it any more, or it has been asked for again
+        if (!lies && round !== again.round) return void ((pic.close && pic.close()), bring(name, q, n)); // it may have gone with all the others
         // this may be the finer one, and then everything that has been cut out of the other is cut again
         if (here(q)) clearOut(name, q);
         q.pic = lies ? null : pic;
@@ -148,6 +150,32 @@
     delete kept[name];
     clearOut(name, q);
   }
+  // The browser has lost every picture there was (lost.js). The sheets are unpacked again, each as fine as it was, but not those that are asleep, and until all of them are here nothing is
+  // laid down in their place: the old drawings would only flash up. After that, anew(): whatever has been cut out of the empty ones goes.
+  function again() {
+    const round = ++again.round;
+    wipe();
+    return Promise.all(
+      Object.keys(kept).map(name => {
+        const q = kept[name],
+          { n, pic } = q;
+        if (!pic) return;
+        if (pic.close) pic.close(); // there is little room as it is
+        q.pic = document.createElement('canvas');
+        const mine = () => round === again.round && kept[name] === q && q.n === n;
+        return unpack(FOLDER + T().sheets[name][n][0]).then(
+          pic => (mine() ? (q.pic = pic) : pic.close && pic.close()),
+          () => mine() && ((q.pic = null), bring(name, q, n))
+        );
+      })
+    );
+  }
+  again.round = 0;
+  function anew() {
+    wipe();
+    tell();
+  }
+
   // It goes, and so does everything that has been cut from it.
   function clearOut(name, { pic }) {
     if (pic && pic.close) pic.close();
@@ -180,11 +208,13 @@
     if (!q.bed) q.hurry = true;
     if (!q.bed || q.rises) return false;
     const { n } = q,
+      { round } = again,
       up = (q.rises = {});
     unpack(FOLDER + T().sheets[name][n][0]).then(
       pic => {
         if (q.rises === up) q.rises = null;
         if (kept[name] !== q || q.pic || q.n !== n) return pic.close && pic.close();
+        if (round !== again.round) return void ((pic.close && pic.close()), wake(name)); // see bring()
         q.pic = pic;
         q.bed = null;
         q.used = beat;
@@ -751,6 +781,7 @@
     cut,
     pile: { get, put, drop: toss, size: () => bytes }, // for the copies in another light
     ...{ newDrawer, from, letGo, there },
+    ...{ again, anew }, // for lost.js
     puppet,
     shape,
     tint,

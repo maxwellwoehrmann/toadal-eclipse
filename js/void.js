@@ -115,7 +115,7 @@
 
   /* ---------- the planets, small ---------- */
   const size = id => ((TE.planets.LOOK || {})[id] || {}).size || 1,
-    small = new Map();
+    small = TE.lost.keep(new Map());
   TE.sheets.on(() => small.clear());
   // Each is asked for once at a size, and stamped. If its sheet comes later it is asked again. r: how large it is itself, whatever it is next to the Moon
   function planet(c, id, x, y, r, o = {}) {
@@ -526,6 +526,7 @@
   let still = null, // the picture of him that is turned over
     mask = null,
     pane = null;
+  TE.lost.on(() => ((still = pane = null), cast && (cast.key = '')));
   // Where the light is thin one can see in: it is dark in there, and there are a few flies. k: how far it is open
   function hole(c, x, y, r, k) {
     const px = Math.ceil(r * 1.1 * V.dpr);

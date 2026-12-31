@@ -638,7 +638,7 @@
   }
 
   // A toad seen through the water, or through what you took it for.
-  const flatArt = new Map();
+  const flatArt = TE.lost.keep(new Map());
   function flat(id, px, col) {
     const base = TE.toads.bodySprite(id, px),
       key = id + base.width + col;
@@ -866,7 +866,7 @@
     sweep(drops, p => p.done || shut());
   }
   // On the way down they all look the same, and legs are a great many strokes of the pen, so that part is painted once and stamped.
-  const stamps = new Map();
+  const stamps = TE.lost.keep(new Map());
   function falling(c, id, x, y, size, d, z, side) {
     const px = Math.ceil(size / 3) * 3,
       key = [id, px, d, z, side, V.dpr].join(),

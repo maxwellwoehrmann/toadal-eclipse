@@ -71,7 +71,7 @@
   /* ---------- painted paper ---------- */
   // A paint with the grain of the paper in it, to fill a path with. It is cut to the size of the screen, so one dot of it is one dot there, and
   // laid down four times, turned over, so that the strokes join.
-  const dyed = new Map();
+  const dyed = TE.lost.keep(new Map());
   function paint(c, col, kind, tk, u, dpr) {
     const T = D('garden').tiles[kind],
       id = 'paper.' + kind;
@@ -729,7 +729,7 @@
   // Pads, reeds and whatever else there is one picture of for every hour. Between two hours a piece is mixed of both in twelve steps, a few pieces
   // in each frame. P.now: which pond somebody has just laid, and at what hour.
   P.now = null;
-  const bits = new Map();
+  const bits = TE.lost.keep(new Map());
   let budget = 0;
   // Two pictures laid over each other with a common corner: so much of A, and so much of B.
   function between2(A, B, ka, kb, how, mid) {
@@ -751,7 +751,7 @@
   // id without its hour. z: dots for one unit. shade: what lies under it, [id, alpha], in the same picture
   // c: whoever paints on that can wait for a moment, if there has never been one of these (later in sheets.js).
   const BARE = { cv: make(1, 1), x: 0, y: 0 },
-    olds = new Map(); // how each of them was cut last, at whatever size
+    olds = TE.lost.keep(new Map()); // how each of them was cut last, at whatever size
   let late = false; // that is what somebody has got just now
   // While the window is being pulled at everything has another size, and the sheet has to get up first: for three frames the old one is pulled as well.
   function pulled({ pic, z: was }, z) {
@@ -915,6 +915,7 @@
   /* ---------- reeds ---------- */
   // What stands in the two corners. Each corner is a picture of its own, and it is only laid anew when one of the reeds has moved by a dot.
   const corners = [{}, {}];
+  TE.lost.on(() => corners.forEach(M => (M.size = '')));
   // Bent as scissors do it: the picture is cut level into slices, and each is pushed to the side until its foot is where the one below ends.
   // tip: how far to the side it ends, push: how much of that somebody is doing. What is bent over is not as tall. In dots.
   const off = s => (s <= 0 ? 0 : s ** 1.75);
@@ -956,6 +957,7 @@
     asked = null, // the plants themselves, while they are being counted
     away = 0;
   const plan = { key: '', row: null, was: null, from: 0, next: 0 };
+  TE.lost.on(() => (plan.was = plan.now = null));
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => document.hidden && away++);
   // x, y: its foot. h: how tall, and less than nothing if it hangs. tip: how far to the side it ends. w: half its width. is: 'head' for one that carries
   // something, 'leaf' for one that is always there, 'thing' for what is no plant at all, 'tool' for one that somebody may have taken home. How large it is to be, 1 or less, or 0.
@@ -1187,31 +1189,35 @@
     c.beginPath();
     c.arc(x, y, r, 0, 7);
   };
-  // Tonight's phase: a piece of dark sky lies over her, half a disc and half an ellipse of it, with an edge that can be seen. how: { e: degrees since she
-  // was new, side: which way round she is where the player lives }, full: 0 to 1, she is filling up.
-  function phasePaper(c, x, y, r, how, full, list, dpr) {
+  // Tonight's phase: her night side is a piece of dark paper that lies over her, half a disc and half an ellipse of it, with an edge that can be seen.
+  // how: { e: degrees since she was new, side: which way round she is where the player lives }, full: 0 to 1, she is filling up.
+  function nightSide(x, y, r, how, full) {
     const k = lerp(Math.cos((how.e * Math.PI) / 180), -1, full);
-    if (k < -0.97) return;
+    if (k < -0.97) return null;
     const pts = [],
       R = r * 1.012,
       turn = 0.32 * how.side,
-      put = (a, b) => pts.push([(a * how.side * Math.cos(turn) - b * Math.sin(turn)) * R, (a * how.side * Math.sin(turn) + b * Math.cos(turn)) * R]);
-    for (let i = 0; i <= 14; i++) put(-Math.sin((i / 14) * Math.PI), -Math.cos((i / 14) * Math.PI));
-    for (let i = 1; i < 14; i++) put(Math.sin((i / 14) * Math.PI) * k, Math.cos((i / 14) * Math.PI));
+      dot = (a, b) => pts.push([x + (a * how.side * Math.cos(turn) - b * Math.sin(turn)) * R, y + (a * how.side * Math.sin(turn) + b * Math.cos(turn)) * R]);
+    for (let i = 0; i <= 14; i++) dot(-Math.sin((i / 14) * Math.PI), -Math.cos((i / 14) * Math.PI));
+    for (let i = 1; i < 14; i++) dot(Math.sin((i / 14) * Math.PI) * k, Math.cos((i / 14) * Math.PI));
+    return (p, dx = 0, dy = 0) => {
+      pts.forEach(([a, b], i) => (i ? p.lineTo(a + dx, b + dy) : p.moveTo(a + dx, b + dy)));
+      p.closePath();
+    };
+  }
+  // Not the colour of the sky, or it would look as if she had been cut in half.
+  const nightly = list => mix(mix(list.rings[0], list.rings[2], 0.55), '#8b9fc4', 0.6);
+  function phasePaper(c, x, y, r, how, full, list, dpr, q) {
+    const side = nightSide(x, y, r, how, full);
+    if (!side) return;
     c.save();
     circle(c, x, y, r * 0.995);
     c.clip();
-    const u = r / 84;
-    sheet(c, (p, dx, dy) => pts.forEach(([a, b], i) => (i ? p.lineTo(x + a + dx, y + b + dy) : p.moveTo(x + a + dx, y + b + dy))), mix(list.rings[0], list.rings[2], 0.55), {
-      u,
-      list,
-      dpr,
-      lift: 2.4,
-      edge: 0.9,
-      shine: 0.34,
-      kind: 'roll',
-      tk: 0.5
-    });
+    const shade = sheet(c, side, nightly(list), { u: r / 84, list, dpr, lift: 2.4, edge: 0.9, shine: 0.34, kind: 'roll', tk: 0.5 });
+    // and through it you can still see that it is her
+    c.clip(shade);
+    c.globalCompositeOperation = 'multiply';
+    put(c, q, x, y, dpr);
     c.restore();
   }
   // She herself, without a face, r pixels in radius.
@@ -1223,16 +1229,28 @@
       q = kind ? TE.sheets.cut('moon.' + kind, z, 0, 1) : N ? bit('moon.disc', 0, z) : TE.sheets.cut('moon.disc@dusk', z, 0, 1);
     if (!q) return false;
     put(c, q, x, y, dpr);
-    if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r, o.how, o.full || 0, N.list, dpr);
+    if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r, o.how, o.full || 0, N.list, dpr, q);
     return true;
   };
   // Her eyes and her mouth. eyes: { l, r }: 'shut', 'low' or 'half'. at: her pupils, { l, r }: [across, down], each from -1 to 1.
-  function features(c, x, y, r, dpr, eyes, at, how, mouth = 0) {
+  function features(c, x, y, r, dpr, eyes, at, how, mouth = 0, full = 0) {
     const z = (r * dpr) / 100,
-      kind = paperOf(how);
+      kind = paperOf(how),
+      night = how && !how.red && how.e !== undefined && P.now && nightSide(x, y, r, how, full),
+      // a lid that lies on her night side is as dark as she is there, as far as the edge goes
+      half = (q, dark) => {
+        c.save();
+        c.beginPath();
+        if (!dark) c.rect(x - r * 2, y - r * 2, r * 4, r * 4);
+        night(c);
+        c.clip('evenodd');
+        put(c, q, x, y, dpr);
+        c.restore();
+      };
     for (const s of ['l', 'r']) {
       const q = TE.sheets.lately('moon.eye.' + s, z, eyes[s], 1);
-      if (q) put(c, kind ? dyedLid(q, kind) : q, x, y, dpr);
+      if (q && night) half(q, false), half(shadedLid(q, nightly(P.now.list)), true);
+      else if (q) put(c, kind ? dyedLid(q, kind) : q, x, y, dpr);
       pupil(c, x, y, r, s, eyes[s], at[s]);
     }
     const m = TE.sheets.lately('moon.mouth', z, mouth, 1);
@@ -1304,7 +1322,7 @@
     c.restore();
   }
   // On a red night her lids are of the same paper as she is.
-  const lids = new Map(),
+  const lids = TE.lost.keep(new Map()),
     PAPER = { red: ['#c4673c', 0.75, '#dc9474'] };
   function dyedLid(q, kind) {
     const key = q.key + kind;
@@ -1320,6 +1338,24 @@
       c.globalAlpha = 1;
       c.globalCompositeOperation = 'multiply';
       c.fillStyle = PAPER[kind][2];
+      c.fillRect(0, 0, cv.width, cv.height);
+      c.globalCompositeOperation = 'destination-in';
+      c.drawImage(q.cv, 0, 0);
+      if (lids.size > 60) lids.clear();
+      lids.set(key, (s = { cv, x: q.x, y: q.y }));
+    }
+    return s;
+  }
+  // And on her night side they are the same lids, with less light on them.
+  function shadedLid(q, col) {
+    const key = q.key + col;
+    let s = lids.get(key);
+    if (!s) {
+      const cv = make(q.cv.width, q.cv.height),
+        c = cv.getContext('2d');
+      c.drawImage(q.cv, 0, 0);
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = col;
       c.fillRect(0, 0, cv.width, cv.height);
       c.globalCompositeOperation = 'destination-in';
       c.drawImage(q.cv, 0, 0);
@@ -1423,7 +1459,7 @@
       if (!shut) for (const s of ['l', 'r']) pupil(c, x, y, r, s, 'half', at[s]);
       return true;
     }
-    features(c, x, y, r, dpr, eyes, at, S.moon.how);
+    features(c, x, y, r, dpr, eyes, at, S.moon.how, 0, S.moon.full || 0);
     if (act === 'lamp') lay('moon.lamp');
     if (act === 'cloud') {
       const soft = k => clamp(k) * clamp(k) * (3 - 2 * clamp(k));
@@ -1441,7 +1477,7 @@
   P.portrait = (c, s, W, H) => {
     if (!TE.sheets.has('moon.eye.l') || TE.planets.up() !== 'moon') return; // whoever comes after her has a face already
     const { x, y, r } = s.moon;
-    features(c, x * W, y * H, r * Math.min(W, H * 1.15), s.dpr, { l: 'half', r: 'half' }, { l: [-0.9, 0.8], r: [-0.9, 0.8] }, s.moon.how);
+    features(c, x * W, y * H, r * Math.min(W, H * 1.15), s.dpr, { l: 'half', r: 'half' }, { l: [-0.9, 0.8], r: [-0.9, 0.8] }, s.moon.how, 0, s.moon.full || 0);
   };
   // Very large and very near, in the ending (paper-end.js): only the pupils, wherever that picture has an open eye.
   P.pupils = (c, x, y, r, S, lid) => {
@@ -1450,6 +1486,7 @@
   };
   // Without a face, for whoever has always taken her from backdrop.js: her radius is 0.47 of the picture.
   let sprite = null;
+  TE.lost.on(() => (sprite = null));
   P.moonSprite = () => {
     if (!TE.sheets.any || !TE.sheets.has('moon.disc@night')) return null;
     if (!sprite) {
@@ -1491,7 +1528,7 @@
   /* ---------- the weather ---------- */
   // weather.js knows what the weather is, S. V: the scene. old: how it used to be painted.
   P.weather = (S, V, old) => {
-    const kept = {},
+    const kept = TE.lost.keep({}),
       keep = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].it : (kept[id] = { key, it: fn() }).it),
       go = (name, fn) =>
         (...a) =>
@@ -2181,6 +2218,7 @@
       slide = null, // { a, to }: a slide of the page, and where it ends
       view = null, // the pond as it has to be now: g itself, or only its measures, while there is none cut for them
       on = false,
+      lost = TE.lost.n, // how often all pictures have gone (lost.js)
       roofs = null;
     const usable = s => TE.sheets.any && PONDS[s.pond] && TE.sheetTable.data.water && !s.old;
 
@@ -2407,6 +2445,19 @@
         key = keyOf(to, to.W, to.H);
       fetch(s.pond, q.a);
       if (q.b) fetch(s.pond, q.b);
+      // They have gone again. It is cut anew in one go, like the first one, as soon as what it is cut from is up again. If that does not come at all, the old
+      // drawings have to do.
+      if (lost !== TE.lost.n) {
+        rouse(s.pond, q);
+        const all = PONDS[s.pond].sheets(q.a);
+        if (all.every(TE.sheets.awake) || all.some(n => !TE.sheets.ready(n) && !TE.sheets.coming(n))) {
+          lost = TE.lost.n;
+          spend([g, next, was].flatMap(held));
+          g = next = was = null;
+          frontOf = '';
+          torn.length = 0;
+        }
+      }
       if ((!g || g.key !== key) && (!next || next.key !== key)) {
         if (settled[0] !== key) settled = [key, s.t];
         // while somebody is pulling at the window it is another size in every frame, and none of them is worth cutting

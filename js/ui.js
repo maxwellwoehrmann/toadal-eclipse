@@ -76,6 +76,13 @@
     }
   }
   function paint(cv, w, h, fn) {
+    // the same again, if all pictures have gone (lost.js). post: what somebody has done to it afterwards
+    cv.post = null;
+    cv.anew = () => {
+      const { post } = cv;
+      paint(cv, w, h, fn);
+      if (post) post(cv), (cv.post = post);
+    };
     if (TE.paperIcons.paint(cv, w, h, fn)) return;
     const d = Math.min(2, root.devicePixelRatio || 1);
     if (cv.width !== w * d || cv.height !== h * d) {
@@ -134,6 +141,7 @@
     c.restore();
     const { again } = cv;
     if (again) cv.again = () => (again(), shadow(cv));
+    cv.post = shadow;
   };
   const odd = (cv, size, id, t = 0.3) =>
     paint(cv, size, size, c => drawFly(c, id, size / 2, size * 0.5, size * (id === 'dragon' ? 0.62 : 0.8), t, 0, 0.4));
@@ -547,9 +555,9 @@
     if (!d.n) return [''];
     if (id === 'surinam') return [D.births >= 1 ? `${fmt(D.births)} more toads a second` : `One more toad every ${span(1 / Math.max(1e-9, D.births))}`];
     if (id === 'purple' && !d.total) return ['Underground', ' until it is dark'];
-    if (id === 'wood' || D.x('all.ice') > 1) return [`${fmt(d.total)} a second`, ' into the ice'];
-    const share = D.perSecAll ? d.total / D.perSecAll : 0;
-    return share > 0.005 ? [`${fmt(d.total)} a second, ${Math.round(share * 100)}%`, ' of the pond'] : [`${fmt(d.total)} a second`];
+    const brings = d.total * d.ice, // the ice makes more of it
+      share = D.income ? brings / D.income : 0; // of everything, your own tongue included: the same number as in the Guide (why.js)
+    return share > 0.005 ? [`${fmt(brings)} a second, ${Math.round(share * 100)}%`, ' of the pond'] : [`${fmt(brings)} a second`];
   }
   // 0.09 is 9% more, and 219 is 220× as much, because nobody can picture 21,900%.
   const muchMore = v => (v < 4 ? Math.max(1, Math.round(v * 100)) + '% more' : fmt(Math.round(1 + v)) + '× as much');
@@ -581,7 +589,7 @@
       flying: x => `Glides down from the tip of your tongue. ${pc(25 * x('glide.power'))} better for every landmark you have passed in this life.`,
       goliath: x => `Moves the rocks. Every one makes all the other toads ${pc(2 * x('goliath.power'))} better.`,
       clawed: x =>
-        `Has been cloned. Has been to space. Each one counts as ${['no', 'one', 'two', 'three', 'four'][x('clone.power')] || fmt(x('clone.power'))} more of every other toad.`,
+        `Has been cloned. Has been to space. Every one you buy counts as ${['no', 'one', 'two', 'three', 'four'][x('clone.power')] || fmt(x('clone.power'))} more of every other toad.`,
       axolotl: x =>
         `Not a frog. Never metamorphoses, so it stays with you from life to life. Each one makes all flies ${pc(13 * x('axolotl.power'))} better.`
     };
@@ -929,7 +937,7 @@
       { lv, m } = S.gild,
       need = g.goldNeed(),
       enough = S.golden >= need,
-      extra = D.perSecAll * (1 - 1 / D.goldenBonus), // the pond would make so much less without them
+      extra = D.income * (1 - 1 / D.goldenBonus), // the pond would make so much less without them, and that goes for your own tongue too
       q = g.meal(), // nobody hears how many come with somebody who is not there yet
       b = n.querySelector('.moonly'),
       tell = !q
@@ -1192,7 +1200,7 @@
     sig = {};
     show('pond');
   }
-  const thumbs = {};
+  const thumbs = TE.lost.keep({});
   function pondView(cv, id, w, h) {
     paint(cv, w, h, c => {
       if (TE.paperPond.small(c, id, w, h)) return;
@@ -1385,7 +1393,7 @@
       const n = el(
         'article',
         'leaf small meal',
-        `<canvas></canvas><div><h3>${esc(q.name)}</h3><p class="tag">${esc(q.tag[0].toUpperCase() + q.tag.slice(1))}${over(S.meals[q.id])}</p><p>${esc(q.does)}</p>${
+        `<canvas></canvas><div><h3>${esc(q.name)}</h3><p class="tag">${esc(q.tag[0].toUpperCase() + q.tag.slice(1))}${over(Math.min(S.meals[q.id], 6))}</p><p>${esc(q.does)}</p>${
           q.id === 'moon' && S.moons
             ? `<p class="soft">You have also put it back and eaten it again${S.moons > 1 ? ` ${fmt(S.moons)} times` : ''}. That was still possible then. Each time counts 50% more flies: ${times(Math.pow(1.5, S.moons))}.</p>`
             : ''
@@ -1523,6 +1531,8 @@
     };
     return p;
   }
+  // Your share of what the toads catch, with everything that makes your own catches worth more: it is multiplied along with the rest (core.js, D.click).
+  const brings = () => `Every catch of yours also brings ${pc(D.share * D.x('hand') * 100)} of what the toads catch in a second.`;
   function drawGuide(force) {
     const key =
       page +
@@ -1532,7 +1542,7 @@
         Object.keys(S.marks).length,
         S.cards.length,
         S.golden > 0 || S.gild.lv > 0,
-        D.share,
+        D.share > 0,
         TE.guests ? TE.guests.key() : '',
         TE.pairs ? TE.pairs.key() : '',
         TE.album.key(),
@@ -1542,8 +1552,10 @@
     $('#chips [data-g=pairs]').hidden = !(TE.pairs && TE.pairs.any());
     $('#chips [data-g=rares]').hidden = !TE.album.any();
     $('#chips [data-g=giants]').hidden = !TE.album.huge();
-    $('#chips [data-g=who]').hidden = !(D.income > 0);
+    $('#chips [data-g=who]').hidden = !(D.income > 0 || S.life.metas > 0);
     if (page === 'who' && !force && $('#leaf .tally')) return TE.why.live();
+    const mine = page === 'toads' && $('#leaf .mine');
+    if (mine) set(mine, brings());
     if (page !== 'sums' && key === sig.guide && !force) return;
     sig.guide = key;
     const C = $('#chips');
@@ -1559,8 +1571,7 @@
     }
     L.innerHTML = '';
     if (page === 'toads') {
-      const part = D.share === X.SHARE ? 'a hundredth' : +(D.share * 100).toFixed(1) + '%';
-      if (D.share) L.append(el('p', 'soft', `Every catch of yours also brings ${part} of what the pond makes in a second.`));
+      if (D.share) L.append(el('p', 'soft mine', brings()));
       if (S.life.kings || S.run.king)
         L.append(el('p', 'soft', `Late in every life the frogs want a king, and from the second life on, if there is time, a queen as well. If the two are of the same kind: all flies +${Math.round((X.COUPLE - 1) * 100)}%.`));
       for (const q of ALL) {
@@ -1577,6 +1588,7 @@
       L.append(goldLeaf());
     } else if (page === 'odd') {
       L.append(el('p', 'soft', 'Nearly all of these are real names. Two words, and it is a true fly. One word, and it is an impostor.'));
+      L.append(el('p', 'soft', 'How many flies they bring goes by how many the pond catches. Early in a life it is about half of what you have eaten in it, at the most.'));
       for (const q of X.SPECIALS) {
         const k = S.book[q.id],
           n = el(
@@ -1705,39 +1717,12 @@
         ...(L.eclipses ? [['Large things eaten', fmt(L.eclipses)]] : []),
         ['Time spent here', span(L.secs)],
         ['Time spent elsewhere', span(L.away)]
-      ]; // Where the multiplier comes from, for those who like to know.
-    // What was eaten out of the sky is among the things that count for all flies, but it has a line of its own. The old Moons are another: those that were put back.
-    const eaten = X.MEALS.reduce((n, q) => n * q.fx.filter(f => f[0] === 'all').reduce((m, f) => m * f[2], 1) ** (S.meals[q.id] || 0), 1),
-      again = Math.pow(1.5, S.moons);
-    const by = times,
-      why = [
-        ['Stretches', D.stretchBonus],
-        ['Landmarks passed in this life', D.markBonus],
-        ['Spawn', D.spawnBonus],
-        ['Warts', D.wartBonus],
-        ['Axolotls', D.axoBonus],
-        [S.gild.lv ? (S.golden ? 'Golden toads, and the giga golden frog' : 'The giga golden frog') : 'Golden toads', D.goldenBonus],
-        ['What is in your stomach', (eaten * D.moonBonus) / again],
-        ['The Moons you ate when she could still be put back', again],
-        [`Touching ${(g.meal() || X.MEALS[0]).the}`, D.touching ? 3 : 1],
-        ['Everything else', D.x('all') / eaten]
-      ]
-        .filter(r => r[1] > 1.004 || r[1] < 0.996)
-        .map(r => [r[0], by(r[1])]);
-    // Whoever is in charge does not make all flies worth more, but only their own kind.
-    const R = g.rares,
-      low = id => X.TOAD[id].many.replace(/^(?!Surinam)./, c => c.toLowerCase()),
-      led = R.led().flatMap(r => {
-        const k = R.leads(r) * D.x('lead.power');
-        return [[r.k, k], ...(r.w ? [[r.w, 1 + (k - 1) / 2]] : [])].map(([id, k]) => [`${esc(r.m)} is in charge of the ${low(id)}`, by(k)]);
-      }),
-      giga = D.perSecAll > 0 ? X.TOADS.reduce((n, q) => n + D.toad[q.id].giga, 0) / D.perSecAll : 0;
-    if (R.active().length) led.push(['With everybody in charge the pond makes', muchMore(TE.album.worth())]);
-    if (giga > 0) led.push(['What the giga frogs catch', Math.max(1, Math.round(giga * 100)) + '% of the pond']);
+      ];
+    // Where all the multipliers come from is on a page of its own (why.js). Here there is only the hour and the weather.
     const now = [
       [
         D.night ? 'It is night, so toads catch' : 'It is day, so your own catches are worth',
-        '+' + (D.night ? Math.round(25 * D.x('night.power')) : 25) + '%'
+        `+${D.night ? nightly() : 25}%`
       ]
     ];
     if (D.raining) now.push(['It is raining, so toads catch', '+' + Math.round(50 * D.x('rain.power')) + '%']);
@@ -1751,8 +1736,6 @@
     const put = l => l.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join(''),
       h =
         put(rows) +
-        (why.length ? '<dt class="head">What makes all flies worth more</dt><dd class="head"></dd>' + put(why) : '') +
-        (led.length ? '<dt class="head">What the rares and the giga frogs do</dt><dd class="head"></dd>' + put(led) : '') +
         '<dt class="head">Just now</dt><dd class="head"></dd>' +
         put(now);
     if (d._h !== h) {
@@ -1809,8 +1792,9 @@
         n.lastChild.textContent = next ? `${m.name}, ${dist(m.m)}` : '';
         mark(n.firstChild, 34, m.id);
         if (m === sits && !S.life.eclipses && !TE.chase.now) {
-          const c = n.firstChild.getContext('2d');
-          TE.scene.drawBent(c, 25, 9, 19, 0.1, 0.2, true);
+          const fly = cv => TE.scene.drawBent(cv.getContext('2d'), 25, 9, 19, 0.1, 0.2, true);
+          fly(n.firstChild);
+          n.firstChild.post = fly;
         }
       });
       for (const id in old)
@@ -1839,6 +1823,8 @@
   }
 
   /* ---------- over the water ---------- */
+  // How much more the toads catch at night, with whoever is on the throne and likes the night
+  const nightly = () => Math.round(((1 + 0.25 * D.x('night.power')) * D.x('pond.night') - 1) * 100);
   // What the one up there is up to, and what comes of it (data.js, ACTS and, for whoever comes after the Moon, MEALS).
   const actName = id => {
     const q = g.meal(),
@@ -2023,7 +2009,7 @@
     if (D.night && D.total > 0 && D.x('always.night') === 1)
       list.push({
         id: 'night',
-        q: { name: `Night: toads +${Math.round(25 * D.x('night.power'))}%${S.toads.redeye && innerWidth >= 640 ? `, tree frogs ×${+(3 * D.x('redeye.night')).toFixed(1)}` : ''}`, fly: '' },
+        q: { name: `Night: toads +${nightly()}%${S.toads.redeye && innerWidth >= 640 ? `, tree frogs ×${+(3 * D.x('redeye.night')).toFixed(1)}` : ''}`, fly: '' },
         left: (0.96 - S.time) * X.DAY * D.x('night.len')
       });
     if (S.act.left > 0) list.push({ id: 'act', q: { name: X.ACT[S.act.id] ? actName(S.act.id) : 'The Moon', fly: '' }, left: S.act.left });
@@ -2110,7 +2096,7 @@
   const TABS = [
     ['pond', 'Pond', () => true],
     ['rares', 'Rares', () => TE.rarepage.when()],
-    ['genes', 'Genes', () => S.life.metas > 0 || S.run.made >= X.META_AT * 0.04],
+    ['genes', 'Genes', () => S.life.metas > 0 || S.run.made >= X.eggsAt(S) * 0.04],
     ['you', 'You', () => D.warts > 0 || S.life.metas > 0],
     ['guide', 'Guide', () => g.kinds() > 0 || S.life.metas > 0 || Object.keys(S.marks).length > 0]
   ];
@@ -2680,7 +2666,7 @@
     const n = el(
       'div',
       'back',
-      `<b>You were gone ${esc(span(r.secs))}.</b> ${TE.scene.words === 2 ? '' : who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.spent > r.flies * 0.1 ? (r.more ? ` They have spent ${say(r.spent)} of it in the shop.` : ' They have spent all of it in the shop.') : ''}${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
+      `<b>You were gone ${esc(span(r.secs))}.</b> ${TE.scene.words === 2 ? '' : who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.spent > r.flies * 0.1 ? (r.more ? ` They have spent ${say(r.spent)} of it in the shop.` : ' They have spent all of it in the shop.') : ''}${r.born > 5 ? ` ${fmt(r.born)} toads climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
     );
     (innerWidth < 640 ? $('#game') : $('#pond')).append(n); // on a small phone it is taller than the pond
     n.setAttribute('role', 'status');

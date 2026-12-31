@@ -1,10 +1,13 @@
 /* A bot that plays Toadal Eclipse without a screen, to check the pacing.
    node tools/bot.js [style] [hours] [seed]     styles: active, mixed, idle
    It buys whatever pays for itself soonest, catches flies at a human rate, and metamorphoses when it stops being worth
-   staying. It prints when each new thing happens, which is what "is this fun" mostly comes down to. */
+   staying. It prints when each new thing happens, which is what "is this fun" mostly comes down to.
+   It plays the whole game: warts (text.js), the first golden fly and the first rain, the fly on the wall, midges, fly-pasts, bets, burps. When those come
+   is in core.js, for the page and for the bot alike; how many of them it gets is in STYLES. Not the parcel, which is only there for two weeks at Christmas,
+   and none of the things that pay nothing. */
 'use strict';
 const path = require('path');
-for (const f of ['art-free', 'data', 'rares', 'core']) {
+for (const f of ['art-free', 'format', 'data', 'text', 'rares', 'core', 'chase']) {
   try {
     require(path.join(__dirname, '..', 'js', f + '.js'));
   } catch (e) {
@@ -16,13 +19,15 @@ const TE = globalThis.TE;
 // catches per second, share of time at the screen; susan: how often it asks her to keep an odd fly until the other half of the pair turns up;
 // casts: how often in a second it notices that an ability is ready; keen: for how many seconds it will put flies aside for a box or an egg;
 // pour: how many minutes of flies it would like to put into a box
+// wall: of all the flies on the wall it sees and hits so many. midges: how much of an evening of them it gets, and all: how often nearly every one of them.
+// past: how often all nine of a fly-past, once: and all nine on one lick. bets: how many it wins. slip: how often in a second a streak breaks
 const STYLES = {
-  active: { lps: 1.8, from: 1, specials: 0.85, croak: 1, pay: 1, susan: 0.5, casts: 0.5, keen: 45, pour: 2 },
-  mixed: { lps: 1.6, from: 0.35, specials: 0.5, croak: 0.4, pay: 1, susan: 0.2, casts: 0.2, keen: 45, pour: 3 },
-  idle: { lps: 1.5, from: 0.06, specials: 0.1, croak: 0.05, pay: 1, susan: 0, casts: 0.02, keen: 0, pour: 5 }
+  active: { lps: 1.8, from: 1, specials: 0.85, croak: 1, pay: 1, susan: 0.5, casts: 0.5, keen: 45, pour: 2, wall: 0.85, midges: 0.7, all: 0.4, past: 0.5, once: 0.1, bets: 0.5, slip: 1 / 60 },
+  mixed: { lps: 1.6, from: 0.35, specials: 0.5, croak: 0.4, pay: 1, susan: 0.2, casts: 0.2, keen: 45, pour: 3, wall: 0.4, midges: 0.3, all: 0.1, past: 0.35, once: 0.05, bets: 0.35, slip: 1 / 60 },
+  idle: { lps: 1.5, from: 0.06, specials: 0.1, croak: 0.05, pay: 1, susan: 0, casts: 0.02, keen: 0, pour: 5, wall: 0.05, midges: 0.05, all: 0, past: 0.2, once: 0, bets: 0.2, slip: 1 / 60 }
 };
 // stay: how many times the spawn it has already laid it wants to lay before it starts again: 0.2, or 2 for somebody who has few lives and long ones
-// What it can be told to leave alone, to see what each of them is good for: no: ['box', 'egg', 'lead', 'recruit', 'giga', 'cast']
+// What it can be told to leave alone, to see what each of them is good for: no: ['box', 'egg', 'lead', 'recruit', 'giga', 'cast', 'wall', 'sky', 'bets', 'burp']
 function seedRandom(seed) {
   let s = seed >>> 0 || 1;
   Math.random = () => {
@@ -110,6 +115,46 @@ function play(o) {
       }
     }
     if (!no.giga) for (const id of R.ready()) R.merge(id);
+  }
+  // What turns up for whoever is there, now that it is there.
+  const rnd = ([a, b]) => a + Math.random() * (b - a),
+    due = { midges: 0, past: 0, next: X.PASTS.first, bet: 0, bets: rnd(X.BETS.every), over: 0 };
+  g.on('dusk', () => {
+    if (S.life.caught >= X.DUSK && !no.sky) due.midges = 16; // so long they stay (swarms.js, STAY)
+  });
+  g.on('full', () => {
+    if (!no.burp) due.over = X.OVER;
+  });
+  function treats(dt, here) {
+    if (TE.chase.due(S)) S.flags.bent = 1; // the one with the bent wing has been there
+    g.firsts();
+    due.over = Math.max(0, due.over - dt);
+    if (due.midges > 0 && (due.midges -= dt) <= 0) {
+      // eight mouthfuls, and a little more if that was nearly all of them (swarms.js, eaten)
+      const all = Math.random() < st.all,
+        part = all ? 0.93 : st.midges;
+      for (let i = 0; i < 8; i++) g.mouthful((X.MIDGES * part) / 8);
+      if (all) g.bonus(X.MIDGES * (1 - part) + X.MIDGES_ALL);
+    }
+    if (!no.wall && g.toWall(true) && Math.random() < st.wall) g.wall(); // main.js, landOnWall
+    if (!here) return;
+    // swarms.js, stepPast: so long somebody has to have been catching. nine() says what it is worth
+    if (!no.sky && g.mayPast() && (due.past += dt) > due.next) {
+      due.past = 0;
+      due.next = rnd(X.PASTS.every);
+      const luck = Math.random();
+      if (luck < st.past) g.bonus(X.PAST[luck < st.once ? 1 : 0]);
+    }
+    // bets.js, step: the same, and a bet is on for a quarter of a minute, more or less
+    if (!no.bets && (due.bet += dt) > due.bets && g.mayBet()) {
+      due.bet = -15;
+      due.bets = rnd(X.BETS.every);
+      if (Math.random() < st.bets) {
+        S.life.bets = (S.life.bets || 0) + 1;
+        g.bonus(X.BETS.secs);
+      }
+    }
+    if (S.streak.n >= X.BURP_AT && Math.random() < dt * st.slip) S.streak.left = 1e-9; // nobody hits something every time
   }
   const income = () =>
     g.derived.perSecAll +
@@ -234,7 +279,7 @@ function play(o) {
       lick += (g.derived.sweep ? st.sweepLps || st.lps * 1.6 : st.lps) * dt;
       while (lick >= 1) {
         lick--;
-        for (let i = 0; i <= g.derived.bounce * 0.8; i++) g.catchFly('fly', undefined, Math.random() < 0.12, i > 0);
+        for (let i = 0; i <= g.derived.bounce * 0.8; i++) g.catchFly('fly', undefined, due.over > 0 && Math.random() < 0.8 ? 2 : Math.random() < 0.12 ? 1 : 0, i > 0);
       }
     }
     for (const s of S.specials.slice())
@@ -249,6 +294,7 @@ function play(o) {
         i = S.web.findIndex(w => late.some(q => g.pairOf(q.type, w.type)));
       if (i >= 0 ? Math.random() < dt / 2 : S.web.length >= g.derived.webSlots && Math.random() < dt / 6) g.unwrap(Math.max(0, i));
     }
+    treats(dt, here);
     if (g.derived.canCroak && !S.croak && here && Math.random() < st.croak) g.croak();
     if (here && !o.plain) {
       if (!no.cast && Math.random() < st.casts * dt) {

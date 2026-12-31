@@ -3,7 +3,7 @@
 An idle game about toads and frogs. You are a toad. There is a fly.
 
 Open `index.html` in a browser. There is nothing to install or build, and it works from a folder on your computer as
-well as on the web. Your pond is saved in the browser. On claude.ai it is also saved to your account.
+well as on the web. Your pond is saved in the browser, in two places, because Safari forgets one of them when it is closed (`js/larder.js`).
 
 ## What is where
 
@@ -15,7 +15,9 @@ The game itself:
 | `js/text.js` | The narrator, the toads' names and small talk, the fly's letters, the warts (achievements). |
 | `js/core.js` | The rules. No drawing, so it also runs without a screen. |
 | `js/main.js` | The story, saving, settings, the clock. |
+| `js/larder.js` | The second place the pond is kept in: the browser's Cache, because Safari forgets the first one. |
 | `js/ui.js`, `page.js` | The shop, the count, the Gene Pool, hats, the field guide; and what crosses from the pond to the page: your tongue, which also fetches the shop the first time, and the evening. |
+| `js/why.js` | Who catches what: a page of the Guide that takes every number apart. It works nothing out itself: `core.js` writes down each factor as it multiplies it in (`ledger`), and `tools/check.js` makes sure that nothing is left over. |
 | `js/scene.js` | The pond: flies, tongues, the long lick, and what is drawn in which order. The top of the file says how to join in from another file. |
 | `js/finale.js` | The ending. Do not read this one before you have seen it. |
 
@@ -87,7 +89,7 @@ node tools/check.js              # some sixty thousand checks: every promise is 
 node tools/bot.js active 1 7     # a bot plays for an hour and prints when each new thing happens
 ```
 
-The bot styles are `active`, `mixed` and `idle`. As it stands, an attentive player needs roughly three to five hours to
+The bot styles are `active`, `mixed` and `idle`. They get what the game really gives such people, warts and gifts included. An attentive player is meant to need about four hours to
 reach the Moon, and someone who mostly leaves it running needs a few days of looking in.
 
 ## Changing the rares

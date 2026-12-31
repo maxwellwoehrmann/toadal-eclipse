@@ -9,16 +9,18 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   function freshRun() {
-    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', since: 0, court: null, joined: {}, brings: '', pace: 0 };
+    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', since: 0, court: null, joined: {}, brings: '', pace: 0, terms: 1 };
   }
   function freshState(now) {
     return {
       v: 1,
       born: now,
       last: now,
+      kept: 0, // when it was written down last (main.js, save). Of two copies of a pond that one is the later
       name: '',
       flies: 0,
       based: 0,
+      terms: 1, // what spawn is paid by: 0 in a pond that is older than the numbers of today (X.BEFORE). In S.run: what this life pays for a stretch, and what its toads catch
       run: freshRun(),
       life: {
         made: 0,
@@ -119,12 +121,19 @@
       LEGS = PLANETS.concat(X.WAY.on),
       LASTING = X.MARKS.concat(X.FAR), // to have licked these does something for good
       ears = {};
+    // Whoever comes back finds nothing worse than it was. A life that had begun goes on with the toads it knew and with what a stretch cost, and only the next one has those
+    // of today; and spawn is paid as it always was here, until there is another pond altogether (enter). An egg has not begun.
+    if (saved && saved.terms === undefined) {
+      S.terms = 0;
+      if (S.run.secs > 0 || S.run.made > 0) S.run.terms = 0;
+    }
     let dirty = true,
       since = 0,
       autoT = 0,
       achT = 0,
       asked = -1, // the last time that there were enough golden toads, as far as anybody has been told since the page was opened
       unseen = false,
+      alone = 0, // and for how long nobody has been there by then
       auto = false;
     const g = { state: S, derived: D, data: X, on, emit };
 
@@ -200,12 +209,13 @@
       mul = {};
       sum = {};
       for (const u of X.UPGRADES) if (owned(u)) apply(u.fx, 1, 'up', u);
+      if (!S.run.terms) apply(X.BEFORE.fx, 1, 'before', X.BEFORE);
       for (const q of X.GENES) if (S.genes[q.id]) apply(q.fx, S.genes[q.id], 'gene', q);
       for (const h of S.worn) if (X.HAT[h] && h !== 'boot') apply(X.HAT[h].fx, 1, 'hat', X.HAT[h]);
       if (S.hats.boot) apply(X.HAT.boot.fx, 1, 'hat', X.HAT.boot); // a boot is no use on your head, so it does not have to be there
       if (X.BODY[S.body]) apply(X.BODY[S.body].fx, 1, 'body', X.BODY[S.body]);
       if (X.POND[S.pond]) apply(X.POND[S.pond].fx, 1, 'pond', X.POND[S.pond]);
-      for (const q of X.PONDS) for (let i = 0; i < (S.stars[q.id] || 0); i++) if (q.stars[i] && q.stars[i].fx) apply(q.stars[i].fx, 1, 'pond', q);
+      for (const q of X.PONDS) for (let i = 0; i < (S.stars[q.id] || 0); i++) if (q.stars[i] && q.stars[i].fx) apply(q.stars[i].fx, 1, 'star', q);
       for (const m of LASTING) if (S.marks[m.id]) apply(m.fx, 1, 'mark', m);
       const mine = x('hand'),
         itself = add('reflex');
@@ -280,11 +290,11 @@
           each = plain * Math.pow(2, steps(own)),
           knows = plain * Math.pow(2, Math.max(steps(own), big.k)),
           giga = big.n ? plain * Math.pow(2, big.k) * big.n * x('giga.power') + copies * (knows - (here ? each : 0)) : 0,
-          tot = each * n + giga;
-        D.toad[id] = { n, own, free: n - own, each, total: tot, giga, next: nextStep(own), rule };
+          tot = each * n + giga,
+          ice = id === 'wood' ? 2 * x('thaw.power') : allIce ? 2 : 1; // what has been in the ice comes out as more than went in. total and giga are before that
+        D.toad[id] = { n, own, free: n - own, each, total: tot, giga, ice, next: nextStep(own), rule };
         total += crowd;
-        if (id === 'wood') store += tot * 2 * x('thaw.power');
-        else if (allIce) store += tot * 2;
+        if (id === 'wood' || allIce) store += tot * ice;
         else per += tot;
       }
       D.total = total + S.axo;
@@ -392,7 +402,7 @@
     // What the nth stretch costs, if so many have been bought. Past the Moon it is a matter of where it gets you (X.ORBIT): on the way to the next one it is counted from
     // how many flies the last one took (S.flung.w), and up to there it is less and less.
     function stretchAt(n, bought) {
-      const plain = Math.log10(X.STRETCH.cost) + bought * Math.log10(X.STRETCH.grow),
+      const plain = Math.log10(X.STRETCH.cost) + bought * Math.log10(S.run.terms ? X.STRETCH.grow : X.BEFORE.grow),
         u = Math.log((X.STRETCH.start * Math.pow(D.ratio, n)) / LEGS[0]) / Math.log(X.WAY.leg);
       if (!S.course || !(u > 0)) return Math.pow(10, plain);
       const a = Math.min(S.course, X.ORBIT.legs.length) - 1,
@@ -653,7 +663,7 @@
     }
     // A mouthful of something too small to be counted. It is worth so many seconds of what the pond makes.
     function mouthful(secs) {
-      const n = Math.max(1, Math.round(seconds(secs)));
+      const n = Math.max(1, Math.round(gift(secs)));
       chew();
       gain(n);
       S.run.hand += n;
@@ -719,6 +729,11 @@
       return s;
     }
     const seconds = s => Math.max(D.income, D.click * 1.2) * s;
+    // What you are given: by an odd fly that pays at once, two that belong together, the one on the wall, midges, nine in a row, a bet, a rock, a parcel. Early in a life it is
+    // never more than half of what the life has eaten, or one fly would be worth more than all the others. Late it is more seconds, because a tongue that sweeps catches a good
+    // deal more in one than seconds() knows about. The Croak and the abilities are not given, they are yours, and pay what they say.
+    const luckier = () => (S.life.eclipses ? X.GIFT.moon : clamp(1 + X.GIFT.more * (S.life.metas - X.GIFT.from), 1, X.GIFT.most)),
+      gift = s => Math.min(seconds(s) * luckier(), Math.max(X.GIFT.least, X.GIFT.share * S.run.made));
     function buff(id, secs, plain) {
       S.buffs[id] = Math.max(S.buffs[id] || 0, secs * (plain ? 1 : x('buff.time')));
       touch();
@@ -747,8 +762,8 @@
       const k = x('special.power') * (byHand ? 1 : 0.5);
       let luck = true;
       if (q.does === 'maybe') luck = Math.random() < 0.5;
-      if (q.secs && luck) n += seconds(q.secs) * k;
-      if (q.catches) n += D.click * streakMult() * q.catches * k;
+      if (q.secs && luck) n += gift(q.secs * k);
+      if (q.catches) n += D.click * streakMult() * q.catches * k * luckier();
       if (q.buff) buff(q.buff, q.time * (byHand ? 1 : 0.5));
       if (s.ate) n += s.ate * 3 * k;
       if (q.does === 'toad') {
@@ -805,7 +820,7 @@
         for (const b of p.of) S.buffs[b] = (S.buffs[b] || 0) + r.longer;
       }
       if (!r.lift && !r.longer) {
-        r.n = Math.max(1, Math.floor(seconds(p.secs || 60) * x('special.power')));
+        r.n = Math.max(1, Math.floor(gift((p.secs || 60) * x('special.power'))));
         gain(r.n);
         S.run.hand += r.n;
       }
@@ -847,12 +862,44 @@
     }
     // A fly has landed on the wrong side of the glass.
     function wall() {
-      const n = Math.max(20, Math.floor(seconds(45)));
+      const n = Math.max(20, Math.floor(gift(X.WALL.secs)));
       gain(n);
       S.life.wall++;
       S.quiet = 0;
       if (S.life.wall >= 5) giveHat('boot');
       emit('wall', n);
+      return n;
+    }
+
+    /* ---------- what turns up for whoever is there ---------- */
+    // The page shows these and tools/bot.js takes them. When they come is said here and nowhere else, so that both play the same game.
+    const within = ([a, b]) => a + Math.random() * (b - a);
+    // Is there a fly on the wall now? It goes by the time you have spent here, whichever life it is, and on from where it was the next time you look in.
+    // free: could one land there just now? If not, it waits.
+    function toWall(free) {
+      const L = S.life;
+      if (L.caught < X.WALL.caught || !(L.secs > X.WALL.after)) return false;
+      if (!S.flags.wallAt) S.flags.wallAt = L.secs + (L.wall ? within(X.WALL.every) : X.WALL.first);
+      else if (L.secs > S.flags.wallAt && free) {
+        S.flags.wallAt = 0;
+        return true;
+      }
+      return false;
+    }
+    // Somebody is catching, so nine of them may come over. And: is there anybody here who would bet?
+    const mayPast = () => S.quiet < 5 && D.sweep && canLick() && S.life.caught > X.PASTS.caught,
+      mayBet = () => S.life.caught >= X.BETS.caught && D.total >= X.BETS.toads;
+    // Nobody should have to wait for the first golden fly, or for the first rain.
+    function firsts() {
+      if (!S.flags.gold1 && S.run.secs > X.FIRST.gold && S.life.caught >= X.FIRST.caught) {
+        S.flags.gold1 = 1;
+        if (!S.specials.length) spawnSpecial('gold');
+      }
+      if (!S.flags.rain && S.run.secs > X.FIRST.rain && S.life.metas === 0) rain(X.FIRST.wet);
+    }
+    function parcel() {
+      const n = Math.max(X.PARCEL.least, Math.floor(gift(X.PARCEL.secs)));
+      gain(n);
       return n;
     }
 
@@ -990,6 +1037,7 @@
       S.life.before = (S.life.before || 0) + S.life.made;
       S.life.made = 0;
       S.based = 0;
+      S.terms = 1;
       S.spawn = S.laid = 0;
       S.genes = {};
       S.axo = 0;
@@ -1038,7 +1086,7 @@
 
     /* ---------- the king, and a little later the queen ---------- */
     // How far this life has come, seen from this life: what a new one would pay, against all the spawn there ever was.
-    const ripe = () => (S.laid ? ((worth(S.life.made) - S.based) * x('spawn')) / S.laid : (S.run.made / X.META_AT));
+    const ripe = () => (S.laid ? ((worth(S.life.made) - S.based) * x('spawn')) / S.laid : (S.run.made / terms().at));
     // The queen waits for the second life: one new idea at a time. And for the king to have had some time to himself.
     const wanted = () =>
       S.run.court ? '' : !S.run.king ? 'king' : !S.run.queen && S.life.metas > 0 && S.run.secs - S.run.since >= X.RIPE.after ? 'queen' : '';
@@ -1089,10 +1137,11 @@
 
     /* ---------- metamorphosis ---------- */
     // Spawn is paid on every fly you have ever eaten, less what has been paid already, so only going further than before is worth anything.
-    const worth = made => (made < X.META_AT ? 0 : X.SPAWN.k * Math.pow(made / X.META_AT, X.SPAWN.pow));
+    const terms = () => (S.terms ? { at: X.META_AT, k: X.SPAWN.k } : X.BEFORE);
+    const worth = made => (made < terms().at ? 0 : terms().k * Math.pow(made / terms().at, X.SPAWN.pow));
     const spawnFor = made => Math.max(0, Math.floor((worth(made) - S.based) * x('spawn')));
-    // Flies ever eaten to get that much. Below META_AT there is none at all, however little is asked for.
-    const madeFor = spawn => X.META_AT * Math.max(1, Math.pow((spawn / x('spawn') + S.based) / X.SPAWN.k, 1 / X.SPAWN.pow));
+    // Flies ever eaten to get that much. Below that (META_AT) there is none at all, however little is asked for.
+    const madeFor = spawn => terms().at * Math.max(1, Math.pow((spawn / x('spawn') + S.based) / terms().k, 1 / X.SPAWN.pow));
     function metamorphose() {
       recalc();
       if (!D.canMeta) return false;
@@ -1238,7 +1287,7 @@
           if (loud) emit('lick', { id: 'you', n });
         }
       }
-      if (D.births) {
+      if (D.births && !(unseen && alone >= X.ALONE)) {
         const a = (S.acc.born || 0) + D.births * dt,
           w = Math.floor(a);
         S.acc.born = a - w;
@@ -1323,7 +1372,7 @@
         if (q.does === 'rain' && x('never.rain') === 1) rain(30);
         if (q.does === 'croak') S.croak = 0;
         if (q.does === 'rock') {
-          gain(Math.floor(seconds(120)));
+          gain(Math.floor(gift(120)));
           buff('awake', 20, true);
         }
         if (q.does === 'dark') for (let i = 0; i < 3; i++) spawnSpecial('fire');
@@ -1441,7 +1490,10 @@
       S.buffs = {};
       recalc();
       const rate = D.offRate;
-      for (let i = 0; i < n; i++) tick(dt, rate);
+      for (let i = 0; i < n; i++) {
+        alone = i * dt;
+        tick(dt, rate);
+      }
       unseen = false;
       for (let i = 0; i < Math.floor(t / 900) && S.life.caught >= 30; i++) {
         const s = spawnSpecial(friend());
@@ -1493,9 +1545,9 @@
       goalCost,
       refund,
       catchFly,
-      // so many seconds of what the pond makes, paid at once
+      // so many seconds of what the pond makes, given at once
       bonus: s => {
-        const n = Math.max(1, Math.floor(seconds(s)));
+        const n = Math.max(1, Math.floor(gift(s)));
         gain(n);
         return n;
       },
@@ -1510,6 +1562,12 @@
       spawnSpecial,
       buff,
       wall,
+      toWall,
+      mayPast,
+      mayBet,
+      firsts,
+      parcel,
+      gift,
       croak,
       thaw,
       rain,

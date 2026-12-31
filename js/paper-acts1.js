@@ -601,6 +601,7 @@
   // smaller ones all the way round.
   // It is a large one. So one of them is made ahead, bit by bit, and whoever freezes next takes that one (spare).
   let spare = null;
+  TE.lost.on(() => (spare = banks = null));
   const paneKey = () => [V.W, V.H, V.dpr, S.has('acts1.frost.tl'), Math.round(V.bg.light().night * 8)].join();
   P.pane = s => {
     if (!on()) return null;
@@ -608,6 +609,7 @@
     if (q === spare) spare = null;
     while (q.todo.length) q.todo.shift()();
     s.bare = !q.full;
+    s.lost = TE.lost.n;
     return q.cv;
   };
   // o: { ice, pale, deep }, which colours. { cv, todo: what is still to be done to it }
@@ -697,10 +699,10 @@
     });
     return { cv, todo, full, key };
   }
-  // The ferns had not come yet when it froze. Now they have.
+  // The ferns had not come yet when it froze. Now they have. Or the whole sheet has gone (lost.js), and there is another one, with the same cracks.
   P.ferns = s => {
     if (on() && s.t > 0.3) veil('#47707c', 1); // white frost and a dark night behind the same number: it has to have strips of paper behind it
-    if (!s.bare || !on() || !S.has('acts1.frost.tl')) return;
+    if ((!s.bare && s.lost === TE.lost.n) || !on() || !S.has('acts1.frost.tl')) return;
     s.pane = P.pane(s);
     for (const q of [...s.pieces, ...s.lines]) q.done = false;
   };
@@ -1307,7 +1309,7 @@
   // Somebody made of glass: he himself with his eyes shut, but of blue tracing paper. Painted once for every size, and kept while this goes on.
   // The further back, the darker the paper: 0 over there on the bank, 3 right in front.
   const stands = (c, id, ...how) => TE.paperKin.as(id, () => TE.paperGiants.stands(c, (TE.toads.LOOKS[id] || {}).base || id, ...how)), // somebody very large, from his own drawer
-    ghosts = new Map(),
+    ghosts = TE.lost.keep(new Map()),
     TRACE = ['#4f8296', '#6b9eb0', '#84b5c5', '#9ccad8'];
   function ghost(id, size, hero, near) {
     const px = size * V.dpr, // not rounded: then he is made of what there is of him already

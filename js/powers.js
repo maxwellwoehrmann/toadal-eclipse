@@ -218,7 +218,7 @@
     }
   });
   /* ---------- light, and rings on the water ---------- */
-  const painted = new Map();
+  const painted = TE.lost.keep(new Map());
   // Something painted once and stamped from then on.
   function art(key, w, h, paint) {
     let cv = painted.get(key);
@@ -320,7 +320,7 @@
     for (const q of all()) C.hear.set(q, C.out + (q.hero ? 0 : when(toToad(q))));
     share(flies);
     V.big = 1.3;
-    V.lickBank = -8; // nobody helps themselves just now
+    V.hush(-8); // nobody helps themselves just now
     V.spawnIn = C.out + FRONT + (self ? 0.1 : 0.55);
     if (self) return;
     V.pops = V.pops.filter(p => !p.prize); // one large thing to read at a time
@@ -1232,7 +1232,7 @@
   // You fill up as you go. When a streak stops there is a small burp, and when you are full there is a large one.
   const WIND = 0.32, // how long you breathe in for
     LAST = 0.85, // from here on you can feel it coming
-    OVER = 5; // how long they stay upside down
+    OVER = TE.data.OVER; // how long they stay upside down
   let B = null,
     rush = null,
     thin = 0,

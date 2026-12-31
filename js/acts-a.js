@@ -160,7 +160,7 @@
 
   /* ---------- paper ---------- */
   // Something painted once, and stamped from then on.
-  const sheets = new Map();
+  const sheets = TE.lost.keep(new Map());
   function sheet(key, w, h, paint) {
     let cv = sheets.get(key);
     if (cv) return cv;
@@ -200,7 +200,7 @@
   // Something over the whole pond, with a hole in it where you are: you keep your own colours, and so does whatever is painted of you later on
   // (your tongue, and the lip in front of it). It is painted small, drawn large, and painted again only if anybody has moved.
   //   paint(g, w, h, at): at(x, y, r) is a place in the pond, in there
-  const veils = new Map();
+  const veils = TE.lost.keep(new Map());
   function veil(c, W, H, name, sig, paint) {
     const k = 160 / Math.max(W, H),
       at = (x, y, r) => [(x + 20) * k, (y + 20) * k, r * k],
@@ -565,7 +565,7 @@
     }
     A.hold(beat.wait + 0.25); // and nobody says anything
     V.after(cue, () => A.sfx('gasp', { secs: fire - cue }));
-    V.lickBank = -8;
+    V.hush(-8);
     const held = w => (s.time < fire ? soft(ramp(s.time, w.late, w.late + 0.34)) : 1 - ramp(s.time, fire, fire + 0.05));
 
     function strike() {
@@ -972,7 +972,7 @@
       }
       open = left > 0.9 ? soft(ramp(s.time, SHUT, SHUT + 0.1)) : Math.min(open, soft(clamp(left / 0.9, 0, 1)));
       k += ((left > 0.35 ? ramp(wave / V.U, 0, 0.6) : 0) - k) * towards(9, dt);
-      V.lickBank = Math.min(V.lickBank, 0); // nobody else so much as blinks
+      V.hush(); // nobody else so much as blinks
       for (const o of S().specials) o.left = Math.min(o.stay, o.left + dt);
       for (const o of V.gliders) if (wave > away(o, from)) o.t -= dt / o.life; // not even those in the middle of something
       let tinks = 0;
@@ -1181,7 +1181,7 @@
     s.step = dt => {
       const m = mouth(),
         r = size();
-      V.lickBank = Math.min(V.lickBank, 0);
+      V.hush();
       for (const g of gusts) g.t += dt;
       while (gusts.length && gusts[0].t > 0.24) gusts.shift();
       if (!s.began && s.time > YAWN) {
@@ -1674,7 +1674,7 @@
         had = [],
         k = () => soft(ramp(s.time, 0.12, 0.3)) * (1 - soft(ramp(s.time, 1.5, 1.8)));
       s.step = dt => {
-        V.lickBank = Math.min(V.lickBank, 0); // the others are too polite to eat in the middle of it
+        V.hush(); // the others are too polite to eat in the middle of it
         if (k() > 0.6)
           for (const f of flies())
             if (!f.hung && had.length < 14 && Math.hypot(f.x - x, f.y - y) < V.U * 0.34) {

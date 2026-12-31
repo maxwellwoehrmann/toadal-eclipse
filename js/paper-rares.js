@@ -290,7 +290,7 @@
   // and a golden one while it is twice as good. Asleep it is dark, with its eyes shut, and a strip of green goes round until it has slept enough. While
   // it goes on, a cream strip runs out. The faces are the ones the large frogs lie on the sheets with, so they are there already.
   const discs = new Map(),
-    worn = new Map(), // the last one of everybody
+    worn = TE.lost.keep(new Map()), // the last one of everybody
     FACE = { up: 'up', wide: 'rest', shut: 'shut', blink: 'shut', peek: 'rest', sing: 'open' },
     AWAY = { purple: 0.2 }; // he has turned half away, so he comes in from the side
   function face(c, q, name, r, mood, pose) {

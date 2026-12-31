@@ -363,6 +363,7 @@
   };
   // What was in the bag. There are a good many of them, so one is painted and the rest are stamps.
   let coin = null;
+  TE.lost.on(() => (coin = shade = null));
   function spill(c, x, y, s, r) {
     if (!coin) {
       coin = document.createElement('canvas');
@@ -972,7 +973,7 @@
       },
       step(t, dt, L) {
         if (t > 1) return;
-        V.lickBank = 0; // no tongues either
+        V.hush(); // no tongues either
         for (const q of L.froze)
           if (!q.f.held && !q.f.still) {
             q.f.x = q.x;
@@ -1204,7 +1205,7 @@
       ? 'One more stretch, free.'
       : p.longer
         ? `${p.of.map(b => X.BUFF[b].name.split(':')[0]).join(' and ')} ${p.of.length > 1 ? 'last' : 'lasts'} ${p.longer} seconds longer.`
-        : `Another ${p.secs} seconds of flies.`;
+        : `${p.secs < 60 ? 'Some' : 'A great many'} more flies on top.`; // how many depends on the pond (core.js, gift)
   const who = id => X.SPECIAL[id].name;
   P.page = L => {
     const { el, esc, paint } = TE.ui,

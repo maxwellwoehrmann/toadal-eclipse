@@ -866,6 +866,7 @@
     c.translate(0, -hz * 0.47);
     if (!V.calm) c.rotate(f * TAU * (hx < x0 ? -1 : 1));
     if (f < 0.4) {
+      if (L.drawn < 0) paint(L); // the sheet is a new one
       const z = (L.art.width / V.dpr) * (big / 3);
       c.drawImage(L.art, -z / 2, -z / 2, z, z);
     } else c.drawImage(L.small, -w / 2, -w / 2, w, w);
@@ -894,6 +895,7 @@
   // And so does what lies between the planets, too small to be in anybody's way. All of it is one picture, painted again when there is one more, or
   // when the light has changed. You can poke them (answers-far.js), and then that one is by itself for a moment.
   const way = { cv: paper(1), key: '', at: -9 };
+  TE.lost.on(() => ((way.key = ''), M.now && (M.now.key = 0)));
   function drawWay(c, W, H, U) {
     const S = TE.game.state,
       list = S.life.eclipses && !V.only ? TE.data.FAR.filter(m => S.marks[m.id] && !V.coming[m.id]) : [];

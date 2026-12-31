@@ -263,6 +263,7 @@
   }
   // The lamp itself, 60 by 130 with the light at 30, 20. Painted when the hour changes, and stamped.
   const lamp = { cv: null, key: '' };
+  TE.lost.on(() => ((glow = null), (lamp.key = '')));
   function lampStamp(on, z) {
     const L = V.bg.light(),
       wood = mix(L.near, '#1d2630', 0.35),

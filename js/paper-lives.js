@@ -515,6 +515,7 @@
   const up = [0, 0, 0, 0];
   let strips = null,
     was = 0;
+  TE.lost.on(() => (strips = null));
   P.morning = (c, W, H, e, after, sun) => {
     if (!P.on || !TE.paperPond.now) return false;
     const { place, kind, g: A, key: cut } = TE.paperPond.now;

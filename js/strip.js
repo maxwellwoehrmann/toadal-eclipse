@@ -70,7 +70,7 @@
   // Close up, because at this size a whole toad is only a colour. Where its face is, and how wide, is measured once from its own picture, so
   // that it is still in the middle whoever has painted it.
   const frames = new Map(),
-    sprites = new Map(),
+    sprites = TE.lost.keep(new Map()),
     paper = (w, h = w) => {
       const cv = document.createElement('canvas');
       cv.width = Math.max(1, Math.ceil(w));
