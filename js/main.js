@@ -33,13 +33,27 @@
   // Two tabs of the same pond would undo each other's work, so the newest one has it and the other one stops.
   const TAB = KEY + '-tab',
     me = Math.random().toString(36).slice(2);
+  let mine = false;
+  const taken = () => {
+    const t = mine && store.get(TAB);
+    return !!t && t !== me;
+  };
   function claim() {
-    store.set(TAB, me);
+    mine = store.set(TAB, me);
     addEventListener('storage', e => {
-      if (e.key !== TAB || !e.newValue || e.newValue === me || dead) return;
-      dead = true;
-      ask();
+      if (e.key === TAB && e.newValue && e.newValue !== me) lost();
     });
+    // The page one comes back to with the Back button has been asleep, and nobody could tell it anything. If the pond has been open somewhere else since,
+    // it has gone on there, and this one is out of date.
+    addEventListener('pageshow', e => {
+      if (!e.persisted || dead || !taken()) return;
+      dead = true;
+      location.reload();
+    });
+  }
+  function lost() {
+    if (dead) return;
+    dead = true;
     const ask = () => {
       document.querySelectorAll('dialog').forEach(d => d.close());
       const d = U.sheet(
@@ -60,9 +74,10 @@
         setTimeout(() => ['pointerdown', 'keydown'].forEach(k => addEventListener(k, back)), 50);
       });
     };
+    ask();
   }
 
-  /* ---------- saving: this browser first, then the person's own cloud row if there is one ---------- */
+  /* ---------- saving: this browser first, in two places (the second one is larder.js), then the person's own cloud row if there is one ---------- */
   const store = {
     get(k) {
       try {
@@ -85,15 +100,92 @@
       } catch (e) {}
     }
   };
-  function read() {
-    for (const k of [KEY, KEY + '-b', KEY + '-c']) {
-      const t = store.get(k);
-      if (t)
-        try {
-          return TE.loadText(t);
-        } catch (e) {}
+  const open = t => {
+    try {
+      return TE.loadText(t);
+    } catch (e) {
+      return null;
     }
-    return TE.sheets.any ? small(store.get(SMALL)) : null;
+  };
+  // When a pond was written down. The older ones do not say, and there it is when you were last seen.
+  const when = s => s.kept || s.last,
+    later = (a, b) => (!a || !b ? a || b : when(b) > when(a) || (when(b) === when(a) && b.last > a.last) ? b : a),
+    green = s => s.life.caught < 40 && !s.life.metas; // as good as new
+  // Everything up to that moment has been forgotten, or somebody has put another pond in its place. If it still lies about somewhere, it is not there.
+  const forgot = () => +store.get(KEY + '-forgot') || 0,
+    clock = () => Math.max(Date.now(), forgot(), S ? when(S) : 0, shelf.pond ? when(shelf.pond) : 0);
+  // The two places nearly always say the same. If not, the later one is right, unless that one is as good as new and the other one is not: then the browser
+  // had forgotten something, and has remembered it again. And if both of them are somebody's evening, he is asked (rival).
+  let rival = null;
+  function pick(a, b) {
+    if (!a || !b) return a || b;
+    const x = later(a, b),
+      y = x === a ? b : a;
+    if (x.born === y.born || green(y)) return x;
+    if (green(x)) return y;
+    rival = y;
+    return x;
+  }
+  function here() {
+    const gone = forgot();
+    for (const k of [KEY, KEY + '-b', KEY + '-c']) {
+      const s = open(store.get(k));
+      if (s && when(s) > gone) return s;
+    }
+    return null;
+  }
+  function read() {
+    rival = null;
+    return pick(here(), shelf.pond) || (TE.sheets.any ? small(store.get(SMALL)) : null);
+  }
+
+  // The larder takes a moment to answer. Until it has, nothing is put into it: what lies there may be better than what is on the screen.
+  const shelf = { pond: null, told: false, dumb: false, free: false, asked: null };
+  function hear(texts) {
+    const gone = forgot(),
+      all = texts.map(open),
+      [a, b] = all.map(s => (s && when(s) > gone ? s : null));
+    shelf.told = true;
+    shelf.dumb = false;
+    shelf.pond = later(a, b);
+    TE.larder.use(shelf.pond && shelf.pond === a ? 1 : 0);
+    if (all.some(s => s && when(s) <= gone)) {
+      if (!shelf.pond) TE.larder.clear();
+    } else if (gone && gone < Date.now()) store.del(KEY + '-forgot');
+  }
+  // fn is called as soon as it has answered. Nobody waits for long: a moment if there is a pond here already, and a little longer if there seems to be none.
+  function ready(fn, again) {
+    if (!TE.larder.here || (shelf.told && !again)) return fn();
+    if (!shelf.asked || again) {
+      shelf.asked = (again ? TE.larder.look() : TE.larder.first).then(hear, () => {
+        shelf.dumb = true;
+      });
+      setTimeout(() => shelf.told || (shelf.dumb = true), 8000);
+    }
+    let over = false;
+    const go = () => {
+      if (over) return;
+      over = true;
+      fn();
+    };
+    shelf.asked.then(() => (over ? overdue() : go()));
+    setTimeout(go, here() ? 300 : 1500);
+  }
+  // It has answered after all, and the game has long begun.
+  const began = { when: 0, secs: 0 };
+  function overdue() {
+    if (!S || dead || shelf.free || !shelf.told) return;
+    const b = shelf.pond,
+      same = b && b.born === S.born;
+    if (!b || (same ? when(b) <= began.when : green(b))) return unlock();
+    if (same ? S.life.secs - cloud.idle - began.secs < 20 : green(S)) return adopt(b);
+    if (same && !ahead(b)) return unlock();
+    choose(b, 'put away in this browser', chose => chose && unlock());
+  }
+  // From now on both places have the same pond.
+  function unlock() {
+    shelf.free = true;
+    if (!green(S)) write();
   }
   // The small paper game that stood at this address first kept its ponds under a name of its own, and for ever in the same evening: no rain, no odd flies, nobody at the
   // door. Whoever has nothing here yet brings that one along, once, and everything that stood still starts again.
@@ -118,10 +210,30 @@
   }
   let turn = 0,
     dead = false;
-  function save() {
-    if (!S || dead) return;
+  // In a frame on somebody else's page Safari only keeps this until it is closed, and so does everything else on an iPhone (larder.js).
+  const lent = root.parent !== root && /^Apple/.test(root.navigator.vendor || '');
+  let wrote = false;
+  function write() {
+    if (!S || dead) return '';
+    if (taken()) return lost(), '';
+    S.kept = Math.max(Date.now(), (S.kept || 0) + 1, forgot() + 1); // later than the one before, also if somebody has put the clock back
     const t = TE.saveText(S); // S.last stays when you were last seen (frame). A tab that closes after a night out of sight still owes you that night
-    if (!store.set(KEY, t) && !cloud.doc && once('nosave')) voice('This browser will not keep the pond. Take a copy from Settings.', { p: 4, need: 1 });
+    wrote = store.set(KEY, t);
+    if (shelf.free) TE.larder.put(t);
+    return t;
+  }
+  // Will it still be there tomorrow? 'yes', 'tab' as long as the browser is open, 'no', or '' as long as nobody knows yet.
+  function lasts() {
+    if (TE.larder.well || (wrote && !lent)) return 'yes';
+    if (TE.larder.here && !shelf.dumb && !TE.larder.ill) return '';
+    return wrote ? 'tab' : 'no';
+  }
+  function save() {
+    const t = write();
+    if (!t) return;
+    const how = lasts();
+    if (/tab|no/.test(how) && !cloud.doc && once('nosave'))
+      voice(`This browser ${how === 'tab' ? 'only keeps the pond until it is closed' : 'will not keep the pond'}. Take a copy from Settings.`, { p: 4, need: 1 });
     if (++turn % 8 === 0) store.set(KEY + (turn % 16 ? '-b' : '-c'), t);
   }
   const cloud = {
@@ -193,19 +305,23 @@
     }
     const again = performance.getEntriesByType && (performance.getEntriesByType('navigation')[0] || {}).type === 'reload';
     // Without asking, unless this browser keeps nothing and has just been round once: it would go round for ever.
-    if (S.life.caught < 40 && !S.life.metas && !(again && !store.set(KEY, TE.saveText(S)))) return adopt(far.save);
+    if (green(S) && !(again && !store.set(KEY, TE.saveText(S)))) return adopt(far.save);
+    if (cloud.asking) return;
+    cloud.open = false;
+    choose(far.save, 'from another device', chose => {
+      cloud.open = cloud.stay = chose;
+    });
+  }
+  function choose(far, where, then) {
     if (cloud.asking) return;
     cloud.asking = true;
-    cloud.open = false;
-    const L = far.save.life,
-      M = S.life,
-      one = l => `${esc(span(l.secs))} of play, ${l.metas + 1} ${l.metas ? 'lives' : 'life'}, ${fmt(l.made)} flies`;
-    const d = U.sheet(
-      `<h2>There is another pond</h2><p>It is yours, from another device: ${one(L)}.</p><p>This one: ${one(M)}.</p><p>Only one of them can be kept.</p>`,
-      'Keep that one',
-      () => adopt(far.save),
-      'Keep this one'
-    );
+    const one = ({ life: l }) => `${esc(span(l.secs))} of play, ${l.metas + 1} ${l.metas ? 'lives' : 'life'}, ${fmt(l.made)} flies`,
+      d = U.sheet(
+        `<h2>There is another pond</h2><p>It is yours, ${where}: ${one(far)}.</p><p>This one: ${one(S)}.</p><p>Only one of them can be kept.</p>`,
+        'Keep that one',
+        () => adopt(far, true),
+        'Keep this one'
+      );
     // Only the button means stay. Closing it some other way leaves both ponds alone, and it asks again next time.
     let chose = false;
     d.querySelector('[data-no]').addEventListener(
@@ -218,7 +334,7 @@
     d.onclick = null;
     d.addEventListener('close', () => {
       cloud.asking = false;
-      cloud.open = cloud.stay = chose;
+      then(chose);
     });
   }
   const esc = t => U.esc(t);
@@ -245,19 +361,32 @@
     }
     cloud.busy = false;
   }
-  function adopt(s) {
+  // chosen: he has said so himself. Then it is the latest one from now on, whatever else still lies about somewhere.
+  function adopt(s, chosen) {
+    if (chosen) {
+      const t = clock();
+      if (TE.larder.here) store.set(KEY + '-forgot', t);
+      s.kept = t + 1;
+    } else if (when(s) <= forgot()) s.kept = forgot() + 1; // it is wanted after all
     dead = true;
     if (s.set && s.set.words === undefined && S.set.words) s.set.words = S.set.words; // whoever has read it all here has read it all there
     const t = TE.saveText(s);
     if (!store.set(KEY, t)) root.name = t; // a browser that keeps nothing still keeps the name of the window
-    location.reload();
+    if (!chosen || !TE.larder.here) return location.reload();
+    TE.larder.put(t).then(() => location.reload());
+    setTimeout(() => location.reload(), 800);
   }
   function wipe() {
     dead = true;
     for (const k of ['', '-b', '-c', '-paper']) store.del(KEY + k);
     if (!cloud.doc && cloud.asked) store.set(KEY + '-gone', Date.now()); // the account has not answered yet, so it is told next time
-    if (cloud.doc)
-      Promise.all([cloud.doc.delete(), cloud.small && cloud.small.delete()])
+    const jobs = cloud.doc ? [cloud.doc.delete(), cloud.small && cloud.small.delete()] : [];
+    if (TE.larder.here) {
+      store.set(KEY + '-forgot', clock());
+      jobs.push(TE.larder.clear());
+    }
+    if (jobs.length)
+      Promise.all(jobs)
         .catch(() => {})
         .finally(() => location.reload());
     else location.reload();
@@ -846,9 +975,17 @@
   /* ---------- settings ---------- */
   function options() {
     const o = S.set,
-      here = store.set(KEY, TE.saveText(S)),
-      there = cloud.doc && cloud.open,
-      where = here ? `It is saved in this browser${there ? ' and to your account' : ''}.` : there ? 'It is saved to your account.' : 'This browser will not keep it, so take a copy.',
+      // Only what is true, and nothing about tomorrow that nobody can know.
+      where = () => {
+        const how = lasts(),
+          there = cloud.doc && cloud.sent;
+        if (how === 'yes' && !there && (lent || g.noKeys))
+          return `It is saved in this browser, unless this is a private window. ${g.noKeys ? 'Phones and tablets tidy' : 'Safari tidies'} up without asking, so take a copy now and then.`;
+        if (how === 'yes') return `It is saved in this browser${there ? ' and to your account' : ''}. You can also take a copy.`;
+        if (there) return 'It is saved to your account. You can also take a copy.';
+        if (!how) return 'It is being put away.';
+        return how === 'tab' ? 'It is only kept until this browser is closed, so take a copy.' : 'This browser will not keep it, so take a copy.';
+      },
       bar = (k, t) =>
         `<label class="bar"><span>${t}</span><input type="range" min="0" max="100" value="${Math.round(A.vol[k] * 100)}" data-v="${k}" id="v-${k}"></label>`,
       still = matchMedia('(prefers-reduced-motion:reduce)').matches,
@@ -867,11 +1004,16 @@
         up: ['Buys improvements', 'whenever one costs less than half'],
         croak: ['Croaks by itself', 'whenever it can']
       };
+    write();
     const d = U.dialog(
-      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}${words}<h3 class="keys">Keys</h3><p class="soft keys">${D.bar ? 'Space catches the nearest fly, and goes on catching for as long as you hold it.' : `Space catches nothing until you have bought ${X.UP.bar.name}.`} If you have no mouse, go to the pond with Tab, and Enter catches one fly at a time. C croaks. S stretches. M licks ${S.life.eclipses ? 'whatever is up there' : 'the Moon'}. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it.</p><h3>Your pond, as text</h3><p class="soft">${where} You can also take a copy.</p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bCopy">Copy</button><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
+      `<h2>Settings</h2>${bar('master', 'Everything')}${bar('sfx', 'Catching')}${bar('chorus', 'The chorus')}${bar('air', 'Weather and water')}${inst.length ? '<h3>Instincts</h3>' + inst.map(k => `<label class="tick${buys.includes(k) ? ' under' : ''}"><input type="checkbox" data-a="${k}" id="a-${k || 'all'}"><span><b>${names[k][0]}</b><small>${names[k][1]}</small></span></label>`).join('') : ''}<h3>Comfort</h3>${tick('hover', 'Sweep without holding', 'just move the pointer over the flies')}${tick('bigFlies', 'Bigger flies', 'easier to see, easier to catch')}${tick('calm', 'Calm', 'no shaking or flashing, fewer sparkles' + (still ? '. Your device already asks for this' : ''), still)}${words}<h3 class="keys">Keys</h3><p class="soft keys">${D.bar ? 'Space catches the nearest fly, and goes on catching for as long as you hold it.' : `Space catches nothing until you have bought ${X.UP.bar.name}.`} If you have no mouse, go to the pond with Tab, and Enter catches one fly at a time. C croaks. S stretches. M licks ${S.life.eclipses ? 'whatever is up there' : 'the Moon'}. W opens what Susan has wrapped, and F asks her to fetch one. A switches auto-buy on and off. B brings you a box, or opens it. E sits on an egg, or lets somebody out of it.</p><h3>Your pond, as text</h3><p class="soft" id="saveWhere">${where()}</p><p class="ask"><button class="quiet" id="bCopy">Copy my pond</button></p><textarea id="saveText" rows="3" spellcheck="false" aria-label="Save text"></textarea><p class="ask"><button class="quiet" id="bLoad">Replace this pond with the one in the box</button></p><p class="ask"><claude-share hidden><button class="quiet">Show somebody</button></claude-share><button class="quiet" id="bWipe">Forget everything</button></p>`
     );
     const box = d.querySelector('#saveText');
     box.value = TE.saveText(S);
+    if (!lasts()) {
+      const look = () => d.open && (lasts() ? (d.querySelector('#saveWhere').textContent = where()) : setTimeout(look, 300));
+      setTimeout(look, 60);
+    }
     TE.strip.settings(d); // whether abilities go off by themselves, and which keys they are on
     d.querySelectorAll('[data-v]').forEach(
       i =>
@@ -928,7 +1070,7 @@
         return;
       }
       d.close();
-      U.sheet('<h2>Replace this pond?</h2><p>The one in the box comes here, and the one you have now is lost.</p>', 'Replace it', () => adopt(other), 'Keep this one');
+      U.sheet('<h2>Replace this pond?</h2><p>The one in the box comes here, and the one you have now is lost.</p>', 'Replace it', () => adopt(other, true), 'Keep this one');
     };
     d.querySelector('#bWipe').onclick = () => {
       d.close();
@@ -1075,7 +1217,8 @@
       const wake = () => {
         if (document.hidden) return;
         document.removeEventListener('visibilitychange', wake);
-        start(hot);
+        asleep = false;
+        ready(() => start(hot), true); // it may have gone on in another tab since
       };
       document.addEventListener('visibilitychange', wake);
       return;
@@ -1091,12 +1234,13 @@
       if (hot && hot.save) s = TE.loadText(hot.save);
       if (s && s.guestIn > 1e8 && TE.sheets.any) s = small(hot.save); // it keeps its pond in the name of the window as well
     } catch (e) {}
-    const kept = read(); // the page may have been put away long before you last played, in another tab
-    if (!s || (kept && kept.last > s.last)) s = kept;
+    s = pick(s, read()); // the page may have been put away long before you last played, in another tab
     g = TE.game = TE.createGame(s);
     S = g.state;
     D = g.derived;
     root.TE.game = g;
+    began.when = when(S);
+    began.secs = S.life.secs;
     moved();
     claim();
     V.init($('#scene'));
@@ -1268,6 +1412,8 @@
     try {
       if (root.claude && root.claude.hot && root.claude.hot.snapshot) root.claude.hot.snapshot(() => (dead ? {} : { save: TE.saveText(S) }));
     } catch (e) {}
+    if (shelf.told && rival && rival !== s) choose(rival, 'put away in this browser', chose => chose && unlock());
+    else if (shelf.told) unlock();
     connect();
     lastFrame = performance.now();
     requestAnimationFrame(frame);
@@ -1275,8 +1421,18 @@
   // once(id): true the first time it is asked, ever. voice(text, { p }): the narrator, if nothing more important is being said.
   TE.main = { named, you, push, askMeta, becomeEgg, hatch, save, options, lickPage, deliver, arrive, landOnWall, moonSays, voice, once, start };
   const hot = root.claude && root.claude.hot,
-    // out of paper, the first sheets come first (sheets.js)
-    soon = hot => TE.sheets.start(peek(hot), () => start(hot));
+    // out of paper, the first sheets come first (sheets.js). If there is a pond here they are fetched while the larder is being looked into. Which ones they
+    // are takes a third of a second to find out, so that is only asked again if the pond in there is another one after all. With empty hands nobody can know yet.
+    soon = hot => {
+      const p = peek(hot),
+        on = () => {
+          const q = peek(hot);
+          if (p && q && p.born === q.born && when(p) === when(q)) start(hot);
+          else TE.sheets.start(q, () => start(hot));
+        };
+      if (p) TE.sheets.start(p, () => ready(on));
+      else ready(on);
+    };
   if (hot && hot.ready) {
     hot.ready(soon);
     setTimeout(() => soon({}), 1500);
