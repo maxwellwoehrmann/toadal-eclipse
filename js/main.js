@@ -1421,10 +1421,20 @@
   // once(id): true the first time it is asked, ever. voice(text, { p }): the narrator, if nothing more important is being said.
   TE.main = { named, you, push, askMeta, becomeEgg, hatch, save, options, lickPage, deliver, arrive, landOnWall, moonSays, voice, once, start };
   const hot = root.claude && root.claude.hot,
-    // out of paper, the first sheets come first (sheets.js)
-    soon = hot => TE.sheets.start(peek(hot), () => start(hot));
+    // out of paper, the first sheets come first (sheets.js). If there is a pond here they are fetched while the larder is being looked into. Which ones they
+    // are takes a third of a second to find out, so that is only asked again if the pond in there is another one after all. With empty hands nobody can know yet.
+    soon = hot => {
+      const p = peek(hot),
+        on = () => {
+          const q = peek(hot);
+          if (p && q && p.born === q.born && when(p) === when(q)) start(hot);
+          else TE.sheets.start(q, () => start(hot));
+        };
+      if (p) TE.sheets.start(p, () => ready(on));
+      else ready(on);
+    };
   if (hot && hot.ready) {
-    hot.ready(h => ready(() => soon(h)));
-    setTimeout(() => ready(() => soon({})), 1500);
-  } else ready(() => soon((hot && hot.data) || {}));
+    hot.ready(soon);
+    setTimeout(() => soon({}), 1500);
+  } else soon((hot && hot.data) || {});
 })(window);
