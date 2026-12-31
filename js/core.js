@@ -16,6 +16,7 @@
       v: 1,
       born: now,
       last: now,
+      kept: 0, // when it was written down last (main.js, save). Of two copies of a pond that one is the later
       name: '',
       flies: 0,
       based: 0,

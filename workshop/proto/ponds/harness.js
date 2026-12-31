@@ -22,7 +22,7 @@ function page(W,opt={}){
     c.claude={use:async n=>n==='user'?{id:async()=>'u1'}:{doc:path=>at(/paper$/.test(path)?W.small:W.row)}};}
   if(W.useHot){c.claude=c.claude||{use:async()=>null};c.claude.hot={ready:f=>f(opt.hot||{}),snapshot:f=>{P0.snap=f}}}
   vm.createContext(c);
-  for(const f of ['format','data','text','rares','core'])if(fs.existsSync(J+f+'.js'))vm.runInContext(fs.readFileSync(J+f+'.js','utf8'),c,{filename:f});
+  for(const f of ['larder','format','data','text','rares','core'])if(fs.existsSync(J+f+'.js'))vm.runInContext(fs.readFileSync(J+f+'.js','utf8'),c,{filename:f});
   const TE=c.TE;for(const n of ['audio','ui','scene','page','moments','chase','deliveries','arrivals','prizes','pairs','court','guests','letters','sky','lives','finale','icons','acts','tales','strip','box','rarepage','nest','giants','variants'])TE[n]=stub(n);
   TE.sheets={any:!!W.paper,on:false,start(save,go){go()}};TE.audio.vol={};TE.lives.on=false;TE.finale.on=false;TE.guests.now=null;TE.scene.toads=[];TE.scene.flies=[];TE.page.fetching=()=>false;TE.scene.calm=false;TE.scene.after=()=>{};TE.scene.taken=()=>false;TE.guests.left=()=>'';TE.court.news=()=>'';
   TE.ui.voice=(t)=>{said.push(t);return true};TE.ui.sayAway=r=>{P0.away=r};TE.ui.esc=t=>t;TE.ui.sheet=(h,yes,f)=>{sheets.push({h,yes,f});return stub('d')};TE.ui.spoke=()=>0;TE.deliveries.coming=()=>false;TE.scene.oops=e=>{P0.oops=(P0.oops||[]);P0.oops.push(e)};
