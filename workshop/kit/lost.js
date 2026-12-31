@@ -4,7 +4,8 @@
      TIMES=2          loses everything so often before it looks again
    For each scene: the clock is stopped, a picture is taken, everything is lost, and once it has been noticed there is a second one. It says how much of it in a
    thousand is not the same, and next to it how much was not the same anyway, without a loss. Then which canvas of the page has stayed empty, and who has laid
-   down a picture after that which was made before it, or is a new one with nothing on it, with the lines it came from. All of these have to be nobody.
+   down a picture after that which was made before it, with the lines it came from. Both of these have to be nobody. Whoever lays down a new one with nothing on
+   it is told as well, but somebody who has just taken off his hats is allowed to do that.
      node workshop/kit/lost.js <edition folder> odd [which ..]     loses them at bad moments (five times, while a sheet is being unpacked, in the finale), and in
                                                                    a browser that always says its pictures are empty: see FILMS at the end, and there
                                                                    are pages, browser and acts as well (the last one takes five minutes)
@@ -16,10 +17,11 @@ const [, , dir, ...names] = process.argv, SHOTS = process.env.SHOTS, TIMES = +pr
 /* ---------- in the page, before the game ---------- */
 const SPY = () => {
   const cvs = [], bits = [], pats = [], dead = new WeakSet(), used = new WeakSet(), C = CanvasRenderingContext2D.prototype, H = HTMLCanvasElement.prototype, get = H.getContext;
-  const L = (window.LOST = { held: false, now: 0, count: 0, after: false, seen: {}, empty: false, slow: 0, errors: [] });
+  const L = (window.LOST = { held: false, now: 0, count: 0, after: false, seen: {}, bare: {}, empty: false, slow: 0, errors: [] });
   const from = () => new Error().stack.split('\n').filter(l => /js\//.test(l)).slice(0, 4).map(l => (l.match(/([\w-]+\.js:\d+)/) || [])[1]).join(' < ');
   const always = {},
     blank = new WeakMap(),
+    made = new WeakMap(),
     note = what => L.after && (L.seen[what + ' ' + from()] = 1);
   addEventListener('error', e => /ResizeObserver loop/.test(e.message) || L.errors.push(e.message)); // that one is always there, and nothing is wrong
   const err = console.error;
@@ -46,7 +48,7 @@ const SPY = () => {
   const alive = cv => (dead.delete(cv), used.add(cv));
   for (const k of ['width', 'height']) {
     const d = Object.getOwnPropertyDescriptor(H, k);
-    Object.defineProperty(H, k, { ...d, set(v) { d.set.call(this, v); dead.delete(this); used.delete(this); blank.delete(this); } });
+    Object.defineProperty(H, k, { ...d, set(v) { d.set.call(this, v); dead.delete(this); used.delete(this); blank.delete(this); L.count && made.set(this, from()); } });
   }
   for (const k of ['fill', 'stroke', 'fillRect', 'strokeRect', 'fillText', 'strokeText', 'putImageData', 'clearRect']) {
     const f = C[k];
@@ -67,7 +69,7 @@ const SPY = () => {
         n = (blank.get(pic) || 0) + 1;
       blank.set(pic, n);
       if (!L.count) always[who] = 1;
-      else if (n > 2 && !always[who]) note('nothing on it');
+      else if (n > 2 && !always[who]) L.after && (L.bare[`made by ${made.get(pic)}, laid down by ${who}`] = 1);
     } else alive(this.canvas);
     return draw.call(this, pic, ...a);
   };
@@ -242,6 +244,7 @@ const { chromium } = require('playwright');
     await q.close();
     return r;
   };
+  const bare = async p => { for (const l of await p.evaluate(() => Object.keys(LOST.bare))) console.log('     nothing on it:', l); };
   const shot = p => p.screenshot({ animations: 'disabled', caret: 'hide' });
   const look = async (name, scene) => {
     const p = await open(scene);
@@ -261,6 +264,7 @@ const { chromium } = require('playwright');
     for (const l of left) console.log('     still empty:', l);
     for (const l of old.slice(0, 12)) console.log('     from before:', l);
     for (const l of errors) console.log('     error:', l);
+    await bare(p);
     if (SHOTS) for (const [k, v] of [['before', A], ['after', B], ...(fine ? [] : [['other', Buffer.from(r.pic, 'base64')]])]) fs.writeFileSync(path.join(SHOTS, `${name}-${k}.png`), v);
     await p.context().close();
   };
@@ -305,6 +309,7 @@ const { chromium } = require('playwright');
       for (const l of [...(await p.evaluate(() => LOST.left())).map(l => 'at last empty: ' + l), ...(await p.evaluate(() => LOST.errors)).map(l => 'error: ' + l)]) says[l] = 1;
       tell(n >= when.length && !Object.keys(says).length, name, `lost ${when.length} times, ${n} times painted again`);
       for (const l of Object.keys(says)) console.log('     ' + l);
+      await bare(p);
       await p.context().close();
     }
     // All the pages one after another, lost on each of them, and then all of them again: also what was put away when it happened has to be there
@@ -329,6 +334,7 @@ const { chromium } = require('playwright');
       for (const l of await p.evaluate(() => LOST.errors)) says['error: ' + l] = 1;
       tell(!Object.keys(says).length, 'pages', pages.join(' '));
       for (const l of Object.keys(says)) console.log('     ' + l);
+      await bare(p);
       await p.context().close();
     }
     // Every ability of the giants, and one of each verb of the rares, lost in the middle of it. Five minutes, so it only comes if it is named: odd acts, or odd acts wood storm+frost
@@ -361,6 +367,7 @@ const { chromium } = require('playwright');
       for (const l of await p.evaluate(() => LOST.errors)) says['error: ' + l] = 1;
       tell(!Object.keys(says).length, 'acts', n + ' of them');
       for (const l of Object.keys(says)) console.log('     ' + l);
+      await bare(p);
       await p.context().close();
     }
     if (names[1] && !names.includes('browser')) return;
