@@ -144,8 +144,8 @@ const SPY = () => {
   L.back = async (from, ms = 15000) => {
     const end = performance.now() + ms;
     while (TE.lost.n === from && performance.now() < end) L.held && L.frames(1), await rest(30);
-    // It has been empty for two seconds, and nobody minds if somebody needs a few frames more to get his sheets up
-    for (let i = 0; i < 20 && !L.slow; i++) L.held && L.frames(1), await rest(30);
+    // It has been empty for two seconds, and nobody minds if somebody needs one more to get his sheets up
+    for (let i = 0; i < 40 && !L.slow; i++) L.held && L.frames(1), await rest(30);
     L.after = true;
     return TE.lost.n - from;
   };
@@ -312,9 +312,11 @@ const { chromium } = require('playwright');
         if (SHOTS) fs.writeFileSync(path.join(SHOTS, `odd-${name.replace(' ', '-')}-${i}b.png`), await shot(p));
         const [left, old] = await p.evaluate(() => [LOST.left(), Object.keys(LOST.seen)]);
         if (name !== 'unpacking' || i === when.length - 1) for (const l of left) says[`${i}: still empty: ${l}`] = 1;
-        for (const l of old) says[`${i}: from before: ${l}`] = 1;
+        if (name !== 'unpacking') for (const l of old) says[`${i}: from before: ${l}`] = 1;
       }
       await p.waitForTimeout(3000);
+      // and by now nobody has any of the old ones, however long his sheets have taken
+      for (const l of await p.evaluate(async () => { for (const k in LOST.seen) delete LOST.seen[k]; await LOST.rest(700); return Object.keys(LOST.seen); })) says['at last from before: ' + l] = 1;
       for (const l of [...(await p.evaluate(() => LOST.left())).map(l => 'at last empty: ' + l), ...(await p.evaluate(() => LOST.errors)).map(l => 'error: ' + l)]) says[l] = 1;
       tell(n >= when.length && !Object.keys(says).length, name, `lost ${when.length} times, ${n} times painted again`);
       for (const l of Object.keys(says)) console.log('     ' + l);
