@@ -96,7 +96,6 @@
       return packed[file];
     },
     // a picture that has come, and that nobody has unpacked yet
-    links = {},
     framed = src =>
       new Promise((ok, no) => {
         const img = new Image();
@@ -104,9 +103,21 @@
         img.onerror = no;
         img.src = src;
       }),
-    folded = file => (LOOSE ? framed(file) : pack(file).then(b => framed(links[file] || (links[file] = URL.createObjectURL(b)))).catch(() => framed(file))),
+    // Safari holds on to what it has unpacked for as long as there is anybody left with a picture from the same address. So nobody gets the same one twice.
+    lent = b => {
+      const src = URL.createObjectURL(b);
+      return framed(src).finally(() => URL.revokeObjectURL(src));
+    },
+    folded = file => (LOOSE ? framed(file) : pack(file).then(lent).catch(() => framed(file))),
     asData = file => pack(file).then(b => root.createImageBitmap(b)),
-    asPicture = file => folded(file).then(img => img.decode().then(() => (root.createImageBitmap ? root.createImageBitmap(img) : img))),
+    asPicture = async file => {
+      const img = await folded(file);
+      await img.decode();
+      if (!root.createImageBitmap) return img;
+      const pic = await root.createImageBitmap(img);
+      img.removeAttribute('src');
+      return pic;
+    },
     unpack = file => (!root.createImageBitmap || LOOSE ? asPicture(file) : APPLE ? asPicture(file).catch(() => asData(file)) : asData(file).catch(() => asPicture(file)));
   function bring(name, q, n) {
     // Once the pond is open whatever is asked for is only going to be needed in a while: one goes by what may come next. So it goes straight to bed, unless
@@ -235,6 +246,11 @@
     }
     tidy();
   }
+  // Nobody is looking. A tablet that is short of room begins with the pages that nobody sees, and the largest of them goes first.
+  if (TOUCHED && root.document && root.document.addEventListener)
+    root.document.addEventListener('visibilitychange', () => {
+      if (root.document.hidden) for (const name in kept) if (kept[name].pic && sizeOf(kept[name].pic) > LARGE && kept[name].slot !== 'body') nap(name, true);
+    });
   // The pond is dark, and there is nobody in it any more (paper-lives.js). Whoever has lived there goes to bed at once, with all that was cut of him, and so does
   // everybody else who is large and has not been needed just now.
   function hush() {
