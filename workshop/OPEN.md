@@ -244,12 +244,13 @@ Boxes, breeding and giga frogs, on the page since the evening of 27 December:
 - Nobody has seen the dial of a bet with the small letters, nor tried any of it with a screen reader. The ending and the window for answering a letter have been looked at (28 December).
 - On a telephone the slips at the top go away while a sum is being read (`aloud()` in `js/paper-page.js`), or there is no room for it above your eyes. In a wide window they only make way for the letters of the Big Croak.
 
-## Part 5. Put off by the owner, 29 December
+## Part 5. Put off by the owner on 29 December, done on the 31st
 
-### The name ToadStretchTongue makes the tongue endless at the Sun and at the Earth (should fix)
+### The name ToadStretchTongue makes the tongue endless at the Sun and at the Earth (mended, 31 December)
+
+**Mended:** from the Sun on the wish goes as far as Neptune, and adrift it does nothing. It was worse than written below: income and flies were no longer numbers either, and after loading both were nought. tools/check.js tries the wish at every step, saved and loaded again.
 
 - Steps: Neptune is eaten, so the Sun or the Earth is next. In the You tab call yourself ToadStretchTongue. Up to and including Neptune it is right.
 - Seen: `S.run.stretch` and the reach are Infinity. In the saved pond that is `null`, so after loading there is no stretch at all: 0.1 m again.
 - Place: js/core.js, `wish('stretch')`. It stretches as far as `topMark()`, and after the last planet that is Infinity.
 - Fix, not tried: as far as `Math.min(topMark(), moonM())`, and `false` if there is nobody left up there. In tools/check.js: the wish at every `S.course` from 0 to `X.MEALS.length`, saved and loaded again.
-- The owner knows of it and wants to come back to it.

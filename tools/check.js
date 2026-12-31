@@ -264,6 +264,31 @@ const fresh = () => {
   ok(g.wish('giga') && X.ABILITIES.every(q => g.rares.mass(q.id) === X.NEED * X.MORE), 'and the next one takes as many as it always does');
   ok(g.wish('warts') && X.ACH.every(a => S.ach[a.id]) && g.derived.warts === X.ACH.length && !g.wish('warts'), 'a wish for looks gives every wart there is, once');
 }
+// The wish for length, whatever is next: it has an end, and it is still there tomorrow.
+for (let c = 0; c <= X.MEALS.length; c++) {
+  const g = fresh(),
+    S = g.state,
+    q = X.MEALS[c],
+    who = q ? q.name : 'nobody',
+    odd = o => Object.values(o).some(v => (typeof v === 'number' ? !isFinite(v) : v && typeof v === 'object' && odd(v)));
+  S.life.eclipses = S.course = c;
+  for (const m of X.MEALS.slice(0, c)) S.meals[m.id] = 1;
+  if (!q) S.flags.adrift = 1;
+  S.toads.common = 50;
+  S.flies = 1e30;
+  g.recalc();
+  if (!q) {
+    ok(!g.wish('stretch') && S.run.stretch === 0, 'with nothing under him there is nothing to stretch from, whatever he is called');
+    continue;
+  }
+  const far = X.MEALS[Math.min(c, 7)].m;
+  ok(g.wish('stretch') && g.derived.reach >= far && g.derived.reach >= q.m && g.derived.reach < far * 1.5, `a wish for length reaches ${who}, and has an end`);
+  ok(!g.wish('stretch'), `and once is enough, for ${who}`);
+  for (let i = 0; i < 40; i++) g.tick(0.1);
+  ok(!odd(S) && isFinite(g.derived.income) && S.flies < 1e60, `every number is still a number, before ${who}`);
+  const h = TE.createGame(JSON.parse(JSON.stringify(S)), 0);
+  ok(h.state.run.stretch === S.run.stretch && h.state.flies === S.flies && h.derived.reach === g.derived.reach, `and it is all still there after coming back to ${who}`);
+}
 // A hundred golden toads become one, and that is the next thing to do once the Moon has been eaten.
 {
   const g = fresh(),

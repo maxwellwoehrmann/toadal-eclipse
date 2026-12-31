@@ -455,9 +455,10 @@
         return true;
       }
       if (what === 'stretch') {
-        if (D.reach >= topMark()) return false;
+        const to = Math.min(topMark(), PLANETS[PLANETS.length - 1]); // from the Sun on nothing is in the way, and a tongue without an end cannot be counted, or saved
+        if (S.flags.adrift || D.reach >= to) return false;
         let n = 0;
-        for (let i = stretchesTo(topMark()); D.reach < topMark(); i = 1) {
+        for (let i = stretchesTo(to); D.reach < to; i = 1) {
           S.run.stretch += i;
           n += i;
           recalc();
