@@ -1874,7 +1874,7 @@
   // An eye is twenty strokes of the pen, and there can be a hundred of them on the screen. So its parts are painted once each, the ball, the pupil and
   // the lid, and stamped on top of one another after that. (All of it as one picture for every way it can look is thousands of pictures.)
   // px is how many real pixels there are in one drawing unit; big eyes are painted live.
-  const eyes = new Map();
+  const eyes = TE.lost.keep(new Map());
   function eyePart(key, half, k, paint) {
     let s = eyes.get(key);
     if (!s) {
@@ -2070,8 +2070,8 @@
   const FULL = 5,
     fat = (L, n) =>
       n ? { ...L, torso: (L.torso || TORSO).map(([x, y]) => [x * (1 + (n / FULL) * 0.34 * Math.max(0, 1 - Math.abs(y + 22) / 56)), y]) } : L;
-  const cache = new Map(),
-    towers = new Map(),
+  const cache = TE.lost.keep(new Map()),
+    towers = TE.lost.keep(new Map()),
     MOVES = new Set(['raincloud', 'toucan', 'toad', 'snail', 'bowl']);
   const BOX = { x: -110, y: -125, w: 220, h: 170 };
   // shut: with its mouth closed, which is how most of them are most of the time.

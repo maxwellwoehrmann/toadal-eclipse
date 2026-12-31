@@ -48,6 +48,7 @@
     solid = document.createElement('canvas');
   let at = -9,
     seen = '';
+  TE.lost.on(() => (seen = ''));
   function reflect(k, W, D, hz, z0) {
     const M = TE.light,
       bank = V.bank,

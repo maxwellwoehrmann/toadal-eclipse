@@ -135,7 +135,7 @@
 
   // The brick barrel we are sitting in. It goes over the stars and clouds every frame, so it is kept as a picture.
   // The last two sizes are kept, in case a small one is on show somewhere at the same time.
-  const barrels = [];
+  const barrels = TE.lost.keep([]);
   function barrel(w, h, hz, u, L, k) {
     const size = [w, h, hz, k].join(),
       light = [L.near, L.frame, L.glow].join();

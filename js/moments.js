@@ -890,6 +890,7 @@
   // And so does what lies between the planets, too small to be in anybody's way. All of it is one picture, painted again when there is one more, or
   // when the light has changed. You can poke them (answers-far.js), and then that one is by itself for a moment.
   const way = { cv: paper(1), key: '', at: -9 };
+  TE.lost.on(() => ((way.key = ''), M.now && (M.now.key = 0)));
   function drawWay(c, W, H, U) {
     const S = TE.game.state,
       list = S.life.eclipses && !V.only ? TE.data.FAR.filter(m => S.marks[m.id] && !V.coming[m.id]) : [];

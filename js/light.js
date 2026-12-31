@@ -44,7 +44,7 @@
     c.height = h;
     return c;
   };
-  const kept = new Map(), // finished pictures
+  const kept = TE.lost.keep(new Map()), // finished pictures
     looks = new Map(); // the colours of the parts that move: eyelids, mouths, throats
   let edge = null,
     now = {},
@@ -318,7 +318,7 @@
   /* ---------- when you are the lamp ---------- */
   // Two warm lights, painted once and stamped at whatever size they are wanted. The one on the water is redder, because teal and
   // yellow make grey.
-  const lights = {};
+  const lights = TE.lost.keep({});
   function glow(id = 'air') {
     if (lights[id]) return lights[id];
     const c = (lights[id] = make(256, 256)).getContext('2d'),
@@ -339,7 +339,7 @@
     c.fillRect(0, 0, 256, 256);
     return lights[id];
   }
-  const moons = new Map();
+  const moons = TE.lost.keep(new Map());
   // The Moon with your skin in front of it: your hands and the folds of your stomach show through.
   function inside(id, full, body, bare) {
     const last = TE.planets.eaten(), // it may have been somebody else since

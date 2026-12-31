@@ -314,7 +314,7 @@
 
   /* ---------- small pictures ---------- */
   // One of them, painted once and stamped as often as you like. how: what it is doing. mist: how much of the evening is in between.
-  const cuts = new Map(),
+  const cuts = TE.lost.keep(new Map()),
     BOX = { x: 1.2, w: 2.4, y: 1.24, h: 1.72 }, // the paper it is on, as shares of its size: from its left to its feet, and so on
     HOW = {
       sit: { look: { x: 0, y: 0.1 } },
@@ -1778,6 +1778,15 @@
   // other, climbs over to where the hill was, and sits down on it. The next five hundred only have to climb on.
   // A tap that is not a fly's gets it over with.
   let show = null; // the one that is just being made
+  // All pictures have gone (lost.js). Everybody sits for his once more, and whoever was cut to size is cut again, from the large sheet.
+  TE.lost.on(() => {
+    for (const q of [show, ...sitting.values()]) {
+      if (!q) continue;
+      Object.assign(q, { key: '', filmKey: '', under: '', cv: null, gr: null, drawer: null, filling: null, rising: null, tall: null });
+      if (q.co) q.co.painted = 0;
+    }
+    range.key = '';
+  });
   const queue = [], // and those who are waiting for their turn: { kind, lv, n, own, t }
     FIRST = { heap: [0.62, 1.66], down: [1.76, 2.1], dome: [2.38, 2.84], rise: [2.74, 3.44], eyes: 3.52, left: 3.82, right: 4.1, crouch: 4.4, leap: [4.56, 5.04], end: 5.6 },
     NEXT = { on: [0.35, 1.5], shut: 1.3, swell: 1.95, end: 2.9 },

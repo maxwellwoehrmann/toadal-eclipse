@@ -564,7 +564,7 @@
     return true;
   };
   // There are up to a hundred and fifty of them, so each is cut once in each size and only copied after that. Nobody asks twice where they are.
-  const midges = { size: new Map(), of: '' };
+  const midges = { size: TE.lost.keep(new Map()), of: '' };
   P.midge = function (c, face, beat, lit, x, y, z) {
     if (!P.dusty()) return false;
     const V = scene(),

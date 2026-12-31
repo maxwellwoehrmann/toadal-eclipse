@@ -215,6 +215,7 @@
   // more than all the rest of her, and as long as she stands there it moves two dots in a second: so it is kept, and bent anew when it has moved
   // by half a dot, or after half a second, because it may have got darker.
   const THICK = [34, 26, 22, 20, 19, 17];
+  TE.lost.on(() => (bent = null));
   let bent = null; // { cv, x, y: its corner in dots, line, k, f, till }
   function neck(c, line) {
     const m = c.getTransform(),

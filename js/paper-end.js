@@ -105,6 +105,7 @@
   // One sheet of the sky, cut once and kept for as long as it is in sight: its torn edge, and under it one length of its paper.
   // The pond is still growing to the size of the window when it comes down, so it is cut for the window from the beginning.
   const bands = new Map();
+  TE.lost.on(P.forget);
   function band(i) {
     const { dpr } = V,
       W = Math.max(innerWidth, V.W),
@@ -537,6 +538,7 @@
     P.moon(c, 28, 28, 23, 0);
     cv.style.cssText = 'display:block;width:56px;height:56px;margin:22px auto 6px';
     cv.setAttribute('aria-hidden', 'true');
+    cv.anew = () => P.moon(c, 28, 28, 23, 0);
     last.after(cv);
   };
 })(typeof window !== 'undefined' ? window : globalThis);

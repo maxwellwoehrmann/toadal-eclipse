@@ -39,6 +39,7 @@
     last = null, // the act that is on,
     age = 0, // for how many frames,
     list = []; // and whose steps are still wanted for it
+  TE.lost.on(() => jobs.forEach(j => j.key && Object.assign(j, { key: 'gone', look: 0 }))); // all of it once more
   const add = o => void jobs.push({ ...o, key: null, todo: [], n: 0, look: 0, early: 0, go: false, again: 0, short: false });
   // Nobody is waiting for anything else just now.
   const free = () => !!TE.sheets && TE.sheets.any && V.t > SOON && !V.only && !V.egg && !V.leaving && !V.noHero && !(TE.acts && TE.acts.now),

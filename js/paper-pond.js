@@ -71,7 +71,7 @@
   /* ---------- painted paper ---------- */
   // A paint with the grain of the paper in it, to fill a path with. It is cut to the size of the screen, so one dot of it is one dot there, and
   // laid down four times, turned over, so that the strokes join.
-  const dyed = new Map();
+  const dyed = TE.lost.keep(new Map());
   function paint(c, col, kind, tk, u, dpr) {
     const T = D('garden').tiles[kind],
       id = 'paper.' + kind;
@@ -699,7 +699,7 @@
   // Pads, reeds and whatever else there is one picture of for every hour. Between two hours a piece is mixed of both in twelve steps, a few pieces
   // in each frame. P.now: which pond somebody has just laid, and at what hour.
   P.now = null;
-  const bits = new Map();
+  const bits = TE.lost.keep(new Map());
   let budget = 0;
   // Two pictures laid over each other with a common corner: so much of A, and so much of B.
   function between2(A, B, ka, kb, how, mid) {
@@ -862,6 +862,7 @@
   /* ---------- reeds ---------- */
   // What stands in the two corners. Each corner is a picture of its own, and it is only laid anew when one of the reeds has moved by a dot.
   const corners = [{}, {}];
+  TE.lost.on(() => corners.forEach(M => (M.size = '')));
   // Bent as scissors do it: the picture is cut level into slices, and each is pushed to the side until its foot is where the one below ends.
   // tip: how far to the side it ends, push: how much of that somebody is doing. What is bent over is not as tall. In dots.
   const off = s => (s <= 0 ? 0 : s ** 1.75);
@@ -903,6 +904,7 @@
     asked = null, // the plants themselves, while they are being counted
     away = 0;
   const plan = { key: '', row: null, was: null, from: 0, next: 0 };
+  TE.lost.on(() => (plan.was = plan.now = null));
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => document.hidden && away++);
   // x, y: its foot. h: how tall, and less than nothing if it hangs. tip: how far to the side it ends. w: half its width. is: 'head' for one that carries
   // something, 'leaf' for one that is always there, 'thing' for what is no plant at all, 'tool' for one that somebody may have taken home. How large it is to be, 1 or less, or 0.
@@ -1249,7 +1251,7 @@
     c.restore();
   }
   // On a red night her lids are of the same paper as she is.
-  const lids = new Map(),
+  const lids = TE.lost.keep(new Map()),
     PAPER = { red: ['#c4673c', 0.75, '#dc9474'] };
   function dyedLid(q, kind) {
     const key = q.key + kind;
@@ -1392,6 +1394,7 @@
   };
   // Without a face, for whoever has always taken her from backdrop.js: her radius is 0.47 of the picture.
   let sprite = null;
+  TE.lost.on(() => (sprite = null));
   P.moonSprite = () => {
     if (!TE.sheets.any || !TE.sheets.has('moon.disc@night')) return null;
     if (!sprite) {
@@ -1433,7 +1436,7 @@
   /* ---------- the weather ---------- */
   // weather.js knows what the weather is, S. V: the scene. old: how it used to be painted.
   P.weather = (S, V, old) => {
-    const kept = {},
+    const kept = TE.lost.keep({}),
       keep = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].it : (kept[id] = { key, it: fn() }).it),
       go = (name, fn) =>
         (...a) =>
@@ -2123,6 +2126,7 @@
       slide = null, // { a, to }: a slide of the page, and where it ends
       view = null, // the pond as it has to be now: g itself, or only its measures, while there is none cut for them
       on = false,
+      lost = TE.lost.n, // how often all pictures have gone (lost.js)
       roofs = null;
     const usable = s => TE.sheets.any && PONDS[s.pond] && TE.sheetTable.data.water && !s.old;
 
@@ -2327,6 +2331,13 @@
         key = keyOf(to, to.W, to.H);
       fetch(s.pond, q.a);
       if (q.b) fetch(s.pond, q.b);
+      // They have gone again. It is cut anew in one go, like the first one, as soon as there is something to cut it from.
+      if (lost !== TE.lost.n && ![q.a, q.b].some(h => h && PONDS[s.pond].sheets(h).some(TE.sheets.coming))) {
+        lost = TE.lost.n;
+        g = next = was = null;
+        frontOf = '';
+        torn.length = 0;
+      }
       if ((!g || g.key !== key) && (!next || next.key !== key)) {
         if (settled[0] !== key) settled = [key, s.t];
         // while somebody is pulling at the window it is another size in every frame, and none of them is worth cutting

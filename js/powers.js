@@ -218,7 +218,7 @@
     }
   });
   /* ---------- light, and rings on the water ---------- */
-  const painted = new Map();
+  const painted = TE.lost.keep(new Map());
   // Something painted once and stamped from then on.
   function art(key, w, h, paint) {
     let cv = painted.get(key);

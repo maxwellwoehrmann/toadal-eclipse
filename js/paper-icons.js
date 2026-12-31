@@ -317,7 +317,7 @@
     return put(large);
   }
   // The cap, and the two blades on their pin: twelve pictures for half a turn, and a ring when it goes too fast to see.
-  const tinted = new Map();
+  const tinted = TE.lost.keep(new Map());
   function beanie(c, o, L) {
     const { P: spin, CAP, ALL } = TE.propeller,
       live = o === spin || o === ALL,

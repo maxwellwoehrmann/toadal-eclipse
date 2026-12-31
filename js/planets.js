@@ -266,7 +266,7 @@
     uranus: c => hoop(c, 158, 165, 0.16, 82 * DEG, true, '#eef5ec')
   };
   // Each is painted once for every size, and kept. how: '' it, 'over', 'dark' switched off
-  const kept = new Map();
+  const kept = TE.lost.keep(new Map());
   function once(id, how, z) {
     const key = [id, how, z.toFixed(2)].join();
     let s = kept.get(key);
@@ -446,6 +446,7 @@
   };
   // As a picture of its own with its eyes shut, for your stomach. half: how much of the picture is its radius
   let inside = null;
+  TE.lost.on(() => (inside = null));
   function asleep(id) {
     const key = id + there(id);
     if (inside && inside.key === key) return inside;

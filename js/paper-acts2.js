@@ -244,9 +244,9 @@
   // What has been cut ahead for an ability that nobody has used yet (at the end of this file). And what is wanted this moment, and is not there: it is cut
   // while the act is on, so much of it in each frame that nobody sees it, and until then its place is empty. That is a few frames at the most, and what
   // is small is there at once. If the pond has changed its size or its dots in the middle of it, what was there before stays until then.
-  const shelf = new Map(),
-    hurry = new Map(),
-    before = new Map(),
+  const shelf = TE.lost.keep(new Map()),
+    hurry = TE.lost.keep(new Map()),
+    before = TE.lost.keep(new Map()),
     size = () => [V.W, V.H, V.U, V.dpr].join();
   P.shelf = shelf; // for the tests
   P.late = () => [...hurry.values()].some(q => q.p.soon); // is there anything still missing?
@@ -1031,6 +1031,7 @@
   }
   // Once they are all the way in they stay as they are. Then there are four strips of it, and what is in the middle of the pond costs nothing.
   let still = { of: '', at: new Map() };
+  TE.lost.on(() => (still.of = ''));
   function strips(kind, W, H, U, f, sheets) {
     const of = [kind, W, H, V.dpr].join();
     if (still.of !== of) still = { of, at: new Map() };
@@ -1223,7 +1224,7 @@
     stamp(c, P.keep('lightcloud', m, q.i), x, y, z);
     return true;
   };
-  const kept = new Map();
+  const kept = TE.lost.keep(new Map());
   let was = '';
   P.keep = (id, m, i = 0) => {
     const now = [V.U, V.dpr].join();
@@ -2076,6 +2077,7 @@
   }
   // For sheet() in acts-d.js.
   const ice = {};
+  TE.lost.on(() => Object.values(ice).forEach(q => (q.now = '')));
   P.sheet = id => {
     const grand = /^rime(\d)$/.exec(id),
       now = size();

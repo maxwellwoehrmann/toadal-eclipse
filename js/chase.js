@@ -387,6 +387,7 @@
       });
   }
   let sign = { key: '', cv: null };
+  TE.lost.on(() => (shapes.key = sign.key = ''));
   function drawTitle(c, W, H, U) {
     if (title === null) return;
     // Right across the sky, between the Moon and whoever is sitting at the back, and as far as the ladder.

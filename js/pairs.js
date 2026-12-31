@@ -363,6 +363,7 @@
   };
   // What was in the bag. There are a good many of them, so one is painted and the rest are stamps.
   let coin = null;
+  TE.lost.on(() => (coin = shade = null));
   function spill(c, x, y, s, r) {
     if (!coin) {
       coin = document.createElement('canvas');

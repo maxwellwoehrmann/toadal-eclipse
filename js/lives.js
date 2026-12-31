@@ -475,6 +475,7 @@
   }
   let glow = null,
     raft = null;
+  TE.lost.on(() => ((strings.key = ''), (shine = glow = raft = null)));
   // A few of the few thousand. Each is painted once, and they lie on the water round your pad, touching.
   function brood(U) {
     const key = U + ':' + V.dpr;

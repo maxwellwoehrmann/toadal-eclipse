@@ -55,7 +55,7 @@
   // fn(c, B, i, m): B the colours, m whose, i which one of n.
   const OUT = TE.paperActs2, // the same things out of paper: as soon as there is any, that is what is painted
     PIC = {},
-    made = new Map(),
+    made = TE.lost.keep(new Map()),
     was = { U: 0, W: 0, H: 0, dpr: 0, pond: '' }; // for which pond, and how large
   const paper = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.ceil(w)), height: Math.max(1, Math.ceil(h)) });
   function pic(id, m = 'storm', i = 0) {

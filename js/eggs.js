@@ -998,7 +998,7 @@
 
   // Both pictures of it, at one size, in the light of the hour if there is any.
   const BOX = { x: -80, y: -122, w: 160, h: 142 },
-    kept = new Map();
+    kept = TE.lost.keep(new Map());
   let turn = 0;
   // A few sizes, so that one that is only bouncing does not have to be painted again. px: how many pixels tall.
   const sizes = [32, 48, 64, 96, 128, 192, 256, 384, 512];
@@ -1266,7 +1266,7 @@
   }
   // The shape of it, seen through the jelly, which has made everything the same colour. Its eyes are painted on top of that.
   // Only the body, as toads.js keeps it for itself: it has nothing on its head yet, whoever it is.
-  const shades = new Map();
+  const shades = TE.lost.keep(new Map());
   function shadeOf(P, px) {
     const step = Math.max(24, Math.ceil(px / 24) * 24),
       key = P.child + '@' + step;
@@ -1333,7 +1333,7 @@
 
   /* ---------- what moves in the jelly ---------- */
   // Six kinds of light. Each is painted once, in the middle of a square, and stamped as large as it is wanted.
-  const lamps = {};
+  const lamps = TE.lost.keep({});
   function lamp(col) {
     if (lamps[col]) return lamps[col];
     const cv = (lamps[col] = document.createElement('canvas'));

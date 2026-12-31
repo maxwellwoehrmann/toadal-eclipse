@@ -190,7 +190,7 @@
   // needed is made out of the next larger one, which takes no time and is just as sharp.
   const SIZES = [160, 240, 360, 540, 800],
     sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, w), height: Math.max(1, h) });
-  const masters = new Map();
+  const masters = TE.lost.keep(new Map());
   function master(id, px, layer, frame, cloth) {
     const k = kind(id),
       key = [k, layer, frame, px, cloth].join(' ');

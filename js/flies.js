@@ -818,7 +818,7 @@
   TE.paperFlies.dress(FLIES);
   // The ordinary ones come in crowds, so each is painted once per wing position and stamped after that. Other files can add to them.
   const CROWD = new Set(['fly', 'fly1', 'fly2', 'fly3', 'fly4', 'fly5', 'fly6', 'fly7', 'fly8', 'space', 'gold']),
-    stamps = new Map(),
+    stamps = TE.lost.keep(new Map()),
     BEATS = 6;
   // mist: the colour of the sky, for the ones that are further away. It is rounded off, so that evening does not need a new fly every second.
   const soft = h => '#' + hexToRgb(h).map(v => Math.min(255, Math.round(v / 24) * 24).toString(16).padStart(2, '0')).join('');

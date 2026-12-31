@@ -100,9 +100,11 @@
     },
     unpack = file => (root.createImageBitmap && location.protocol !== 'file:' ? asData(file).catch(() => asPicture(file)) : asPicture(file));
   function bring(name, q, n) {
+    const { round } = again;
     unpack(FOLDER + T().sheets[name][n][0]).then(
       pic => {
         if (kept[name] !== q || (q.pic && q.n >= n)) return pic.close && pic.close(); // nobody wants it any more, or it has been asked for again
+        if (round !== again.round) return void ((pic.close && pic.close()), bring(name, q, n)); // it may have gone with all the others
         if (q.pic) {
           // this is the finer one, and everything that has been cut out of the other is cut again
           if (q.pic.close) q.pic.close();
@@ -123,6 +125,33 @@
     delete kept[name];
     if (pic.close) pic.close();
     for (const [key, s] of pile) if (s.of === name) forget(key);
+  }
+  // The browser has lost every picture there was (lost.js). The sheets are unpacked again, each as fine as it was, and until all of them are here nothing is
+  // laid down in their place: the old drawings would only flash up. After that, anew(): whatever has been cut out of the empty ones goes.
+  function again() {
+    const round = ++again.round;
+    pile.clear();
+    bytes = 0;
+    return Promise.all(
+      Object.keys(kept).map(name => {
+        const q = kept[name],
+          { n, pic } = q;
+        if (!pic) return;
+        if (pic.close) pic.close(); // there is little room as it is
+        q.pic = document.createElement('canvas');
+        const mine = () => round === again.round && kept[name] === q && q.n === n;
+        return unpack(FOLDER + T().sheets[name][n][0]).then(
+          pic => (mine() ? (q.pic = pic) : pic.close && pic.close()),
+          () => mine() && ((q.pic = null), bring(name, q, n))
+        );
+      })
+    );
+  }
+  again.round = 0;
+  function anew() {
+    pile.clear();
+    bytes = 0;
+    tell();
   }
   // on(fn): fn(name) is called when a sheet has come, and without a name when all of them have been switched on or off. Whoever has kept a
   // picture made of the old drawings throws it away then.
@@ -484,6 +513,7 @@
     cut,
     pile: { get, put, size: () => bytes }, // for the copies in another light
     ...{ newDrawer, from, letGo, there },
+    ...{ again, anew }, // for lost.js
     puppet,
     shape,
     tint,

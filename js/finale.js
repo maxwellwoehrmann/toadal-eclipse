@@ -207,6 +207,7 @@
 
   // The eclipse, and the second time the game says its own name. The first was hours ago (chase.js).
   let shape = null; // { cv, half: how wide it is from the middle outwards, if he is 1 }
+  TE.lost.on(() => (shape = null));
   function silhouette() {
     if (shape) return shape;
     const z = 520,

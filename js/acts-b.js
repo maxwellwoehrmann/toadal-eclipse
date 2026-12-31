@@ -81,7 +81,7 @@
     cv.height = Math.max(1, Math.ceil(h));
     return cv;
   };
-  const kept = {};
+  const kept = TE.lost.keep({});
   const keep = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].cv : (kept[id] = { key, cv: fn() }).cv);
 
   /* ---------- the Surinam toad: Full term ---------- */

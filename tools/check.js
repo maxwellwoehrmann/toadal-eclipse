@@ -2933,7 +2933,7 @@ seed = dice;
     { get: (t, k) => (k in t ? t[k] : /Gradient/.test(k) ? () => ({ addColorStop() {} }) : () => ({ a: 1 })), set: (t, k, v) => ((t[k] = v), true) }
   );
   globalThis.document = { createElement: () => ({ getContext: () => pen }) };
-  for (const f of ['art', 'sheet-table', 'sheets', 'paper-pond', 'paper-ponds', 'backdrop', 'ponds-a', 'ponds-b']) require(J(f + '.js'));
+  for (const f of ['art', 'sheet-table', 'lost', 'sheets', 'paper-pond', 'paper-ponds', 'backdrop', 'ponds-a', 'ponds-b']) require(J(f + '.js'));
   // they are handed to every() and some(), which put a number behind the name. With a second argument the whole pond was once left out of paper
   for (const f of ['ready', 'has', 'coming']) ok(TE.sheets[f].length === 1, `TE.sheets.${f} knows of nothing but a name`);
   const B = TE.backdrop,

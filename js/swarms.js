@@ -269,6 +269,7 @@
     LITS = 4;
   let sheet = null,
     sheetKey = '';
+  TE.lost.on(() => (sheetKey = ''));
   function tones() {
     const L = V.bg.light(),
       n = L.night,
