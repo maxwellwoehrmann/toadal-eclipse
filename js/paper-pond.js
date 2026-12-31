@@ -739,7 +739,17 @@
   }
   // id without its hour. z: dots for one unit. shade: what lies under it, [id, alpha], in the same picture
   // c: whoever paints on that can wait for a moment, if there has never been one of these (later in sheets.js).
-  const BARE = { cv: make(1, 1), x: 0, y: 0 };
+  const BARE = { cv: make(1, 1), x: 0, y: 0 },
+    olds = new Map(); // how each of them was cut last, at whatever size
+  let late = false; // that is what somebody has got just now
+  // While the window is being pulled at everything has another size, and the sheet has to get up first: for three frames the old one is pulled as well.
+  function pulled({ pic, z: was }, z) {
+    const k = z / was,
+      cv = make(pic.cv.width * k, pic.cv.height * k);
+    cv.getContext('2d').drawImage(pic.cv, 0, 0, cv.width, cv.height);
+    late = true;
+    return { cv, x: Math.round(pic.x * k), y: Math.round(pic.y * k) };
+  }
   function bit(id, frame, z, shade, c) {
     const { a, b, k } = P.now.q,
       n = b ? Math.round(k * 12) : 0,
@@ -748,9 +758,12 @@
       had = bits.get(key);
     if (had && (had.at === at || budget <= 0)) return had.pic;
     // The sheet of the coming hour may still be asleep, and then the leaf waits for a moment in the light that it has.
-    if (had || c) {
+    const name = id + '#' + frame + (shade ? 's' : ''),
+      old = olds.get(name);
+    if (had || old || c) {
       const lies = [n < 12 && id + '@' + a, n && id + '@' + b, shade && shade[0]].find(q => q && TE.sheets.has(q) && !TE.sheets.handy(q, z, frame, 1));
       if (lies && had) return had.pic;
+      if (lies && old) return pulled(old, z);
       if (lies && TE.sheets.later(TE.sheetTable.things[lies].in, c)) return BARE;
     }
     const one = h => {
@@ -766,6 +779,7 @@
     if (bits.size > 260) bits.clear();
     const pic = A && B ? between2(A, B, 1 - n / 12, n / 12, 'lighter', had && had.own) : A || B;
     bits.set(key, { at: A || n === 12 || !n ? at : '', pic, own: A && B ? pic.cv : null });
+    olds.set(name, { pic, z });
     return pic;
   }
   // One of them, dot on dot if nobody has turned anything. s: how many times as large.
@@ -1128,6 +1142,7 @@
           left = side ? W * dpr - wide : 0;
         k.setTransform(1, 0, 0, 1, 0, 0);
         k.clearRect(0, 0, wide, tall);
+        late = false;
         for (const [rush, f, X, h, tip, push, bare, m] of list) {
           const q = bit(rush ? 'reed.bare' : 'reed.blade', f, z * m);
           if (!q) continue;
@@ -1142,6 +1157,7 @@
           k.drawImage(head.cv, head.x, head.y);
           k.restore();
         }
+        if (late) M.size = '';
       }
       if (M.cv) c.drawImage(M.cv, side ? W - wide / dpr : 0, H - tall / dpr, wide / dpr, tall / dpr);
     });
