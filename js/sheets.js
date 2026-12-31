@@ -109,16 +109,19 @@
     asPicture = file => folded(file).then(img => img.decode().then(() => (root.createImageBitmap ? root.createImageBitmap(img) : img))),
     unpack = file => (!root.createImageBitmap || LOOSE ? asPicture(file) : APPLE ? asPicture(file).catch(() => asData(file)) : asData(file).catch(() => asPicture(file)));
   function bring(name, q, n) {
+    // Once the pond is open whatever is asked for is only going to be needed in a while: one goes by what may come next. So it goes straight to bed, unless
+    // somebody is waiting for it. The giants cut what they need at once (paper-giants.js).
     const file = FOLDER + T().sheets[name][n][0],
-      lies = lazy.has(name) && !q.hurry && !LOOSE;
-    (lies ? folded(file) : unpack(file)).then(
+      calm = () => !LOOSE && !q.hurry && (lazy.has(name) || (open && !/^(giant|body|page)/.test(q.slot || '')));
+    (calm() ? folded(file).then(img => (calm() && (lazy.has(name) || sizeOf(img) > SMALL) ? img : unpack(file))) : unpack(file)).then(
       pic => {
+        const lies = calm() && pic instanceof Image;
         if (kept[name] !== q || (here(q) && q.n >= n)) return pic.close && pic.close(); // nobody wants it any more, or it has been asked for again
         // this may be the finer one, and then everything that has been cut out of the other is cut again
         if (here(q)) clearOut(name, q);
         q.pic = lies ? null : pic;
         q.bed = lies ? pic : null;
-        q.used = beat;
+        q.used = sizeOf(pic) > LARGE ? beat : beat - REST + NAP; // for a start he is not trusted: many are fetched, and few are cut from
         q.n = n;
         clear(q.slot);
         if (q.hurry) wake(name);
@@ -147,8 +150,8 @@
   // wake(name) gets it up again on the side, in a few frames. Whoever knows that he is going to cut says so beforehand, or asks whether he can, handy(), and
   // does something else for as long as he cannot. If somebody cuts from one that is asleep all the same, he gets the right picture, but that frame has to wait.
   const here = q => !!q.pic || !!q.bed,
-    NAP = 9, // seconds in which nobody has cut from it,
-    REST = 45, // and from one that is not large
+    NAP = 6, // seconds in which nobody has cut from it,
+    REST = 20, // and from one that is not large
     LARGE = 7 * MB,
     // So much may lie about without anybody being at work on it. A screen that one touches belongs to something with little room; on a desk there is plenty.
     TOUCHED = ((root.navigator && root.navigator.maxTouchPoints) || 0) > 0,
@@ -156,7 +159,8 @@
     SMALL = MB, // for these it is not worth it
     sizeOf = p => (p.width || 0) * (p.height || 0) * 4,
     naps = { up: 0, down: 0, rushed: {} }; // for the tests
-  let beat = 0; // seconds, but only those in which somebody could see the pond
+  let beat = 0, // seconds, but only those in which somebody could see the pond
+    open = false; // it can be seen
   function wake(name) {
     const q = kept[name];
     if (!q) return want(name), false;
@@ -252,7 +256,7 @@
     let over = false;
     const go = () => {
         if (over || (names.some(n => !ready(n)) && !late)) return;
-        over = true;
+        over = open = true;
         fn();
         setInterval(rounds, 1000);
         setTimeout(() => stock(save), 1200);
@@ -289,7 +293,9 @@
   const coming = id => {
     const name = T().things[id] ? T().things[id].in : id,
       q = kept[name];
-    return !off && !!q && !here(q) && !q.tries && performance.now() - q.since < 4000;
+    if (off || !q || here(q)) return false;
+    q.hurry = true;
+    return !q.tries && performance.now() - q.since < 4000;
   };
   // Is this the edition out of paper? Without a table there is nothing here but the old drawings, and nothing below is ever used.
   // Asked for hundreds of times a picture, so it is counted once and not every time.
@@ -351,7 +357,7 @@
       a = c.globalAlpha;
     if (o.alpha !== undefined) c.globalAlpha = a * o.alpha;
     if (o.keep || o.z) copy(c, id, x, y, long, o);
-    else {
+    else if (wake(t.in) || !later(t.in, c)) {
       c.save();
       c.translate(x, y);
       if (o.turn) c.rotate(o.turn);
@@ -405,9 +411,11 @@
   // A copy can be made again at any time, and nobody needs a sheet for it. A cut may have to wait until somebody has got one up. So the copies lie on a pile of
   // their own, and it is they who go first: when nobody has wanted them for a few seconds, and when there is no room. In two hours of a pond with
   // everybody in it that is four times fewer cuts than with one pile for all.
-  const pile = new Map(), // by key: { cv, base: what it is a copy of, free: it stays when that goes, of: the sheet it is from, bytes, used: in which beat, brief: nobody holds on to it }
+  const pile = new Map(), // by key: { cv, base: what it is a copy of, free: it stays when that goes, of: the sheet it is from, bytes, used: in which beat, brief: nobody holds on to it for longer than a frame, dear }
     copies = new Map(), // and so are these, but they all have a base
     made = new WeakMap(), // by what they are copies of: their keys, so that nobody has to go through all of them
+    BRIEF = /^(kin|cast|flies|odd|fx)/,
+    DEAR = /^kin/,
     COPY = 8, // seconds in which nobody has wanted it
     CUT = 150;
   const room = () => Math.min((TOUCHED ? 130 : 160) * MB, Math.max(40 * MB, 100 * across() ** 2));
@@ -455,18 +463,21 @@
       made.get(s.base).add(key);
     }
     bytes += s.bytes;
-    // whoever has only just been wanted is wanted again in the next frame, and goes last
-    for (const [list, age] of [
-      [copies, 2],
-      [pile, 2],
-      [copies, -1],
-      [pile, -1]
-    ])
-      for (const [old, q] of list) {
-        if (bytes <= room()) return s;
-        if (old === key || beat - q.used <= age) break;
-        forget(old);
-      }
+    // Whoever has only just been wanted is wanted again in the next frame, and goes last. Before that go those who sit in the pond (dear): their sheets are
+    // large, and asleep as long as all of their faces lie here. Whatever is cut from a sheet that is up all the time anyway goes before they do.
+    if (bytes > room())
+      for (const [list, age, all] of [
+        [copies, 2, true],
+        [pile, 5, false],
+        [pile, 2, true],
+        [copies, -1, true],
+        [pile, -1, true]
+      ])
+        for (const [old, q] of list) {
+          if (bytes <= room()) return s;
+          if (old === key || beat - q.used <= age) break;
+          if (all || !q.dear) forget(old);
+        }
     return s;
   }
   function forget(key) {
@@ -531,7 +542,7 @@
     const c = cv.getContext('2d');
     c.imageSmoothingQuality = 'high';
     whole(c, t, n, -x, -y, z);
-    return worn(put(key, { key, cv, x, y, of: t.in, brief: t.in.startsWith('kin-') }), id, n, z * t.unit);
+    return worn(put(key, { key, cv, x, y, of: t.in, brief: BRIEF.test(t.in), dear: DEAR.test(t.in) }), id, n, z * t.unit);
   }
   // What cut() is going to call it, for whoever makes something out of it and may have done that already.
   const keyOf = (id, px, frame, units) => id + '#' + nth(T().things[id], frame) + '@' + px.toFixed(2) + (units || '') + looks();

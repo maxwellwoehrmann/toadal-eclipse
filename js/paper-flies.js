@@ -99,9 +99,21 @@
       px = loose ? snap(full * dot) : Math.max(4, Math.round(full * dot)), // whoever keeps upright lies dot on dot, and is as large as so many whole dots
       // a picture that is turned is a little softer than one that is not, and on a plain screen one can see that: so it has more dots than it needs, if there are any
       more = loose && dot < 1.6 ? clamp((100 * grain(id)) / px, 1, 1.3) : 1,
-      s = TE.sheets.cut(id, px * more, frame, 100),
-      z = loose ? size / (px * more) : size / full / dot,
+      t = T().things[id],
       a = c.globalAlpha;
+    let s = null,
+      z = loose ? size / (px * more) : size / full / dot;
+    if (!TE.sheets.handy(id, px * more, frame, 100)) {
+      // its sheet is asleep (sheets.js). For three frames it does what it did last time, or if it is only just coming, it comes three frames later
+      s = t.last && TE.sheets.pile.get(t.last);
+      if (s) z = size / t.near;
+      else if (o.full && size < o.full * 0.9 && TE.sheets.later(t.in, c)) return true;
+    }
+    if (!s) {
+      s = TE.sheets.cut(id, px * more, frame, 100);
+      t.last = s.key;
+      t.near = px * more;
+    }
     if (!loose) (x = Math.round(x * dot) / dot), (y = Math.round(y * dot) / dot);
     if (o.only) return set(c, flat(s), s, x, y, turn, z);
     if (o.alpha !== undefined) c.globalAlpha = a * o.alpha;
@@ -715,6 +727,8 @@
     for (let i = Math.max(0, tier - 1); i <= Math.min(8, tier + soon); i++) for (const n of dress(i)) want(n, (n.endsWith('-small') ? 'coat s' : 'coat ') + (i % 3));
     want('flies-small');
     if (!S.flags.bent && !S.life.metas && S.life.caught > 8) want('flies');
+    // whoever is about at the moment is not going to wait
+    for (const n of [...dress(tier), ...S.specials.flatMap(s => [(coat(s.type) || {}).near, (coat(s.type) || {}).far])]) if (n && TE.sheets.ready(n)) TE.sheets.wake(n);
     if (D.reach > 3e4) bring('space');
     if (V.moon.gone) bring('star');
     // in the evening the midges come up, and the ones in pullovers whenever they like

@@ -1399,7 +1399,9 @@
   });
 
   /* ---------- the egg page ---------- */
-  // A small picture of every place, with you in it. They are made of the same paper, one in each frame, when somebody has come to look.
+  // A small picture of every place, with you in it. They are made of the same paper, one after the other, when somebody has come to look: first those that
+  // he can see. The papers for all of them would be a hundred megabytes, and most places have the same ones, so they are got up for one place at a time, and
+  // when all is done the water goes back to bed.
   const shots = new Map(),
     waiting = [];
   P.small = (c, id, w, h) => {
@@ -1411,19 +1413,33 @@
       return true;
     }
     const hour = { garden: 'dusk', drain: 'night' }[id] || 'noon';
-    PONDS[id].sheets(hour).forEach(n => TE.sheets.want(n, id === 'garden' && n.endsWith('-dusk') ? 'pond-' + n.replace('-dusk', '') + 0 : undefined));
     if (!waiting.length) root.requestAnimationFrame(develop);
     waiting.push({ id, w, h, key, hour, cv: c.canvas, tries: 0 });
     c.fillStyle = PONDS[id].hours()[hour].rings[2];
     c.fillRect(0, 0, w, h);
     return true;
   };
+  // Is it in view? The row can be pushed to the side
+  const seen = ({ cv }) => {
+    const r = cv.getBoundingClientRect();
+    return r.width > 0 && r.right > 0 && r.bottom > 0 && r.left < root.innerWidth && r.top < root.innerHeight;
+  };
+  function papers({ id, hour }) {
+    const all = PONDS[id].sheets(hour);
+    all.forEach(n => TE.sheets.want(n, id === 'garden' && n.endsWith('-dusk') ? 'pond-' + n.replace('-dusk', '') + 0 : undefined));
+    // you as well: he is laid down in the same frame
+    return [...all, 'cast'].filter(n => !TE.sheets.wake(n)).length === 0;
+  }
   function develop() {
-    const q = waiting.shift();
+    const some = waiting.filter(q => q.cv.isConnected && q.tries < 900),
+      q = some.find(q => shots.has(q.key)) || some.find(seen) || some[0];
+    waiting.length = 0;
+    waiting.push(...some.filter(n => n !== q));
     if (!q) return;
-    if (!shots.has(q.key) && !PONDS[q.id].sheets(q.hour).every(TE.sheets.ready)) {
-      if (q.cv.isConnected && ++q.tries < 900) waiting.push(q);
-    } else if (q.cv.isConnected) {
+    if (!shots.has(q.key) && !papers(q)) {
+      q.tries++;
+      waiting.unshift(q);
+    } else {
       const pic = shots.get(q.key) || photograph(q);
       shots.set(q.key, pic);
       const c = q.cv.getContext('2d');
@@ -1431,6 +1447,7 @@
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.drawImage(pic, 0, 0, q.cv.width, q.cv.height);
       c.restore();
+      if (!waiting.length) for (const n of new Set([['garden', 'dusk'], ['drain', 'night']].map(([id, h]) => TE.paperPond.kit.waterOf(id, h)))) TE.sheets.nap(n, true);
     }
     if (waiting.length) root.requestAnimationFrame(develop);
   }
@@ -1457,6 +1474,7 @@
       B.front(c, w, h, s);
     } finally {
       P.now = was;
+      if (B.leave) B.leave();
     }
     return cv;
   }

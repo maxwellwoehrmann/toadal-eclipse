@@ -488,6 +488,11 @@
     c.drawImage(B.cv, B.x - A.x, B.y - A.y);
     return Object.assign(mid, { x: A.x, y: A.y, k, a: A, b: B });
   }
+  // Nobody needs the mixed ones any more. old: whatever is worth nothing, until somebody comes and empties it.
+  function unmix(g) {
+    for (const m of g.mid || []) if (m) (g.old = g.old || []).push(m.cv);
+    g.mid = null;
+  }
   // Which picture of number i there is to see just now. In each frame only the one is mixed again that is furthest behind.
   function mixAll(g, q) {
     const A = g.sets[q.a].pics,
@@ -496,14 +501,14 @@
     if (!B || !want) {
       const was = g.now;
       g.now = A;
-      g.mid = null;
+      unmix(g);
       if (was !== A) g.fresh = true;
       return;
     }
     if (want === 1) {
       if (g.now !== B) g.fresh = true;
       g.now = B;
-      g.mid = null;
+      unmix(g);
       return;
     }
     const all = !g.mid;
@@ -536,6 +541,7 @@
     if (g.shoreIs === key) return g.shore;
     g.shoreIs = key;
     if (!k && !g.kind.lamps) return (g.shore = A);
+    if (g.shore) (g.old = g.old || []).push(g.shore.cv); // if it is still the one of an hour, or somebody is fading out of it, it stays
     const mid = (g.shore = blend(null, A, B || A, k));
     if (g.kind.lamps) {
       const c = mid.cv.getContext('2d');
@@ -2148,7 +2154,10 @@
     function travel(time, ms = 0) {
       hour = time;
       old.travel(time, ms);
-      if (trip && trip.from && was && !was.melt && g) was = photo(); // on the way already: it goes on from here, and not from where that one began
+      if (trip && trip.from && was && !was.melt && g) {
+        spend(held(was));
+        was = photo();
+      } // on the way already: it goes on from here, and not from where that one began
       if (last) trip = { secs: ms / 1000, from: null, to: null, t: 0, ...(P.now ? { pond: P.now.pond, q: P.now.q, list: P.now.list } : {}) };
     }
     // A picture of the pond as it is on the screen just now. seen: how much of g there was in the last frame, and the rest was still the one before.
@@ -2224,6 +2233,24 @@
         top = (at * pic.y) / (mid + pic.y);
       c.drawImage(pic.cv, 0, 0, w, mid, X, top, (w / d) * s, at - top);
       c.drawImage(pic.cv, 0, mid, w, h - mid, X, at, (w / d) * s, ((h - mid) / d) * s);
+    }
+    // A pond is a dozen pictures as large as the window, and when it has got another size, or it is another pond, they are worth nothing. They are emptied at
+    // once, and not when the browser gets round to it, but one of them may still be fading away: whatever anybody here still holds on to stays.
+    const spent = new Set(),
+      cvs = list => (list || []).map(p => p && p.cv),
+      picsOf = S => cvs([S.shore, ...S.pics]),
+      held = q => (q ? [...cvs([q, q.shore, ...(q.now || []), ...(q.mid || [])]), ...Object.values(q.sets || {}).flatMap(picsOf)] : []),
+      spend = list => list.forEach(cv => cv && spent.add(cv));
+    function empty() {
+      if (g && g.old) spend(g.old);
+      if (g) g.old = null;
+      if (!spent.size) return;
+      const still = new Set([g, next, was].flatMap(held));
+      for (const cv of spent)
+        if (!still.has(cv)) {
+          TE.draw.scrap(cv);
+          spent.delete(cv);
+        }
     }
     // k: how much of the new one there is by now, if there was another one before.
     function apart(c, W, H, k) {
@@ -2324,6 +2351,7 @@
     function back(c, W, H, s) {
       if (!usable(s)) {
         on = false;
+        spend([g, next, was].flatMap(held));
         g = next = was = trip = P.now = null;
         return old.back(c, W, H, s);
       }
@@ -2349,9 +2377,16 @@
       if ((!g || g.key !== key) && (!next || next.key !== key)) {
         if (settled[0] !== key) settled = [key, s.t];
         // while somebody is pulling at the window it is another size in every frame, and none of them is worth cutting
-        if (!g || g.pond !== s.pond || s.loose || ends || s.t - settled[1] > 0.09 || s.t < settled[1]) (next = pondOf(to, to.W, to.H)), (next.just = true);
+        if (!g || g.pond !== s.pond || s.loose || ends || s.t - settled[1] > 0.09 || s.t < settled[1]) {
+          spend(held(next));
+          next = pondOf(to, to.W, to.H);
+          next.just = true;
+        }
       }
-      if (next && next.key !== key && g && g.key === key) next = null;
+      if (next && next.key !== key && g && g.key === key) {
+        spend(held(next));
+        next = null;
+      }
       if (next) {
         setOf(next, q.a);
         if (q.b && q.k > 0.02) setOf(next, q.b);
@@ -2363,9 +2398,11 @@
         if (g ? n === next.tasks.length && whole(next, q) && !warm(next, s, q) : ready(next, q.a)) {
           if (g && on && g.pond !== next.pond && !trip) travel(hour, 450);
           if (on && g && !(trip && was && !was.melt)) {
+            spend(held(was));
             was = was && seen < 1 ? photo() : kept(g.cv);
             if (!trip) was.melt = s.t + 1e-9;
           }
+          spend(held(g));
           g = next;
           next = null;
           g.fresh = g.just = true;
@@ -2391,6 +2428,7 @@
         }
         for (const h in g.sets)
           if (h !== q.a && h !== q.b && h !== ahead && !(g.shown && (h === g.shown.a || h === g.shown.b))) {
+            spend(picsOf(g.sets[h]));
             delete g.sets[h];
             g.tasks = g.tasks.filter(([S]) => S.h !== h);
           }
@@ -2401,7 +2439,10 @@
       // where the light is going, and how it gets there
       const can = g.pond === s.pond && ready(g, q.a) && !next;
       if (trip && !trip.from && can && whole(g, q)) {
-        if ((!was || was.melt) && g.shown) was = photo();
+        if ((!was || was.melt) && g.shown) {
+          spend(held(was));
+          was = photo();
+        }
         trip.from = trip.now = L || goal;
         trip.t = s.t;
         trip.step = 0;
@@ -2421,6 +2462,7 @@
           L = trip.now;
         }
         if (trip.from && v >= 1) {
+          spend(held(was));
           trip = was = null;
           k = 1;
         }
@@ -2428,7 +2470,10 @@
       if (was && was.melt) {
         const v = s.t < was.melt - 1 ? 1 : clamp((s.t - was.melt) / 0.45);
         k = v * v * (3 - 2 * v);
-        if (v >= 1) was = null;
+        if (v >= 1) {
+          spend(held(was));
+          was = null;
+        }
       }
       if (!trip) L = !L || JSON.stringify(goal) !== JSON.stringify(L) ? goal : L;
       if (can && !(trip && !trip.from)) g.shown = q;
@@ -2461,6 +2506,7 @@
         if (house) P.now.place = { ...g.place, house: { x: x + house.x * z, y: y + house.y * z, u: house.u * z } };
       }
       stars(c, W, H, s);
+      empty();
     }
 
     // What stands in the pond goes along with it: on the way from one hour to another it is as far as the sky is. k: how far.
@@ -2676,7 +2722,14 @@
       glints,
       shade: (c, w, h, s) => on || old.shade(c, w, h, s),
       light: () => (on && L) || old.light(),
-      paper: () => (on ? g : null)
+      paper: () => (on ? g : null),
+      // it was only there for one picture
+      leave() {
+        spend([g, next, was].flatMap(held));
+        g = next = was = trip = null;
+        on = false;
+        empty();
+      }
     });
   }
   P.over = over;
