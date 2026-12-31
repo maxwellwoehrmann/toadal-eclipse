@@ -1,0 +1,311 @@
+/* Safari may stop the program that paints for it, and then every picture is empty while the page goes on (js/lost.js). Here that is done on purpose, and it is
+   looked at whether everything comes back:  node workshop/kit/lost.js <edition folder> [scene ..]        all of them if none is named: see SCENES
+     SHOTS=<folder>   keeps the pictures: before, after, and a third one with what is not the same if there is anything
+     TIMES=2          loses everything so often before it looks again
+   For each scene: the clock is stopped, a picture is taken, everything is lost, and once it has been noticed there is a second one. It says how much of it in a
+   thousand is not the same, and next to it how much was not the same anyway, without a loss. Then which canvas of the page has stayed empty, and who has laid
+   down a picture after that which was made before it, with the lines it came from. Both of these have to be nobody.
+     node workshop/kit/lost.js <edition folder> odd [which ..]     loses them at bad moments (five times, while a sheet is being unpacked, in the finale), and in
+                                                                   a browser that always says its pictures are empty. See FILMS at the end */
+'use strict';
+const fs = require('fs'), path = require('path'), http = require('http');
+const [, , dir, ...names] = process.argv, SHOTS = process.env.SHOTS, TIMES = +process.env.TIMES || 1;
+
+/* ---------- in the page, before the game ---------- */
+const SPY = () => {
+  const cvs = [], bits = [], pats = [], dead = new WeakSet(), used = new WeakSet(), C = CanvasRenderingContext2D.prototype, H = HTMLCanvasElement.prototype, get = H.getContext;
+  const L = (window.LOST = { held: false, now: 0, count: 0, after: false, seen: {}, empty: false, slow: 0, errors: [] });
+  const from = () => new Error().stack.split('\n').filter(l => /js\//.test(l)).slice(0, 4).map(l => (l.match(/([\w-]+\.js:\d+)/) || [])[1]).join(' < ');
+  const note = what => L.after && (L.seen[what + ' ' + from()] = 1);
+  addEventListener('error', e => L.errors.push(e.message));
+  const err = console.error;
+  console.error = (...a) => (L.errors.push(String((a[0] && a[0].stack) || a[0]).slice(0, 300)), err(...a));
+  // whoever is made
+  const make = document.createElement;
+  document.createElement = function (...a) {
+    const e = make.apply(this, a);
+    if (e instanceof HTMLCanvasElement) cvs.push(new WeakRef(e));
+    return e;
+  };
+  const cib = window.createImageBitmap;
+  window.createImageBitmap = (...a) =>
+    new Promise(go => setTimeout(go, L.slow)).then(() => cib.apply(window, a)).then(b => {
+      bits.push(new WeakRef(b));
+      L.unpacked = (L.unpacked || 0) + 1;
+      return b;
+    });
+  // In Safari an opaque canvas is only one that nobody can see through, and an empty one can be seen through all the same
+  H.getContext = function (t, o) {
+    return get.call(this, t, o && { ...o, alpha: true });
+  };
+  // whoever is painted on is there again
+  const alive = cv => (dead.delete(cv), used.add(cv));
+  for (const k of ['width', 'height']) {
+    const d = Object.getOwnPropertyDescriptor(H, k);
+    Object.defineProperty(H, k, { ...d, set(v) { d.set.call(this, v); dead.delete(this); } });
+  }
+  for (const k of ['fill', 'stroke', 'fillRect', 'strokeRect', 'fillText', 'strokeText', 'putImageData', 'clearRect']) {
+    const f = C[k];
+    C[k] = function (...a) {
+      if (k === 'clearRect') dead.delete(this.canvas);
+      else alive(this.canvas);
+      return f.apply(this, a);
+    };
+  }
+  const none = get.call(make.call(document, 'canvas'), '2d').canvas, draw = C.drawImage, pat = C.createPattern;
+  C.drawImage = function (pic, ...a) {
+    if (dead.has(pic) && (used.has(pic) || pic instanceof ImageBitmap)) {
+      note('laid down');
+      if (pic instanceof ImageBitmap) return;
+    } else alive(this.canvas);
+    return draw.call(this, pic, ...a);
+  };
+  C.createPattern = function (pic, ...a) {
+    const p = pat.call(this, pic, ...a);
+    if (dead.has(pic) && used.has(pic)) note('a pattern of one');
+    if (p) pats.push(new WeakRef(p));
+    return p;
+  };
+  for (const k of ['fillStyle', 'strokeStyle']) {
+    const d = Object.getOwnPropertyDescriptor(C, k);
+    Object.defineProperty(C, k, { ...d, set(v) { dead.has(v) && note('a pattern'); d.set.call(this, dead.has(v) ? 'rgba(0,0,0,0)' : v); } });
+  }
+  const read = C.getImageData;
+  C.getImageData = function (...a) {
+    const q = read.apply(this, a);
+    if (L.empty && this.canvas.width === 4) q.data.fill(0); // a browser that never tells
+    return q;
+  };
+  // and all of them are lost
+  L.go = () => {
+    L.after = false;
+    L.seen = {};
+    for (const cv of new Set([...document.querySelectorAll('canvas'), ...cvs.map(r => r.deref()).filter(Boolean)])) {
+      const c = get.call(cv, '2d');
+      c.save();
+      c.resetTransform();
+      c.globalCompositeOperation = 'copy';
+      c.globalAlpha = 1;
+      draw.call(c, none, 0, 0);
+      c.restore();
+      if (cv.width > 1) dead.add(cv);
+    }
+    for (const r of [...bits, ...pats]) r.deref() && dead.add(r.deref());
+    L.count++;
+  };
+  L.left = () => [...document.querySelectorAll('canvas')].filter(cv => dead.has(cv) && used.has(cv) && cv.clientWidth && cv.checkVisibility()).map(cv => (cv.parentNode.className || cv.parentNode.id || cv.parentNode.tagName) + '>' + (cv.id || cv.className || 'canvas'));
+  // the clock stands still, and the page is painted by hand
+  const raf = window.requestAnimationFrame.bind(window), date = Date.now;
+  let list = [], off = 0, stood = 0;
+  window.requestAnimationFrame = fn => (L.held ? list.push(fn) : raf(t => (L.held ? list.push(fn) : fn((L.now = t)))));
+  Date.now = () => (L.held ? stood : date() - off);
+  L.hold = on => {
+    if (on) stood = Date.now();
+    else off = date() - stood;
+    L.held = on;
+    if (!on) for (const fn of list.splice(0)) window.requestAnimationFrame(fn);
+  };
+  L.frames = n => {
+    while (n--) for (const fn of list.splice(0)) fn(L.now);
+  };
+  const rest = ms => new Promise(go => setTimeout(go, ms));
+  // Whatever is only painted now and then has its turn, and after that it is the same moment as before
+  L.settle = async (n = 6) => {
+    const V = TE.scene;
+    for (let i = 0; i < n; i++) {
+      if (i === n >> 1) V.t += 1; // only once: the water takes a step whenever it is later than it was
+      L.frames(10);
+      if (i === n >> 1) V.t -= 1;
+      L.frames(10);
+      await rest(250);
+    }
+  };
+  // Until somebody has noticed, and it is done. The page goes on being painted
+  L.back = async (from, ms = 15000) => {
+    const end = performance.now() + ms;
+    while (TE.lost.n === from && performance.now() < end) L.held && L.frames(1), await rest(30);
+    L.after = true;
+    return TE.lost.n - from;
+  };
+  L.rest = rest;
+};
+const HELP = () => {
+  const g = TE.game, S = g.state, V = TE.scene, U = TE.ui;
+  Object.assign(window, { g, S, V, U,
+    hour: t => { S.time = t; Object.defineProperty(S, 'time', { get: () => t, set() {}, configurable: true }); },
+    pond: id => { S.pond = id; g.recalc(); },
+    egg: () => { S.genes.bodies = S.genes.ponds = S.genes.hat1 = 1; for (const b of TE.data.BODIES) S.met[b.id] = 1; for (const h of ['leaf', 'agaric', 'cap', 'crown']) S.hats[h] = 1; g.recalc(); TE.main.askMeta(); setTimeout(() => [...document.querySelectorAll('dialog[open] button')].find(b => /Lay/.test(b.textContent)).click(), 300); },
+    // what has been eaten: so many out of the sky
+    eaten: n => { S.course = n; for (const q of TE.data.MEALS.slice(0, n)) S.meals[q.id] = 1; S.life.eclipses = n; S.golden = n; g.recalc(); },
+    page: k => { U.show('guide'); const b = [...document.querySelectorAll('#p-guide button')].find(b => new RegExp(k, 'i').test(b.textContent)); b && b.click(); } });
+};
+/* ---------- the scenes ---------- */
+// save, what is done in the page, how long it takes to be there, and awake: false if one is to see the title
+const SCENES = {
+  first: ['', '', 3000],
+  early: ['early6', 'hour(.3)', 3000],
+  mid: ['mid8a', 'hour(.55)', 3500],
+  late: ['late', 'hour(.85)', 4000],
+  between: ['late', 'hour(.44)', 4000], // two hours at once
+  rain: ['late', 'hour(.3); TE.weather && TE.weather.now ? TE.weather.now("rain") : 0', 4000],
+  'tab-pond': ['late', 'U.show("pond")', 3500],
+  'tab-genes': ['g-twentieth-life', 'U.show("genes")', 3500],
+  'tab-rares': ['g-twentieth-life', 'U.show("rares")', 4500],
+  'tab-you': ['late', 'U.show("you")', 3500],
+  'guide-toads': ['late', 'U.show("guide")', 3500],
+  'guide-odd': ['late', 'page("odd|flies")', 3500],
+  'guide-cards': ['late', 'page("post|card")', 3500],
+  'guide-rares': ['g-twentieth-life', 'page("rare")', 4500],
+  title: ['late', '', 4500, false],
+  'title-new': ['', '', 4500, false],
+  egg: ['late', 'egg()', 7000],
+  golf: ['late', 'pond("golf"); hour(.3)', 4000],
+  desert: ['late', 'pond("desert"); hour(.55)', 4000],
+  forest: ['late', 'pond("forest"); hour(.3)', 4000],
+  drain: ['late', 'pond("drain"); hour(.85)', 4000],
+  moat: ['late', 'pond("moat"); hour(.55)', 4000],
+  frozen: ['late', 'pond("frozen"); hour(.3)', 4000],
+  tarn: ['late', 'pond("tarn"); hour(.05)', 4000],
+  planets: ['g-twentieth-life', 'eaten(4); hour(.85)', 5000],
+  space: ['g-twentieth-life', 'eaten(10); S.flags.adrift = 1; TE.void.resume()', 6000],
+  inside: ['g-twentieth-life', 'S.galaxy = 2; hour(.55); g.recalc()', 5000],
+  giants: ['g-the-giants', 'hour(.3)', 9000],
+  box: ['g-twentieth-life', 'S.box.have = 1; g.recalc(); TE.box.open()', 5000]
+};
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
+module.exports = { SPY, HELP, SCENES };
+if (require.main !== module) return;
+if (!dir) return console.log('node workshop/kit/lost.js <edition folder> [scene ..]\n' + Object.keys(SCENES).join(' '));
+
+const { chromium } = require('playwright');
+(async () => {
+  const srv = http.createServer((q, r) => fs.readFile(path.join(dir, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')), (e, b) => (r.writeHead(e ? 404 : 200, { 'content-type': T[path.extname(q.url)] || 'text/html' }), r.end(e ? '' : b))));
+  await new Promise(go => srv.listen(0, go));
+  const b = await chromium.launch();
+  let bad = 0;
+  const open = async ([save, js, ms, awake = true], first) => {
+    const x = await b.newContext({ viewport: { width: 1194, height: 663 }, screen: { width: 1194, height: 834 }, deviceScaleFactor: +process.env.DPR || 1, hasTouch: true }), p = await x.newPage();
+    p.on('pageerror', e => console.log('  ERROR', e.message.slice(0, 200)));
+    await p.route(/fonts\.g/, r => r.abort());
+    await p.addInitScript(SPY);
+    if (first) await p.addInitScript(first);
+    if (awake) await p.addInitScript(() => (window.awake = true));
+    if (save) await p.addInitScript(s => localStorage.getItem('toadal-eclipse') || localStorage.setItem('toadal-eclipse', s), fs.readFileSync(path.join(__dirname, 'saves', save + '.save'), 'utf8').trim());
+    await p.goto(`http://localhost:${srv.address().port}/`);
+    await p.waitForFunction(() => window.TE && TE.game && TE.scene.cv, null, { timeout: 30000 });
+    await p.evaluate(HELP);
+    await p.evaluate(() => (document.querySelectorAll('dialog[open]').forEach(d => d.close()), document.querySelectorAll('.back,.post,.wallfly').forEach(n => n.remove())));
+    if (js) await p.evaluate(js);
+    await p.waitForTimeout(ms);
+    return p;
+  };
+  // so many dots in a thousand are not the same, where, and a picture of them
+  const other = async (p, A, B) => {
+    const q = await p.context().newPage(), r = await q.evaluate(async ([a, b]) => {
+      const [x, y] = await Promise.all([a, b].map(async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }), k = c.getContext('2d'); k.drawImage(i, 0, 0); return k.getImageData(0, 0, i.width, i.height); }));
+      // eight by eight dots at a time: a line of the water that has moved by one of them is no loss
+      let n = 0, l = 1e9, t = 1e9, r = 0, u = 0; const { width: w, height: h, data: d } = x, e = y.data, Z = 8;
+      for (let Y = 0; Y < h; Y += Z) for (let X = 0; X < w; X += Z) {
+        const all = []; for (let j = Y; j < Math.min(h, Y + Z); j++) for (let i = X; i < Math.min(w, X + Z); i++) all.push((j * w + i) * 4);
+        const off = [0, 1, 2].some(k => Math.abs(all.reduce((v, i) => v + d[i + k] - e[i + k], 0) / all.length) > 12);
+        if (off) n++, (l = Math.min(l, X)), (r = Math.max(r, X + Z)), (t = Math.min(t, Y)), (u = Math.max(u, Y + Z));
+        for (const i of all) for (const k of [0, 1, 2]) d[i + k] = off ? (k ? d[i + k] * 0.3 : 255) : 200 + d[i + k] * 0.2;
+      }
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: x.height }); c.getContext('2d').putImageData(x, 0, 0);
+      return { much: (n / Math.ceil(w / Z) / Math.ceil(h / Z)) * 1000, at: n ? [l, t, r, u] : null, pic: c.toDataURL().split(',')[1] };
+    }, [A.toString('base64'), B.toString('base64')]);
+    await q.close();
+    return r;
+  };
+  const shot = p => p.screenshot({ animations: 'disabled', caret: 'hide' });
+  const look = async (name, scene) => {
+    const p = await open(scene);
+    await p.evaluate(() => (LOST.hold(true), LOST.settle()));
+    const none = await shot(p);
+    // a small picture that is painted again has to look as it did, and some have been waiting for that (a sheet has come since)
+    await p.evaluate(() => (document.querySelectorAll('canvas').forEach(cv => cv.anew && cv.anew()), LOST.settle(3)));
+    const A = await shot(p);
+    let n = 0;
+    for (let i = 0; i < TIMES; i++) n += await p.evaluate(() => { const { n } = TE.lost; LOST.go(); return LOST.back(n); });
+    await p.evaluate(() => LOST.settle(10));
+    const B = await shot(p), same = await other(p, none, A), r = await other(p, A, B), left = await p.evaluate(() => LOST.left()), old = await p.evaluate(() => Object.keys(LOST.seen));
+    await p.evaluate(() => (LOST.hold(false), LOST.rest(1200)));
+    const errors = await p.evaluate(() => LOST.errors), fine = n >= TIMES && r.much < same.much * 2 + 1.5 && !left.length && !old.length && !errors.length;
+    if (!fine) bad++;
+    console.log(`${fine ? 'ok ' : 'NO '} ${name.padEnd(13)} not the same: ${r.much.toFixed(2)} in a thousand (without a loss ${same.much.toFixed(2)})${r.at && !fine ? ' at ' + r.at.join() : ''}${n < TIMES ? ' NOT NOTICED' : ''}`);
+    for (const l of left) console.log('     still empty:', l);
+    for (const l of old.slice(0, 12)) console.log('     from before:', l);
+    for (const l of errors) console.log('     error:', l);
+    if (SHOTS) for (const [k, v] of [['before', A], ['after', B], ...(fine ? [] : [['other', Buffer.from(r.pic, 'base64')]])]) fs.writeFileSync(path.join(SHOTS, `${name}-${k}.png`), v);
+    await p.context().close();
+  };
+  if (names[0] === 'odd') await odd();
+  else for (const n of names.length ? names : Object.keys(SCENES)) SCENES[n] ? await look(n, SCENES[n]).catch(e => (bad++, console.log('NO ', n, e.message.slice(0, 300)))) : console.log('there is no', n);
+  await b.close();
+  srv.close();
+  console.log(bad ? bad + ' of them have not come back' : 'everything has come back');
+  process.exit(bad ? 1 : 0);
+
+  // Bad moments. what is going on, and after how many ms it is lost, each time from the last one
+  async function odd() {
+    const FILMS = {
+      'five times': ['late', 'hour(.3)', 3500, [100, 1300, 1300, 1300, 1300]],
+      unpacking: ['late', 'LOST.slow = 400; hour(.85)', 3500, [100, 700, 700]], // a sheet takes half a second, and before they are all there it happens again
+      landmark: ['late', 'const m = TE.data.MARKS; TE.moments.reach(m.find(q => q.id === "moon") || m[m.length - 4]); TE.moments.reach(m[6]); TE.moments.reach(m[12])', 1500, [100, 1500, 2500, 2500]],
+      croak: ['g-the-giants', 'S.cool = {}; TE.strip.croak()', 300, [100, 1200]],
+      giants: ['g-the-giants', 'S.cool = {}; TE.strip.use("giga." + Object.keys(S.giga)[0])', 900, [100, 2500]],
+      box: ['g-twentieth-life', 'S.box.have = 3; g.recalc(); TE.box.open()', 1500, [100, 1500, 2500]],
+      'last evening': ['late', 'TE.main.askMeta(); setTimeout(() => [...document.querySelectorAll("dialog[open] button")].find(b => /Lay/.test(b.textContent)).click(), 300)', 2500, [100, 2500, 3000]],
+      moon: ['mid8b', 'for (const m of g.ladder) S.marks[m.id] = 1; S.flags.ready = 0; S.run.stretch = 99; S.run.made = 7e27; S.life.made = 9e27; g.recalc(); Object.defineProperty(g, "isReady", { value: () => true }); TE.finale.play()', 3000, [100, 3000, 4000, 4000, 4000, 4000]],
+      earth: ['mid8b', 'eaten(9); S.flags.moonless = 0; for (const m of g.ladder) S.marks[m.id] = 1; S.run.stretch = 9999; S.run.made = 1e300; g.recalc(); Object.defineProperty(g, "isReady", { value: () => true }); TE.void.eat(); [...document.querySelectorAll("dialog[open] button")].find(b => /^Eat it$/.test(b.textContent.trim())).click()', 3000, [100, 4000, 5000, 6000, 6000, 6000]]
+    };
+    const tell = (ok, name, more = '') => (ok || bad++, console.log(`${ok ? 'ok ' : 'NO '} ${name.padEnd(13)} ${more}`));
+    for (const [name, [save, js, ms, when]] of Object.entries(FILMS)) {
+      if (names[1] && !names.slice(1).includes(name)) continue;
+      const p = await open([save, js, ms]), says = {};
+      let n = 0;
+      for (const [i, t] of when.entries()) {
+        await p.waitForTimeout(t);
+        if (SHOTS) fs.writeFileSync(path.join(SHOTS, `odd-${name.replace(' ', '-')}-${i}a.png`), await shot(p));
+        n += await p.evaluate(() => { const { n } = TE.lost; LOST.go(); return LOST.back(n, 8000); });
+        if (name !== 'unpacking') await p.waitForTimeout(700);
+        if (SHOTS) fs.writeFileSync(path.join(SHOTS, `odd-${name.replace(' ', '-')}-${i}b.png`), await shot(p));
+        const [left, old] = await p.evaluate(() => [LOST.left(), Object.keys(LOST.seen)]);
+        if (name !== 'unpacking' || i === when.length - 1) for (const l of left) says[`${i}: still empty: ${l}`] = 1;
+        for (const l of old) says[`${i}: from before: ${l}`] = 1;
+      }
+      await p.waitForTimeout(3000);
+      for (const l of [...(await p.evaluate(() => LOST.left())).map(l => 'at last empty: ' + l), ...(await p.evaluate(() => LOST.errors)).map(l => 'error: ' + l)]) says[l] = 1;
+      tell(n >= when.length && !Object.keys(says).length, name, `lost ${when.length} times, ${n} times painted again`);
+      for (const l of Object.keys(says)) console.log('     ' + l);
+      await p.context().close();
+    }
+    if (names[1] && !names.includes('browser')) return;
+    // nobody loses anything: nothing is done, and it costs nothing
+    let p = await open(['late', '', 3000]);
+    const cost = await p.evaluate(() => { const t = performance.now(); for (let i = 0; i < 200; i++) TE.lost.look(); return (performance.now() - t) / 200; });
+    await p.waitForTimeout(3000);
+    tell((await p.evaluate(() => TE.lost.n)) === 0, 'healthy', `a look at the witness takes ${cost.toFixed(3)} ms, once a second`);
+    // away: nothing happens as long as nobody can see it, and then once and not three times
+    await p.evaluate(() => (Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }), LOST.go()));
+    await p.waitForTimeout(3000);
+    const away = await p.evaluate(() => TE.lost.n);
+    await p.evaluate(() => (delete document.hidden, document.dispatchEvent(new Event('visibilitychange')), window.dispatchEvent(new Event('pageshow')), window.dispatchEvent(new Event('focus'))));
+    await p.waitForTimeout(4000);
+    const n = await p.evaluate(() => TE.lost.n), left = await p.evaluate(() => LOST.left());
+    tell(!away && n > 0 && n < 3 && !left.length, 'away', `while away ${away} times, afterwards ${n}`);
+    // from now on it always says that it is empty
+    await p.evaluate(() => (LOST.empty = true));
+    await p.waitForTimeout(12000);
+    const some = await p.evaluate(() => TE.lost.n) - n;
+    await p.waitForTimeout(5000);
+    const more = (await p.evaluate(() => TE.lost.n)) - n - some, errors = await p.evaluate(() => LOST.errors);
+    tell(some > 0 && some < 12 && !more && !errors.length, 'always empty', `painted again ${some} times, and then ${more}` + errors.join());
+    await p.context().close();
+    // and one that has said so from the beginning
+    p = await open(['late', '', 0], () => (LOST.empty = true));
+    await p.waitForTimeout(5000);
+    tell((await p.evaluate(() => TE.lost.n)) === 0, 'never there', 'nobody has looked');
+    await p.context().close();
+  }
+})();
