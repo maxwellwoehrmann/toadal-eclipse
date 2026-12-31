@@ -196,10 +196,10 @@ const fresh = () => {
   ok(g.toadCost('common', m) <= S.flies && g.toadCost('common', m + 1) > S.flies, 'Most means most');
   ok(g.buyToad('common', m) && S.flies >= 0, 'buying the most never goes below nothing');
   ok(!g.metamorphose(), 'no metamorphosis before there is spawn');
-  g.gain(3e9);
+  g.gain(X.META_AT);
   g.recalc();
   const a = g.derived.spawnNow;
-  ok(a >= 9, 'spawn after a billion: ' + a);
+  ok(a === X.SPAWN.k, 'the first spawn: ' + a);
   S.axo = 2;
   ok(g.metamorphose() === a && S.spawn === a && S.laid === a, 'spawn is paid');
   ok(S.axo === 2, 'axolotls stay');
@@ -2723,12 +2723,204 @@ seed = dice;
   const drain = fs.readFileSync(J('ponds-a.js'), 'utf8');
   ok(/S\.moon\.x = lerp\(0\.64, 0\.79, clamp\(\(S\.W - 430\)/.test(fs.readFileSync(J('scene.js'), 'utf8')) && (drain.match(/moonAt\(\)/g) || []).length === 2 && !/[*-] 0\.79\b/.test(drain), 'the skyline follows the Moon');
 }
+// A pond that was there before the numbers of today (data.js, X.BEFORE): nothing in it is worse than it was, and what has changed comes with the next life, or not at all.
+{
+  const B = X.BEFORE,
+    close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.abs(b),
+    clone = o => JSON.parse(JSON.stringify(o)),
+    before = o => {
+      const q = clone(o);
+      delete q.terms;
+      delete q.run.terms;
+      return q;
+    },
+    later = B.fx.map(f => f[0].slice(5)),
+    make = (o = {}) => {
+      const g = fresh(),
+        S = g.state;
+      Object.assign(S.life, { metas: 3, caught: 900, secs: 9e3, made: 1e13 });
+      Object.assign(S.run, { made: 9e12, secs: 900, stretch: 40, lift: 2 });
+      S.based = 10 * Math.pow(1e12 / 8e8, 0.15);
+      S.laid = 40;
+      for (const id of later.concat('common', 'peeper')) S.toads[id] = 30;
+      Object.assign(S, o);
+      g.recalc();
+      return g;
+    };
+  ok(B.at <= X.META_AT && B.k >= X.SPAWN.k && B.grow <= X.STRETCH.grow && B.fx.every(f => f[2] >= 1), 'the numbers of before are kinder, or there would be no reason to keep them');
+  ok(later.length === 7 && later.every(id => X.TOAD[id]), 'they name toads that there are');
+  for (const course of [0, 3]) {
+    const now = make({ course, flung: { at: 0, m: 0, w: course ? 45 : 0 } }),
+      old = TE.createGame(before(now.state), 0),
+      where = course ? ', after the first Moon' : '';
+    old.recalc();
+    const S = old.state;
+    ok(S.terms === 0 && S.run.terms === 0 && now.state.terms === 1 && now.state.run.terms === 1, 'an old pond is known by what it does not say' + where);
+    if (!course) ok(close(old.stretchCost(), X.STRETCH.cost * Math.pow(B.grow, 40)), 'the next stretch costs what it did');
+    ok(old.stretchCost() <= now.stretchCost(), 'and no more than it would today' + where);
+    for (const [k, , v] of B.fx) {
+      const id = k.slice(5);
+      ok(close(old.derived.toad[id].each, now.derived.toad[id].each * v), `${id} catches what it did, in a life that has begun` + where);
+    }
+    ok(close(old.derived.toad.peeper.each, now.derived.toad.peeper.each), 'and the others are as they are' + where);
+    ok(old.derived.spawnNow === Math.floor(10 * Math.pow(1e13 / 8e8, 0.15) - S.based), 'spawn is paid as before' + where);
+    ok(close(old.madeFor(old.derived.spawnNow + 1), 8e8 * Math.pow((old.derived.spawnNow + 1 + S.based) / 10, 1 / 0.15)), 'and what the next one takes is reckoned the same way' + where);
+    // Tomorrow it is still the same life.
+    const again = TE.createGame(TE.loadText(TE.saveText(S)), 0);
+    again.recalc();
+    ok(again.state.run.terms === 0 && again.state.terms === 0 && again.stretchCost() === old.stretchCost() && close(again.derived.perSecAll, old.derived.perSecAll), 'and tomorrow as well' + where);
+    // The next life has what everybody has, only the spawn stays.
+    ok(old.metamorphose() > 0 && S.run.terms === 1 && S.terms === 0, 'the next life begins like any other, but for the spawn' + where);
+    ok(close(S.based, 10 * Math.pow(1e13 / 8e8, 0.15)), 'which goes on from where it was' + where);
+    S.toads.glass = 1;
+    old.recalc();
+    ok(!old.ledger().some(q => q.what === 'before'), 'and nobody has any old habits left' + where);
+  }
+  {
+    const g = make(),
+      egg = clone(g.state);
+    egg.run = { ...before(g.state).run, secs: 0, made: 0, stretch: 0, lift: 0 };
+    delete egg.terms;
+    const h = TE.createGame(egg, 0).state;
+    ok(h.terms === 0 && h.run.terms === 1, 'a life that has not begun is not an old one');
+    const first = TE.createGame(before({ ...g.state, based: 0, laid: 0, life: { ...g.state.life, metas: 0, made: 1e9 }, run: { ...g.state.run, made: 1e9 } }), 0);
+    first.recalc();
+    ok(first.derived.canMeta && first.derived.spawnNow === 10 && first.ripe() > 1, 'who was ready for the first egg still is');
+    ok(TE.createGame(null, 0).state.terms === 1, 'and a new pond is new');
+  }
+}
+
+// Something new for every kind that is there early: between a hundred million flies and ten quadrillion the next improvement is never more than eighty times as dear.
+for (const T of X.TOADS) {
+  const c = X.UPGRADES.filter(u => u.who === T.id && !u.royal && u.cost > 1e8).map(u => u.cost).sort((a, b) => a - b);
+  for (let i = 1; i < c.length && c[i - 1] < 1e16; i++) ok(c[i] / c[i - 1] <= 80, `${T.name}: after an improvement for ${c[i - 1].toExponential(1)} flies there is nothing until ${c[i].toExponential(1)}`);
+}
+// The young that climb out while nobody is there: an hour of them, and then no more, however long it is. All else goes on.
+{
+  const after = secs => {
+      const g = fresh(),
+        S = g.state;
+      Object.assign(S.toads, { common: 60, surinam: 30 });
+      S.life.caught = 1;
+      g.recalc();
+      const each = g.derived.births,
+        r = g.away(secs);
+      return { born: r.born / each, flies: r.flies };
+    },
+    [half, hour, night] = [1800, 3600, 8 * 3600].map(after);
+  ok(Math.abs(half.born / 1800 - 1) < 0.02 && Math.abs(hour.born / 3600 - 1) < 0.02, `half an hour away is half an hour of young: ${half.born.toFixed(0)}, and an hour is an hour: ${hour.born.toFixed(0)}`);
+  ok(Math.abs(night.born / X.ALONE - 1) < 0.02 && night.flies > hour.flies * 6, `after a night there are as many as after an hour, and still a night of flies: ${night.born.toFixed(0)}, ${(night.flies / hour.flies).toFixed(1)}`);
+}
+
+// 10b. What is given (core.js, gift): never more than half of what the life has eaten, and late it is more seconds of flies.
+{
+  const at = (metas, made, eclipses = 0) => {
+      const g = fresh(),
+        S = g.state;
+      Object.assign(S.life, { metas, eclipses, caught: 1000 });
+      S.toads.common = 40;
+      S.run.made = made;
+      S.flags.gold1 = 1;
+      S.nextSpecial = 1e9;
+      g.recalc();
+      return g;
+    },
+    LOTS = 1e12,
+    times = (metas, eclipses) => {
+      const g = at(metas, LOTS, eclipses);
+      return g.gift(10) / g.seconds(10);
+    };
+  for (const [life, k] of [[1, 1], [2, 1], [6, 1], [7, 1.1], [11, 1.5], [16, 2], [17, 2], [60, 2]]) ok(Math.abs(times(life - 1, 0) - k) < 1e-9, `in life ${life} a gift is ${times(life - 1, 0)} times what it says, and not ${k}`);
+  ok(times(0, 1) === X.GIFT.moon && times(40, 9) === X.GIFT.moon && X.GIFT.moon > X.GIFT.most, 'and after the first Moon it is more than ever before');
+  // Everybody who gives goes by it.
+  const pays = {
+    'a golden fly': g => (g.wrap({ type: 'gold' }), g.unwrap(0).n - 15 * g.derived.click * (1 + g.derived.streakStep)),
+    'a robber fly': g => (g.wrap({ type: 'robber' }), g.unwrap(0).n),
+    'a time fly': g => (g.wrap({ type: 'time' }), g.unwrap(0).n),
+    'the lord of the flies': g => (g.wrap({ type: 'lord' }), g.unwrap(0).n),
+    'a pair': g => {
+      let n = 0;
+      g.on('pair', r => (n = r.n));
+      for (const type of ['house', 'fire']) (g.state.web = [{ type }]), g.unwrap(0);
+      return n;
+    },
+    'the fly on the wall': g => g.wall(),
+    'a mouthful of midges': g => g.mouthful(500),
+    'a bet': g => g.bonus(500),
+    'the parcel': g => g.parcel()
+  };
+  for (const [who, take] of Object.entries(pays)) {
+    const poor = at(0, 100),
+      n = take(poor);
+    ok(n > 40 && n <= 66, `${who} brings half of what there has been, and not ${n.toFixed(1)} flies of a hundred`);
+    ok(poor.state.run.made >= 100 + Math.floor(n) - 1, who + ' is counted');
+    const g = at(0, LOTS),
+      late = at(15, LOTS),
+      a = take(g),
+      b = take(late),
+      k = late.seconds(1) / g.seconds(1);
+    ok(a > 0 && Math.abs(b / a / k - 2) < 0.12, `${who} is worth twice as many seconds in life 16: ${(b / a / k).toFixed(2)}`);
+  }
+  {
+    const g = at(0, 0);
+    ok(g.gift(1e6) === X.GIFT.least && g.wall() === 20, 'and there is something for somebody who has nothing yet');
+  }
+  // The Croak and the abilities are not given. They pay what they say, in any life.
+  {
+    const croak = metas => {
+      const g = at(metas, 1);
+      g.state.up.croak1 = 1;
+      g.recalc();
+      let n = 0;
+      g.on('croak', p => (n = p.n));
+      g.croak();
+      return n / g.seconds(1);
+    };
+    ok(croak(0) > 12 && Math.abs(croak(0) - croak(20)) < 1, 'the Croak pays the same seconds early and late, and does not care what has been eaten');
+  }
+  // Nothing promises so many seconds of flies any more, unless it keeps to it.
+  for (const q of X.SPECIALS) if (q.secs) ok(!/second|minute/.test(q.text), q.id + ' promises a time: ' + q.text);
+  ok(!/seconds of flies/.test(fs.readFileSync(J('pairs.js'), 'utf8')), 'and so do the pairs');
+
+  // What turns up for whoever is there goes by the same clock on the page and for the bot.
+  const g = at(0, LOTS),
+    S = g.state;
+  S.life.secs = 419;
+  ok(!g.toWall(true) && !S.flags.wallAt, 'nobody is on the wall in the first seven minutes');
+  S.life.secs = 421;
+  ok(!g.toWall(true) && Math.abs(S.flags.wallAt - 441) < 1e-9, 'and then after twenty seconds');
+  S.life.secs = 442;
+  ok(!g.toWall(false) && S.flags.wallAt && g.toWall(true) && !S.flags.wallAt, 'it waits until there is room on the wall');
+  g.wall();
+  g.toWall(true);
+  ok(S.flags.wallAt >= 442 + 300 && S.flags.wallAt <= 442 + 620, 'the next one takes five to ten minutes');
+  const h = fresh();
+  h.state.life.caught = 30;
+  h.state.nextSpecial = 1e9;
+  h.state.run.secs = 104;
+  h.firsts();
+  ok(!h.state.specials.length, 'not yet');
+  h.state.run.secs = 106;
+  h.firsts();
+  h.firsts();
+  ok(h.state.specials.length === 1 && h.state.specials[0].type === 'gold', 'the first golden fly comes once');
+  h.state.run.secs = 291;
+  h.firsts();
+  ok(h.state.rain.left === 38 && h.state.flags.rain, 'and so does the first rain');
+  const main = fs.readFileSync(J('main.js'), 'utf8'),
+    swarms = fs.readFileSync(J('swarms.js'), 'utf8'),
+    bets = fs.readFileSync(J('bets.js'), 'utf8'),
+    bot = fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8');
+  ok(/g\.toWall\(/.test(main) && /g\.firsts\(\)/.test(main) && /g\.parcel\(\)/.test(main) && /mayPast\(\)/.test(swarms) && /X\.PASTS\.every/.test(swarms) && /mayBet\(\)/.test(bets) && /DATA|data\.BETS/.test(bets), 'the page asks the rules');
+  for (const k of ["'text'", 'g.toWall(', 'g.firsts()', 'g.mayPast()', 'g.mayBet()', 'g.mouthful(', 'X.PASTS.every', 'X.BETS.every']) ok(bot.includes(k), 'the bot leaves something out: ' + k);
+}
 // 11. What happens in the sky: js/swarms.js moves it about, but what it is worth is decided here.
 {
   const g = fresh(),
     S = g.state;
   S.toads.common = 40;
   S.flags.bent = 1;
+  S.run.made = 1e9;
   g.recalc();
   const one = g.seconds(1),
     a = S.flies,

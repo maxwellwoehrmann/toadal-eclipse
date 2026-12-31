@@ -12,8 +12,8 @@ what they asked for. Others are building other parts at the same time, and every
 "i really like that i finally got to the moon, and it felt valuable and worked towards. and then at the end of that, there was another set of moons to get to. like it felt like there was a concrete goal to work towards, that was
 difficult but visible, and once after hours of work, i finally got there, it opened a whole new world of things to do. i really liked how the scale built in that case. we absolutely must keep that."
 So: ONE concrete goal, seen from the first minute (the Moon hangs over the pond and comes nearer), hard, hours away, reached by your own growing tongue, landmark by landmark, each on a larger scale than the last. And when it is reached, a
-new world opens. Nothing may shorten that road, hand it out early, hide the Moon, explain it away, or put a second large goal beside it. An attentive player needs about three and a half to four hours; `node pace.js folder` (in kit/) measures it
-and fails if a change moves it by more than a sixth. Phases two and three are to be built the same way: one visible, difficult goal, and behind it the next world.
+new world opens. Nothing may shorten that road, hand it out early, hide the Moon, explain it away, or put a second large goal beside it. An attentive player needs about four hours (the owner, 31 December); `node pace.js folder` (in kit/) measures it
+and fails if a change moves it by more than a tenth. Phases two and three are to be built the same way: one visible, difficult goal, and behind it the next world.
 
 ## House rules
 - Voice: toads, frogs, flies. Dry, warm, short, British spelling, never explains the joke, no exclamation marks, no emoji.

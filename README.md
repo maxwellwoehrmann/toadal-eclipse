@@ -89,7 +89,7 @@ node tools/check.js              # some sixty thousand checks: every promise is 
 node tools/bot.js active 1 7     # a bot plays for an hour and prints when each new thing happens
 ```
 
-The bot styles are `active`, `mixed` and `idle`. As it stands, an attentive player needs roughly three to five hours to
+The bot styles are `active`, `mixed` and `idle`. They get what the game really gives such people, warts and gifts included. An attentive player is meant to need about four hours to
 reach the Moon, and someone who mostly leaves it running needs a few days of looking in.
 
 ## Changing the rares

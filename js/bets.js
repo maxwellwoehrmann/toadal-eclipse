@@ -11,8 +11,7 @@
     lerp = (a, b, t) => a + (b - a) * t,
     rnd = (a, b) => a + Math.random() * (b - a),
     pick = a => a[Math.floor(Math.random() * a.length)];
-  const PAYS = 8, // seconds of what the pond makes
-    GAP = [150, 210]; // seconds of catching between two bets
+  const { secs: PAYS, every: GAP } = TE.data.BETS; // what they pay, in seconds of what the pond makes, and how many seconds of catching there are between two of them
   const g = () => TE.game,
     S = () => TE.game.state,
     D = () => TE.game.derived;
@@ -210,7 +209,7 @@
     const n = M.now;
     if (!n) {
       if (S().quiet < 4) M.busy += dt;
-      if (M.busy < M.next || S().life.caught < 400 || D().total < 10 || elsewhere() || !calm() || V.hero.busy > 0) return;
+      if (M.busy < M.next || !g().mayBet() || elsewhere() || !calm() || V.hero.busy > 0) return;
       if (!offer()) M.busy -= 6; // nobody could think of anything
       return;
     }

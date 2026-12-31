@@ -1580,6 +1580,7 @@
       L.append(goldLeaf());
     } else if (page === 'odd') {
       L.append(el('p', 'soft', 'Nearly all of these are real names. Two words, and it is a true fly. One word, and it is an impostor.'));
+      L.append(el('p', 'soft', 'How many flies they bring goes by how many the pond catches. Early in a life it is about half of what you have eaten in it, at the most.'));
       for (const q of X.SPECIALS) {
         const k = S.book[q.id],
           n = el(

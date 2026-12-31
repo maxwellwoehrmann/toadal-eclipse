@@ -20,8 +20,9 @@
   const X = {
     DAY: 420,
     MILESTONES: [10, 25, 50, 100, 150, 200, 250, 300],
-    META_AT: 8e8,
+    META_AT: 3e9,
     BROOD: 1.5, // the Surinam toad catches nothing that could be doubled: every crowd of her has half as many young again
+    ALONE: 3600, // so long they go on climbing out of her while nobody is there. After a whole night nine toads in ten were hers, and nobody else mattered until the next life
     BURP_AT: 15,
     FILL: 65, // seconds of eating until you are full
     ROOM: 5, // how many flies fit on one long lick
@@ -31,7 +32,19 @@
     MIDGES: 14, // what all the midges of one evening are worth between them, in seconds of flies
     MIDGES_ALL: 6, // and a little more if you get nearly all of them
     PAST: [6, 12], // all nine of a fly-past, and all nine on one lick
-    SPAWN: { k: 10, pow: 0.15 },
+    // What is given is so many seconds of flies (core.js, gift), but never more than this share of what the life has eaten so far, or least flies. After so many lives (from)
+    // it is so much more with every life, up to most of it, and after the first Moon it is moon times as much.
+    GIFT: { share: 0.5, least: 20, from: 5, more: 0.1, most: 2, moon: 3 },
+    // What turns up for whoever is there. secs: what it is worth. caught, toads, after: not before so many flies, toads and seconds. first, every: until the first one, and
+    // from one to the next, in seconds of the clock it goes by. The page shows them, tools/bot.js takes them, and both go by core.js.
+    PASTS: { caught: 150, first: 100, every: [170, 260] },
+    BETS: { secs: 8, caught: 400, toads: 10, every: [150, 210] },
+    WALL: { secs: 45, caught: 250, after: 420, first: 20, every: [300, 620] },
+    PARCEL: { secs: 120, least: 25, caught: 60, after: 210 },
+    FIRST: { gold: 105, caught: 30, rain: 290, wet: 38 }, // the first golden fly and the first rain, if they have not come by themselves
+    DUSK: 60, // flies of your own until the midges have heard of you
+    OVER: 5, // seconds that everything lies on its back when you have burped
+    SPAWN: { k: 5, pow: 0.15 },
     SPAWN_EACH: 0.015,
     MARK_BONUS: 1.26,
     SETTLED: 3,
@@ -40,7 +53,17 @@
     // stays for good. How many of them come with what is in X.MEALS: it is a hundred when the Sun is gone.
     GOLD: { each: 0.05, need: 100, worth: 1.5 },
     WISH: 1e26, // a hundred septillion flies (names.js)
-    STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 1.92, bonus: 0.032 }
+    STRETCH: { start: 0.1, ratio: 1.25, cost: 25, grow: 2.09, bonus: 0.032 }
+  };
+
+  // What some of these were, for ponds that were there before (core.js, createGame): what the first spawn took and how much of it there was (at, k), and for a life that has
+  // begun how much dearer every stretch was than the one before, and what its toads caught. They have been made slower since, because everybody who was there before them helps more.
+  X.BEFORE = {
+    name: 'Old habits',
+    at: 8e8,
+    k: 10,
+    grow: 1.92,
+    fx: Object.entries({ wood: 2700 / 1900, cane: 4100 / 2800, spadefoot: 2e4 / 1.2e4, glass: 1.8e5 / 9e4, flying: 1.4e6 / 4.6e5, purple: 4.7e6 / 1.5e6, clawed: 2.1e7 / 7e6 }).map(([id, k]) => ['toad.' + id, 'x', k])
   };
 
   // A line through some points, both ways in powers of ten; past the last one it goes on as before.
@@ -852,30 +875,58 @@
     ['She can also tell if you are pregnant', by('clawed', 6), 'Clawed frogs catch six times as much.', 'Ask a chemist from 1950.']
   ]);
 
-  // Whoever has been here longest helps everybody.
-  const old = (id, list) => list.forEach(([n, k, name, joke], i) => X.UPGRADES.push({ id: id + '.' + (i + 7), who: id, tier: i + 7, name, need: ['toad', id, n], cost: X.TOADS.find(t => t.id === id).cost * k, fx: [x('pond', 1.1)], does: 'All your toads catch 10% more.', joke }));
-  old('peeper', [
-    [75, 3e6, 'Second verse', 'Same as the first.'],
-    [125, 4.7e9, 'Sound check', 'One, two. They cannot count to three.'],
-    [200, 2.7e14, 'By popular demand', 'The demand was theirs.'],
-    [250, 4e17, 'Number one in the hedge', 'The hedge has no other station.']
+  // Whoever has been here longest helps everybody, and two who came one after the other help each other most, or nobody would buy a peeper after the first hour. These lie
+  // between the six above and go on after them, so that there is something new for each kind whenever the flies have become some fifty times as many (workshop/kit/fair.js
+  // says how long nobody hears anything).
+  const OLD = [[75, 3e6], [125, 4.7e9], [175, 9e12], [225, 4.5e14]];
+  const old = (id, from, list) => {
+    const two = [['peeper', 'redeye'], ['bullfrog', 'dart'], ['wood', 'cane']].find(q => q.includes(id)) || [],
+      [a, b] = two.map(q => X.TOADS.find(t => t.id === q).many),
+      does = a ? `${a} and ${b.toLowerCase()} catch 50% more, and all your toads 10%.` : 'All your toads catch 10% more.';
+    list.forEach(([name, joke], i) => {
+      const [n, k] = OLD[from + i];
+      X.UPGRADES.push({ id: id + '.' + (i + 7), who: id, tier: i + 7, name, need: ['toad', id, n], cost: X.TOADS.find(t => t.id === id).cost * k, fx: [x('pond', 1.1), ...two.map(q => x('toad.' + q, 1.5))], does, joke });
+    });
+  };
+  old('common', 1, [
+    ['A good turnout', 'Nobody had anything else on.'],
+    ['Regulars', 'Same lily pad, same time, same fly.'],
+    ['Not that common', 'They have counted. They are.']
   ]);
-  old('redeye', [
-    [75, 3e6, 'Firm handshake', 'It takes a while to get the hand back.'],
-    [125, 4.7e9, 'Gold eyelids', 'So that she can watch you while she is asleep.'],
-    [200, 2.7e14, 'Up all night', 'Somebody has to be. She was anyway.'],
-    [250, 4e17, 'Not a leaf after all', 'The other leaves had begun to wonder.']
+  old('peeper', 0, [
+    ['Second verse', 'Same as the first.'],
+    ['Sound check', 'One, two. They cannot count to three.'],
+    ['By popular demand', 'The demand was theirs.'],
+    ['Number one in the hedge', 'The hedge has no other station.']
   ]);
-  old('bullfrog', [
-    [125, 4.7e9, 'Second helpings', 'He has not finished the first. He is planning ahead.'],
-    [200, 2.7e14, 'A word with the heron', 'It was a short word. The heron has moved.'],
-    [250, 4e17, 'The big lily pad', 'Nobody gave it to him. Nobody asked.']
+  old('redeye', 0, [
+    ['Firm handshake', 'It takes a while to get the hand back.'],
+    ['Gold eyelids', 'So that she can watch you while she is asleep.'],
+    ['Up all night', 'Somebody has to be. She was anyway.'],
+    ['Not a leaf after all', 'The other leaves had begun to wonder.']
   ]);
-  old('dart', [
-    [125, 4.7e9, 'Warning label', 'It lists everything.'],
-    [200, 2.7e14, 'Handle with gloves', 'Then throw away the gloves. Then move house.'],
-    [250, 4e17, 'Perfectly harmless', 'Since the fruit flies. He would rather you kept it to yourself.']
+  old('bullfrog', 0, [
+    ['Room for pudding', 'There was a pudding here a minute ago.'],
+    ['Second helpings', 'He has not finished the first. He is planning ahead.'],
+    ['A word with the heron', 'It was a short word. The heron has moved.'],
+    ['The big lily pad', 'Nobody gave it to him. Nobody asked.']
   ]);
+  old('dart', 0, [
+    ['Smallest in the room', 'Everybody else has gone to another room.'],
+    ['Warning label', 'It lists everything.'],
+    ['Handle with gloves', 'Then throw away the gloves. Then move house.'],
+    ['Perfectly harmless', 'Since the fruit flies. He would rather you kept it to yourself.']
+  ]);
+  old('surinam', 0, [
+    ['Open plan', 'Everybody can hear everybody. It is a back.'],
+    ['Head count', 'She gets a different number every time.']
+  ]);
+  old('wood', 0, [
+    ['Defrost setting', 'He prefers the window sill.'],
+    ['Warm hands', 'Cold heart. It starts again in a minute.']
+  ]);
+  old('cane', 0, [['Right of way', 'They were crossing anyway.']]);
+  old('spadefoot', 0, [['Good drainage', 'He chose the plot himself.']]);
 
   /* ---------- the way up. fly: where the one with the bent wing is waiting. plaque: true, all of it ---------- */
   X.MARKS = [
@@ -1244,7 +1295,7 @@
       weight: 10,
       secs: 40,
       catches: 15,
-      text: 'Forty seconds of everything, at once.',
+      text: 'A good helping of everything, at once.',
       joke: 'The Egyptians wore them as jewellery. Not this one.'
     },
     {
@@ -1316,7 +1367,7 @@
       secs: 55,
       stay: 0.7,
       need: ['made', 400 * K],
-      text: 'Nearly a minute of flies in a bag. In a hurry.',
+      text: 'A large bag of flies. In a hurry.',
       joke: 'Some of them dress as bees. This one did not think it through.'
     },
     {
@@ -1369,7 +1420,7 @@
       does: 'warp',
       secs: 150,
       need: ['metas', 1],
-      text: 'Pays what the pond makes in two and a half minutes.',
+      text: 'Brings the flies the pond would have caught later. It still catches them later.',
       joke: 'Not a real insect. The field guide is standing firm.'
     },
     {
@@ -1390,7 +1441,7 @@
       secs: 210,
       stay: 1.7,
       need: ['metas', 2],
-      text: 'Takes eight licks. Three and a half minutes of flies inside.',
+      text: 'Takes eight licks. There are a great many flies inside.',
       joke: 'An impostor. It is not happy about flying either.'
     },
     {
@@ -1401,7 +1452,7 @@
       secs: 600,
       stay: 2,
       need: ['metas', 3],
-      text: 'Takes twenty licks. Rules over ten minutes of flies.',
+      text: 'Takes twenty licks. Nobody brings more flies than he does.',
       joke: 'In the old books he is called Beelzebub. He prefers Keith.'
     }
   ];
