@@ -202,8 +202,9 @@ const SCENES = {
   box: ['g-twentieth-life', 'S.box.have = 1; g.recalc(); TE.box.open()', 5000]
 };
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
-// so many dots in a thousand may be others, because there is somebody in it who does something else by then
-const LIMIT = { giants: 3 };
+// So many dots in a thousand may be others. A reed that is laid a dot lower is 0.32, and the fly on the ladder, if it is missing, 0.4. The giants do
+// something else by then.
+const LIMIT = { all: 0.35, giants: 3 };
 module.exports = { SPY, HELP, SCENES };
 if (require.main !== module) return;
 if (!dir) return console.log('node workshop/kit/lost.js <edition folder> [scene ..]\n' + Object.keys(SCENES).join(' '));
@@ -266,7 +267,7 @@ const { chromium } = require('playwright');
     await p.evaluate(() => LOST.settle(10));
     const B = await shot(p), same = await other(p, none, A), r = await other(p, A, B), left = await p.evaluate(() => LOST.left()), old = await p.evaluate(() => Object.keys(LOST.seen));
     await p.evaluate(() => (LOST.hold(false), LOST.rest(1200)));
-    const errors = await p.evaluate(() => LOST.errors), fine = n >= TIMES && r.much <= Math.max(LIMIT[name] || 0.3, same.much) && twice.much < 0.1 && !left.length && !old.length && !errors.length;
+    const errors = await p.evaluate(() => LOST.errors), fine = n >= TIMES && r.much <= Math.max(LIMIT[name] || LIMIT.all, same.much) && twice.much < 0.1 && !left.length && !old.length && !errors.length;
     if (!fine) bad++;
     console.log(`${fine ? 'ok ' : 'NO '} ${name.padEnd(13)} not the same: ${r.much.toFixed(2)} in a thousand (without a loss ${same.much.toFixed(2)})${r.at && r.much > 0.1 ? ' at ' + r.at.join() : ''}${twice.much ? `, twice ${twice.much.toFixed(2)} at ` + twice.at.join() : ''}${n < TIMES ? ' NOT NOTICED' : ''}`);
     for (const l of left) console.log('     still empty:', l);
