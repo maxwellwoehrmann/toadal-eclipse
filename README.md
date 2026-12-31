@@ -16,6 +16,7 @@ The game itself:
 | `js/core.js` | The rules. No drawing, so it also runs without a screen. |
 | `js/main.js` | The story, saving, settings, the clock. |
 | `js/ui.js`, `page.js` | The shop, the count, the Gene Pool, hats, the field guide; and what crosses from the pond to the page: your tongue, which also fetches the shop the first time, and the evening. |
+| `js/why.js` | Who catches what: a page of the Guide that takes every number apart. It works nothing out itself: `core.js` writes down each factor as it multiplies it in (`ledger`), and `tools/check.js` makes sure that nothing is left over. |
 | `js/scene.js` | The pond: flies, tongues, the long lick, and what is drawn in which order. The top of the file says how to join in from another file. |
 | `js/finale.js` | The ending. Do not read this one before you have seen it. |
 

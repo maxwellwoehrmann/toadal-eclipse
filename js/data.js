@@ -261,7 +261,7 @@
       cost: 3 * Sx,
       grow: 1.18,
       rate: 7e6,
-      rule: 'Has been cloned. Has been to space. Each one counts as one more of every other toad.',
+      rule: 'Has been cloned. Has been to space. Every one you buy counts as one more of every other toad.',
       hello: 'She takes off the helmet, looks around, and puts it back on.',
       fact: 'John Gurdon was growing cloned tadpoles from its cells in 1962, more than thirty years before Dolly the sheep.',
       more: 'It has no tongue and stuffs food in with both hands. In 1992 it flew on the space shuttle. For thirty years it was also the best pregnancy test there was.'
@@ -404,7 +404,7 @@
       need: ['made', 30 * K],
       cost: 80 * K,
       fx: [p('share', 0.02)],
-      does: 'Each of your catches adds 2% of what the pond makes in a second. A bounce adds a fifth of that.',
+      does: 'Your catches start with 2% of what the toads make in a second. A bounce adds a fifth of that.',
       joke: 'Everyone chews at once. It is a sound.'
     },
     {
@@ -484,7 +484,7 @@
       need: ['made', 200 * B],
       cost: 600 * B,
       fx: [p('share', 0.02)],
-      does: 'Each of your catches adds 2% more of what the pond makes in a second.',
+      does: 'Your catches start with 2% more of what the toads make in a second.',
       joke: 'You carve.'
     },
     {
@@ -517,7 +517,7 @@
       need: ['made', Qi],
       cost: 3 * Qi,
       fx: [p('share', 0.025)],
-      does: 'Each of your catches adds 2.5% more of what the pond makes in a second.',
+      does: 'Your catches start with 2.5% more of what the toads make in a second.',
       joke: 'The doctor used the word clutch.'
     },
     {
@@ -836,7 +836,7 @@
   line('clawed', [
     ['Hands are fine', by('clawed', 2), 'Clawed frogs catch twice as much.', 'No tongue. She uses both hands. She is doing better than you.'],
     ['Before the sheep', by('clawed', 2), 'Clawed frogs catch twice as much.', 'Thirty years before. Nobody named her.'],
-    ['Copy of a copy', [x('clone.power', 2)], 'Each clawed frog counts as two more of every other toad.', 'The second one is a little blurry.'],
+    ['Copy of a copy', [x('clone.power', 2)], 'Every clawed frog you buy counts as two more of every other toad.', 'The second one is a little blurry.'],
     [
       'Flew on the shuttle',
       by('clawed', 3),
@@ -846,7 +846,7 @@
     [
       'Copy of a copy of a copy',
       [x('clone.power', 2)],
-      'Each clawed frog counts as four more of every other toad.',
+      'Every clawed frog you buy counts as four more of every other toad.',
       'This one is mostly enthusiasm.'
     ],
     ['She can also tell if you are pregnant', by('clawed', 6), 'Clawed frogs catch six times as much.', 'Ask a chemist from 1950.']
@@ -1610,7 +1610,7 @@
       at: [3, 2],
       from: ['fork'],
       fx: [p('share', 0.008)],
-      does: 'Each of your catches adds 0.8% more of what the pond makes in a second.',
+      does: 'Your catches start with 0.8% more of what the toads make in a second.',
       joke: 'Elbows off the lily.',
       love: 2
     },
@@ -2225,7 +2225,7 @@
     {
       id: 'crown',
       name: 'A crown',
-      does: 'Each of your catches adds 3% more of what the pond makes in a second.',
+      does: 'Your catches start with 3% more of what the toads make in a second.',
       fx: [p('share', 0.03)],
       joke: 'It was on the bank one morning. You have not asked whose.'
     },

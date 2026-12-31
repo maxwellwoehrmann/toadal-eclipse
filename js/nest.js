@@ -1090,7 +1090,7 @@
       looks = (plain.length ? plain : all).slice(0, 4), // what can be seen from across the pond, if there is anything
       [p, m] = r.e,
       act = m ? { name: X.BLENDS[p][m], does: X.VERBS[p].does + ' ' + X.MODS[m].does } : { name: X.ELEMENT[p].name, does: X.ELEMENT[p].does },
-      better = (R.leads(r) - 1) * D.x('lead.power'),
+      better = R.leads(r) * D.x('lead.power') - 1,
       same = R.led().find(q => q.k === r.k),
       room = R.led().length < D.leadSlots,
       can = r.u !== S.me && !S.lead.includes(r.u);

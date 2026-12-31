@@ -1255,7 +1255,7 @@ seed = dice;
     share = () => g.recalc().share;
   S.up.share1 = 1;
   near(share(), 2 * X.SHARE, 'to eat with the family doubles it');
-  ok(X.UP.share1.does.includes(`adds ${200 * X.SHARE}% of what the pond makes`), 'as it says');
+  ok(X.UP.share1.does.includes(`start with ${200 * X.SHARE}% of what the toads make`), 'as it says');
   const bounce = g.derived.clickOn - own * g.derived.x('bounce.share');
   ok(Math.abs(bounce / (g.derived.click - own) - 0.2) < 0.02, 'a bounce still adds a fifth of that');
   // what a gene, a hat or a later improvement promises on top is true from the first catch of a life
@@ -4269,6 +4269,103 @@ seed = dice;
   finds(`TE.sheets.cut('you.L.' + part, 9, 'sag' + n); TE.sheets.cut('you.L.' + part, 9, 'sog' + n); TE.sheets.cut('you.M.' + part, 9)`, 'you.L. sog', 'you.M.');
   finds(`TE.sheets.puppet(c, 'you.L', x, y, 9, { eye: { frame: 'shot' } }); TE.sheets.puppet(c, 'you.K', x, y, 9)`, 'you.L shot', 'you.K');
   finds("TE.sheets.want('cast-L-yuo', 'body'); TE.sheets.want('cast-L-' + id, 'body'); TE.sheets.want('cast'); TE.sheets.cut(`you.L.${part}`, 9, `sag${n}`)", 'cast-L-yuo');
+}
+// 19. Who catches what (why.js). Whoever is there, whatever they have eaten and whatever the weather is: every sum on that page comes to the number
+// that the rules use, and it never has to say that there is something it has not been told about.
+{
+  require(J('why.js'));
+  const W = TE.why,
+    dir = path.join(__dirname, '..', 'workshop', 'kit', 'saves');
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, // the same ponds every time
+    pick = l => l[Math.floor(rnd() * l.length)],
+    some = (n, k) => (rnd() < n ? k : 0),
+    kinds = X.TOADS.map(q => q.id),
+    wrong = {},
+    say = (what, a, b, where) => {
+      const off = b ? Math.abs(a / b - 1) : Math.abs(a);
+      if (!(off < 1e-9)) (wrong[what] = wrong[what] || []).push(`${where}: ${a} and not ${b}`);
+    },
+    said = w => w.steps.map(o => [o.say, o.note, o.aside, o.who].join(' ')).join(' ');
+  let words = '',
+    most = 0;
+  const saves = fs.existsSync(dir) ? fs.readdirSync(dir) : []; // there are none in an edition (workshop/paper/edition.js), and then it is a new pond that is mixed up
+  for (const f of ['a new pond', ...saves])
+    for (let i = 0; i < 25; i++) {
+      const g = saves.includes(f) ? TE.createGame(TE.loadText(fs.readFileSync(path.join(dir, f), 'utf8'))) : TE.createGame(),
+        S = g.state,
+        D = g.derived;
+      // the first time it is as it was left, and then it is mixed up
+      if (i) {
+        Object.assign(S, { time: rnd(), quiet: some(0.5, 200 * rnd()), body: pick(X.BODIES).id, pond: pick(X.PONDS).id });
+        Object.assign(S, { galaxy: some(0.4, pick([1, 2, 3])), moons: some(0.3, 2), golden: some(0.5, 130), axo: some(0.6, 9), laid: some(0.8, 1e4) });
+        S.rain.left = some(0.5, 30);
+        S.buffs = some(0.5, 1) ? { [pick(X.BUFFS).id]: 9 } : {};
+        S.act = { ...S.act, id: pick(X.ACTS).id, left: some(0.3, 9) };
+        S.cheer = { ...S.cheer, id: pick(kinds), left: some(0.5, 9) };
+        S.gild = { ...S.gild, lv: some(0.4, 2), m: some(0.4, 200) };
+        S.run.king = some(0.6, pick(X.ROYALS).id) || null;
+        S.run.queen = rnd() < 0.3 ? S.run.king : some(0.4, pick(X.ROYALS).id) || null;
+        if (rnd() < 0.3) S.course = pick([1, 4, X.MEALS.length - 1]);
+        for (const q of X.MEALS) if (rnd() < 0.3) S.meals[q.id] = pick([1, 2, 8]);
+        for (const q of X.PONDS) S.stars[q.id] = Math.floor(rnd() * 4);
+        for (const q of X.FAR) if (rnd() < 0.3) S.marks[q.id] = 1;
+        for (const q of X.UPGRADES) if (rnd() < 0.3) S.up[q.id] = 1;
+        for (const q of X.GENES) if (rnd() < 0.2) S.genes[q.id] = q.max || 1;
+        for (const id of kinds) {
+          if (rnd() < 0.3) S.toads[id] = pick([0, 1, 12, 340]);
+          if (rnd() < 0.3) S.free[id] = pick([0, 1, 50]);
+          if (rnd() < 0.2) S.giga[id] = { n: 400, m: 500, o: 300, k: 9, lv: 1 };
+        }
+        S.young = some(0.7, S.free.common || 0);
+        if (S.rares.length) S.lead = S.rares.slice(0, 3).map(r => r.u);
+        g.recalc();
+      }
+      const L = g.ledger(),
+        at = `${f} ${i}`;
+      say('everybody together', W.list(g).reduce((n, q) => n + q.v, 0), D.income, at);
+      for (const q of W.list(g)) {
+        if (q.id === 'you') continue;
+        const w = W.why(g, q.id, L),
+          one = w.steps.find(o => o.sub);
+        most = Math.max(most, Math.abs(w.rest));
+        words += said(w);
+        say(q.id, w.steps[w.steps.length - 1].v, q.id === 'surinam' ? D.births * 60 : D.toad[q.id].total * D.toad[q.id].ice, at);
+        if (q.id !== 'surinam') say(q.id + ' in the list', q.v, w.sum, at);
+        if (q.id !== 'surinam' && q.n) say('one ' + q.id, one.v, D.toad[q.id].each, at);
+        if (q.id === 'surinam' && w.young.n) say('her young', w.young.v, (D.toad.common.each * D.toad.common.ice * S.young), at);
+      }
+      for (const [id, sum] of [['pond', D.x('pond')], ['all', D.all], ['you', D.click]]) {
+        const w = W.why(g, id, L);
+        most = Math.max(most, Math.abs(w.rest));
+        words += said(w);
+        say(id, w.steps.length ? w.steps[w.steps.length - 1].v : 1, sum, at);
+      }
+      for (const { who, id, k } of W.led(L)) {
+        const m = g.rares.leads(who) * D.x('lead.power');
+        say('in charge', k, who.k === id ? m : 1 + (m - 1) / 2, at);
+      }
+    }
+  for (const id of ['everybody together', 'in charge', 'her young', 'pond', 'all', 'you', ...kinds.flatMap(id => [id, 'one ' + id, id + ' in the list'])])
+    ok(!wrong[id], `who catches what, ${id}: ${(wrong[id] || []).length} wrong, ${(wrong[id] || [])[0]}`);
+  ok(most < 1e-9, 'and nothing is left over that nobody can explain: ' + most);
+  ok(!/undefined|NaN|null|Infinity|\[object|!/.test(words), 'all of it in words: ' + (words.match(/.{30}(undefined|NaN|null|Infinity|\[object|!).{20}/) || [''])[0]);
+
+  // Whatever is thought of next is on the page with its name, without anybody having to put it there
+  const g = TE.createGame(),
+    S = g.state,
+    it = { id: 'made.up', name: 'Something new', fx: ['pond', 'all', 'hand', 'toad.peeper', 'chorus.power', 'birth.rate'].map(k => [k, 'x', 1.5]).concat([['share', '+', 0.01]]) };
+  Object.assign(S.toads, { common: 40, peeper: 30, surinam: 12 });
+  X.UPGRADES.push(it);
+  S.up[it.id] = 1;
+  const L = g.ledger();
+  for (const id of ['pond', 'all', 'you', 'peeper', 'surinam']) {
+    const w = W.why(g, id, L);
+    ok(said(w).includes('Something new') && Math.abs(w.rest) < 1e-9, `something new is among what counts for ${id}`);
+  }
+  X.UPGRADES.pop();
+  const odd = W.why(g, 'pond', L.concat({ k: 'pond', op: 'x', v: 3, what: 'comet', who: { name: 'A comet' } }));
+  ok(said(odd).includes('A comet') && Math.abs(odd.rest - 2) < 1e-9, 'and what the rules do not know is not swept under the lily pad');
 }
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);
