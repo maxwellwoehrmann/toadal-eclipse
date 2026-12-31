@@ -34,7 +34,7 @@ and fails if a change moves it by more than a tenth. Phases two and three are to
 - Old saves must load and play. New saved state goes into freshState() in core.js with a default, or into S.flags / S.life
   read with "|| 0". Keep it tiny.
 - Economy: whatever you add for active play may pay a few seconds of income a minute at most (g.bonus(seconds) pays that way).
-  People who only look in now and then must lose nothing.
+  People who only look in now and then must lose nothing. (One exception, the owner's: the Surinam toad slows down after an hour, X.ALONE.)
 - Browsers: plain scripts, no modules, no build step, no lookbehind in regular expressions, no external files or requests.
 - Reads well: short comments that say why, in the same voice as the rest of the code. Lines up to 150 characters.
 

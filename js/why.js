@@ -438,7 +438,7 @@
     if (id === 'all') return ['What counts for every fly, whoever catches it.', ''];
     if (id === 'surinam')
       return [
-        `${num(w.sum)} young a minute. She catches nothing herself.`,
+        `${num(w.sum)} young a minute. She catches nothing herself. After you have been away for an hour, a tenth as many.`,
         w.young.n
           ? `<h3>And what becomes of them</h3>${facts([
               ['Here just now', fmt(w.young.n), '', 'They count as common toads, and nobody has told them otherwise.'],

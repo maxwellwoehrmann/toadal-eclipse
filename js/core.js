@@ -1287,8 +1287,8 @@
           if (loud) emit('lick', { id: 'you', n });
         }
       }
-      if (D.births && !(unseen && alone >= X.ALONE)) {
-        const a = (S.acc.born || 0) + D.births * dt,
+      if (D.births) {
+        const a = (S.acc.born || 0) + D.births * (unseen && alone >= X.ALONE.full ? X.ALONE.slow : 1) * dt,
           w = Math.floor(a);
         S.acc.born = a - w;
         if (w) {

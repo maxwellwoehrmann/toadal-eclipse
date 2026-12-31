@@ -22,7 +22,7 @@
     MILESTONES: [10, 25, 50, 100, 150, 200, 250, 300],
     META_AT: 3e9,
     BROOD: 1.5, // the Surinam toad catches nothing that could be doubled: every crowd of her has half as many young again
-    ALONE: Infinity, // so many seconds they go on climbing out of her while nobody is there. After a night nine toads in ten are hers; 3600 would make it one in two, but it takes something from whoever only looks in now and then, so the owner decides
+    ALONE: { full: 3600, slow: 0.1 }, // the young while nobody is there: for so many seconds as many as ever, and then so much of it (the owner, 31 December). Or after a night nine toads in ten would be hers. Her card says it (ui.js), and so does her rule below
     BURP_AT: 15,
     FILL: 65, // seconds of eating until you are full
     ROOM: 5, // how many flies fit on one long lick
@@ -183,7 +183,7 @@
       cost: 800 * K,
       grow: 1.16,
       rate: 0,
-      rule: 'No tongue. Catches nothing. Once a minute a common toad climbs out of her back.',
+      rule: 'No tongue. Catches nothing. Once a minute a common toad climbs out of her back. After you have been away for an hour, a tenth as often.',
       hello: 'She floats in. There is something about her back.',
       fact: 'Her eggs sink into the skin of her back. Three or four months later, finished toadlets push their way out.',
       more: 'She lays sixty to a hundred. The parents somersault through the water together and the eggs land on her back at the top of each loop.'

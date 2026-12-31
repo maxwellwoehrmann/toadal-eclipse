@@ -581,7 +581,7 @@
       bullfrog: x => `Eats anything. ${pc(8 * x('bull.power'))} better for every kind of odd fly in your field guide.`,
       dart: x => `You are what you eat. ${pc(4 * x('toxic.power'))} better for every odd fly the pond has eaten in this life.`,
       surinam: x =>
-        `No tongue. Catches nothing. ${her(x) > 1 ? `${+her(x).toFixed(1)} common toads a minute climb` : 'Once a minute a common toad climbs'} out of her back.`,
+        `No tongue. Catches nothing. ${her(x) > 1 ? `${+her(x).toFixed(1)} common toads a minute climb` : 'Once a minute a common toad climbs'} out of her back. After you have been away for an hour, a tenth as many.`,
       wood: x => `Keeps its catch in the ice, then thaws and pays ${+(2 * x('thaw.power')).toFixed(1)}×. Tap the ice to thaw it early.`,
       spadefoot: x => `Asleep in the mud. Thunder wakes it: ${Math.round((14 * x('spade.rain')) / 0.15)}× as much for as long as the rain lasts.`,
       glass: x =>
@@ -2666,7 +2666,7 @@
     const n = el(
       'div',
       'back',
-      `<b>You were gone ${esc(span(r.secs))}.</b> ${TE.scene.words === 2 ? '' : who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.spent > r.flies * 0.1 ? (r.more ? ` They have spent ${say(r.spent)} of it in the shop.` : ' They have spent all of it in the shop.') : ''}${r.born > 5 ? ` ${fmt(r.born)} toads climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
+      `<b>You were gone ${esc(span(r.secs))}.</b> ${TE.scene.words === 2 ? '' : who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.spent > r.flies * 0.1 ? (r.more ? ` They have spent ${say(r.spent)} of it in the shop.` : ' They have spent all of it in the shop.') : ''}${r.born > 5 ? ` ${fmt(r.born)} toads climbed out of the Surinam toad${r.counted > X.ALONE.full * 1.5 ? ', and after an hour she slowed down' : ''}.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
     );
     (innerWidth < 640 ? $('#game') : $('#pond')).append(n); // on a small phone it is taller than the pond
     n.setAttribute('role', 'status');
