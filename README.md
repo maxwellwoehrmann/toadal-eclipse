@@ -15,6 +15,7 @@ The game itself:
 | `js/text.js` | The narrator, the toads' names and small talk, the fly's letters, the warts (achievements). |
 | `js/core.js` | The rules. No drawing, so it also runs without a screen. |
 | `js/main.js` | The story, saving, settings, the clock. |
+| `js/larder.js` | The second place the pond is kept in: the browser's Cache, because Safari forgets the first one. |
 | `js/ui.js`, `page.js` | The shop, the count, the Gene Pool, hats, the field guide; and what crosses from the pond to the page: your tongue, which also fetches the shop the first time, and the evening. |
 | `js/scene.js` | The pond: flies, tongues, the long lick, and what is drawn in which order. The top of the file says how to join in from another file. |
 | `js/finale.js` | The ending. Do not read this one before you have seen it. |
