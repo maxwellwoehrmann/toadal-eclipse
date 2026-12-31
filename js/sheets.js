@@ -443,7 +443,8 @@
     DEAR = /^kin/,
     COPY = 8, // seconds in which nobody has wanted it
     CUT = 150;
-  const room = () => Math.min((TOUCHED ? 130 : 160) * MB, Math.max(40 * MB, 100 * across() ** 2));
+  // Too little is no saving: at 130 MB on a tablet everybody's faces were thrown away and cut again, and for one eye a sheet of twenty had to get up each time.
+  const room = () => Math.min(TOUCHED ? Math.max(130 * MB, 64 * across() ** 2) : 160 * MB, Math.max(40 * MB, 100 * across() ** 2));
   let bytes = 0;
   // Somebody very large behind the pond is cut from the large sheets, and there can be fourteen of those: unpacked they would come to a hundred megabytes.
   // But he always has the same size, and he only wants the pieces he is made of. So he has a drawer of his own. As long as it is open everything that is cut

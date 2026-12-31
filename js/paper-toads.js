@@ -1071,7 +1071,6 @@
     if (!has(name)) return false;
     const long = size * T().casts[id].fit;
     if (has(name + '.far') && long * dots < TE.sheets.grain(name + '.far') * 110) name += '.far';
-    if (!TE.sheets.wake(T().things[name].in) && TE.sheets.later(T().things[name].in, c)) return true;
     return TE.sheets.draw(c, name, x, y - ((p[2] || 0) * size) / 100, long, { units: 100, grow: true, keep: 1, frame: p[1], z, u: TE.scene.W ? clamp(x / TE.scene.W) : 1 });
   }
   // The heap of mud that two of them live in (mud in scene.js): one half of it behind him, the other one in front, and he is cut off where that
