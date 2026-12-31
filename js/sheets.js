@@ -150,17 +150,20 @@
     delete kept[name];
     clearOut(name, q);
   }
-  // The browser has lost every picture there was (lost.js). The sheets are unpacked again, each as fine as it was, but not those that are asleep, and until all of them are here nothing is
-  // laid down in their place: the old drawings would only flash up. After that, anew(): whatever has been cut out of the empty ones goes.
+  // The browser has lost every picture there was (lost.js). The sheets are unpacked again, each as fine as it was, but not those that are asleep, unless the pond itself is cut from
+  // them. Until all of them are here nothing is laid down in their place: the old drawings would only flash up. After that, anew(): whatever has been cut out of
+  // the empty ones goes.
   function again() {
-    const round = ++again.round;
+    const round = ++again.round,
+      bare = new Set(TE.paperPond && TE.paperPond.needs ? TE.paperPond.needs() : []);
     wipe();
     return Promise.all(
       Object.keys(kept).map(name => {
         const q = kept[name],
           { n, pic } = q;
-        if (!pic) return;
-        if (pic.close) pic.close(); // there is little room as it is
+        if (!pic && !(q.bed && bare.has(name))) return;
+        if (pic && pic.close) pic.close(); // there is little room as it is
+        q.bed = null;
         q.pic = document.createElement('canvas');
         const mine = () => round === again.round && kept[name] === q && q.n === n;
         return unpack(FOLDER + T().sheets[name][n][0]).then(

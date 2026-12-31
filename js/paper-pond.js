@@ -729,6 +729,8 @@
   // Pads, reeds and whatever else there is one picture of for every hour. Between two hours a piece is mixed of both in twelve steps, a few pieces
   // in each frame. P.now: which pond somebody has just laid, and at what hour.
   P.now = null;
+  // What it is cut from, for whoever has to get everything back at once (sheets.js).
+  P.needs = () => (P.now ? PONDS[P.now.pond].sheets(P.now.q.a) : []);
   const bits = TE.lost.keep(new Map());
   let budget = 0;
   // Two pictures laid over each other with a common corner: so much of A, and so much of B.
