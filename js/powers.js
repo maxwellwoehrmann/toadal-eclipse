@@ -320,7 +320,7 @@
     for (const q of all()) C.hear.set(q, C.out + (q.hero ? 0 : when(toToad(q))));
     share(flies);
     V.big = 1.3;
-    V.lickBank = -8; // nobody helps themselves just now
+    V.hush(-8); // nobody helps themselves just now
     V.spawnIn = C.out + FRONT + (self ? 0.1 : 0.55);
     if (self) return;
     V.pops = V.pops.filter(p => !p.prize); // one large thing to read at a time

@@ -53,14 +53,14 @@
 
   /* ---------- the fly in front of the Moon ---------- */
   const IN = 1.3, // how long it takes to get there
-    READ = 0.9, // however quick you are, the first sentence is there for this long before he tries
+    READ = 1.6, // however quick you are, the first sentence is there for this long before he tries
     PATIENT = 4, // and if you do nothing he tries by himself
     UP = 0.2, // half-way up the sky
-    HELD = 1.5, // at full stretch
+    HELD = 3.2, // at full stretch, and until somebody who reads slowly has read how much is missing
     HOME = 0.34,
     OFF = 1.4, // it is in no hurry
     WIDE = 0.125, // almost twice as large as the others
-    PUSH = [0.35, 0.75, 1.15]; // he tries harder, three times
+    PUSH = [0.35, 0.75, 1.15, 2.05, 2.45]; // he tries harder, three times, and then twice more
   let C = null,
     L = null, // where the ladder is
     gerald = 10; // so long it waits for him, if he has moved in and has not caught anything yet
@@ -96,6 +96,7 @@
   function step(dt) {
     stepTitle(dt);
     stepRope(dt);
+    stepGoal(dt);
     if (!C) return;
     if (over()) return end();
     TE.game.holdStreak(); // the run of catches is not over, there is only nothing to catch
@@ -171,7 +172,7 @@
     C.full = C.t;
     A.sfx('creak', { k: 0.7 });
     A.sfx('miss');
-    if (!C.knew) say(TE.main.moonSays(0), { secs: 3.8 });
+    if (!C.knew) say(TE.main.moonSays(0), { secs: 5 });
   }
   const heave = t => (t < 0 || t > 0.5 ? 0 : t < 0.07 ? t / 0.07 : Math.exp((0.07 - t) * 9));
   function stretch(dt) {
@@ -188,7 +189,7 @@
     const t = C.t - C.full,
       more = V.calm ? 0 : PUSH.reduce((a, p) => a + heave(t - p), heave(V.t - C.push)),
       p = tip(more);
-    for (const at of PUSH) if (t >= at && t - dt < at) A.sfx('creak', { k: 0.7 + at * 0.3 });
+    for (const at of PUSH) if (t >= at && t - dt < at) A.sfx('creak', { k: 0.7 + Math.min(at, 1.2) * 0.3 });
     g.target.x = g.tx = p.x;
     g.target.y = g.ty = p.y + (V.calm ? 0 : Math.sin(V.t * 190) * V.U * 0.0016 * (1 + more));
     g.w = C.wide * (1 - 0.12 * more);
@@ -238,7 +239,72 @@
     C = F.now = null;
     if (!there) return;
     TE.ui.climb();
+    // The fly was only in front of it. What he wants from now on is written under the Moon, and where the fly is keeps until that has been read.
+    goal = 0;
+    sum = [`Reach ${TE.data.MEALS[0].the}`, TE.dist(TE.game.moonM()) + ' to go'].map(text => ({ text, em: wide(text), keep: {} }));
+    say(SAY.goal, { secs: GOAL });
+    $('#pond').classList.add('titled'); // the small names beside the ladder wait, as they do for the title
+  }
+
+  /* ---------- where all this is going ---------- */
+  const GOAL = 5.6; // so long, and the flies come back in the meantime
+  let goal = null, // how long it has been there
+    sum = []; // the two lines of it
+  function stepGoal(dt) {
+    if (goal === null) return;
+    const done = () => {
+      goal = null;
+      $('#pond').classList.remove('titled');
+    };
+    if (over()) return done();
+    if (!V.stage.pond() && !V.stage.powers()) goal += dt;
+    const [x, y] = moon();
+    if (goal < GOAL * 0.6) V.hero.awe = { x, y, from: V.t - goal, until: V.t + 0.2 };
+    if (goal < GOAL) return;
+    done();
     TE.main.voice(F.where(TE.game.state, TE.game.ladder, TE.moments.next), { p: 5, secs: 7 });
+  }
+  // A ring of dots round her, cut like the ones that go up to her, and under her the words.
+  function drawGoal(c) {
+    if (goal === null) return;
+    const [mx, my, r] = moon(),
+      a = V.calm ? 1 : soft(ramp(goal, 0, 0.35)),
+      off = 1 - soft(ramp(goal, GOAL - 0.5, GOAL)),
+      ring = r * 1.16 + 5,
+      n = Math.round((TAU * ring) / 11),
+      shown = V.calm ? n : n * soft(ramp(goal, 0, 1.1)),
+      dot = Math.max(1.7, V.U * 0.0034);
+    c.globalAlpha = a * off;
+    for (const [dx, dy, col] of [
+      [-0.8, 1.4, 'rgba(6,18,24,.4)'],
+      [0, 0, CREAM]
+    ]) {
+      c.beginPath();
+      for (let i = 0; i < shown; i++) {
+        const u = (i / n) * TAU - 0.6,
+          x = mx + Math.cos(u) * ring + dx,
+          y = my + Math.sin(u) * ring + dy;
+        c.moveTo(x + dot, y);
+        c.arc(x, y, dot, 0, TAU);
+      }
+      c.fillStyle = col;
+      c.fill();
+    }
+    const l = V.lane && ladder(),
+      side = (l ? l.x - 22 : V.W) - 14,
+      z = Math.min(((side - 14) * 0.92) / sum[0].em, V.U * 0.092),
+      s = V.calm ? 1 : lerp(0.86, 1, soft(ramp(goal, 0, 0.3)));
+    const wide1 = (z * sum[0].em) / 2 + z * 0.3,
+      x = clamp(mx, wide1 + 14, Math.max(wide1 + 14, side - wide1)); // the second line under the middle of the first
+    let y = Math.max(my + ring + z * 1.25, V.hudH + z * 1.3);
+    for (const [q, k] of [
+      [sum[0], 1],
+      [sum[1], 0.52]
+    ]) {
+      V.text(c, x, y, q.text, z * k * s, CREAM, undefined, 0, { keep: q.keep, strip: 1, whole: true });
+      y += z * 0.98;
+    }
+    c.globalAlpha = 1;
   }
 
   /* ---------- your finger ---------- */
@@ -354,7 +420,7 @@
     if (S.flags.title !== 1) return;
     if (S.life.metas) return void (S.flags.title = 2);
     // It has the sky to itself, so whoever else is new goes first, and is told about, all but the eyebrow.
-    if (C || brow() || !S.flags.bent || V.taken('chase') || V.lent || TE.ui.pointing(TE.data.MARK.eyebrow.say)) return void (pause = PAUSE);
+    if (C || goal !== null || brow() || !S.flags.bent || V.taken('chase') || V.lent || TE.ui.pointing(TE.data.MARK.eyebrow.say)) return void (pause = PAUSE);
     if ((pause -= dt) > 0) return;
     S.flags.title = 2;
     title = 0;
@@ -440,12 +506,13 @@
     rope.k = clamp(rope.k + (on ? dt / 0.9 : -dt / 0.4), 0, 1);
     if (!l) return void (rope.note && (rope.note.remove(), (rope.note = null), (rope.key = '')));
     const [mx, my, r] = moon(),
-      text = TE.dist(m),
+      whose = g.upNext(),
+      text = (whose && V.words !== 2 ? whose.name + ', ' : '') + TE.dist(m), // whose place it is, so that nobody takes it for one more thing on the ladder
       key = [V.W, V.H, V.dpr, l.x, l.y, l.h, l.next, mx, my, r, text, V.hudH > my].join();
     if (rope.key === key && rope.note.isConnected) return;
     rope.key = key;
     tie(l, mx, my, r);
-    // How far that is, in small letters: under the line, between the Moon and the ladder. Or, if the name of the next stop is there already,
+    // Who that is and how far, in small letters: under the line, between the Moon and the ladder. Or, if the name of the next stop is there already,
     // on the other side of the Moon.
     const n = (rope.note = rope.note || TE.ui.el('b', 'far'));
     n.textContent = text;
@@ -497,7 +564,8 @@
   V.join('lure', () => C && C.tried === undefined && { x: C.f.x, y: C.f.y }); // for whoever has no pointer
   V.join('sky', drawRope);
   V.join('top', drawShort);
+  V.join('top', drawGoal);
   V.join('top', drawTitle);
-  V.stage.chase = () => !!(C || title !== null || (TE.game.state.flags.title === 1 && TE.game.state.flags.bent && !brow()));
+  V.stage.chase = () => !!(C || goal !== null || title !== null || (TE.game.state.flags.title === 1 && TE.game.state.flags.bent && !brow()));
   F.look = look;
 })(typeof window !== 'undefined' ? window : globalThis);

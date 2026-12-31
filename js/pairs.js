@@ -972,7 +972,7 @@
       },
       step(t, dt, L) {
         if (t > 1) return;
-        V.lickBank = 0; // no tongues either
+        V.hush(); // no tongues either
         for (const q of L.froze)
           if (!q.f.held && !q.f.still) {
             q.f.x = q.x;

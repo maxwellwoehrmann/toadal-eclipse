@@ -4089,6 +4089,11 @@ seed = dice;
   // The first thing you buy must not leave the shop with nothing in it but a heading that goes away and comes back.
   ok(X.UP.spit1.need[0] === 'caught' && X.UP.spit1.need[1] <= X.UP.reflex1.cost, 'there is something else to improve by the time that you can pay for Reflex');
 
+  // Whoever has seen it off knows what the game is about.
+  const chase = fs.readFileSync(J('chase.js'), 'utf8');
+  ok(/want the Moon/.test(T.SAY.goal) && /Reach \$\{TE\.data\.MEALS\[0\]\.the\}/.test(chase) && X.MEALS[0].the === 'the Moon' && /say\(SAY\.goal/.test(chase), 'he is told that he wants the Moon, and it is written under her');
+  ok(/whose\.name \+ ', '/.test(chase), 'and at the end of the ladder it says whose place that is');
+
   // It comes at the twentieth fly of the first life, and never in any other.
   const at = (caught, secs, o = {}) => F.due({ flags: o.flags || {}, life: { caught, metas: o.metas || 0 }, run: { secs } });
   ok(at(20, 26) && !at(19, 99) && !at(20, 20) && at(5000, 9000), 'at the twentieth, or as soon after that as there is time');

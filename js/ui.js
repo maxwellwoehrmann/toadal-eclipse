@@ -2680,7 +2680,7 @@
     const n = el(
       'div',
       'back',
-      `<b>You were gone ${esc(span(r.secs))}.</b> ${TE.scene.words === 2 ? '' : who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.spent > r.flies * 0.1 ? (r.more ? ` They have spent ${say(r.spent)} of it in the shop.` : ' They have spent all of it in the shop.') : ''}${r.born > 5 ? ` ${fmt(r.born)} people climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
+      `<b>You were gone ${esc(span(r.secs))}.</b> ${TE.scene.words === 2 ? '' : who}<span>The pond caught <b>${say(r.flies)}</b> flies${r.secs > r.counted + 60 ? ` in the first ${span(r.counted)}. Then everybody had a lie down` : ''}.${r.spent > r.flies * 0.1 ? (r.more ? ` They have spent ${say(r.spent)} of it in the shop.` : ' They have spent all of it in the shop.') : ''}${r.born > 5 ? ` ${fmt(r.born)} toads climbed out of the Surinam toad.` : ''}${r.eaten ? ` The king ate ${fmt(r.eaten)}.` : ''}${D.canMeta && D.spawnNow >= S.laid * 0.5 ? ` There are ${fmt(D.spawnNow)} spawn in you.` : ''}${r.note ? ' ' + esc(r.note) : ''}</span>`
     );
     (innerWidth < 640 ? $('#game') : $('#pond')).append(n); // on a small phone it is taller than the pond
     n.setAttribute('role', 'status');

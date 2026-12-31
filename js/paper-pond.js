@@ -1132,31 +1132,35 @@
     c.beginPath();
     c.arc(x, y, r, 0, 7);
   };
-  // Tonight's phase: a piece of dark sky lies over her, half a disc and half an ellipse of it, with an edge that can be seen. how: { e: degrees since she
-  // was new, side: which way round she is where the player lives }, full: 0 to 1, she is filling up.
-  function phasePaper(c, x, y, r, how, full, list, dpr) {
+  // Tonight's phase: her night side is a piece of dark paper that lies over her, half a disc and half an ellipse of it, with an edge that can be seen.
+  // how: { e: degrees since she was new, side: which way round she is where the player lives }, full: 0 to 1, she is filling up.
+  function nightSide(x, y, r, how, full) {
     const k = lerp(Math.cos((how.e * Math.PI) / 180), -1, full);
-    if (k < -0.97) return;
+    if (k < -0.97) return null;
     const pts = [],
       R = r * 1.012,
       turn = 0.32 * how.side,
-      put = (a, b) => pts.push([(a * how.side * Math.cos(turn) - b * Math.sin(turn)) * R, (a * how.side * Math.sin(turn) + b * Math.cos(turn)) * R]);
-    for (let i = 0; i <= 14; i++) put(-Math.sin((i / 14) * Math.PI), -Math.cos((i / 14) * Math.PI));
-    for (let i = 1; i < 14; i++) put(Math.sin((i / 14) * Math.PI) * k, Math.cos((i / 14) * Math.PI));
+      dot = (a, b) => pts.push([x + (a * how.side * Math.cos(turn) - b * Math.sin(turn)) * R, y + (a * how.side * Math.sin(turn) + b * Math.cos(turn)) * R]);
+    for (let i = 0; i <= 14; i++) dot(-Math.sin((i / 14) * Math.PI), -Math.cos((i / 14) * Math.PI));
+    for (let i = 1; i < 14; i++) dot(Math.sin((i / 14) * Math.PI) * k, Math.cos((i / 14) * Math.PI));
+    return (p, dx = 0, dy = 0) => {
+      pts.forEach(([a, b], i) => (i ? p.lineTo(a + dx, b + dy) : p.moveTo(a + dx, b + dy)));
+      p.closePath();
+    };
+  }
+  // Not the colour of the sky, or it would look as if she had been cut in half.
+  const nightly = list => mix(mix(list.rings[0], list.rings[2], 0.55), '#8b9fc4', 0.6);
+  function phasePaper(c, x, y, r, how, full, list, dpr, q) {
+    const side = nightSide(x, y, r, how, full);
+    if (!side) return;
     c.save();
     circle(c, x, y, r * 0.995);
     c.clip();
-    const u = r / 84;
-    sheet(c, (p, dx, dy) => pts.forEach(([a, b], i) => (i ? p.lineTo(x + a + dx, y + b + dy) : p.moveTo(x + a + dx, y + b + dy))), mix(list.rings[0], list.rings[2], 0.55), {
-      u,
-      list,
-      dpr,
-      lift: 2.4,
-      edge: 0.9,
-      shine: 0.34,
-      kind: 'roll',
-      tk: 0.5
-    });
+    const shade = sheet(c, side, nightly(list), { u: r / 84, list, dpr, lift: 2.4, edge: 0.9, shine: 0.34, kind: 'roll', tk: 0.5 });
+    // and through it you can still see that it is her
+    c.clip(shade);
+    c.globalCompositeOperation = 'multiply';
+    put(c, q, x, y, dpr);
     c.restore();
   }
   // She herself, without a face, r pixels in radius.
@@ -1168,16 +1172,28 @@
       q = kind ? TE.sheets.cut('moon.' + kind, z, 0, 1) : N ? bit('moon.disc', 0, z) : TE.sheets.cut('moon.disc@dusk', z, 0, 1);
     if (!q) return false;
     put(c, q, x, y, dpr);
-    if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r, o.how, o.full || 0, N.list, dpr);
+    if (o.how && !o.red && o.how.e !== undefined && N) phasePaper(c, x, y, r, o.how, o.full || 0, N.list, dpr, q);
     return true;
   };
   // Her eyes and her mouth. eyes: { l, r }: 'shut', 'low' or 'half'. at: her pupils, { l, r }: [across, down], each from -1 to 1.
-  function features(c, x, y, r, dpr, eyes, at, how, mouth = 0) {
+  function features(c, x, y, r, dpr, eyes, at, how, mouth = 0, full = 0) {
     const z = (r * dpr) / 100,
-      kind = paperOf(how);
+      kind = paperOf(how),
+      night = how && !how.red && how.e !== undefined && P.now && nightSide(x, y, r, how, full),
+      // a lid that lies on her night side is as dark as she is there, as far as the edge goes
+      half = (q, dark) => {
+        c.save();
+        c.beginPath();
+        if (!dark) c.rect(x - r * 2, y - r * 2, r * 4, r * 4);
+        night(c);
+        c.clip('evenodd');
+        put(c, q, x, y, dpr);
+        c.restore();
+      };
     for (const s of ['l', 'r']) {
       const q = TE.sheets.cut('moon.eye.' + s, z, eyes[s], 1);
-      if (q) put(c, kind ? dyedLid(q, kind) : q, x, y, dpr);
+      if (q && night) half(q, false), half(shadedLid(q, nightly(P.now.list)), true);
+      else if (q) put(c, kind ? dyedLid(q, kind) : q, x, y, dpr);
       pupil(c, x, y, r, s, eyes[s], at[s]);
     }
     const m = TE.sheets.cut('moon.mouth', z, mouth, 1);
@@ -1265,6 +1281,24 @@
       c.globalAlpha = 1;
       c.globalCompositeOperation = 'multiply';
       c.fillStyle = PAPER[kind][2];
+      c.fillRect(0, 0, cv.width, cv.height);
+      c.globalCompositeOperation = 'destination-in';
+      c.drawImage(q.cv, 0, 0);
+      if (lids.size > 60) lids.clear();
+      lids.set(key, (s = { cv, x: q.x, y: q.y }));
+    }
+    return s;
+  }
+  // And on her night side they are the same lids, with less light on them.
+  function shadedLid(q, col) {
+    const key = q.key + col;
+    let s = lids.get(key);
+    if (!s) {
+      const cv = make(q.cv.width, q.cv.height),
+        c = cv.getContext('2d');
+      c.drawImage(q.cv, 0, 0);
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = col;
       c.fillRect(0, 0, cv.width, cv.height);
       c.globalCompositeOperation = 'destination-in';
       c.drawImage(q.cv, 0, 0);
@@ -1365,7 +1399,7 @@
       if (!shut) for (const s of ['l', 'r']) pupil(c, x, y, r, s, 'half', at[s]);
       return true;
     }
-    features(c, x, y, r, dpr, eyes, at, S.moon.how);
+    features(c, x, y, r, dpr, eyes, at, S.moon.how, 0, S.moon.full || 0);
     if (act === 'lamp') lay('moon.lamp');
     if (act === 'cloud') {
       const soft = k => clamp(k) * clamp(k) * (3 - 2 * clamp(k));
@@ -1383,7 +1417,7 @@
   P.portrait = (c, s, W, H) => {
     if (!TE.sheets.has('moon.eye.l') || TE.planets.up() !== 'moon') return; // whoever comes after her has a face already
     const { x, y, r } = s.moon;
-    features(c, x * W, y * H, r * Math.min(W, H * 1.15), s.dpr, { l: 'half', r: 'half' }, { l: [-0.9, 0.8], r: [-0.9, 0.8] }, s.moon.how);
+    features(c, x * W, y * H, r * Math.min(W, H * 1.15), s.dpr, { l: 'half', r: 'half' }, { l: [-0.9, 0.8], r: [-0.9, 0.8] }, s.moon.how, 0, s.moon.full || 0);
   };
   // Very large and very near, in the ending (paper-end.js): only the pupils, wherever that picture has an open eye.
   P.pupils = (c, x, y, r, S, lid) => {
