@@ -453,7 +453,7 @@
       if ((TE.guests && TE.guests.now) || (TE.pairs && TE.pairs.now)) return;
       const q = M.next[0];
       if (q.since === undefined || q.since > V.t) q.since = V.t;
-      if (!TE.paperIcons.rouse(q.mark.id) && V.t - q.since < 0.6) return; // the picture of it is asleep yet (sheets.js)
+      if (!TE.paperIcons.rouse(q.mark.id) && V.t - q.since < 2) return; // the picture of it is asleep yet (sheets.js)
       begin(M.next.shift());
       return;
     }

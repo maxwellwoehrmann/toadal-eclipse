@@ -222,7 +222,7 @@
     }
     grain(col, big) {
       const o = this.o,
-        q = paint(this.c, hex(rgb(col).map(v => Math.min(255, Math.round(v / 5) * 5))), big > 260 ? 'roll' : 'sponge', big > 60 ? 0.6 : 0.4, o.u, o.dpr);
+        q = paint(this.c, hex(rgb(col).map(v => Math.min(255, Math.round(v / 5) * 5))), big > 260 ? 'roll' : 'sponge', big > 60 ? 0.6 : 0.4, o.rough || o.u, o.dpr);
       if (q.setTransform) {
         // the grain lies still, whatever has been turned
         const m = this.c.getTransform();
@@ -714,6 +714,7 @@
     kindly.pad = (c, x, y, r, n, L, dpr, k) => {
       const pen = scissors(c, {
         u: r / 80,
+        rough: 1.2 ** Math.round(Math.log(r / 80) / Math.log(1.2)), // no two are of one size, but nobody can tell a tenth in the grain of the paper
         dpr,
         list: L,
         dye: col => {

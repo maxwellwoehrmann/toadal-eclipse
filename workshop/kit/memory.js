@@ -7,6 +7,7 @@
 //     tabs    all pages
 //     hours   two hours, quicker than they are, with somebody catching all the time. SECS=300 is for how long it goes on here
 //   WHO=20 prints that table after each of them, twenty lines of it. TOP=20 the one for the moment when there was most of it (egg, ponds).
+//   PICS=folder puts a picture of the screen in there after each of them.
 //   screens: ipad11,ipad12,lap1,lap2,phone (or ipad11p, big). saves: early6,early10,mid8a,late, or any other in workshop/kit/saves
 // The sharpness is held where it is, or a slow machine would be given fewer dots and look thrifty. rushed: how many times somebody had to cut from a sheet that
 // was asleep, and how large the largest was: that frame had to wait for it, about three milliseconds for each megabyte. There should be none above 7.
@@ -64,6 +65,19 @@ const SPY = () => {
   Response.prototype.blob = function () {
     return blob.call(this).then(b => Object.assign(b, { url: this.url }));
   };
+  // A pattern has the picture it was made of to itself, for as long as there is somebody who holds on to it
+  const C = CanvasRenderingContext2D.prototype,
+    pattern = C.createPattern;
+  C.createPattern = function (cv, how) {
+    const p = pattern.call(this, cv, how),
+      q = list.get(cv._k),
+      k = 'p' + list.size + Math.random();
+    if (!q) return p;
+    list.set(k, { r: new WeakRef(p), b: q.b, from: 'pattern ' + from(), size: cv.width + 'x' + cv.height });
+    bury.register(p, k);
+    q.b = 0; // it is the same picture until somebody paints on either of them
+    return p;
+  };
   const bitmap = window.createImageBitmap.bind(window);
   window.createImageBitmap = (...a) =>
     bitmap(...a).then(b => {
@@ -78,8 +92,7 @@ const SPY = () => {
       };
       return b;
     });
-  const C = CanvasRenderingContext2D.prototype,
-    lay = C.drawImage;
+  const lay = C.drawImage;
   C.drawImage = function (pic, ...a) {
     if (pic instanceof HTMLImageElement) {
       const m = (pic.naturalWidth * pic.naturalHeight * 4) / 1048576;
@@ -98,7 +111,7 @@ const SPY = () => {
       const w = (by[q.from || 'the page'] = by[q.from || 'the page'] || [0, 0, 0, '']);
       w[0] += q.b;
       w[1]++;
-      if (q.b > w[2]) (w[2] = q.b), (w[3] = e.width + 'x' + e.height);
+      if (q.b > w[2]) (w[2] = q.b), (w[3] = q.size || e.width + 'x' + e.height);
     }
     return Object.entries(by).sort((a, b) => b[1][0] - a[1][0]);
   };
@@ -153,6 +166,7 @@ async function open(dir, screen, save, o = {}) {
           (s.w ? ` | cuts ${MB(s.w[0])} copies ${MB(s.w[1])}, asleep ${s.w[3]}` : '') +
           ` | rushed ${s.r[0]}${s.r[0] ? ', largest ' + s.r[1].toFixed(1) : ''}`
       );
+      if (process.env.PICS) await p.screenshot({ path: path.join(process.env.PICS, name.trim().replace(/\W+/g, '-') + '.jpg'), type: 'jpeg', quality: 85 });
       if (process.env.WHO) await q.table(+process.env.WHO);
       const top = process.env.TOP && (await p.evaluate(() => SPY.top));
       if (top && top.t) {

@@ -97,11 +97,21 @@
           g.drawImage(s.cv, -s.x, -s.y, w, h, 0, 0, w, h);
         }
       p = c.createPattern(q, 'repeat');
+      TE.draw.scrap(q); // the pattern has a copy of its own
       if (dyed.size > 48) dyed.delete(dyed.keys().next().value);
     } else dyed.delete(key);
+    p.at = root.performance.now();
     dyed.set(key, p); // the one that has not been asked for the longest goes first
     p.setTransform(new DOMMatrix([1 / dpr, 0, 0, 1 / dpr, 0, 0]));
     return p;
+  }
+  // Each of them is some megabytes, and a pond is laid out of fifty. Whichever has not been asked for in a while goes.
+  function dry() {
+    const now = root.performance.now();
+    for (const [key, p] of dyed) {
+      if (now - p.at < 3000) break;
+      dyed.delete(key);
+    }
   }
   // One large sheet: a hard shadow to the lower left, a lit edge to the upper right, the paper. path(p, dx, dy) puts its outline into p.
   // thin: for one that is laid anew in every frame, only as much of all that as is seen. under(p) puts what lies on top of it into p, a little smaller.
@@ -447,12 +457,13 @@
     c.fillRect(0, 0, w, h);
     c.globalCompositeOperation = 'source-atop';
     c.drawImage(only, i ? -e : 0, i ? e : 0);
-    if (!i) return;
+    if (!i) return void TE.draw.scrap(only);
     c.globalCompositeOperation = 'destination-over';
     o.globalCompositeOperation = 'source-in';
     o.fillStyle = `rgba(${rgb(list.shadow[0]).join()},${list.shadow[1] * 0.8})`;
     o.fillRect(0, 0, w, h);
     c.drawImage(only, -2 * e, -e);
+    TE.draw.scrap(only);
   }
   // So many pieces of it in this frame, and no other one when it has taken long already: ms.
   function work(g, n, ms = 6) {
@@ -867,6 +878,7 @@
       P.now.kind.pad(cv.getContext('2d'), 0, 0, R, n, listOf(P.now.pond, half), 1, { dawn: 0.12, noon: 0, dusk: 0.3, night: 0.5 }[half]);
       cutting = false;
       pic = { cv, x: -Math.round(w / 2), y: -Math.round(h * 0.52) };
+      if (had) TE.draw.scrap(had.pic.cv);
       if (bits.size > 260) bits.clear();
       bits.set(key, { at: half, pic });
     }
@@ -2528,6 +2540,7 @@
       }
       stars(c, W, H, s);
       empty();
+      dry();
     }
 
     // What stands in the pond goes along with it: on the way from one hour to another it is as far as the sky is. k: how far.

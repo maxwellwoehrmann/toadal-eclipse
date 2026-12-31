@@ -419,8 +419,7 @@
   // a pixel, because it goes by the number of dots: so that is what the room goes by as well. With all seventeen kinds, their young and flies in
   // every coat there is five times as much to lie about: 82 MB at 1280 by 800, 58 on a telephone. With less, pictures are thrown away and cut again.
   // A copy can be made again at any time, and nobody needs a sheet for it. A cut may have to wait until somebody has got one up. So the copies lie on a pile of
-  // their own, and it is they who go first: when nobody has wanted them for a few seconds, and when there is no room. In two hours of a pond with
-  // everybody in it that is four times fewer cuts than with one pile for all.
+  // their own, and it is they who go first: when nobody has wanted them for a few seconds, and when there is no room.
   const pile = new Map(), // by key: { cv, base: what it is a copy of, free: it stays when that goes, of: the sheet it is from, bytes, used: in which beat, brief: nobody holds on to it for longer than a frame, dear }
     copies = new Map(), // and so are these, but they all have a base
     made = new WeakMap(), // by what they are copies of: their keys, so that nobody has to go through all of them
@@ -505,6 +504,12 @@
     if (!s) return;
     forget(key);
     TE.draw.scrap(s.cv);
+  }
+  // All of it, as when somebody has to begin anew. The sheets stay as they are, up or asleep.
+  function wipe() {
+    pile.clear();
+    copies.clear();
+    bytes = 0;
   }
   // The oldest lie at the front of either.
   function tidy() {
@@ -708,6 +713,7 @@
     later,
     nap,
     hush,
+    wipe,
     slow,
     handy,
     lately,
