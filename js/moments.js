@@ -862,6 +862,7 @@
     c.translate(0, -hz * 0.47);
     if (!V.calm) c.rotate(f * TAU * (hx < x0 ? -1 : 1));
     if (f < 0.4) {
+      if (L.drawn < 0) paint(L); // the sheet is a new one
       const z = (L.art.width / V.dpr) * (big / 3);
       c.drawImage(L.art, -z / 2, -z / 2, z, z);
     } else c.drawImage(L.small, -w / 2, -w / 2, w, w);

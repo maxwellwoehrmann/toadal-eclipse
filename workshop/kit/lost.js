@@ -4,9 +4,10 @@
      TIMES=2          loses everything so often before it looks again
    For each scene: the clock is stopped, a picture is taken, everything is lost, and once it has been noticed there is a second one. It says how much of it in a
    thousand is not the same, and next to it how much was not the same anyway, without a loss. Then which canvas of the page has stayed empty, and who has laid
-   down a picture after that which was made before it, with the lines it came from. Both of these have to be nobody.
+   down a picture after that which was made before it, or is a new one with nothing on it, with the lines it came from. All of these have to be nobody.
      node workshop/kit/lost.js <edition folder> odd [which ..]     loses them at bad moments (five times, while a sheet is being unpacked, in the finale), and in
-                                                                   a browser that always says its pictures are empty. See FILMS at the end */
+                                                                   a browser that always says its pictures are empty. See FILMS at the end
+     NONE=1           nothing is lost in the films, to have pictures to hold next to the others */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const [, , dir, ...names] = process.argv, SHOTS = process.env.SHOTS, TIMES = +process.env.TIMES || 1;
@@ -16,8 +17,9 @@ const SPY = () => {
   const cvs = [], bits = [], pats = [], dead = new WeakSet(), used = new WeakSet(), C = CanvasRenderingContext2D.prototype, H = HTMLCanvasElement.prototype, get = H.getContext;
   const L = (window.LOST = { held: false, now: 0, count: 0, after: false, seen: {}, empty: false, slow: 0, errors: [] });
   const from = () => new Error().stack.split('\n').filter(l => /js\//.test(l)).slice(0, 4).map(l => (l.match(/([\w-]+\.js:\d+)/) || [])[1]).join(' < ');
-  const note = what => L.after && (L.seen[what + ' ' + from()] = 1);
-  addEventListener('error', e => L.errors.push(e.message));
+  const always = {},
+    note = what => L.after && (L.seen[what + ' ' + from()] = 1);
+  addEventListener('error', e => /ResizeObserver loop/.test(e.message) || L.errors.push(e.message)); // that one is always there, and nothing is wrong
   const err = console.error;
   console.error = (...a) => (L.errors.push(String((a[0] && a[0].stack) || a[0]).slice(0, 300)), err(...a));
   // whoever is made
@@ -42,7 +44,7 @@ const SPY = () => {
   const alive = cv => (dead.delete(cv), used.add(cv));
   for (const k of ['width', 'height']) {
     const d = Object.getOwnPropertyDescriptor(H, k);
-    Object.defineProperty(H, k, { ...d, set(v) { d.set.call(this, v); dead.delete(this); } });
+    Object.defineProperty(H, k, { ...d, set(v) { d.set.call(this, v); dead.delete(this); used.delete(this); } });
   }
   for (const k of ['fill', 'stroke', 'fillRect', 'strokeRect', 'fillText', 'strokeText', 'putImageData', 'clearRect']) {
     const f = C[k];
@@ -57,6 +59,10 @@ const SPY = () => {
     if (dead.has(pic) && (used.has(pic) || pic instanceof ImageBitmap)) {
       note('laid down');
       if (pic instanceof ImageBitmap) return;
+    } else if (pic instanceof HTMLCanvasElement && !used.has(pic) && pic.width > 1) {
+      const who = from(); // a new one, but nobody has painted it. Some do that all the time
+      if (!L.count) always[who] = 1;
+      else if (!always[who]) note('nothing on it');
     } else alive(this.canvas);
     return draw.call(this, pic, ...a);
   };
@@ -93,13 +99,19 @@ const SPY = () => {
     for (const r of [...bits, ...pats]) r.deref() && dead.add(r.deref());
     L.count++;
   };
-  L.left = () => [...document.querySelectorAll('canvas')].filter(cv => dead.has(cv) && used.has(cv) && cv.clientWidth && cv.checkVisibility()).map(cv => (cv.parentNode.className || cv.parentNode.id || cv.parentNode.tagName) + '>' + (cv.id || cv.className || 'canvas'));
+  const where = cv => (cv.parentNode.className || cv.parentNode.id || cv.parentNode.tagName) + '>' + (cv.id || cv.className || 'canvas'),
+    seen = cv => used.has(cv) && cv.clientWidth && cv.checkVisibility();
+  L.left = () => [...document.querySelectorAll('canvas')].filter(cv => dead.has(cv) && seen(cv)).map(where);
+  L.none = () => [...document.querySelectorAll('canvas')].filter(cv => !cv.anew && cv !== TE.scene.cv && seen(cv)).map(where);
   // the clock stands still, and the page is painted by hand
   const raf = window.requestAnimationFrame.bind(window), date = Date.now;
   let list = [], off = 0, stood = 0;
   window.requestAnimationFrame = fn => (L.held ? list.push(fn) : raf(t => (L.held ? list.push(fn) : fn((L.now = t)))));
   Date.now = () => (L.held ? stood : date() - off);
   L.hold = on => {
+    const { speed } = TE.sheetTable.data.water.sheets; // the water takes a step whenever it is later than it was, and nobody can take it back
+    if (on) L.speed = speed.splice(0, 9, 0, 0, 0, 0, 0);
+    else speed.splice(0, 9, ...L.speed);
     if (on) stood = Date.now();
     else off = date() - stood;
     L.held = on;
@@ -112,11 +124,12 @@ const SPY = () => {
   // Whatever is only painted now and then has its turn, and after that it is the same moment as before
   L.settle = async (n = 6) => {
     const V = TE.scene;
-    for (let i = 0; i < n; i++) {
-      if (i === n >> 1) V.t += 1; // only once: the water takes a step whenever it is later than it was
+    while (n--) {
       L.frames(10);
-      if (i === n >> 1) V.t -= 1;
-      L.frames(10);
+      V.t += 1;
+      L.frames(5);
+      V.t -= 1;
+      L.frames(5);
       await rest(250);
     }
   };
@@ -131,12 +144,18 @@ const SPY = () => {
 };
 const HELP = () => {
   const g = TE.game, S = g.state, V = TE.scene, U = TE.ui;
+  if (S.life.caught) for (const m of g.ladder) S.marks[m.id] = 1; // the landmarks have been licked, or one of them is over everything else
   Object.assign(window, { g, S, V, U,
     hour: t => { S.time = t; Object.defineProperty(S, 'time', { get: () => t, set() {}, configurable: true }); },
     pond: id => { S.pond = id; g.recalc(); },
-    egg: () => { S.genes.bodies = S.genes.ponds = S.genes.hat1 = 1; for (const b of TE.data.BODIES) S.met[b.id] = 1; for (const h of ['leaf', 'agaric', 'cap', 'crown']) S.hats[h] = 1; g.recalc(); TE.main.askMeta(); setTimeout(() => [...document.querySelectorAll('dialog[open] button')].find(b => /Lay/.test(b.textContent)).click(), 300); },
+    // the last button on the page that says so, and somebody who taps the sky every other second
+    press: re => [...document.querySelectorAll('button')].filter(b => re.test(b.textContent.trim()) && b.clientWidth).pop().click(),
+    pull: () => setInterval(() => ((V.keyHeld = true), setTimeout(() => (V.keyHeld = false), 250)), 2000),
+    egg: () => { S.genes.bodies = S.genes.ponds = S.genes.hat1 = 1; for (const b of TE.data.BODIES) S.met[b.id] = 1; for (const h of ['leaf', 'agaric', 'cap', 'crown']) S.hats[h] = 1; g.recalc(); TE.main.askMeta(); setTimeout(() => press(/Lay/), 300); },
     // what has been eaten: so many out of the sky
     eaten: n => { S.course = n; for (const q of TE.data.MEALS.slice(0, n)) S.meals[q.id] = 1; S.life.eclipses = n; S.golden = n; g.recalc(); },
+    // twelve rares of all sorts, three of them in charge, and two on an egg
+    rares: () => { TE.data.TOADS.slice(0, 12).forEach((q, i) => g.rares.join(g.rares.make(i % 5, q.id))); S.rares.slice(0, 3).forEach(r => g.rares.lead(r.u)); g.gain(S.flies * 1e6); g.rares.lay(S.rares[4].u, S.rares[9].u); g.recalc(); },
     page: k => { U.show('guide'); const b = [...document.querySelectorAll('#p-guide button')].find(b => new RegExp(k, 'i').test(b.textContent)); b && b.click(); } });
 };
 /* ---------- the scenes ---------- */
@@ -150,12 +169,13 @@ const SCENES = {
   rain: ['late', 'hour(.3); TE.weather && TE.weather.now ? TE.weather.now("rain") : 0', 4000],
   'tab-pond': ['late', 'U.show("pond")', 3500],
   'tab-genes': ['g-twentieth-life', 'U.show("genes")', 3500],
-  'tab-rares': ['g-twentieth-life', 'U.show("rares")', 4500],
+  'tab-rares': ['g-twentieth-life', 'rares(); U.show("rares")', 5000],
+  'a-rare': ['g-twentieth-life', 'rares(); U.show("rares"); TE.rarepage.card(S.rares[6].u)', 5000],
   'tab-you': ['late', 'U.show("you")', 3500],
   'guide-toads': ['late', 'U.show("guide")', 3500],
   'guide-odd': ['late', 'page("odd|flies")', 3500],
   'guide-cards': ['late', 'page("post|card")', 3500],
-  'guide-rares': ['g-twentieth-life', 'page("rare")', 4500],
+  'guide-rares': ['g-twentieth-life', 'rares(); page("rare")', 5000],
   title: ['late', '', 4500, false],
   'title-new': ['', '', 4500, false],
   egg: ['late', 'egg()', 7000],
@@ -168,7 +188,7 @@ const SCENES = {
   tarn: ['late', 'pond("tarn"); hour(.05)', 4000],
   planets: ['g-twentieth-life', 'eaten(4); hour(.85)', 5000],
   space: ['g-twentieth-life', 'eaten(10); S.flags.adrift = 1; TE.void.resume()', 6000],
-  inside: ['g-twentieth-life', 'S.galaxy = 2; hour(.55); g.recalc()', 5000],
+  inside: ['g-twentieth-life', 'S.galaxy = 2; TE.scene.moon.gone = false; hour(.55); g.recalc()', 5000],
   giants: ['g-the-giants', 'hour(.3)', 9000],
   box: ['g-twentieth-life', 'S.box.have = 1; g.recalc(); TE.box.open()', 5000]
 };
@@ -255,9 +275,10 @@ const { chromium } = require('playwright');
       croak: ['g-the-giants', 'S.cool = {}; TE.strip.croak()', 300, [100, 1200]],
       giants: ['g-the-giants', 'S.cool = {}; TE.strip.use("giga." + Object.keys(S.giga)[0])', 900, [100, 2500]],
       box: ['g-twentieth-life', 'S.box.have = 3; g.recalc(); TE.box.open()', 1500, [100, 1500, 2500]],
-      'last evening': ['late', 'TE.main.askMeta(); setTimeout(() => [...document.querySelectorAll("dialog[open] button")].find(b => /Lay/.test(b.textContent)).click(), 300)', 2500, [100, 2500, 3000]],
-      moon: ['mid8b', 'for (const m of g.ladder) S.marks[m.id] = 1; S.flags.ready = 0; S.run.stretch = 99; S.run.made = 7e27; S.life.made = 9e27; g.recalc(); Object.defineProperty(g, "isReady", { value: () => true }); TE.finale.play()', 3000, [100, 3000, 4000, 4000, 4000, 4000]],
-      earth: ['mid8b', 'eaten(9); S.flags.moonless = 0; for (const m of g.ladder) S.marks[m.id] = 1; S.run.stretch = 9999; S.run.made = 1e300; g.recalc(); Object.defineProperty(g, "isReady", { value: () => true }); TE.void.eat(); [...document.querySelectorAll("dialog[open] button")].find(b => /^Eat it$/.test(b.textContent.trim())).click()', 3000, [100, 4000, 5000, 6000, 6000, 6000]]
+      'last evening': ['late', 'TE.main.askMeta(); setTimeout(() => press(/Lay/), 300)', 1300, [100, 1500, 2500, 3000]],
+      hatching: ['late', 'S.flags.egg = 1; TE.main.hatch(S.body, "desert", 0)', 300, [100, 1000, 1500]],
+      moon: ['mid8b', 'S.flags.ready = 0; S.run.stretch = 99; S.run.made = 7e27; S.life.made = 9e27; g.recalc(); g.isReady = () => true; TE.finale.play(); pull()', 3000, [100, 3000, 3000, 3000, 3000, 4000, 4000]],
+      earth: ['mid8b', 'eaten(9); S.golden = 0; S.gild = { lv: 1, m: 100, told: 1 }; S.flags.came = 10; S.flags.moonless = 1; S.flags.ready = 0; S.flung = { at: S.life.secs - 9000, m: 0, w: 70 }; S.run.lift = g.stretchesTo(1e13) + 1; S.run.made = 1e200; g.recalc(); const again = setInterval(() => { TE.void.eat(); if (!document.querySelector("dialog[open]")) return; clearInterval(again); press(/^Eat it$/); pull(); }, 500)', 6000, [100, 4000, 5000, 6000, 6000, 6000, 6000]]
     };
     const tell = (ok, name, more = '') => (ok || bad++, console.log(`${ok ? 'ok ' : 'NO '} ${name.padEnd(13)} ${more}`));
     for (const [name, [save, js, ms, when]] of Object.entries(FILMS)) {
@@ -267,7 +288,8 @@ const { chromium } = require('playwright');
       for (const [i, t] of when.entries()) {
         await p.waitForTimeout(t);
         if (SHOTS) fs.writeFileSync(path.join(SHOTS, `odd-${name.replace(' ', '-')}-${i}a.png`), await shot(p));
-        n += await p.evaluate(() => { const { n } = TE.lost; LOST.go(); return LOST.back(n, 8000); });
+        n += process.env.NONE ? 1 : await p.evaluate(() => { const { n } = TE.lost; LOST.go(); return LOST.back(n, 8000); });
+        if (process.env.NONE) await p.waitForTimeout(700);
         if (name !== 'unpacking') await p.waitForTimeout(700);
         if (SHOTS) fs.writeFileSync(path.join(SHOTS, `odd-${name.replace(' ', '-')}-${i}b.png`), await shot(p));
         const [left, old] = await p.evaluate(() => [LOST.left(), Object.keys(LOST.seen)]);
@@ -277,6 +299,30 @@ const { chromium } = require('playwright');
       await p.waitForTimeout(3000);
       for (const l of [...(await p.evaluate(() => LOST.left())).map(l => 'at last empty: ' + l), ...(await p.evaluate(() => LOST.errors)).map(l => 'error: ' + l)]) says[l] = 1;
       tell(n >= when.length && !Object.keys(says).length, name, `lost ${when.length} times, ${n} times painted again`);
+      for (const l of Object.keys(says)) console.log('     ' + l);
+      await p.context().close();
+    }
+    // All the pages one after another, lost on each of them, and then all of them again: also what was put away when it happened has to be there
+    if (!names[1] || names.includes('pages')) {
+      const p = await open(['g-twentieth-life', 'rares(); for (const q of TE.data.TOADS.slice(0, 9)) S.giga[q.id] = { n: 1000, m: 500, o: 120, k: 4, lv: 2 }; for (const m of g.ladder) if (!S.cards.includes(m.id)) S.cards.push(m.id); eaten(3); U.show("guide")', 3000]), says = {};
+      const pages = await p.evaluate(() => ['pond', 'rares', 'genes', 'you', ...[...document.querySelectorAll('#chips button')].filter(b => !b.hidden).map(b => '#' + b.dataset.g)]);
+      const turn = async k => {
+        await p.evaluate(k => (k[0] === '#' ? (U.show('guide'), document.querySelector(`#chips [data-g="${k.slice(1)}"]`).click()) : U.show(k)), k);
+        await p.waitForTimeout(500);
+      };
+      for (const again of [0, 1])
+        for (const k of pages) {
+          await turn(k);
+          if (!again) await p.evaluate(() => { const { n } = TE.lost; LOST.go(); return LOST.back(n, 8000); });
+          await p.waitForTimeout(400);
+          const [left, old, none] = await p.evaluate(() => [LOST.left(), Object.keys(LOST.seen), LOST.none()]);
+          for (const l of left) says[`${k}: still empty${again ? ' when one comes back to it' : ''}: ${l}`] = 1;
+          for (const l of old) says[`${k}: from before: ${l}`] = 1;
+          for (const l of none) says[`${k}: nobody knows how to paint it again: ${l}`] = 1;
+          if (SHOTS) fs.writeFileSync(path.join(SHOTS, `page-${k.replace('#', '')}-${again}.png`), await shot(p));
+        }
+      for (const l of await p.evaluate(() => LOST.errors)) says['error: ' + l] = 1;
+      tell(!Object.keys(says).length, 'pages', pages.join(' '));
       for (const l of Object.keys(says)) console.log('     ' + l);
       await p.context().close();
     }
