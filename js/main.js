@@ -980,7 +980,7 @@
         const how = lasts(),
           there = cloud.doc && cloud.sent;
         if (how === 'yes' && !there && (lent || g.noKeys))
-          return `It is saved in this browser. ${g.noKeys ? 'Phones and tablets tidy' : 'Safari tidies'} up without asking, so take a copy now and then.`;
+          return `It is saved in this browser, unless this is a private window. ${g.noKeys ? 'Phones and tablets tidy' : 'Safari tidies'} up without asking, so take a copy now and then.`;
         if (how === 'yes') return `It is saved in this browser${there ? ' and to your account' : ''}. You can also take a copy.`;
         if (there) return 'It is saved to your account. You can also take a copy.';
         if (!how) return 'It is being put away.';
