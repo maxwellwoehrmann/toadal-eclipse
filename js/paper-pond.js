@@ -2728,6 +2728,7 @@
       shade: (c, w, h, s) => on || old.shade(c, w, h, s),
       light: () => (on && L) || old.light(),
       paper: () => (on ? g : null),
+      wet: () => [g, next].some(q => q && q.tasks.some(q => q[2])), // there is water to be cut yet
       // it was only there for one picture
       leave() {
         spend([g, next, was].flatMap(held));

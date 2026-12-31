@@ -1425,6 +1425,8 @@
     return r.width > 0 && r.right > 0 && r.bottom > 0 && r.left < root.innerWidth && r.top < root.innerHeight;
   };
   function papers({ id, hour }) {
+    const { bg } = TE.scene;
+    if (bg && bg.wet && bg.wet()) return false; // the pond itself goes first, or there would be the water of two hours on the table
     const all = PONDS[id].sheets(hour);
     all.forEach(n => TE.sheets.want(n, id === 'garden' && n.endsWith('-dusk') ? 'pond-' + n.replace('-dusk', '') + 0 : undefined));
     // you as well: he is laid down in the same frame

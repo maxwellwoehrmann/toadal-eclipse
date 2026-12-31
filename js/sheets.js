@@ -235,12 +235,14 @@
     }
     tidy();
   }
-  // The pond is dark, or it is somebody else's turn for a while: whoever is large and has not been cut from just now goes to bed at once.
+  // The pond is dark, and there is nobody in it any more (paper-lives.js). Whoever has lived there goes to bed at once, with all that was cut of him, and so does
+  // everybody else who is large and has not been needed just now.
   function hush() {
     for (const name in kept) {
       const q = kept[name];
-      if (q.pic && sizeOf(q.pic) > LARGE && beat - q.used > 1 && q.slot !== 'body') nap(name);
+      if (q.pic && sizeOf(q.pic) > LARGE && (DEAR.test(name) || beat - q.used > 1) && q.slot !== 'body') nap(name, DEAR.test(name));
     }
+    for (const list of [copies, pile]) for (const [key, q] of list) if (q.dear || list === copies) forget(key);
   }
   // Can that be laid down in this frame? Either it has been cut before, or the sheet is up. If not it is being got up.
   function handy(id, px, frame, units) {
