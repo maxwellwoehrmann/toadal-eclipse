@@ -1153,8 +1153,9 @@
     },
     sky(s, c, W, H, U) {
       const up = (1 - s.roof) * -U * (OUT.on ? 0.5 : 0.3), // paper goes away, and does not fade
-        thin = OUT.on ? 1 : s.roof,
-        still = s.time > 1.1 && s.roofed;
+        thin = OUT.on ? 1 : s.roof;
+      if (s.lost !== TE.lost.n) (s.lost = TE.lost.n), (s.roofed = null);
+      const still = s.time > 1.1 && s.roofed;
       OUT.above(s.mod, s.roof);
       // once they are all there it is one roof, and one picture
       if (s.time > 1.1 && !s.roofed && !OUT.late()) s.roofed = roofOf(s, W, U);

@@ -609,6 +609,7 @@
     if (q === spare) spare = null;
     while (q.todo.length) q.todo.shift()();
     s.bare = !q.full;
+    s.lost = TE.lost.n;
     return q.cv;
   };
   // o: { ice, pale, deep }, which colours. { cv, todo: what is still to be done to it }
@@ -698,10 +699,10 @@
     });
     return { cv, todo, full, key };
   }
-  // The ferns had not come yet when it froze. Now they have.
+  // The ferns had not come yet when it froze. Now they have. Or the whole sheet has gone (lost.js), and there is another one, with the same cracks.
   P.ferns = s => {
     if (on() && s.t > 0.3) veil('#47707c', 1); // white frost and a dark night behind the same number: it has to have strips of paper behind it
-    if (!s.bare || !on() || !S.has('acts1.frost.tl')) return;
+    if ((!s.bare && s.lost === TE.lost.n) || !on() || !S.has('acts1.frost.tl')) return;
     s.pane = P.pane(s);
     for (const q of [...s.pieces, ...s.lines]) q.done = false;
   };

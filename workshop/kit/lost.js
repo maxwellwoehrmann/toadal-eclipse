@@ -19,6 +19,7 @@ const SPY = () => {
   const L = (window.LOST = { held: false, now: 0, count: 0, after: false, seen: {}, empty: false, slow: 0, errors: [] });
   const from = () => new Error().stack.split('\n').filter(l => /js\//.test(l)).slice(0, 4).map(l => (l.match(/([\w-]+\.js:\d+)/) || [])[1]).join(' < ');
   const always = {},
+    blank = new WeakMap(),
     note = what => L.after && (L.seen[what + ' ' + from()] = 1);
   addEventListener('error', e => /ResizeObserver loop/.test(e.message) || L.errors.push(e.message)); // that one is always there, and nothing is wrong
   const err = console.error;
@@ -45,7 +46,7 @@ const SPY = () => {
   const alive = cv => (dead.delete(cv), used.add(cv));
   for (const k of ['width', 'height']) {
     const d = Object.getOwnPropertyDescriptor(H, k);
-    Object.defineProperty(H, k, { ...d, set(v) { d.set.call(this, v); dead.delete(this); used.delete(this); } });
+    Object.defineProperty(H, k, { ...d, set(v) { d.set.call(this, v); dead.delete(this); used.delete(this); blank.delete(this); } });
   }
   for (const k of ['fill', 'stroke', 'fillRect', 'strokeRect', 'fillText', 'strokeText', 'putImageData', 'clearRect']) {
     const f = C[k];
@@ -61,9 +62,12 @@ const SPY = () => {
       note('laid down');
       if (pic instanceof ImageBitmap) return;
     } else if (pic instanceof HTMLCanvasElement && !used.has(pic) && pic.width > 1) {
-      const who = from(); // a new one, but nobody has painted it. Some do that all the time
+      // A new one, but nobody has painted it, and that not only once. Some do that all the time
+      const who = from(),
+        n = (blank.get(pic) || 0) + 1;
+      blank.set(pic, n);
       if (!L.count) always[who] = 1;
-      else if (!always[who]) note('nothing on it');
+      else if (n > 2 && !always[who]) note('nothing on it');
     } else alive(this.canvas);
     return draw.call(this, pic, ...a);
   };
@@ -327,12 +331,13 @@ const { chromium } = require('playwright');
       for (const l of Object.keys(says)) console.log('     ' + l);
       await p.context().close();
     }
-    // Every ability of the giants, and one of each verb of the rares, lost in the middle of it. Five minutes, so it only comes if it is named
+    // Every ability of the giants, and one of each verb of the rares, lost in the middle of it. Five minutes, so it only comes if it is named: odd acts, or odd acts wood storm+frost
     if (names.includes('acts')) {
       const V6 = ['storm', 'frost', 'ember', 'moon', 'gold', 'moss'], says = {};
       const p = await open(['g-the-giants', 'rares(); S.auto.power = 0; S.lead = [S.rares[0].u]', 3000]), kinds = await p.evaluate(() => TE.data.TOADS.map(q => q.id));
       let n = 0;
-      for (const k of [...kinds, ...V6.map((v, i) => v + '+' + V6[(i * 2 + 1) % 6])]) {
+      const jobs = [...kinds, ...V6.map((v, i) => v + '+' + V6[(i * 2 + 1) % 6])], only = names.filter(n => jobs.includes(n));
+      for (const k of only.length ? only : jobs) {
         const on = await p.evaluate(async k => {
           const [a, b] = k.split('+'), key = b ? 'rare.' + S.rares[0].u : 'giga.' + a;
           if (b) S.rares[0].e = [a, b];
