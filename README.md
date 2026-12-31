@@ -3,7 +3,7 @@
 An idle game about toads and frogs. You are a toad. There is a fly.
 
 Open `index.html` in a browser. There is nothing to install or build, and it works from a folder on your computer as
-well as on the web. Your pond is saved in the browser. On claude.ai it is also saved to your account.
+well as on the web. Your pond is saved in the browser, in two places, because Safari forgets one of them when it is closed (`js/larder.js`).
 
 ## What is where
 
