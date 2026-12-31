@@ -4281,7 +4281,7 @@ seed = dice;
       const off = b ? Math.abs(a / b - 1) : Math.abs(a);
       if (!(off < 1e-9)) (wrong[what] = wrong[what] || []).push(`${where}: ${a} and not ${b}`);
     },
-    said = w => w.steps.map(o => [o.say, o.note, o.aside].join(' ')).join(' ');
+    said = w => w.steps.map(o => [o.say, o.note, o.aside, o.who].join(' ')).join(' ');
   let words = '',
     most = 0;
   for (const f of fs.readdirSync(dir))

@@ -59,7 +59,11 @@
       .join(' · ');
   }
   // Whoever had a hand in this one number (data.js, fx)
-  const by = (L, key, say) => names(L.filter(q => q.k === key && (q.op === 'x' ? has(q.v) : q.v)), say);
+  const by = (L, key, say) =>
+    names(
+      L.filter(q => q.k === key && (q.op === 'x' ? has(q.v) : q.v)),
+      say
+    );
   const also = (...a) => a.filter(Boolean).join(' ');
   // All the factors of one kind, put together by where they come from. The product of k is the product of what is in the ledger.
   function groups(L, key, g) {
@@ -76,28 +80,28 @@
         out.push({ say, note, aside, k: q.v });
       }
     }
-    for (const o of out) if (o.list) o.note = names(o.list);
+    for (const o of out) if (o.list) o.who = names(o.list);
     return out;
   }
-  // What a kind can do that nobody else can: what it is, the number that it goes by just now, and who has made it better at that
+  // What a kind can do that nobody else can: what it is, the number that it goes by just now, a remark, and who has made it better at that
   const rule = (id, g, n, L) => {
     const { state: S, derived: D } = g;
     return id === 'peeper'
-      ? ['Company', also(`${fmt(Math.max(0, n - 1))} other peepers, all of them talking.`, by(L, 'chorus.power'))]
+      ? ['Company', `${fmt(Math.max(0, n - 1))} other peepers, all of them talking.`, '', by(L, 'chorus.power')]
       : id === 'redeye'
-        ? ['It is night', by(L, 'redeye.night'), 'Its eyes are for that.']
+        ? ['It is night', '', 'Its eyes are for that.', by(L, 'redeye.night')]
         : id === 'bullfrog'
-          ? ['A varied diet', also(`${fmt(g.kinds())} kinds of odd fly in the field guide.`, by(L, 'bull.power'))]
+          ? ['A varied diet', `${fmt(g.kinds())} kinds of odd fly in the field guide.`, '', by(L, 'bull.power')]
           : id === 'dart'
-            ? ['You are what you eat', also(`${fmt(S.run.odd)} odd flies in this life.`, by(L, 'toxic.power'))]
+            ? ['You are what you eat', `${fmt(S.run.odd)} odd flies in this life.`, '', by(L, 'toxic.power')]
             : id === 'spadefoot'
               ? D.thunder
-                ? ['Awake', by(L, 'spade.rain'), 'It heard thunder.']
+                ? ['Awake', '', 'It heard thunder.', by(L, 'spade.rain')]
                 : ['Asleep in the mud', '', 'It is waiting for thunder.']
               : id === 'glass'
-                ? ['Left alone', also(`For ${TE.span(S.quiet)}.`, by(L, 'glass.power'))]
+                ? ['Left alone', `For ${TE.span(S.quiet)}.`, '', by(L, 'glass.power')]
                 : id === 'flying'
-                  ? ['Something to glide down', also(`${fmt(S.run.marks)} landmarks passed in this life.`, by(L, 'glide.power'))]
+                  ? ['Something to glide down', `${fmt(S.run.marks)} landmarks passed in this life.`, '', by(L, 'glide.power')]
                   : D.night || !D.toad[id].rule
                     ? ['The hour', '', D.night ? 'It comes up at night.' : 'It is underground.']
                     : ['Nobody is looking', '', 'It has come up to see whether you are still there.'];
@@ -120,7 +124,8 @@
           .join(', ') + '.'
       : '';
   }
-  // A chain of steps. Each has k, by which it multiplies, or plus, which it adds; v is what there is afterwards.
+  // A chain of steps. Each has k, by which it multiplies, or plus, which it adds; v is what there is afterwards. Under what it says there may be a note, a
+  // remark (aside), and the names of everybody who had a hand in it (who).
   function chain(first) {
     const out = [first],
       last = () => out[out.length - 1].v,
@@ -143,11 +148,11 @@
       { out, last, step } = chain({ say: `One ${T.name.toLowerCase()}`, note: 'A second, the day it moved in.', v: T.rate });
     groups(L, 'toad.' + id, g).forEach(step);
     const cheer = S.cheer.left > 0 && S.cheer.id === id ? D.add('cheer') || 1 : 1,
-      [say, note, aside] = rule(id, g, Math.round(d.n + g.giant(id).m) || 1, L);
-    step({ say, note, aside, k: d.rule / cheer });
+      [say, note, aside, who] = rule(id, g, Math.round(d.n + g.giant(id).m) || 1, L);
+    step({ say, note, aside, who, k: d.rule / cheer });
     step({ say: 'You have cheered it on', aside: 'For a moment.', k: cheer });
     step({ say: 'Doubled ' + often(own), note: `${fmt(d.own)} bought. The next time is at ${fmt(d.next)}.`, k: Math.pow(2, own) });
-    if (id !== 'goliath') step({ say: 'Moved rocks', note: also('By the goliath frogs.', by(L, 'goliath.power')), k: D.goliath });
+    if (id !== 'goliath') step({ say: 'Moved rocks', note: 'By the goliath frogs.', who: by(L, 'goliath.power'), k: D.goliath });
     step({ say: 'All toads', to: 'pond', k: D.x('pond') });
     step({ say: 'All flies', to: 'all', k: D.all });
     if (d.n) {
@@ -155,8 +160,15 @@
       out.push({ sub: true, say: 'So one of them catches', v: one });
       out.push({ say: `There ${d.n === 1 ? 'is' : 'are'} ${fmt(d.n)}`, note: crowd(g, id), k: d.n, v: one * d.n });
     } else out.push({ sub: true, say: 'There is only the giant left', v: 0 });
-    step({ say: 'Its giga frog', note: also(d.n || !D.clones || id === 'clawed' ? '' : `And ${fmt(D.clones)} copies by the clawed frogs.`, by(L, 'giga.power')), aside: 'And everybody who is in it.', gold: true, plus: d.giga });
-    step({ say: 'Out of the ice', note: id === 'wood' ? by(L, 'thaw.power') : '', aside: 'It keeps, and it gets better.', k: d.ice });
+    step({
+      say: 'Its giga frog',
+      note: d.n || !D.clones || id === 'clawed' ? '' : `And ${fmt(D.clones)} copies by the clawed frogs.`,
+      who: by(L, 'giga.power'),
+      aside: 'And everybody who is in it.',
+      gold: true,
+      plus: d.giga
+    });
+    step({ say: 'Out of the ice', aside: 'It keeps, and it gets better.', who: id === 'wood' ? by(L, 'thaw.power') : '', k: d.ice });
     return { steps: out, sum: d.total * d.ice, one: d.each };
   }
   // She catches nothing herself. So: how many young climb out of her in a minute, and what becomes of them.
@@ -170,7 +182,11 @@
       { out, last, step } = chain({ say: 'One Surinam toad', note: 'Young a minute, the day she moved in.', v: 1 });
     groups(L, 'birth.rate', g).forEach(step);
     const each = last();
-    step({ say: 'Half as many again, ' + often(own), note: `${fmt(d.own)} bought. The next time is at ${fmt(d.next)}.`, k: crowds(own) });
+    step({
+      say: 'Crowded ' + often(own),
+      note: `${fmt(d.own)} bought, and half as many young again each time. The next time is at ${fmt(d.next)}.`,
+      k: crowds(own)
+    });
     if (d.n) {
       const one = last();
       out.push({ sub: true, say: 'So one of them has', v: one });
@@ -179,7 +195,8 @@
     } else out.push({ sub: true, say: 'There is only the giant left', v: 0 });
     step({
       say: 'Her giga frog',
-      note: also(d.own || !D.clones ? '' : `And ${fmt(D.clones)} copies by the clawed frogs.`, by(L, 'giga.power')),
+      note: d.own || !D.clones ? '' : `And ${fmt(D.clones)} copies by the clawed frogs.`,
+      who: by(L, 'giga.power'),
       aside: 'And everybody who is on it.',
       gold: true,
       plus: big.n ? each * crowds(big.k) * (big.n * D.x('giga.power') + (d.own ? 0 : D.clones)) : 0
@@ -193,24 +210,40 @@
     return {
       steps: run([
         { say: 'Landmarks passed', note: `${fmt(S.run.marks)} in this life, ${pc(X.MARK_BONUS - 1)} each time.`, k: D.markBonus },
-        { say: 'Spawn', note: also(`${fmt(S.laid)} laid, ${pc(X.SPAWN_EACH + D.add('spawn.each'))} each.`, by(L, 'spawn.each', v => '+' + pc(v))), k: D.spawnBonus },
-        { say: 'Stretches', note: also(`${fmt(D.stretches)} of them, ${pc(X.STRETCH.bonus + D.add('stretch.power'))} each time.`, by(L, 'stretch.power', v => '+' + pc(v))), k: D.stretchBonus },
-        { say: 'Axolotls', note: also(`${fmt(S.axo)} of them, ${pc(X.AXOLOTL.bonus * D.x('axolotl.power'))} each time.`, by(L, 'axolotl.power')), k: D.axoBonus },
+        {
+          say: 'Spawn',
+          note: `${fmt(S.laid)} laid, ${pc(X.SPAWN_EACH + D.add('spawn.each'))} each.`,
+          who: by(L, 'spawn.each', v => '+' + pc(v)),
+          k: D.spawnBonus
+        },
+        {
+          say: 'Stretches',
+          note: `${fmt(D.stretches)} of them, ${pc(X.STRETCH.bonus + D.add('stretch.power'))} each time.`,
+          who: by(L, 'stretch.power', v => '+' + pc(v)),
+          k: D.stretchBonus
+        },
+        {
+          say: 'Axolotls',
+          note: `${fmt(S.axo)} of them, ${pc(X.AXOLOTL.bonus * D.x('axolotl.power'))} each time.`,
+          who: by(L, 'axolotl.power'),
+          k: D.axoBonus
+        },
         {
           say: S.golden || !S.gild.lv ? 'Golden toads' : 'The giga golden frog',
           gold: true,
           note: also(
             S.golden ? `${fmt(S.golden)} of them, ${pc(D.goldEach)} each.` : '',
-            S.gild.lv ? `${S.golden ? 'The giga golden frog adds' : 'It adds'} ${fmt(Math.round(X.GOLD.worth * S.gild.m * D.goldEach * 100))}%.` : '',
-            by(L, 'gold.each', v => '+' + pc(v))
+            S.gild.lv ? `${S.golden ? 'The giga golden frog adds' : 'It adds'} ${fmt(Math.round(X.GOLD.worth * S.gild.m * D.goldEach * 100))}%.` : ''
           ),
+          who: by(L, 'gold.each', v => '+' + pc(v)),
           k: D.goldenBonus
         },
         { say: 'Warts', note: `${fmt(D.warts)} of them, 1% each.`, k: D.wartBonus },
         { say: 'Moons you put back', note: `${fmt(S.moons)} of them, 50% each time.`, k: again },
         {
           say: 'Large things eaten',
-          note: also(`${fmt(D.eaten)} of them${S.galaxy ? `, in ${S.galaxy === 1 ? 'two' : fmt(S.galaxy + 1)} galaxies` : ''}, ${pc(D.add('meal.all'))} each time.`, by(L, 'meal.all', v => '+' + pc(v))),
+          note: `${fmt(D.eaten)} of them${S.galaxy ? `, in ${S.galaxy === 1 ? 'two' : fmt(S.galaxy + 1)} galaxies` : ''}, ${pc(D.add('meal.all'))} each time.`,
+          who: by(L, 'meal.all', v => '+' + pc(v)),
           k: D.moonBonus / again
         },
         ...groups(L, 'all', g),
@@ -223,9 +256,9 @@
   function you(g, L) {
     const { derived: D } = g,
       { out, step } = chain({ say: 'One fly', aside: 'There it was.', v: 1 });
-    step({ say: 'A better mouth', note: by(L, 'click'), k: (1 + D.add('click')) * D.x('click') });
+    step({ say: 'A better mouth', who: by(L, 'click'), k: (1 + D.add('click')) * D.x('click') });
     step({ say: 'All flies', to: 'all', k: D.all });
-    step({ say: 'Your share', note: also(`${pc(D.share)} of what the toads catch in a second.`, by(L, 'share', pc)), plus: D.perSecAll * D.share });
+    step({ say: 'Your share', note: `${pc(D.share)} of what the toads catch in a second.`, who: by(L, 'share', pc), plus: D.perSecAll * D.share });
     groups(L, 'hand', g).forEach(step);
     return { steps: out, sum: D.click };
   }
@@ -257,7 +290,8 @@
   const U = () => TE.ui,
     el = (...a) => U().el(...a),
     esc = t => U().esc(t),
-    num = v => (v > 0 && v < 0.1 ? String(+v.toPrecision(2)) : fmt(v));
+    num = v => (v > 0 && v < 0.1 ? String(+v.toPrecision(2)) : fmt(v)),
+    fine = v => (v >= 0.1 && v < 10 ? String(+v.toFixed(2)) : num(v)); // step by step, small numbers are followed more closely than under the count
   const share = k => (k >= 0.0995 ? Math.round(k * 100) + '%' : k >= 0.0005 ? (k * 100).toFixed(1) + '%' : k > 0 ? 'trace' : '');
   const TITLE = { pond: 'All toads', all: 'All flies', you: 'One catch of yours', led: 'Your rares' };
   // Those who catch little or nothing themselves, and are the reason for a good deal of it: who, what comes of it, a word about it, and where there is more
@@ -272,11 +306,21 @@
       D.goliath > 1 && { id: 'goliath', say: 'Goliath frogs', v: times(D.goliath), note: 'They move the rocks for all the others.' },
       D.clones > 0 && { id: 'clawed', say: 'Clawed frogs', v: '+' + fmt(D.clones), note: 'Copies, among every other kind.' },
       S.axo > 0 && { id: 'axolotl', say: 'Axolotls', v: times(D.axoBonus), note: 'For all flies.', to: 'all' },
-      D.goldenBonus > 1 && { id: 'golden', say: S.golden || !S.gild.lv ? 'Golden toads' : 'The giga golden frog', v: times(D.goldenBonus), note: 'For all flies.', to: 'all' }
+      D.goldenBonus > 1 && {
+        id: 'golden',
+        say: S.golden || !S.gild.lv ? 'Golden toads' : 'The giga golden frog',
+        v: times(D.goldenBonus),
+        note: 'For all flies.',
+        to: 'all'
+      }
     ].filter(Boolean);
   }
   function row(id) {
-    const n = el('button', 'eats', '<canvas></canvas><span class="t"><b></b> <small></small></span><small class="v"></small><b class="r"></b><span class="pips"><i></i></span><small class="no"></small>');
+    const n = el(
+      'button',
+      'eats',
+      '<canvas></canvas><span class="t"><b></b> <small></small></span><small class="v"></small><b class="r"></b><span class="pips"><i></i></span><small class="no"></small>'
+    );
     n.type = 'button';
     n.dataset.id = id;
     U().face(n.firstChild, id === 'you' ? TE.variants.me() || TE.game.state.body : id, 48, 42);
@@ -296,7 +340,11 @@
     abc = (a, b) => (a.id < b.id ? -1 : 1);
   function page(L) {
     order = list(TE.game).map(q => q.id);
-    const n = el('div', 'tally', '<h2></h2><p class="soft"></p><div class="everybody"></div><h3>And then, for everybody</h3><div class="shared"></div><h3>Who helps</h3><div class="helps"></div>');
+    const n = el(
+      'div',
+      'tally',
+      '<h2></h2><p class="soft"></p><div class="everybody"></div><h3>And then, for everybody</h3><div class="shared"></div><h3>Who helps</h3><div class="helps"></div>'
+    );
     n.children[2].append(...order.map(row));
     n.children[4].append(...['pond', 'all', 'you'].map(id => line(id, TITLE[id], id)));
     L.append(n);
@@ -319,7 +367,10 @@
       set(b.querySelector('.t small'), q.n ? fmt(q.n) : '');
       set(b.querySelector('.r'), share(k));
       set(b.querySelector('.v'), q.v > 0 ? num(q.v) : '');
-      set(b.querySelector('.no'), q.id === 'surinam' ? `No tongue. ${num(D.births * 60)} young a minute.` : q.v > 0 ? '' : 'Underground until it is dark.');
+      set(
+        b.querySelector('.no'),
+        q.id === 'surinam' ? `No tongue. ${num(D.births * 60)} young a minute.` : q.v > 0 ? '' : 'Underground until it is dark.'
+      );
       const bar = b.querySelector('.pips');
       bar.hidden = !(q.v > 0);
       bar.firstChild.style.setProperty('--w', (k * 100).toFixed(1) + '%');
@@ -356,17 +407,27 @@
     fill(id);
     open.d.scrollTop = 0;
   }
-  const few = (note, aside) => (note || aside ? `<small${note ? '' : ' class="aside"'}>${esc(note || aside)}${note && aside ? ` <i class="aside">${esc(aside)}</i>` : ''}</small>` : '');
-  const two = rows => `<div class="steps two">${rows.map(([say, v, note, aside]) => `<div class="step"><span>${esc(say)}</span><b>${esc(v)}</b>${few(note, aside)}</div>`).join('')}</div>`;
+  // A remark is a remark, and goes when there are to be fewer words (why.css)
+  const under = ({ note, aside, who }) =>
+    note || who
+      ? `<small>${[note && esc(note), aside && `<i class="aside">${esc(aside)}</i>`, who && esc(who)].filter(Boolean).join(' ')}</small>`
+      : aside
+        ? `<small class="aside">${esc(aside)}</small>`
+        : '';
+  const facts = rows =>
+    `<div class="steps facts">${rows.map(([say, v, note, aside]) => `<div class="step"><span>${esc(say)}</span><b>${esc(v)}</b>${under({ note, aside })}</div>`).join('')}</div>`;
   const go = (id, say) => `<p class="ask"><button type="button" class="quiet" data-to="${id}">${say}</button></p>`;
   // What is said at the top, and what comes after the sum
   function words(id, w) {
     const D = TE.game.derived,
-      part = v => share(D.income > 0 ? v / D.income : 0);
+      part = v => {
+        const k = D.income > 0 ? v / D.income : 0;
+        return k >= 0.0005 ? `That is ${share(k)} of everything.` : 'You would not notice.';
+      };
     if (id === 'you')
       return [
         `Worth ${num(w.sum)} flies.`,
-        `<h3>And if you are any good</h3>${two([
+        `<h3>And if you are any good</h3>${facts([
           ['It was sitting still', times(D.settled)],
           ['In a run, up to', times(1 + D.streakCap * D.streakStep)],
           ...(D.crit ? [['Now and then', '×5', `${+(D.crit * 100).toFixed(1)} times in a hundred.`]] : [])
@@ -378,39 +439,46 @@
       return [
         `${num(w.sum)} young a minute. She catches nothing herself.`,
         w.young.n
-          ? `<h3>And what becomes of them</h3>${two([
+          ? `<h3>And what becomes of them</h3>${facts([
               ['Here just now', fmt(w.young.n), '', 'They count as common toads, and nobody has told them otherwise.'],
-              ['What they catch, a second', num(w.young.v), w.young.v > 0 ? `That is ${part(w.young.v)} of everything.` : '']
+              ['What they catch, a second', num(w.young.v), w.young.v > 0 ? part(w.young.v) : '']
             ])}${open.from ? '' : go('common', 'The common toads')}`
           : ''
       ];
-    return [w.sum > 0 ? `${num(w.sum)} a second. That is ${part(w.sum)} of everything.` : 'Nothing, just now.', ''];
+    return [w.sum > 0 ? `${num(w.sum)} a second. ${part(w.sum)}` : 'Nothing, just now.', ''];
   }
   function rares() {
     const R = TE.game.rares,
       me = R.of(TE.game.state.me),
-      l = led(TE.game.ledger()).map(q => [`${q.who.m} is in charge of the ${many(q.id)}`, times(q.k), q.id === 'surinam' ? 'So many more young.' : '']);
+      l = led(TE.game.ledger()).map(q => [
+        q.id === q.who.k ? `${q.who.m} is in charge of the ${many(q.id)}` : `And of the ${many(q.id)}, being half one`,
+        times(q.k),
+        q.id === 'surinam' ? 'So many more young.' : ''
+      ]);
     if (me) l.push([`${me.m} is you`, '', '', 'That is a job as well.']);
-    return `<div class="top"><div><h2>${TITLE.led}</h2><p>All in all: ${times(1 + TE.album.worth())} for the pond.</p></div></div>${two(l)}<p class="soft">Whatever is in their blood counts as well, and is under their names in the other sums.</p>`;
+    return `<div class="top"><div><h2>${TITLE.led}</h2><p>All in all: ${times(1 + TE.album.worth())} for the pond.</p></div></div>${facts(l)}<p class="soft">Whatever is in their blood counts as well, and is under their names in the other sums.</p>`;
   }
   function chainOf(id) {
     const w = why(TE.game, id),
       toad = !TITLE[id],
       flat = id === 'pond' || id === 'all', // these are factors, and not flies
-      say = v => (flat ? times(v) : num(v)),
+      say = v => (flat ? times(v) : fine(v)),
       [top, after] = words(id, w);
     const one = o =>
       o.sub
         ? `<div class="step sub"><span>${esc(o.say)}</span><b></b><em>${say(o.v)}</em></div>`
-        : `<${o.to ? `button type="button" data-to="${o.to}"` : 'div'} class="step${o.gold ? ' gilt' : ''}"><span>${o.to ? `<u>${esc(o.say)}</u>` : esc(o.say)}</span><b>${o.k !== undefined ? times(o.k) : o.plus ? '+' + num(o.plus) : ''}</b><em>${say(o.v)}</em>${few(o.note, o.aside)}</${o.to ? 'button' : 'div'}>`;
+        : `<${o.to ? `button type="button" data-to="${o.to}"` : 'div'} class="step${o.gold ? ' gilt' : ''}"><span>${o.to ? `<u>${esc(o.say)}</u>` : esc(o.say)}</span><b>${o.k !== undefined ? times(o.k) : o.plus ? '+' + fine(o.plus) : ''}</b><em>${say(o.v)}</em>${under(o)}</${o.to ? 'button' : 'div'}>`;
     return `<div class="top">${flat ? '' : '<canvas></canvas>'}<div><h2>${esc(toad ? X.TOAD[id].many : TITLE[id])}</h2><p>${top}</p></div></div><div class="steps">${w.steps.map(one).join('')}${
-      Math.abs(w.rest) > 1e-6 ? `<div class="step"><span>Something that this page has not been told about</span><b>${times(1 / (1 + w.rest))}</b><em>${say(w.sum)}</em></div>` : ''
+      Math.abs(w.rest) > 1e-6
+        ? `<div class="step"><span>Something that this page has not been told about</span><b>${times(1 / (1 + w.rest))}</b><em>${say(w.sum)}</em></div>`
+        : ''
     }<div class="step total"><span>${id === 'surinam' ? 'All of them, a minute' : toad ? 'All of them, a second' : id === 'you' ? 'One catch' : 'Together'}</span><b></b><em>${say(w.sum)}</em></div></div>${after}`;
   }
   // Every number changes where it is. A button that is taken away under a finger has not been pressed.
   function patch(a, b) {
-    if (a.nodeType === 3) return b.nodeType === 3 && ((a.nodeValue !== b.nodeValue && (a.nodeValue = b.nodeValue)), true);
-    if (a.nodeName !== b.nodeName || a.childNodes.length !== b.childNodes.length || (a.className !== b.className && a.className !== 'why')) return false;
+    if (a.nodeType === 3) return b.nodeType === 3 && (a.nodeValue !== b.nodeValue && (a.nodeValue = b.nodeValue), true);
+    if (a.nodeName !== b.nodeName || a.childNodes.length !== b.childNodes.length || (a.className !== b.className && a.className !== 'why'))
+      return false;
     return a.dataset.to === b.dataset.to && [...a.childNodes].every((n, i) => patch(n, b.childNodes[i]));
   }
   function fill(id) {

@@ -65,7 +65,7 @@ dialog.whys { max-height: 86vh; max-height: 92dvh; }
 .why .step u { text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: var(--line); }
 .why .step.sub, .why .step.total { font-weight: 800; }
 .why .step.sub em, .why .step.total em { color: var(--ink); font-weight: 800; font-size: 16px; }
-.why .steps.two .step { grid-template-columns: minmax(0, 1fr) auto; }
+.why .steps.facts .step { grid-template-columns: minmax(0, 1fr) auto; }
 .why .step.total { border-top-width: 4px; }
 .why .steps + p { margin-top: 8px; }
 
