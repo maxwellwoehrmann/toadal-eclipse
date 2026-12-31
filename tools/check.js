@@ -1255,7 +1255,7 @@ seed = dice;
     share = () => g.recalc().share;
   S.up.share1 = 1;
   near(share(), 2 * X.SHARE, 'to eat with the family doubles it');
-  ok(X.UP.share1.does.includes(`adds ${200 * X.SHARE}% of what the toads catch`), 'as it says');
+  ok(X.UP.share1.does.includes(`start with ${200 * X.SHARE}% of what the toads make`), 'as it says');
   const bounce = g.derived.clickOn - own * g.derived.x('bounce.share');
   ok(Math.abs(bounce / (g.derived.click - own) - 0.2) < 0.02, 'a bounce still adds a fifth of that');
   // what a gene, a hat or a later improvement promises on top is true from the first catch of a life

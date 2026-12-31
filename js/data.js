@@ -404,7 +404,7 @@
       need: ['made', 30 * K],
       cost: 80 * K,
       fx: [p('share', 0.02)],
-      does: 'Each of your catches adds 2% of what the toads catch in a second, before anything else counts. A bounce adds a fifth of that.',
+      does: 'Your catches start with 2% of what the toads make in a second. A bounce adds a fifth of that.',
       joke: 'Everyone chews at once. It is a sound.'
     },
     {
@@ -484,7 +484,7 @@
       need: ['made', 200 * B],
       cost: 600 * B,
       fx: [p('share', 0.02)],
-      does: 'Each of your catches adds 2% more of what the toads catch in a second, before anything else counts.',
+      does: 'Your catches start with 2% more of what the toads make in a second.',
       joke: 'You carve.'
     },
     {
@@ -517,7 +517,7 @@
       need: ['made', Qi],
       cost: 3 * Qi,
       fx: [p('share', 0.025)],
-      does: 'Each of your catches adds 2.5% more of what the toads catch in a second, before anything else counts.',
+      does: 'Your catches start with 2.5% more of what the toads make in a second.',
       joke: 'The doctor used the word clutch.'
     },
     {
@@ -1610,7 +1610,7 @@
       at: [3, 2],
       from: ['fork'],
       fx: [p('share', 0.008)],
-      does: 'Each of your catches adds 0.8% more of what the toads catch in a second, before anything else counts.',
+      does: 'Your catches start with 0.8% more of what the toads make in a second.',
       joke: 'Elbows off the lily.',
       love: 2
     },
@@ -2225,7 +2225,7 @@
     {
       id: 'crown',
       name: 'A crown',
-      does: 'Each of your catches adds 3% more of what the toads catch in a second, before anything else counts.',
+      does: 'Your catches start with 3% more of what the toads make in a second.',
       fx: [p('share', 0.03)],
       joke: 'It was on the bank one morning. You have not asked whose.'
     },
