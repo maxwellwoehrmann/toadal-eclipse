@@ -81,7 +81,7 @@
     cv.anew = () => {
       const { post } = cv;
       paint(cv, w, h, fn);
-      if (post) post(cv);
+      if (post) post(cv), (cv.post = post);
     };
     if (TE.paperIcons.paint(cv, w, h, fn)) return;
     const d = Math.min(2, root.devicePixelRatio || 1);

@@ -144,6 +144,8 @@ const SPY = () => {
   L.back = async (from, ms = 15000) => {
     const end = performance.now() + ms;
     while (TE.lost.n === from && performance.now() < end) L.held && L.frames(1), await rest(30);
+    // It has been empty for two seconds, and nobody minds if somebody needs a few frames more to get his sheets up
+    for (let i = 0; i < 20 && !L.slow; i++) L.held && L.frames(1), await rest(30);
     L.after = true;
     return TE.lost.n - from;
   };
@@ -200,6 +202,8 @@ const SCENES = {
   box: ['g-twentieth-life', 'S.box.have = 1; g.recalc(); TE.box.open()', 5000]
 };
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
+// so many dots in a thousand may be others, because there is somebody in it who does something else by then
+const LIMIT = { giants: 3 };
 module.exports = { SPY, HELP, SCENES };
 if (require.main !== module) return;
 if (!dir) return console.log('node workshop/kit/lost.js <edition folder> [scene ..]\n' + Object.keys(SCENES).join(' '));
@@ -251,16 +255,20 @@ const { chromium } = require('playwright');
     await p.evaluate(() => (LOST.hold(true), LOST.settle()));
     const none = await shot(p);
     // a small picture that is painted again has to look as it did, and some have been waiting for that (a sheet has come since)
-    await p.evaluate(() => (document.querySelectorAll('canvas').forEach(cv => cv.anew && cv.anew()), LOST.settle(3)));
+    const small = () => p.evaluate(() => (document.querySelectorAll('canvas').forEach(cv => cv.anew && cv.anew()), LOST.settle(3)));
+    await small();
     const A = await shot(p);
+    // and twice, because what has been put on top of it may only come back once
+    await small();
+    const twice = await other(p, A, await shot(p));
     let n = 0;
     for (let i = 0; i < TIMES; i++) n += await p.evaluate(() => { const { n } = TE.lost; LOST.go(); return LOST.back(n); });
     await p.evaluate(() => LOST.settle(10));
     const B = await shot(p), same = await other(p, none, A), r = await other(p, A, B), left = await p.evaluate(() => LOST.left()), old = await p.evaluate(() => Object.keys(LOST.seen));
     await p.evaluate(() => (LOST.hold(false), LOST.rest(1200)));
-    const errors = await p.evaluate(() => LOST.errors), fine = n >= TIMES && r.much < same.much * 2 + 1.5 && !left.length && !old.length && !errors.length;
+    const errors = await p.evaluate(() => LOST.errors), fine = n >= TIMES && r.much <= Math.max(LIMIT[name] || 0.3, same.much) && twice.much < 0.1 && !left.length && !old.length && !errors.length;
     if (!fine) bad++;
-    console.log(`${fine ? 'ok ' : 'NO '} ${name.padEnd(13)} not the same: ${r.much.toFixed(2)} in a thousand (without a loss ${same.much.toFixed(2)})${r.at && !fine ? ' at ' + r.at.join() : ''}${n < TIMES ? ' NOT NOTICED' : ''}`);
+    console.log(`${fine ? 'ok ' : 'NO '} ${name.padEnd(13)} not the same: ${r.much.toFixed(2)} in a thousand (without a loss ${same.much.toFixed(2)})${r.at && r.much > 0.1 ? ' at ' + r.at.join() : ''}${twice.much ? `, twice ${twice.much.toFixed(2)} at ` + twice.at.join() : ''}${n < TIMES ? ' NOT NOTICED' : ''}`);
     for (const l of left) console.log('     still empty:', l);
     for (const l of old.slice(0, 12)) console.log('     from before:', l);
     for (const l of errors) console.log('     error:', l);
