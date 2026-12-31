@@ -785,6 +785,7 @@
     g.recalc();
     if (!D.canMeta || (TE.finale && TE.finale.on)) return;
     const first = !S.life.metas;
+    if (TE.paperLives) TE.paperLives.soon();
     U.sheet(
       `<h2>${first ? 'Start again?' : 'Again?'}</h2><p>You lay <b>${fmt(D.spawnNow)} spawn</b>, and wake up as an egg.</p><p>You lose your flies, your toads, ${Object.keys(S.giga).length > D.add('giga.keep') ? (D.add('giga.keep') ? 'all but one of your giga frogs, ' : 'giga frogs included, ') : ''}your improvements${S.run.king ? `, your king${S.run.queen ? ' and queen' : ''}` : ''} and the length of your tongue. You keep your spawn and genes, ${S.rares.length ? `your rare frogs${S.eggs.length ? ' and what is in the nest' : ''}, ` : ''}${S.axo ? 'your axolotls, ' : ''}${S.golden ? 'your golden toads, ' : ''}${S.gild.lv ? 'the giga golden frog, ' : ''}${S.life.eclipses ? 'what is in your stomach and what it does for you, ' : ''}your hats and warts, everything you have licked, and anything your tongue has learned to do.${first ? ' Gerald says he will wait.' : ''}</p>`,
       first ? 'Lay the spawn' : `Lay ${fmt(D.spawnNow)} spawn`,

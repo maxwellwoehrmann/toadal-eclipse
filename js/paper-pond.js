@@ -307,8 +307,14 @@
   P.kit = { PONDS, LAMP, lerp, clamp, make, solid, rgb, hex, edgeOf, paint, sheet, trace, D, stamp, place };
   // Two hours are kept at a time, so that the next can come while this one is there: morning and evening share a place, and so do noon and night.
   const slotOf = (name, h) => 'pond-' + name.replace('-' + h, '') + (ORDER.indexOf(h) % 2);
-  const here = (pond, h) => PONDS[pond].sheets(h).every(TE.sheets.ready);
   const fetch = (pond, h) => PONDS[pond].sheets(h).forEach(n => TE.sheets.want(n, n.endsWith('-' + h) && !PONDS[pond].loose ? slotOf(n, h) : undefined));
+  // The water is one very large sheet. Five pictures are cut from it, and then nobody needs it until the pond has another size or another hour. Whatever else
+  // there is of an hour comes from the others. wet: only that one, or only those. They may be asleep (sheets.js), and then somebody has to get them up first.
+  const waterOf = (pond, h) => TE.sheetTable.things[PONDS[pond].water(h)].in,
+    papers = (pond, h, wet) => PONDS[pond].sheets(h).filter(n => (n === waterOf(pond, h)) === !!wet),
+    here = (pond, h, wet) => papers(pond, h, wet).every(TE.sheets.awake),
+    rouse = (pond, h) => PONDS[pond].sheets(h).forEach(TE.sheets.wake);
+  Object.assign(P.kit, { waterOf, papers });
 
   /* ---------- one pond, at one size ---------- */
   const STEPS = 48; // so many between two hours
@@ -396,7 +402,7 @@
       }
     ]);
     tall.forEach((box, i) => g.tasks.push([S, () => done(6 + i, g.kind.tall.cut(box, g, list, h))]));
-    for (let i = 0; i < 5; i++) g.tasks.push([S, () => done(i + 1, waterSheet(g, h, i))]);
+    for (let i = 0; i < 5; i++) g.tasks.push([S, () => done(i + 1, waterSheet(g, h, i)), true]);
     return S;
   }
   // One sheet of water. It can slide to both sides without showing its ends, and it only goes as far down as it is seen.
@@ -451,9 +457,11 @@
   function work(g, n, ms = 6) {
     const t0 = root.performance.now();
     while (n-- > 0 && g.tasks.length) {
-      const i = Math.max(0, g.tasks.findIndex(([S]) => here(g.pond, S.h)));
-      if (!here(g.pond, g.tasks[i][0].h)) return;
-      g.tasks.splice(i, 1)[0][1]();
+      const i = g.tasks.findIndex(([S, , wet]) => here(g.pond, S.h, wet));
+      if (i < 0) return papers(g.pond, g.tasks[0][0].h, g.tasks[0][2]).forEach(TE.sheets.wake);
+      const [S, cut, wet] = g.tasks.splice(i, 1)[0];
+      cut();
+      if (wet && !g.tasks.some(q => q[2] && q[0] === S)) TE.sheets.nap(waterOf(g.pond, S.h), true);
       if (n < 99 && root.performance.now() - t0 > ms) return;
     }
   }
@@ -719,13 +727,21 @@
     return { cv, x, y };
   }
   // id without its hour. z: dots for one unit. shade: what lies under it, [id, alpha], in the same picture
-  function bit(id, frame, z, shade) {
+  // c: whoever paints on that can wait for a moment, if there has never been one of these (later in sheets.js).
+  const BARE = { cv: make(1, 1), x: 0, y: 0 };
+  function bit(id, frame, z, shade, c) {
     const { a, b, k } = P.now.q,
       n = b ? Math.round(k * 12) : 0,
       key = id + '#' + frame + '@' + z.toFixed(3) + (shade ? 's' : ''),
       at = a + (n ? b + n : ''),
       had = bits.get(key);
     if (had && (had.at === at || budget <= 0)) return had.pic;
+    // The sheet of the coming hour may still be asleep, and then the leaf waits for a moment in the light that it has.
+    if (had || c) {
+      const lies = [n < 12 && id + '@' + a, n && id + '@' + b, shade && shade[0]].find(q => q && TE.sheets.has(q) && !TE.sheets.handy(q, z, frame, 1));
+      if (lies && had) return had.pic;
+      if (lies && TE.sheets.later(TE.sheetTable.things[lies].in, c)) return BARE;
+    }
     const one = h => {
       const q = TE.sheets.cut(id + '@' + h, z, frame, 1);
       if (!q || !shade) return q;
@@ -796,7 +812,7 @@
       put(c, q, x, y, dpr, s, now.a);
       return true;
     }
-    const q = bit(id, f, z, [under, W.shadow]);
+    const q = bit(id, f, z, [under, W.shadow], c);
     if (!q) return false;
     put(c, q, x, y, dpr, s);
     return true;
@@ -1338,10 +1354,13 @@
     return v < 0 || v > 0.26 ? '' : v < 0.06 || v > 0.19 ? 'low' : 'shut';
   }
   // Everything scene.js knows about her. Says no if there is something that has not come yet, and then she is painted as she was.
+  TE.sheets.slow('moon-acts');
   P.face = (c, S, W, H, U) => {
     if (!P.now || !TE.sheets.has('moon.eye.l')) return false;
-    const act = S.moon.act;
+    let { act } = S.moon;
     if (TE.game.derived.reach >= NOTICE || act || game().life.eclipses || (S.moon.how && S.moon.how.red)) TE.sheets.want('moon-acts');
+    // she does it as soon as she has got her things out, which is three frames later
+    if (act && act !== 'rock' && TE.sheets.has('moon.' + act) && !TE.sheets.wake('moon-acts')) act = '';
     const dpr = P.now.dpr,
       x = S.moon.x * W,
       y = S.moon.y * H,
@@ -2337,6 +2356,7 @@
         setOf(next, q.a);
         if (q.b && q.k > 0.02) setOf(next, q.b);
         const n = next.tasks.length;
+        if (n) rouse(next.pond, q.a); // somebody is waiting, so all of them at once
         // where frames are slow there are few of them, and somebody is waiting. The first one has enough to do as it is
         if (!g || !next.just) work(next, g ? Math.max(2, Math.round(gap / 16)) : 9999, Math.max(6, gap / 5));
         next.just = false;

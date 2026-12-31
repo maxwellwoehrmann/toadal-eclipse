@@ -12,10 +12,12 @@
     T = () => TE.sheetTable;
   const FOLDER = 'sheets/',
     MB = 1048576,
-    PLAIN = {};
+    PLAIN = {},
+    LOOSE = root.location && root.location.protocol === 'file:', // opened from a folder, where everything can only be had as a picture
+    APPLE = /^Apple/.test((root.navigator && root.navigator.vendor) || '');
 
   /* ---------- fetching them ---------- */
-  const kept = {}, // by name: { pic: the sheet, unpacked, tries, slot, turn: how many had been asked for before }
+  const kept = {}, // by name: { pic: the sheet, unpacked, bed: the same while it is asleep, used: in which beat, tries, slot, turn: how many had been asked for before }
     told = [];
   let off = false,
     dots = 0,
@@ -70,20 +72,21 @@
     q.turn = ++asked;
     if (slot && !(q.slot && rank(slot) < rank(q.slot))) q.slot = slot; // it may have been there before anybody knew what for
     kept[name] = q;
-    if ((q.pic || (fresh && two)) && q.n < best && !(q.finer >= best)) bring(name, q, (q.finer = best)); // the coarse one will do until then
-    if (!q.pic || q.n < best) waits++;
+    if ((here(q) || (fresh && two)) && q.n < best && !(q.finer >= best)) bring(name, q, (q.finer = best)); // the coarse one will do until then
+    if (!here(q) || q.n < best) waits++;
     if (fresh) bring(name, q, q.n);
     else clear(slot);
   }
   function clear(slot) {
     if (!slot) return;
-    const here = Object.keys(kept).filter(n => kept[n].slot === slot && kept[n].pic);
-    here.sort((a, b) => kept[b].turn - kept[a].turn);
-    for (const n of here.slice(1)) drop(n);
+    const all = Object.keys(kept).filter(n => kept[n].slot === slot && here(kept[n]));
+    all.sort((a, b) => kept[b].turn - kept[a].turn);
+    for (const n of all.slice(1)) drop(n);
   }
   // Unpacking a large one takes a tenth of a second. If it is fetched as data the browser does that on the side, and nobody notices. Out of
-  // a folder it can only be had as a picture, and then everything stands still for that long, once. Either way it stays unpacked: otherwise
-  // that would be done by whichever frame needs it first, and again later on.
+  // a folder it can only be had as a picture, and then everything stands still for that long, once. In Safari it is the other way round: there it is the
+  // data that everything stands still for, and a picture is unpacked on the side. Either way it stays unpacked for as long as it is in use: otherwise that
+  // would be done by whichever frame needs it first.
   const packed = {}, // by file: a promise of what has come through the air, still pressed
     pack = (file, o) => {
       if (!packed[file]) {
@@ -92,25 +95,33 @@
       }
       return packed[file];
     },
+    // a picture that has come, and that nobody has unpacked yet
+    links = {},
+    framed = src =>
+      new Promise((ok, no) => {
+        const img = new Image();
+        img.onload = () => ok(img);
+        img.onerror = no;
+        img.src = src;
+      }),
+    folded = file => (LOOSE ? framed(file) : pack(file).then(b => framed(links[file] || (links[file] = URL.createObjectURL(b)))).catch(() => framed(file))),
     asData = file => pack(file).then(b => root.createImageBitmap(b)),
-    asPicture = file => {
-      const img = new Image();
-      img.src = file;
-      return img.decode().then(() => (root.createImageBitmap ? root.createImageBitmap(img) : img));
-    },
-    unpack = file => (root.createImageBitmap && location.protocol !== 'file:' ? asData(file).catch(() => asPicture(file)) : asPicture(file));
+    asPicture = file => folded(file).then(img => img.decode().then(() => (root.createImageBitmap ? root.createImageBitmap(img) : img))),
+    unpack = file => (!root.createImageBitmap || LOOSE ? asPicture(file) : APPLE ? asPicture(file).catch(() => asData(file)) : asData(file).catch(() => asPicture(file)));
   function bring(name, q, n) {
-    unpack(FOLDER + T().sheets[name][n][0]).then(
+    const file = FOLDER + T().sheets[name][n][0],
+      lies = lazy.has(name) && !q.hurry && !LOOSE;
+    (lies ? folded(file) : unpack(file)).then(
       pic => {
-        if (kept[name] !== q || (q.pic && q.n >= n)) return pic.close && pic.close(); // nobody wants it any more, or it has been asked for again
-        if (q.pic) {
-          // this is the finer one, and everything that has been cut out of the other is cut again
-          if (q.pic.close) q.pic.close();
-          for (const [key, s] of pile) if (s.of === name) forget(key);
-        }
-        q.pic = pic;
+        if (kept[name] !== q || (here(q) && q.n >= n)) return pic.close && pic.close(); // nobody wants it any more, or it has been asked for again
+        // this may be the finer one, and then everything that has been cut out of the other is cut again
+        if (here(q)) clearOut(name, q);
+        q.pic = lies ? null : pic;
+        q.bed = lies ? pic : null;
+        q.used = beat;
         q.n = n;
         clear(q.slot);
+        if (q.hurry) wake(name);
         tell(name);
       },
       // Nobody asks twice, so it goes on trying by itself: after two seconds, four, eight, and then every half a minute. Until then they are
@@ -119,15 +130,117 @@
     );
   }
   function drop(name) {
-    const { pic } = kept[name];
+    const q = kept[name];
     delete kept[name];
-    if (pic.close) pic.close();
-    for (const [key, s] of pile) if (s.of === name) forget(key);
+    clearOut(name, q);
   }
+  // It goes, and so does everything that has been cut from it.
+  function clearOut(name, { pic }) {
+    if (pic && pic.close) pic.close();
+    for (const list of [pile, copies]) for (const [key, s] of list) if (s.of === name) forget(key);
+  }
+
+  /* ---------- asleep ---------- */
+  // Unpacked a sheet takes thirty times the room it takes pressed, and hardly anybody is at work on more than a dozen at once. A tablet has not got the room for
+  // the other ninety, and its browser gives up painting altogether. So whichever has not been cut from for a while is put to bed: it lies there pressed, as a
+  // picture that nobody has unpacked, and what has been cut out of it stays where it is. It still counts as being here, has() and ready() say yes.
+  // wake(name) gets it up again on the side, in a few frames. Whoever knows that he is going to cut says so beforehand, or asks whether he can, handy(), and
+  // does something else for as long as he cannot. If somebody cuts from one that is asleep all the same, he gets the right picture, but that frame has to wait.
+  const here = q => !!q.pic || !!q.bed,
+    NAP = 9, // seconds in which nobody has cut from it,
+    REST = 45, // and from one that is not large
+    LARGE = 7 * MB,
+    // So much may lie about without anybody being at work on it. A screen that one touches belongs to something with little room; on a desk there is plenty.
+    TOUCHED = ((root.navigator && root.navigator.maxTouchPoints) || 0) > 0,
+    ROOMY = () => (phone() ? 45 : TOUCHED ? 90 : 240) * MB,
+    SMALL = MB, // for these it is not worth it
+    sizeOf = p => (p.width || 0) * (p.height || 0) * 4,
+    naps = { up: 0, down: 0, rushed: {} }; // for the tests
+  let beat = 0; // seconds, but only those in which somebody could see the pond
+  function wake(name) {
+    const q = kept[name];
+    if (!q) return want(name), false;
+    q.used = beat;
+    if (q.pic) return true;
+    if (!q.bed) q.hurry = true;
+    if (!q.bed || q.rises) return false;
+    const { n } = q,
+      up = (q.rises = {});
+    unpack(FOLDER + T().sheets[name][n][0]).then(
+      pic => {
+        if (q.rises === up) q.rises = null;
+        if (kept[name] !== q || q.pic || q.n !== n) return pic.close && pic.close();
+        q.pic = pic;
+        q.bed = null;
+        q.used = beat;
+        naps.up++;
+        if (q.calls) q.calls = tell(name);
+      },
+      () => setTimeout(() => q.rises === up && (q.rises = null), 1000)
+    );
+    return false;
+  }
+  // Somebody wants one that he cannot have just now. He is painted again when the next one comes. name: it is this one, and it is only asleep, so it is
+  // got up, and then he is asked again. Until then he paints the rest. c: what he paints on. If that is not to be seen he is going to keep it, and then
+  // nothing may be missing from it: later() says no, and it is cut there and then.
+  function later(name, c) {
+    if (c && !c.canvas.isConnected) return false;
+    waits++;
+    if (name && !wake(name) && kept[name].bed) kept[name].calls = true;
+    return true;
+  }
+  // These come through the air at once, but as nobody is going to need them for a while they go straight to bed: slow('lives').
+  const lazy = new Set(),
+    slow = (...names) => names.forEach(n => lazy.add(n));
+  // now: he who has just cut from it knows that nobody is going to do so for a long time.
+  function nap(name, now) {
+    const q = kept[name];
+    if (!q || !q.pic || !q.pic.close || q.lies || LOOSE) return;
+    const { pic, used } = q;
+    q.lies = true;
+    folded(FOLDER + T().sheets[name][q.n][0]).then(
+      img => {
+        q.lies = false;
+        if (kept[name] !== q || q.pic !== pic || (!now && q.used !== used)) return; // somebody has come for it after all
+        q.bed = img;
+        q.pic = null;
+        pic.close();
+        naps.down++;
+      },
+      () => (q.lies = false)
+    );
+  }
+  // Once a second somebody goes round. The one that has been lying about for longest goes to bed first, and only as long as there are too many out.
+  // You are always cut from a sheet of your own, and that one stays up with you.
+  function rounds() {
+    if (root.document.hidden) return;
+    beat++;
+    let all = 0;
+    const idle = [];
+    for (const name in kept) {
+      const q = kept[name],
+        b = q.pic ? sizeOf(q.pic) : 0;
+      all += b;
+      if (b > SMALL && beat - q.used > (b > LARGE ? NAP : REST) && q.slot !== 'body') idle.push([q.used, -b, name]);
+    }
+    idle.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (const [, b, name] of idle) {
+      if (all <= ROOMY()) break;
+      nap(name);
+      all += b;
+    }
+    tidy();
+  }
+  // Can that be laid down in this frame? Either it has been cut before, or the sheet is up. If not it is being got up.
+  function handy(id, px, frame, units) {
+    const name = T().things[id].in;
+    return !here(kept[name] || PLAIN) || !!kept[name].pic || pile.has(id + '#' + nth(T().things[id], frame) + '@' + px.toFixed(2) + (units || '')) || there(id, px, frame, units) || wake(name);
+  }
+  const awake = name => !off && !!kept[name] && !!kept[name].pic;
   // on(fn): fn(name) is called when a sheet has come, and without a name when all of them have been switched on or off. Whoever has kept a
   // picture made of the old drawings throws it away then.
   const on = fn => told.push(fn),
-    tell = name => told.forEach(fn => fn(name));
+    tell = name => void told.forEach(fn => fn(name));
   // What has to be there before anybody sees the pond, or the old drawings would flash up first. Whoever lays those down says so while the page is
   // being read: first('cast'), or a function that says it later, when the save is known: first(save => 'cast-L-' + save.body).
   const early = [];
@@ -141,6 +254,7 @@
         if (over || (names.some(n => !ready(n)) && !late)) return;
         over = true;
         fn();
+        setInterval(rounds, 1000);
         setTimeout(() => stock(save), 1200);
       },
       wait = names.length ? setTimeout(() => ((late = true), go()), 5000) : 0;
@@ -175,7 +289,7 @@
   const coming = id => {
     const name = T().things[id] ? T().things[id].in : id,
       q = kept[name];
-    return !off && !!q && !q.pic && !q.tries && performance.now() - q.since < 4000;
+    return !off && !!q && !here(q) && !q.tries && performance.now() - q.since < 4000;
   };
   // Is this the edition out of paper? Without a table there is nothing here but the old drawings, and nothing below is ever used.
   // Asked for hundreds of times a picture, so it is counted once and not every time.
@@ -186,7 +300,7 @@
     return !off && some;
   };
   // ready is handed to every() and the like, which put a number behind the name. So it knows of nothing but names.
-  const ready = name => !off && !!kept[name] && !!kept[name].pic,
+  const ready = name => !off && !!kept[name] && here(kept[name]),
     // and is it as fine as that? It is not, if a finer one is on its way
     sharp = (name, need, slot) => ready(name) && kept[name].n >= enough(T().sheets[name], need, slot),
     has = id => {
@@ -207,11 +321,18 @@
     scale = (t, size, units) => size / (units ? units * t.unit : t.px);
   // One picture, with its middle at x, y. z: pixels on the canvas for each pixel it was painted at.
   function lay(c, t, n, x, y, z) {
-    const { pic } = kept[t.in],
+    const q = kept[t.in],
+      pic = q.pic || rushed(t.in, q),
       d = which(T().sheets[t.in], t.in)[1],
       [sx, sy, w, h, ax, ay] = which(t.at, t.in)[n];
+    q.used = beat;
     z /= d;
     c.drawImage(pic, sx, sy, w, h, x - ax * z, y - ay * z, w * z, h * z);
+  }
+  function rushed(name, q) {
+    wake(name);
+    naps.rushed[name] = (naps.rushed[name] || 0) + 1;
+    return q.bed;
   }
   // Some things have one whole picture, and the others are only what is different, to be laid over it.
   function whole(c, t, n, x, y, z) {
@@ -246,9 +367,21 @@
       f = Math.hypot(m.a, m.b), // so many dots is a pixel here
       plain = !o.turn && !m.b && !m.c && m.a > 0 && Math.abs(m.a - m.d) < 1e-6,
       px = size * f,
-      near = plain && !o.grow ? px : Math.exp(Math.ceil(Math.log(px) / STEP) * STEP),
-      s = cut(id, near, o.frame, o.units),
-      cv = o.z ? TE.light.lit(s.key, s.cv, o.z, 1, 1, { paper: o.u === undefined ? 1 : o.u }) : s.cv;
+      t = T().things[id];
+    let near = plain && !o.grow ? px : Math.exp(Math.ceil(Math.log(px) / STEP) * STEP),
+      s = null;
+    if (!handy(id, near, o.frame, o.units)) {
+      // it is asleep. The way it was last time will do for three frames, and if there was no last time it comes three frames later
+      s = t.last && get(t.last);
+      if (s) near = t.near;
+      else if (later(t.in, c)) return;
+    }
+    if (!s) {
+      s = cut(id, near, o.frame, o.units);
+      t.last = s.key;
+      t.near = near;
+    }
+    const cv = o.z ? TE.light.lit(s.key, s.cv, o.z, 1, 1, { paper: o.u === undefined ? 1 : o.u }) : s.cv;
     c.save();
     if (near === px && plain) {
       // dot on dot
@@ -269,10 +402,16 @@
   // does, by day and by night, or he would be cut anew with every lick. That came to 8 MB on a telephone and to 79 on 1920 by 1080 at two dots
   // a pixel, because it goes by the number of dots: so that is what the room goes by as well. With all seventeen kinds, their young and flies in
   // every coat there is five times as much to lie about: 82 MB at 1280 by 800, 58 on a telephone. With less, pictures are thrown away and cut again.
-  const pile = new Map(); // by key: { cv, base: what it is a copy of, of: the sheet it is from, bytes }
-  const room = () => Math.min(160 * MB, Math.max(40 * MB, 100 * across() ** 2));
+  // A copy can be made again at any time, and nobody needs a sheet for it. A cut may have to wait until somebody has got one up. So the copies lie on a pile of
+  // their own, and it is they who go first: when nobody has wanted them for a few seconds, and when there is no room. In two hours of a pond with
+  // everybody in it that is four times fewer cuts than with one pile for all.
+  const pile = new Map(), // by key: { cv, base: what it is a copy of, free: it stays when that goes, of: the sheet it is from, bytes, used: in which beat, brief: nobody holds on to it }
+    copies = new Map(), // and so are these, but they all have a base
+    made = new WeakMap(), // by what they are copies of: their keys, so that nobody has to go through all of them
+    COPY = 8, // seconds in which nobody has wanted it
+    CUT = 150;
+  const room = () => Math.min((TOUCHED ? 130 : 160) * MB, Math.max(40 * MB, 100 * across() ** 2));
   let bytes = 0;
-  const copies = new WeakMap(); // by what they are copies of: their keys, so that nobody has to go through the whole pile for them
   // Somebody very large behind the pond is cut from the large sheets, and there can be fourteen of those: unpacked they would come to a hundred megabytes.
   // But he always has the same size, and he only wants the pieces he is made of. So he has a drawer of his own. As long as it is open everything that is cut
   // goes in there and not on the pile, and it is still there when the sheet has gone. from(drawer, fn): fn, while it is open. drawer.short: there was
@@ -290,14 +429,16 @@
     }
   }
   function letGo(name, slot = 'giant') {
-    if (kept[name] && kept[name].pic && kept[name].slot === slot) drop(name);
+    if (kept[name] && here(kept[name]) && kept[name].slot === slot) drop(name);
   }
   function get(key) {
     if (drawer && drawer.all.has(key)) return drawer.all.get(key);
-    const s = pile.get(key);
+    const s = pile.get(key) || copies.get(key);
     if (s) {
-      pile.delete(key);
-      pile.set(key, s);
+      const list = s.base ? copies : pile;
+      list.delete(key);
+      list.set(key, s);
+      s.used = beat;
     }
     return s;
   }
@@ -307,24 +448,53 @@
       return s;
     }
     s.bytes = s.cv.width * s.cv.height * 4;
-    pile.set(key, s);
-    if (s.base) {
-      if (!copies.has(s.base)) copies.set(s.base, new Set());
-      copies.get(s.base).add(key);
+    s.used = beat;
+    (s.base ? copies : pile).set(key, s);
+    if (s.base && !s.free) {
+      if (!made.has(s.base)) made.set(s.base, new Set());
+      made.get(s.base).add(key);
     }
     bytes += s.bytes;
-    for (const old of pile.keys()) {
-      if (bytes <= room() || old === key) break;
-      forget(old);
-    }
+    // whoever has only just been wanted is wanted again in the next frame, and goes last
+    for (const [list, age] of [
+      [copies, 2],
+      [pile, 2],
+      [copies, -1],
+      [pile, -1]
+    ])
+      for (const [old, q] of list) {
+        if (bytes <= room()) return s;
+        if (old === key || beat - q.used <= age) break;
+        forget(old);
+      }
     return s;
   }
   function forget(key) {
-    const s = pile.get(key);
-    pile.delete(key);
+    const s = pile.get(key) || copies.get(key);
+    (s.base ? copies : pile).delete(key);
     bytes -= s.bytes;
-    if (s.base && copies.has(s.base)) copies.get(s.base).delete(key);
-    for (const k of copies.get(s.cv) || []) if (pile.has(k) && pile.get(k).base === s.cv) forget(k);
+    if (s.base && made.has(s.base)) made.get(s.base).delete(key);
+    for (const k of made.get(s.cv) || []) if (copies.has(k) && copies.get(k).base === s.cv) forget(k);
+    if ((s.base || s.brief) && beat - s.used > 2) TE.draw.scrap(s.cv);
+  }
+  // It was only there for something else to be made of it.
+  function toss(key) {
+    if (drawer) return void drawer.all.delete(key);
+    const s = copies.get(key);
+    if (!s) return;
+    forget(key);
+    TE.draw.scrap(s.cv);
+  }
+  // The oldest lie at the front of either.
+  function tidy() {
+    for (const [list, age] of [
+      [copies, COPY],
+      [pile, CUT]
+    ])
+      for (const [key, s] of list) {
+        if (beat - s.used <= age) break;
+        forget(key);
+      }
   }
   // Making sixty pictures smaller in every frame costs more than copying them, so each is made as large as it is going to be, once, and kept.
   // px is size in real pixels. x and y say where its upper left corner is, seen from its middle, in whole dots, so that several pictures of
@@ -361,11 +531,14 @@
     const c = cv.getContext('2d');
     c.imageSmoothingQuality = 'high';
     whole(c, t, n, -x, -y, z);
-    return worn(put(key, { key, cv, x, y, of: t.in }), id, n, z * t.unit);
+    return worn(put(key, { key, cv, x, y, of: t.in, brief: t.in.startsWith('kin-') }), id, n, z * t.unit);
   }
+  // What cut() is going to call it, for whoever makes something out of it and may have done that already.
+  const keyOf = (id, px, frame, units) => id + '#' + nth(T().things[id], frame) + '@' + px.toFixed(2) + (units || '') + looks();
   // Is that lying there already, the way whoever is being painted just now wears it?
   function there(id, px, frame, units) {
-    return !!drawer || pile.has(id + '#' + nth(T().things[id], frame) + '@' + px.toFixed(2) + (units || '') + looks());
+    const key = keyOf(id, px, frame, units);
+    return !!drawer || pile.has(key) || copies.has(key);
   }
   // A rare one is cut like all the others of its kind, and dressed after that (paper-kin.js).
   const looks = () => (TE.paperKin ? TE.paperKin.now() : '');
@@ -474,15 +647,30 @@
     get roomy() {
       return !phone();
     },
-    later: () => void waits++, // somebody wants one that he cannot have just now. He is painted again when the next one comes
     on,
     first,
     soon,
     coming,
+    awake,
+    wake,
+    later,
+    nap,
+    slow,
+    handy,
+    naps,
+    keyOf,
+    // how much there is of everything, in bytes. For the tests
+    weigh() {
+      const o = { sheets: 0, cuts: 0, copies: 0, up: [], bed: [] };
+      for (const n in kept) kept[n].pic ? ((o.sheets += sizeOf(kept[n].pic)), o.up.push(n)) : kept[n].bed && o.bed.push(n);
+      for (const s of pile.values()) o.cuts += s.bytes;
+      for (const s of copies.values()) o.copies += s.bytes;
+      return o;
+    },
     start,
     draw,
     cut,
-    pile: { get, put, size: () => bytes }, // for the copies in another light
+    pile: { get, put, drop: toss, size: () => bytes }, // for the copies in another light
     ...{ newDrawer, from, letGo, there },
     puppet,
     shape,

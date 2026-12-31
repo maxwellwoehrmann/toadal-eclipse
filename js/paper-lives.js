@@ -30,6 +30,9 @@
   const NEED = ['lives', 'light-morning'],
     fetch = () => NEED.forEach(n => S.want(n));
   if (S) S.first(save => (save && save.flags && save.flags.egg ? NEED : []));
+  if (S) S.slow(...NEED);
+  // Somebody is thinking about it: it is going to be dark in a moment (main.js).
+  P.soon = () => S && S.any && NEED.forEach(S.wake);
 
   /* ---------- cutting ---------- */
   // Where the light does not fall, and where it does: a dark copy goes to the lower left, a pale one to the upper right. In pixels.
@@ -672,6 +675,7 @@
       P.asked = true;
       fetch();
     }
+    if (now || V.leaving || first >= 0) P.soon();
     if (first < 0) return;
     const t0 = first,
       q = V.hero;

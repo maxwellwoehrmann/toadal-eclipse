@@ -35,7 +35,9 @@
   const STEP = Math.log(1.1);
   function stamp(c, name, frame, x, y, px) {
     const m = c.getTransform(),
-      s = TE.sheets.cut(name, Math.exp(Math.round(Math.log(Math.max(2, px * Math.hypot(m.a, m.b))) / STEP) * STEP), frame);
+      long = Math.exp(Math.round(Math.log(Math.max(2, px * Math.hypot(m.a, m.b))) / STEP) * STEP);
+    if (!TE.sheets.handy(name, long, frame)) return; // it is asleep, and up again in three frames
+    const s = TE.sheets.cut(name, long, frame);
     if (!s) return;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(s.cv, Math.round(m.a * x + m.c * y + m.e) + s.x, Math.round(m.b * x + m.d * y + m.f) + s.y);

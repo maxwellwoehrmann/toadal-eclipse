@@ -97,6 +97,7 @@
     queue.delete(name);
     lent[slot] = { name, at: now };
     want(name, slot, fineness(id, much));
+    if (TE.sheets.ready(name)) TE.sheets.wake(name); // he may have been looked at a while ago. As long as he is, it stays up
   }
   function sweep() {
     const now = performance.now();
@@ -249,9 +250,19 @@
   function piece(h, part, frame, on, wide, lv = 0, limp) {
     const id = h.id + '.L.' + part;
     if (!has(id, frame)) return null;
-    let s = TE.sheets.cut(id, h.px, frame, 100);
-    if (wide && h.grow) s = wider(h, s);
-    if (h.warts && on !== undefined) s = dotted(h, s, on, lv, limp);
+    const grown = wide && h.grow ? 'g' + h.grow : '',
+      warty = h.warts && on !== undefined && h.A.warts && h.A.warts.places && has(h.id + '.L.wart');
+    // As soon as that is made nobody needs what it has been made of, and at his size that is a megabyte each time
+    let s = grown || warty ? pile().get(TE.sheets.keyOf(id, h.px, frame, 100) + grown + (warty ? 'w' + h.warts : '')) : null;
+    if (!s) {
+      s = TE.sheets.cut(id, h.px, frame, 100);
+      if (grown) s = wider(h, s);
+      if (warty) {
+        const plain = s;
+        s = dotted(h, s, on, lv, limp);
+        if (grown) pile().drop(plain.key);
+      }
+    }
     return { cv: lit(s.key, s.cv, h.z, 1), x: s.x, y: s.y, base: s.cv };
   }
   const pile = () => TE.sheets.pile,
@@ -272,17 +283,14 @@
       const k = 1 + grow * swell((j + s.y) / h.u);
       c.drawImage(s.cv, 0, j, w, 1, s.x * k - l, j, w * k, 1);
     }
-    return pile().put(key, { key, cv, x: l, y: s.y, of: s.of, base: s.cv });
+    return pile().put(key, { key, cv, x: l, y: s.y, of: s.of, base: s.cv, free: true });
   }
   // One wart for every achievement, always in the same place. on: 0 those on the body, 1 on the head, 2 on the arms. lv: how far the mouth is open, for
   // the head goes up with it. limp: which way his arms hang, if they do.
   function dotted(h, s, on, lv, limp) {
-    const W = h.A.warts;
-    if (!W || !W.places || !TE.sheets.has(h.id + '.L.wart')) return s;
-    const key = s.key + 'w' + h.warts,
-      old = pile().get(key);
-    if (old) return old;
-    const cv = canvas(s.cv.width, s.cv.height),
+    const W = h.A.warts,
+      key = s.key + 'w' + h.warts,
+      cv = canvas(s.cv.width, s.cv.height),
       c = cv.getContext('2d'),
       up = on === 1 ? h.A.heads[lv].eyes[0][1] - h.A.heads[0].eyes[0][1] : 0,
       grow = on === 1 ? 0 : (GROW * h.grow) / 8;
@@ -299,7 +307,7 @@
         y = (at[1] + up) * h.u - s.y;
       c.drawImage(q.cv, x + q.x * z, y + q.y * z, q.cv.width * z, q.cv.height * z);
     }
-    return pile().put(key, { key, cv, x: s.x, y: s.y, of: s.of, base: s.cv });
+    return pile().put(key, { key, cv, x: s.x, y: s.y, of: s.of, base: s.cv, free: true });
   }
 
   // What he remembers from one frame to the next. Portraits have none of it. Somebody in the pond has a memory of his own.
@@ -857,12 +865,15 @@
   // the whole pond looks up for the first time nobody waits for sixty pairs of scissors. A tongue waits for nobody.
   const CUTS = 3,
     LATE = 0.2,
+    WAKING = 0.6,
     cuts = { t: -1, n: 0 };
+  // The sheet with his faces may be asleep (sheets.js). Then he keeps the one he has until it is up, tongue or no tongue: that is a few frames.
   function patient(m, thing, frame, px) {
     const { t } = TE.scene,
       f = m.face;
     if (f && f.thing === thing && f.frame === frame && f.px === px) f.t = t;
     else if (TE.sheets.there(thing, px, frame, 100)) m.face = { thing, frame, px, t };
+    else if (f && !TE.sheets.handy(thing, px, frame, 100) && TE.sheets.there(f.thing, f.px, f.frame, 100) && t >= f.t && t - f.t < WAKING) return f;
     else {
       if (cuts.t !== t) Object.assign(cuts, { t, n: 0 });
       if (cuts.n >= CUTS && f && f.px === px && f.frame !== 'lick' && frame !== 'lick' && t >= f.t && t - f.t < LATE) return f;
@@ -880,8 +891,10 @@
     if (thin && m) m.front = V.t;
     let [thing, frame] = figure(id, pose, who, m, !thin && !of && tiny(id, long * dots), of);
     if (!has(thing, frame)) return false;
-    const px = snug(id, long * dots);
-    if (m && !thin && !pose.dangle) ({ thing, frame } = patient(m, thing, frame, px));
+    let px = snug(id, long * dots);
+    // Somebody on a page, or who has only just come: he is there as soon as his sheet is up
+    if (!(m && m.face) && !TE.sheets.handy(thing, px, frame, 100) && TE.sheets.later(T().things[thing].in, c)) return true;
+    if (m && !thin && !pose.dangle) ({ thing, frame, px } = patient(m, thing, frame, px));
     const u = px / 100,
       airs = who ? who.breath || 0 : 0,
       share = z && V.W ? clamp(x / V.W) : 1,
@@ -958,6 +971,7 @@
       dressed = !!(pose.cape || pose.holds), // only the large one has a place for that
       large = !!much && z !== 'far' && (dressed || much > TE.sheets.grain(most) * (z && !hero ? 1.25 : 1.05));
     if (large) lend(id, much);
+    if (large && !who && !hero && TE.sheets.ready(largeSheet(id)) && !TE.sheets.awake(largeSheet(id)) && TE.sheets.later(largeSheet(id), c)) return true;
     if (hero || large || !smallSheet(id) || (!z && most && size * dots > TE.sheets.grain(most) * 110)) {
       const k = hero || pose.whole ? size : size * PAGE;
       if (has(id + '.L.body')) return big(c, id, x, y, k, pose, dots, z, who);
@@ -1057,6 +1071,7 @@
     if (!has(name)) return false;
     const long = size * T().casts[id].fit;
     if (has(name + '.far') && long * dots < TE.sheets.grain(name + '.far') * 110) name += '.far';
+    if (!TE.sheets.wake(T().things[name].in) && TE.sheets.later(T().things[name].in, c)) return true;
     return TE.sheets.draw(c, name, x, y - ((p[2] || 0) * size) / 100, long, { units: 100, grow: true, keep: 1, frame: p[1], z, u: TE.scene.W ? clamp(x / TE.scene.W) : 1 });
   }
   // The heap of mud that two of them live in (mud in scene.js): one half of it behind him, the other one in front, and he is cut off where that
@@ -1318,9 +1333,17 @@
       kick = who && !wet && (who.hop > 1 || Math.abs(who.sqv || 0) > 4),
       far = set === '.P.' && tiny(id, long * dots),
       way = shut ? 'shut' : Math.abs(e.x) > 0.5 && Math.abs(e.x) > Math.abs(e.y) * 0.8 ? (e.x < 0 ? 'left' : 'right') : e.y < -0.5 ? 'up' : e.y > 0.6 ? 'down' : 'rest',
+      had = who && !only ? mind(who) : {},
       put = (thing, frame, dx = 0, dy = 0, k = 1) => {
         if (!has(thing, frame)) return;
-        const s = TE.sheets.cut(thing, px * k, frame, 100),
+        let long = px * k;
+        // Her sheet is asleep, so she stays as she is until it is up. What moves on her back can wait, and so can a page
+        if (!TE.sheets.handy(thing, long, frame, 100)) {
+          const f = had.lain;
+          if ((dx || !who) && TE.sheets.later(T().things[thing].in, c)) return;
+          if (f && TE.sheets.there(f[0], f[1], f[2], 100)) [thing, long, frame] = f;
+        } else if (who && !only && !dx) had.lain = [thing, long, frame];
+        const s = TE.sheets.cut(thing, long, frame, 100),
           cv = lit(s.key, s.cv, z, share);
         c.drawImage(cv, Math.round(dx * u) + s.x, Math.round(dy * u) + s.y);
         if (who && !only && !dx) sits(c, mind(who), { q: who, M: at.M, cv, x: s.x, y: s.y, up: 0, clear: c.globalAlpha < 0.95 });

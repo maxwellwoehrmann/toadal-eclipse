@@ -194,7 +194,7 @@
     if (V && V[3] < 0.004) return base; // it was made for this hour
     key += '|' + z + (V ? 'p' + Math.round(clamp(o.paper, 0, 1) * 4) : side) + base.width;
     let s = V ? TE.sheets.pile.get(key) : kept.get(key); // copies of paper lie with what they are copies of (sheets.js)
-    if (s) s.used = frame;
+    if (s && !V) s.used = frame; // on the pile they have their own way of counting
     if (s && s.base === base && s.fresh === o.fresh && (s.now === now || left <= 0)) return s.cv;
     if (!s && left <= -14) return base; // a great many at once: the rest get theirs in the next frame
     left--;

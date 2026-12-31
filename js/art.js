@@ -114,5 +114,11 @@
     c.drawImage(cv, px, py, pw, ph, x + px * kx, y + py * ky, pw * kx, ph * ky);
   }
 
-  TE.draw = { within, part, smooth, mirrored, blob, oval, line, mix, alpha, seeded, hexToRgb, TAU };
+  // This picture is over, and nobody is going to lay it down again. The browser would find that out by itself, but it takes its time, and keeps the room for
+  // it until then. One dot is left of it: whoever has held on to it after all paints nothing, and does not fall over it.
+  const scrap = cv => {
+    if (cv && cv.width * cv.height > 1) cv.width = cv.height = 1;
+  };
+
+  TE.draw = { within, part, smooth, mirrored, blob, oval, line, mix, alpha, seeded, hexToRgb, scrap, TAU };
 })(typeof window !== 'undefined' ? window : globalThis);
