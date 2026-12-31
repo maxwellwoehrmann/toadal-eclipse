@@ -229,8 +229,8 @@
     const at = head(c, TE.data.TOAD[u.who] ? u.who : 'you', size / 2, size * 0.42, size * 0.88, size * 0.74);
     if (!at) return false;
     const n = u.tier || 0,
-      r = size * 0.055,
       step = Math.min(size * 0.15, (size * 0.9) / Math.max(1, n)),
+      r = Math.min(size * 0.055, step * 0.41), // up to six are as large as each other. From nine on they would run into one long slit
       y = size * 0.9,
       xs = Array.from({ length: n }, (_, i) => size / 2 + (i - (n - 1) / 2) * step),
       // in shares of the picture, because some of the cards are smaller than they were painted

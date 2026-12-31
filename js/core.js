@@ -9,7 +9,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   function freshRun() {
-    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', since: 0, court: null, joined: {}, brings: '', pace: 0 };
+    return { made: 0, hand: 0, caught: 0, settled: 0, odd: 0, secs: 0, stretch: 0, lift: 0, marks: 0, croaks: 0, births: 0, eaten: 0, bestStreak: 0, king: '', queen: '', since: 0, court: null, joined: {}, brings: '', pace: 0, terms: 1 };
   }
   function freshState(now) {
     return {
@@ -19,6 +19,7 @@
       name: '',
       flies: 0,
       based: 0,
+      terms: 1, // what spawn is paid by: 0 in a pond that is older than the numbers of today (X.BEFORE). In S.run: what this life pays for a stretch, and what its toads catch
       run: freshRun(),
       life: {
         made: 0,
@@ -119,12 +120,19 @@
       LEGS = PLANETS.concat(X.WAY.on),
       LASTING = X.MARKS.concat(X.FAR), // to have licked these does something for good
       ears = {};
+    // Whoever comes back finds nothing worse than it was. A life that had begun goes on with the toads it knew and with what a stretch cost, and only the next one has those
+    // of today; and spawn is paid as it always was here, until there is another pond altogether (enter). An egg has not begun.
+    if (saved && saved.terms === undefined) {
+      S.terms = 0;
+      if (S.run.secs > 0 || S.run.made > 0) S.run.terms = 0;
+    }
     let dirty = true,
       since = 0,
       autoT = 0,
       achT = 0,
       asked = -1, // the last time that there were enough golden toads, as far as anybody has been told since the page was opened
       unseen = false,
+      alone = 0, // and for how long nobody has been there by then
       auto = false;
     const g = { state: S, derived: D, data: X, on, emit };
 
@@ -200,6 +208,7 @@
       mul = {};
       sum = {};
       for (const u of X.UPGRADES) if (owned(u)) apply(u.fx, 1, 'up', u);
+      if (!S.run.terms) apply(X.BEFORE.fx, 1, 'before', X.BEFORE);
       for (const q of X.GENES) if (S.genes[q.id]) apply(q.fx, S.genes[q.id], 'gene', q);
       for (const h of S.worn) if (X.HAT[h] && h !== 'boot') apply(X.HAT[h].fx, 1, 'hat', X.HAT[h]);
       if (S.hats.boot) apply(X.HAT.boot.fx, 1, 'hat', X.HAT.boot); // a boot is no use on your head, so it does not have to be there
@@ -392,7 +401,7 @@
     // What the nth stretch costs, if so many have been bought. Past the Moon it is a matter of where it gets you (X.ORBIT): on the way to the next one it is counted from
     // how many flies the last one took (S.flung.w), and up to there it is less and less.
     function stretchAt(n, bought) {
-      const plain = Math.log10(X.STRETCH.cost) + bought * Math.log10(X.STRETCH.grow),
+      const plain = Math.log10(X.STRETCH.cost) + bought * Math.log10(S.run.terms ? X.STRETCH.grow : X.BEFORE.grow),
         u = Math.log((X.STRETCH.start * Math.pow(D.ratio, n)) / LEGS[0]) / Math.log(X.WAY.leg);
       if (!S.course || !(u > 0)) return Math.pow(10, plain);
       const a = Math.min(S.course, X.ORBIT.legs.length) - 1,
@@ -1027,6 +1036,7 @@
       S.life.before = (S.life.before || 0) + S.life.made;
       S.life.made = 0;
       S.based = 0;
+      S.terms = 1;
       S.spawn = S.laid = 0;
       S.genes = {};
       S.axo = 0;
@@ -1075,7 +1085,7 @@
 
     /* ---------- the king, and a little later the queen ---------- */
     // How far this life has come, seen from this life: what a new one would pay, against all the spawn there ever was.
-    const ripe = () => (S.laid ? ((worth(S.life.made) - S.based) * x('spawn')) / S.laid : (S.run.made / X.META_AT));
+    const ripe = () => (S.laid ? ((worth(S.life.made) - S.based) * x('spawn')) / S.laid : (S.run.made / terms().at));
     // The queen waits for the second life: one new idea at a time. And for the king to have had some time to himself.
     const wanted = () =>
       S.run.court ? '' : !S.run.king ? 'king' : !S.run.queen && S.life.metas > 0 && S.run.secs - S.run.since >= X.RIPE.after ? 'queen' : '';
@@ -1126,10 +1136,11 @@
 
     /* ---------- metamorphosis ---------- */
     // Spawn is paid on every fly you have ever eaten, less what has been paid already, so only going further than before is worth anything.
-    const worth = made => (made < X.META_AT ? 0 : X.SPAWN.k * Math.pow(made / X.META_AT, X.SPAWN.pow));
+    const terms = () => (S.terms ? { at: X.META_AT, k: X.SPAWN.k } : X.BEFORE);
+    const worth = made => (made < terms().at ? 0 : terms().k * Math.pow(made / terms().at, X.SPAWN.pow));
     const spawnFor = made => Math.max(0, Math.floor((worth(made) - S.based) * x('spawn')));
-    // Flies ever eaten to get that much. Below META_AT there is none at all, however little is asked for.
-    const madeFor = spawn => X.META_AT * Math.max(1, Math.pow((spawn / x('spawn') + S.based) / X.SPAWN.k, 1 / X.SPAWN.pow));
+    // Flies ever eaten to get that much. Below that (META_AT) there is none at all, however little is asked for.
+    const madeFor = spawn => terms().at * Math.max(1, Math.pow((spawn / x('spawn') + S.based) / terms().k, 1 / X.SPAWN.pow));
     function metamorphose() {
       recalc();
       if (!D.canMeta) return false;
@@ -1275,7 +1286,7 @@
           if (loud) emit('lick', { id: 'you', n });
         }
       }
-      if (D.births) {
+      if (D.births && !(unseen && alone >= X.ALONE)) {
         const a = (S.acc.born || 0) + D.births * dt,
           w = Math.floor(a);
         S.acc.born = a - w;
@@ -1478,7 +1489,10 @@
       S.buffs = {};
       recalc();
       const rate = D.offRate;
-      for (let i = 0; i < n; i++) tick(dt, rate);
+      for (let i = 0; i < n; i++) {
+        alone = i * dt;
+        tick(dt, rate);
+      }
       unseen = false;
       for (let i = 0; i < Math.floor(t / 900) && S.life.caught >= 30; i++) {
         const s = spawnSpecial(friend());

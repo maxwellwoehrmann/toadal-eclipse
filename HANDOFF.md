@@ -74,6 +74,7 @@ Work was taken up again on 26 December, on `claude/wonderful-tesla-g16o6u`.
 node tools/check.js                      rules and numbers, about 17,000 checks, 15 s
 sh workshop/setup.sh                     once: puts the workshop where its scripts expect it, checks out first and paper beside it
 node workshop/kit/pace.js .              whole games by a bot: how long is the road to the Moon, 2 min
+node workshop/kit/fair.js .              the same bot: is everybody worth having, is there always something to do, what does a night away do, 3 min
 node workshop/kit/moons.js .             the same bot after the first Moon, up to the Earth: how long that takes and what it waits for, 2 min
 GAME=$PWD PORT=8160 node workshop/kit/serve.js &     serves a folder
 bash workshop/proto/suite.sh 8160 3      22 page tests in a real browser, about 4 min

@@ -196,10 +196,10 @@ const fresh = () => {
   ok(g.toadCost('common', m) <= S.flies && g.toadCost('common', m + 1) > S.flies, 'Most means most');
   ok(g.buyToad('common', m) && S.flies >= 0, 'buying the most never goes below nothing');
   ok(!g.metamorphose(), 'no metamorphosis before there is spawn');
-  g.gain(3e9);
+  g.gain(X.META_AT);
   g.recalc();
   const a = g.derived.spawnNow;
-  ok(a >= 9, 'spawn after a billion: ' + a);
+  ok(a === X.SPAWN.k, 'the first spawn: ' + a);
   S.axo = 2;
   ok(g.metamorphose() === a && S.spawn === a && S.laid === a, 'spawn is paid');
   ok(S.axo === 2, 'axolotls stay');
@@ -2723,6 +2723,95 @@ seed = dice;
   const drain = fs.readFileSync(J('ponds-a.js'), 'utf8');
   ok(/S\.moon\.x = lerp\(0\.64, 0\.79, clamp\(\(S\.W - 430\)/.test(fs.readFileSync(J('scene.js'), 'utf8')) && (drain.match(/moonAt\(\)/g) || []).length === 2 && !/[*-] 0\.79\b/.test(drain), 'the skyline follows the Moon');
 }
+// A pond that was there before the numbers of today (data.js, X.BEFORE): nothing in it is worse than it was, and what has changed comes with the next life, or not at all.
+{
+  const B = X.BEFORE,
+    close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.abs(b),
+    clone = o => JSON.parse(JSON.stringify(o)),
+    before = o => {
+      const q = clone(o);
+      delete q.terms;
+      delete q.run.terms;
+      return q;
+    },
+    later = B.fx.map(f => f[0].slice(5)),
+    make = (o = {}) => {
+      const g = fresh(),
+        S = g.state;
+      Object.assign(S.life, { metas: 3, caught: 900, secs: 9e3, made: 1e13 });
+      Object.assign(S.run, { made: 9e12, secs: 900, stretch: 40, lift: 2 });
+      S.based = 10 * Math.pow(1e12 / 8e8, 0.15);
+      S.laid = 40;
+      for (const id of later.concat('common', 'peeper')) S.toads[id] = 30;
+      Object.assign(S, o);
+      g.recalc();
+      return g;
+    };
+  ok(B.at <= X.META_AT && B.k >= X.SPAWN.k && B.grow <= X.STRETCH.grow && B.fx.every(f => f[2] >= 1), 'the numbers of before are kinder, or there would be no reason to keep them');
+  ok(later.length === 7 && later.every(id => X.TOAD[id]), 'they name toads that there are');
+  for (const course of [0, 3]) {
+    const now = make({ course, flung: { at: 0, m: 0, w: course ? 45 : 0 } }),
+      old = TE.createGame(before(now.state), 0),
+      where = course ? ', after the first Moon' : '';
+    old.recalc();
+    const S = old.state;
+    ok(S.terms === 0 && S.run.terms === 0 && now.state.terms === 1 && now.state.run.terms === 1, 'an old pond is known by what it does not say' + where);
+    if (!course) ok(close(old.stretchCost(), X.STRETCH.cost * Math.pow(B.grow, 40)), 'the next stretch costs what it did');
+    ok(old.stretchCost() <= now.stretchCost(), 'and no more than it would today' + where);
+    for (const [k, , v] of B.fx) {
+      const id = k.slice(5);
+      ok(close(old.derived.toad[id].each, now.derived.toad[id].each * v), `${id} catches what it did, in a life that has begun` + where);
+    }
+    ok(close(old.derived.toad.peeper.each, now.derived.toad.peeper.each), 'and the others are as they are' + where);
+    ok(old.derived.spawnNow === Math.floor(10 * Math.pow(1e13 / 8e8, 0.15) - S.based), 'spawn is paid as before' + where);
+    ok(close(old.madeFor(old.derived.spawnNow + 1), 8e8 * Math.pow((old.derived.spawnNow + 1 + S.based) / 10, 1 / 0.15)), 'and what the next one takes is reckoned the same way' + where);
+    // Tomorrow it is still the same life.
+    const again = TE.createGame(TE.loadText(TE.saveText(S)), 0);
+    again.recalc();
+    ok(again.state.run.terms === 0 && again.state.terms === 0 && again.stretchCost() === old.stretchCost() && close(again.derived.perSecAll, old.derived.perSecAll), 'and tomorrow as well' + where);
+    // The next life has what everybody has, only the spawn stays.
+    ok(old.metamorphose() > 0 && S.run.terms === 1 && S.terms === 0, 'the next life begins like any other, but for the spawn' + where);
+    ok(close(S.based, 10 * Math.pow(1e13 / 8e8, 0.15)), 'which goes on from where it was' + where);
+    S.toads.glass = 1;
+    old.recalc();
+    ok(!old.ledger().some(q => q.what === 'before'), 'and nobody has any old habits left' + where);
+  }
+  {
+    const g = make(),
+      egg = clone(g.state);
+    egg.run = { ...before(g.state).run, secs: 0, made: 0, stretch: 0, lift: 0 };
+    delete egg.terms;
+    const h = TE.createGame(egg, 0).state;
+    ok(h.terms === 0 && h.run.terms === 1, 'a life that has not begun is not an old one');
+    const first = TE.createGame(before({ ...g.state, based: 0, laid: 0, life: { ...g.state.life, metas: 0, made: 1e9 }, run: { ...g.state.run, made: 1e9 } }), 0);
+    first.recalc();
+    ok(first.derived.canMeta && first.derived.spawnNow === 10 && first.ripe() > 1, 'who was ready for the first egg still is');
+    ok(TE.createGame(null, 0).state.terms === 1, 'and a new pond is new');
+  }
+}
+
+// Something new for every kind that is there early: between a hundred million flies and ten quadrillion the next improvement is never more than eighty times as dear.
+for (const T of X.TOADS) {
+  const c = X.UPGRADES.filter(u => u.who === T.id && !u.royal && u.cost > 1e8).map(u => u.cost).sort((a, b) => a - b);
+  for (let i = 1; i < c.length && c[i - 1] < 1e16; i++) ok(c[i] / c[i - 1] <= 80, `${T.name}: after an improvement for ${c[i - 1].toExponential(1)} flies there is nothing until ${c[i].toExponential(1)}`);
+}
+// The young that climb out while nobody is there: an hour of them, and then no more, however long it is. All else goes on.
+{
+  const after = secs => {
+      const g = fresh(),
+        S = g.state;
+      Object.assign(S.toads, { common: 60, surinam: 30 });
+      S.life.caught = 1;
+      g.recalc();
+      const each = g.derived.births,
+        r = g.away(secs);
+      return { born: r.born / each, flies: r.flies };
+    },
+    [half, hour, night] = [1800, 3600, 8 * 3600].map(after);
+  ok(Math.abs(half.born / 1800 - 1) < 0.02 && Math.abs(hour.born / 3600 - 1) < 0.02, `half an hour away is half an hour of young: ${half.born.toFixed(0)}, and an hour is an hour: ${hour.born.toFixed(0)}`);
+  ok(Math.abs(night.born / X.ALONE - 1) < 0.02 && night.flies > hour.flies * 6, `after a night there are as many as after an hour, and still a night of flies: ${night.born.toFixed(0)}, ${(night.flies / hour.flies).toFixed(1)}`);
+}
+
 // 10b. What is given (core.js, gift): never more than half of what the life has eaten, and late it is more seconds of flies.
 {
   const at = (metas, made, eclipses = 0) => {
