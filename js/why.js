@@ -397,7 +397,7 @@
   /* ---------- a window for each of them ---------- */
   function show(id, from) {
     if (!open || !open.d.open) {
-      const d = U().dialog('<div class="why"></div>', 'whys');
+      const d = U().dialog('<div class="why" tabindex="0"></div>', 'whys');
       const it = (open = { d });
       d.addEventListener('close', () => open === it && (open = null));
     }
@@ -405,7 +405,7 @@
     open.id = id;
     open.h = '';
     fill(id);
-    open.d.scrollTop = 0;
+    open.d.firstChild.scrollTop = 0;
   }
   // A remark is a remark, and goes when there are to be fewer words (why.css)
   const under = ({ note, aside, who }) =>

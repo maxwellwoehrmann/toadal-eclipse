@@ -4284,9 +4284,10 @@ seed = dice;
     said = w => w.steps.map(o => [o.say, o.note, o.aside, o.who].join(' ')).join(' ');
   let words = '',
     most = 0;
-  for (const f of fs.readdirSync(dir))
+  const saves = fs.existsSync(dir) ? fs.readdirSync(dir) : []; // there are none in an edition (workshop/paper/edition.js), and then it is a new pond that is mixed up
+  for (const f of ['a new pond', ...saves])
     for (let i = 0; i < 25; i++) {
-      const g = TE.createGame(TE.loadText(fs.readFileSync(path.join(dir, f), 'utf8'))),
+      const g = saves.includes(f) ? TE.createGame(TE.loadText(fs.readFileSync(path.join(dir, f), 'utf8'))) : TE.createGame(),
         S = g.state,
         D = g.derived;
       // the first time it is as it was left, and then it is mixed up
