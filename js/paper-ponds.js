@@ -1430,9 +1430,12 @@
     // you as well: he is laid down in the same frame
     return [...all, 'cast'].filter(n => !TE.sheets.wake(n)).length === 0;
   }
+  let water = ''; // what the last one was cut from
+  const wet = q => K.waterOf(q.id, q.hour);
+  K.held = name => waiting.some(q => wet(q) === name); // so it stays up until the last of those has been cut
   function develop() {
     const some = waiting.filter(q => q.cv.isConnected && q.tries < 900),
-      q = some.find(q => shots.has(q.key)) || some.find(seen) || some[0];
+      q = some.find(q => shots.has(q.key)) || some.find(q => seen(q) && wet(q) === water) || some.find(seen) || some[0];
     waiting.length = 0;
     waiting.push(...some.filter(n => n !== q));
     if (!q) return;
@@ -1440,6 +1443,7 @@
       q.tries++;
       waiting.unshift(q);
     } else {
+      water = wet(q);
       const pic = shots.get(q.key) || photograph(q);
       shots.set(q.key, pic);
       const c = q.cv.getContext('2d');
@@ -1447,7 +1451,6 @@
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.drawImage(pic, 0, 0, q.cv.width, q.cv.height);
       c.restore();
-      if (!waiting.length) for (const n of new Set([['garden', 'dusk'], ['drain', 'night']].map(([id, h]) => TE.paperPond.kit.waterOf(id, h)))) TE.sheets.nap(n, true);
     }
     if (waiting.length) root.requestAnimationFrame(develop);
   }

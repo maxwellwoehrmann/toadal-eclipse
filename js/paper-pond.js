@@ -313,8 +313,9 @@
   const waterOf = (pond, h) => TE.sheetTable.things[PONDS[pond].water(h)].in,
     papers = (pond, h, wet) => PONDS[pond].sheets(h).filter(n => (n === waterOf(pond, h)) === !!wet),
     here = (pond, h, wet) => papers(pond, h, wet).every(TE.sheets.awake),
-    rouse = (pond, h) => PONDS[pond].sheets(h).forEach(TE.sheets.wake);
-  Object.assign(P.kit, { waterOf, papers });
+    // All of them at once, except that there is never the water of two hours on the table: work() gets the second one up when it has done with the first.
+    rouse = (pond, { a, b }) => [...PONDS[pond].sheets(a), ...(b ? papers(pond, b) : [])].forEach(TE.sheets.wake);
+  Object.assign(P.kit, { waterOf, papers, held: () => false }); // held: somebody else is going to cut from it in a moment
 
   /* ---------- one pond, at one size ---------- */
   const STEPS = 48; // so many between two hours
@@ -461,7 +462,11 @@
       if (i < 0) return papers(g.pond, g.tasks[0][0].h, g.tasks[0][2]).forEach(TE.sheets.wake);
       const [S, cut, wet] = g.tasks.splice(i, 1)[0];
       cut();
-      if (wet && !g.tasks.some(q => q[2] && q[0] === S)) TE.sheets.nap(waterOf(g.pond, S.h), true);
+      if (wet && !g.tasks.some(q => q[2] && q[0] === S)) {
+        if (!P.kit.held(waterOf(g.pond, S.h))) TE.sheets.nap(waterOf(g.pond, S.h), true);
+        const other = g.tasks.find(q => q[2]);
+        if (other) TE.sheets.wake(waterOf(g.pond, other[0].h));
+      }
       if (n < 99 && root.performance.now() - t0 > ms) return;
     }
   }
@@ -2391,7 +2396,7 @@
         setOf(next, q.a);
         if (q.b && q.k > 0.02) setOf(next, q.b);
         const n = next.tasks.length;
-        if (n) rouse(next.pond, q.a); // somebody is waiting, so all of them at once
+        if (n) rouse(next.pond, q); // somebody is waiting
         // where frames are slow there are few of them, and somebody is waiting. The first one has enough to do as it is
         if (!g || !next.just) work(next, g ? Math.max(2, Math.round(gap / 16)) : 9999, Math.max(6, gap / 5));
         next.just = false;

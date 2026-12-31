@@ -235,6 +235,13 @@
     }
     tidy();
   }
+  // The pond is dark, or it is somebody else's turn for a while: whoever is large and has not been cut from just now goes to bed at once.
+  function hush() {
+    for (const name in kept) {
+      const q = kept[name];
+      if (q.pic && sizeOf(q.pic) > LARGE && beat - q.used > 1 && q.slot !== 'body') nap(name);
+    }
+  }
   // Can that be laid down in this frame? Either it has been cut before, or the sheet is up. If not it is being got up.
   function handy(id, px, frame, units) {
     const name = T().things[id].in;
@@ -666,6 +673,7 @@
     wake,
     later,
     nap,
+    hush,
     slow,
     handy,
     naps,

@@ -660,6 +660,7 @@
   /* ---------- and the first thing you see ---------- */
   // You have been here for half a second. You look to one side, and to the other, and up, and there is a fly.
   let first = -1,
+    hush = 0,
     egg = false;
   const GLANCE = [
     [0.5, -0.62, -0.3],
@@ -670,6 +671,9 @@
     if (!S || !S.any) return;
     const now = !!V.egg;
     if (egg && !now && !TE.lives.fast) first = 0;
+    if (now && !egg) hush = 2;
+    // there is nobody in the pond any more, so whatever they are cut from goes before the night comes: at once, and what was still in use then a little later
+    if (hush > 0 && (hush -= dt, hush <= 0 || (hush < 1.9 && hush + dt >= 1.9))) S.hush();
     egg = now;
     if (TE.game && TE.game.derived && (TE.game.derived.canMeta || now) && !P.asked) {
       P.asked = true;
