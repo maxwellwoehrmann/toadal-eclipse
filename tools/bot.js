@@ -156,7 +156,11 @@ function play(o) {
         if (q.id === 'peeper') one = d.each * (1 + (d.n * 0.01 * D.x('chorus.power')) / d.rule);
         if (q.id === 'goliath') one += (others * 0.02 * D.x('goliath.power')) / D.goliath;
         if (q.id === 'clawed') for (const o of X.TOADS) if (o.id !== 'clawed') one += D.toad[o.id].each * D.x('clone.power');
-        if (q.id === 'surinam') one = ((D.toad.common.each * D.x('birth.rate')) / 60) * 600;
+        if (q.id === 'surinam') {
+          const soon = D.toad.common.each * 600; // what a young one brings in ten minutes
+          one = soon * (d.n ? D.births / d.n : D.x('birth.rate') / 60);
+          if (step > 1 && step <= 9) list.push({ k: 'toad', id: q.id, n: step, c: g.toadCost(q.id, step), d: soon * ((D.births / Math.max(1, d.n)) * (d.n + step) * X.BROOD - D.births) });
+        }
         if (q.id === 'purple') one = 0;
         if (q.id === 'cane') one *= 3;
         list.push({ k: 'toad', id: q.id, n: 1, c: g.toadCost(q.id), d: one });

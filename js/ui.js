@@ -315,7 +315,7 @@
     const p = el('div', 'panel');
     p.id = 'p-pond';
     p.innerHTML = `<div class="two"><div><div id="stretchBox" hidden><button class="stretch buy" data-buy="stretch"><span><b>Stretch</b><small id="stFrom"></small></span><span class="pay">${price()}<small></small></span><span class="lick"><span class="rail"></span><span class="tip"></span><canvas></canvas></span></button>${SAVE('stretch', '')}<p id="stSay"></p><div id="ground" hidden><canvas></canvas><div><b></b><small id="groundN"></small><span class="ranks"><i></i></span><p></p></div><button type="button" class="big" id="btnGround" hidden>Eat it</button></div></div>
-      <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="2" title="As many as it takes until all of them are twice as good">to ×2</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
+      <div id="ideaBox" hidden><h2>Improvements <button id="ideaMore" class="more" hidden></button><button id="btnAll" class="all" hidden>All of them</button></h2><div class="ideas" id="ideas"></div></div></div><div><h2>Toads <span class="seg" id="many" role="group" aria-label="How many to buy"><button data-n="1">1</button><button data-n="2" title="As many as it takes to fill the bar">to ×2</button><button data-n="0">Max</button></span></h2><div id="toads"></div></div></div>`;
     p.prepend(buildBar(), TE.court.box);
     p.querySelector('#btnGround').onclick = () =>
       TE.finale.play(); // it asks, before it does (void.js)
@@ -536,7 +536,7 @@
           ],
       { duration: 760 }
     );
-    const t = el('b', 'twice', '×2');
+    const t = el('b', 'twice', n.dataset.id === 'surinam' ? '×1.5' : '×2');
     bar.parentNode.after(t); // at the end of it, where you are looking
     setTimeout(() => t.remove(), 1500);
   }
@@ -566,13 +566,14 @@
   // The one rule of each toad, with the number it has now and not the number it started with.
   const pc = v => +v.toFixed(1) + '%',
     ruleOf = id => (RULE[id] ? RULE[id](D.x) : X.TOAD[id].rule),
+    her = x => x('birth.rate') * Math.pow(X.BROOD, g.steps(g.bought('surinam'))),
     RULE = {
       peeper: x => `Every peeper makes all the peepers ${pc(x('chorus.power'))} better. They will not stop telling you.`,
       redeye: x => `Catches ${+(3 * x('redeye.night')).toFixed(1)}× as much at night.`,
       bullfrog: x => `Eats anything. ${pc(8 * x('bull.power'))} better for every kind of odd fly in your field guide.`,
       dart: x => `You are what you eat. ${pc(4 * x('toxic.power'))} better for every odd fly the pond has eaten in this life.`,
       surinam: x =>
-        `No tongue. Catches nothing. ${x('birth.rate') > 1 ? `${fmt(x('birth.rate'))} common toads a minute climb` : 'Once a minute a common toad climbs'} out of her back.`,
+        `No tongue. Catches nothing. ${her(x) > 1 ? `${+her(x).toFixed(1)} common toads a minute climb` : 'Once a minute a common toad climbs'} out of her back.`,
       wood: x => `Keeps its catch in the ice, then thaws and pays ${+(2 * x('thaw.power')).toFixed(1)}×. Tap the ice to thaw it early.`,
       spadefoot: x => `Asleep in the mud. Thunder wakes it: ${Math.round((14 * x('spade.rain')) / 0.15)}× as much for as long as the rain lasts.`,
       glass: x =>
@@ -999,7 +1000,7 @@
       c = to ? g.toadCost(id, to) : 0,
       can = to > 0 && S.flies >= c,
       more = can ? worth(id, to, 'all ') : '';
-    set(what, to ? `${to} more: twice as good` : '');
+    set(what, to ? `${to} more: ${id === 'surinam' ? '50% more young' : 'twice as good'}` : '');
     set(brings, more && ', ' + more);
     set(costs, can ? ', ' + fmt(c) : '');
     flag(box, 'now', can);
@@ -1504,6 +1505,7 @@
     ['up', 'The way up'],
     ['cards', 'Postcards'],
     ['callers', 'Callers'],
+    ['who', 'Who catches what'],
     ['sums', 'Numbers']
   ];
   function buildGuide() {
@@ -1540,6 +1542,8 @@
     $('#chips [data-g=pairs]').hidden = !(TE.pairs && TE.pairs.any());
     $('#chips [data-g=rares]').hidden = !TE.album.any();
     $('#chips [data-g=giants]').hidden = !TE.album.huge();
+    $('#chips [data-g=who]').hidden = !(D.income > 0);
+    if (page === 'who' && !force && $('#leaf .tally')) return TE.why.live();
     if (page !== 'sums' && key === sig.guide && !force) return;
     sig.guide = key;
     const C = $('#chips');
@@ -1615,6 +1619,8 @@
         const u = TE.letters && TE.letters.under(id);
         if (u) L.append(u);
       }
+    } else if (page === 'who') {
+      TE.why.page(L);
     } else if (page === 'callers') {
       TE.guests.page(L);
     } else {

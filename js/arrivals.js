@@ -1141,7 +1141,7 @@
   const signs = [];
   let nextAt = 0;
   function double(id) {
-    const by = Math.pow(2, lately.id === id ? Math.max(1, lately.k) : 1),
+    const by = Math.pow(id === 'surinam' ? X.BROOD : 2, lately.id === id ? Math.max(1, lately.k) : 1),
       // Not in front of the Moon while there is nothing else in the sky, nor under the title. It keeps until that has gone.
       go = left => (left > 0 && V.stage.chase() ? V.after(0.25, () => go(left - 0.25)) : twice(id, by));
     go(12);

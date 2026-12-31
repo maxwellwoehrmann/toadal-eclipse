@@ -2661,7 +2661,7 @@ seed = dice;
       else S.toads[T.id] = own;
       g.recalc();
       const k = g.toTwice(T.id);
-      if (axo || !T.rate) ok(k === 0, `${T.id} never doubles, so nobody says so`);
+      if (axo) ok(k === 0, `${T.id} never doubles, so nobody says so`);
       else ok(k > 0 && g.steps(own + k) === g.steps(own) + 1 && g.steps(own + k - 1) === g.steps(own), `${own} ${T.id}: ${k} more, and not one fewer`);
     }
   ok(X.TOADS.filter(T => !T.rate).map(T => T.id).join() === 'surinam', 'only one of them catches nothing');

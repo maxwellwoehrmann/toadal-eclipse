@@ -569,15 +569,15 @@
       D.nests = 1 + add('nests');
       D.boxRoom = 3 + add('box.room');
       for (const r of active()) {
-        for (const e of new Set(r.e)) if (!EL[e].when) apply(EL[e].fx);
-        for (const k in r.n) if (KN[k] && !KN[k].when) apply(KN[k].fx(r.n[k]));
+        for (const e of new Set(r.e)) if (!EL[e].when) apply(EL[e].fx, 1, 'rare', r);
+        for (const k in r.n) if (KN[k] && !KN[k].when) apply(KN[k].fx(r.n[k]), 1, 'rare', r);
       }
       D.dress = {};
       for (const r of led().reverse()) {
         const m = leads(r) * x('lead.power');
-        apply([[strength(r.k), 'x', m]]);
+        apply([[strength(r.k), 'x', m]], 1, 'lead', r);
         if (r.w) {
-          apply([[strength(r.w), 'x', 1 + (m - 1) / 2]]); // it is only half one of them
+          apply([[strength(r.w), 'x', 1 + (m - 1) / 2]], 1, 'lead', r); // it is only half one of them
           if (!D.dress[r.w]) D.dress[r.w] = r.u;
         }
       }
@@ -585,8 +585,8 @@
     }
     function then() {
       for (const r of active()) {
-        for (const e of new Set(r.e)) if (EL[e].when && now(EL[e].when)) apply(EL[e].fx);
-        for (const k in r.n) if (KN[k] && KN[k].when && now(KN[k].when)) apply(KN[k].fx(r.n[k]));
+        for (const e of new Set(r.e)) if (EL[e].when && now(EL[e].when)) apply(EL[e].fx, 1, 'rare', r);
+        for (const k in r.n) if (KN[k] && KN[k].when && now(KN[k].when)) apply(KN[k].fx(r.n[k]), 1, 'rare', r);
       }
     }
     // Is it such a time?
@@ -691,9 +691,10 @@
       if (!AB[id] || n < need(id)) return false;
       const own = bought(id),
         was = S.giga[id] || { n: 0, m: 0, o: 0, k: 0, lv: 0 },
-        k = id === 'surinam' ? 0 : steps(own), // more of them have never made her any better at it
+        two = id === 'surinam' ? X.BROOD : 2, // what a crowd of them does
+        k = steps(own),
         best = Math.max(k, was.k);
-      S.giga[id] = { n: was.n * Math.pow(2, was.k - best) + X.WORTH * n * Math.pow(2, k - best), m: was.m + n, o: was.o + own, k: best, lv: was.lv + 1 };
+      S.giga[id] = { n: was.n * Math.pow(two, was.k - best) + X.WORTH * n * Math.pow(two, k - best), m: was.m + n, o: was.o + own, k: best, lv: was.lv + 1 };
       S.toads[id] = 0;
       S.free[id] = babies(id); // they are left where they are, and may join in when they are asked
       S.run.ready = { ...S.run.ready, [id]: 0 };

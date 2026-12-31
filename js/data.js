@@ -21,6 +21,7 @@
     DAY: 420,
     MILESTONES: [10, 25, 50, 100, 150, 200, 250, 300],
     META_AT: 8e8,
+    BROOD: 1.5, // the Surinam toad catches nothing that could be doubled: every crowd of her has half as many young again
     BURP_AT: 15,
     FILL: 65, // seconds of eating until you are full
     ROOM: 5, // how many flies fit on one long lick
@@ -168,7 +169,7 @@
       latin: 'Lithobates sylvaticus',
       cost: 9 * M,
       grow: 1.15,
-      rate: 2700,
+      rate: 1900,
       rule: 'Keeps its catch in the ice, then thaws and pays double. Tap the ice to thaw it early.',
       hello: 'He is frozen solid. He says it is fine.',
       fact: 'In Alaska, wood frogs stayed frozen for 193 days on average, down to −18 °C, with no heartbeat. All eighteen of the frogs being followed survived.',
@@ -181,7 +182,7 @@
       latin: 'Rhinella marina',
       cost: 120 * M,
       grow: 1.17,
-      rate: 4100,
+      rate: 2800,
       rule: 'Multiplies by itself, for free: up to five more for every one you buy.',
       hello: 'You only bought the one.',
       fact: 'In 1935, 102 of them were taken to Australia to eat beetles. They hardly touched the beetles. They have never stopped spreading.',
@@ -194,7 +195,7 @@
       latin: 'Scaphiopus couchii',
       cost: 3 * B,
       grow: 1.15,
-      rate: 2e4,
+      rate: 1.2e4,
       rule: 'Asleep in the mud. Thunder wakes it: fourteen times as much for as long as the rain lasts.',
       hello: 'There is a new lump of mud. The mud is snoring.',
       fact: 'It spends most of the year underground. What calls it up seems to be not the wet but the low rumble of the storm.',
@@ -207,7 +208,7 @@
       latin: 'Hyalinobatrachium',
       cost: 200 * B,
       grow: 1.15,
-      rate: 1.8e5,
+      rate: 9e4,
       rule: 'Fades while you leave things alone. After three minutes without a tap, six times as much.',
       hello: 'You can see what it had for lunch. It was a fly.',
       fact: 'Asleep, it packs about 89 per cent of its red blood cells into its liver and turns two to three times more see-through.',
@@ -220,7 +221,7 @@
       latin: 'Rhacophorus nigropalmatus',
       cost: 50 * T,
       grow: 1.15,
-      rate: 1.4e6,
+      rate: 4.6e5,
       rule: 'Glides down from the tip of your tongue. 25% better for every landmark you have passed in this life.',
       hello: 'It arrives from above, with a slap.',
       fact: 'It jumps from a high branch, spreads four enormous webbed feet, and glides, sometimes fifteen metres or more.',
@@ -233,7 +234,7 @@
       latin: 'Nasikabatrachus sahyadrensis',
       cost: 10 * Qa,
       grow: 1.15,
-      rate: 4.7e6,
+      rate: 1.5e6,
       rule: 'Catches ten times as much while you are away, three times as much at night, and nothing by day.',
       hello: 'Something was here while you were out. It has left a hole.',
       fact: 'It lives underground and comes up for about two weeks a year. Science only gave it a name in 2003.',
@@ -259,7 +260,7 @@
       latin: 'Xenopus laevis',
       cost: 3 * Sx,
       grow: 1.18,
-      rate: 2.1e7,
+      rate: 7e6,
       rule: 'Has been cloned. Has been to space. Each one counts as one more of every other toad.',
       hello: 'She takes off the helmet, looks around, and puts it back on.',
       fact: 'John Gurdon was growing cloned tadpoles from its cells in 1962, more than thirty years before Dolly the sheep.',
@@ -729,12 +730,12 @@
     ['Acquired taste', [x('toxic.power', 2.5)], 'Dart frogs gain two and a half times as much from every odd fly eaten.', 'Acquired once.']
   ]);
   line('surinam', [
-    ['Room for one more', [x('birth.rate', 2)], 'Surinam toads give common toads twice as often.', 'On her back. In her back.'],
-    ['Do not think about it', [x('birth.rate', 2)], 'Surinam toads give common toads twice as often.', 'You are thinking about it.'],
+    ['Room for one more', [x('birth.rate', 1.5)], 'Surinam toads give 50% more common toads.', 'On her back. In her back.'],
+    ['Do not think about it', [x('birth.rate', 1.5)], 'Surinam toads give 50% more common toads.', 'You are thinking about it.'],
     ['Family resemblance', by('common', 3), 'Common toads catch three times as much.', 'There is none. She has checked.'],
-    ['A hundred at a time', [x('birth.rate', 3)], 'Surinam toads give common toads three times as often.', 'She has stopped using names.'],
-    ['They grow up so fast', by('common', 6), 'Common toads catch six times as much.', 'Out of her back.'],
-    ['Empty nest', [x('birth.rate', 4)], 'Surinam toads give common toads four times as often.', 'She is keeping the holes.']
+    ['A hundred at a time', [x('birth.rate', 1.5)], 'Surinam toads give 50% more common toads.', 'She has stopped using names.'],
+    ['They grow up so fast', [x('pond', 1.25)], 'All your toads catch 25% more.', 'Out of her back.'],
+    ['Empty nest', [x('toad.peeper', 4), x('toad.redeye', 4)], 'Spring peepers and red-eyed tree frogs catch four times as much.', 'They have moved into the holes.']
   ]);
   line('wood', [
     ['Mostly sugar', by('wood', 2), 'Wood frogs catch twice as much.', 'It stops the ice getting anywhere important.'],
@@ -849,6 +850,31 @@
       'This one is mostly enthusiasm.'
     ],
     ['She can also tell if you are pregnant', by('clawed', 6), 'Clawed frogs catch six times as much.', 'Ask a chemist from 1950.']
+  ]);
+
+  // Whoever has been here longest helps everybody.
+  const old = (id, list) => list.forEach(([n, k, name, joke], i) => X.UPGRADES.push({ id: id + '.' + (i + 7), who: id, tier: i + 7, name, need: ['toad', id, n], cost: X.TOADS.find(t => t.id === id).cost * k, fx: [x('pond', 1.1)], does: 'All your toads catch 10% more.', joke }));
+  old('peeper', [
+    [75, 3e6, 'Second verse', 'Same as the first.'],
+    [125, 4.7e9, 'Sound check', 'One, two. They cannot count to three.'],
+    [200, 2.7e14, 'By popular demand', 'The demand was theirs.'],
+    [250, 4e17, 'Number one in the hedge', 'The hedge has no other station.']
+  ]);
+  old('redeye', [
+    [75, 3e6, 'Firm handshake', 'It takes a while to get the hand back.'],
+    [125, 4.7e9, 'Gold eyelids', 'So that she can watch you while she is asleep.'],
+    [200, 2.7e14, 'Up all night', 'Somebody has to be. She was anyway.'],
+    [250, 4e17, 'Not a leaf after all', 'The other leaves had begun to wonder.']
+  ]);
+  old('bullfrog', [
+    [125, 4.7e9, 'Second helpings', 'He has not finished the first. He is planning ahead.'],
+    [200, 2.7e14, 'A word with the heron', 'It was a short word. The heron has moved.'],
+    [250, 4e17, 'The big lily pad', 'Nobody gave it to him. Nobody asked.']
+  ]);
+  old('dart', [
+    [125, 4.7e9, 'Warning label', 'It lists everything.'],
+    [200, 2.7e14, 'Handle with gloves', 'Then throw away the gloves. Then move house.'],
+    [250, 4e17, 'Perfectly harmless', 'Since the fruit flies. He would rather you kept it to yourself.']
   ]);
 
   /* ---------- the way up. fly: where the one with the bent wing is waiting. plaque: true, all of it ---------- */

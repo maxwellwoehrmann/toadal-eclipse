@@ -162,7 +162,9 @@
       sum = {};
     const x = k => (mul[k] === undefined ? 1 : mul[k]),
       add = k => sum[k] || 0;
-    function apply(fx, times = 1) {
+    let book = null; // when somebody asks why: whatever is multiplied in is written down in the same breath, so the two cannot disagree
+    function apply(fx, times = 1, what = '', who = null) {
+      if (fx && book) for (const [k, op, v] of fx) book.push({ k, op, v: op === 'x' ? (times === 1 ? v : Math.pow(v, times)) : v * times, what, who });
       if (fx)
         for (const [k, op, v] of fx)
           if (op === 'x') mul[k] = (mul[k] === undefined ? 1 : mul[k]) * (times === 1 ? v : Math.pow(v, times));
@@ -189,42 +191,42 @@
       return 300 + (Math.floor((n - 300) / 100) + 1) * 100;
     }
 
-    // How many more of a kind it takes until every one of them is twice as good. The axolotl never is, nor is she who catches nothing.
-    const toTwice = id => (id !== 'axolotl' && X.TOAD[id].rate ? nextStep(bought(id)) - bought(id) : 0);
+    // How many more of a kind it takes until every one of them is twice as good, or, for her who catches nothing, has half as many young again. The axolotl never is.
+    const toTwice = id => (id !== 'axolotl' ? nextStep(bought(id)) - bought(id) : 0);
 
     const owned = u => !!S.up[u.id] || (!!u.keep && !!S.flags['k_' + u.id]); // a toad does not forget how to do things
     function recalc() {
       dirty = false;
       mul = {};
       sum = {};
-      for (const u of X.UPGRADES) if (owned(u)) apply(u.fx);
-      for (const q of X.GENES) if (S.genes[q.id]) apply(q.fx, S.genes[q.id]);
-      for (const h of S.worn) if (X.HAT[h] && h !== 'boot') apply(X.HAT[h].fx);
-      if (S.hats.boot) apply(X.HAT.boot.fx); // a boot is no use on your head, so it does not have to be there
-      if (X.BODY[S.body]) apply(X.BODY[S.body].fx);
-      if (X.POND[S.pond]) apply(X.POND[S.pond].fx);
-      for (const q of X.PONDS) for (let i = 0; i < (S.stars[q.id] || 0); i++) if (q.stars[i] && q.stars[i].fx) apply(q.stars[i].fx);
-      for (const m of LASTING) if (S.marks[m.id]) apply(m.fx);
+      for (const u of X.UPGRADES) if (owned(u)) apply(u.fx, 1, 'up', u);
+      for (const q of X.GENES) if (S.genes[q.id]) apply(q.fx, S.genes[q.id], 'gene', q);
+      for (const h of S.worn) if (X.HAT[h] && h !== 'boot') apply(X.HAT[h].fx, 1, 'hat', X.HAT[h]);
+      if (S.hats.boot) apply(X.HAT.boot.fx, 1, 'hat', X.HAT.boot); // a boot is no use on your head, so it does not have to be there
+      if (X.BODY[S.body]) apply(X.BODY[S.body].fx, 1, 'body', X.BODY[S.body]);
+      if (X.POND[S.pond]) apply(X.POND[S.pond].fx, 1, 'pond', X.POND[S.pond]);
+      for (const q of X.PONDS) for (let i = 0; i < (S.stars[q.id] || 0); i++) if (q.stars[i] && q.stars[i].fx) apply(q.stars[i].fx, 1, 'pond', q);
+      for (const m of LASTING) if (S.marks[m.id]) apply(m.fx, 1, 'mark', m);
       const mine = x('hand'),
         itself = add('reflex');
-      for (const b in S.buffs) if (X.BUFF[b]) apply(X.BUFF[b].fx);
+      for (const b in S.buffs) if (X.BUFF[b]) apply(X.BUFF[b].fx, 1, 'buff', X.BUFF[b]);
       const hot = x('hand') / mine, // what something you have eaten does to your own tongue, for a few seconds
         robot = add('reflex') - itself;
-      for (const q of X.MEALS) if (S.meals[q.id]) apply(q.fx, Math.min(S.meals[q.id], 6));
+      for (const q of X.MEALS) if (S.meals[q.id]) apply(q.fx, Math.min(S.meals[q.id], 6), 'meal', q);
       if (dark()) apply([['always.night', 'x', 2]]); // there is no Sun
-      if (S.act.left > 0 && X.ACT[S.act.id]) apply(X.ACT[S.act.id].fx);
-      for (const who of ['king', 'queen']) if (X.ROYAL[S.run[who]]) apply(X.ROYAL[S.run[who]].fx);
+      if (S.act.left > 0 && X.ACT[S.act.id]) apply(X.ACT[S.act.id].fx, 1, 'act', S.act);
+      for (const who of ['king', 'queen']) if (X.ROYAL[S.run[who]]) apply(X.ROYAL[S.run[who]].fx, 1, who, X.ROYAL[S.run[who]]);
       D.couple = !!S.run.king && S.run.king === S.run.queen;
-      if (D.couple) apply([['all', 'x', X.COUPLE]]);
+      if (D.couple) apply([['all', 'x', X.COUPLE]], 1, 'couple');
       R.first(); // the rares
       D.night = isNight() || x('always.night') > 1;
       D.raining = x('never.rain') === 1 && (S.rain.left > 0 || x('always.rain') > 1);
       D.thunder = S.buffs.awake > 0 || (D.raining && (S.rain.left > 0 || wetPond())); // a king's drizzle is not what the mud is waiting for
-      if (D.night) apply([['pond', 'x', 1 + 0.25 * x('night.power')]]);
-      else apply([['hand', 'x', 1.25]]);
-      if (D.raining) apply([['pond', 'x', 1 + 0.5 * x('rain.power')]]);
-      if (D.night) apply([['pond', 'x', x('pond.night')]]);
-      if (S.quiet >= 10) apply([['pond', 'x', x('pond.still')]]);
+      if (D.night) apply([['pond', 'x', 1 + 0.25 * x('night.power')]], 1, 'night');
+      else apply([['hand', 'x', 1.25]], 1, 'day');
+      if (D.raining) apply([['pond', 'x', 1 + 0.5 * x('rain.power')]], 1, 'rain');
+      if (D.night) apply([['pond', 'x', x('pond.night')]], 1, 'royalnight');
+      if (S.quiet >= 10) apply([['pond', 'x', x('pond.still')]], 1, 'still');
       R.then();
 
       D.warts = 0;
@@ -287,7 +289,9 @@
       }
       D.total = total + S.axo;
       const her = G('surinam');
-      D.births = (((bought('surinam') ? count('surinam') : her.n ? D.clones : 0) + her.n * x('giga.power')) / 60) * x('birth.rate');
+      const mothers = bought('surinam'),
+        crowds = k => Math.pow(X.BROOD, k);
+      D.births = (((mothers ? count('surinam') * crowds(steps(mothers)) : her.n ? D.clones * crowds(her.k) : 0) + her.n * crowds(her.k) * x('giga.power')) / 60) * x('birth.rate');
       D.iceRate = store;
       D.iceMax = (allIce ? 25 : 60) * x('ice.time');
       D.perSec = per;
@@ -343,6 +347,15 @@
       D.turn = (D.turn || 0) + 1; // how often this has been worked out, for whoever wants to know whether it has been again
       if (D.income > S.life.peak) S.life.peak = D.income;
       return D;
+    }
+
+    // Everything that has been multiplied in, with who did it: worked out once more with the book open. Only for the page about it.
+    function ledger() {
+      book = [];
+      recalc();
+      const b = book;
+      book = null;
+      return b;
     }
 
     /* ---------- prices ---------- */
@@ -1447,6 +1460,7 @@
     g.rares = R;
     Object.assign(g, {
       recalc,
+      ledger,
       tick,
       away,
       met,
@@ -1526,6 +1540,7 @@
       eat: dine,
       gild,
       goldNeed,
+      giant: G,
       seconds,
       gain,
       checkMarks,
