@@ -284,6 +284,7 @@
 
   // The Moon. The old story sees a toad in its grey seas, so there is one, if you look.
   let moonArt = null;
+  TE.lost.on(() => (moonArt = null));
   function moonSprite() {
     if (TE.paperPond.moonSprite()) return TE.paperPond.moonSprite();
     if (moonArt) return moonArt;
@@ -411,6 +412,13 @@
     dot.arc(6, 6, 5.5, 0, TAU);
     dot.fillStyle = '#fffbe6';
     dot.fill();
+    let lost = TE.lost.n; // how often all pictures have gone (lost.js)
+    function afresh() {
+      lost = TE.lost.n;
+      dot.fill();
+      key = seenAt = where = '';
+      trip = null;
+    }
     let L = lightAt('garden', 0.45),
       goal = L, // what the still picture is painted in, which on a journey is where it is going
       hour = null,
@@ -569,6 +577,7 @@
       c.globalAlpha = 1;
     }
     function back(c, w, h, s) {
+      if (lost !== TE.lost.n) afresh();
       if (s.loose && key && !trip) return stretched(c, w, h, s);
       const k = name(w, h, s);
       // a fly can move the clock on by a few hours, and somebody choosing a pond can go to the other side of the world

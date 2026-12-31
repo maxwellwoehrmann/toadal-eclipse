@@ -160,7 +160,7 @@
 
   /* ---------- paper ---------- */
   // Something painted once, and stamped from then on.
-  const sheets = new Map();
+  const sheets = TE.lost.keep(new Map());
   function sheet(key, w, h, paint) {
     let cv = sheets.get(key);
     if (cv) return cv;
@@ -200,7 +200,7 @@
   // Something over the whole pond, with a hole in it where you are: you keep your own colours, and so does whatever is painted of you later on
   // (your tongue, and the lip in front of it). It is painted small, drawn large, and painted again only if anybody has moved.
   //   paint(g, w, h, at): at(x, y, r) is a place in the pond, in there
-  const veils = new Map();
+  const veils = TE.lost.keep(new Map());
   function veil(c, W, H, name, sig, paint) {
     const k = 160 / Math.max(W, H),
       at = (x, y, r) => [(x + 20) * k, (y + 20) * k, r * k],

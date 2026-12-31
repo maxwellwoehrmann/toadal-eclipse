@@ -881,6 +881,7 @@
   // its middle on the waterline. What stands in it, the ladder and the trolley, is as large as the shore.
   // g.moving: the pond it is on its way to, or if nobody knows that the one it was.
   let wall = null;
+  TE.lost.on(() => (wall = null));
   function walled(c, g, L, hour) {
     const [x, y, R] = mouth(g),
       key = [hour, g.dpr, L.frame].join(),
@@ -1400,7 +1401,7 @@
 
   /* ---------- the egg page ---------- */
   // A small picture of every place, with you in it. They are made of the same paper, one in each frame, when somebody has come to look.
-  const shots = new Map(),
+  const shots = TE.lost.keep(new Map()),
     waiting = [];
   P.small = (c, id, w, h) => {
     if (!TE.sheets.any || !PONDS[id]) return false;

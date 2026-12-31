@@ -412,6 +412,7 @@
           if (on) return;
           delete cv.dataset.drop;
           shape(cv.getContext('2d'));
+          cv.post = cv => shape(cv.getContext('2d'));
         },
         tell: TELL.blood,
         not: TELL.noBlood,

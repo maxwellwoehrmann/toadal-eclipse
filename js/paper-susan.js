@@ -95,6 +95,7 @@
     c.fill(knots);
   }
   let kept = { key: '' };
+  TE.lost.on(() => (kept.key = ''));
   // What she has caught while one was away hangs there at once, and nobody knew of it before.
   const coats = () => {
     for (const w of TE.game.state.web) {

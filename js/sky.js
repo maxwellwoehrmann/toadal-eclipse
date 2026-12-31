@@ -54,6 +54,7 @@
   })();
   let art = {},
     artOf = null;
+  TE.lost.on(() => ((art = {}), (wait = 0)));
   function paint(p) {
     const e = Math.round(p.e / 2) * 2,
       key = e + (p.red ? 'r' : ''),

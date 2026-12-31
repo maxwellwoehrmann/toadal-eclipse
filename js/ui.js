@@ -76,6 +76,13 @@
     }
   }
   function paint(cv, w, h, fn) {
+    // the same again, if all pictures have gone (lost.js). post: what somebody has done to it afterwards
+    cv.post = null;
+    cv.anew = () => {
+      const { post } = cv;
+      paint(cv, w, h, fn);
+      if (post) post(cv), (cv.post = post);
+    };
     if (TE.paperIcons.paint(cv, w, h, fn)) return;
     const d = Math.min(2, root.devicePixelRatio || 1);
     if (cv.width !== w * d || cv.height !== h * d) {
@@ -134,6 +141,7 @@
     c.restore();
     const { again } = cv;
     if (again) cv.again = () => (again(), shadow(cv));
+    cv.post = shadow;
   };
   const odd = (cv, size, id, t = 0.3) =>
     paint(cv, size, size, c => drawFly(c, id, size / 2, size * 0.5, size * (id === 'dragon' ? 0.62 : 0.8), t, 0, 0.4));
@@ -1192,7 +1200,7 @@
     sig = {};
     show('pond');
   }
-  const thumbs = {};
+  const thumbs = TE.lost.keep({});
   function pondView(cv, id, w, h) {
     paint(cv, w, h, c => {
       if (TE.paperPond.small(c, id, w, h)) return;
@@ -1784,8 +1792,9 @@
         n.lastChild.textContent = next ? `${m.name}, ${dist(m.m)}` : '';
         mark(n.firstChild, 34, m.id);
         if (m === sits && !S.life.eclipses && !TE.chase.now) {
-          const c = n.firstChild.getContext('2d');
-          TE.scene.drawBent(c, 25, 9, 19, 0.1, 0.2, true);
+          const fly = cv => TE.scene.drawBent(cv.getContext('2d'), 25, 9, 19, 0.1, 0.2, true);
+          fly(n.firstChild);
+          n.firstChild.post = fly;
         }
       });
       for (const id in old)

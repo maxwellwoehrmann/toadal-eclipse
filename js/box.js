@@ -426,7 +426,7 @@
   /* ---------- in the pond ---------- */
   // Each part of it is painted once, given the light of the hour, and stamped: the crate, its lid, and the light that comes out of it.
   const ROOM = [-78, -106, 156, 134], // left, top, width and height of the picture, in the crate's own units
-    kept = new Map();
+    kept = TE.lost.keep(new Map());
   let made = '';
   // How far up it the water comes, from its right end to the corner that is nearest to us, and from there to the far end of its left side.
   const LINE = [[HW, 13, HD], [-HW, 13, HD], [-HW, 13, -HD]].map(p => (at(...p), [px, py]));
@@ -1073,6 +1073,11 @@
     Object.assign(Q, { flies: [], bits: [], rings: [], sq: 0, sqv: 0, shake: 0, held: 0, owe: 0 });
     fresh();
     Q.c = Q.cv.getContext('2d');
+    Q.cv.anew = () => {
+      Q.leaf = Q.kept = Q.shape = Q.ghosts = null;
+      Q.cut = false;
+      behind();
+    };
     d.setAttribute('aria-label', 'A box');
     d.tabIndex = -1;
     document.body.append(d);
@@ -1876,7 +1881,7 @@
     warm.set(col, (s = '#' + v.map(q => Math.round((q - m) * k).toString(16).padStart(2, '0')).join('')));
     return s;
   }
-  const lamps = new Map(); // a round light, in any colour
+  const lamps = TE.lost.keep(new Map()); // a round light, in any colour
   function lamp(col) {
     let s = lamps.get(col);
     if (s) return s;
@@ -1894,7 +1899,7 @@
     lamps.set(col, s);
     return s;
   }
-  const fans = new Map(); // light going out in all directions
+  const fans = TE.lost.keep(new Map()); // light going out in all directions
   function fan(col, n) {
     const key = col + n;
     let s = fans.get(key);

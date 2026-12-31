@@ -138,6 +138,7 @@
   }
   // One letter, on a canvas of its own, with its foot in the middle of the lower edge.
   let ready = '';
+  TE.lost.on(() => ((ready = ''), pads.forEach(p => (p.own = p.wet = null))));
   function cut(s) {
     const d = V.dpr,
       m = 8,

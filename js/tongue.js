@@ -365,7 +365,7 @@
   // because the grain is to stay in it. hollow: the cut along the middle. lit: what catches the light. Nothing else in the game is this pink.
   const PINK = { hot: '#ff5c7c', edge: '#ff9fae', deep: ['#cb3755', 0.75], hollow: '#b93450', lit: '#ff8a9c' },
     LAMP = [0.68, -0.73], // where the light comes from: the upper right, always
-    papers = new Map();
+    papers = TE.lost.keep(new Map());
   let tile = null;
   // A piece of the pink paper that joins on to itself on all sides, for its grain. Without one the sheet is plain. dots: how many of its dots are one
   // unit. Another paper has its own: ink.tile, ink.dots.

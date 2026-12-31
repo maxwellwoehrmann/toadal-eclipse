@@ -498,6 +498,7 @@
     return L.h ? L : null;
   }
   let rope = { k: 0, key: '' }; // k: how much of it there is to see
+  TE.lost.on(() => (shapes.key = sign.key = rope.key = ''));
   function stepRope(dt) {
     const g = TE.game,
       m = F.far(g.state, g.derived, g.moonM()),

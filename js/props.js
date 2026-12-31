@@ -2282,7 +2282,7 @@
   /* ---------- painting once, stamping often ---------- */
   // At t = 0 nothing moves, so a souvenir is painted once for each size it is wanted at and stamped on whole pixels after
   // that. It costs the pond next to nothing, and a stamp can be faded with globalAlpha without its insides showing.
-  const stamps = new Map();
+  const stamps = TE.lost.keep(new Map());
   function stamp(id, px) {
     const key = id + '@' + px;
     let cv = stamps.get(key);

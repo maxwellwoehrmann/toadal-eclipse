@@ -508,7 +508,7 @@
 
   /* ---------- drawing ---------- */
   // Each hat by itself while they are apart, in the same light as the tower they came out of.
-  const stamps = new Map();
+  const stamps = TE.lost.keep(new Map());
   let frame = 0;
   function stamp(h, q, size, z, side) {
     const step = Math.max(24, Math.ceil((size * V.dpr) / 24) * 24),

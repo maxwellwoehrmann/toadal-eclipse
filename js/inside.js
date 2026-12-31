@@ -30,7 +30,7 @@
       night: ['#46604f', '#24443a', '#3b2738', '#18352f', '#291a2a']
     },
     LIST = { shadow: ['#061218', 0.4], glow: '#f6e6b4' },
-    pics = new Map();
+    pics = TE.lost.keep(new Map());
   const count = () => 2 + Math.min(4, deep()); // the light, and one fold more than the number of times
   // Its lower edge, from the left end of the sky up, across and down again: a vault, and it comes out in soft lobes, no two alike. i: which one, 0 is the light
   const edges = (box, i, n) => {
@@ -171,6 +171,7 @@
   /* ---------- the stars ---------- */
   const STARS = (r => Array.from({ length: 22 }, () => [0.06 + r() * 0.88, 0.1 + r() * 0.52, 0.7 + r() * 0.7, r() * TAU, r() * 9]))(seeded(404));
   let fly = null;
+  TE.lost.on(() => (fly = null));
   function stars(c, W, H, U, dark) {
     if (dark < 0.25) return;
     const px = Math.ceil(Math.max(1.5, U * 0.0042) * V.dpr),

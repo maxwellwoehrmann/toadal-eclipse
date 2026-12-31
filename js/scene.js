@@ -2354,8 +2354,8 @@
 
   /* ---------- drawing ---------- */
   // Lily pads do not move, so each is painted once and stamped. Forgotten when the pond or its size changes.
-  const pads = new Map(),
-    things = new Map();
+  const pads = TE.lost.keep(new Map()),
+    things = TE.lost.keep(new Map());
   let padKey = '';
   function forget() {
     const k = G().state.pond + S.U + S.dpr;
@@ -2442,6 +2442,7 @@
   const sideOf = q => (S.moon.gone ? (q.hero || q.x < S.hero.x ? 1 : -1) : q.x < S.moon.x * S.W || q.hero ? 1 : -1);
   // The far bank, with its cows and souvenirs, is refreshed a few times a second and not sixty.
   const bank = { cv: null, at: -9, key: '', top: 0, tall: 1 };
+  TE.lost.on(() => Object.assign(bank, { key: '', cv: null })); // not only the key: the water looks at it before anybody has painted it again
   function farBank(c, W, H, U) {
     // in whole pixels, because it is large and then it can be copied instead of stretched
     const whole = v => Math.round(v * S.dpr) / S.dpr,

@@ -110,7 +110,7 @@
   });
 
   /* ---------- things that are painted once ---------- */
-  const kept = {};
+  const kept = TE.lost.keep({});
   const keep = (id, key, fn) => (kept[id] && kept[id].key === key ? kept[id].cv : (kept[id] = { key, cv: fn() }).cv);
   // One sheet of rain is one long path, a square of it repeated until it is larger than the pond, so it only has to be moved.
   function sheet(id, n, len, wide, col) {

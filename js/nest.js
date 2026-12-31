@@ -100,7 +100,7 @@
 
   /* ---------- the nest itself ---------- */
   // Grass and moss, gone round a few times. Painted once for each size, the half behind and the half in front.
-  const art = new Map();
+  const art = TE.lost.keep(new Map());
   let artKey = '';
   function stamp(id, x, y, z, box, fn, lit = 'hero') {
     if (TE.paperNest.place(V.c, id, x, y, z)) return;
@@ -224,6 +224,7 @@
   }
   // It has a light of its own, a small one by night, and more of it when it is ready.
   let halo = null;
+  TE.lost.on(() => (halo = null));
   function glow(c, x, y, r, a) {
     if (a <= 0.01 || TE.paperNest.glow(c, x, y, r, a)) return;
     if (!halo) {

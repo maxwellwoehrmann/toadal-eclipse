@@ -185,7 +185,7 @@
   const ready = (name, on, ...where) =>
     where.flatMap(([zone, side]) => [0, 1].map(open => () => put(nowhere, name, -9e3, 0, on, { open }, zone, on, side)));
   // The shape of somebody, in one colour, in a box of 220 by 170 with their feet at 110, 125. Painted once.
-  const flats = new Map();
+  const flats = TE.lost.keep(new Map());
   function flat(name, z, col) {
     const k = Math.max(0.24, Math.ceil((z * V.dpr) / 24) * 0.24),
       key = name + '@' + k;
@@ -1218,7 +1218,7 @@
     LOOKS_OUT = 1.45;
   // Something painted once, in plain colours, and stamped in the light of the hour. box: left, top, wide, high, in its own units. px: the size of
   // one of them on the screen.
-  const papers = new Map();
+  const papers = TE.lost.keep(new Map());
   function print(c, id, fn, px, box) {
     if (OUT.print(c, id, px)) return;
     const k = Math.max(0.2, Math.ceil(px * V.dpr * 8) / 8),
@@ -2110,6 +2110,7 @@
     };
   // What goes over: bright in the middle, and a hard edge in front. Painted once.
   let bar = null;
+  TE.lost.on(() => (bar = null));
   function beam() {
     if (bar) return bar;
     bar = canvas(128, 2);
