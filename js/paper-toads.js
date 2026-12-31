@@ -1297,11 +1297,15 @@
         px = snug(q.id, long * V.dpr),
         t = V.t + (q.seed || 0) * 3,
         kicks = !V.calm && (t % 9 < 0.3 || Math.abs(q.sqv || 0) > 4),
-        s = TE.sheets.cut(q.id + (tiny(q.id, long * V.dpr) ? '.W.few' : '.W.legs'), px, kicks ? 'half' : 'rest', 100),
+        m0 = mind(q),
+        now = [q.id + (tiny(q.id, long * V.dpr) ? '.W.few' : '.W.legs'), px, kicks ? 'half' : 'rest', 100],
+        had = m0.legs && TE.sheets.there(...m0.legs) && m0.legs, // the last ones, while her sheet is asleep
+        legs = TE.sheets.handy(...now) ? (m0.legs = now) : had || (TE.sheets.later(T().things[now[0]].in, c) ? null : now),
+        s = legs && TE.sheets.cut(...legs),
         m = c.getTransform(),
         k = V.calm ? 0.45 : (t * 0.19) % 1;
       if (!TE.paperPond.deep(q.x, q.y - long * 0.25)) TE.paperPond.hole(c, x, y - long * 0.2, long * 1.34, long * 0.62);
-      if (!swims(q)) continue; // she has leapt, and the hole is still there
+      if (!swims(q) || !s) continue; // she has leapt, and the hole is still there
       TE.paperPond.ring(c, x, y - long * 0.24, long * (0.62 + 0.5 * k), k, 0.8);
       c.save();
       c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1339,7 +1343,7 @@
         // Her sheet is asleep, so she stays as she is until it is up. What moves on her back can wait, and so can a page
         if (!TE.sheets.handy(thing, long, frame, 100)) {
           const f = had.lain;
-          if ((dx || !who) && TE.sheets.later(T().things[thing].in, c)) return;
+          if ((dx || !who || !f) && TE.sheets.later(T().things[thing].in, c)) return;
           if (f && TE.sheets.there(f[0], f[1], f[2], 100)) [thing, long, frame] = f;
         } else if (who && !only && !dx) had.lain = [thing, long, frame];
         const s = TE.sheets.cut(thing, long, frame, 100),

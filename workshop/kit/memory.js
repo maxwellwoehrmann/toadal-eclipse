@@ -5,6 +5,7 @@
 //     egg     the egg page, with all eight ponds to choose from
 //     ponds   the eight ponds one after the other
 //     tabs    all pages
+//     title   the title page, and what comes after it. All the others begin in the pond
 //     hours   two hours, quicker than they are, with somebody catching all the time. SECS=300 is for how long it goes on here
 //   WHO=20 prints that table after each of them, twenty lines of it. TOP=20 the one for the moment when there was most of it (egg, ponds).
 //   PICS=folder puts a picture of the screen in there after each of them.
@@ -215,6 +216,15 @@ const DO = {
     await play(o, 40);
     await o.sum(name + ' 40 s');
     await o.table();
+  },
+  async title(o, name) {
+    await o.wait(9000);
+    await o.sum(name + ' title page');
+    await o.ev(() => document.querySelector('[data-id=play]').click());
+    await o.wait(4000);
+    await o.sum('  the pond, 4 s after');
+    await play(o, 36);
+    await o.sum('  40 s after');
   },
   async tabs(o, name) {
     await o.wait(9000);

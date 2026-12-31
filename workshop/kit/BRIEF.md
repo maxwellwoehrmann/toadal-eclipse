@@ -25,6 +25,8 @@ and fails if a change moves it by more than a tenth. Phases two and three are to
   blur, shadowBlur or ctx.filter. Anything heavy is painted once to a small canvas and stamped. Caps on every list.
 - Whoever keeps such a canvas says so: TE.lost.keep(new Map()), or TE.lost.on(() => (key = '')). Safari sometimes loses all of
   them at once, and then everybody has to paint his again (js/lost.js).
+- A sheet nobody has cut from for a while is asleep (js/sheets.js). TE.sheets.draw with keep sees to that by itself; whoever calls cut() asks
+  handy() or wake() a few frames before. A canvas you are done with goes to TE.draw.scrap(cv): Safari is slow to notice.
 - Calm (V.calm, also set by reduced motion): no shaking, flashing, lurching or bouncing; colours and meaning stay.
 - Nothing that nags, nothing daily, nothing to buy, no pop-ups, no new corner of permanent interface.
 - The opening (one toad, one fly, one sentence, until about the third toad) looks exactly as bare as it does now.
@@ -86,6 +88,7 @@ own port:   GAME=/tmp/claude-0/s/994539699558/scratchpad/wt-<key> PORT=<port> no
   PORT=.. node monkey.js 40 4711                                          forty seconds of a child hitting everything; must find nothing
   PORT=.. node keys.js / node bugs.js / node order.js                     keyboard, the ending, the order of the narrator's lines
   node lost.js <edition folder> [scene ..]                                every picture is lost on purpose: does everything come back
+  node memory.js <edition folder> [sums|title|egg|ponds|tabs|hours]       how many megabytes all the pictures take, and who made them (WHO=20)
   node <worktree>/tools/check.js                                          the rules; add checks for any rule you add
 Look at your own work the way a stranger would: film it, put the frames on one sheet, look, fix, film again. Judge timing,
 weight, silhouette, overlap with the counter (top left), buttons (top right), the climb (right edge), the narrator (bottom) and
