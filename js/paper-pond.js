@@ -1203,11 +1203,11 @@
     const z = (r * dpr) / 100,
       kind = paperOf(how);
     for (const s of ['l', 'r']) {
-      const q = TE.sheets.cut('moon.eye.' + s, z, eyes[s], 1);
+      const q = TE.sheets.lately('moon.eye.' + s, z, eyes[s], 1);
       if (q) put(c, kind ? dyedLid(q, kind) : q, x, y, dpr);
       pupil(c, x, y, r, s, eyes[s], at[s]);
     }
-    const m = TE.sheets.cut('moon.mouth', z, mouth, 1);
+    const m = TE.sheets.lately('moon.mouth', z, mouth, 1);
     if (m) put(c, m, x, y, dpr);
   }
   // No picture of an open eye has a pupil in it. It is put in here, always, and only as far as the lid leaves room for it (things/moon.js: lid).

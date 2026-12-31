@@ -1564,6 +1564,7 @@
     });
   TE.ahead.add({
     name: 'wood',
+    asks: 'acts1-large',
     when: () => rested('wood') && !!TE.actsb,
     of: () => paneKey() + !spare,
     steps: () => {
@@ -1590,6 +1591,7 @@
   });
   TE.ahead.add({
     name: 'cane',
+    asks: 'acts1-large',
     act: now('cane'),
     when: () => rested('cane'),
     steps: () =>

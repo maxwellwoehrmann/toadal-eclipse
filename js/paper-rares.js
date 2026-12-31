@@ -290,6 +290,7 @@
   // and a golden one while it is twice as good. Asleep it is dark, with its eyes shut, and a strip of green goes round until it has slept enough. While
   // it goes on, a cream strip runs out. The faces are the ones the large frogs lie on the sheets with, so they are there already.
   const discs = new Map(),
+    worn = new Map(), // the last one of everybody
     FACE = { up: 'up', wide: 'rest', shut: 'shut', blink: 'shut', peek: 'rest', sing: 'open' },
     AWAY = { purple: 0.2 }; // he has turned half away, so he comes in from the side
   function face(c, q, name, r, mood, pose) {
@@ -328,6 +329,9 @@
       key = [o.name, q.verb || q.kind, q.mod || '', R, o.mood, busy, ready, gold, d].join('|'),
       S = Math.ceil((R + 1) * 2 * d);
     let cv = discs.get(key);
+    const id = o.name + '|' + R,
+      from = T().things[q.kind + '.head'];
+    if (!cv && worn.has(id) && from && !TE.sheets.wake(from.in)) cv = worn.get(id); // his sheet is asleep (sheets.js): three frames more of the last face
     if (!cv) {
       cv = document.createElement('canvas');
       cv.width = cv.height = S;
@@ -375,7 +379,7 @@
         b.restore();
       }
       if (discs.size > 160) discs.clear();
-      if (TE.sheets.waits === waits) discs.set(key, cv);
+      if (TE.sheets.waits === waits) discs.set(key, cv), worn.set(id, cv);
     }
     c.drawImage(cv, -R - 1.4 + 0.4, -R - 0.7 - 0.3, S / d, S / d);
     const a = R - 1.4 - R * 0.03;

@@ -87,6 +87,8 @@
   }
   // One picture, turned, cut to its size once. dot: how many dots a pixel has here. o: { full: how large it is when it is grown, zone, deep: how
   // much shadow, alpha, page: it is not in the pond, and will not be asked for again }
+  const did = {}, // which of its pictures a fly was last, by its name
+    POSE = /\.(arms|up|left|right|caught)\*?$/;
   function lay(c, id, frame, x, y, size, turn, dot, o) {
     if (o.page) {
       // made much smaller in one go, a fly is a few crumbs of black and white: then it is cut to its size once, and copied
@@ -104,15 +106,17 @@
     let s = null,
       z = loose ? size / (px * more) : size / full / dot;
     if (!TE.sheets.handy(id, px * more, frame, 100)) {
-      // its sheet is asleep (sheets.js). For three frames it does what it did last time, or if it is only just coming, it comes three frames later
-      s = t.last && TE.sheets.pile.get(t.last);
-      if (s) z = size / t.near;
-      else if (o.full && size < o.full * 0.9 && TE.sheets.later(t.in, c)) return true;
+      // its sheet is asleep (sheets.js). For three frames it does what it did last time, or whatever it did before that, or if it is only just coming, it comes
+      // three frames later
+      const last = [t, POSE.test(id) && did[id.split('.')[1]]].find(q => q && q.last && TE.sheets.pile.get(q.last));
+      if (last) (s = TE.sheets.pile.get(last.last)), (z = size / last.near);
+      else if (o.only ? !TE.sheets.wake(t.in) : TE.sheets.later(t.in, c)) return true;
     }
     if (!s) {
       s = TE.sheets.cut(id, px * more, frame, 100);
       t.last = s.key;
       t.near = px * more;
+      if (POSE.test(id)) did[id.split('.')[1]] = t;
     }
     if (!loose) (x = Math.round(x * dot) / dot), (y = Math.round(y * dot) / dot);
     if (o.only) return set(c, flat(s), s, x, y, turn, z);

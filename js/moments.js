@@ -450,7 +450,11 @@
       // a croak, a burp, a caller at the water, a letter, the title or two flies who have just met go first, and so does somebody new
       if (!M.next.length || quiet() || M.face || M.up || V.stage.pond() || V.stage.powers() || V.stage.chase()) return;
       if (V.stage.gerald() || TE.ui.pointing()) return;
-      if (!(TE.guests && TE.guests.now) && !(TE.pairs && TE.pairs.now)) begin(M.next.shift());
+      if ((TE.guests && TE.guests.now) || (TE.pairs && TE.pairs.now)) return;
+      const q = M.next[0];
+      if (q.since === undefined || q.since > V.t) q.since = V.t;
+      if (!TE.paperIcons.rouse(q.mark.id) && V.t - q.since < 0.6) return; // the picture of it is asleep yet (sheets.js)
+      begin(M.next.shift());
       return;
     }
     if (quiet() || V.leaving) return end();

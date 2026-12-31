@@ -156,7 +156,7 @@
     // So much may lie about without anybody being at work on it. A screen that one touches belongs to something with little room; on a desk there is plenty.
     TOUCHED = ((root.navigator && root.navigator.maxTouchPoints) || 0) > 0,
     ROOMY = () => (phone() ? 45 : TOUCHED ? 90 : 240) * MB,
-    SMALL = MB, // for these it is not worth it
+    SMALL = 1.6 * MB, // for these it is not worth it
     sizeOf = p => (p.width || 0) * (p.height || 0) * 4,
     naps = { up: 0, down: 0, rushed: {} }; // for the tests
   let beat = 0, // seconds, but only those in which somebody could see the pond
@@ -186,9 +186,9 @@
   }
   // Somebody wants one that he cannot have just now. He is painted again when the next one comes. name: it is this one, and it is only asleep, so it is
   // got up, and then he is asked again. Until then he paints the rest. c: what he paints on. If that is not to be seen he is going to keep it, and then
-  // nothing may be missing from it: later() says no, and it is cut there and then.
+  // nothing may be missing from it: later() says no, and it is cut there and then. Unless it is painted ten times a second anyway (patient).
   function later(name, c) {
-    if (c && !c.canvas.isConnected) return false;
+    if (c && !c.canvas.isConnected && !c.canvas.patient) return false;
     waits++;
     if (name && !wake(name) && kept[name].bed) kept[name].calls = true;
     return true;
@@ -367,6 +367,7 @@
     if (o.alpha !== undefined) c.globalAlpha = a * o.alpha;
     if (o.keep || o.z) copy(c, id, x, y, long, o);
     else if (wake(t.in) || !later(t.in, c)) {
+      if (notes) notes.set(t.in, t.in);
       c.save();
       c.translate(x, y);
       if (o.turn) c.rotate(o.turn);
@@ -532,6 +533,7 @@
         return (BLANK.cv || (BLANK.cv = document.createElement('canvas'))) && BLANK;
       }
     }
+    if (notes) notes.set(key, t.in);
     const s = get(key);
     if (s) return worn(s, id, n, scale(t, px, units) * t.unit);
     const z = scale(t, px, units),
@@ -552,6 +554,36 @@
     c.imageSmoothingQuality = 'high';
     whole(c, t, n, -x, -y, z);
     return worn(put(key, { key, cv, x, y, of: t.in, brief: BRIEF.test(t.in), dear: DEAR.test(t.in) }), id, n, z * t.unit);
+  }
+  // The same, for somebody who is there in every frame and only changes his face now and then: if the new one has to be got up first he keeps the last one, which
+  // is for three frames.
+  function lately(id, px, frame, units) {
+    const t = T().things[id],
+      had = t && t.had;
+    if (had && had[0] === px && !handy(id, px, frame, units)) {
+      const s = get(had[1]);
+      if (s) return s;
+    }
+    const s = cut(id, px, frame, units);
+    if (s) t.had = [px, s.key];
+    return s;
+  }
+  // For whoever is going to do the same again (paper-ahead.js): what fn said, and which pieces it wanted from which sheet.
+  let notes = null;
+  function noted(fn) {
+    const was = notes,
+      list = (notes = new Map());
+    try {
+      return [fn(), list];
+    } finally {
+      notes = was;
+    }
+  }
+  // Can all of that be laid down once more without anybody having to get up? If not, those who have to are being woken.
+  function fit(list) {
+    let ok = true;
+    for (const [key, name] of list) if (!pile.has(key) && !wake(name)) ok = false;
+    return ok;
   }
   // What cut() is going to call it, for whoever makes something out of it and may have done that already.
   const keyOf = (id, px, frame, units) => id + '#' + nth(T().things[id], frame) + '@' + px.toFixed(2) + (units || '') + looks();
@@ -678,6 +710,9 @@
     hush,
     slow,
     handy,
+    lately,
+    noted,
+    fit,
     naps,
     keyOf,
     // how much there is of everything, in bytes. For the tests

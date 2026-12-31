@@ -13,6 +13,7 @@
        ripe: () => true or false,    (or nothing) somebody could use it this moment, and nobody else has to be there for it. Then it does not wait until
                                      the pond has been open for a while, only for the giant frogs. Asked about once a second until then
        act: t => true or false       (or nothing) this is what is on, and it is not done yet: is it wanted for that?
+       asks: 'acts1-large'           (or nothing) the large sheet they are cut from, which may be asleep
      })
      TE.ahead.room                   how many ms there still are in this frame for what an act cannot wait for. Whoever has taken some of it says so
 
@@ -35,11 +36,12 @@
     ROOM = 18; // ms in one frame, for an act that has come too early
   let dot = null,
     rest = 0,
+    slept = 0, // for how many frames somebody has been waited for. He may not come at all
     room = ROOM,
     last = null, // the act that is on,
     age = 0, // for how many frames,
     list = []; // and whose steps are still wanted for it
-  const add = o => void jobs.push({ ...o, key: null, todo: [], n: 0, look: 0, early: 0, go: false, again: 0, short: false });
+  const add = o => void jobs.push({ ...o, key: null, todo: [], notes: [], n: 0, look: 0, early: 0, go: false, again: 0, short: false });
   // Nobody is waiting for anything else just now.
   const free = () => !!TE.sheets && TE.sheets.any && V.t > SOON && !V.only && !V.egg && !V.leaving && !V.noHero && !(TE.acts && TE.acts.now),
     // the giants there are are being cut, and that is enough at a time
@@ -65,6 +67,7 @@
         if (key !== j.key) {
           j.key = key;
           j.todo = key === null ? [] : j.steps();
+          j.notes = [];
           j.n = 0;
         } else if (j.n >= j.todo.length && (V.t >= j.again || V.t < j.again - 2 * AGAIN)) j.n = 0;
         if (!j.n) j.short = false;
@@ -73,15 +76,19 @@
     }
     return null;
   }
-  // One step of somebody's. How long it took
+  // One step of somebody's. How long it took, or nothing, if it has been done before and what it was cut from is asleep by now (sheets.js): then it is being
+  // woken, and nobody has to wait for that in the middle of a frame.
   function one(j) {
+    const up = j.notes[j.n] ? TE.sheets.fit(j.notes[j.n]) : !j.asks || TE.sheets.wake(j.asks);
+    if (!up && slept++ < 90) return;
+    slept = 0;
     if (!dot) dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
     const t = performance.now();
     let said;
     dot.canvas.width = 1; // and nothing of the last time is kept
     dot.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
     try {
-      said = j.todo[j.n](dot);
+      [said, j.notes[j.n]] = TE.sheets.noted(() => j.todo[j.n](dot));
     } catch (e) {
       V.oops(e);
     }
@@ -95,10 +102,15 @@
       last = now;
       for (const j of list) if (!j.key) Object.assign(j, { todo: [], n: 0 }); // that was for this one only
       list = now && TE.sheets && TE.sheets.any ? jobs.filter(j => j.act && j.act(now) && !(j.key && j.n >= j.todo.length)) : [];
-      for (const j of list) if (!j.key) Object.assign(j, { todo: j.steps(), n: 0 });
+      for (const j of list) if (!j.key) Object.assign(j, { todo: j.steps(), n: 0, notes: [] });
     }
     if (now) {
-      for (const j of list) while (j.n < j.todo.length && room > 1) room -= one(j);
+      for (const j of list)
+        while (j.n < j.todo.length && room > 1) {
+          const ms = one(j);
+          if (ms === undefined) break;
+          room -= ms;
+        }
       return;
     }
     if (rest > 0) return void rest--;
@@ -106,9 +118,10 @@
     const j = next();
     if (!j) return;
     const { waits } = TE.sheets;
-    let took = 0;
-    do took += one(j);
-    while (j.n < j.todo.length && took < LONG);
+    let took = 0,
+      ms;
+    do took += (ms = one(j)) || 0;
+    while (ms !== undefined && j.n < j.todo.length && took < LONG);
     if (TE.sheets.waits > waits) j.short = true;
     if (j.n >= j.todo.length) j.again = V.t + (j.short ? LATER : AGAIN);
     rest = Math.min(8, Math.floor(took / (2 * LONG)));

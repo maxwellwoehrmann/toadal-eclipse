@@ -2441,7 +2441,7 @@
       top = (bank.top = whole(Math.max(0, S.hz * H - U * 0.42))),
       tall = (bank.tall = whole(Math.min(H - top, U * 0.42 + (H - S.hz * H) * 0.5))),
       key = [W, H, S.dpr, G().state.pond].join();
-    if (!bank.cv) bank.cv = document.createElement('canvas');
+    if (!bank.cv) (bank.cv = document.createElement('canvas')).patient = true; // for sheets.js
     // every frame while somebody is walking on it (S.busyBank says until when), and nearly so while somebody is playing with it (S.lively)
     if (key !== bank.key || S.t - bank.at > (S.t < S.busyBank ? 0 : S.lively > S.t && !S.slow ? 0.04 : S.calm || S.slow ? 0.25 : 0.11) || S.t < bank.at) {
       bank.key = key;

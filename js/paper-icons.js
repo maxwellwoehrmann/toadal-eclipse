@@ -56,6 +56,13 @@
     if (g < 2) return !!g;
     return S.draw(c, id, o.x || 0, o.y || 0, 100 * (o.size || 1), { units: 100, keep: 1, ...o });
   }
+  // Somebody is about to be looked at from close by (moments.js), and is painted in one go then. Is everybody up for that? If not they are now.
+  P.rouse = id =>
+    !S.any ||
+    ['mark.' + id, 'view.' + id, small(id), 'fly.bent.arms']
+      .filter(q => T()[q])
+      .map(q => (S.has(q) || got(q, null, way(id) ? 'way' : undefined), S.wake(T()[q].in)))
+      .every(Boolean);
   P.lay = lay; // for the Guide (paper-guests.js)
   const sheetOf = id => (T()[id] || {}).in,
     want = id => T()[id] && S.want(T()[id].in);
