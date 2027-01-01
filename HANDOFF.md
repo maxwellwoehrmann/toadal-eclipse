@@ -8,10 +8,10 @@ New here? Read this file, then `workshop/kit/BRIEF.md` (house rules). To continu
 
 | branch | what it is | state |
 |---|---|---|
-| `main` | the version that is **live** (kings and queens event), plus this handoff and `workshop/` | live, all tests passed |
+| `main` | **everything**: since 1 January 2027 every other branch is in it. The original live page still shows the version before, commit `cc4d3b8` | work goes on here. All page tests pass on the release build |
 | `first` | the new first fifteen minutes: his tongue fetches the shop, Gerald's first catch, the fly that gets away across the Moon, a clearer shop | as it was at the handoff. Its 8 findings are mended on the branch below, not here |
 | `paper` | `first` plus an engine that can take in pictures cut out of paper; nothing visible has changed yet | steps 0 to 2 of `workshop/paper/PLAN.md` 4.8 are done and committed. **Nobody has checked them independently** |
-| `claude/wonderful-tesla-g16o6u` | `first` with its 8 findings mended, what four fresh readers found in the whole code mended as well, and all paper work since the handoff | **work goes on here.** Not merged into anything, not live |
+| `claude/wonderful-tesla-g16o6u` | `first` with its 8 findings mended, what four fresh readers found in the whole code mended as well, and all paper work since the handoff | merged into `main` on 1 January 2027, at the owner's word |
 | `r-*`, `all` | phase two, put on the shelf by the owner: boxes, rare and giant frogs, breeding, abilities | all 11 joined in a test build (`workshop/giga/README.md`), not merged into anything that is released (`workshop/kit/PHASE2.md`) |
 
 The live game is a private claude.ai artifact of the owner: https://claude.ai/artifact/2tLPQ6VwdUnsTVo9nHJtbF . It serves `index.html`, `css/` and `js/` of `main` (without `workshop/`). Only the owner can share or update it. The ponds of its players are saved in the artifact's own database; Settings, "Copy", gives a pond as text that can be pasted into any other copy of the game.
@@ -45,6 +45,8 @@ Work was taken up again on 26 December, on `claude/wonderful-tesla-g16o6u`.
     - Pictures take a third to a half less room: sheets nobody cuts from go to sleep (`js/sheets.js`), old ponds are emptied at once. An iPad 11" with a late pond: 477 MB instead of 1050 after 40 seconds, for a moment up to 922. Counted, not measured on one: `workshop/kit/memory.js`. The largest moment left is the start of the finale.
   - How it is built and what to keep to: `workshop/paper/ENGINE.md`. What is weak: `workshop/OPEN.md`, part 4.
 - **The engine for paper**: `js/sheets.js` and one new file per family, `js/paper-*.js`. In the old files there is one line where a thing is painted.
+
+- **To release it away from claude.ai**: `edition.js`, `online.js`, then `node workshop/paper/release.js <online folder> <folder>` (letters come along, nothing is asked of anybody else, 48 MB, 507 files). Covers and the trailer: `workshop/release/`. The page tests run on that folder as well: `GAME=<folder> PORT=8162 node workshop/kit/serve.js &`, then `bash workshop/proto/suite.sh 8162 3`.
 
 ## 3. What to do next, in this order
 

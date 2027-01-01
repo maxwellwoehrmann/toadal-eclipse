@@ -700,6 +700,7 @@
   // The oldest of the family answers like the others, and has a card like the others.
   const old = {};
   function croak() {
+    if (!g) return false; // nobody has begun yet: the title is still in front
     if (g.croak()) return true;
     if (S.croak > 0 && old.n) rest({ left: S.croak }, old);
     return false;
